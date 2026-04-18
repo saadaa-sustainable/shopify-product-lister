@@ -1,6 +1,7 @@
 import { NextRequest, NextResponse } from 'next/server'
 import { getSessionUser } from '@/lib/auth'
 import { sendEmail } from '@/lib/email'
+import { logChange } from '@/lib/change-log'
 
 export const runtime = 'nodejs'
 
@@ -44,6 +45,7 @@ export async function POST(req: NextRequest) {
     ${moreCount > 0 ? `<p style="font-size:11px;color:#999;margin:8px 0 0">+${moreCount} more products</p>` : ''}
   `
 
+  logChange(caller.name, caller.role, 'Product Upload', `${success}/${total} products uploaded (${partial} partial, ${error} failed)`)
   await sendEmail(
     `Upload complete: ${success}/${total} products added`,
     `Product Upload Complete`,

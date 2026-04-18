@@ -32,6 +32,8 @@ interface UploadState {
   error?: string
 }
 
+interface DeleteConfirm { productId: string; imgId: string; productTitle: string }
+
 export default function GraphicUploader() {
   const [query, setQuery] = useState('')
   const [products, setProducts] = useState<Product[]>([])
@@ -40,6 +42,7 @@ export default function GraphicUploader() {
   const [productImages, setProductImages] = useState<Record<string, ProductImage[]>>({})
   const [lightbox, setLightbox] = useState<string | null>(null)
   const [deleting, setDeleting] = useState<Record<string, boolean>>({})
+  const [deleteConfirm, setDeleteConfirm] = useState<DeleteConfirm | null>(null)
   const searchTimeout = useRef<ReturnType<typeof setTimeout> | null>(null)
   const dragFrom = useRef<{ productId: string; index: number } | null>(null)
 
@@ -164,6 +167,48 @@ export default function GraphicUploader() {
 
   return (
     <>
+      {/* Delete confirmation modal */}
+      {deleteConfirm && (
+        <div
+          className="fixed inset-0 z-50 flex items-center justify-center p-4"
+          style={{ background: 'rgba(0,0,0,0.6)' }}
+          onClick={() => setDeleteConfirm(null)}
+        >
+          <div
+            className="rounded-2xl border p-6 w-full max-w-sm"
+            style={{ background: 'var(--surface)', borderColor: 'var(--border)', boxShadow: '0 8px 40px rgba(0,0,0,0.35)' }}
+            onClick={e => e.stopPropagation()}
+          >
+            <div className="w-12 h-12 rounded-full flex items-center justify-center text-2xl mx-auto mb-4"
+              style={{ background: 'rgba(220,38,38,0.1)' }}>🗑️</div>
+            <h3 className="text-center font-bold text-base mb-1" style={{ color: 'var(--text)' }}>Delete this image?</h3>
+            <p className="text-center text-xs mb-1" style={{ color: 'var(--text2)' }}>{deleteConfirm.productTitle}</p>
+            <p className="text-center text-xs mb-5" style={{ color: 'var(--text3)' }}>
+              This permanently removes the image from Shopify and cannot be undone.
+            </p>
+            <div className="flex gap-3">
+              <button
+                onClick={() => setDeleteConfirm(null)}
+                className="flex-1 py-2.5 rounded-xl text-sm font-semibold border transition hover:opacity-80"
+                style={{ borderColor: 'var(--border2)', color: 'var(--text2)', background: 'var(--surface2)' }}
+              >
+                Cancel
+              </button>
+              <button
+                onClick={() => {
+                  deleteImage(deleteConfirm.productId, deleteConfirm.imgId)
+                  setDeleteConfirm(null)
+                }}
+                className="flex-1 py-2.5 rounded-xl text-sm font-semibold text-white transition hover:opacity-80"
+                style={{ background: '#dc2626' }}
+              >
+                Yes, delete
+              </button>
+            </div>
+          </div>
+        </div>
+      )}
+
       {/* Lightbox */}
       {lightbox && (
         <div
@@ -252,7 +297,7 @@ export default function GraphicUploader() {
                 onDragStartImage={(i) => onDragStartImage(p.id, i)}
                 onDragEndImage={onDragEndImage}
                 onDropImage={(i) => onDropImage(p.id, i)}
-                onDeleteImage={(imgId) => deleteImage(p.id, imgId)}
+                onDeleteImage={(imgId) => setDeleteConfirm({ productId: p.id, imgId, productTitle: p.title })}
               />
             ))}
           </div>

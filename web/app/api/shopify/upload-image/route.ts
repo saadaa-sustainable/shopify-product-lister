@@ -1,5 +1,6 @@
 import { NextRequest, NextResponse } from 'next/server'
 import { sendEmail } from '@/lib/email'
+import { logChange } from '@/lib/change-log'
 import { getSessionUser } from '@/lib/auth'
 
 export const runtime = 'nodejs'
@@ -32,6 +33,7 @@ export async function POST(req: NextRequest) {
   }
 
   const caller = await getSessionUser()
+  logChange(caller?.name ?? 'Unknown', caller?.role ?? '', 'Image Uploaded', `${filename} → product ${productId}`)
   await sendEmail(
     `Image uploaded: ${filename}`,
     'Product Image Uploaded',

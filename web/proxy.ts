@@ -9,7 +9,7 @@ const VALID_ROLES = new Set(['admin', 'uploader', 'graphic'])
 const ROUTE_ROLES: [string, string[]][] = [
   ['/admin',     ['admin']],
   ['/graphic',   ['admin', 'graphic']],
-  ['/dashboard', ['admin', 'uploader', 'graphic']],
+  ['/dashboard', ['admin', 'uploader']],
 ]
 
 export async function proxy(req: NextRequest) {

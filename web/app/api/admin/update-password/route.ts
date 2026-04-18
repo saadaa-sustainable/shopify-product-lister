@@ -2,6 +2,7 @@ import { NextRequest, NextResponse } from 'next/server'
 import { getSessionUser, getUsers } from '@/lib/auth'
 import { updateAuthUserPassword, getAuthUsers } from '@/lib/user-store'
 import { sendEmail } from '@/lib/email'
+import { logChange } from '@/lib/change-log'
 
 export const runtime = 'nodejs'
 
@@ -24,6 +25,7 @@ export async function PUT(req: NextRequest) {
 
   try {
     await updateAuthUserPassword(email, newPassword)
+    logChange(caller.name, caller.role, 'Password Changed', `Password updated for ${user.name} (${email})`)
 
     await sendEmail(
       `Password changed: ${user.name}`,

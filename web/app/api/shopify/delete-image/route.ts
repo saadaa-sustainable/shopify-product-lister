@@ -1,5 +1,6 @@
 import { NextRequest, NextResponse } from 'next/server'
 import { sendEmail } from '@/lib/email'
+import { logChange } from '@/lib/change-log'
 import { getSessionUser } from '@/lib/auth'
 
 export const runtime = 'nodejs'
@@ -32,6 +33,7 @@ export async function DELETE(req: NextRequest) {
   }
 
   const caller = await getSessionUser()
+  logChange(caller?.name ?? 'Unknown', caller?.role ?? '', 'Image Deleted', `Image ${imageId} removed from product ${productId}`)
   await sendEmail(
     `Image deleted from product ${productId}`,
     'Product Image Deleted',

@@ -2,6 +2,7 @@ import { NextRequest, NextResponse } from 'next/server'
 import { getSessionUser } from '@/lib/auth'
 import { getAuthUsers, addAuthUser, removeAuthUser, updateAuthUserRole } from '@/lib/user-store'
 import { sendEmail } from '@/lib/email'
+import { logChange } from '@/lib/change-log'
 import type { UserRole } from '@/lib/auth'
 
 export const runtime = 'nodejs'
@@ -44,6 +45,7 @@ export async function POST(req: NextRequest) {
   }
 
   await addAuthUser({ email, name, role: role as UserRole, password })
+  logChange(caller.name, caller.role, 'Member Added', `${name} (${email}) added with role: ${role}`)
 
   await sendEmail(
     `New team member added: ${name}`,
@@ -76,6 +78,7 @@ export async function DELETE(req: NextRequest) {
   if (!user) return NextResponse.json({ error: 'User not found' }, { status: 404 })
 
   await removeAuthUser(email)
+  logChange(caller.name, caller.role, 'Member Removed', `${user.name} (${user.email}) removed`)
 
   await sendEmail(
     `Team member removed: ${user.name}`,
@@ -106,6 +109,7 @@ export async function PATCH(req: NextRequest) {
   if (!user) return NextResponse.json({ error: 'User not found' }, { status: 404 })
 
   await updateAuthUserRole(email, role as UserRole)
+  logChange(caller.name, caller.role, 'Role Changed', `${user.name} (${user.email}): ${user.role} → ${role}`)
 
   await sendEmail(
     `Role changed: ${user.name} → ${role}`,
