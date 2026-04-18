@@ -8,90 +8,87 @@ export const runtime = 'nodejs'
 interface SheetsBody {
   outcomes: UploadOutcome[]
   inputRows: Record<string, string>[]
-  storeDomain: string
 }
 
 const OUTPUT_COLS = ['timestamp','status','shopify_id','shopify_handle','shopify_url','metafields_summary','channels_published','errors']
 
 function loadCredentials(): Record<string, unknown> | null {
-  // Option 1: base64-encoded JSON in env var (for Vercel / production)
-  const b64 = process.env.GOOGLE_SERVICE_ACCOUNT_JSON_BASE64
-  if (b64) return JSON.parse(Buffer.from(b64, 'base64').toString('utf8'))
-
-  // Option 2: file path (for local dev) — try cwd, then parent
-  const filePath = process.env.GOOGLE_SHEETS_CREDENTIALS_PATH
-  if (filePath) {
-    const candidates = [
-      path.resolve(process.cwd(), filePath),
-      path.resolve(process.cwd(), '..', filePath),
-    ]
-    for (const p of candidates) {
-      if (fs.existsSync(p)) return JSON.parse(fs.readFileSync(p, 'utf8'))
+  try {
+    const b64 = process.env.GOOGLE_SERVICE_ACCOUNT_JSON_BASE64
+    if (b64) return JSON.parse(Buffer.from(b64, 'base64').toString('utf8'))
+    const fp = process.env.GOOGLE_SHEETS_CREDENTIALS_PATH
+    if (fp) {
+      for (const p of [path.resolve(process.cwd(), fp), path.resolve(process.cwd(), '..', fp)])
+        if (fs.existsSync(p)) return JSON.parse(fs.readFileSync(p, 'utf8'))
     }
-  }
-
+  } catch { /* */ }
   return null
+}
+
+// Wrap sheet name in single quotes for A1 notation if it contains spaces or special chars
+function a1Tab(name: string): string {
+  if (!name) return ''
+  return /[ '!]/.test(name) ? `'${name.replace(/'/g, "\\'")}'` : name
 }
 
 export async function POST(req: NextRequest) {
   const sheetId = process.env.GOOGLE_SHEET_ID
-
-  let creds: Record<string, unknown> | null = null
-  try {
-    creds = loadCredentials()
-  } catch (e) {
-    return NextResponse.json({ skipped: true, reason: `Credentials parse error: ${String(e)}` })
-  }
+  const creds   = loadCredentials()
 
   if (!creds || !sheetId) {
-    const reason = !sheetId ? 'GOOGLE_SHEET_ID not set' : 'Google credentials not configured'
-    return NextResponse.json({ skipped: true, reason })
+    return NextResponse.json({ skipped: true, reason: !sheetId ? 'GOOGLE_SHEET_ID not set' : 'Credentials not configured' })
   }
 
-  const { outcomes, inputRows } = (await req.json()) as SheetsBody
+  let body: SheetsBody
+  try {
+    body = await req.json()
+  } catch (e) {
+    return NextResponse.json({ error: `Bad request body: ${String(e)}` }, { status: 400 })
+  }
+
+  const { outcomes, inputRows } = body
+  if (!outcomes?.length) {
+    return NextResponse.json({ skipped: true, reason: 'No outcomes to log' })
+  }
+
   const storeDomain = process.env.SHOPIFY_STORE ?? ''
 
   try {
     const { google } = await import('googleapis')
-    const auth = new google.auth.GoogleAuth({
-      credentials: creds,
-      scopes: ['https://www.googleapis.com/auth/spreadsheets'],
-    })
+    const auth   = new google.auth.GoogleAuth({ credentials: creds, scopes: ['https://www.googleapis.com/auth/spreadsheets'] })
     const sheets = google.sheets({ version: 'v4', auth })
 
-    // Always auto-detect the first sheet title (ignores stale GOOGLE_SHEET_WORKSHEET env var)
-    const meta = await sheets.spreadsheets.get({ spreadsheetId: sheetId, fields: 'sheets.properties.title' })
-    const tabName = meta.data.sheets?.[0]?.properties?.title ?? ''
-    // Wrap names containing spaces in single quotes for A1 notation
-    const tabRef = (name: string) => name ? (name.includes(' ') ? `'${name}'` : name) : ''
+    // Auto-detect first sheet title
+    const spreadsheet = await sheets.spreadsheets.get({ spreadsheetId: sheetId })
+    // eslint-disable-next-line @typescript-eslint/no-explicit-any
+    const firstTitle: string = (spreadsheet.data.sheets as any[])?.[0]?.properties?.title ?? ''
+    const tab = a1Tab(firstTitle)
 
-    // Determine headers
-    const inputCols = inputRows.length > 0 ? Object.keys(inputRows[0]) : []
-    const headers = [...OUTPUT_COLS, ...inputCols.filter(c => !OUTPUT_COLS.includes(c))]
+    // Determine column headers (OUTPUT_COLS + any extra input columns)
+    const inputCols = inputRows?.length > 0 ? Object.keys(inputRows[0]) : []
+    const headers   = [...OUTPUT_COLS, ...inputCols.filter(c => !OUTPUT_COLS.includes(c))]
 
-    // Check if sheet is empty (row 1)
-    const ref = tabRef(tabName)
-    const existingRes = await sheets.spreadsheets.values.get({
-      spreadsheetId: sheetId,
-      range: ref ? `${ref}!A1:A1` : 'A1:A1',
-    })
-    const isEmpty = !existingRes.data.values?.length
+    // Count existing rows via column A to find next write position
+    const colARange = tab ? `${tab}!A:A` : 'A:A'
+    const existing  = await sheets.spreadsheets.values.get({ spreadsheetId: sheetId, range: colARange })
+    // eslint-disable-next-line @typescript-eslint/no-explicit-any
+    const existingRows: number = (existing.data.values as any[] | null | undefined)?.length ?? 0
 
-    if (isEmpty) {
+    // Write header row if sheet is empty
+    if (existingRows === 0) {
       await sheets.spreadsheets.values.update({
         spreadsheetId: sheetId,
-        range: ref ? `${ref}!A1` : 'A1',
+        range: tab ? `${tab}!A1` : 'A1',
         valueInputOption: 'USER_ENTERED',
         requestBody: { values: [headers] },
       })
     }
 
-    // Build rows
+    // Build data rows
     const rows = outcomes.map((outcome, i) => {
-      const inputRow = inputRows[i] ?? {}
+      const inputRow = inputRows?.[i] ?? {}
       const shopifyUrl = outcome.shopifyId && storeDomain
-        ? `https://${storeDomain}/admin/products/${outcome.shopifyId}`
-        : ''
+        ? `https://${storeDomain}/admin/products/${outcome.shopifyId}` : ''
       const mfOk  = outcome.metafields.filter(m => m.status === 'ok').length
       const mfAll = outcome.metafields.length
       const mfErr = outcome.metafields.filter(m => m.status === 'error').length
@@ -100,8 +97,8 @@ export async function POST(req: NextRequest) {
 
       const errors: string[] = []
       if (outcome.productError) errors.push(`Product: ${outcome.productError}`)
-      for (const m of outcome.metafields) { if (m.status === 'error') errors.push(`${m.namespace}.${m.key}: ${m.detail}`) }
-      for (const e of outcome.channelsErrors) errors.push(`channels: ${e}`)
+      outcome.metafields.filter(m => m.status === 'error').forEach(m => errors.push(`${m.namespace}.${m.key}: ${m.detail}`))
+      outcome.channelsErrors.forEach(e => errors.push(`channels: ${e}`))
 
       const outVals: Record<string, string> = {
         timestamp:          new Date().toISOString().slice(0, 19),
@@ -114,18 +111,23 @@ export async function POST(req: NextRequest) {
         errors:             errors.join(' | '),
       }
 
-      return headers.map(h => (h in outVals ? outVals[h] : (inputRow[h] ?? '')))
+      return headers.map(h => (h in outVals ? outVals[h] : String(inputRow[h] ?? '')))
     })
 
-    await sheets.spreadsheets.values.append({
+    // Write starting at row AFTER last existing row (minimum row 2 to leave header)
+    const startRow = Math.max(existingRows + 1, 2)
+    const writeRange = tab ? `${tab}!A${startRow}` : `A${startRow}`
+    await sheets.spreadsheets.values.update({
       spreadsheetId: sheetId,
-      range: ref ? `${ref}!A1` : 'A1',
-      valueInputOption: 'USER_ENTERED',
-      requestBody: { values: rows },
+      range:             writeRange,
+      valueInputOption:  'USER_ENTERED',
+      requestBody:       { values: rows },
     })
 
-    return NextResponse.json({ written: rows.length })
+    return NextResponse.json({ written: rows.length, tab: firstTitle, startRow })
+
   } catch (e) {
+    console.error('[sheets/route] Error:', e)
     return NextResponse.json({ error: String(e) }, { status: 500 })
   }
 }
