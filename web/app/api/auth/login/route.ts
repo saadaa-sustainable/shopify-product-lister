@@ -1,13 +1,23 @@
 import { NextRequest, NextResponse } from 'next/server'
 import { signToken, cookieOptions, getUsers, homeForRole } from '@/lib/auth'
+import { getPasswordOverride } from '@/lib/user-store'
+
+export const runtime = 'nodejs'
 
 export async function POST(req: NextRequest) {
   const { email, password } = await req.json()
 
   const users = getUsers()
-  const user = users.find(u => u.email === email && u.password === password)
+  const user = users.find(u => u.email.toLowerCase() === email?.toLowerCase())
 
   if (!user) {
+    return NextResponse.json({ error: 'Invalid email or password' }, { status: 401 })
+  }
+
+  // Check Google Sheets override first, fall back to env var password
+  const effectivePassword = (await getPasswordOverride(email)) ?? user.password
+
+  if (password !== effectivePassword) {
     return NextResponse.json({ error: 'Invalid email or password' }, { status: 401 })
   }
 

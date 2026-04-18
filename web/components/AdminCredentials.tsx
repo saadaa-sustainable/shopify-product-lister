@@ -16,11 +16,10 @@ const ROLE_LABELS: Record<string, { label: string; color: string; bg: string }> 
 }
 
 export default function AdminCredentials({ users }: { users: UserRecord[] }) {
-  const [showPw, setShowPw] = useState<Record<string, boolean>>({})
+  const [showPw, setShowPw]     = useState<Record<string, boolean>>({})
   const [editing, setEditing]   = useState<Record<string, string>>({})
   const [saving, setSaving]     = useState<string | null>(null)
-  const [modal, setModal]       = useState<string | null>(null) // updated USERS JSON
-  const [copyDone, setCopyDone] = useState(false)
+  const [saved, setSaved]       = useState<string | null>(null)
   const [error, setError]       = useState<Record<string, string>>({})
 
   function toggleShow(email: string) {
@@ -30,6 +29,7 @@ export default function AdminCredentials({ users }: { users: UserRecord[] }) {
   function startEdit(email: string, current: string) {
     setEditing(e => ({ ...e, [email]: current }))
     setError(er => ({ ...er, [email]: '' }))
+    setSaved(null)
   }
 
   function cancelEdit(email: string) {
@@ -40,7 +40,7 @@ export default function AdminCredentials({ users }: { users: UserRecord[] }) {
   async function savePassword(email: string) {
     const newPassword = editing[email]?.trim()
     if (!newPassword || newPassword.length < 6) {
-      setError(er => ({ ...er, [email]: 'Password must be at least 6 characters' }))
+      setError(er => ({ ...er, [email]: 'Min 6 characters' }))
       return
     }
     setSaving(email)
@@ -54,147 +54,63 @@ export default function AdminCredentials({ users }: { users: UserRecord[] }) {
       if (!res.ok) {
         setError(er => ({ ...er, [email]: data.error ?? 'Failed' }))
       } else {
-        setModal(data.usersJson)
         cancelEdit(email)
+        setSaved(email)
+        setTimeout(() => setSaved(s => s === email ? null : s), 3000)
       }
     } finally {
       setSaving(null)
     }
   }
 
-  async function copyJson() {
-    if (!modal) return
-    await navigator.clipboard.writeText(modal)
-    setCopyDone(true)
-    setTimeout(() => setCopyDone(false), 2000)
-  }
+  const r = (role: string) => ROLE_LABELS[role] ?? ROLE_LABELS.uploader
 
   return (
-    <>
-      {/* Updated USERS JSON modal */}
-      {modal && (
-        <div
-          className="fixed inset-0 z-50 flex items-center justify-center p-4"
-          style={{ background: 'rgba(0,0,0,0.6)' }}
-          onClick={() => setModal(null)}
-        >
-          <div
-            className="w-full max-w-xl rounded-2xl border p-6 space-y-4"
-            style={{ background: 'var(--surface)', borderColor: 'var(--border)', boxShadow: 'var(--shadow-sm)' }}
-            onClick={e => e.stopPropagation()}
-          >
-            <div>
-              <h3 className="font-bold text-sm" style={{ color: 'var(--text)' }}>Password updated — apply to Vercel</h3>
-              <p className="text-xs mt-1" style={{ color: 'var(--text3)' }}>
-                Copy this JSON and update the <code className="font-mono">USERS</code> environment variable in your Vercel dashboard, then redeploy.
-              </p>
-            </div>
-            <pre
-              className="rounded-xl p-3 text-xs overflow-x-auto"
-              style={{ background: 'var(--surface2)', color: 'var(--text2)', maxHeight: '160px' }}
-            >
-              {modal}
-            </pre>
-            <div className="flex gap-2">
-              <button
-                onClick={copyJson}
-                className="flex-1 py-2 rounded-xl text-sm font-semibold transition"
-                style={{ background: 'var(--accent)', color: '#fff', opacity: copyDone ? 0.7 : 1 }}
-              >
-                {copyDone ? '✓ Copied!' : 'Copy JSON'}
-              </button>
-              <button
-                onClick={() => setModal(null)}
-                className="px-4 py-2 rounded-xl text-sm font-semibold border transition hover:opacity-70"
-                style={{ borderColor: 'var(--border2)', color: 'var(--text2)' }}
-              >
-                Close
-              </button>
-            </div>
-          </div>
-        </div>
-      )}
-
-      <div className="overflow-x-auto rounded-xl border" style={{ borderColor: 'var(--border)' }}>
-        <table className="w-full text-sm">
+    <div className="space-y-2">
+      {/* Desktop table */}
+      <div className="hidden sm:block overflow-x-auto rounded-xl border" style={{ borderColor: 'var(--border)' }}>
+        <table className="w-full text-sm" style={{ minWidth: '520px' }}>
           <thead>
             <tr style={{ background: 'var(--surface2)' }}>
               {['Name', 'Email', 'Password', 'Role', ''].map(h => (
-                <th key={h} className="px-4 py-3 text-left text-xs font-semibold uppercase tracking-wide" style={{ color: 'var(--text3)' }}>{h}</th>
+                <th key={h} className="px-3 py-2.5 text-left text-xs font-semibold uppercase tracking-wide" style={{ color: 'var(--text3)' }}>{h}</th>
               ))}
             </tr>
           </thead>
           <tbody>
             {users.map(u => {
-              const r = ROLE_LABELS[u.role] ?? ROLE_LABELS.uploader
+              const rl = r(u.role)
               const isEditing = u.email in editing
               const isSaving  = saving === u.email
               return (
                 <tr key={u.email} className="border-t" style={{ borderColor: 'var(--border)' }}>
-                  <td className="px-4 py-3 font-semibold" style={{ color: 'var(--text)' }}>{u.name}</td>
-                  <td className="px-4 py-3 text-xs" style={{ color: 'var(--text2)' }}>{u.email}</td>
-                  <td className="px-4 py-3">
-                    {isEditing ? (
-                      <div className="space-y-1">
-                        <input
-                          type="text"
-                          value={editing[u.email]}
-                          onChange={e => setEditing(ed => ({ ...ed, [u.email]: e.target.value }))}
-                          onKeyDown={e => { if (e.key === 'Enter') savePassword(u.email); if (e.key === 'Escape') cancelEdit(u.email) }}
-                          className="w-full px-2 py-1 rounded-lg border text-xs font-mono"
-                          style={{ background: 'var(--surface2)', borderColor: 'var(--accent)', color: 'var(--text)' }}
-                          autoFocus
-                        />
-                        {error[u.email] && <p className="text-xs" style={{ color: '#dc2626' }}>{error[u.email]}</p>}
-                      </div>
-                    ) : (
-                      <div className="flex items-center gap-1.5">
-                        <span className="font-mono text-xs" style={{ color: 'var(--text2)' }}>
-                          {showPw[u.email] ? u.password : '•'.repeat(Math.min(u.password.length, 10))}
-                        </span>
-                        <button
-                          onClick={() => toggleShow(u.email)}
-                          className="text-xs opacity-50 hover:opacity-100 transition-opacity"
-                          title={showPw[u.email] ? 'Hide' : 'Show'}
-                        >
-                          {showPw[u.email] ? '🙈' : '👁'}
-                        </button>
-                      </div>
-                    )}
+                  <td className="px-3 py-2.5 font-semibold text-xs whitespace-nowrap" style={{ color: 'var(--text)' }}>{u.name}</td>
+                  <td className="px-3 py-2.5 text-xs" style={{ color: 'var(--text2)' }}>{u.email}</td>
+                  <td className="px-3 py-2.5 min-w-[160px]">
+                    <PasswordCell
+                      show={!!showPw[u.email]}
+                      password={u.password}
+                      editing={isEditing ? editing[u.email] : undefined}
+                      error={error[u.email]}
+                      saved={saved === u.email}
+                      onToggleShow={() => toggleShow(u.email)}
+                      onChange={v => setEditing(e => ({ ...e, [u.email]: v }))}
+                      onEnter={() => savePassword(u.email)}
+                      onEsc={() => cancelEdit(u.email)}
+                    />
                   </td>
-                  <td className="px-4 py-3">
-                    <span className="text-xs font-semibold px-2.5 py-1 rounded-full" style={{ color: r.color, background: r.bg }}>
-                      {r.label}
-                    </span>
+                  <td className="px-3 py-2.5">
+                    <span className="text-xs font-semibold px-2 py-0.5 rounded-full" style={{ color: rl.color, background: rl.bg }}>{rl.label}</span>
                   </td>
-                  <td className="px-4 py-3">
-                    {isEditing ? (
-                      <div className="flex gap-1">
-                        <button
-                          onClick={() => savePassword(u.email)}
-                          disabled={isSaving}
-                          className="px-2.5 py-1 rounded-lg text-xs font-semibold transition hover:opacity-80 disabled:opacity-50"
-                          style={{ background: 'var(--accent)', color: '#fff' }}
-                        >
-                          {isSaving ? '…' : 'Save'}
-                        </button>
-                        <button
-                          onClick={() => cancelEdit(u.email)}
-                          className="px-2.5 py-1 rounded-lg text-xs font-semibold border transition hover:opacity-70"
-                          style={{ borderColor: 'var(--border2)', color: 'var(--text3)' }}
-                        >
-                          Cancel
-                        </button>
-                      </div>
-                    ) : (
-                      <button
-                        onClick={() => startEdit(u.email, u.password)}
-                        className="px-2.5 py-1 rounded-lg text-xs font-semibold border transition hover:opacity-70"
-                        style={{ borderColor: 'var(--border2)', color: 'var(--text3)' }}
-                      >
-                        Change
-                      </button>
-                    )}
+                  <td className="px-3 py-2.5 whitespace-nowrap">
+                    <ActionButtons
+                      isEditing={isEditing}
+                      isSaving={isSaving}
+                      saved={saved === u.email}
+                      onEdit={() => startEdit(u.email, u.password)}
+                      onSave={() => savePassword(u.email)}
+                      onCancel={() => cancelEdit(u.email)}
+                    />
                   </td>
                 </tr>
               )
@@ -202,6 +118,137 @@ export default function AdminCredentials({ users }: { users: UserRecord[] }) {
           </tbody>
         </table>
       </div>
-    </>
+
+      {/* Mobile cards */}
+      <div className="sm:hidden space-y-2">
+        {users.map(u => {
+          const rl = r(u.role)
+          const isEditing = u.email in editing
+          const isSaving  = saving === u.email
+          return (
+            <div key={u.email} className="rounded-xl border p-3 space-y-2" style={{ background: 'var(--surface)', borderColor: 'var(--border)' }}>
+              <div className="flex items-start justify-between gap-2">
+                <div className="min-w-0">
+                  <p className="font-semibold text-sm truncate" style={{ color: 'var(--text)' }}>{u.name}</p>
+                  <p className="text-xs truncate" style={{ color: 'var(--text3)' }}>{u.email}</p>
+                </div>
+                <span className="text-xs font-semibold px-2 py-0.5 rounded-full flex-shrink-0" style={{ color: rl.color, background: rl.bg }}>{rl.label}</span>
+              </div>
+              <div className="space-y-1">
+                <PasswordCell
+                  show={!!showPw[u.email]}
+                  password={u.password}
+                  editing={isEditing ? editing[u.email] : undefined}
+                  error={error[u.email]}
+                  saved={saved === u.email}
+                  onToggleShow={() => toggleShow(u.email)}
+                  onChange={v => setEditing(e => ({ ...e, [u.email]: v }))}
+                  onEnter={() => savePassword(u.email)}
+                  onEsc={() => cancelEdit(u.email)}
+                />
+                <div className="flex justify-end">
+                  <ActionButtons
+                    isEditing={isEditing}
+                    isSaving={isSaving}
+                    saved={saved === u.email}
+                    onEdit={() => startEdit(u.email, u.password)}
+                    onSave={() => savePassword(u.email)}
+                    onCancel={() => cancelEdit(u.email)}
+                  />
+                </div>
+              </div>
+            </div>
+          )
+        })}
+      </div>
+    </div>
+  )
+}
+
+function PasswordCell({
+  show, password, editing, error, saved,
+  onToggleShow, onChange, onEnter, onEsc,
+}: {
+  show: boolean
+  password: string
+  editing?: string
+  error?: string
+  saved?: boolean
+  onToggleShow: () => void
+  onChange: (v: string) => void
+  onEnter: () => void
+  onEsc: () => void
+}) {
+  if (editing !== undefined) {
+    return (
+      <div className="space-y-1">
+        <input
+          type="text"
+          value={editing}
+          onChange={e => onChange(e.target.value)}
+          onKeyDown={e => { if (e.key === 'Enter') onEnter(); if (e.key === 'Escape') onEsc() }}
+          className="w-full px-2 py-1 rounded-lg border text-xs font-mono"
+          style={{ background: 'var(--surface2)', borderColor: 'var(--accent)', color: 'var(--text)', outline: 'none' }}
+          autoFocus
+        />
+        {error && <p className="text-[10px]" style={{ color: '#dc2626' }}>{error}</p>}
+      </div>
+    )
+  }
+  if (saved) {
+    return <p className="text-xs font-medium" style={{ color: '#059669' }}>✓ Password updated</p>
+  }
+  return (
+    <div className="flex items-center gap-1.5">
+      <span className="font-mono text-xs" style={{ color: 'var(--text2)' }}>
+        {show ? password : '•'.repeat(Math.min(password.length, 12))}
+      </span>
+      <button onClick={onToggleShow} className="text-sm opacity-50 hover:opacity-100 transition-opacity" tabIndex={-1}>
+        {show ? '🙈' : '👁'}
+      </button>
+    </div>
+  )
+}
+
+function ActionButtons({
+  isEditing, isSaving, saved, onEdit, onSave, onCancel,
+}: {
+  isEditing: boolean
+  isSaving: boolean
+  saved: boolean
+  onEdit: () => void
+  onSave: () => void
+  onCancel: () => void
+}) {
+  if (saved) return null
+  if (isEditing) {
+    return (
+      <div className="flex gap-1">
+        <button
+          onClick={onSave}
+          disabled={isSaving}
+          className="px-2.5 py-1 rounded-lg text-xs font-semibold transition hover:opacity-80 disabled:opacity-50"
+          style={{ background: 'var(--accent)', color: '#fff' }}
+        >
+          {isSaving ? '…' : 'Save'}
+        </button>
+        <button
+          onClick={onCancel}
+          className="px-2.5 py-1 rounded-lg text-xs font-semibold border transition hover:opacity-70"
+          style={{ borderColor: 'var(--border2)', color: 'var(--text3)' }}
+        >
+          Cancel
+        </button>
+      </div>
+    )
+  }
+  return (
+    <button
+      onClick={onEdit}
+      className="px-2.5 py-1 rounded-lg text-xs font-semibold border transition hover:opacity-70"
+      style={{ borderColor: 'var(--border2)', color: 'var(--text3)' }}
+    >
+      Change
+    </button>
   )
 }
