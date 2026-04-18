@@ -74,15 +74,13 @@ export async function POST(req: NextRequest) {
     // eslint-disable-next-line @typescript-eslint/no-explicit-any
     const existingRows: number = (existing.data.values as any[] | null | undefined)?.length ?? 0
 
-    // Write header row if sheet is empty
-    if (existingRows === 0) {
-      await sheets.spreadsheets.values.update({
-        spreadsheetId: sheetId,
-        range: tab ? `${tab}!A1` : 'A1',
-        valueInputOption: 'USER_ENTERED',
-        requestBody: { values: [headers] },
-      })
-    }
+    // Always update header row to fix stale column order (e.g. missing channels_published)
+    await sheets.spreadsheets.values.update({
+      spreadsheetId: sheetId,
+      range: tab ? `${tab}!A1` : 'A1',
+      valueInputOption: 'USER_ENTERED',
+      requestBody: { values: [headers] },
+    })
 
     // Build data rows
     const rows = outcomes.map((outcome, i) => {
