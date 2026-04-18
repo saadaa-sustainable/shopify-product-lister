@@ -2,7 +2,6 @@ import { getSessionUser } from '@/lib/auth'
 import Card from '@/components/Card'
 import AdminCredentials from '@/components/AdminCredentials'
 import AdminUserManager from '@/components/AdminUserManager'
-import FixSheetButton from '@/components/FixSheetButton'
 import HelpTips from '@/components/HelpTips'
 
 const ADMIN_TIPS = [
@@ -78,13 +77,6 @@ export default async function AdminPage() {
           </a>
         </div>
       </Card>
-
-      {/* Sheet maintenance */}
-      {process.env.GOOGLE_SHEET_ID && (
-        <Card icon="🔧" title="Sheet Maintenance" subtitle="Fix tab names, headers, and formatting in the Google Sheet">
-          <FixSheetButton />
-        </Card>
-      )}
 
     </div>
   )

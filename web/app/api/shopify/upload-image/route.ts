@@ -5,7 +5,6 @@ import { getSessionUser } from '@/lib/auth'
 
 export const runtime = 'nodejs'
 
-// ⚠️ This writes to Shopify — confirmed by user (Rule #1)
 export async function POST(req: NextRequest) {
   const store   = process.env.SHOPIFY_STORE
   const token   = process.env.SHOPIFY_ACCESS_TOKEN
@@ -21,6 +20,7 @@ export async function POST(req: NextRequest) {
     filename: string
   }
 
+  // Upload image to Shopify
   const res = await fetch(`https://${store}/admin/api/${version}/products/${productId}/images.json`, {
     method: 'POST',
     headers: { 'X-Shopify-Access-Token': token, 'Content-Type': 'application/json' },
@@ -32,18 +32,42 @@ export async function POST(req: NextRequest) {
     return NextResponse.json({ error: json.errors ?? 'Upload failed' }, { status: res.status })
   }
 
+  const imgSrc: string = json.image?.src ?? ''
+
+  // Fetch product title (non-blocking if it fails)
+  let prodTitle: string = productId
+  try {
+    const pr = await fetch(`https://${store}/admin/api/${version}/products/${productId}.json?fields=title`, {
+      headers: { 'X-Shopify-Access-Token': token },
+    })
+    if (pr.ok) prodTitle = (await pr.json()).product?.title ?? productId
+  } catch { /* */ }
+
   const caller = await getSessionUser()
-  logChange(caller?.name ?? 'Unknown', caller?.role ?? '', 'Image Uploaded', `${filename} → product ${productId}`)
+  const name   = caller?.name ?? 'Unknown'
+  const role   = caller?.role ?? ''
+
+  logChange(name, role, 'Image Uploaded', `"${filename}" added to "${prodTitle}" — ${imgSrc}`)
+
+  const imagePreview = imgSrc
+    ? `<div style="margin-top:12px;text-align:center">
+        <img src="${imgSrc}" alt="${filename}"
+          style="max-width:200px;max-height:200px;border-radius:8px;border:1px solid #eee;object-fit:cover" />
+        <p style="font-size:11px;color:#999;margin:6px 0 0">${filename}</p>
+       </div>`
+    : ''
+
   await sendEmail(
-    `Image uploaded: ${filename}`,
+    `Image uploaded to "${prodTitle}"`,
     'Product Image Uploaded',
     [
-      { label: 'File',       value: filename },
-      { label: 'Product ID', value: productId },
-      { label: 'Uploaded by', value: caller?.name ?? 'Unknown' },
-      { label: 'Time',       value: new Date().toLocaleString('en-IN', { timeZone: 'Asia/Kolkata' }) },
-    ]
+      { label: 'Product',     value: prodTitle },
+      { label: 'File',        value: filename },
+      { label: 'Uploaded by', value: name },
+      { label: 'Time',        value: new Date().toLocaleString('en-IN', { timeZone: 'Asia/Kolkata' }) },
+    ],
+    imagePreview,
   )
 
-  return NextResponse.json({ src: json.image?.src, id: json.image?.id })
+  return NextResponse.json({ src: imgSrc, id: json.image?.id })
 }

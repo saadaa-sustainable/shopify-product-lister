@@ -60,29 +60,30 @@ export async function POST(req: NextRequest) {
     const sheets = google.sheets({ version: 'v4', auth })
 
     // Resolve which tab to write to: env var → auto-detect first sheet title
-    let tab = process.env.GOOGLE_SHEET_WORKSHEET ?? ''
-    if (!tab) {
+    let tabName = process.env.GOOGLE_SHEET_WORKSHEET ?? ''
+    if (!tabName) {
       const meta = await sheets.spreadsheets.get({ spreadsheetId: sheetId, fields: 'sheets.properties.title' })
-      tab = meta.data.sheets?.[0]?.properties?.title ?? ''
+      tabName = meta.data.sheets?.[0]?.properties?.title ?? ''
     }
+    // Wrap names with spaces/special chars in single quotes for A1 notation
+    const tabRef = (name: string) => name ? (name.includes(' ') ? `'${name}'` : name) : ''
 
     // Determine headers
     const inputCols = inputRows.length > 0 ? Object.keys(inputRows[0]) : []
     const headers = [...OUTPUT_COLS, ...inputCols.filter(c => !OUTPUT_COLS.includes(c))]
 
     // Check if sheet is empty (row 1)
+    const ref = tabRef(tabName)
     const existingRes = await sheets.spreadsheets.values.get({
       spreadsheetId: sheetId,
-      range: tab ? `${tab}!A1:A1` : 'A1:A1',
+      range: ref ? `${ref}!A1:A1` : 'A1:A1',
     })
     const isEmpty = !existingRes.data.values?.length
-
-    const targetRange = tab ? `${tab}!A1` : 'A1'
 
     if (isEmpty) {
       await sheets.spreadsheets.values.update({
         spreadsheetId: sheetId,
-        range: targetRange,
+        range: ref ? `${ref}!A1` : 'A1',
         valueInputOption: 'USER_ENTERED',
         requestBody: { values: [headers] },
       })
@@ -119,10 +120,9 @@ export async function POST(req: NextRequest) {
       return headers.map(h => (h in outVals ? outVals[h] : (inputRow[h] ?? '')))
     })
 
-    const appendRange = tab ? `${tab}!A1` : 'A1'
     await sheets.spreadsheets.values.append({
       spreadsheetId: sheetId,
-      range: appendRange,
+      range: ref ? `${ref}!A1` : 'A1',
       valueInputOption: 'USER_ENTERED',
       requestBody: { values: rows },
     })
