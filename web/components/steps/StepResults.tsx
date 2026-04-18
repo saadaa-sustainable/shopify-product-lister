@@ -22,6 +22,13 @@ function StatusBadge({ status }: { status: UploadOutcome['status'] }) {
   )
 }
 
+const SHOPIFY_STORE = process.env.NEXT_PUBLIC_SHOPIFY_STORE ?? ''
+
+function adminLink(shopifyId?: string) {
+  if (!shopifyId || !SHOPIFY_STORE) return null
+  return `https://${SHOPIFY_STORE}/admin/products/${shopifyId}`
+}
+
 export default function StepResults() {
   const { state, dispatch } = useWizard()
   const outcomes = state.uploadResults ?? []
@@ -100,6 +107,13 @@ export default function StepResults() {
               )}
               <span>Channels: {o.channelsPublished}</span>
             </div>
+            {adminLink(o.shopifyId) && (
+              <a href={adminLink(o.shopifyId)!} target="_blank" rel="noopener noreferrer"
+                className="inline-block text-xs font-medium mt-2 transition hover:opacity-70"
+                style={{ color: 'var(--accent)' }}>
+                View in Shopify admin ↗
+              </a>
+            )}
             {o.productError && (
               <p className="text-xs text-red-400 mt-1.5 flex items-start gap-1">
                 <span>·</span> {o.productError}
@@ -114,7 +128,7 @@ export default function StepResults() {
         <table className="w-full text-sm">
           <thead>
             <tr style={{ background: 'var(--surface2)' }}>
-              {['Row', 'Product', 'Status', 'ID', 'Handle', 'Category', 'Metafields', 'Channels'].map(h => (
+              {['Row', 'Product', 'Status', 'ID', 'Handle', 'Category', 'Metafields', 'Channels', ''].map(h => (
                 <th key={h} className="px-4 py-3 text-left font-semibold text-xs uppercase tracking-wide whitespace-nowrap"
                   style={{ color: 'var(--text3)' }}>{h}</th>
               ))}
@@ -133,6 +147,15 @@ export default function StepResults() {
                   <td className="px-4 py-3 text-xs" style={{ color: 'var(--text2)' }}>{o.categorySet ?? '—'}</td>
                   <td className="px-4 py-3 text-xs" style={{ color: 'var(--text2)' }}>{o.metafields.length ? `${mfOk}/${o.metafields.length}` : '—'}</td>
                   <td className="px-4 py-3 text-xs" style={{ color: 'var(--text2)' }}>{o.channelsPublished}</td>
+                  <td className="px-4 py-3">
+                    {adminLink(o.shopifyId) && (
+                      <a href={adminLink(o.shopifyId)!} target="_blank" rel="noopener noreferrer"
+                        className="text-xs font-medium whitespace-nowrap transition hover:opacity-70"
+                        style={{ color: 'var(--accent)' }}>
+                        View ↗
+                      </a>
+                    )}
+                  </td>
                 </tr>
               )
             })}

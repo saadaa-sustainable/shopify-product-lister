@@ -36,14 +36,21 @@ function loadCredentials(): Record<string, unknown> | null {
 export async function POST(req: NextRequest) {
   const sheetId   = process.env.GOOGLE_SHEET_ID
   const worksheet = process.env.GOOGLE_SHEET_WORKSHEET ?? ''
-  const creds     = loadCredentials()
+
+  let creds: Record<string, unknown> | null = null
+  try {
+    creds = loadCredentials()
+  } catch (e) {
+    return NextResponse.json({ skipped: true, reason: `Credentials parse error: ${String(e)}` })
+  }
 
   if (!creds || !sheetId) {
     const reason = !sheetId ? 'GOOGLE_SHEET_ID not set' : 'Google credentials not configured'
     return NextResponse.json({ skipped: true, reason })
   }
 
-  const { outcomes, inputRows, storeDomain } = (await req.json()) as SheetsBody
+  const { outcomes, inputRows } = (await req.json()) as SheetsBody
+  const storeDomain = process.env.SHOPIFY_STORE ?? ''
 
   try {
     const { google } = await import('googleapis')

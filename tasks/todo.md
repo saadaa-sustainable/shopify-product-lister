@@ -1,7 +1,7 @@
 # Shopify Product Lister — Todo
 
 ## 🔴 High priority
-- [ ] Deploy to Vercel — push to GitHub, set env vars, test preview URL
+- [ ] Add NEXT_PUBLIC_SHOPIFY_STORE env var to Vercel dashboard + redeploy
 - [ ] Mobile QA on a real phone (upload, stepper, confirm dialog, results)
 
 ## 🟡 Medium priority
@@ -10,7 +10,6 @@
 
 ## 🟢 Nice to have
 - [ ] Download results as Excel (currently CSV only)
-- [ ] Direct Shopify admin link in results table for each created product
 - [ ] Batch size control (how many rows to upload at once)
 
 ## ✅ Done
@@ -30,3 +29,7 @@
 - [x] Status badges readable in light + dark mode
 - [x] Rule #1 (Shopify writes need confirmation) in CLAUDE.md + memory
 - [x] Rule #2 (plan + todo list every response) in CLAUDE.md
+- [x] Deploy to Vercel (live at product-lister-saadaa.vercel.app)
+- [x] Google Sheets JSON crash fixed (loadCredentials wrapped in try-catch)
+- [x] Sheets URL now uses server-side SHOPIFY_STORE (not empty client-passed string)
+- [x] Direct Shopify admin links in results table (desktop "View ↗" + mobile "View in Shopify admin ↗")
