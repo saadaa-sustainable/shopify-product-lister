@@ -1,4 +1,6 @@
 import { NextRequest, NextResponse } from 'next/server'
+import { sendEmail } from '@/lib/email'
+import { getSessionUser } from '@/lib/auth'
 
 export const runtime = 'nodejs'
 
@@ -28,6 +30,18 @@ export async function POST(req: NextRequest) {
   if (!res.ok) {
     return NextResponse.json({ error: json.errors ?? 'Upload failed' }, { status: res.status })
   }
+
+  const caller = await getSessionUser()
+  await sendEmail(
+    `Image uploaded: ${filename}`,
+    'Product Image Uploaded',
+    [
+      { label: 'File',       value: filename },
+      { label: 'Product ID', value: productId },
+      { label: 'Uploaded by', value: caller?.name ?? 'Unknown' },
+      { label: 'Time',       value: new Date().toLocaleString('en-IN', { timeZone: 'Asia/Kolkata' }) },
+    ]
+  )
 
   return NextResponse.json({ src: json.image?.src, id: json.image?.id })
 }

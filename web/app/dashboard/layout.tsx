@@ -22,7 +22,7 @@ export default async function DashboardLayout({ children }: { children: React.Re
                 <p className="font-bold text-sm leading-tight" style={{ color: 'var(--text)' }}>Shopify Product Lister</p>
                 <p className="text-xs" style={{ color: 'var(--text3)' }}>Bulk upload · AI enrichment</p>
               </div>
-              <p className="font-bold text-sm sm:hidden" style={{ color: 'var(--text)' }}>Product Lister</p>
+              <p className="font-bold text-sm sm:hidden" style={{ color: 'var(--text)' }}>Shopify Product Lister</p>
               {user && <NavLinks role={user.role} current="dashboard" />}
             </div>
 

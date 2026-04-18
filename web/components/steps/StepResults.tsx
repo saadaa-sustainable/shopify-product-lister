@@ -34,12 +34,37 @@ export default function StepResults() {
   const { state, dispatch } = useWizard()
   const outcomes = state.uploadResults ?? []
   const cardRef = useRef<HTMLDivElement>(null)
+  const notifiedRef = useRef(false)
 
   useEffect(() => {
     if (outcomes.length > 0) {
       setTimeout(() => cardRef.current?.scrollIntoView({ behavior: 'smooth', block: 'start' }), 100)
     }
   }, [outcomes.length])
+
+  useEffect(() => {
+    if (outcomes.length === 0 || notifiedRef.current) return
+    notifiedRef.current = true
+    const success = outcomes.filter(o => o.status === 'success').length
+    const partial  = outcomes.filter(o => o.status === 'partial').length
+    const error    = outcomes.filter(o => o.status === 'error').length
+    fetch('/api/notify/upload-complete', {
+      method: 'POST',
+      headers: { 'Content-Type': 'application/json' },
+      body: JSON.stringify({
+        total: outcomes.length,
+        success,
+        partial,
+        error,
+        products: outcomes.map(o => ({
+          title: o.productName,
+          handle: o.handle ?? '',
+          status: o.status,
+          shopifyId: o.shopifyId,
+        })),
+      }),
+    }).catch(() => { /* non-blocking */ })
+  }, [outcomes])
 
   const s = outcomes.filter(o => o.status === 'success').length
   const p = outcomes.filter(o => o.status === 'partial').length

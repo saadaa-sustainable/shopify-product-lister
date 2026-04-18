@@ -63,7 +63,7 @@ export default function LoginPage() {
             🛍️
           </div>
           <h1 className="text-2xl font-bold tracking-tight" style={{ color: 'var(--text)' }}>
-            Saadaa Product Lister
+            Saadaa Shopify Product Lister
           </h1>
           <p className="text-sm mt-1.5" style={{ color: 'var(--text3)' }}>
             Sign in with your team account

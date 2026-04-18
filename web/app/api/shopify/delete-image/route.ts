@@ -1,4 +1,6 @@
 import { NextRequest, NextResponse } from 'next/server'
+import { sendEmail } from '@/lib/email'
+import { getSessionUser } from '@/lib/auth'
 
 export const runtime = 'nodejs'
 
@@ -28,6 +30,18 @@ export async function DELETE(req: NextRequest) {
   if (!res.ok && res.status !== 404) {
     return NextResponse.json({ error: 'Delete failed' }, { status: res.status })
   }
+
+  const caller = await getSessionUser()
+  await sendEmail(
+    `Image deleted from product ${productId}`,
+    'Product Image Deleted',
+    [
+      { label: 'Product ID', value: productId },
+      { label: 'Image ID',   value: imageId },
+      { label: 'Deleted by', value: caller?.name ?? 'Unknown' },
+      { label: 'Time',       value: new Date().toLocaleString('en-IN', { timeZone: 'Asia/Kolkata' }) },
+    ]
+  )
 
   return NextResponse.json({ ok: true })
 }
