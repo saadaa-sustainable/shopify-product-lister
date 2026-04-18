@@ -74,8 +74,11 @@ export default function StepUploadShopify() {
       setDoneRows(i + 1)
     }
 
+    // Merge with any kept outcomes from a previous retry run, sort by row index
+    const merged = [...state.keptOutcomes, ...outcomes].sort((a, b) => a.rowIndex - b.rowIndex)
+
     // Show results + confetti immediately — don't wait for Sheets
-    dispatch({ type: 'SET_UPLOAD_RESULTS', results: outcomes })
+    dispatch({ type: 'SET_UPLOAD_RESULTS', results: merged })
     fireConfetti()
     notifyDone(outcomes)
     setUploading(false)
@@ -84,7 +87,7 @@ export default function StepUploadShopify() {
     fetch('/api/sheets', {
       method: 'POST',
       headers: { 'Content-Type': 'application/json' },
-      body: JSON.stringify({ outcomes, inputRows: state.rows, storeDomain: '' }),
+      body: JSON.stringify({ outcomes: merged, inputRows: state.rows, storeDomain: '' }),
     })
       .then(r => r.json())
       .then(logData => {

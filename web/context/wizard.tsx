@@ -36,6 +36,7 @@ interface WizardState {
   rows: ProductRow[]
   validation: ValidationResult[] | null
   uploadResults: UploadOutcome[] | null
+  keptOutcomes: UploadOutcome[]
   sheetLogStatus: { kind: 'ok' | 'error' | 'skipped'; msg: string } | null
 }
 
@@ -44,6 +45,7 @@ type Action =
   | { type: 'SET_VALIDATION'; results: ValidationResult[] }
   | { type: 'SET_UPLOAD_RESULTS'; results: UploadOutcome[] }
   | { type: 'SET_SHEET_LOG'; status: WizardState['sheetLogStatus'] }
+  | { type: 'RETRY_FAILED' }
   | { type: 'RESET' }
 
 const initial: WizardState = {
@@ -51,6 +53,7 @@ const initial: WizardState = {
   rows: [],
   validation: null,
   uploadResults: null,
+  keptOutcomes: [],
   sheetLogStatus: null,
 }
 
@@ -64,6 +67,19 @@ function reducer(state: WizardState, action: Action): WizardState {
       return { ...state, uploadResults: action.results }
     case 'SET_SHEET_LOG':
       return { ...state, sheetLogStatus: action.status }
+    case 'RETRY_FAILED': {
+      const failed = (state.uploadResults ?? []).filter(o => o.status === 'error')
+      const kept   = (state.uploadResults ?? []).filter(o => o.status !== 'error')
+      const failedIndices = new Set(failed.map(o => o.rowIndex))
+      return {
+        ...state,
+        rows: state.rows.filter((_, i) => failedIndices.has(i + 2)),
+        validation: [],      // vacuously all-ok → currentStep() returns 3
+        uploadResults: null,
+        keptOutcomes: kept,
+        sheetLogStatus: null,
+      }
+    }
     case 'RESET':
       return initial
     default:

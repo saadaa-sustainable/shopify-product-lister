@@ -172,6 +172,15 @@ export default function StepResults() {
         >
           📥 Download CSV
         </button>
+        {e > 0 && (
+          <button
+            onClick={() => dispatch({ type: 'RETRY_FAILED' })}
+            className="flex items-center justify-center gap-2 flex-1 sm:flex-none px-5 py-2.5 rounded-xl text-white text-sm font-semibold transition active:scale-95"
+            style={{ background: '#dc2626', boxShadow: '0 2px 10px rgba(220,38,38,0.35)' }}
+          >
+            Retry {e} failed row{e !== 1 ? 's' : ''}
+          </button>
+        )}
         <button
           onClick={() => dispatch({ type: 'RESET' })}
           className="flex items-center justify-center gap-2 flex-1 sm:flex-none px-5 py-2.5 rounded-xl border text-sm font-medium transition hover:opacity-80"
