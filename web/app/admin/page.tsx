@@ -1,5 +1,6 @@
 import { getUsers } from '@/lib/auth'
 import Card from '@/components/Card'
+import AdminCredentials from '@/components/AdminCredentials'
 
 const SHEET_URL = `https://docs.google.com/spreadsheets/d/${process.env.GOOGLE_SHEET_ID ?? ''}/edit`
 const SHOPIFY_URL = `https://${process.env.SHOPIFY_STORE ?? 'admin.shopify.com'}/admin/products`
@@ -64,35 +65,8 @@ export default function AdminPage() {
       </Card>
 
       {/* Passwords reference */}
-      <Card icon="🔑" title="Login Credentials" subtitle="Share these with each team member — change after first login">
-        <div className="overflow-x-auto rounded-xl border" style={{ borderColor: 'var(--border)' }}>
-          <table className="w-full text-sm">
-            <thead>
-              <tr style={{ background: 'var(--surface2)' }}>
-                {['Name', 'Email', 'Password', 'Role'].map(h => (
-                  <th key={h} className="px-4 py-3 text-left text-xs font-semibold uppercase tracking-wide" style={{ color: 'var(--text3)' }}>{h}</th>
-                ))}
-              </tr>
-            </thead>
-            <tbody>
-              {users.map(u => {
-                const r = ROLE_LABELS[u.role] ?? ROLE_LABELS.uploader
-                return (
-                  <tr key={u.email} className="border-t" style={{ borderColor: 'var(--border)' }}>
-                    <td className="px-4 py-3 font-semibold" style={{ color: 'var(--text)' }}>{u.name}</td>
-                    <td className="px-4 py-3 text-xs" style={{ color: 'var(--text2)' }}>{u.email}</td>
-                    <td className="px-4 py-3 font-mono text-xs" style={{ color: 'var(--text2)' }}>{u.password}</td>
-                    <td className="px-4 py-3">
-                      <span className="text-xs font-semibold px-2.5 py-1 rounded-full" style={{ color: r.color, background: r.bg }}>
-                        {r.label}
-                      </span>
-                    </td>
-                  </tr>
-                )
-              })}
-            </tbody>
-          </table>
-        </div>
+      <Card icon="🔑" title="Login Credentials" subtitle="Click 👁 to reveal · click Change to update (copy generated JSON to Vercel)">
+        <AdminCredentials users={users} />
       </Card>
 
       {/* Quick links */}

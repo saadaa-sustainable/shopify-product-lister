@@ -3,6 +3,7 @@ import { jwtVerify } from 'jose'
 
 const PUBLIC_PATHS = ['/login', '/api/auth/login', '/products_template.xlsx']
 const secret = () => new TextEncoder().encode(process.env.AUTH_SECRET ?? 'dev-secret-change-me')
+const VALID_ROLES = new Set(['admin', 'uploader', 'graphic'])
 
 // Which roles are allowed per route prefix
 const ROUTE_ROLES: [string, string[]][] = [
@@ -29,6 +30,18 @@ export async function proxy(req: NextRequest) {
   } catch {
     if (pathname.startsWith('/api/')) return NextResponse.json({ error: 'Unauthorized' }, { status: 401 })
     return NextResponse.redirect(new URL('/login', req.url))
+  }
+
+  // Unknown role (e.g. stale cookie from old auth system) → clear and force re-login
+  if (!VALID_ROLES.has(role)) {
+    if (pathname.startsWith('/api/')) {
+      const r = NextResponse.json({ error: 'Unauthorized' }, { status: 401 })
+      r.cookies.delete('auth')
+      return r
+    }
+    const r = NextResponse.redirect(new URL('/login', req.url))
+    r.cookies.delete('auth')
+    return r
   }
 
   // Role-based route protection

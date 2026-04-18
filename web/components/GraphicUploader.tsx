@@ -2,11 +2,18 @@
 
 import { useState, useCallback, useRef } from 'react'
 
+interface ProductImage {
+  gid: string
+  id: string
+  url: string
+}
+
 interface Product {
   id: string
   title: string
   handle: string
   image: string | null
+  images: ProductImage[]
 }
 
 interface UploadState {
@@ -20,15 +27,21 @@ export default function GraphicUploader() {
   const [products, setProducts] = useState<Product[]>([])
   const [searching, setSearching] = useState(false)
   const [uploadStates, setUploadStates] = useState<Record<string, UploadState>>({})
-  const [previewUrls, setPreviewUrls] = useState<Record<string, string[]>>({})
+  const [productImages, setProductImages] = useState<Record<string, ProductImage[]>>({})
+  const [lightbox, setLightbox] = useState<string | null>(null)
   const searchTimeout = useRef<ReturnType<typeof setTimeout> | null>(null)
+  const dragFrom = useRef<{ productId: string; index: number } | null>(null)
 
   async function search(q: string) {
     setSearching(true)
     try {
       const res = await fetch(`/api/shopify/products?q=${encodeURIComponent(q)}`)
       const data = await res.json()
-      setProducts(data.products ?? [])
+      const prods: Product[] = data.products ?? []
+      setProducts(prods)
+      const imgMap: Record<string, ProductImage[]> = {}
+      for (const p of prods) imgMap[p.id] = p.images ?? []
+      setProductImages(imgMap)
     } catch {
       setProducts([])
     } finally {
@@ -42,13 +55,9 @@ export default function GraphicUploader() {
     searchTimeout.current = setTimeout(() => search(q), 400)
   }
 
-  const handleDrop = useCallback(async (productId: string, files: File[]) => {
+  const handleFiles = useCallback(async (productId: string, files: File[]) => {
     const imageFiles = files.filter(f => f.type.startsWith('image/'))
     if (!imageFiles.length) return
-
-    // Preview
-    const urls = imageFiles.map(f => URL.createObjectURL(f))
-    setPreviewUrls(p => ({ ...p, [productId]: [...(p[productId] ?? []), ...urls] }))
 
     setUploadStates(s => ({ ...s, [productId]: { status: 'uploading', count: 0 } }))
     let uploaded = 0
@@ -61,8 +70,19 @@ export default function GraphicUploader() {
           headers: { 'Content-Type': 'application/json' },
           body: JSON.stringify({ productId, attachment: base64, filename: file.name }),
         })
-        if (res.ok) uploaded++
-        else {
+        if (res.ok) {
+          uploaded++
+          const data = await res.json()
+          if (data.id && data.src) {
+            setProductImages(p => ({
+              ...p,
+              [productId]: [
+                ...(p[productId] ?? []),
+                { gid: `gid://shopify/ProductImage/${data.id}`, id: String(data.id), url: data.src },
+              ],
+            }))
+          }
+        } else {
           const err = await res.json()
           setUploadStates(s => ({ ...s, [productId]: { status: 'error', count: uploaded, error: String(err.error) } }))
           return
@@ -78,115 +98,168 @@ export default function GraphicUploader() {
 
   function onFilePick(productId: string, e: React.ChangeEvent<HTMLInputElement>) {
     const files = Array.from(e.target.files ?? [])
-    if (files.length) handleDrop(productId, files)
+    if (files.length) handleFiles(productId, files)
     e.target.value = ''
-  }
-
-  function onDragOver(e: React.DragEvent) {
-    e.preventDefault()
-    e.dataTransfer.dropEffect = 'copy'
   }
 
   function onDropZone(productId: string, e: React.DragEvent) {
     e.preventDefault()
+    if (dragFrom.current) return // image reorder drag, not file drop
     const files = Array.from(e.dataTransfer.files)
-    handleDrop(productId, files)
+    handleFiles(productId, files)
+  }
+
+  function onDragStartImage(productId: string, index: number) {
+    dragFrom.current = { productId, index }
+  }
+
+  function onDragEndImage() {
+    dragFrom.current = null
+  }
+
+  async function onDropImage(productId: string, toIndex: number) {
+    if (!dragFrom.current || dragFrom.current.productId !== productId) return
+    const fromIndex = dragFrom.current.index
+    if (fromIndex === toIndex) return
+
+    const imgs = [...(productImages[productId] ?? [])]
+    const [moved] = imgs.splice(fromIndex, 1)
+    imgs.splice(toIndex, 0, moved)
+    setProductImages(p => ({ ...p, [productId]: imgs }))
+
+    await fetch('/api/shopify/reorder-images', {
+      method: 'POST',
+      headers: { 'Content-Type': 'application/json' },
+      body: JSON.stringify({ productId, imageId: moved.id, position: toIndex + 1 }),
+    })
   }
 
   const hasResults = products.length > 0
 
   return (
-    <div className="max-w-5xl mx-auto space-y-5">
-      {/* Search */}
-      <div className="rounded-2xl border p-5" style={{ background: 'var(--surface)', borderColor: 'var(--border)', boxShadow: 'var(--shadow-sm)' }}>
-        <div className="flex items-center gap-3 mb-1">
-          <div className="w-9 h-9 rounded-xl flex items-center justify-center text-lg flex-shrink-0"
-            style={{ background: 'rgba(180,83,9,0.1)', border: '1px solid rgba(180,83,9,0.2)' }}>
-            🖼️
-          </div>
-          <div>
-            <h2 className="font-bold text-sm md:text-base" style={{ color: 'var(--text)' }}>Product Image Upload</h2>
-            <p className="text-xs" style={{ color: 'var(--text3)' }}>Search for a product and drop images to upload</p>
-          </div>
-        </div>
-
-        <div className="mt-4 relative">
-          <input
-            type="text"
-            value={query}
-            onChange={e => handleQueryChange(e.target.value)}
-            placeholder="Search products by name…"
-            className="w-full px-4 py-3 rounded-xl border text-sm transition-all"
-            style={{ background: 'var(--surface2)', borderColor: 'var(--border2)', color: 'var(--text)' }}
-            onFocus={e => { e.target.style.borderColor = 'var(--accent)'; e.target.style.boxShadow = '0 0 0 3px var(--accent-soft)' }}
-            onBlur={e => { e.target.style.borderColor = 'var(--border2)'; e.target.style.boxShadow = 'none' }}
+    <>
+      {/* Lightbox */}
+      {lightbox && (
+        <div
+          className="fixed inset-0 z-50 flex items-center justify-center p-4"
+          style={{ background: 'rgba(0,0,0,0.88)' }}
+          onClick={() => setLightbox(null)}
+        >
+          {/* eslint-disable-next-line @next/next/no-img-element */}
+          <img
+            src={lightbox}
+            alt=""
+            className="rounded-xl object-contain"
+            style={{ maxWidth: '92vw', maxHeight: '88vh' }}
+            onClick={e => e.stopPropagation()}
           />
-          {searching && (
-            <div className="absolute right-3 top-1/2 -translate-y-1/2">
-              <div className="w-4 h-4 border-2 border-t-transparent rounded-full animate-spin" style={{ borderColor: 'var(--accent)', borderTopColor: 'transparent' }} />
+          <button
+            className="absolute top-4 right-4 w-10 h-10 flex items-center justify-center rounded-full text-white text-xl font-bold"
+            style={{ background: 'rgba(255,255,255,0.18)' }}
+            onClick={() => setLightbox(null)}
+            aria-label="Close"
+          >
+            ×
+          </button>
+        </div>
+      )}
+
+      <div className="max-w-5xl mx-auto space-y-5">
+        {/* Search */}
+        <div className="rounded-2xl border p-5" style={{ background: 'var(--surface)', borderColor: 'var(--border)', boxShadow: 'var(--shadow-sm)' }}>
+          <div className="flex items-center gap-3 mb-1">
+            <div className="w-9 h-9 rounded-xl flex items-center justify-center text-lg flex-shrink-0"
+              style={{ background: 'rgba(180,83,9,0.1)', border: '1px solid rgba(180,83,9,0.2)' }}>
+              🖼️
             </div>
+            <div>
+              <h2 className="font-bold text-sm md:text-base" style={{ color: 'var(--text)' }}>Product Image Upload</h2>
+              <p className="text-xs" style={{ color: 'var(--text3)' }}>Search for a product, view existing images, and drop new ones to upload</p>
+            </div>
+          </div>
+
+          <div className="mt-4 relative">
+            <input
+              type="text"
+              value={query}
+              onChange={e => handleQueryChange(e.target.value)}
+              placeholder="Search products by name…"
+              className="w-full px-4 py-3 rounded-xl border text-sm transition-all"
+              style={{ background: 'var(--surface2)', borderColor: 'var(--border2)', color: 'var(--text)' }}
+              onFocus={e => { e.target.style.borderColor = 'var(--accent)'; e.target.style.boxShadow = '0 0 0 3px var(--accent-soft)' }}
+              onBlur={e => { e.target.style.borderColor = 'var(--border2)'; e.target.style.boxShadow = 'none' }}
+            />
+            {searching && (
+              <div className="absolute right-3 top-1/2 -translate-y-1/2">
+                <div className="w-4 h-4 border-2 border-t-transparent rounded-full animate-spin" style={{ borderColor: 'var(--accent)', borderTopColor: 'transparent' }} />
+              </div>
+            )}
+          </div>
+
+          {!hasResults && !searching && query.length === 0 && (
+            <button
+              onClick={() => search('')}
+              className="mt-3 text-xs font-medium transition hover:opacity-70"
+              style={{ color: 'var(--accent)' }}
+            >
+              Show recent products →
+            </button>
           )}
         </div>
 
-        {!hasResults && !searching && query.length === 0 && (
-          <button
-            onClick={() => search('')}
-            className="mt-3 text-xs font-medium transition hover:opacity-70"
-            style={{ color: 'var(--accent)' }}
-          >
-            Show recent products →
-          </button>
-        )}
-      </div>
-
-      {/* Product grid */}
-      {hasResults && (
-        <div className="grid grid-cols-1 sm:grid-cols-2 lg:grid-cols-3 gap-4">
-          {products.map(p => {
-            const state = uploadStates[p.id]
-            const previews = previewUrls[p.id] ?? []
-            return (
+        {/* Product grid */}
+        {hasResults && (
+          <div className="grid grid-cols-1 sm:grid-cols-2 lg:grid-cols-3 gap-4">
+            {products.map(p => (
               <ProductImageCard
                 key={p.id}
                 product={p}
-                state={state}
-                previews={previews}
-                onDragOver={onDragOver}
-                onDrop={e => onDropZone(p.id, e)}
+                state={uploadStates[p.id]}
+                existingImages={productImages[p.id] ?? []}
+                onDropZone={e => onDropZone(p.id, e)}
                 onFilePick={e => onFilePick(p.id, e)}
+                onImageClick={url => setLightbox(url)}
+                onDragStartImage={(i) => onDragStartImage(p.id, i)}
+                onDragEndImage={onDragEndImage}
+                onDropImage={(i) => onDropImage(p.id, i)}
               />
-            )
-          })}
-        </div>
-      )}
+            ))}
+          </div>
+        )}
 
-      {!hasResults && !searching && query.length > 0 && (
-        <div className="text-center py-12" style={{ color: 'var(--text3)' }}>
-          <p className="text-4xl mb-3">🔍</p>
-          <p className="text-sm">No products found for &ldquo;{query}&rdquo;</p>
-        </div>
-      )}
-    </div>
+        {!hasResults && !searching && query.length > 0 && (
+          <div className="text-center py-12" style={{ color: 'var(--text3)' }}>
+            <p className="text-4xl mb-3">🔍</p>
+            <p className="text-sm">No products found for &ldquo;{query}&rdquo;</p>
+          </div>
+        )}
+      </div>
+    </>
   )
 }
 
 function ProductImageCard({
-  product, state, previews, onDragOver, onDrop, onFilePick,
+  product, state, existingImages, onDropZone, onFilePick, onImageClick,
+  onDragStartImage, onDragEndImage, onDropImage,
 }: {
   product: Product
   state?: UploadState
-  previews: string[]
-  onDragOver: (e: React.DragEvent) => void
-  onDrop: (e: React.DragEvent) => void
+  existingImages: ProductImage[]
+  onDropZone: (e: React.DragEvent) => void
   onFilePick: (e: React.ChangeEvent<HTMLInputElement>) => void
+  onImageClick: (url: string) => void
+  onDragStartImage: (index: number) => void
+  onDragEndImage: () => void
+  onDropImage: (toIndex: number) => void
 }) {
   const inputId = `file-${product.id}`
   const isDone = state?.status === 'done'
   const isUploading = state?.status === 'uploading'
   const isError = state?.status === 'error'
+  const [dragOver, setDragOver] = useState<number | null>(null)
 
   return (
-    <div className="rounded-2xl border overflow-hidden" style={{ background: 'var(--surface)', borderColor: 'var(--border)', boxShadow: 'var(--shadow-sm)' }}>
+    <div className="rounded-2xl border overflow-hidden flex flex-col" style={{ background: 'var(--surface)', borderColor: 'var(--border)', boxShadow: 'var(--shadow-sm)' }}>
       {/* Product header */}
       <div className="px-4 py-3 border-b flex items-center gap-3" style={{ borderColor: 'var(--border)' }}>
         {product.image ? (
@@ -203,37 +276,84 @@ function ProductImageCard({
         </div>
       </div>
 
-      {/* Drop zone */}
+      {/* Existing images gallery */}
+      {existingImages.length > 0 && (
+        <div className="px-4 pt-3 pb-1">
+          <p className="text-xs font-medium mb-2" style={{ color: 'var(--text3)' }}>
+            {existingImages.length} existing image{existingImages.length !== 1 ? 's' : ''} · drag to reorder
+          </p>
+          <div className="flex flex-wrap gap-1.5">
+            {existingImages.map((img, i) => (
+              <div
+                key={img.gid}
+                draggable
+                onDragStart={() => onDragStartImage(i)}
+                onDragEnd={onDragEndImage}
+                onDragOver={e => { e.preventDefault(); setDragOver(i) }}
+                onDragLeave={() => setDragOver(null)}
+                onDrop={e => { e.preventDefault(); setDragOver(null); onDropImage(i) }}
+                className="relative group cursor-grab active:cursor-grabbing"
+                style={{
+                  outline: dragOver === i ? '2px solid var(--accent)' : '2px solid transparent',
+                  borderRadius: '8px',
+                  transition: 'outline 0.1s',
+                }}
+              >
+                {/* eslint-disable-next-line @next/next/no-img-element */}
+                <img
+                  src={img.url}
+                  alt=""
+                  className="w-14 h-14 rounded-lg object-cover select-none"
+                  onClick={() => onImageClick(img.url)}
+                  draggable={false}
+                />
+                {/* Position badge */}
+                <span
+                  className="absolute top-0.5 left-0.5 text-[9px] font-bold w-4 h-4 flex items-center justify-center rounded-full"
+                  style={{ background: 'rgba(0,0,0,0.55)', color: '#fff' }}
+                >
+                  {i + 1}
+                </span>
+                {/* Click hint overlay */}
+                <div
+                  className="absolute inset-0 rounded-lg opacity-0 group-hover:opacity-100 flex items-center justify-center transition-opacity"
+                  style={{ background: 'rgba(0,0,0,0.35)' }}
+                  onClick={() => onImageClick(img.url)}
+                >
+                  <span className="text-white text-xs">🔍</span>
+                </div>
+              </div>
+            ))}
+          </div>
+        </div>
+      )}
+
+      {/* Drop zone for new uploads */}
       <label
         htmlFor={inputId}
-        onDragOver={onDragOver}
-        onDrop={onDrop}
-        className="block cursor-pointer transition-all"
-        style={{ padding: '16px' }}
+        onDragOver={e => { e.preventDefault(); e.dataTransfer.dropEffect = 'copy' }}
+        onDrop={onDropZone}
+        className="block cursor-pointer transition-all flex-1"
+        style={{ padding: '12px 16px' }}
       >
         <div
           className="rounded-xl border-2 border-dashed flex flex-col items-center justify-center gap-2 transition-all"
           style={{
             borderColor: isDone ? 'rgba(5,150,105,0.4)' : isError ? 'rgba(220,38,38,0.4)' : 'var(--border2)',
             background: isDone ? 'rgba(5,150,105,0.05)' : isError ? 'rgba(220,38,38,0.05)' : 'var(--surface2)',
-            minHeight: '120px',
+            minHeight: '90px',
           }}
         >
-          {previews.length > 0 ? (
-            <div className="flex flex-wrap gap-1.5 p-2">
-              {previews.map((url, i) => (
-                // eslint-disable-next-line @next/next/no-img-element
-                <img key={i} src={url} alt="" className="w-14 h-14 rounded-lg object-cover" />
-              ))}
-            </div>
-          ) : (
-            <>
-              <span className="text-2xl">{isUploading ? '⏳' : isDone ? '✅' : isError ? '❌' : '📁'}</span>
-              <p className="text-xs text-center font-medium" style={{ color: 'var(--text3)' }}>
-                {isUploading ? 'Uploading…' : isDone ? `${state.count} image${state.count !== 1 ? 's' : ''} uploaded` : isError ? state.error : 'Drop images here or click to browse'}
-              </p>
-            </>
-          )}
+          <span className="text-2xl">{isUploading ? '⏳' : isDone ? '✅' : isError ? '❌' : '📁'}</span>
+          <p className="text-xs text-center font-medium" style={{ color: 'var(--text3)' }}>
+            {isUploading
+              ? 'Uploading…'
+              : isDone
+              ? `${state.count} image${state.count !== 1 ? 's' : ''} uploaded`
+              : isError
+              ? state.error
+              : 'Drop new images here or click to browse'}
+          </p>
         </div>
         <input id={inputId} type="file" multiple accept="image/*" className="hidden" onChange={onFilePick} />
       </label>
@@ -260,10 +380,7 @@ function ProductImageCard({
 async function fileToBase64(file: File): Promise<string> {
   return new Promise((resolve, reject) => {
     const reader = new FileReader()
-    reader.onload = () => {
-      const result = reader.result as string
-      resolve(result.split(',')[1])
-    }
+    reader.onload = () => resolve((reader.result as string).split(',')[1])
     reader.onerror = reject
     reader.readAsDataURL(file)
   })
