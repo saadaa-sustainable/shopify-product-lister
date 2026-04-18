@@ -341,7 +341,7 @@ function ProductImageCard({
                   <img
                     src={img.url}
                     alt=""
-                    className="w-14 h-14 rounded-lg object-cover select-none"
+                    className="w-20 h-20 rounded-lg object-cover select-none"
                     onClick={() => onImageClick(img.url)}
                     draggable={false}
                   />
@@ -352,23 +352,21 @@ function ProductImageCard({
                   >
                     {i + 1}
                   </span>
-                  {/* Hover overlay: zoom + delete */}
+                  {/* Delete button — always visible on mobile, hover-only on desktop */}
+                  <button
+                    onClick={e => { e.stopPropagation(); onDeleteImage(img.id) }}
+                    disabled={isDeleting}
+                    className="absolute top-0.5 right-0.5 w-5 h-5 flex items-center justify-center rounded-full text-[11px] font-bold leading-none transition hover:scale-110 md:opacity-0 md:group-hover:opacity-100"
+                    style={{ background: '#ef4444', color: '#fff' }}
+                    title="Delete from Shopify"
+                  >×</button>
+                  {/* Desktop zoom hint overlay (hover only) */}
                   <div
-                    className="absolute inset-0 rounded-lg opacity-0 group-hover:opacity-100 flex items-end justify-between transition-opacity p-0.5"
-                    style={{ background: 'rgba(0,0,0,0.32)' }}
+                    className="absolute inset-0 rounded-lg hidden md:flex opacity-0 group-hover:opacity-100 items-center justify-center transition-opacity"
+                    style={{ background: 'rgba(0,0,0,0.28)' }}
+                    onClick={() => onImageClick(img.url)}
                   >
-                    <button
-                      onClick={e => { e.stopPropagation(); onImageClick(img.url) }}
-                      className="text-white text-xs leading-none"
-                      title="View full size"
-                    >🔍</button>
-                    <button
-                      onClick={e => { e.stopPropagation(); onDeleteImage(img.id) }}
-                      disabled={isDeleting}
-                      className="w-4 h-4 flex items-center justify-center rounded-full text-[10px] font-bold leading-none transition hover:scale-110"
-                      style={{ background: '#ef4444', color: '#fff' }}
-                      title="Delete from Shopify"
-                    >×</button>
+                    <span className="text-white text-sm pointer-events-none">🔍</span>
                   </div>
                 </div>
               )
