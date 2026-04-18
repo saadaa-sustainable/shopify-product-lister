@@ -18,12 +18,6 @@ export default async function DashboardLayout({ children }: { children: React.Re
             style={{ borderColor: 'var(--border)' }}
           >
             <div className="flex items-center gap-3">
-              <div
-                className="w-8 h-8 rounded-lg flex items-center justify-center text-base flex-shrink-0"
-                style={{ background: 'var(--accent-soft)', border: '1px solid rgba(99,102,241,0.25)' }}
-              >
-                🛍️
-              </div>
               <div className="hidden sm:block">
                 <p className="font-bold text-sm leading-tight" style={{ color: 'var(--text)' }}>Shopify Product Lister</p>
                 <p className="text-xs" style={{ color: 'var(--text3)' }}>Bulk upload · AI enrichment</p>

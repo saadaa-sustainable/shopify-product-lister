@@ -41,7 +41,7 @@ export default function NavLinks({ role, current }: Props) {
   return (
     <>
       {/* Desktop nav */}
-      <nav className="hidden md:flex items-center gap-1 ml-4">
+      <nav className="hidden md:flex items-center gap-1">
         {visible.map(l => (
           <Link
             key={l.href}
@@ -54,8 +54,8 @@ export default function NavLinks({ role, current }: Props) {
         ))}
       </nav>
 
-      {/* Mobile hamburger */}
-      <div ref={menuRef} className="relative md:hidden ml-3">
+      {/* Mobile hamburger — order:-1 makes it the first child in parent flex */}
+      <div ref={menuRef} className="relative md:hidden" style={{ order: -1 }}>
         <button
           onClick={() => setMobileOpen(o => !o)}
           aria-label="Navigation menu"
