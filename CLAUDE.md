@@ -18,22 +18,27 @@ Before touching any such code, stop and ask: **"This will write to Shopify — c
 
 The live store (`saadaa-design.myshopify.com`) is production. Unintended writes cannot be automatically reversed.
 
-## ⚠️ RULE #2 — ALWAYS PLAN FIRST, TODO LIST IN EVERY RESPONSE
+## ⚠️ RULE #2 — ALWAYS PLAN FIRST, TODO TABLE IN EVERY RESPONSE
 
 **Before answering any task**, even small ones:
 1. Write a todo list with checkable items (`tasks/todo.md`)
 2. State the plan briefly before doing any work
 3. **End EVERY response** with the current todo list so the user can see it without scrolling up
 
-The todo list must appear at the bottom of every single response, formatted as:
+The todo list must appear at the bottom of every single response as a **markdown table** with priority column:
 
 ```
 ---
 📋 TODO
-- [x] Done item
-- [ ] Pending item
+
+| Status | Task | Priority |
+|--------|------|----------|
+| ✅ | Done item | High |
+| 🔲 | Pending item | Medium |
+| 🔲 | Pending item | Low |
 ```
 
+Use ✅ for done, 🔲 for pending. Never use plain checkboxes `[ ]` — always use the table format.
 Never make the user scroll up to find the todo list. It must always be the last thing in the response.
 
 ## What this is

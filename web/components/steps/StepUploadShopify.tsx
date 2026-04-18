@@ -19,7 +19,6 @@ export default function StepUploadShopify() {
   const [phaseMessage, setPhaseMessage] = useState('')
   const [currentProduct, setCurrentProduct] = useState('')
   const [error, setError] = useState('')
-  const [batchSize, setBatchSize] = useState(0)
   const abortRef = useRef<AbortController | null>(null)
 
   const val = state.validation
@@ -40,9 +39,8 @@ export default function StepUploadShopify() {
     setError('')
     const outcomes: UploadOutcome[] = []
     abortRef.current = new AbortController()
-    const limit = batchSize > 0 ? batchSize : state.rows.length
 
-    for (let i = 0; i < Math.min(state.rows.length, limit); i++) {
+    for (let i = 0; i < state.rows.length; i++) {
       const row = state.rows[i]
       const name = row.product_name?.trim() || `Row ${i + 2}`
       setCurrentProduct(name)
@@ -141,28 +139,13 @@ export default function StepUploadShopify() {
       )}
 
       {allOk && !uploading && !showConfirm && (
-        <div className="flex flex-col sm:flex-row items-start sm:items-center gap-3">
-          <button
-            onClick={() => setShowConfirm(true)}
-            className="inline-flex items-center gap-2 px-6 py-3 rounded-xl text-white text-sm font-semibold transition-all active:scale-95"
-            style={{ background: 'var(--accent)', boxShadow: '0 2px 12px rgba(99,102,241,0.4)' }}
-          >
-            🚀 Upload {batchSize > 0 && batchSize < total ? `first ${batchSize}` : total} product{(batchSize > 0 && batchSize < total ? batchSize : total) !== 1 ? 's' : ''} to Shopify
-          </button>
-          <div className="flex items-center gap-2">
-            <label className="text-xs whitespace-nowrap" style={{ color: 'var(--text3)' }}>Batch limit:</label>
-            <input
-              type="number"
-              min={0}
-              max={total}
-              value={batchSize || ''}
-              onChange={e => setBatchSize(Math.max(0, parseInt(e.target.value) || 0))}
-              placeholder={`All ${total}`}
-              className="w-20 text-sm px-2 py-1.5 rounded-lg border text-center"
-              style={{ background: 'var(--surface2)', borderColor: 'var(--border2)', color: 'var(--text)' }}
-            />
-          </div>
-        </div>
+        <button
+          onClick={() => setShowConfirm(true)}
+          className="inline-flex items-center gap-2 px-6 py-3 rounded-xl text-white text-sm font-semibold transition-all active:scale-95"
+          style={{ background: 'var(--accent)', boxShadow: '0 2px 12px rgba(99,102,241,0.4)' }}
+        >
+          🚀 Upload {total} product{total !== 1 ? 's' : ''} to Shopify
+        </button>
       )}
 
       {/* Confirm dialog */}
