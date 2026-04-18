@@ -1,5 +1,6 @@
 'use client'
 
+import { useEffect, useRef } from 'react'
 import { useWizard } from '@/context/wizard'
 import type { UploadOutcome } from '@/context/wizard'
 import Card from '@/components/Card'
@@ -32,6 +33,13 @@ function adminLink(shopifyId?: string) {
 export default function StepResults() {
   const { state, dispatch } = useWizard()
   const outcomes = state.uploadResults ?? []
+  const cardRef = useRef<HTMLDivElement>(null)
+
+  useEffect(() => {
+    if (outcomes.length > 0) {
+      setTimeout(() => cardRef.current?.scrollIntoView({ behavior: 'smooth', block: 'start' }), 100)
+    }
+  }, [outcomes.length])
 
   const s = outcomes.filter(o => o.status === 'success').length
   const p = outcomes.filter(o => o.status === 'partial').length
@@ -67,6 +75,7 @@ export default function StepResults() {
   }
 
   return (
+    <div ref={cardRef}>
     <Card icon="📊" title="Step 4 · Results" subtitle="Per-product upload outcomes">
 
       {/* Stats grid */}
@@ -208,5 +217,6 @@ export default function StepResults() {
         </button>
       </div>
     </Card>
+    </div>
   )
 }
