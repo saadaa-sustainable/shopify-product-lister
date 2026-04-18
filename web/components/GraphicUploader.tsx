@@ -1,6 +1,16 @@
 'use client'
 
 import { useState, useCallback, useRef } from 'react'
+import HelpTips from './HelpTips'
+
+const HELP_TIPS = [
+  { icon: '🔍', text: 'Search for a product by name. Click "Show recent products" to browse the latest.' },
+  { icon: '🖼️', text: 'Each card shows existing Shopify images with position numbers. Drag thumbnails to reorder them.' },
+  { icon: '🔍', text: 'Click any thumbnail to view it full-screen.' },
+  { icon: '🗑️', text: 'Hover an image and click × to permanently delete it from Shopify.' },
+  { icon: '📁', text: 'Drop new images into the dashed zone (or click to browse) to upload them to Shopify.' },
+  { icon: '✅', text: 'Uploaded images appear instantly in the gallery — no page refresh needed.' },
+]
 
 interface ProductImage {
   gid: string
@@ -29,6 +39,7 @@ export default function GraphicUploader() {
   const [uploadStates, setUploadStates] = useState<Record<string, UploadState>>({})
   const [productImages, setProductImages] = useState<Record<string, ProductImage[]>>({})
   const [lightbox, setLightbox] = useState<string | null>(null)
+  const [deleting, setDeleting] = useState<Record<string, boolean>>({})
   const searchTimeout = useRef<ReturnType<typeof setTimeout> | null>(null)
   const dragFrom = useRef<{ productId: string; index: number } | null>(null)
 
@@ -134,6 +145,21 @@ export default function GraphicUploader() {
     })
   }
 
+  async function deleteImage(productId: string, imgId: string) {
+    const key = `${productId}:${imgId}`
+    setDeleting(d => ({ ...d, [key]: true }))
+    try {
+      await fetch('/api/shopify/delete-image', {
+        method: 'DELETE',
+        headers: { 'Content-Type': 'application/json' },
+        body: JSON.stringify({ productId, imageId: imgId }),
+      })
+      setProductImages(p => ({ ...p, [productId]: (p[productId] ?? []).filter(img => img.id !== imgId) }))
+    } finally {
+      setDeleting(d => { const n = { ...d }; delete n[key]; return n })
+    }
+  }
+
   const hasResults = products.length > 0
 
   return (
@@ -205,6 +231,8 @@ export default function GraphicUploader() {
               Show recent products →
             </button>
           )}
+
+          <HelpTips tips={HELP_TIPS} />
         </div>
 
         {/* Product grid */}
@@ -216,12 +244,15 @@ export default function GraphicUploader() {
                 product={p}
                 state={uploadStates[p.id]}
                 existingImages={productImages[p.id] ?? []}
+                deletingIds={deleting}
+                productId={p.id}
                 onDropZone={e => onDropZone(p.id, e)}
                 onFilePick={e => onFilePick(p.id, e)}
                 onImageClick={url => setLightbox(url)}
                 onDragStartImage={(i) => onDragStartImage(p.id, i)}
                 onDragEndImage={onDragEndImage}
                 onDropImage={(i) => onDropImage(p.id, i)}
+                onDeleteImage={(imgId) => deleteImage(p.id, imgId)}
               />
             ))}
           </div>
@@ -239,18 +270,22 @@ export default function GraphicUploader() {
 }
 
 function ProductImageCard({
-  product, state, existingImages, onDropZone, onFilePick, onImageClick,
-  onDragStartImage, onDragEndImage, onDropImage,
+  product, state, existingImages, deletingIds, productId,
+  onDropZone, onFilePick, onImageClick,
+  onDragStartImage, onDragEndImage, onDropImage, onDeleteImage,
 }: {
   product: Product
   state?: UploadState
   existingImages: ProductImage[]
+  deletingIds: Record<string, boolean>
+  productId: string
   onDropZone: (e: React.DragEvent) => void
   onFilePick: (e: React.ChangeEvent<HTMLInputElement>) => void
   onImageClick: (url: string) => void
   onDragStartImage: (index: number) => void
   onDragEndImage: () => void
   onDropImage: (toIndex: number) => void
+  onDeleteImage: (imageId: string) => void
 }) {
   const inputId = `file-${product.id}`
   const isDone = state?.status === 'done'
@@ -283,47 +318,61 @@ function ProductImageCard({
             {existingImages.length} existing image{existingImages.length !== 1 ? 's' : ''} · drag to reorder
           </p>
           <div className="flex flex-wrap gap-1.5">
-            {existingImages.map((img, i) => (
-              <div
-                key={img.gid}
-                draggable
-                onDragStart={() => onDragStartImage(i)}
-                onDragEnd={onDragEndImage}
-                onDragOver={e => { e.preventDefault(); setDragOver(i) }}
-                onDragLeave={() => setDragOver(null)}
-                onDrop={e => { e.preventDefault(); setDragOver(null); onDropImage(i) }}
-                className="relative group cursor-grab active:cursor-grabbing"
-                style={{
-                  outline: dragOver === i ? '2px solid var(--accent)' : '2px solid transparent',
-                  borderRadius: '8px',
-                  transition: 'outline 0.1s',
-                }}
-              >
-                {/* eslint-disable-next-line @next/next/no-img-element */}
-                <img
-                  src={img.url}
-                  alt=""
-                  className="w-14 h-14 rounded-lg object-cover select-none"
-                  onClick={() => onImageClick(img.url)}
-                  draggable={false}
-                />
-                {/* Position badge */}
-                <span
-                  className="absolute top-0.5 left-0.5 text-[9px] font-bold w-4 h-4 flex items-center justify-center rounded-full"
-                  style={{ background: 'rgba(0,0,0,0.55)', color: '#fff' }}
-                >
-                  {i + 1}
-                </span>
-                {/* Click hint overlay */}
+            {existingImages.map((img, i) => {
+              const isDeleting = deletingIds[`${productId}:${img.id}`]
+              return (
                 <div
-                  className="absolute inset-0 rounded-lg opacity-0 group-hover:opacity-100 flex items-center justify-center transition-opacity"
-                  style={{ background: 'rgba(0,0,0,0.35)' }}
-                  onClick={() => onImageClick(img.url)}
+                  key={img.gid}
+                  draggable={!isDeleting}
+                  onDragStart={() => onDragStartImage(i)}
+                  onDragEnd={onDragEndImage}
+                  onDragOver={e => { e.preventDefault(); setDragOver(i) }}
+                  onDragLeave={() => setDragOver(null)}
+                  onDrop={e => { e.preventDefault(); setDragOver(null); onDropImage(i) }}
+                  className="relative group cursor-grab active:cursor-grabbing"
+                  style={{
+                    outline: dragOver === i ? '2px solid var(--accent)' : '2px solid transparent',
+                    borderRadius: '8px',
+                    transition: 'outline 0.1s',
+                    opacity: isDeleting ? 0.4 : 1,
+                  }}
                 >
-                  <span className="text-white text-xs">🔍</span>
+                  {/* eslint-disable-next-line @next/next/no-img-element */}
+                  <img
+                    src={img.url}
+                    alt=""
+                    className="w-14 h-14 rounded-lg object-cover select-none"
+                    onClick={() => onImageClick(img.url)}
+                    draggable={false}
+                  />
+                  {/* Position badge */}
+                  <span
+                    className="absolute top-0.5 left-0.5 text-[9px] font-bold w-4 h-4 flex items-center justify-center rounded-full"
+                    style={{ background: 'rgba(0,0,0,0.55)', color: '#fff' }}
+                  >
+                    {i + 1}
+                  </span>
+                  {/* Hover overlay: zoom + delete */}
+                  <div
+                    className="absolute inset-0 rounded-lg opacity-0 group-hover:opacity-100 flex items-end justify-between transition-opacity p-0.5"
+                    style={{ background: 'rgba(0,0,0,0.32)' }}
+                  >
+                    <button
+                      onClick={e => { e.stopPropagation(); onImageClick(img.url) }}
+                      className="text-white text-xs leading-none"
+                      title="View full size"
+                    >🔍</button>
+                    <button
+                      onClick={e => { e.stopPropagation(); onDeleteImage(img.id) }}
+                      disabled={isDeleting}
+                      className="w-4 h-4 flex items-center justify-center rounded-full text-[10px] font-bold leading-none transition hover:scale-110"
+                      style={{ background: '#ef4444', color: '#fff' }}
+                      title="Delete from Shopify"
+                    >×</button>
+                  </div>
                 </div>
-              </div>
-            ))}
+              )
+            })}
           </div>
         </div>
       )}

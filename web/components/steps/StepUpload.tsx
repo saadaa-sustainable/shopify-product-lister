@@ -4,6 +4,16 @@ import { useCallback, useState } from 'react'
 import { useWizard } from '@/context/wizard'
 import { parseExcel } from '@/lib/excel'
 import Card from '@/components/Card'
+import HelpTips from '@/components/HelpTips'
+
+const UPLOAD_TIPS = [
+  { icon: '📥', text: 'Download the sample template above and fill in your product details.' },
+  { icon: '📋', text: 'Each row = one product. Required columns: title, handle, base_price, sku.' },
+  { icon: '🔍', text: 'After uploading, Step 2 validates all handles and metafields against Shopify.' },
+  { icon: '🤖', text: 'Step 3 uses AI to suggest categories and tags before sending to Shopify.' },
+  { icon: '✅', text: 'Products are always created as DRAFT — review and publish in Shopify Admin.' },
+  { icon: '📊', text: 'Every upload is logged to the Google Sheet for audit tracking.' },
+]
 
 export default function StepUpload() {
   const { state, dispatch } = useWizard()
@@ -37,6 +47,8 @@ export default function StepUpload() {
 
   return (
     <Card icon="📄" title="Step 1 · Upload Excel" subtitle="Drop your products spreadsheet to get started">
+
+      <HelpTips tips={UPLOAD_TIPS} label="How does this work?" />
 
       {/* Template download */}
       <a

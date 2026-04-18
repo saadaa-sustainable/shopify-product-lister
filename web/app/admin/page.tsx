@@ -1,6 +1,14 @@
 import { getUsers } from '@/lib/auth'
 import Card from '@/components/Card'
 import AdminCredentials from '@/components/AdminCredentials'
+import HelpTips from '@/components/HelpTips'
+
+const ADMIN_TIPS = [
+  { icon: '👁', text: 'Click the eye icon to reveal a team member\'s password.' },
+  { icon: '✏️', text: 'Click "Change" to edit a password. Press Enter or click Save to confirm.' },
+  { icon: '📋', text: 'After saving, copy the generated JSON and paste it into the USERS environment variable in your Vercel dashboard, then redeploy.' },
+  { icon: '🔗', text: 'Use the Quick Links below to jump directly to Shopify Admin or the upload log.' },
+]
 
 const SHEET_URL = `https://docs.google.com/spreadsheets/d/${process.env.GOOGLE_SHEET_ID ?? ''}/edit`
 const SHOPIFY_URL = `https://${process.env.SHOPIFY_STORE ?? 'admin.shopify.com'}/admin/products`
@@ -65,8 +73,11 @@ export default function AdminPage() {
       </Card>
 
       {/* Passwords reference */}
-      <Card icon="🔑" title="Login Credentials" subtitle="Click 👁 to reveal · click Change to update (copy generated JSON to Vercel)">
-        <AdminCredentials users={users} />
+      <Card icon="🔑" title="Login Credentials" subtitle="Click 👁 to reveal · click Change to update password">
+        <HelpTips tips={ADMIN_TIPS} label="How to change a password" />
+        <div className="mt-4">
+          <AdminCredentials users={users} />
+        </div>
       </Card>
 
       {/* Quick links */}
