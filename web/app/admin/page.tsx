@@ -5,9 +5,9 @@ import HelpTips from '@/components/HelpTips'
 
 const ADMIN_TIPS = [
   { icon: '👁', text: 'Click the eye icon to reveal a team member\'s password.' },
-  { icon: '✏️', text: 'Click "Change" to edit a password. Press Enter or click Save to confirm.' },
-  { icon: '📋', text: 'After saving, copy the generated JSON and paste it into the USERS environment variable in your Vercel dashboard, then redeploy.' },
-  { icon: '🔗', text: 'Use the Quick Links below to jump directly to Shopify Admin or the upload log.' },
+  { icon: '✏️', text: 'Click "Change", type the new password, then press Enter or click Save.' },
+  { icon: '✅', text: 'Passwords save instantly to Google Sheets — the new password works on the next login.' },
+  { icon: '🔗', text: 'Use Quick Links below to jump to Shopify Admin or the upload log.' },
 ]
 
 const SHEET_URL = `https://docs.google.com/spreadsheets/d/${process.env.GOOGLE_SHEET_ID ?? ''}/edit`
@@ -43,7 +43,8 @@ export default function AdminPage() {
 
       {/* Team members */}
       <Card icon="👥" title="Team Members" subtitle="All active accounts">
-        <div className="overflow-x-auto rounded-xl border" style={{ borderColor: 'var(--border)' }}>
+        {/* Desktop table */}
+        <div className="hidden sm:block overflow-x-auto rounded-xl border" style={{ borderColor: 'var(--border)' }}>
           <table className="w-full text-sm">
             <thead>
               <tr style={{ background: 'var(--surface2)' }}>
@@ -54,14 +55,14 @@ export default function AdminPage() {
             </thead>
             <tbody>
               {users.map(u => {
-                const r = ROLE_LABELS[u.role] ?? ROLE_LABELS.uploader
+                const rl = ROLE_LABELS[u.role] ?? ROLE_LABELS.uploader
                 return (
                   <tr key={u.email} className="border-t" style={{ borderColor: 'var(--border)' }}>
-                    <td className="px-4 py-3 font-semibold" style={{ color: 'var(--text)' }}>{u.name}</td>
+                    <td className="px-4 py-3 font-semibold text-sm" style={{ color: 'var(--text)' }}>{u.name}</td>
                     <td className="px-4 py-3 text-xs" style={{ color: 'var(--text2)' }}>{u.email}</td>
                     <td className="px-4 py-3">
-                      <span className="text-xs font-semibold px-2.5 py-1 rounded-full" style={{ color: r.color, background: r.bg }}>
-                        {r.label}
+                      <span className="text-xs font-semibold px-2.5 py-1 rounded-full" style={{ color: rl.color, background: rl.bg }}>
+                        {rl.label}
                       </span>
                     </td>
                   </tr>
@@ -69,6 +70,24 @@ export default function AdminPage() {
               })}
             </tbody>
           </table>
+        </div>
+
+        {/* Mobile cards */}
+        <div className="sm:hidden space-y-2">
+          {users.map(u => {
+            const rl = ROLE_LABELS[u.role] ?? ROLE_LABELS.uploader
+            return (
+              <div key={u.email} className="rounded-xl border p-3 flex items-center justify-between gap-3" style={{ borderColor: 'var(--border)', background: 'var(--surface2)' }}>
+                <div className="min-w-0">
+                  <p className="font-semibold text-sm truncate" style={{ color: 'var(--text)' }}>{u.name}</p>
+                  <p className="text-xs truncate mt-0.5" style={{ color: 'var(--text3)' }}>{u.email}</p>
+                </div>
+                <span className="text-xs font-semibold px-2.5 py-1 rounded-full flex-shrink-0" style={{ color: rl.color, background: rl.bg }}>
+                  {rl.label}
+                </span>
+              </div>
+            )
+          })}
         </div>
       </Card>
 

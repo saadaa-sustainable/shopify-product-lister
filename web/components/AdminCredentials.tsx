@@ -16,17 +16,20 @@ const ROLE_LABELS: Record<string, { label: string; color: string; bg: string }> 
 }
 
 export default function AdminCredentials({ users }: { users: UserRecord[] }) {
-  const [showPw, setShowPw]     = useState<Record<string, boolean>>({})
-  const [editing, setEditing]   = useState<Record<string, string>>({})
-  const [saving, setSaving]     = useState<string | null>(null)
-  const [saved, setSaved]       = useState<string | null>(null)
-  const [error, setError]       = useState<Record<string, string>>({})
+  const [showPw, setShowPw]       = useState<Record<string, boolean>>({})
+  const [editing, setEditing]     = useState<Record<string, string>>({})
+  const [saving, setSaving]       = useState<string | null>(null)
+  const [saved, setSaved]         = useState<string | null>(null)
+  const [error, setError]         = useState<Record<string, string>>({})
+  // Track saved passwords locally so the eye icon reflects the new value immediately
+  const [pwOverrides, setPwOverrides] = useState<Record<string, string>>({})
 
   function toggleShow(email: string) {
     setShowPw(s => ({ ...s, [email]: !s[email] }))
   }
 
-  function startEdit(email: string, current: string) {
+  function startEdit(email: string) {
+    const current = pwOverrides[email] ?? users.find(u => u.email === email)?.password ?? ''
     setEditing(e => ({ ...e, [email]: current }))
     setError(er => ({ ...er, [email]: '' }))
     setSaved(null)
@@ -54,6 +57,7 @@ export default function AdminCredentials({ users }: { users: UserRecord[] }) {
       if (!res.ok) {
         setError(er => ({ ...er, [email]: data.error ?? 'Failed' }))
       } else {
+        setPwOverrides(p => ({ ...p, [email]: newPassword }))
         cancelEdit(email)
         setSaved(email)
         setTimeout(() => setSaved(s => s === email ? null : s), 3000)
@@ -89,7 +93,7 @@ export default function AdminCredentials({ users }: { users: UserRecord[] }) {
                   <td className="px-3 py-2.5 min-w-[160px]">
                     <PasswordCell
                       show={!!showPw[u.email]}
-                      password={u.password}
+                      password={pwOverrides[u.email] ?? u.password}
                       editing={isEditing ? editing[u.email] : undefined}
                       error={error[u.email]}
                       saved={saved === u.email}
@@ -107,7 +111,7 @@ export default function AdminCredentials({ users }: { users: UserRecord[] }) {
                       isEditing={isEditing}
                       isSaving={isSaving}
                       saved={saved === u.email}
-                      onEdit={() => startEdit(u.email, u.password)}
+                      onEdit={() => startEdit(u.email)}
                       onSave={() => savePassword(u.email)}
                       onCancel={() => cancelEdit(u.email)}
                     />
@@ -151,7 +155,7 @@ export default function AdminCredentials({ users }: { users: UserRecord[] }) {
                     isEditing={isEditing}
                     isSaving={isSaving}
                     saved={saved === u.email}
-                    onEdit={() => startEdit(u.email, u.password)}
+                    onEdit={() => startEdit(u.email)}
                     onSave={() => savePassword(u.email)}
                     onCancel={() => cancelEdit(u.email)}
                   />
