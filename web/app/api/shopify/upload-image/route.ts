@@ -1,0 +1,33 @@
+import { NextRequest, NextResponse } from 'next/server'
+
+export const runtime = 'nodejs'
+
+// ⚠️ This writes to Shopify — confirmed by user (Rule #1)
+export async function POST(req: NextRequest) {
+  const store   = process.env.SHOPIFY_STORE
+  const token   = process.env.SHOPIFY_ACCESS_TOKEN
+  const version = process.env.SHOPIFY_API_VERSION ?? '2025-10'
+
+  if (!store || !token) {
+    return NextResponse.json({ error: 'Shopify not configured' }, { status: 500 })
+  }
+
+  const { productId, attachment, filename } = await req.json() as {
+    productId: string
+    attachment: string   // base64
+    filename: string
+  }
+
+  const res = await fetch(`https://${store}/admin/api/${version}/products/${productId}/images.json`, {
+    method: 'POST',
+    headers: { 'X-Shopify-Access-Token': token, 'Content-Type': 'application/json' },
+    body: JSON.stringify({ image: { attachment, filename } }),
+  })
+
+  const json = await res.json()
+  if (!res.ok) {
+    return NextResponse.json({ error: json.errors ?? 'Upload failed' }, { status: res.status })
+  }
+
+  return NextResponse.json({ src: json.image?.src, id: json.image?.id })
+}

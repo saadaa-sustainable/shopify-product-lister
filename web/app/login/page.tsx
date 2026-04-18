@@ -5,6 +5,7 @@ import { useRouter } from 'next/navigation'
 
 export default function LoginPage() {
   const router = useRouter()
+  const [email, setEmail] = useState('')
   const [password, setPassword] = useState('')
   const [error, setError] = useState('')
   const [loading, setLoading] = useState(false)
@@ -17,13 +18,14 @@ export default function LoginPage() {
       const res = await fetch('/api/auth/login', {
         method: 'POST',
         headers: { 'Content-Type': 'application/json' },
-        body: JSON.stringify({ password }),
+        body: JSON.stringify({ email, password }),
       })
       if (res.ok) {
-        router.push('/dashboard')
+        const data = await res.json()
+        router.push(data.redirect ?? '/dashboard')
         router.refresh()
       } else {
-        setError('Incorrect password — try again')
+        setError('Invalid email or password — try again')
         setLoading(false)
       }
     } catch {
@@ -32,9 +34,15 @@ export default function LoginPage() {
     }
   }
 
+  const inputStyle = {
+    background: 'var(--surface2)',
+    borderColor: 'var(--border2)',
+    color: 'var(--text)',
+    outline: 'none',
+  }
+
   return (
     <div className="min-h-screen flex items-center justify-center px-4" style={{ background: 'var(--bg)' }}>
-      {/* Subtle radial glow behind the card */}
       <div
         className="fixed inset-0 pointer-events-none"
         style={{ background: 'radial-gradient(ellipse 60% 50% at 50% 40%, rgba(99,102,241,0.08) 0%, transparent 70%)' }}
@@ -54,10 +62,10 @@ export default function LoginPage() {
             🛍️
           </div>
           <h1 className="text-2xl font-bold tracking-tight" style={{ color: 'var(--text)' }}>
-            Product Lister
+            Saadaa Product Lister
           </h1>
           <p className="text-sm mt-1.5" style={{ color: 'var(--text3)' }}>
-            Bulk upload products to Shopify in minutes
+            Sign in with your team account
           </p>
         </div>
 
@@ -73,21 +81,33 @@ export default function LoginPage() {
           <form onSubmit={handleSubmit} className="space-y-4">
             <div>
               <label className="block text-sm font-semibold mb-2" style={{ color: 'var(--text2)' }}>
-                Access password
+                Email
+              </label>
+              <input
+                type="email"
+                autoFocus
+                value={email}
+                onChange={e => setEmail(e.target.value)}
+                placeholder="you@saadaa.in"
+                className="w-full px-4 py-3 rounded-xl border text-base transition-all"
+                style={inputStyle}
+                onFocus={e => { e.target.style.borderColor = 'var(--accent)'; e.target.style.boxShadow = '0 0 0 3px var(--accent-soft)' }}
+                onBlur={e => { e.target.style.borderColor = 'var(--border2)'; e.target.style.boxShadow = 'none' }}
+                required
+              />
+            </div>
+
+            <div>
+              <label className="block text-sm font-semibold mb-2" style={{ color: 'var(--text2)' }}>
+                Password
               </label>
               <input
                 type="password"
-                autoFocus
                 value={password}
                 onChange={e => setPassword(e.target.value)}
                 placeholder="Enter password"
                 className="w-full px-4 py-3 rounded-xl border text-base transition-all"
-                style={{
-                  background: 'var(--surface2)',
-                  borderColor: 'var(--border2)',
-                  color: 'var(--text)',
-                  outline: 'none',
-                }}
+                style={inputStyle}
                 onFocus={e => { e.target.style.borderColor = 'var(--accent)'; e.target.style.boxShadow = '0 0 0 3px var(--accent-soft)' }}
                 onBlur={e => { e.target.style.borderColor = 'var(--border2)'; e.target.style.boxShadow = 'none' }}
                 required
@@ -102,11 +122,11 @@ export default function LoginPage() {
 
             <button
               type="submit"
-              disabled={loading || !password}
+              disabled={loading || !email || !password}
               className="w-full py-3 rounded-xl text-white font-semibold text-base transition-all active:scale-[0.98] disabled:opacity-50 disabled:cursor-not-allowed"
               style={{
                 background: 'var(--accent)',
-                boxShadow: loading || !password ? 'none' : '0 2px 16px rgba(99,102,241,0.45)',
+                boxShadow: loading || !email || !password ? 'none' : '0 2px 16px rgba(99,102,241,0.45)',
               }}
             >
               {loading ? 'Signing in…' : 'Sign in →'}
@@ -115,7 +135,7 @@ export default function LoginPage() {
         </div>
 
         <p className="text-center text-xs mt-6" style={{ color: 'var(--text3)' }}>
-          Shopify Product Lister · Private access only
+          Saadaa · Private access only
         </p>
       </div>
     </div>
