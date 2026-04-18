@@ -59,13 +59,10 @@ export async function POST(req: NextRequest) {
     })
     const sheets = google.sheets({ version: 'v4', auth })
 
-    // Resolve which tab to write to: env var → auto-detect first sheet title
-    let tabName = process.env.GOOGLE_SHEET_WORKSHEET ?? ''
-    if (!tabName) {
-      const meta = await sheets.spreadsheets.get({ spreadsheetId: sheetId, fields: 'sheets.properties.title' })
-      tabName = meta.data.sheets?.[0]?.properties?.title ?? ''
-    }
-    // Wrap names with spaces/special chars in single quotes for A1 notation
+    // Always auto-detect the first sheet title (ignores stale GOOGLE_SHEET_WORKSHEET env var)
+    const meta = await sheets.spreadsheets.get({ spreadsheetId: sheetId, fields: 'sheets.properties.title' })
+    const tabName = meta.data.sheets?.[0]?.properties?.title ?? ''
+    // Wrap names containing spaces in single quotes for A1 notation
     const tabRef = (name: string) => name ? (name.includes(' ') ? `'${name}'` : name) : ''
 
     // Determine headers
