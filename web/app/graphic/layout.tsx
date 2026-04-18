@@ -12,9 +12,10 @@ export default async function GraphicLayout({ children }: { children: React.Reac
         <header className="flex items-center justify-between px-4 md:px-6 py-3 border-b" style={{ borderColor: 'var(--border)' }}>
           <div className="flex items-center gap-3">
             <div className="hidden sm:block">
-              <p className="font-bold text-sm leading-tight" style={{ color: 'var(--text)' }}>Image Upload</p>
-              <p className="text-xs" style={{ color: 'var(--text3)' }}>Shopify product images</p>
+              <p className="font-bold text-sm leading-tight" style={{ color: 'var(--text)' }}>Shopify Product Lister</p>
+              <p className="text-xs" style={{ color: 'var(--text3)' }}>Image upload · Shopify products</p>
             </div>
+            <p className="font-bold text-sm sm:hidden" style={{ color: 'var(--text)' }}>Shopify Product Lister</p>
             {user && <NavLinks role={user.role} current="graphic" />}
           </div>
           <div className="flex items-center gap-2">
