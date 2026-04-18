@@ -34,8 +34,7 @@ function loadCredentials(): Record<string, unknown> | null {
 }
 
 export async function POST(req: NextRequest) {
-  const sheetId   = process.env.GOOGLE_SHEET_ID
-  const worksheet = process.env.GOOGLE_SHEET_WORKSHEET ?? ''
+  const sheetId = process.env.GOOGLE_SHEET_ID
 
   let creds: Record<string, unknown> | null = null
   try {
@@ -60,6 +59,13 @@ export async function POST(req: NextRequest) {
     })
     const sheets = google.sheets({ version: 'v4', auth })
 
+    // Resolve which tab to write to: env var → auto-detect first sheet title
+    let tab = process.env.GOOGLE_SHEET_WORKSHEET ?? ''
+    if (!tab) {
+      const meta = await sheets.spreadsheets.get({ spreadsheetId: sheetId, fields: 'sheets.properties.title' })
+      tab = meta.data.sheets?.[0]?.properties?.title ?? ''
+    }
+
     // Determine headers
     const inputCols = inputRows.length > 0 ? Object.keys(inputRows[0]) : []
     const headers = [...OUTPUT_COLS, ...inputCols.filter(c => !OUTPUT_COLS.includes(c))]
@@ -67,11 +73,11 @@ export async function POST(req: NextRequest) {
     // Check if sheet is empty (row 1)
     const existingRes = await sheets.spreadsheets.values.get({
       spreadsheetId: sheetId,
-      range: worksheet ? `${worksheet}!A1:A1` : 'A1:A1',
+      range: tab ? `${tab}!A1:A1` : 'A1:A1',
     })
     const isEmpty = !existingRes.data.values?.length
 
-    const targetRange = worksheet ? `${worksheet}!A1` : 'A1'
+    const targetRange = tab ? `${tab}!A1` : 'A1'
 
     if (isEmpty) {
       await sheets.spreadsheets.values.update({
@@ -113,7 +119,7 @@ export async function POST(req: NextRequest) {
       return headers.map(h => (h in outVals ? outVals[h] : (inputRow[h] ?? '')))
     })
 
-    const appendRange = worksheet ? `${worksheet}!A1` : 'A1'
+    const appendRange = tab ? `${tab}!A1` : 'A1'
     await sheets.spreadsheets.values.append({
       spreadsheetId: sheetId,
       range: appendRange,
