@@ -1,0 +1,63 @@
+@import "tailwindcss";
+
+/* ── Light mode is the default (:root) ─────────────────── */
+:root {
+  --bg:         #f0f4fa;
+  --surface:    #ffffff;
+  --surface2:   #f4f7fb;
+  --surface3:   #e8eef8;
+  --border:     #dde5f0;
+  --border2:    #c4d0e3;
+  --text:       #0d1a2e;
+  --text2:      #475c78;
+  --text3:      #8fa4bc;
+  --accent:     #6366f1;
+  --accent-soft:rgba(99,102,241,0.08);
+  --shadow-sm:  0 2px 8px rgba(0,0,0,0.06);
+  --shadow-md:  0 6px 24px rgba(0,0,0,0.10);
+  --shadow-lg:  0 12px 40px rgba(0,0,0,0.12);
+}
+
+/* ── Dark mode override ─────────────────────────────────── */
+html.dark {
+  --bg:         #08101e;
+  --surface:    #0d1a2e;
+  --surface2:   #122035;
+  --surface3:   #1a2d47;
+  --border:     #1e3250;
+  --border2:    #2a4260;
+  --text:       #ddeafe;
+  --text2:      #7da3c8;
+  --text3:      #3d5a7a;
+  --accent-soft:rgba(99,102,241,0.15);
+  --shadow-sm:  0 2px 8px rgba(0,0,0,0.4);
+  --shadow-md:  0 6px 24px rgba(0,0,0,0.5);
+  --shadow-lg:  0 12px 40px rgba(0,0,0,0.6);
+}
+
+/* ── Base ───────────────────────────────────────────────── */
+html {
+  font-family: -apple-system, BlinkMacSystemFont, 'Inter', 'Segoe UI', sans-serif;
+  background: var(--bg);
+  color: var(--text);
+  -webkit-font-smoothing: antialiased;
+}
+
+body {
+  background: var(--bg);
+  color: var(--text);
+  transition: background 0.2s ease, color 0.2s ease;
+}
+
+/* ── Scrollbar ──────────────────────────────────────────── */
+::-webkit-scrollbar { width: 5px; height: 5px; }
+::-webkit-scrollbar-track { background: transparent; }
+::-webkit-scrollbar-thumb { background: var(--border2); border-radius: 4px; }
+::-webkit-scrollbar-thumb:hover { background: var(--text3); }
+
+/* ── Focus ring ─────────────────────────────────────────── */
+*:focus-visible {
+  outline: 2px solid var(--accent);
+  outline-offset: 2px;
+  border-radius: 4px;
+}

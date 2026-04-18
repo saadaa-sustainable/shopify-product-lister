@@ -1,0 +1,11 @@
+# Python legacy
+*.py
+.venv/
+__pycache__/
+*.pyc
+requirements.txt
+run_ui.bat
+metafield_definitions.json
+upload_results.xlsx
+service_account.json
+.env

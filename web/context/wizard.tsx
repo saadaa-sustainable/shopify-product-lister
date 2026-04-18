@@ -1,0 +1,95 @@
+'use client'
+
+import { createContext, useContext, useReducer, ReactNode } from 'react'
+
+export type ProductRow = Record<string, string>
+
+export interface ValidationResult {
+  row: number
+  product: string
+  issues: string[]
+}
+
+export interface MetafieldOutcome {
+  namespace: string
+  key: string
+  status: 'ok' | 'skipped' | 'error' | 'pending'
+  detail: string
+}
+
+export interface UploadOutcome {
+  rowIndex: number
+  productName: string
+  status: 'success' | 'partial' | 'error' | 'skipped'
+  shopifyId?: string
+  handle?: string
+  productError?: string
+  metafields: MetafieldOutcome[]
+  channelsPublished: number
+  channelsErrors: string[]
+  categorySet?: string
+  categoryErrors: string[]
+}
+
+interface WizardState {
+  filename: string | null
+  rows: ProductRow[]
+  validation: ValidationResult[] | null
+  uploadResults: UploadOutcome[] | null
+  sheetLogStatus: { kind: 'ok' | 'error' | 'skipped'; msg: string } | null
+}
+
+type Action =
+  | { type: 'LOAD_FILE'; filename: string; rows: ProductRow[] }
+  | { type: 'SET_VALIDATION'; results: ValidationResult[] }
+  | { type: 'SET_UPLOAD_RESULTS'; results: UploadOutcome[] }
+  | { type: 'SET_SHEET_LOG'; status: WizardState['sheetLogStatus'] }
+  | { type: 'RESET' }
+
+const initial: WizardState = {
+  filename: null,
+  rows: [],
+  validation: null,
+  uploadResults: null,
+  sheetLogStatus: null,
+}
+
+function reducer(state: WizardState, action: Action): WizardState {
+  switch (action.type) {
+    case 'LOAD_FILE':
+      return { ...initial, filename: action.filename, rows: action.rows }
+    case 'SET_VALIDATION':
+      return { ...state, validation: action.results, uploadResults: null }
+    case 'SET_UPLOAD_RESULTS':
+      return { ...state, uploadResults: action.results }
+    case 'SET_SHEET_LOG':
+      return { ...state, sheetLogStatus: action.status }
+    case 'RESET':
+      return initial
+    default:
+      return state
+  }
+}
+
+export function currentStep(state: WizardState): 1 | 2 | 3 | 4 {
+  if (!state.filename) return 1
+  if (state.uploadResults) return 4
+  if (state.validation !== null) {
+    if (state.validation.every(r => r.issues.length === 0)) return 3
+    return 2
+  }
+  return 2
+}
+
+const Ctx = createContext<{ state: WizardState; dispatch: React.Dispatch<Action> } | null>(null)
+
+export function WizardProvider({ children }: { children: ReactNode }) {
+  const [state, dispatch] = useReducer(reducer, initial)
+  return <Ctx.Provider value={{ state, dispatch }}>{children}</Ctx.Provider>
+}
+
+export function useWizard() {
+  const ctx = useContext(Ctx)
+  if (!ctx) throw new Error('useWizard must be inside WizardProvider')
+  return ctx
+}
