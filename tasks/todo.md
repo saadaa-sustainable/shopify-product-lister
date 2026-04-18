@@ -1,11 +1,10 @@
 # Shopify Product Lister — Todo
 
 ## 🔴 High priority
-- [ ] Add NEXT_PUBLIC_SHOPIFY_STORE env var to Vercel dashboard + redeploy
+- [ ] Rename Vercel project to `saadaa-product-lister` (Settings → General → Project Name)
 - [ ] Mobile QA on a real phone (upload, stepper, confirm dialog, results)
 
 ## 🟡 Medium priority
-- [ ] Retry failed rows without re-uploading successful ones
 - [ ] Lighthouse audit on Vercel preview (target ≥ 90 Performance + Accessibility)
 
 ## 🟢 Nice to have
@@ -31,5 +30,8 @@
 - [x] Rule #2 (plan + todo list every response) in CLAUDE.md
 - [x] Deploy to Vercel (live at product-lister-saadaa.vercel.app)
 - [x] Google Sheets JSON crash fixed (loadCredentials wrapped in try-catch)
-- [x] Sheets URL now uses server-side SHOPIFY_STORE (not empty client-passed string)
-- [x] Direct Shopify admin links in results table (desktop "View ↗" + mobile "View in Shopify admin ↗")
+- [x] Sheets URL now uses server-side SHOPIFY_STORE
+- [x] Direct Shopify admin links in results table (desktop + mobile)
+- [x] Sheets tab auto-detected (no GOOGLE_SHEET_WORKSHEET needed)
+- [x] Google Sheets logging working end-to-end ("Logged 1 row(s)")
+- [x] Retry failed rows (RETRY_FAILED action + merge with kept outcomes)

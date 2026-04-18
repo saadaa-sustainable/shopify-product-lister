@@ -38,21 +38,32 @@ export default function StepResults() {
   const e = outcomes.filter(o => o.status === 'error').length
   const sheetLog = state.sheetLogStatus
 
-  function downloadCsv() {
-    const headers = ['Row', 'Product', 'Status', 'Shopify ID', 'Handle', 'Category', 'Metafields', 'Channels', 'Error']
-    const rows = outcomes.map(o => [
+  const resultHeaders = ['Row', 'Product', 'Status', 'Shopify ID', 'Handle', 'Category', 'Metafields', 'Channels', 'Error']
+  function resultRows() {
+    return outcomes.map(o => [
       o.rowIndex, o.productName, o.status, o.shopifyId ?? '', o.handle ?? '',
       o.categorySet ?? '',
       `${o.metafields.filter(m => m.status === 'ok').length}/${o.metafields.length}`,
       o.channelsPublished,
       o.productError ?? o.channelsErrors.join('; ') ?? '',
     ])
-    const csv = [headers, ...rows].map(r => r.map(v => `"${String(v).replace(/"/g, '""')}"`).join(',')).join('\n')
+  }
+
+  function downloadCsv() {
+    const csv = [resultHeaders, ...resultRows()].map(r => r.map(v => `"${String(v).replace(/"/g, '""')}"`).join(',')).join('\n')
     const blob = new Blob([csv], { type: 'text/csv' })
     const a = document.createElement('a')
     a.href = URL.createObjectURL(blob)
     a.download = 'upload_results.csv'
     a.click()
+  }
+
+  async function downloadExcel() {
+    const { utils, writeFile } = await import('xlsx')
+    const ws = utils.aoa_to_sheet([resultHeaders, ...resultRows()])
+    const wb = utils.book_new()
+    utils.book_append_sheet(wb, ws, 'Results')
+    writeFile(wb, 'upload_results.xlsx')
   }
 
   return (
@@ -167,10 +178,17 @@ export default function StepResults() {
       <div className="flex flex-col sm:flex-row gap-3 mt-5">
         <button
           onClick={downloadCsv}
+          className="flex items-center justify-center gap-2 flex-1 sm:flex-none px-5 py-2.5 rounded-xl text-sm font-semibold border transition active:scale-95"
+          style={{ borderColor: '#059669', color: '#059669', background: 'transparent' }}
+        >
+          📥 CSV
+        </button>
+        <button
+          onClick={downloadExcel}
           className="flex items-center justify-center gap-2 flex-1 sm:flex-none px-5 py-2.5 rounded-xl text-white text-sm font-semibold transition active:scale-95"
           style={{ background: '#059669', boxShadow: '0 2px 10px rgba(5,150,105,0.35)' }}
         >
-          📥 Download CSV
+          📊 Excel
         </button>
         {e > 0 && (
           <button
