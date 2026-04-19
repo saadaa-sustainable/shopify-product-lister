@@ -111,6 +111,9 @@ body {
 @keyframes spin { to { transform: rotate(360deg); } }
 .spin { animation: spin 0.75s linear infinite; }
 
+/* ── Undo toast countdown bar ───────────────────────────── */
+@keyframes countdown { from { width: 100%; } to { width: 0%; } }
+
 /* ── Reduced motion ─────────────────────────────────────── */
 @media (prefers-reduced-motion: reduce) {
   *, *::before, *::after {

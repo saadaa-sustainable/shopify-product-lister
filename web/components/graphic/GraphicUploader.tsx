@@ -1,15 +1,15 @@
 'use client'
 
-import { useState, useCallback, useRef } from 'react'
+import { useState, useCallback, useRef, useEffect, Fragment } from 'react'
 import HelpTips from '@/components/ui/HelpTips'
 
 const HELP_TIPS = [
   { icon: '🔍', text: 'Search for a product by name. Click "Show recent products" to browse the latest.' },
-  { icon: '🖼️', text: 'Each card shows existing Shopify images with position numbers. Drag thumbnails to reorder them.' },
-  { icon: '🔍', text: 'Click any thumbnail to view it full-screen.' },
-  { icon: '🗑️', text: 'Click × on any image to permanently delete it from Shopify.' },
+  { icon: '🖼️', text: 'Each card shows existing Shopify images with position numbers. Drag thumbnails to reorder.' },
+  { icon: '🔍', text: 'Click any thumbnail to view it full-screen. Press Esc to close.' },
+  { icon: '🗑️', text: 'Click × to delete. You have 10 seconds to Undo before it commits to Shopify.' },
+  { icon: '☑️', text: 'Click "Select" to enter bulk-delete mode — tick multiple images, then delete them all.' },
   { icon: '📁', text: 'Drop new images into the dashed zone (or click to browse) to upload them to Shopify.' },
-  { icon: '✅', text: 'Uploaded images appear instantly in the gallery — no page refresh needed.' },
 ]
 
 interface ProductImage {
@@ -29,10 +29,18 @@ interface Product {
 interface UploadState {
   status: 'idle' | 'uploading' | 'done' | 'error'
   count: number
+  total?: number
   error?: string
 }
 
 interface DeleteConfirm { productId: string; imgId: string; productTitle: string }
+
+interface UndoToast {
+  id: string
+  productId: string
+  img: ProductImage
+  timer: ReturnType<typeof setTimeout>
+}
 
 export default function GraphicUploader() {
   const [query, setQuery] = useState('')
@@ -43,8 +51,26 @@ export default function GraphicUploader() {
   const [lightbox, setLightbox] = useState<string | null>(null)
   const [deleting, setDeleting] = useState<Record<string, boolean>>({})
   const [deleteConfirm, setDeleteConfirm] = useState<DeleteConfirm | null>(null)
+  const [undoToasts, setUndoToasts] = useState<UndoToast[]>([])
+  const [bulkMode, setBulkMode] = useState<Record<string, boolean>>({})
+  const [selectedIds, setSelectedIds] = useState<Record<string, Set<string>>>({})
   const searchTimeout = useRef<ReturnType<typeof setTimeout> | null>(null)
   const dragFrom = useRef<{ productId: string; index: number } | null>(null)
+  const undoToastsRef = useRef(undoToasts)
+  undoToastsRef.current = undoToasts
+
+  // Esc key closes lightbox
+  useEffect(() => {
+    if (!lightbox) return
+    const handler = (e: KeyboardEvent) => { if (e.key === 'Escape') setLightbox(null) }
+    window.addEventListener('keydown', handler)
+    return () => window.removeEventListener('keydown', handler)
+  }, [lightbox])
+
+  // Cleanup pending delete timers on unmount
+  useEffect(() => {
+    return () => { undoToastsRef.current.forEach(t => clearTimeout(t.timer)) }
+  }, [])
 
   async function search(q: string) {
     setSearching(true)
@@ -73,7 +99,7 @@ export default function GraphicUploader() {
     const imageFiles = files.filter(f => f.type.startsWith('image/'))
     if (!imageFiles.length) return
 
-    setUploadStates(s => ({ ...s, [productId]: { status: 'uploading', count: 0 } }))
+    setUploadStates(s => ({ ...s, [productId]: { status: 'uploading', count: 0, total: imageFiles.length } }))
     let uploaded = 0
 
     for (const file of imageFiles) {
@@ -87,6 +113,7 @@ export default function GraphicUploader() {
         })
         if (res.ok) {
           uploaded++
+          setUploadStates(s => ({ ...s, [productId]: { ...s[productId], count: uploaded } }))
           const data = await res.json()
           if (data.id && data.src) {
             setProductImages(p => ({
@@ -99,16 +126,16 @@ export default function GraphicUploader() {
           }
         } else {
           const err = await res.json()
-          setUploadStates(s => ({ ...s, [productId]: { status: 'error', count: uploaded, error: String(err.error) } }))
+          setUploadStates(s => ({ ...s, [productId]: { status: 'error', count: uploaded, total: imageFiles.length, error: String(err.error) } }))
           return
         }
       } catch (e) {
-        setUploadStates(s => ({ ...s, [productId]: { status: 'error', count: uploaded, error: String(e) } }))
+        setUploadStates(s => ({ ...s, [productId]: { status: 'error', count: uploaded, total: imageFiles.length, error: String(e) } }))
         return
       }
     }
 
-    setUploadStates(s => ({ ...s, [productId]: { status: 'done', count: uploaded } }))
+    setUploadStates(s => ({ ...s, [productId]: { status: 'done', count: uploaded, total: imageFiles.length } }))
   }, [])
 
   function onFilePick(productId: string, e: React.ChangeEvent<HTMLInputElement>) {
@@ -119,7 +146,7 @@ export default function GraphicUploader() {
 
   function onDropZone(productId: string, e: React.DragEvent) {
     e.preventDefault()
-    if (dragFrom.current) return // image reorder drag, not file drop
+    if (dragFrom.current) return
     const files = Array.from(e.dataTransfer.files)
     handleFiles(productId, files)
   }
@@ -149,7 +176,7 @@ export default function GraphicUploader() {
     })
   }
 
-  async function deleteImage(productId: string, imgId: string) {
+  async function commitDelete(productId: string, imgId: string) {
     const key = `${productId}:${imgId}`
     setDeleting(d => ({ ...d, [key]: true }))
     try {
@@ -158,10 +185,59 @@ export default function GraphicUploader() {
         headers: { 'Content-Type': 'application/json' },
         body: JSON.stringify({ productId, imageId: imgId }),
       })
-      setProductImages(p => ({ ...p, [productId]: (p[productId] ?? []).filter(img => img.id !== imgId) }))
     } finally {
       setDeleting(d => { const n = { ...d }; delete n[key]; return n })
     }
+  }
+
+  function initiateDelete(productId: string, imgId: string) {
+    const img = productImages[productId]?.find(i => i.id === imgId)
+    if (!img) return
+
+    // Optimistically remove from UI and clear stale upload status
+    setProductImages(p => ({ ...p, [productId]: (p[productId] ?? []).filter(i => i.id !== imgId) }))
+    setUploadStates(s => { const n = { ...s }; delete n[productId]; return n })
+
+    const toastId = `${productId}:${imgId}:${Date.now()}`
+    const timer = setTimeout(() => {
+      commitDelete(productId, imgId)
+      setUndoToasts(t => t.filter(x => x.id !== toastId))
+    }, 10000)
+
+    setUndoToasts(t => [...t, { id: toastId, productId, img, timer }])
+  }
+
+  function undoDelete(toastId: string) {
+    const toast = undoToasts.find(t => t.id === toastId)
+    if (!toast) return
+    clearTimeout(toast.timer)
+    setProductImages(p => ({
+      ...p,
+      [toast.productId]: [...(p[toast.productId] ?? []), toast.img],
+    }))
+    setUndoToasts(t => t.filter(x => x.id !== toastId))
+  }
+
+  function toggleBulkMode(productId: string) {
+    setBulkMode(m => ({ ...m, [productId]: !m[productId] }))
+    setSelectedIds(s => ({ ...s, [productId]: new Set() }))
+  }
+
+  function toggleSelect(productId: string, imgId: string) {
+    setSelectedIds(s => {
+      const set = new Set(s[productId] ?? [])
+      if (set.has(imgId)) set.delete(imgId)
+      else set.add(imgId)
+      return { ...s, [productId]: set }
+    })
+  }
+
+  function bulkDelete(productId: string) {
+    const ids = selectedIds[productId]
+    if (!ids?.size) return
+    for (const imgId of ids) initiateDelete(productId, imgId)
+    setSelectedIds(s => ({ ...s, [productId]: new Set() }))
+    setBulkMode(m => ({ ...m, [productId]: false }))
   }
 
   const hasResults = products.length > 0
@@ -180,12 +256,16 @@ export default function GraphicUploader() {
             style={{ background: 'var(--surface)', borderColor: 'var(--border)', boxShadow: '0 8px 40px rgba(0,0,0,0.35)' }}
             onClick={e => e.stopPropagation()}
           >
-            <div className="w-12 h-12 rounded-full flex items-center justify-center text-2xl mx-auto mb-4"
-              style={{ background: 'rgba(220,38,38,0.1)' }}>🗑️</div>
+            <div className="w-12 h-12 rounded-full flex items-center justify-center mx-auto mb-4"
+              style={{ background: 'rgba(220,38,38,0.1)' }}>
+              <svg viewBox="0 0 24 24" fill="none" stroke="#dc2626" strokeWidth={2} strokeLinecap="round" strokeLinejoin="round" className="w-6 h-6">
+                <polyline points="3 6 5 6 21 6"/><path d="M19 6l-1 14a2 2 0 0 1-2 2H8a2 2 0 0 1-2-2L5 6"/><path d="M10 11v6"/><path d="M14 11v6"/><path d="M9 6V4a1 1 0 0 1 1-1h4a1 1 0 0 1 1 1v2"/>
+              </svg>
+            </div>
             <h3 className="text-center font-bold text-base mb-1" style={{ color: 'var(--text)' }}>Delete this image?</h3>
             <p className="text-center text-xs mb-1" style={{ color: 'var(--text2)' }}>{deleteConfirm.productTitle}</p>
             <p className="text-center text-xs mb-5" style={{ color: 'var(--text3)' }}>
-              This permanently removes the image from Shopify and cannot be undone.
+              You&apos;ll have 10 seconds to undo after confirming.
             </p>
             <div className="flex gap-3">
               <button
@@ -196,14 +276,11 @@ export default function GraphicUploader() {
                 Cancel
               </button>
               <button
-                onClick={() => {
-                  deleteImage(deleteConfirm.productId, deleteConfirm.imgId)
-                  setDeleteConfirm(null)
-                }}
+                onClick={() => { initiateDelete(deleteConfirm.productId, deleteConfirm.imgId); setDeleteConfirm(null) }}
                 className="flex-1 py-2.5 rounded-xl text-sm font-semibold text-white transition hover:opacity-80"
                 style={{ background: '#dc2626' }}
               >
-                Yes, delete
+                Delete
               </button>
             </div>
           </div>
@@ -230,9 +307,34 @@ export default function GraphicUploader() {
             style={{ background: 'rgba(255,255,255,0.18)' }}
             onClick={() => setLightbox(null)}
             aria-label="Close"
-          >
-            ×
-          </button>
+          >×</button>
+          <p className="absolute bottom-5 text-xs" style={{ color: 'rgba(255,255,255,0.4)' }}>Press Esc to close</p>
+        </div>
+      )}
+
+      {/* Undo toast stack */}
+      {undoToasts.length > 0 && (
+        <div className="fixed bottom-6 right-6 z-50 flex flex-col gap-2 pointer-events-none">
+          {undoToasts.map(toast => (
+            <div
+              key={toast.id}
+              className="flex items-center gap-3 px-4 py-3 rounded-xl border relative overflow-hidden animate-in pointer-events-auto"
+              style={{ background: 'var(--surface)', borderColor: 'var(--border)', boxShadow: 'var(--shadow-md)', minWidth: '220px' }}
+            >
+              <span className="text-sm flex-1" style={{ color: 'var(--text)' }}>Image deleted</span>
+              <button
+                onClick={() => undoDelete(toast.id)}
+                className="text-sm font-bold transition hover:opacity-70 flex-shrink-0"
+                style={{ color: 'var(--accent)' }}
+              >
+                Undo
+              </button>
+              <div
+                className="absolute bottom-0 left-0 h-[3px]"
+                style={{ background: 'var(--accent)', width: '100%', animation: 'countdown 10s linear forwards' }}
+              />
+            </div>
+          ))}
         </div>
       )}
 
@@ -263,7 +365,7 @@ export default function GraphicUploader() {
             />
             {searching && (
               <div className="absolute right-3 top-1/2 -translate-y-1/2">
-                <div className="w-4 h-4 border-2 border-t-transparent rounded-full animate-spin" style={{ borderColor: 'var(--accent)', borderTopColor: 'transparent' }} />
+                <div className="w-4 h-4 border-2 rounded-full" style={{ borderColor: 'var(--accent)', borderTopColor: 'transparent', animation: 'spin 0.75s linear infinite' }} />
               </div>
             )}
           </div>
@@ -292,13 +394,18 @@ export default function GraphicUploader() {
                 existingImages={productImages[p.id] ?? []}
                 deletingIds={deleting}
                 productId={p.id}
+                bulkMode={bulkMode[p.id] ?? false}
+                selectedImgIds={selectedIds[p.id] ?? new Set()}
                 onDropZone={e => onDropZone(p.id, e)}
                 onFilePick={e => onFilePick(p.id, e)}
                 onImageClick={url => setLightbox(url)}
-                onDragStartImage={(i) => onDragStartImage(p.id, i)}
+                onDragStartImage={i => onDragStartImage(p.id, i)}
                 onDragEndImage={onDragEndImage}
-                onDropImage={(i) => onDropImage(p.id, i)}
-                onDeleteImage={(imgId) => setDeleteConfirm({ productId: p.id, imgId, productTitle: p.title })}
+                onDropImage={i => onDropImage(p.id, i)}
+                onDeleteImage={imgId => setDeleteConfirm({ productId: p.id, imgId, productTitle: p.title })}
+                onToggleBulkMode={() => toggleBulkMode(p.id)}
+                onToggleSelect={imgId => toggleSelect(p.id, imgId)}
+                onBulkDelete={() => bulkDelete(p.id)}
               />
             ))}
           </div>
@@ -317,14 +424,18 @@ export default function GraphicUploader() {
 
 function ProductImageCard({
   product, state, existingImages, deletingIds, productId,
+  bulkMode, selectedImgIds,
   onDropZone, onFilePick, onImageClick,
   onDragStartImage, onDragEndImage, onDropImage, onDeleteImage,
+  onToggleBulkMode, onToggleSelect, onBulkDelete,
 }: {
   product: Product
   state?: UploadState
   existingImages: ProductImage[]
   deletingIds: Record<string, boolean>
   productId: string
+  bulkMode: boolean
+  selectedImgIds: Set<string>
   onDropZone: (e: React.DragEvent) => void
   onFilePick: (e: React.ChangeEvent<HTMLInputElement>) => void
   onImageClick: (url: string) => void
@@ -332,12 +443,17 @@ function ProductImageCard({
   onDragEndImage: () => void
   onDropImage: (toIndex: number) => void
   onDeleteImage: (imageId: string) => void
+  onToggleBulkMode: () => void
+  onToggleSelect: (imgId: string) => void
+  onBulkDelete: () => void
 }) {
   const inputId = `file-${product.id}`
   const isDone = state?.status === 'done'
   const isUploading = state?.status === 'uploading'
   const isError = state?.status === 'error'
   const [dragOver, setDragOver] = useState<number | null>(null)
+  const [draggingFrom, setDraggingFrom] = useState<number | null>(null)
+  const selectedCount = selectedImgIds.size
 
   return (
     <div className="rounded-2xl border overflow-hidden flex flex-col" style={{ background: 'var(--surface)', borderColor: 'var(--border)', boxShadow: 'var(--shadow-sm)' }}>
@@ -351,76 +467,149 @@ function ProductImageCard({
             <span className="text-lg">📦</span>
           </div>
         )}
-        <div className="min-w-0">
+        <div className="min-w-0 flex-1">
           <p className="text-sm font-semibold truncate" style={{ color: 'var(--text)' }}>{product.title}</p>
           <p className="text-xs truncate" style={{ color: 'var(--text3)' }}>{product.handle}</p>
         </div>
+        {existingImages.length > 0 && (
+          <button
+            onClick={onToggleBulkMode}
+            className="flex-shrink-0 text-xs font-medium px-2.5 py-1 rounded-lg border transition hover:opacity-80"
+            style={bulkMode
+              ? { background: 'var(--accent)', color: '#fff', borderColor: 'var(--accent)' }
+              : { background: 'var(--surface2)', color: 'var(--text3)', borderColor: 'var(--border2)' }
+            }
+          >
+            {bulkMode ? 'Done' : 'Select'}
+          </button>
+        )}
       </div>
+
+      {/* Bulk action bar */}
+      {bulkMode && (
+        <div className="px-4 py-2 flex items-center justify-between border-b" style={{ borderColor: 'var(--border)', background: 'var(--accent-soft)' }}>
+          <span className="text-xs font-medium" style={{ color: 'var(--text2)' }}>
+            {selectedCount} selected
+          </span>
+          {selectedCount > 0 && (
+            <button
+              onClick={onBulkDelete}
+              className="text-xs font-semibold px-3 py-1 rounded-lg text-white transition hover:opacity-80 active:scale-95"
+              style={{ background: '#dc2626' }}
+            >
+              Delete {selectedCount}
+            </button>
+          )}
+        </div>
+      )}
 
       {/* Existing images gallery */}
       {existingImages.length === 0 && (
-        <div className="mx-4 mt-3 rounded-xl px-4 py-3 text-center"
-          style={{ background: 'var(--surface2)', borderColor: 'var(--border)' }}>
+        <div className="mx-4 mt-3 rounded-xl px-4 py-3 text-center" style={{ background: 'var(--surface2)' }}>
           <p className="text-xs" style={{ color: 'var(--text3)' }}>No images yet — drop files below to upload the first one.</p>
         </div>
       )}
+
       {existingImages.length > 0 && (
         <div className="px-4 pt-3 pb-1">
           <p className="text-xs font-medium mb-2" style={{ color: 'var(--text3)' }}>
-            {existingImages.length} existing image{existingImages.length !== 1 ? 's' : ''} · drag to reorder
+            {existingImages.length} image{existingImages.length !== 1 ? 's' : ''} · {bulkMode ? 'tap to select' : 'drag to reorder'}
           </p>
           <div className="flex flex-wrap gap-1.5">
             {existingImages.map((img, i) => {
               const isDeleting = deletingIds[`${productId}:${img.id}`]
+              const isSelected = selectedImgIds.has(img.id)
+              const isDragSource = draggingFrom === i
+              const showPlaceholder = draggingFrom !== null && dragOver === i && draggingFrom !== i
               return (
-                <div
-                  key={img.gid}
-                  draggable={!isDeleting}
-                  onDragStart={() => onDragStartImage(i)}
-                  onDragEnd={onDragEndImage}
-                  onDragOver={e => { e.preventDefault(); setDragOver(i) }}
-                  onDragLeave={() => setDragOver(null)}
-                  onDrop={e => { e.preventDefault(); setDragOver(null); onDropImage(i) }}
-                  className="relative group cursor-grab active:cursor-grabbing"
-                  style={{
-                    outline: dragOver === i ? '2px solid var(--accent)' : '2px solid transparent',
-                    borderRadius: '8px',
-                    transition: 'outline 0.1s',
-                    opacity: isDeleting ? 0.4 : 1,
-                  }}
-                >
-                  {/* eslint-disable-next-line @next/next/no-img-element */}
-                  <img
-                    src={img.url}
-                    alt=""
-                    className="w-28 h-28 rounded-lg object-cover select-none cursor-pointer"
-                    onClick={() => onImageClick(img.url)}
-                    draggable={false}
-                  />
-                  {/* Position badge */}
-                  <span
-                    className="absolute top-1 left-1 text-[10px] font-bold w-5 h-5 flex items-center justify-center rounded-full"
-                    style={{ background: 'rgba(0,0,0,0.55)', color: '#fff' }}
-                  >
-                    {i + 1}
-                  </span>
-                  {/* Delete button — always visible, above zoom overlay via z-10 */}
-                  <button
-                    onClick={e => { e.stopPropagation(); onDeleteImage(img.id) }}
-                    disabled={isDeleting}
-                    className="absolute top-1 right-1 z-10 w-7 h-7 flex items-center justify-center rounded-full text-sm font-bold leading-none transition hover:scale-110 active:scale-95"
-                    style={{ background: '#ef4444', color: '#fff', boxShadow: '0 1px 4px rgba(0,0,0,0.3)' }}
-                    title="Delete from Shopify"
-                  >×</button>
-                  {/* Desktop zoom hint overlay (hover only) */}
+                <Fragment key={img.gid}>
+                  {/* Drag-reorder placeholder slot */}
+                  {showPlaceholder && (
+                    <div
+                      className="w-28 h-28 rounded-lg border-2 border-dashed flex-shrink-0 flex items-center justify-center transition-all"
+                      style={{ borderColor: 'var(--accent)', background: 'var(--accent-soft)' }}
+                    />
+                  )}
                   <div
-                    className="absolute inset-0 rounded-lg hidden md:flex opacity-0 group-hover:opacity-100 items-center justify-center transition-opacity"
-                    style={{ background: 'rgba(0,0,0,0.28)' }}
-                    onClick={() => onImageClick(img.url)}
+                    draggable={!isDeleting && !bulkMode}
+                    onDragStart={() => { onDragStartImage(i); setDraggingFrom(i) }}
+                    onDragEnd={() => { onDragEndImage(); setDraggingFrom(null); setDragOver(null) }}
+                    onDragOver={e => { e.preventDefault(); setDragOver(i) }}
+                    onDragLeave={() => setDragOver(null)}
+                    onDrop={e => { e.preventDefault(); setDragOver(null); onDropImage(i) }}
+                    onClick={() => { if (bulkMode) onToggleSelect(img.id) }}
+                    className={`relative group ${bulkMode ? 'cursor-pointer' : 'cursor-grab active:cursor-grabbing'}`}
+                    style={{
+                      outline: !bulkMode && dragOver === i && !isDragSource ? '2px solid var(--accent)' : '2px solid transparent',
+                      borderRadius: '8px',
+                      transition: 'outline 0.1s, opacity 0.15s',
+                      opacity: isDeleting ? 0.4 : isDragSource ? 0.35 : 1,
+                    }}
                   >
-                    <span className="text-white text-sm pointer-events-none">🔍</span>
+                    {/* eslint-disable-next-line @next/next/no-img-element */}
+                    <img
+                      src={img.url}
+                      alt=""
+                      className="w-28 h-28 rounded-lg object-cover select-none cursor-pointer"
+                      onClick={e => { if (bulkMode) return; e.stopPropagation(); onImageClick(img.url) }}
+                      draggable={false}
+                    />
+
+                    {/* Position badge (normal mode only) */}
+                    {!bulkMode && (
+                      <span
+                        className="absolute top-1 left-1 text-[10px] font-bold w-5 h-5 flex items-center justify-center rounded-full"
+                        style={{ background: 'rgba(0,0,0,0.55)', color: '#fff' }}
+                      >
+                        {i + 1}
+                      </span>
+                    )}
+
+                    {/* Bulk mode: selection overlay */}
+                    {bulkMode && (
+                      <div
+                        className="absolute inset-0 rounded-lg flex items-center justify-center transition-colors"
+                        style={{ background: isSelected ? 'rgba(99,102,241,0.45)' : 'rgba(0,0,0,0.18)' }}
+                      >
+                        <div
+                          className="w-6 h-6 rounded-full border-2 flex items-center justify-center transition-all"
+                          style={{
+                            borderColor: isSelected ? '#fff' : '#fff',
+                            background: isSelected ? 'var(--accent)' : 'rgba(255,255,255,0.2)',
+                          }}
+                        >
+                          {isSelected && (
+                            <svg viewBox="0 0 24 24" fill="none" stroke="#fff" strokeWidth={3} strokeLinecap="round" strokeLinejoin="round" className="w-3 h-3">
+                              <path d="M20 6L9 17l-5-5"/>
+                            </svg>
+                          )}
+                        </div>
+                      </div>
+                    )}
+
+                    {/* Delete button — always visible, z-10 above zoom overlay */}
+                    {!bulkMode && (
+                      <button
+                        onClick={e => { e.stopPropagation(); onDeleteImage(img.id) }}
+                        disabled={isDeleting}
+                        className="absolute top-1 right-1 z-10 w-7 h-7 flex items-center justify-center rounded-full text-sm font-bold leading-none transition hover:scale-110 active:scale-95"
+                        style={{ background: '#ef4444', color: '#fff', boxShadow: '0 1px 4px rgba(0,0,0,0.3)' }}
+                        title="Delete image"
+                      >×</button>
+                    )}
+
+                    {/* Desktop zoom overlay */}
+                    {!bulkMode && (
+                      <div
+                        className="absolute inset-0 rounded-lg hidden md:flex opacity-0 group-hover:opacity-100 items-center justify-center transition-opacity"
+                        style={{ background: 'rgba(0,0,0,0.28)' }}
+                        onClick={() => onImageClick(img.url)}
+                      >
+                        <span className="text-white text-sm pointer-events-none">🔍</span>
+                      </div>
+                    )}
                   </div>
-                </div>
+                </Fragment>
               )
             })}
           </div>
@@ -446,7 +635,7 @@ function ProductImageCard({
           <span className="text-2xl">{isUploading ? '⏳' : isDone ? '✅' : isError ? '❌' : '📁'}</span>
           <p className="text-xs text-center font-medium" style={{ color: 'var(--text3)' }}>
             {isUploading
-              ? 'Uploading…'
+              ? `Uploading ${state.count} / ${state.total ?? '?'}…`
               : isDone
               ? `${state.count} image${state.count !== 1 ? 's' : ''} uploaded`
               : isError
@@ -467,7 +656,7 @@ function ProductImageCard({
             background: isDone ? 'rgba(5,150,105,0.06)' : isError ? 'rgba(220,38,38,0.06)' : 'var(--surface2)',
           }}
         >
-          {isUploading && 'Uploading to Shopify…'}
+          {isUploading && `Uploading ${state.count} / ${state.total ?? '?'}…`}
           {isDone && `✓ ${state.count} image${state.count !== 1 ? 's' : ''} added to Shopify`}
           {isError && `Error: ${state.error}`}
         </div>
@@ -506,21 +695,21 @@ async function convertToWebP(file: File, maxBytes = 300 * 1024): Promise<{ blob:
 
   const bitmap = await createImageBitmap(file)
 
-  // Pass 1 — full resolution, quality 1.0 → 0.7 in fine steps (no visible degradation)
+  // Pass 1 — full resolution, quality 1.0 → 0.7
   const canvasFull = drawToCanvas(bitmap, 4000)
   for (let q = 1.0; q >= 0.7; q = Math.round((q - 0.05) * 100) / 100) {
     const blob = await toBlob(canvasFull, q)
     if (blob.size <= maxBytes) { bitmap.close(); return { blob, filename: webpName } }
   }
 
-  // Pass 2 — scale to 2000px, quality 1.0 → 0.6 (still very good quality)
+  // Pass 2 — scale to 2000px, quality 1.0 → 0.6
   const canvas2k = drawToCanvas(bitmap, 2000)
   for (let q = 1.0; q >= 0.6; q = Math.round((q - 0.05) * 100) / 100) {
     const blob = await toBlob(canvas2k, q)
     if (blob.size <= maxBytes) { bitmap.close(); return { blob, filename: webpName } }
   }
 
-  // Pass 3 — scale to 1200px, quality 1.0 → 0.5 (last resort, still acceptable)
+  // Pass 3 — scale to 1200px, quality 1.0 → 0.5
   const canvas1200 = drawToCanvas(bitmap, 1200)
   bitmap.close()
   for (let q = 1.0; q >= 0.5; q = Math.round((q - 0.05) * 100) / 100) {

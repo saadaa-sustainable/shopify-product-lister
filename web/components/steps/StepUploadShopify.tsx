@@ -228,15 +228,6 @@ export default function StepUploadShopify() {
             />
           </div>
 
-          {/* Cancel */}
-          <button
-            onClick={() => abortRef.current?.abort()}
-            className="text-xs font-medium transition hover:opacity-60 self-start"
-            style={{ color: 'var(--text3)' }}
-          >
-            Cancel upload
-          </button>
-
           {/* Phase pip indicators */}
           <div className="flex items-center gap-2">
             {PHASE_LABELS.slice(1, 5).map((label, i) => {
