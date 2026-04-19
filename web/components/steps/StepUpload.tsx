@@ -97,7 +97,7 @@ export default function StepUpload() {
           </div>
           <button
             onClick={() => dispatch({ type: 'RESET' })}
-            className="flex-shrink-0 text-xs px-3 py-1.5 rounded-lg border transition hover:opacity-80"
+            className="btn-base flex-shrink-0 text-xs px-3 py-1.5 rounded-lg border"
             style={{ color: 'var(--text2)', borderColor: 'var(--border2)', background: 'var(--surface2)' }}
           >
             Change file
@@ -128,8 +128,8 @@ export default function StepUpload() {
           </p>
           {!loading && (
             <span
-              className="px-5 py-2.5 rounded-xl text-white text-sm font-semibold transition-all hover:opacity-90"
-              style={{ background: 'var(--accent)', boxShadow: '0 2px 12px rgba(99,102,241,0.4)' }}
+              className="btn-base px-5 py-2.5 rounded-xl text-white text-sm font-semibold"
+              style={{ background: 'var(--accent)', boxShadow: '0 2px 12px rgba(99,102,241,0.35)' }}
             >
               Browse file
             </span>

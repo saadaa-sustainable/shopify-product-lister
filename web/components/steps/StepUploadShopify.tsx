@@ -141,18 +141,20 @@ export default function StepUploadShopify() {
       {allOk && !uploading && !showConfirm && (
         <button
           onClick={() => setShowConfirm(true)}
-          className="inline-flex items-center gap-2 px-6 py-3 rounded-xl text-white text-sm font-semibold transition-all active:scale-95"
-          style={{ background: 'var(--accent)', boxShadow: '0 2px 12px rgba(99,102,241,0.4)' }}
+          className="btn-base animate-in inline-flex items-center gap-2 px-6 py-3 rounded-xl text-white text-sm font-semibold"
+          style={{ background: 'var(--accent)', boxShadow: '0 2px 12px rgba(99,102,241,0.35)' }}
         >
-          🚀 Upload {total} product{total !== 1 ? 's' : ''} to Shopify
+          Upload {total} product{total !== 1 ? 's' : ''} to Shopify
         </button>
       )}
 
       {/* Confirm dialog */}
       {showConfirm && (
-        <div className="rounded-2xl border p-5" style={{ borderColor: 'rgba(251,191,36,0.3)', background: 'rgba(251,191,36,0.05)' }}>
+        <div className="rounded-2xl border p-5 animate-in" style={{ borderColor: 'rgba(251,191,36,0.3)', background: 'rgba(251,191,36,0.05)' }}>
           <div className="flex items-center gap-2 mb-3">
-            <span className="text-xl">⚠️</span>
+            <svg viewBox="0 0 24 24" fill="none" stroke="#d97706" strokeWidth={2} strokeLinecap="round" strokeLinejoin="round" className="w-5 h-5 flex-shrink-0">
+              <path d="M10.29 3.86L1.82 18a2 2 0 0 0 1.71 3h16.94a2 2 0 0 0 1.71-3L13.71 3.86a2 2 0 0 0-3.42 0z"/><line x1="12" y1="9" x2="12" y2="13"/><line x1="12" y1="17" x2="12.01" y2="17"/>
+            </svg>
             <p className="font-bold text-base" style={{ color: 'var(--text)' }}>Confirm upload</p>
           </div>
           <p className="text-sm mb-3" style={{ color: 'var(--text2)' }}>
@@ -171,15 +173,15 @@ export default function StepUploadShopify() {
           <div className="flex gap-3">
             <button
               onClick={() => setShowConfirm(false)}
-              className="flex-1 py-2.5 rounded-xl border text-sm font-medium transition hover:opacity-80"
+              className="btn-base flex-1 py-2.5 rounded-xl border text-sm font-medium"
               style={{ borderColor: 'var(--border2)', color: 'var(--text2)', background: 'var(--surface2)' }}
             >
               Cancel
             </button>
             <button
               onClick={runUpload}
-              className="flex-1 py-2.5 rounded-xl text-white text-sm font-semibold transition hover:opacity-90"
-              style={{ background: 'var(--accent)', boxShadow: '0 2px 12px rgba(99,102,241,0.4)' }}
+              className="btn-base flex-1 py-2.5 rounded-xl text-white text-sm font-semibold"
+              style={{ background: 'var(--accent)', boxShadow: '0 2px 12px rgba(99,102,241,0.35)' }}
             >
               Yes, upload now
             </button>
@@ -237,8 +239,11 @@ export default function StepUploadShopify() {
       )}
 
       {error && (
-        <div className="mt-4 flex items-start gap-2 text-sm text-red-500 bg-red-50 border border-red-200 rounded-xl px-4 py-3">
-          <span>⚠️</span> <span>{error}</span>
+        <div className="mt-4 flex items-start gap-2.5 text-sm bg-red-50 border border-red-200 rounded-xl px-4 py-3 animate-in" style={{ color: '#dc2626' }}>
+          <svg viewBox="0 0 24 24" fill="none" stroke="currentColor" strokeWidth={2} strokeLinecap="round" strokeLinejoin="round" className="w-4 h-4 mt-0.5 flex-shrink-0">
+            <circle cx="12" cy="12" r="10"/><line x1="12" y1="8" x2="12" y2="12"/><line x1="12" y1="16" x2="12.01" y2="16"/>
+          </svg>
+          <span>{error}</span>
         </div>
       )}
     </Card>

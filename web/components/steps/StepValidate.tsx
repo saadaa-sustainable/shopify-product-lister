@@ -36,21 +36,24 @@ export default function StepValidate() {
       <button
         onClick={runValidation}
         disabled={loading}
-        className="inline-flex items-center gap-2 px-5 py-3 rounded-xl text-white text-sm font-semibold transition-all active:scale-95 disabled:opacity-50 mb-5"
-        style={{ background: 'var(--accent)', boxShadow: loading ? 'none' : '0 2px 12px rgba(99,102,241,0.4)' }}
+        className="btn-base inline-flex items-center gap-2 px-5 py-3 rounded-xl text-white text-sm font-semibold mb-5"
+        style={{ background: 'var(--accent)', boxShadow: loading ? 'none' : '0 2px 12px rgba(99,102,241,0.35)' }}
       >
         {loading ? (
           <>
-            <span className="animate-spin">⏳</span> Validating…
+            <svg className="spin w-4 h-4" viewBox="0 0 24 24" fill="none" stroke="currentColor" strokeWidth={2.5} strokeLinecap="round">
+              <path d="M21 12a9 9 0 1 1-6.219-8.56"/>
+            </svg>
+            Validating…
           </>
         ) : (
-          <>🔍 Run pre-flight checks</>
+          <>Run pre-flight checks</>
         )}
       </button>
 
       {loading && (
         <div className="w-full h-1.5 rounded-full overflow-hidden mb-5" style={{ background: 'var(--surface2)' }}>
-          <div className="h-full rounded-full animate-pulse" style={{ width: '60%', background: 'var(--accent)' }} />
+          <div className="progress-shimmer h-full rounded-full" style={{ width: '70%' }} />
         </div>
       )}
 
@@ -120,7 +123,7 @@ export default function StepValidate() {
               </thead>
               <tbody>
                 {val.map(r => (
-                  <tr key={r.row} className="border-t transition-colors"
+                  <tr key={r.row} className="tr-hover border-t"
                     style={{ borderColor: 'var(--border)' }}
                   >
                     <td className="px-4 py-3 font-mono text-xs" style={{ color: 'var(--text3)' }}>{r.row}</td>

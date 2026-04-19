@@ -183,7 +183,7 @@ export default function StepResults() {
             {outcomes.map(o => {
               const mfOk = o.metafields.filter(m => m.status === 'ok').length
               return (
-                <tr key={o.rowIndex} className="border-t" style={{ borderColor: 'var(--border)' }}>
+                <tr key={o.rowIndex} className="tr-hover border-t" style={{ borderColor: 'var(--border)' }}>
                   <td className="px-4 py-3 font-mono text-xs" style={{ color: 'var(--text3)' }}>{o.rowIndex}</td>
                   <td className="px-4 py-3 font-semibold max-w-[200px] truncate" style={{ color: 'var(--text)' }}>{o.productName}</td>
                   <td className="px-4 py-3"><StatusBadge status={o.status} /></td>
