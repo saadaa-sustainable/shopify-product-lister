@@ -3,8 +3,8 @@
 import { useCallback, useState } from 'react'
 import { useWizard } from '@/context/wizard'
 import { parseExcel } from '@/lib/excel'
-import Card from '@/components/Card'
-import HelpTips from '@/components/HelpTips'
+import Card from '@/components/ui/Card'
+import HelpTips from '@/components/ui/HelpTips'
 
 const UPLOAD_TIPS = [
   { icon: '📥', text: 'Download the sample template above and fill in your product details.' },

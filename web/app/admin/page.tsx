@@ -1,8 +1,8 @@
 import { getSessionUser } from '@/lib/auth'
-import Card from '@/components/Card'
-import AdminCredentials from '@/components/AdminCredentials'
-import AdminUserManager from '@/components/AdminUserManager'
-import HelpTips from '@/components/HelpTips'
+import Card from '@/components/ui/Card'
+import AdminCredentials from '@/components/admin/AdminCredentials'
+import AdminUserManager from '@/components/admin/AdminUserManager'
+import HelpTips from '@/components/ui/HelpTips'
 
 const ADMIN_TIPS = [
   { icon: '👁', text: 'Click the eye icon to reveal a team member\'s password.' },

@@ -4,7 +4,7 @@ import { useState, useRef } from 'react'
 import { useWizard } from '@/context/wizard'
 import type { UploadOutcome } from '@/context/wizard'
 import { suggestTags } from '@/lib/enrichment'
-import Card from '@/components/Card'
+import Card from '@/components/ui/Card'
 
 // Phase 5 is a virtual "done" phase — bar only hits 100% when outcome arrives
 const PHASE_LABELS = ['', 'Creating product…', 'Setting metafields…', 'Setting category…', 'Publishing to channels…', 'Done']

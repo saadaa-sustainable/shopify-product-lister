@@ -3,7 +3,7 @@
 import { useEffect, useRef } from 'react'
 import { useWizard } from '@/context/wizard'
 import type { UploadOutcome } from '@/context/wizard'
-import Card from '@/components/Card'
+import Card from '@/components/ui/Card'
 
 function StatusBadge({ status }: { status: UploadOutcome['status'] }) {
   const config: Record<UploadOutcome['status'], { label: string; color: string; bg: string; border: string }> = {

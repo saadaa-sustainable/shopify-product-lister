@@ -3,7 +3,7 @@
 import { useState } from 'react'
 import { useWizard } from '@/context/wizard'
 import type { ValidationResult } from '@/context/wizard'
-import Card from '@/components/Card'
+import Card from '@/components/ui/Card'
 
 export default function StepValidate() {
   const { state, dispatch } = useWizard()

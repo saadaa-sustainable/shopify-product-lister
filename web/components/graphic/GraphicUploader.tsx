@@ -1,7 +1,7 @@
 'use client'
 
 import { useState, useCallback, useRef } from 'react'
-import HelpTips from './HelpTips'
+import HelpTips from '@/components/ui/HelpTips'
 
 const HELP_TIPS = [
   { icon: '🔍', text: 'Search for a product by name. Click "Show recent products" to browse the latest.' },
