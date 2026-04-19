@@ -31,32 +31,49 @@ export default function StepValidate() {
   const errCount = val ? val.length - okCount : 0
 
   return (
-    <Card icon="🔍" title="Step 2 · Validate" subtitle="Read-only checks against your live Shopify store — no writes">
+    <Card
+      icon={
+        <svg viewBox="0 0 24 24" fill="none" stroke="currentColor" strokeWidth={2} strokeLinecap="round" strokeLinejoin="round" className="w-5 h-5">
+          <circle cx="11" cy="11" r="8"/><line x1="21" y1="21" x2="16.65" y2="16.65"/>
+        </svg>
+      }
+      title="Step 2 · Validate"
+      subtitle="Read-only checks against your live Shopify store — no writes"
+    >
 
       <button
         onClick={runValidation}
         disabled={loading}
-        className="inline-flex items-center gap-2 px-5 py-3 rounded-xl text-white text-sm font-semibold transition-all active:scale-95 disabled:opacity-50 mb-5"
-        style={{ background: 'var(--accent)', boxShadow: loading ? 'none' : '0 2px 12px rgba(99,102,241,0.4)' }}
+        className="btn btn-accent inline-flex items-center gap-2 px-5 py-3 rounded-xl text-white text-sm font-semibold mb-5 disabled:opacity-50"
       >
         {loading ? (
           <>
-            <span className="animate-spin">⏳</span> Validating…
+            <svg viewBox="0 0 24 24" fill="none" stroke="currentColor" strokeWidth={2} strokeLinecap="round" strokeLinejoin="round" className="w-4 h-4 animate-spin">
+              <path d="M21 12a9 9 0 1 1-6.219-8.56"/>
+            </svg>
+            Validating…
           </>
         ) : (
-          <>🔍 Run pre-flight checks</>
+          <>
+            <svg viewBox="0 0 24 24" fill="none" stroke="currentColor" strokeWidth={2} strokeLinecap="round" strokeLinejoin="round" className="w-4 h-4">
+              <circle cx="11" cy="11" r="8"/><line x1="21" y1="21" x2="16.65" y2="16.65"/>
+            </svg>
+            Run pre-flight checks
+          </>
         )}
       </button>
 
       {loading && (
         <div className="w-full h-1.5 rounded-full overflow-hidden mb-5" style={{ background: 'var(--surface2)' }}>
-          <div className="h-full rounded-full animate-pulse" style={{ width: '60%', background: 'var(--accent)' }} />
+          <div className="progress-bar h-full rounded-full" style={{ width: '60%' }} />
         </div>
       )}
 
       {error && (
-        <div className="mb-5 flex items-start gap-2.5 text-sm text-red-400 bg-red-900/15 border border-red-900/30 rounded-xl px-4 py-3">
-          <span className="mt-0.5 flex-shrink-0">⚠️</span>
+        <div className="mb-5 flex items-start gap-2.5 text-sm rounded-xl px-4 py-3 border border-red-500/25 bg-red-50 animate-in" style={{ color: '#dc2626' }}>
+          <svg viewBox="0 0 24 24" fill="none" stroke="currentColor" strokeWidth={2} strokeLinecap="round" strokeLinejoin="round" className="w-4 h-4 mt-0.5 flex-shrink-0">
+            <circle cx="12" cy="12" r="10"/><line x1="12" y1="8" x2="12" y2="12"/><line x1="12" y1="16" x2="12.01" y2="16"/>
+          </svg>
           <span>{error}</span>
         </div>
       )}

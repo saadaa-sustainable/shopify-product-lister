@@ -14,10 +14,14 @@ export default function LogoutButton() {
   return (
     <button
       onClick={logout}
-      className="flex items-center gap-1.5 px-3 py-1.5 rounded-lg border text-sm font-medium transition-all hover:opacity-80 active:scale-95"
-      style={{ color: 'var(--text2)', borderColor: 'var(--border2)', background: 'var(--surface2)' }}
+      className="btn btn-ghost flex items-center gap-1.5 px-3 py-1.5 rounded-lg text-sm font-medium"
+      style={{ color: 'var(--text2)' }}
     >
-      <span className="text-base leading-none">🚪</span>
+      <svg viewBox="0 0 24 24" fill="none" stroke="currentColor" strokeWidth={2} strokeLinecap="round" strokeLinejoin="round" className="w-4 h-4 flex-shrink-0">
+        <path d="M9 21H5a2 2 0 0 1-2-2V5a2 2 0 0 1 2-2h4"/>
+        <polyline points="16 17 21 12 16 7"/>
+        <line x1="21" y1="12" x2="9" y2="12"/>
+      </svg>
       <span className="hidden sm:block">Sign out</span>
     </button>
   )

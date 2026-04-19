@@ -1,43 +1,47 @@
 @import "tailwindcss";
 
-/* ── Light mode is the default (:root) ─────────────────── */
+/* ── Warm Brown Light Theme (default) ──────────────────── */
 :root {
-  --bg:         #f0f4fa;
-  --surface:    #ffffff;
-  --surface2:   #f4f7fb;
-  --surface3:   #e8eef8;
-  --border:     #dde5f0;
-  --border2:    #c4d0e3;
-  --text:       #0d1a2e;
-  --text2:      #475c78;
-  --text3:      #8fa4bc;
-  --accent:     #6366f1;
-  --accent-soft:rgba(99,102,241,0.08);
-  --shadow-sm:  0 2px 8px rgba(0,0,0,0.06);
-  --shadow-md:  0 6px 24px rgba(0,0,0,0.10);
-  --shadow-lg:  0 12px 40px rgba(0,0,0,0.12);
+  --bg:          #faf5ee;
+  --surface:     #ffffff;
+  --surface2:    #f5ede0;
+  --surface3:    #ece0cc;
+  --border:      #dfc9ab;
+  --border2:     #c5a67e;
+  --text:        #2c1608;
+  --text2:       #7a4928;
+  --text3:       #a87d55;
+  --accent:      #92400e;
+  --accent-2:    #b45309;
+  --accent-soft: rgba(146,64,14,0.09);
+  --success:     #059669;
+  --shadow-sm:   0 2px 8px rgba(92,40,10,0.07);
+  --shadow-md:   0 6px 24px rgba(92,40,10,0.11);
+  --shadow-lg:   0 12px 40px rgba(92,40,10,0.15);
 }
 
 /* ── Dark mode override ─────────────────────────────────── */
 html.dark {
-  --bg:         #08101e;
-  --surface:    #0d1a2e;
-  --surface2:   #122035;
-  --surface3:   #1a2d47;
-  --border:     #1e3250;
-  --border2:    #2a4260;
-  --text:       #ddeafe;
-  --text2:      #7da3c8;
-  --text3:      #3d5a7a;
-  --accent-soft:rgba(99,102,241,0.15);
-  --shadow-sm:  0 2px 8px rgba(0,0,0,0.4);
-  --shadow-md:  0 6px 24px rgba(0,0,0,0.5);
-  --shadow-lg:  0 12px 40px rgba(0,0,0,0.6);
+  --bg:          #1c0f07;
+  --surface:     #2d190e;
+  --surface2:    #3c2214;
+  --surface3:    #4c2d1c;
+  --border:      #5e3820;
+  --border2:     #7c4e30;
+  --text:        #f5e8d5;
+  --text2:       #c8a07a;
+  --text3:       #8a6040;
+  --accent:      #d97706;
+  --accent-2:    #f59e0b;
+  --accent-soft: rgba(217,119,6,0.12);
+  --shadow-sm:   0 2px 8px rgba(0,0,0,0.40);
+  --shadow-md:   0 6px 24px rgba(0,0,0,0.50);
+  --shadow-lg:   0 12px 40px rgba(0,0,0,0.60);
 }
 
 /* ── Base ───────────────────────────────────────────────── */
 html {
-  font-family: -apple-system, BlinkMacSystemFont, 'Inter', 'Segoe UI', sans-serif;
+  font-family: 'Inter', -apple-system, BlinkMacSystemFont, 'Segoe UI', sans-serif;
   background: var(--bg);
   color: var(--text);
   -webkit-font-smoothing: antialiased;
@@ -46,7 +50,7 @@ html {
 body {
   background: var(--bg);
   color: var(--text);
-  transition: background 0.2s ease, color 0.2s ease;
+  transition: background 0.25s ease, color 0.25s ease;
 }
 
 /* ── Scrollbar ──────────────────────────────────────────── */
@@ -60,4 +64,74 @@ body {
   outline: 2px solid var(--accent);
   outline-offset: 2px;
   border-radius: 4px;
+}
+
+/* ── Interactive card hover ─────────────────────────────── */
+.card-hover {
+  transition: box-shadow 0.2s ease, transform 0.15s ease, border-color 0.2s ease;
+}
+.card-hover:hover {
+  box-shadow: var(--shadow-md);
+  transform: translateY(-1px);
+  border-color: var(--border2);
+}
+
+/* ── Button base ────────────────────────────────────────── */
+.btn {
+  transition: opacity 0.15s ease, transform 0.1s ease, box-shadow 0.15s ease;
+  cursor: pointer;
+}
+.btn:hover  { opacity: 0.88; }
+.btn:active { transform: scale(0.97); }
+.btn:disabled { opacity: 0.45; cursor: not-allowed; }
+
+/* ── Accent button ──────────────────────────────────────── */
+.btn-accent {
+  background: var(--accent);
+  color: #fff;
+  box-shadow: 0 2px 12px rgba(146,64,14,0.35);
+}
+.btn-accent:hover {
+  opacity: 1;
+  background: var(--accent-2);
+  box-shadow: 0 4px 18px rgba(146,64,14,0.45);
+}
+
+/* ── Ghost button ───────────────────────────────────────── */
+.btn-ghost {
+  background: var(--surface2);
+  color: var(--text2);
+  border: 1px solid var(--border2);
+}
+.btn-ghost:hover { background: var(--surface3); }
+
+/* ── Animate in ─────────────────────────────────────────── */
+@keyframes fade-up {
+  from { opacity: 0; transform: translateY(10px); }
+  to   { opacity: 1; transform: translateY(0); }
+}
+.animate-in { animation: fade-up 0.25s ease both; }
+
+/* ── Progress bar shimmer ───────────────────────────────── */
+@keyframes shimmer {
+  from { background-position: -200% center; }
+  to   { background-position: 200% center; }
+}
+.progress-bar {
+  background: linear-gradient(
+    90deg,
+    var(--accent) 0%,
+    var(--accent-2) 50%,
+    var(--accent) 100%
+  );
+  background-size: 200% auto;
+  animation: shimmer 2s linear infinite;
+}
+
+/* ── Reduced motion ─────────────────────────────────────── */
+@media (prefers-reduced-motion: reduce) {
+  *, *::before, *::after {
+    animation-duration: 0.01ms !important;
+    transition-duration: 0.01ms !important;
+  }
 }

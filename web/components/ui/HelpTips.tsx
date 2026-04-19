@@ -27,13 +27,15 @@ export default function HelpTips({ tips, label = 'How to use' }: Props) {
           ?
         </span>
         {label}
-        <span className="text-[10px]">{open ? '▲' : '▼'}</span>
+        <svg viewBox="0 0 24 24" fill="none" stroke="currentColor" strokeWidth={2.5} strokeLinecap="round" strokeLinejoin="round" className="w-3 h-3 transition-transform duration-200" style={{ transform: open ? 'rotate(180deg)' : 'rotate(0deg)' }}>
+          <polyline points="6 9 12 15 18 9"/>
+        </svg>
       </button>
 
       {open && (
         <div
-          className="mt-2 rounded-xl border p-3 space-y-1.5"
-          style={{ background: 'var(--accent-soft)', borderColor: 'rgba(99,102,241,0.2)' }}
+          className="mt-2 rounded-xl border p-3 space-y-1.5 animate-in"
+          style={{ background: 'var(--accent-soft)', borderColor: 'rgba(146,64,14,0.18)' }}
         >
           {tips.map((tip, i) => (
             <div key={i} className="flex items-start gap-2 text-xs" style={{ color: 'var(--text2)' }}>
