@@ -129,15 +129,7 @@ export default function StepUploadShopify() {
   }
 
   return (
-    <Card
-      icon={
-        <svg viewBox="0 0 24 24" fill="none" stroke="currentColor" strokeWidth={2} strokeLinecap="round" strokeLinejoin="round" className="w-5 h-5">
-          <line x1="22" y1="2" x2="11" y2="13"/><polygon points="22 2 15 22 11 13 2 9 22 2"/>
-        </svg>
-      }
-      title="Step 3 · Publish to Shopify"
-      subtitle="Creates products via REST + GraphQL. Confirmation required."
-    >
+    <Card icon="🚀" title="Step 3 · Publish to Shopify" subtitle="Creates products via REST + GraphQL. Confirmation required.">
 
       {!allOk && (
         <div className="flex items-start gap-3 text-sm text-amber-600 bg-amber-50 border border-amber-200 rounded-xl px-4 py-3 mb-5">
