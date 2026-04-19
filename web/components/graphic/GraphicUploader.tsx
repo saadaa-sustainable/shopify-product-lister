@@ -1,11 +1,11 @@
 'use client'
 
-import { useState, useCallback, useRef, useEffect, Fragment } from 'react'
+import { useState, useCallback, useRef, useEffect, useLayoutEffect, Fragment } from 'react'
 import HelpTips from '@/components/ui/HelpTips'
 
 const HELP_TIPS = [
   { icon: '🔍', text: 'Search for a product by name. Click "Show recent products" to browse the latest.' },
-  { icon: '🖼️', text: 'Each card shows existing Shopify images with position numbers. Drag thumbnails to reorder.' },
+  { icon: '🖼️', text: 'Hold and drag thumbnails to reorder them (works on mobile too).' },
   { icon: '🔍', text: 'Click any thumbnail to view it full-screen. Press Esc to close.' },
   { icon: '🗑️', text: 'Click × to delete. You have 10 seconds to Undo before it commits to Shopify.' },
   { icon: '☑️', text: 'Click "Select" to enter bulk-delete mode — tick multiple images, then delete them all.' },
@@ -34,6 +34,7 @@ interface UploadState {
 }
 
 interface DeleteConfirm { productId: string; imgId: string; productTitle: string }
+interface BulkDeleteConfirm { productId: string; count: number; productTitle: string }
 
 interface UndoToast {
   id: string
@@ -51,6 +52,7 @@ export default function GraphicUploader() {
   const [lightbox, setLightbox] = useState<string | null>(null)
   const [deleting, setDeleting] = useState<Record<string, boolean>>({})
   const [deleteConfirm, setDeleteConfirm] = useState<DeleteConfirm | null>(null)
+  const [bulkDeleteConfirm, setBulkDeleteConfirm] = useState<BulkDeleteConfirm | null>(null)
   const [undoToasts, setUndoToasts] = useState<UndoToast[]>([])
   const [bulkMode, setBulkMode] = useState<Record<string, boolean>>({})
   const [selectedIds, setSelectedIds] = useState<Record<string, Set<string>>>({})
@@ -194,7 +196,6 @@ export default function GraphicUploader() {
     const img = productImages[productId]?.find(i => i.id === imgId)
     if (!img) return
 
-    // Optimistically remove from UI and clear stale upload status
     setProductImages(p => ({ ...p, [productId]: (p[productId] ?? []).filter(i => i.id !== imgId) }))
     setUploadStates(s => { const n = { ...s }; delete n[productId]; return n })
 
@@ -232,19 +233,31 @@ export default function GraphicUploader() {
     })
   }
 
-  function bulkDelete(productId: string) {
+  // Show confirm modal before bulk deleting
+  function requestBulkDelete(productId: string) {
+    const count = selectedIds[productId]?.size ?? 0
+    if (!count) return
+    const product = products.find(p => p.id === productId)
+    setBulkDeleteConfirm({ productId, count, productTitle: product?.title ?? '' })
+  }
+
+  function confirmBulkDelete() {
+    if (!bulkDeleteConfirm) return
+    const { productId } = bulkDeleteConfirm
     const ids = selectedIds[productId]
-    if (!ids?.size) return
-    for (const imgId of ids) initiateDelete(productId, imgId)
+    if (ids?.size) {
+      for (const imgId of ids) initiateDelete(productId, imgId)
+    }
     setSelectedIds(s => ({ ...s, [productId]: new Set() }))
     setBulkMode(m => ({ ...m, [productId]: false }))
+    setBulkDeleteConfirm(null)
   }
 
   const hasResults = products.length > 0
 
   return (
     <>
-      {/* Delete confirmation modal */}
+      {/* Single image delete confirmation modal */}
       {deleteConfirm && (
         <div
           className="fixed inset-0 z-50 flex items-center justify-center p-4"
@@ -281,6 +294,51 @@ export default function GraphicUploader() {
                 style={{ background: '#dc2626' }}
               >
                 Delete
+              </button>
+            </div>
+          </div>
+        </div>
+      )}
+
+      {/* Bulk delete confirmation modal */}
+      {bulkDeleteConfirm && (
+        <div
+          className="fixed inset-0 z-50 flex items-center justify-center p-4"
+          style={{ background: 'rgba(0,0,0,0.6)' }}
+          onClick={() => setBulkDeleteConfirm(null)}
+        >
+          <div
+            className="rounded-2xl border p-6 w-full max-w-sm"
+            style={{ background: 'var(--surface)', borderColor: 'var(--border)', boxShadow: '0 8px 40px rgba(0,0,0,0.35)' }}
+            onClick={e => e.stopPropagation()}
+          >
+            <div className="w-12 h-12 rounded-full flex items-center justify-center mx-auto mb-4"
+              style={{ background: 'rgba(220,38,38,0.1)' }}>
+              <svg viewBox="0 0 24 24" fill="none" stroke="#dc2626" strokeWidth={2} strokeLinecap="round" strokeLinejoin="round" className="w-6 h-6">
+                <polyline points="3 6 5 6 21 6"/><path d="M19 6l-1 14a2 2 0 0 1-2 2H8a2 2 0 0 1-2-2L5 6"/><path d="M10 11v6"/><path d="M14 11v6"/><path d="M9 6V4a1 1 0 0 1 1-1h4a1 1 0 0 1 1 1v2"/>
+              </svg>
+            </div>
+            <h3 className="text-center font-bold text-base mb-1" style={{ color: 'var(--text)' }}>
+              Delete {bulkDeleteConfirm.count} image{bulkDeleteConfirm.count !== 1 ? 's' : ''}?
+            </h3>
+            <p className="text-center text-xs mb-1" style={{ color: 'var(--text2)' }}>{bulkDeleteConfirm.productTitle}</p>
+            <p className="text-center text-xs mb-5" style={{ color: 'var(--text3)' }}>
+              Each image will have a 10-second undo window after confirming.
+            </p>
+            <div className="flex gap-3">
+              <button
+                onClick={() => setBulkDeleteConfirm(null)}
+                className="flex-1 py-2.5 rounded-xl text-sm font-semibold border transition hover:opacity-80"
+                style={{ borderColor: 'var(--border2)', color: 'var(--text2)', background: 'var(--surface2)' }}
+              >
+                Cancel
+              </button>
+              <button
+                onClick={confirmBulkDelete}
+                className="flex-1 py-2.5 rounded-xl text-sm font-semibold text-white transition hover:opacity-80"
+                style={{ background: '#dc2626' }}
+              >
+                Delete {bulkDeleteConfirm.count}
               </button>
             </div>
           </div>
@@ -405,7 +463,7 @@ export default function GraphicUploader() {
                 onDeleteImage={imgId => setDeleteConfirm({ productId: p.id, imgId, productTitle: p.title })}
                 onToggleBulkMode={() => toggleBulkMode(p.id)}
                 onToggleSelect={imgId => toggleSelect(p.id, imgId)}
-                onBulkDelete={() => bulkDelete(p.id)}
+                onBulkDelete={() => requestBulkDelete(p.id)}
               />
             ))}
           </div>
@@ -454,6 +512,87 @@ function ProductImageCard({
   const [dragOver, setDragOver] = useState<number | null>(null)
   const [draggingFrom, setDraggingFrom] = useState<number | null>(null)
   const selectedCount = selectedImgIds.size
+
+  // Refs for touch drag (avoids stale closure in non-passive listener)
+  const imagesContainerRef = useRef<HTMLDivElement>(null)
+  const touchStateRef = useRef<{ fromIndex: number } | null>(null)
+  const dragOverRef = useRef<number | null>(null)
+  const bulkModeRef = useRef(bulkMode)
+  const callbacksRef = useRef({ onDragStartImage, onDragEndImage, onDropImage })
+  const existingImagesRef = useRef(existingImages)
+  const deletingIdsRef = useRef(deletingIds)
+
+  // Keep refs in sync with latest props
+  useLayoutEffect(() => {
+    bulkModeRef.current = bulkMode
+    callbacksRef.current = { onDragStartImage, onDragEndImage, onDropImage }
+    existingImagesRef.current = existingImages
+    deletingIdsRef.current = deletingIds
+  })
+
+  // Touch drag: non-passive listeners attached directly to avoid browser passive-listener restriction
+  useEffect(() => {
+    const container = imagesContainerRef.current
+    if (!container) return
+
+    function getIndexFromPoint(x: number, y: number): number {
+      const el = document.elementFromPoint(x, y)
+      const wrapper = el?.closest('[data-drag-index]')
+      if (!wrapper) return -1
+      return parseInt(wrapper.getAttribute('data-drag-index') ?? '-1')
+    }
+
+    function onTouchStart(e: TouchEvent) {
+      if (bulkModeRef.current) return
+      const touch = e.touches[0]
+      const idx = getIndexFromPoint(touch.clientX, touch.clientY)
+      if (idx < 0) return
+      const img = existingImagesRef.current[idx]
+      if (!img || deletingIdsRef.current[`${productId}:${img.id}`]) return
+      touchStateRef.current = { fromIndex: idx }
+      dragOverRef.current = null
+      setDraggingFrom(idx)
+      callbacksRef.current.onDragStartImage(idx)
+    }
+
+    function onTouchMove(e: TouchEvent) {
+      if (!touchStateRef.current) return
+      e.preventDefault() // must be non-passive to work
+      const touch = e.touches[0]
+      const idx = getIndexFromPoint(touch.clientX, touch.clientY)
+      if (idx >= 0 && idx !== dragOverRef.current) {
+        dragOverRef.current = idx
+        setDragOver(idx)
+      }
+    }
+
+    function onTouchEnd() {
+      if (!touchStateRef.current) return
+      const fromIndex = touchStateRef.current.fromIndex
+      const toIndex = dragOverRef.current
+      touchStateRef.current = null
+      dragOverRef.current = null
+      if (toIndex !== null && toIndex !== fromIndex) {
+        callbacksRef.current.onDropImage(toIndex)
+      }
+      callbacksRef.current.onDragEndImage()
+      setDraggingFrom(null)
+      setDragOver(null)
+    }
+
+    container.addEventListener('touchstart', onTouchStart, { passive: true })
+    container.addEventListener('touchmove', onTouchMove, { passive: false })
+    container.addEventListener('touchend', onTouchEnd, { passive: true })
+    container.addEventListener('touchcancel', onTouchEnd, { passive: true })
+
+    return () => {
+      container.removeEventListener('touchstart', onTouchStart)
+      container.removeEventListener('touchmove', onTouchMove)
+      container.removeEventListener('touchend', onTouchEnd)
+      container.removeEventListener('touchcancel', onTouchEnd)
+    }
+  // eslint-disable-next-line react-hooks/exhaustive-deps
+  }, [productId]) // Only re-attach if productId changes; callbacks/state accessed via refs
 
   return (
     <div className="rounded-2xl border overflow-hidden flex flex-col" style={{ background: 'var(--surface)', borderColor: 'var(--border)', boxShadow: 'var(--shadow-sm)' }}>
@@ -513,9 +652,10 @@ function ProductImageCard({
       {existingImages.length > 0 && (
         <div className="px-4 pt-3 pb-1">
           <p className="text-xs font-medium mb-2" style={{ color: 'var(--text3)' }}>
-            {existingImages.length} image{existingImages.length !== 1 ? 's' : ''} · {bulkMode ? 'tap to select' : 'drag to reorder'}
+            {existingImages.length} image{existingImages.length !== 1 ? 's' : ''} · {bulkMode ? 'tap to select' : 'hold & drag to reorder'}
           </p>
-          <div className="flex flex-wrap gap-1.5">
+          {/* Images flex container — touch listeners attached via ref */}
+          <div ref={imagesContainerRef} className="flex flex-wrap gap-1.5">
             {existingImages.map((img, i) => {
               const isDeleting = deletingIds[`${productId}:${img.id}`]
               const isSelected = selectedImgIds.has(img.id)
@@ -526,11 +666,13 @@ function ProductImageCard({
                   {/* Drag-reorder placeholder slot */}
                   {showPlaceholder && (
                     <div
-                      className="w-28 h-28 rounded-lg border-2 border-dashed flex-shrink-0 flex items-center justify-center transition-all"
+                      className="w-28 h-28 rounded-lg border-2 border-dashed flex-shrink-0 flex items-center justify-center"
                       style={{ borderColor: 'var(--accent)', background: 'var(--accent-soft)' }}
                     />
                   )}
                   <div
+                    data-drag-index={i}
+                    data-deleting={isDeleting ? 'true' : undefined}
                     draggable={!isDeleting && !bulkMode}
                     onDragStart={() => { onDragStartImage(i); setDraggingFrom(i) }}
                     onDragEnd={() => { onDragEndImage(); setDraggingFrom(null); setDragOver(null) }}
@@ -538,12 +680,16 @@ function ProductImageCard({
                     onDragLeave={() => setDragOver(null)}
                     onDrop={e => { e.preventDefault(); setDragOver(null); onDropImage(i) }}
                     onClick={() => { if (bulkMode) onToggleSelect(img.id) }}
+                    onContextMenu={e => e.preventDefault()}
                     className={`relative group ${bulkMode ? 'cursor-pointer' : 'cursor-grab active:cursor-grabbing'}`}
                     style={{
                       outline: !bulkMode && dragOver === i && !isDragSource ? '2px solid var(--accent)' : '2px solid transparent',
                       borderRadius: '8px',
                       transition: 'outline 0.1s, opacity 0.15s',
                       opacity: isDeleting ? 0.4 : isDragSource ? 0.35 : 1,
+                      touchAction: bulkMode ? 'auto' : 'none',
+                      userSelect: 'none',
+                      WebkitUserSelect: 'none',
                     }}
                   >
                     {/* eslint-disable-next-line @next/next/no-img-element */}
@@ -552,13 +698,15 @@ function ProductImageCard({
                       alt=""
                       className="w-28 h-28 rounded-lg object-cover select-none cursor-pointer"
                       onClick={e => { if (bulkMode) return; e.stopPropagation(); onImageClick(img.url) }}
+                      onContextMenu={e => e.preventDefault()}
                       draggable={false}
+                      style={{ WebkitTouchCallout: 'none', pointerEvents: bulkMode ? 'none' : 'auto' }}
                     />
 
                     {/* Position badge (normal mode only) */}
                     {!bulkMode && (
                       <span
-                        className="absolute top-1 left-1 text-[10px] font-bold w-5 h-5 flex items-center justify-center rounded-full"
+                        className="absolute top-1 left-1 text-[10px] font-bold w-5 h-5 flex items-center justify-center rounded-full pointer-events-none"
                         style={{ background: 'rgba(0,0,0,0.55)', color: '#fff' }}
                       >
                         {i + 1}
@@ -568,13 +716,13 @@ function ProductImageCard({
                     {/* Bulk mode: selection overlay */}
                     {bulkMode && (
                       <div
-                        className="absolute inset-0 rounded-lg flex items-center justify-center transition-colors"
+                        className="absolute inset-0 rounded-lg flex items-center justify-center transition-colors pointer-events-none"
                         style={{ background: isSelected ? 'rgba(99,102,241,0.45)' : 'rgba(0,0,0,0.18)' }}
                       >
                         <div
                           className="w-6 h-6 rounded-full border-2 flex items-center justify-center transition-all"
                           style={{
-                            borderColor: isSelected ? '#fff' : '#fff',
+                            borderColor: '#fff',
                             background: isSelected ? 'var(--accent)' : 'rgba(255,255,255,0.2)',
                           }}
                         >
@@ -601,11 +749,10 @@ function ProductImageCard({
                     {/* Desktop zoom overlay */}
                     {!bulkMode && (
                       <div
-                        className="absolute inset-0 rounded-lg hidden md:flex opacity-0 group-hover:opacity-100 items-center justify-center transition-opacity"
+                        className="absolute inset-0 rounded-lg hidden md:flex opacity-0 group-hover:opacity-100 items-center justify-center transition-opacity pointer-events-none"
                         style={{ background: 'rgba(0,0,0,0.28)' }}
-                        onClick={() => onImageClick(img.url)}
                       >
-                        <span className="text-white text-sm pointer-events-none">🔍</span>
+                        <span className="text-white text-sm">🔍</span>
                       </div>
                     )}
                   </div>
@@ -695,21 +842,18 @@ async function convertToWebP(file: File, maxBytes = 300 * 1024): Promise<{ blob:
 
   const bitmap = await createImageBitmap(file)
 
-  // Pass 1 — full resolution, quality 1.0 → 0.7
   const canvasFull = drawToCanvas(bitmap, 4000)
   for (let q = 1.0; q >= 0.7; q = Math.round((q - 0.05) * 100) / 100) {
     const blob = await toBlob(canvasFull, q)
     if (blob.size <= maxBytes) { bitmap.close(); return { blob, filename: webpName } }
   }
 
-  // Pass 2 — scale to 2000px, quality 1.0 → 0.6
   const canvas2k = drawToCanvas(bitmap, 2000)
   for (let q = 1.0; q >= 0.6; q = Math.round((q - 0.05) * 100) / 100) {
     const blob = await toBlob(canvas2k, q)
     if (blob.size <= maxBytes) { bitmap.close(); return { blob, filename: webpName } }
   }
 
-  // Pass 3 — scale to 1200px, quality 1.0 → 0.5
   const canvas1200 = drawToCanvas(bitmap, 1200)
   bitmap.close()
   for (let q = 1.0; q >= 0.5; q = Math.round((q - 0.05) * 100) / 100) {
