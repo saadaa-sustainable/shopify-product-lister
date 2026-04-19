@@ -78,11 +78,12 @@ export default function GraphicUploader() {
 
     for (const file of imageFiles) {
       try {
-        const base64 = await fileToBase64(file)
+        const { blob, filename: webpName } = await convertToWebP(file)
+        const base64 = await fileToBase64(blob)
         const res = await fetch('/api/shopify/upload-image', {
           method: 'POST',
           headers: { 'Content-Type': 'application/json' },
-          body: JSON.stringify({ productId, attachment: base64, filename: file.name }),
+          body: JSON.stringify({ productId, attachment: base64, filename: webpName }),
         })
         if (res.ok) {
           uploaded++
@@ -469,11 +470,41 @@ function ProductImageCard({
   )
 }
 
-async function fileToBase64(file: File): Promise<string> {
+async function fileToBase64(blob: Blob): Promise<string> {
   return new Promise((resolve, reject) => {
     const reader = new FileReader()
     reader.onload = () => resolve((reader.result as string).split(',')[1])
     reader.onerror = reject
-    reader.readAsDataURL(file)
+    reader.readAsDataURL(blob)
   })
+}
+
+async function convertToWebP(file: File, maxBytes = 300 * 1024): Promise<{ blob: Blob; filename: string }> {
+  const bitmap = await createImageBitmap(file)
+  const canvas = document.createElement('canvas')
+
+  // Cap longest side at 2000px
+  const MAX_DIM = 2000
+  let { width, height } = bitmap
+  if (width > MAX_DIM || height > MAX_DIM) {
+    const ratio = Math.min(MAX_DIM / width, MAX_DIM / height)
+    width  = Math.round(width  * ratio)
+    height = Math.round(height * ratio)
+  }
+  canvas.width  = width
+  canvas.height = height
+  canvas.getContext('2d')!.drawImage(bitmap, 0, 0, width, height)
+  bitmap.close()
+
+  const webpName = file.name.replace(/\.[^.]+$/, '.webp')
+
+  // Reduce quality until under maxBytes
+  for (let q = 0.85; q >= 0.1; q -= 0.1) {
+    const blob = await new Promise<Blob>(res => canvas.toBlob(b => res(b!), 'image/webp', q))
+    if (blob.size <= maxBytes) return { blob, filename: webpName }
+  }
+
+  // Last resort at minimum quality
+  const blob = await new Promise<Blob>(res => canvas.toBlob(b => res(b!), 'image/webp', 0.1))
+  return { blob, filename: webpName }
 }
