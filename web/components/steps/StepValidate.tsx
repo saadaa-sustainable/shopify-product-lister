@@ -47,7 +47,7 @@ export default function StepValidate() {
             Validating…
           </>
         ) : (
-          <>Run pre-flight checks</>
+          <>{val ? 'Re-run checks' : 'Run pre-flight checks'}</>
         )}
       </button>
 
@@ -66,6 +66,16 @@ export default function StepValidate() {
 
       {val && (
         <>
+          {errCount === 0 && (
+            <div className="flex items-center gap-2.5 px-4 py-3 rounded-xl border mb-5 text-sm animate-in"
+              style={{ background: 'rgba(16,185,129,0.08)', borderColor: 'rgba(16,185,129,0.28)', color: '#059669' }}>
+              <svg viewBox="0 0 24 24" fill="none" stroke="currentColor" strokeWidth={2.5} strokeLinecap="round" strokeLinejoin="round" className="w-4 h-4 flex-shrink-0">
+                <path d="M20 6L9 17l-5-5"/>
+              </svg>
+              All {val.length} product{val.length !== 1 ? 's' : ''} passed — ready for Step 3.
+            </div>
+          )}
+
           {/* Stats */}
           <div className="grid grid-cols-3 gap-3 mb-5">
             {[

@@ -7,7 +7,7 @@ const HELP_TIPS = [
   { icon: '🔍', text: 'Search for a product by name. Click "Show recent products" to browse the latest.' },
   { icon: '🖼️', text: 'Each card shows existing Shopify images with position numbers. Drag thumbnails to reorder them.' },
   { icon: '🔍', text: 'Click any thumbnail to view it full-screen.' },
-  { icon: '🗑️', text: 'Hover an image and click × to permanently delete it from Shopify.' },
+  { icon: '🗑️', text: 'Click × on any image to permanently delete it from Shopify.' },
   { icon: '📁', text: 'Drop new images into the dashed zone (or click to browse) to upload them to Shopify.' },
   { icon: '✅', text: 'Uploaded images appear instantly in the gallery — no page refresh needed.' },
 ]
@@ -358,6 +358,12 @@ function ProductImageCard({
       </div>
 
       {/* Existing images gallery */}
+      {existingImages.length === 0 && (
+        <div className="mx-4 mt-3 rounded-xl px-4 py-3 text-center"
+          style={{ background: 'var(--surface2)', borderColor: 'var(--border)' }}>
+          <p className="text-xs" style={{ color: 'var(--text3)' }}>No images yet — drop files below to upload the first one.</p>
+        </div>
+      )}
       {existingImages.length > 0 && (
         <div className="px-4 pt-3 pb-1">
           <p className="text-xs font-medium mb-2" style={{ color: 'var(--text3)' }}>
@@ -387,23 +393,23 @@ function ProductImageCard({
                   <img
                     src={img.url}
                     alt=""
-                    className="w-20 h-20 rounded-lg object-cover select-none"
+                    className="w-28 h-28 rounded-lg object-cover select-none cursor-pointer"
                     onClick={() => onImageClick(img.url)}
                     draggable={false}
                   />
                   {/* Position badge */}
                   <span
-                    className="absolute top-0.5 left-0.5 text-[9px] font-bold w-4 h-4 flex items-center justify-center rounded-full"
+                    className="absolute top-1 left-1 text-[10px] font-bold w-5 h-5 flex items-center justify-center rounded-full"
                     style={{ background: 'rgba(0,0,0,0.55)', color: '#fff' }}
                   >
                     {i + 1}
                   </span>
-                  {/* Delete button — always visible on mobile, hover-only on desktop */}
+                  {/* Delete button — always visible, above zoom overlay via z-10 */}
                   <button
                     onClick={e => { e.stopPropagation(); onDeleteImage(img.id) }}
                     disabled={isDeleting}
-                    className="absolute top-0.5 right-0.5 w-5 h-5 flex items-center justify-center rounded-full text-[11px] font-bold leading-none transition hover:scale-110 md:opacity-0 md:group-hover:opacity-100"
-                    style={{ background: '#ef4444', color: '#fff' }}
+                    className="absolute top-1 right-1 z-10 w-7 h-7 flex items-center justify-center rounded-full text-sm font-bold leading-none transition hover:scale-110 active:scale-95"
+                    style={{ background: '#ef4444', color: '#fff', boxShadow: '0 1px 4px rgba(0,0,0,0.3)' }}
                     title="Delete from Shopify"
                   >×</button>
                   {/* Desktop zoom hint overlay (hover only) */}
@@ -434,7 +440,7 @@ function ProductImageCard({
           style={{
             borderColor: isDone ? 'rgba(5,150,105,0.4)' : isError ? 'rgba(220,38,38,0.4)' : 'var(--border2)',
             background: isDone ? 'rgba(5,150,105,0.05)' : isError ? 'rgba(220,38,38,0.05)' : 'var(--surface2)',
-            minHeight: '90px',
+            minHeight: '110px',
           }}
         >
           <span className="text-2xl">{isUploading ? '⏳' : isDone ? '✅' : isError ? '❌' : '📁'}</span>

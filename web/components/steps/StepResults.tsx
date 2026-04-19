@@ -185,7 +185,12 @@ export default function StepResults() {
               return (
                 <tr key={o.rowIndex} className="tr-hover border-t" style={{ borderColor: 'var(--border)' }}>
                   <td className="px-4 py-3 font-mono text-xs" style={{ color: 'var(--text3)' }}>{o.rowIndex}</td>
-                  <td className="px-4 py-3 font-semibold max-w-[200px] truncate" style={{ color: 'var(--text)' }}>{o.productName}</td>
+                  <td className="px-4 py-3 max-w-[200px]">
+                    <p className="font-semibold truncate text-sm" style={{ color: 'var(--text)' }}>{o.productName}</p>
+                    {o.productError && (
+                      <p className="text-xs truncate mt-0.5" style={{ color: '#f87171' }} title={o.productError}>{o.productError}</p>
+                    )}
+                  </td>
                   <td className="px-4 py-3"><StatusBadge status={o.status} /></td>
                   <td className="px-4 py-3 font-mono text-xs" style={{ color: 'var(--text3)' }}>{o.shopifyId ?? '—'}</td>
                   <td className="px-4 py-3 text-xs" style={{ color: 'var(--text2)' }}>{o.handle ?? '—'}</td>

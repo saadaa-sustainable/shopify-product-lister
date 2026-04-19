@@ -40,38 +40,53 @@ export default function StepUploadShopify() {
     const outcomes: UploadOutcome[] = []
     abortRef.current = new AbortController()
 
-    for (let i = 0; i < state.rows.length; i++) {
-      const row = state.rows[i]
-      const name = row.product_name?.trim() || `Row ${i + 2}`
-      setCurrentProduct(name)
-      setCurrentPhase(0)
+    try {
+      for (let i = 0; i < state.rows.length; i++) {
+        const row = state.rows[i]
+        const name = row.product_name?.trim() || `Row ${i + 2}`
+        setCurrentProduct(name)
+        setCurrentPhase(0)
 
-      // Enrich
-      let suggestedCategory = ''
-      let enrichedTags: string[] = []
-      try {
-        const enrichRes = await fetch('/api/enrich', {
-          method: 'POST',
-          headers: { 'Content-Type': 'application/json' },
-          body: JSON.stringify({ title: row.product_name }),
-          signal: abortRef.current.signal,
-        })
-        const enriched = await enrichRes.json()
-        suggestedCategory = enriched.category ?? ''
-        enrichedTags = suggestTags(row.product_name ?? '', row.tags ?? '', enriched)
-      } catch {
-        enrichedTags = suggestTags(row.product_name ?? '', row.tags ?? '')
+        // Enrich
+        let suggestedCategory = ''
+        let enrichedTags: string[] = []
+        try {
+          const enrichRes = await fetch('/api/enrich', {
+            method: 'POST',
+            headers: { 'Content-Type': 'application/json' },
+            body: JSON.stringify({ title: row.product_name }),
+            signal: abortRef.current.signal,
+          })
+          const enriched = await enrichRes.json()
+          suggestedCategory = enriched.category ?? ''
+          enrichedTags = suggestTags(row.product_name ?? '', row.tags ?? '', enriched)
+        } catch {
+          enrichedTags = suggestTags(row.product_name ?? '', row.tags ?? '')
+        }
+
+        // Upload with live phase updates
+        const outcome = await uploadRowSSE(
+          row, i + 2, suggestedCategory, enrichedTags,
+          abortRef.current.signal,
+          (phase, message) => { setCurrentPhase(phase); setPhaseMessage(message) },
+        )
+        outcomes.push(outcome)
+        setCurrentPhase(4)
+        setDoneRows(i + 1)
       }
-
-      // Upload with live phase updates
-      const outcome = await uploadRowSSE(
-        row, i + 2, suggestedCategory, enrichedTags,
-        abortRef.current.signal,
-        (phase, message) => { setCurrentPhase(phase); setPhaseMessage(message) },
-      )
-      outcomes.push(outcome)
-      setCurrentPhase(4)
-      setDoneRows(i + 1)
+    } catch (err: unknown) {
+      if (err instanceof Error && err.name === 'AbortError') {
+        // Cancelled — show partial results if any rows completed
+        setUploading(false)
+        if (outcomes.length > 0) {
+          const partial = [...state.keptOutcomes, ...outcomes].sort((a, b) => a.rowIndex - b.rowIndex)
+          dispatch({ type: 'SET_UPLOAD_RESULTS', results: partial })
+        }
+        return
+      }
+      setError(err instanceof Error ? err.message : String(err))
+      setUploading(false)
+      return
     }
 
     // Merge with any kept outcomes from a previous retry run, sort by row index
@@ -212,6 +227,15 @@ export default function StepUploadShopify() {
               style={{ width: `${pct}%`, background: 'linear-gradient(90deg, var(--accent), #818cf8)' }}
             />
           </div>
+
+          {/* Cancel */}
+          <button
+            onClick={() => abortRef.current?.abort()}
+            className="text-xs font-medium transition hover:opacity-60 self-start"
+            style={{ color: 'var(--text3)' }}
+          >
+            Cancel upload
+          </button>
 
           {/* Phase pip indicators */}
           <div className="flex items-center gap-2">
