@@ -480,31 +480,48 @@ async function fileToBase64(blob: Blob): Promise<string> {
 }
 
 async function convertToWebP(file: File, maxBytes = 300 * 1024): Promise<{ blob: Blob; filename: string }> {
-  const bitmap = await createImageBitmap(file)
-  const canvas = document.createElement('canvas')
-
-  // Cap longest side at 2000px
-  const MAX_DIM = 2000
-  let { width, height } = bitmap
-  if (width > MAX_DIM || height > MAX_DIM) {
-    const ratio = Math.min(MAX_DIM / width, MAX_DIM / height)
-    width  = Math.round(width  * ratio)
-    height = Math.round(height * ratio)
-  }
-  canvas.width  = width
-  canvas.height = height
-  canvas.getContext('2d')!.drawImage(bitmap, 0, 0, width, height)
-  bitmap.close()
-
   const webpName = file.name.replace(/\.[^.]+$/, '.webp')
+  const toBlob = (canvas: HTMLCanvasElement, q: number) =>
+    new Promise<Blob>(res => canvas.toBlob(b => res(b!), 'image/webp', q))
 
-  // Reduce quality until under maxBytes
-  for (let q = 0.85; q >= 0.1; q -= 0.1) {
-    const blob = await new Promise<Blob>(res => canvas.toBlob(b => res(b!), 'image/webp', q))
+  function drawToCanvas(bitmap: ImageBitmap, maxDim: number): HTMLCanvasElement {
+    let { width, height } = bitmap
+    if (width > maxDim || height > maxDim) {
+      const ratio = Math.min(maxDim / width, maxDim / height)
+      width  = Math.round(width  * ratio)
+      height = Math.round(height * ratio)
+    }
+    const canvas = document.createElement('canvas')
+    canvas.width  = width
+    canvas.height = height
+    canvas.getContext('2d')!.drawImage(bitmap, 0, 0, width, height)
+    return canvas
+  }
+
+  const bitmap = await createImageBitmap(file)
+
+  // Pass 1 — full resolution, quality 1.0 → 0.7 in fine steps (no visible degradation)
+  const canvasFull = drawToCanvas(bitmap, 4000)
+  for (let q = 1.0; q >= 0.7; q = Math.round((q - 0.05) * 100) / 100) {
+    const blob = await toBlob(canvasFull, q)
+    if (blob.size <= maxBytes) { bitmap.close(); return { blob, filename: webpName } }
+  }
+
+  // Pass 2 — scale to 2000px, quality 1.0 → 0.6 (still very good quality)
+  const canvas2k = drawToCanvas(bitmap, 2000)
+  for (let q = 1.0; q >= 0.6; q = Math.round((q - 0.05) * 100) / 100) {
+    const blob = await toBlob(canvas2k, q)
+    if (blob.size <= maxBytes) { bitmap.close(); return { blob, filename: webpName } }
+  }
+
+  // Pass 3 — scale to 1200px, quality 1.0 → 0.5 (last resort, still acceptable)
+  const canvas1200 = drawToCanvas(bitmap, 1200)
+  bitmap.close()
+  for (let q = 1.0; q >= 0.5; q = Math.round((q - 0.05) * 100) / 100) {
+    const blob = await toBlob(canvas1200, q)
     if (blob.size <= maxBytes) return { blob, filename: webpName }
   }
 
-  // Last resort at minimum quality
-  const blob = await new Promise<Blob>(res => canvas.toBlob(b => res(b!), 'image/webp', 0.1))
+  const blob = await toBlob(canvas1200, 0.5)
   return { blob, filename: webpName }
 }
