@@ -1,0 +1,21 @@
+{
+  "hooks": {
+    "PostToolUse": [
+      {
+        "matcher": "Edit|Write",
+        "hooks": [
+          {
+            "type": "command",
+            "command": "code-review-graph update --skip-flows",
+            "timeout": 30
+          }
+        ]
+      }
+    ],
+    "SessionStart": []
+  },
+  "enabledPlugins": {
+    "vercel@claude-plugins-official": false,
+    "superpowers@claude-plugins-official": true
+  }
+}
