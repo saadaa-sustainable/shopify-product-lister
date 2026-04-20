@@ -260,6 +260,31 @@ export class ShopifyClient {
       productTitle: e.node.product.title,
     }))
   }
+
+  async findProductsByTitle(titles: string[]): Promise<string[]> {
+    if (titles.length === 0) return []
+
+    const queryStr = titles.map(t => `title:"${t.replace(/"/g, '\\"')}"`).join(' OR ')
+
+    const gql = `
+      query FindProductsByTitle($q: String!) {
+        products(first: 250, query: $q) {
+          edges {
+            node {
+              title
+            }
+          }
+        }
+      }
+    `
+
+    type ProductsResult = {
+      products: { edges: Array<{ node: { title: string } }> }
+    }
+
+    const data = await this.graphql<ProductsResult>(gql, { q: queryStr })
+    return (data?.products?.edges ?? []).map(e => e.node.title)
+  }
 }
 
 export function clientFromEnv(): ShopifyClient {

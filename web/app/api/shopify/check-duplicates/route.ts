@@ -13,14 +13,14 @@ export async function POST(req: NextRequest) {
     const client = clientFromEnv()
 
     const allSkus = products.flatMap(p => p.skus).filter(Boolean)
+    const allTitles = products.map(p => p.title).filter(Boolean)
 
-    if (allSkus.length === 0) {
-      return NextResponse.json({ conflicts: [] })
-    }
+    const [existingVariants, existingTitles] = await Promise.all([
+      allSkus.length > 0 ? client.findVariantsBySku(allSkus) : Promise.resolve([] as ExistingVariant[]),
+      client.findProductsByTitle(allTitles),
+    ])
 
-    const existingVariants: ExistingVariant[] = await client.findVariantsBySku(allSkus)
-
-    const conflicts = findConflicts(products, existingVariants)
+    const conflicts = findConflicts(products, existingVariants, existingTitles)
     return NextResponse.json({ conflicts })
   } catch (e) {
     return NextResponse.json({ error: String(e) }, { status: 500 })

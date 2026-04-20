@@ -48,6 +48,7 @@ type Action =
   | { type: 'SET_SHEET_LOG'; status: WizardState['sheetLogStatus'] }
   | { type: 'RETRY_FAILED' }
   | { type: 'SET_GENERATED_SKUS'; skus: Record<number, Record<string, string>> }
+  | { type: 'EDIT_SKU'; rowIdx: number; size: string; sku: string }
   | { type: 'RESET' }
 
 const initial: WizardState = {
@@ -68,6 +69,16 @@ function reducer(state: WizardState, action: Action): WizardState {
       return { ...state, validation: action.results, uploadResults: null }
     case 'SET_GENERATED_SKUS':
       return { ...state, generatedSkus: action.skus }
+    case 'EDIT_SKU': {
+      const prev = state.generatedSkus[action.rowIdx] ?? {}
+      return {
+        ...state,
+        generatedSkus: {
+          ...state.generatedSkus,
+          [action.rowIdx]: { ...prev, [action.size]: action.sku },
+        },
+      }
+    }
     case 'SET_UPLOAD_RESULTS':
       return { ...state, uploadResults: action.results }
     case 'SET_SHEET_LOG':

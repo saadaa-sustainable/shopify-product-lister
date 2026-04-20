@@ -9,7 +9,9 @@ export default function StepValidate() {
   const { state, dispatch } = useWizard()
   const [loading, setLoading] = useState(false)
   const [error, setError] = useState('')
-  const [expandedRows, setExpandedRows] = useState<Set<number>>(new Set())
+  const [collapsedRows, setCollapsedRows] = useState<Set<number>>(new Set())
+  const [editingCell, setEditingCell] = useState<{ rowIdx: number; size: string } | null>(null)
+  const [editValue, setEditValue] = useState('')
 
   async function runValidation() {
     setLoading(true); setError('')
@@ -23,17 +25,33 @@ export default function StepValidate() {
       const { results, generatedSkus }: { results: ValidationResult[]; generatedSkus: Record<number, Record<string, string>> } = await res.json()
       dispatch({ type: 'SET_VALIDATION', results })
       dispatch({ type: 'SET_GENERATED_SKUS', skus: generatedSkus })
+      setCollapsedRows(new Set())
     } catch (e: unknown) {
       setError(e instanceof Error ? e.message : String(e))
     } finally { setLoading(false) }
   }
 
   function toggleRow(rowIdx: number) {
-    setExpandedRows(prev => {
+    setCollapsedRows(prev => {
       const next = new Set(prev)
       next.has(rowIdx) ? next.delete(rowIdx) : next.add(rowIdx)
       return next
     })
+  }
+
+  function startEdit(rowIdx: number, size: string, current: string) {
+    setEditingCell({ rowIdx, size })
+    setEditValue(current)
+  }
+
+  function commitEdit() {
+    if (!editingCell) return
+    dispatch({ type: 'EDIT_SKU', rowIdx: editingCell.rowIdx, size: editingCell.size, sku: editValue.trim() })
+    setEditingCell(null)
+  }
+
+  function cancelEdit() {
+    setEditingCell(null)
   }
 
   const val = state.validation
@@ -106,7 +124,7 @@ export default function StepValidate() {
           <div className="space-y-2 md:hidden">
             {val.map((r, i) => {
               const skus = genSkus[i]
-              const expanded = expandedRows.has(i)
+              const collapsed = collapsedRows.has(i)
               return (
                 <div key={r.row} className="rounded-xl border px-4 py-3 transition-all"
                   style={{
@@ -132,37 +150,60 @@ export default function StepValidate() {
                     </p>
                   ))}
                   {skus && (
-                    <button
-                      onClick={() => toggleRow(i)}
-                      className="mt-2 text-xs flex items-center gap-1"
-                      style={{ color: 'var(--text3)' }}
-                    >
-                      <svg viewBox="0 0 24 24" fill="none" stroke="currentColor" strokeWidth={2} strokeLinecap="round" strokeLinejoin="round"
-                        className={`w-3 h-3 transition-transform ${expanded ? 'rotate-90' : ''}`}>
-                        <path d="M9 18l6-6-6-6"/>
-                      </svg>
-                      {expanded ? 'Hide' : 'Preview'} generated SKUs ({Object.keys(skus).length})
-                    </button>
-                  )}
-                  {skus && expanded && (
-                    <div className="mt-2 rounded-lg overflow-hidden border" style={{ borderColor: 'var(--border)' }}>
-                      <table className="w-full text-xs">
-                        <thead>
-                          <tr style={{ background: 'var(--surface2)' }}>
-                            <th className="px-3 py-1.5 text-left font-semibold" style={{ color: 'var(--text3)' }}>Size</th>
-                            <th className="px-3 py-1.5 text-left font-semibold font-mono" style={{ color: 'var(--text3)' }}>Generated SKU</th>
-                          </tr>
-                        </thead>
-                        <tbody>
-                          {Object.entries(skus).map(([size, sku]) => (
-                            <tr key={size} className="border-t" style={{ borderColor: 'var(--border)' }}>
-                              <td className="px-3 py-1.5" style={{ color: 'var(--text2)' }}>{size}</td>
-                              <td className="px-3 py-1.5 font-mono" style={{ color: 'var(--text)' }}>{sku}</td>
-                            </tr>
-                          ))}
-                        </tbody>
-                      </table>
-                    </div>
+                    <>
+                      <button
+                        onClick={() => toggleRow(i)}
+                        className="mt-2 text-xs flex items-center gap-1"
+                        style={{ color: 'var(--text3)' }}
+                      >
+                        <svg viewBox="0 0 24 24" fill="none" stroke="currentColor" strokeWidth={2} strokeLinecap="round" strokeLinejoin="round"
+                          className={`w-3 h-3 transition-transform ${collapsed ? '' : 'rotate-90'}`}>
+                          <path d="M9 18l6-6-6-6"/>
+                        </svg>
+                        {collapsed ? 'Show' : 'Hide'} SKUs ({Object.keys(skus).length})
+                      </button>
+                      {!collapsed && (
+                        <div className="mt-2 rounded-lg overflow-hidden border" style={{ borderColor: 'var(--border)' }}>
+                          <table className="w-full text-xs">
+                            <thead>
+                              <tr style={{ background: 'var(--surface2)' }}>
+                                <th className="px-3 py-1.5 text-left font-semibold" style={{ color: 'var(--text3)' }}>Size</th>
+                                <th className="px-3 py-1.5 text-left font-semibold font-mono" style={{ color: 'var(--text3)' }}>SKU</th>
+                                <th className="px-3 py-1.5" />
+                              </tr>
+                            </thead>
+                            <tbody>
+                              {Object.entries(skus).map(([size, sku]) => {
+                                const isEditing = editingCell?.rowIdx === i && editingCell?.size === size
+                                return (
+                                  <tr key={size} className="border-t" style={{ borderColor: 'var(--border)' }}>
+                                    <td className="px-3 py-1.5" style={{ color: 'var(--text2)' }}>{size}</td>
+                                    <td className="px-3 py-1.5 font-mono" style={{ color: 'var(--text)' }}>
+                                      {isEditing ? (
+                                        <input
+                                          autoFocus
+                                          className="w-full rounded px-1.5 py-0.5 text-xs font-mono border outline-none"
+                                          style={{ borderColor: 'var(--accent)', background: 'var(--surface)', color: 'var(--text)' }}
+                                          value={editValue}
+                                          onChange={e => setEditValue(e.target.value)}
+                                          onKeyDown={e => { if (e.key === 'Enter') commitEdit(); if (e.key === 'Escape') cancelEdit() }}
+                                          onBlur={commitEdit}
+                                        />
+                                      ) : sku}
+                                    </td>
+                                    <td className="px-3 py-1.5 text-right">
+                                      {!isEditing && (
+                                        <button onClick={() => startEdit(i, size, sku)} className="text-xs" style={{ color: 'var(--text3)' }} title="Edit SKU">✏️</button>
+                                      )}
+                                    </td>
+                                  </tr>
+                                )
+                              })}
+                            </tbody>
+                          </table>
+                        </div>
+                      )}
+                    </>
                   )}
                 </div>
               )
@@ -182,7 +223,7 @@ export default function StepValidate() {
               <tbody>
                 {val.map((r, i) => {
                   const skus = genSkus[i]
-                  const expanded = expandedRows.has(i)
+                  const collapsed = collapsedRows.has(i)
                   return (
                     <React.Fragment key={r.row}>
                       <tr className="tr-hover border-t"
@@ -209,28 +250,51 @@ export default function StepValidate() {
                               style={{ borderColor: 'var(--border2)', color: 'var(--text3)', background: 'var(--surface2)' }}
                             >
                               <svg viewBox="0 0 24 24" fill="none" stroke="currentColor" strokeWidth={2} strokeLinecap="round" strokeLinejoin="round"
-                                className={`w-3 h-3 transition-transform ${expanded ? 'rotate-90' : ''}`}>
+                                className={`w-3 h-3 transition-transform ${collapsed ? '' : 'rotate-90'}`}>
                                 <path d="M9 18l6-6-6-6"/>
                               </svg>
-                              {Object.keys(skus).length} SKUs
+                              {collapsed ? 'Show' : 'Hide'} {Object.keys(skus).length} SKUs
                             </button>
                           ) : (
                             <span className="text-xs" style={{ color: 'var(--text3)' }}>—</span>
                           )}
                         </td>
                       </tr>
-                      {skus && expanded && (
+                      {skus && !collapsed && (
                         <tr key={`${r.row}-skus`} className="border-t" style={{ borderColor: 'var(--border)', background: 'var(--surface2)' }}>
                           <td colSpan={5} className="px-6 py-3">
                             <div className="flex flex-wrap gap-2">
-                              {Object.entries(skus).map(([size, sku]) => (
-                                <span key={size} className="inline-flex items-center gap-1.5 px-2.5 py-1 rounded-lg border text-xs font-mono"
-                                  style={{ borderColor: 'var(--border2)', background: 'var(--surface)', color: 'var(--text2)' }}>
-                                  <span style={{ color: 'var(--text3)' }}>{size}</span>
-                                  <span>·</span>
-                                  <span style={{ color: 'var(--text)' }}>{sku}</span>
-                                </span>
-                              ))}
+                              {Object.entries(skus).map(([size, sku]) => {
+                                const isEditing = editingCell?.rowIdx === i && editingCell?.size === size
+                                return (
+                                  <span key={size} className="inline-flex items-center gap-1.5 px-2.5 py-1 rounded-lg border text-xs font-mono group"
+                                    style={{ borderColor: 'var(--border2)', background: 'var(--surface)', color: 'var(--text2)' }}>
+                                    <span style={{ color: 'var(--text3)' }}>{size}</span>
+                                    <span>·</span>
+                                    {isEditing ? (
+                                      <input
+                                        autoFocus
+                                        className="rounded px-1 py-0 text-xs font-mono border outline-none w-28"
+                                        style={{ borderColor: 'var(--accent)', background: 'var(--surface)', color: 'var(--text)' }}
+                                        value={editValue}
+                                        onChange={e => setEditValue(e.target.value)}
+                                        onKeyDown={e => { if (e.key === 'Enter') commitEdit(); if (e.key === 'Escape') cancelEdit() }}
+                                        onBlur={commitEdit}
+                                      />
+                                    ) : (
+                                      <>
+                                        <span style={{ color: 'var(--text)' }}>{sku}</span>
+                                        <button
+                                          onClick={() => startEdit(i, size, sku)}
+                                          className="opacity-0 group-hover:opacity-100 transition-opacity text-xs leading-none"
+                                          style={{ color: 'var(--text3)' }}
+                                          title="Edit SKU"
+                                        >✏️</button>
+                                      </>
+                                    )}
+                                  </span>
+                                )
+                              })}
                             </div>
                           </td>
                         </tr>
