@@ -21,7 +21,7 @@ export async function POST(req: NextRequest) {
     ])
 
     const conflicts = findConflicts(products, existingVariants, existingTitles)
-    return NextResponse.json({ conflicts })
+    return NextResponse.json({ conflicts, _debug: { allSkus, allTitles, existingVariants, existingTitles } })
   } catch (e) {
     return NextResponse.json({ error: String(e) }, { status: 500 })
   }
