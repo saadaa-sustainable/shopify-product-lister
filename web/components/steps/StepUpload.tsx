@@ -148,11 +148,11 @@ export default function StepUpload() {
         <div className="mt-5">
           <div className="flex items-center justify-between mb-2">
             <p className="text-xs font-semibold" style={{ color: 'var(--text2)' }}>Preview</p>
-            <p className="text-xs" style={{ color: 'var(--text3)' }}>First 5 rows · scroll →</p>
+            <p className="text-xs" style={{ color: 'var(--text3)' }}>{state.rows.length} rows · scroll →</p>
           </div>
-          <div className="overflow-x-auto rounded-xl border" style={{ borderColor: 'var(--border)' }}>
+          <div className="overflow-x-auto rounded-xl border" style={{ borderColor: 'var(--border)', maxHeight: '360px' }}>
             <table className="text-xs" style={{ minWidth: 'max-content' }}>
-              <thead>
+              <thead className="sticky top-0">
                 <tr style={{ background: 'var(--surface2)' }}>
                   {Object.keys(state.rows[0]).map(k => (
                     <th key={k} className="px-3 py-2.5 text-left font-semibold whitespace-nowrap" style={{ color: 'var(--text2)' }}>{k}</th>
@@ -160,7 +160,7 @@ export default function StepUpload() {
                 </tr>
               </thead>
               <tbody>
-                {state.rows.slice(0, 5).map((row, i) => (
+                {state.rows.map((row, i) => (
                   <tr key={i} className="border-t" style={{ borderColor: 'var(--border)' }}>
                     {Object.values(row).map((v, j) => (
                       <td key={j} className="px-3 py-2 whitespace-nowrap max-w-[200px] truncate" style={{ color: 'var(--text)' }}>{String(v || '—')}</td>
