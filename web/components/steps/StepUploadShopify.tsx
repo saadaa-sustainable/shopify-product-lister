@@ -109,6 +109,7 @@ export default function StepUploadShopify() {
         // Upload with live phase updates
         const outcome = await uploadRowSSE(
           row, i + 2, suggestedCategory, enrichedTags,
+          state.generatedSkus[i] ?? {},
           abortRef.current.signal,
           (phase, message) => { setCurrentPhase(phase); setPhaseMessage(message) },
         )
@@ -366,13 +367,14 @@ async function uploadRowSSE(
   rowIndex: number,
   suggestedCategory: string,
   enrichedTags: string[],
+  generatedSkuMap: Record<string, string>,
   signal: AbortSignal,
   onProgress: (phase: number, message: string) => void,
 ): Promise<UploadOutcome> {
   const res = await fetch('/api/shopify/upload-row', {
     method: 'POST',
     headers: { 'Content-Type': 'application/json' },
-    body: JSON.stringify({ row, rowIndex, suggestedCategory, enrichedTags }),
+    body: JSON.stringify({ row, rowIndex, suggestedCategory, enrichedTags, generatedSkuMap }),
     signal,
   })
 

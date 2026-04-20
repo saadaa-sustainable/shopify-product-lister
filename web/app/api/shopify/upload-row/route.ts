@@ -10,6 +10,7 @@ interface UploadRowBody {
   rowIndex: number
   suggestedCategory: string
   enrichedTags: string[]
+  generatedSkuMap: Record<string, string>
 }
 
 // Module-level singleton: caches (metafield defs, publications, taxonomy) survive
@@ -22,7 +23,7 @@ function getClient(): ShopifyClient {
 }
 
 export async function POST(req: NextRequest) {
-  const { row, rowIndex, suggestedCategory, enrichedTags } = (await req.json()) as UploadRowBody
+  const { row, rowIndex, suggestedCategory, enrichedTags, generatedSkuMap } = (await req.json()) as UploadRowBody
   const productName = row.product_name?.trim() || `Row ${rowIndex}`
 
   const encoder = new TextEncoder()
@@ -39,7 +40,7 @@ export async function POST(req: NextRequest) {
         // Build payload
         let payload: ReturnType<typeof buildProductPayload>
         try {
-          payload = buildProductPayload(row, suggestedCategory, enrichedTags)
+          payload = buildProductPayload(row, suggestedCategory, enrichedTags, generatedSkuMap ?? {})
         } catch (e) {
           const outcome: UploadOutcome = { rowIndex, productName, status: 'error', productError: String(e), metafields: [], channelsPublished: 0, channelsErrors: [], categoryErrors: [] }
           send('outcome', outcome)
