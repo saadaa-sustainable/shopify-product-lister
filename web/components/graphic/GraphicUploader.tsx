@@ -685,7 +685,13 @@ function ProductImageCard({
                     <div
                       className="w-28 h-28 rounded-lg border-2 border-dashed flex-shrink-0 flex items-center justify-center"
                       style={{ borderColor: 'var(--accent)', background: 'var(--accent-soft)' }}
-                    />
+                      onDragOver={e => e.preventDefault()}
+                      onDrop={e => { e.preventDefault(); setDragOver(null); onDropImage(i) }}
+                    >
+                      <span className="text-xl font-bold pointer-events-none" style={{ color: 'var(--accent)' }}>
+                        {draggingFrom !== null ? (draggingFrom < i ? i : i + 1) : ''}
+                      </span>
+                    </div>
                   )}
                   <div
                     data-drag-index={i}
