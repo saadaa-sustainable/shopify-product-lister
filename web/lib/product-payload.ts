@@ -108,7 +108,12 @@ export interface ProductPayload {
   _suggested_category?: string
 }
 
-export function buildProductPayload(row: ProductRow, suggestedCategory: string, enrichedTags: string[]): ProductPayload {
+export function buildProductPayload(
+  row: ProductRow,
+  suggestedCategory: string,
+  enrichedTags: string[],
+  generatedSkuMap?: Record<string, string>,
+): ProductPayload {
   const title       = safeStr(row.product_name)
   const description = safeStr(row.description)
   const productType = safeStr(row.product_type)
@@ -124,7 +129,9 @@ export function buildProductPayload(row: ProductRow, suggestedCategory: string, 
   if (!title) throw new Error('product_name is required')
 
   const values = optionVals ? optionVals.split(',').map(v => v.trim()).filter(Boolean) : []
-  const skuMap    = parseSkuMap(skuRaw, values)
+  const skuMap: Record<string, string> = skuRaw
+    ? parseSkuMap(skuRaw, values)
+    : generatedSkuMap ?? parseSkuMap('', values)
   const weightMap = parseWeightMap(weightsRaw)
   const priceMap  = parsePriceMap(priceRaw, values)
   const capMap    = capRaw ? parsePriceMap(capRaw, values) : {}
