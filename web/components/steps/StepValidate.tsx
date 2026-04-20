@@ -267,7 +267,7 @@ export default function StepValidate() {
                               {Object.entries(skus).map(([size, sku]) => {
                                 const isEditing = editingCell?.rowIdx === i && editingCell?.size === size
                                 return (
-                                  <span key={size} className="inline-flex items-center gap-1.5 px-2.5 py-1 rounded-lg border text-xs font-mono group"
+                                  <span key={size} className="inline-flex items-center gap-1.5 px-2.5 py-1 rounded-lg border text-xs font-mono"
                                     style={{ borderColor: 'var(--border2)', background: 'var(--surface)', color: 'var(--text2)' }}>
                                     <span style={{ color: 'var(--text3)' }}>{size}</span>
                                     <span>·</span>
@@ -286,7 +286,7 @@ export default function StepValidate() {
                                         <span style={{ color: 'var(--text)' }}>{sku}</span>
                                         <button
                                           onClick={() => startEdit(i, size, sku)}
-                                          className="opacity-0 group-hover:opacity-100 transition-opacity text-xs leading-none"
+                                          className="text-xs leading-none"
                                           style={{ color: 'var(--text3)' }}
                                           title="Edit SKU"
                                         >✏️</button>
