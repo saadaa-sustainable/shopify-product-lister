@@ -5,6 +5,7 @@ import { useWizard } from '@/context/wizard'
 import type { UploadOutcome } from '@/context/wizard'
 import { suggestTags } from '@/lib/enrichment'
 import Card from '@/components/ui/Card'
+import { parseSkuMap } from '@/lib/product-payload'
 
 // Phase 5 is a virtual "done" phase — bar only hits 100% when outcome arrives
 const PHASE_LABELS = ['', 'Creating product…', 'Setting metafields…', 'Setting category…', 'Publishing to channels…', 'Done']
@@ -19,6 +20,9 @@ export default function StepUploadShopify() {
   const [phaseMessage, setPhaseMessage] = useState('')
   const [currentProduct, setCurrentProduct] = useState('')
   const [error, setError] = useState('')
+  const [checking, setChecking] = useState(false)
+  const [checkDone, setCheckDone] = useState(false)
+  const [conflicts, setConflicts] = useState<Array<{ title: string; conflictingSku: string }>>([])
   const abortRef = useRef<AbortController | null>(null)
 
   const val = state.validation
@@ -30,7 +34,45 @@ export default function StepUploadShopify() {
     ? Math.min(100, Math.round(((doneRows * TOTAL_PHASES + currentPhase) / (total * TOTAL_PHASES)) * 100))
     : 0
 
+  async function runDuplicateCheck() {
+    setChecking(true)
+    setConflicts([])
+    try {
+      const products = state.rows.map((row, rowIdx) => {
+        const skuRaw = row.sku?.trim()
+        const genSkus = state.generatedSkus[rowIdx]
+        const optionVals = row.option_values?.trim()
+        const sizes = optionVals ? optionVals.split(',').map(v => v.trim()).filter(Boolean) : []
+
+        let skus: string[] = []
+        if (skuRaw) {
+          const map = parseSkuMap(skuRaw, sizes)
+          skus = Object.values(map)
+        } else if (genSkus) {
+          skus = Object.values(genSkus)
+        }
+        return { title: row.product_name?.trim() ?? '', skus }
+      })
+
+      const res = await fetch('/api/shopify/check-duplicates', {
+        method: 'POST',
+        headers: { 'Content-Type': 'application/json' },
+        body: JSON.stringify({ products }),
+      })
+      if (!res.ok) throw new Error(`Check failed: HTTP ${res.status}`)
+      const { conflicts: found } = await res.json()
+      setConflicts(found)
+      setCheckDone(true)
+    } catch (e: unknown) {
+      setError(e instanceof Error ? e.message : String(e))
+    } finally {
+      setChecking(false)
+    }
+  }
+
   async function runUpload() {
+    setCheckDone(false)
+    setConflicts([])
     setShowConfirm(false)
     setUploading(true)
     setDoneRows(0)
@@ -154,13 +196,67 @@ export default function StepUploadShopify() {
       )}
 
       {allOk && !uploading && !showConfirm && (
-        <button
-          onClick={() => setShowConfirm(true)}
-          className="btn-base animate-in inline-flex items-center gap-2 px-6 py-3 rounded-xl text-white text-sm font-semibold"
-          style={{ background: 'var(--accent)', boxShadow: '0 2px 12px rgba(99,102,241,0.35)' }}
-        >
-          Upload {total} product{total !== 1 ? 's' : ''} to Shopify
-        </button>
+        <>
+          {!checkDone && (
+            <button
+              onClick={runDuplicateCheck}
+              disabled={checking}
+              className="btn-base inline-flex items-center gap-2 px-6 py-3 rounded-xl text-white text-sm font-semibold"
+              style={{ background: 'var(--accent)', boxShadow: checking ? 'none' : '0 2px 12px rgba(99,102,241,0.35)' }}
+            >
+              {checking ? (
+                <>
+                  <svg className="spin w-4 h-4" viewBox="0 0 24 24" fill="none" stroke="currentColor" strokeWidth={2.5} strokeLinecap="round">
+                    <path d="M21 12a9 9 0 1 1-6.219-8.56"/>
+                  </svg>
+                  Checking for duplicates…
+                </>
+              ) : 'Check for duplicates'}
+            </button>
+          )}
+
+          {checkDone && conflicts.length > 0 && (
+            <div className="rounded-xl border p-4 animate-in" style={{ borderColor: 'rgba(248,113,113,0.3)', background: 'rgba(248,113,113,0.06)' }}>
+              <p className="text-sm font-semibold text-red-500 mb-2">Upload blocked — {conflicts.length} duplicate{conflicts.length > 1 ? 's' : ''} found</p>
+              <p className="text-xs mb-3" style={{ color: 'var(--text3)' }}>These products already exist in Shopify with matching title and SKU:</p>
+              <div className="space-y-1.5">
+                {conflicts.map((c, i) => (
+                  <div key={i} className="text-xs flex items-center gap-2" style={{ color: 'var(--text2)' }}>
+                    <span className="text-red-400 flex-shrink-0">·</span>
+                    <span className="font-medium">{c.title}</span>
+                    <span style={{ color: 'var(--text3)' }}>·</span>
+                    <span className="font-mono" style={{ color: 'var(--text3)' }}>{c.conflictingSku}</span>
+                  </div>
+                ))}
+              </div>
+              <button
+                onClick={() => { setCheckDone(false); setConflicts([]) }}
+                className="mt-3 text-xs px-3 py-1.5 rounded-lg border"
+                style={{ borderColor: 'var(--border2)', color: 'var(--text3)', background: 'var(--surface2)' }}
+              >
+                Re-check
+              </button>
+            </div>
+          )}
+
+          {checkDone && conflicts.length === 0 && (
+            <div className="flex flex-col gap-3 animate-in">
+              <div className="flex items-center gap-2 text-sm" style={{ color: '#059669' }}>
+                <svg viewBox="0 0 24 24" fill="none" stroke="currentColor" strokeWidth={2.5} strokeLinecap="round" strokeLinejoin="round" className="w-4 h-4">
+                  <path d="M20 6L9 17l-5-5"/>
+                </svg>
+                No duplicates found — safe to upload.
+              </div>
+              <button
+                onClick={() => setShowConfirm(true)}
+                className="btn-base inline-flex items-center gap-2 px-6 py-3 rounded-xl text-white text-sm font-semibold self-start"
+                style={{ background: 'var(--accent)', boxShadow: '0 2px 12px rgba(99,102,241,0.35)' }}
+              >
+                Upload {total} product{total !== 1 ? 's' : ''} to Shopify
+              </button>
+            </div>
+          )}
+        </>
       )}
 
       {/* Confirm dialog */}
