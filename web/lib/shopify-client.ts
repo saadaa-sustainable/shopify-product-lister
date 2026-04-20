@@ -226,6 +226,40 @@ export class ShopifyClient {
       return { published: 0, errors: [String(e)] }
     }
   }
+
+  async findVariantsBySku(skus: string[]): Promise<Array<{ sku: string; productTitle: string }>> {
+    if (skus.length === 0) return []
+
+    const queryStr = skus.map(s => `sku:${s}`).join(' OR ')
+
+    const gql = `
+      query FindVariantsBySku($q: String!) {
+        productVariants(first: 250, query: $q) {
+          edges {
+            node {
+              sku
+              product {
+                title
+              }
+            }
+          }
+        }
+      }
+    `
+
+    type VariantsResult = {
+      productVariants: {
+        edges: Array<{ node: { sku: string; product: { title: string } } }>
+      }
+    }
+
+    const data = await this.graphql<VariantsResult>(gql, { q: queryStr })
+    const edges = data?.productVariants?.edges ?? []
+    return edges.map(e => ({
+      sku: e.node.sku,
+      productTitle: e.node.product.title,
+    }))
+  }
 }
 
 export function clientFromEnv(): ShopifyClient {
