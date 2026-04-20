@@ -9,6 +9,7 @@ export default function StepValidate() {
   const { state, dispatch } = useWizard()
   const [loading, setLoading] = useState(false)
   const [error, setError] = useState('')
+  const [expandedRows, setExpandedRows] = useState<Set<number>>(new Set())
 
   async function runValidation() {
     setLoading(true); setError('')
@@ -19,14 +20,24 @@ export default function StepValidate() {
         body: JSON.stringify({ rows: state.rows }),
       })
       if (!res.ok) { const e = await res.json(); throw new Error(e.error ?? `HTTP ${res.status}`) }
-      const { results }: { results: ValidationResult[] } = await res.json()
+      const { results, generatedSkus }: { results: ValidationResult[]; generatedSkus: Record<number, Record<string, string>> } = await res.json()
       dispatch({ type: 'SET_VALIDATION', results })
+      dispatch({ type: 'SET_GENERATED_SKUS', skus: generatedSkus })
     } catch (e: unknown) {
       setError(e instanceof Error ? e.message : String(e))
     } finally { setLoading(false) }
   }
 
+  function toggleRow(rowIdx: number) {
+    setExpandedRows(prev => {
+      const next = new Set(prev)
+      next.has(rowIdx) ? next.delete(rowIdx) : next.add(rowIdx)
+      return next
+    })
+  }
+
   const val = state.validation
+  const genSkus = state.generatedSkus
   const okCount  = val?.filter(r => r.issues.length === 0).length ?? 0
   const errCount = val ? val.length - okCount : 0
 
@@ -93,32 +104,69 @@ export default function StepValidate() {
 
           {/* Mobile card list */}
           <div className="space-y-2 md:hidden">
-            {val.map(r => (
-              <div key={r.row} className="rounded-xl border px-4 py-3 transition-all"
-                style={{
-                  borderColor: r.issues.length ? 'rgba(248,113,113,0.3)' : 'rgba(16,185,129,0.3)',
-                  background:  r.issues.length ? 'rgba(248,113,113,0.06)' : 'rgba(16,185,129,0.06)',
-                }}
-              >
-                <div className="flex items-start justify-between gap-2">
-                  <div>
-                    <p className="text-sm font-semibold" style={{ color: 'var(--text)' }}>{r.product}</p>
-                    <p className="text-xs mt-0.5" style={{ color: 'var(--text3)' }}>Row {r.row}</p>
+            {val.map((r, i) => {
+              const skus = genSkus[i]
+              const expanded = expandedRows.has(i)
+              return (
+                <div key={r.row} className="rounded-xl border px-4 py-3 transition-all"
+                  style={{
+                    borderColor: r.issues.length ? 'rgba(248,113,113,0.3)' : 'rgba(16,185,129,0.3)',
+                    background:  r.issues.length ? 'rgba(248,113,113,0.06)' : 'rgba(16,185,129,0.06)',
+                  }}
+                >
+                  <div className="flex items-start justify-between gap-2">
+                    <div>
+                      <p className="text-sm font-semibold" style={{ color: 'var(--text)' }}>{r.product}</p>
+                      <p className="text-xs mt-0.5" style={{ color: 'var(--text3)' }}>Row {r.row}</p>
+                    </div>
+                    <span className={`text-xs font-semibold px-2.5 py-1 rounded-full flex-shrink-0 border ${r.issues.length ? 'text-red-600' : 'text-emerald-600'}`}
+                      style={r.issues.length
+                        ? { background: 'rgba(220,38,38,0.12)', borderColor: 'rgba(220,38,38,0.25)' }
+                        : { background: 'rgba(5,150,105,0.12)', borderColor: 'rgba(5,150,105,0.25)' }}>
+                      {r.issues.length ? `${r.issues.length} issue${r.issues.length > 1 ? 's' : ''}` : '✓ OK'}
+                    </span>
                   </div>
-                  <span className={`text-xs font-semibold px-2.5 py-1 rounded-full flex-shrink-0 border ${r.issues.length ? 'text-red-600' : 'text-emerald-600'}`}
-                    style={r.issues.length
-                      ? { background: 'rgba(220,38,38,0.12)', borderColor: 'rgba(220,38,38,0.25)' }
-                      : { background: 'rgba(5,150,105,0.12)', borderColor: 'rgba(5,150,105,0.25)' }}>
-                    {r.issues.length ? `${r.issues.length} issue${r.issues.length > 1 ? 's' : ''}` : '✓ OK'}
-                  </span>
+                  {r.issues.map((issue, j) => (
+                    <p key={j} className="text-xs text-red-400 mt-1.5 flex items-start gap-1">
+                      <span className="flex-shrink-0">·</span> {issue}
+                    </p>
+                  ))}
+                  {skus && (
+                    <button
+                      onClick={() => toggleRow(i)}
+                      className="mt-2 text-xs flex items-center gap-1"
+                      style={{ color: 'var(--text3)' }}
+                    >
+                      <svg viewBox="0 0 24 24" fill="none" stroke="currentColor" strokeWidth={2} strokeLinecap="round" strokeLinejoin="round"
+                        className={`w-3 h-3 transition-transform ${expanded ? 'rotate-90' : ''}`}>
+                        <path d="M9 18l6-6-6-6"/>
+                      </svg>
+                      {expanded ? 'Hide' : 'Preview'} generated SKUs ({Object.keys(skus).length})
+                    </button>
+                  )}
+                  {skus && expanded && (
+                    <div className="mt-2 rounded-lg overflow-hidden border" style={{ borderColor: 'var(--border)' }}>
+                      <table className="w-full text-xs">
+                        <thead>
+                          <tr style={{ background: 'var(--surface2)' }}>
+                            <th className="px-3 py-1.5 text-left font-semibold" style={{ color: 'var(--text3)' }}>Size</th>
+                            <th className="px-3 py-1.5 text-left font-semibold font-mono" style={{ color: 'var(--text3)' }}>Generated SKU</th>
+                          </tr>
+                        </thead>
+                        <tbody>
+                          {Object.entries(skus).map(([size, sku]) => (
+                            <tr key={size} className="border-t" style={{ borderColor: 'var(--border)' }}>
+                              <td className="px-3 py-1.5" style={{ color: 'var(--text2)' }}>{size}</td>
+                              <td className="px-3 py-1.5 font-mono" style={{ color: 'var(--text)' }}>{sku}</td>
+                            </tr>
+                          ))}
+                        </tbody>
+                      </table>
+                    </div>
+                  )}
                 </div>
-                {r.issues.map((issue, i) => (
-                  <p key={i} className="text-xs text-red-400 mt-1.5 flex items-start gap-1">
-                    <span className="flex-shrink-0">·</span> {issue}
-                  </p>
-                ))}
-              </div>
-            ))}
+              )
+            })}
           </div>
 
           {/* Desktop table */}
@@ -126,31 +174,70 @@ export default function StepValidate() {
             <table className="w-full text-sm">
               <thead>
                 <tr style={{ background: 'var(--surface2)' }}>
-                  {['Row', 'Product', 'Status', 'Issues'].map(h => (
+                  {['Row', 'Product', 'Status', 'Issues', 'SKUs'].map(h => (
                     <th key={h} className="px-4 py-3 text-left font-semibold text-xs uppercase tracking-wide" style={{ color: 'var(--text3)' }}>{h}</th>
                   ))}
                 </tr>
               </thead>
               <tbody>
-                {val.map(r => (
-                  <tr key={r.row} className="tr-hover border-t"
-                    style={{ borderColor: 'var(--border)' }}
-                  >
-                    <td className="px-4 py-3 font-mono text-xs" style={{ color: 'var(--text3)' }}>{r.row}</td>
-                    <td className="px-4 py-3 font-medium" style={{ color: 'var(--text)' }}>{r.product}</td>
-                    <td className="px-4 py-3">
-                      <span className={`text-xs font-semibold px-2.5 py-1 rounded-full border ${r.issues.length ? 'text-red-600' : 'text-emerald-600'}`}
-                    style={r.issues.length
-                      ? { background: 'rgba(220,38,38,0.12)', borderColor: 'rgba(220,38,38,0.25)' }
-                      : { background: 'rgba(5,150,105,0.12)', borderColor: 'rgba(5,150,105,0.25)' }}>
-                        {r.issues.length ? '⚠ Issues' : '✓ OK'}
-                      </span>
-                    </td>
-                    <td className="px-4 py-3 text-xs" style={{ color: 'var(--text2)' }}>
-                      {r.issues.join(' · ') || <span style={{ color: 'var(--text3)' }}>—</span>}
-                    </td>
-                  </tr>
-                ))}
+                {val.map((r, i) => {
+                  const skus = genSkus[i]
+                  const expanded = expandedRows.has(i)
+                  return (
+                    <>
+                      <tr key={r.row} className="tr-hover border-t"
+                        style={{ borderColor: 'var(--border)' }}
+                      >
+                        <td className="px-4 py-3 font-mono text-xs" style={{ color: 'var(--text3)' }}>{r.row}</td>
+                        <td className="px-4 py-3 font-medium" style={{ color: 'var(--text)' }}>{r.product}</td>
+                        <td className="px-4 py-3">
+                          <span className={`text-xs font-semibold px-2.5 py-1 rounded-full border ${r.issues.length ? 'text-red-600' : 'text-emerald-600'}`}
+                            style={r.issues.length
+                              ? { background: 'rgba(220,38,38,0.12)', borderColor: 'rgba(220,38,38,0.25)' }
+                              : { background: 'rgba(5,150,105,0.12)', borderColor: 'rgba(5,150,105,0.25)' }}>
+                            {r.issues.length ? '⚠ Issues' : '✓ OK'}
+                          </span>
+                        </td>
+                        <td className="px-4 py-3 text-xs" style={{ color: 'var(--text2)' }}>
+                          {r.issues.join(' · ') || <span style={{ color: 'var(--text3)' }}>—</span>}
+                        </td>
+                        <td className="px-4 py-3">
+                          {skus ? (
+                            <button
+                              onClick={() => toggleRow(i)}
+                              className="text-xs flex items-center gap-1 px-2.5 py-1 rounded-lg border transition-all"
+                              style={{ borderColor: 'var(--border2)', color: 'var(--text3)', background: 'var(--surface2)' }}
+                            >
+                              <svg viewBox="0 0 24 24" fill="none" stroke="currentColor" strokeWidth={2} strokeLinecap="round" strokeLinejoin="round"
+                                className={`w-3 h-3 transition-transform ${expanded ? 'rotate-90' : ''}`}>
+                                <path d="M9 18l6-6-6-6"/>
+                              </svg>
+                              {Object.keys(skus).length} SKUs
+                            </button>
+                          ) : (
+                            <span className="text-xs" style={{ color: 'var(--text3)' }}>—</span>
+                          )}
+                        </td>
+                      </tr>
+                      {skus && expanded && (
+                        <tr key={`${r.row}-skus`} className="border-t" style={{ borderColor: 'var(--border)', background: 'var(--surface2)' }}>
+                          <td colSpan={5} className="px-6 py-3">
+                            <div className="flex flex-wrap gap-2">
+                              {Object.entries(skus).map(([size, sku]) => (
+                                <span key={size} className="inline-flex items-center gap-1.5 px-2.5 py-1 rounded-lg border text-xs font-mono"
+                                  style={{ borderColor: 'var(--border2)', background: 'var(--surface)', color: 'var(--text2)' }}>
+                                  <span style={{ color: 'var(--text3)' }}>{size}</span>
+                                  <span>·</span>
+                                  <span style={{ color: 'var(--text)' }}>{sku}</span>
+                                </span>
+                              ))}
+                            </div>
+                          </td>
+                        </tr>
+                      )}
+                    </>
+                  )
+                })}
               </tbody>
             </table>
           </div>
