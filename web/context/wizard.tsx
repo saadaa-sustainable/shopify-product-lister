@@ -37,6 +37,7 @@ interface WizardState {
   validation: ValidationResult[] | null
   uploadResults: UploadOutcome[] | null
   keptOutcomes: UploadOutcome[]
+  generatedSkus: Record<number, Record<string, string>>
   sheetLogStatus: { kind: 'ok' | 'error' | 'skipped'; msg: string } | null
 }
 
@@ -46,6 +47,7 @@ type Action =
   | { type: 'SET_UPLOAD_RESULTS'; results: UploadOutcome[] }
   | { type: 'SET_SHEET_LOG'; status: WizardState['sheetLogStatus'] }
   | { type: 'RETRY_FAILED' }
+  | { type: 'SET_GENERATED_SKUS'; skus: Record<number, Record<string, string>> }
   | { type: 'RESET' }
 
 const initial: WizardState = {
@@ -54,6 +56,7 @@ const initial: WizardState = {
   validation: null,
   uploadResults: null,
   keptOutcomes: [],
+  generatedSkus: {},
   sheetLogStatus: null,
 }
 
@@ -63,6 +66,8 @@ function reducer(state: WizardState, action: Action): WizardState {
       return { ...initial, filename: action.filename, rows: action.rows }
     case 'SET_VALIDATION':
       return { ...state, validation: action.results, uploadResults: null }
+    case 'SET_GENERATED_SKUS':
+      return { ...state, generatedSkus: action.skus }
     case 'SET_UPLOAD_RESULTS':
       return { ...state, uploadResults: action.results }
     case 'SET_SHEET_LOG':
