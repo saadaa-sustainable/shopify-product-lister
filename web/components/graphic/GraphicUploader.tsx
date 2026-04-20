@@ -555,15 +555,22 @@ function ProductImageCard({
       callbacksRef.current.onDragStartImage(idx)
     }
 
+    let rafId: number | null = null
     function onTouchMove(e: TouchEvent) {
       if (!touchStateRef.current) return
       e.preventDefault() // must be non-passive to work
       const touch = e.touches[0]
-      const idx = getIndexFromPoint(touch.clientX, touch.clientY)
-      if (idx >= 0 && idx !== dragOverRef.current) {
-        dragOverRef.current = idx
-        setDragOver(idx)
-      }
+      const x = touch.clientX
+      const y = touch.clientY
+      if (rafId !== null) return
+      rafId = requestAnimationFrame(() => {
+        rafId = null
+        const idx = getIndexFromPoint(x, y)
+        if (idx >= 0 && idx !== dragOverRef.current) {
+          dragOverRef.current = idx
+          setDragOver(idx)
+        }
+      })
     }
 
     function onTouchEnd() {
@@ -586,6 +593,7 @@ function ProductImageCard({
     container.addEventListener('touchcancel', onTouchEnd, { passive: true })
 
     return () => {
+      if (rafId !== null) cancelAnimationFrame(rafId)
       container.removeEventListener('touchstart', onTouchStart)
       container.removeEventListener('touchmove', onTouchMove)
       container.removeEventListener('touchend', onTouchEnd)
@@ -676,7 +684,7 @@ function ProductImageCard({
                     draggable={!isDeleting && !bulkMode}
                     onDragStart={() => { onDragStartImage(i); setDraggingFrom(i) }}
                     onDragEnd={() => { onDragEndImage(); setDraggingFrom(null); setDragOver(null) }}
-                    onDragOver={e => { e.preventDefault(); setDragOver(i) }}
+                    onDragOver={e => { e.preventDefault(); setDragOver(prev => prev === i ? prev : i) }}
                     onDragLeave={() => setDragOver(null)}
                     onDrop={e => { e.preventDefault(); setDragOver(null); onDropImage(i) }}
                     onClick={() => { if (bulkMode) onToggleSelect(img.id) }}
