@@ -11,7 +11,7 @@ export function colorAbbr(colorName: string): string {
 
 export function extractTagPrefix(tags: string): string | null {
   const parts = tags.split(',').map(t => t.trim())
-  const match = parts.find(t => /^(SD|SM|SU)[A-Z]{2}$/i.test(t))
+  const match = parts.find(t => /^(SD|SM|SU)[A-Z]{2,}$/.test(t.trim().toUpperCase()) && /^[A-Z]+$/.test(t.trim()))
   return match ? match.toUpperCase() : null
 }
 

@@ -28,6 +28,9 @@ describe('extractTagPrefix', () => {
   it('handles SU prefix', () => {
     expect(extractTagPrefix('SUCP')).toBe('SUCP')
   })
+  it('handles 3-letter category code like SUOST', () => {
+    expect(extractTagPrefix('summer knitwear 2026,SUOST')).toBe('SUOST')
+  })
 })
 
 describe('generateSkus', () => {
