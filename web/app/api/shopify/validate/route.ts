@@ -5,12 +5,6 @@ import { metafieldColumns, parseWeightMap } from '@/lib/product-payload'
 import { generateSkus, resolveColorName } from '@/lib/sku-generator'
 import type { ProductRow } from '@/context/wizard'
 
-let _client: ShopifyClient | null = null
-function getClient(): ShopifyClient {
-  if (!_client) _client = clientFromEnv()
-  return _client
-}
-
 interface ValidateBody {
   rows: ProductRow[]
 }
@@ -63,7 +57,7 @@ async function validateRow(row: ProductRow, rowIdx: number, client: ShopifyClien
 export async function POST(req: NextRequest) {
   const { rows } = (await req.json()) as ValidateBody
   try {
-    const client = getClient()
+    const client = clientFromEnv()
     await client.loadMetafieldDefinitions()
 
     const results = await Promise.all(

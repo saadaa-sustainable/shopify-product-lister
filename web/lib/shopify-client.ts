@@ -230,7 +230,7 @@ export class ShopifyClient {
   async findVariantsBySku(skus: string[]): Promise<Array<{ sku: string; productTitle: string }>> {
     if (skus.length === 0) return []
 
-    const queryStr = skus.map(s => `sku:${s}`).join(' OR ')
+    const queryStr = skus.map(s => `sku:"${s}"`).join(' OR ')
 
     const gql = `
       query FindVariantsBySku($q: String!) {

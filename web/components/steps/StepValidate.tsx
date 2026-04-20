@@ -1,6 +1,6 @@
 'use client'
 
-import { useState } from 'react'
+import React, { useState } from 'react'
 import { useWizard } from '@/context/wizard'
 import type { ValidationResult } from '@/context/wizard'
 import Card from '@/components/ui/Card'
@@ -184,8 +184,8 @@ export default function StepValidate() {
                   const skus = genSkus[i]
                   const expanded = expandedRows.has(i)
                   return (
-                    <>
-                      <tr key={r.row} className="tr-hover border-t"
+                    <React.Fragment key={r.row}>
+                      <tr className="tr-hover border-t"
                         style={{ borderColor: 'var(--border)' }}
                       >
                         <td className="px-4 py-3 font-mono text-xs" style={{ color: 'var(--text3)' }}>{r.row}</td>
@@ -235,7 +235,7 @@ export default function StepValidate() {
                           </td>
                         </tr>
                       )}
-                    </>
+                    </React.Fragment>
                   )
                 })}
               </tbody>
