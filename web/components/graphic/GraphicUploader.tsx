@@ -166,15 +166,20 @@ export default function GraphicUploader() {
     const fromIndex = dragFrom.current.index
     if (fromIndex === toIndex) return
 
+    // Placeholder shows BEFORE item at toIndex in the original array.
+    // After splice(fromIndex,1) all indices > fromIndex shift down by 1,
+    // so the gap is now at toIndex-1 when dragging forward.
+    const actualTo = fromIndex < toIndex ? toIndex - 1 : toIndex
+
     const imgs = [...(productImages[productId] ?? [])]
     const [moved] = imgs.splice(fromIndex, 1)
-    imgs.splice(toIndex, 0, moved)
+    imgs.splice(actualTo, 0, moved)
     setProductImages(p => ({ ...p, [productId]: imgs }))
 
     await fetch('/api/shopify/reorder-images', {
       method: 'POST',
       headers: { 'Content-Type': 'application/json' },
-      body: JSON.stringify({ productId, imageId: moved.id, position: toIndex + 1 }),
+      body: JSON.stringify({ productId, imageId: moved.id, position: actualTo + 1 }),
     })
   }
 
@@ -663,7 +668,11 @@ function ProductImageCard({
             {existingImages.length} image{existingImages.length !== 1 ? 's' : ''} · {bulkMode ? 'tap to select' : 'hold & drag to reorder'}
           </p>
           {/* Images flex container — touch listeners attached via ref */}
-          <div ref={imagesContainerRef} className="flex flex-wrap gap-1.5">
+          <div
+            ref={imagesContainerRef}
+            className="flex flex-wrap gap-1.5"
+            onDragLeave={e => { if (!e.currentTarget.contains(e.relatedTarget as Node)) setDragOver(null) }}
+          >
             {existingImages.map((img, i) => {
               const isDeleting = deletingIds[`${productId}:${img.id}`]
               const isSelected = selectedImgIds.has(img.id)
@@ -685,7 +694,6 @@ function ProductImageCard({
                     onDragStart={() => { onDragStartImage(i); setDraggingFrom(i) }}
                     onDragEnd={() => { onDragEndImage(); setDraggingFrom(null); setDragOver(null) }}
                     onDragOver={e => { e.preventDefault(); setDragOver(prev => prev === i ? prev : i) }}
-                    onDragLeave={() => setDragOver(null)}
                     onDrop={e => { e.preventDefault(); setDragOver(null); onDropImage(i) }}
                     onClick={() => { if (bulkMode) onToggleSelect(img.id) }}
                     onContextMenu={e => e.preventDefault()}
@@ -829,7 +837,7 @@ async function fileToBase64(blob: Blob): Promise<string> {
   })
 }
 
-async function convertToWebP(file: File, maxBytes = 300 * 1024): Promise<{ blob: Blob; filename: string }> {
+async function convertToWebP(file: File, maxBytes = 100 * 1024): Promise<{ blob: Blob; filename: string }> {
   const webpName = file.name.replace(/\.[^.]+$/, '.webp')
   const toBlob = (canvas: HTMLCanvasElement, q: number) =>
     new Promise<Blob>(res => canvas.toBlob(b => res(b!), 'image/webp', q))
@@ -849,26 +857,22 @@ async function convertToWebP(file: File, maxBytes = 300 * 1024): Promise<{ blob:
   }
 
   const bitmap = await createImageBitmap(file)
-
-  const canvasFull = drawToCanvas(bitmap, 4000)
-  for (let q = 1.0; q >= 0.7; q = Math.round((q - 0.05) * 100) / 100) {
-    const blob = await toBlob(canvasFull, q)
-    if (blob.size <= maxBytes) { bitmap.close(); return { blob, filename: webpName } }
-  }
-
-  const canvas2k = drawToCanvas(bitmap, 2000)
-  for (let q = 1.0; q >= 0.6; q = Math.round((q - 0.05) * 100) / 100) {
-    const blob = await toBlob(canvas2k, q)
-    if (blob.size <= maxBytes) { bitmap.close(); return { blob, filename: webpName } }
-  }
-
-  const canvas1200 = drawToCanvas(bitmap, 1200)
+  // Draw all sizes upfront while bitmap is open
+  const canvases: [HTMLCanvasElement, number][] = [
+    [drawToCanvas(bitmap, 2000), 0.5],
+    [drawToCanvas(bitmap, 1200), 0.4],
+    [drawToCanvas(bitmap, 800),  0.3],
+  ]
   bitmap.close()
-  for (let q = 1.0; q >= 0.5; q = Math.round((q - 0.05) * 100) / 100) {
-    const blob = await toBlob(canvas1200, q)
-    if (blob.size <= maxBytes) return { blob, filename: webpName }
+
+  for (const [canvas, minQ] of canvases) {
+    for (let q = 0.85; q >= minQ; q = Math.round((q - 0.05) * 100) / 100) {
+      const blob = await toBlob(canvas, q)
+      if (blob.size <= maxBytes) return { blob, filename: webpName }
+    }
   }
 
-  const blob = await toBlob(canvas1200, 0.5)
+  // Absolute fallback: 800px at lowest quality
+  const blob = await toBlob(canvases[2][0], 0.3)
   return { blob, filename: webpName }
 }
