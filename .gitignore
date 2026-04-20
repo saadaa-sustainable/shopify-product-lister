@@ -33,8 +33,9 @@ dist/
 Thumbs.db
 desktop.ini
 
-# Generated output
+# Generated output / cache
 upload_results.xlsx
+metafield_definitions.json
 *.log
 output/
 tmp/
@@ -42,3 +43,5 @@ tmp/
 # Excel lock files
 ~$*.xlsx
 ~$*.xls
+# Added by code-review-graph
+.code-review-graph/
