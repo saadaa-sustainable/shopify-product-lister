@@ -144,7 +144,7 @@ function findSentinel(content: string, sentinel: string): number {
 }
 
 function findSentinelEnd(content: string, sentinel: string, afterSentinel: string): number {
-  // Find the end sentinel — search for it after the start sentinel position
+  // Find the end sentinel — search strictly after the start sentinel
   const startPos = findSentinel(content, SENTINEL_START)
   if (startPos === -1) return -1
   const searchFrom = startPos + SENTINEL_START.length
@@ -152,13 +152,13 @@ function findSentinelEnd(content: string, sentinel: string, afterSentinel: strin
   const exact = content.indexOf(sentinel, searchFrom)
   if (exact !== -1) return exact
 
+  // Fallback: line-by-line trim match, but only on lines that begin after searchFrom
   const lines = content.split('\n')
   let pos = 0
-  let pastStart = false
   for (const line of lines) {
-    if (pos >= searchFrom) pastStart = true
-    if (pastStart && line.trim() === sentinel.trim()) return pos
-    pos += line.length + 1
+    const lineEnd = pos + line.length + 1
+    if (pos > searchFrom && line.trim() === sentinel.trim()) return pos
+    pos = lineEnd
   }
   return -1
 }
