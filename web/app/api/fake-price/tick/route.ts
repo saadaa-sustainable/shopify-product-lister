@@ -6,6 +6,7 @@ import { themeClientFromEnv } from '@/lib/shopify-theme-client'
 import { PATCH_TARGETS, patchContent, revertContent, hasSentinels } from '@/lib/fake-price-liquid-patcher'
 import { updateCampaign } from '@/lib/fake-price-campaigns'
 import type { PatchProduct } from '@/lib/fake-price-liquid-patcher'
+import { logFakePriceAction } from '@/lib/fake-price-log'
 
 export const runtime = 'nodejs'
 
@@ -44,10 +45,22 @@ async function applyOrRevert(campaignId: string, mode: 'apply' | 'revert') {
     }
   }
 
+  const finalStatus = errors.length > 0 ? 'error' : mode === 'apply' ? 'active' : 'reverted'
   await updateCampaign(campaignId, {
-    status: errors.length > 0 ? 'error' : mode === 'apply' ? 'active' : 'reverted',
+    status: finalStatus,
     ...(mode === 'apply' ? { appliedAt: new Date().toISOString() } : { revertedAt: new Date().toISOString() }),
     errorMsg: errors.length > 0 ? errors.join('; ') : undefined,
+  })
+
+  logFakePriceAction({
+    userName: 'Cron',
+    role: 'system',
+    action: mode === 'apply' ? 'Applied' : 'Reverted',
+    campaignLabel: campaign.label,
+    tag: campaign.tag,
+    themeName: campaign.themeName,
+    productCount: campaign.products.length,
+    status: finalStatus,
   })
 }
 
