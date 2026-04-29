@@ -76,7 +76,7 @@ function ThemeSelector({ selectedId, onSelect }: {
 
 // ── Section: Sentinel Checker ────────────────────────────────────────────────
 
-function SentinelChecker({ themeId }: { themeId: number }) {
+function SentinelChecker({ themeId, onReady }: { themeId: number; onReady?: (ready: boolean) => void }) {
   const [results, setResults] = useState<SentinelResult[]>([])
   const [loading, setLoading] = useState(false)
   const [allReady, setAllReady] = useState(false)
@@ -85,9 +85,15 @@ function SentinelChecker({ themeId }: { themeId: number }) {
     setLoading(true)
     fetch(`/api/fake-price/check-sentinels?themeId=${themeId}`)
       .then(r => r.json())
-      .then(d => { setResults(d.results ?? []); setAllReady(d.allReady ?? false); setLoading(false) })
-      .catch(() => setLoading(false))
-  }, [themeId])
+      .then(d => {
+        const ready = d.allReady ?? false
+        setResults(d.results ?? [])
+        setAllReady(ready)
+        onReady?.(ready)
+        setLoading(false)
+      })
+      .catch(() => { onReady?.(false); setLoading(false) })
+  }, [themeId, onReady])
 
   useEffect(() => { check() }, [check])
 
@@ -121,9 +127,19 @@ function SentinelChecker({ themeId }: { themeId: number }) {
         </p>
       )}
       {!allReady && results.length > 0 && (
-        <p className="text-xs" style={{ color: '#b45309' }}>
-          Add <code className="px-1 rounded" style={{ background: 'var(--surface3)' }}>{'{% comment %} SD_FAKE_PRICE_START {% endcomment %}'}</code> and <code className="px-1 rounded" style={{ background: 'var(--surface3)' }}>{'{% comment %} SD_FAKE_PRICE_END {% endcomment %}'}</code> to missing files in the Shopify theme editor.
-        </p>
+        <div className="rounded-xl p-3 text-xs space-y-1.5" style={{ background: 'rgba(239,68,68,0.08)', border: '1px solid rgba(239,68,68,0.25)' }}>
+          <p className="font-semibold" style={{ color: '#ef4444' }}>
+            ✗ This theme is missing sentinel comments — cannot schedule campaigns on it.
+          </p>
+          <p style={{ color: 'var(--text2)' }}>
+            Open each failing file in the Shopify theme editor and add these two comment lines around the price override section:
+          </p>
+          <code className="block px-2 py-1.5 rounded font-mono text-[11px] leading-relaxed" style={{ background: 'var(--surface3)', color: 'var(--text)' }}>
+            {'{%- comment -%} SD_FAKE_PRICE_START {%- endcomment -%}'}<br />
+            {'  ... your price override code ...'}<br />
+            {'{%- comment -%} SD_FAKE_PRICE_END {%- endcomment -%}'}
+          </code>
+        </div>
       )}
     </div>
   )
@@ -367,6 +383,7 @@ function CampaignList({ refresh }: { refresh: number }) {
 export default function FakePricePage() {
   const [step, setStep] = useState<'theme' | 'tag' | 'products' | 'schedule'>('theme')
   const [selectedTheme, setSelectedTheme]   = useState<ShopifyTheme | null>(null)
+  const [sentinelReady, setSentinelReady]   = useState(false)
   const [tag, setTag]                       = useState('')
   const [label, setLabel]                   = useState('')
   const [products, setProducts]             = useState<CampaignProduct[]>([])
@@ -377,7 +394,7 @@ export default function FakePricePage() {
   const [refreshList, setRefreshList]       = useState(0)
   const [activeTab, setActiveTab]           = useState<'new' | 'campaigns'>('new')
 
-  const canNext1 = !!selectedTheme
+  const canNext1 = !!selectedTheme && sentinelReady
   const canNext2 = tag.trim().length > 0 && label.trim().length > 0
   const canNext3 = products.length > 0 && products.every(p => p.fakePricePaise > 0 && p.fakeMrpPaise > p.fakePricePaise)
   const canSave  = canNext3 && startAt && endAt
@@ -474,11 +491,14 @@ export default function FakePricePage() {
               <p className="text-xs mb-4" style={{ color: 'var(--text3)' }}>
                 Select which theme to apply the price overrides to. Test on a duplicate theme first.
               </p>
-              <ThemeSelector selectedId={selectedTheme?.id ?? null} onSelect={setSelectedTheme} />
+              <ThemeSelector
+                selectedId={selectedTheme?.id ?? null}
+                onSelect={t => { setSentinelReady(false); setSelectedTheme(t) }}
+              />
 
               {selectedTheme && (
                 <div className="mt-4 pt-4" style={{ borderTop: '1px solid var(--border)' }}>
-                  <SentinelChecker themeId={selectedTheme.id} />
+                  <SentinelChecker themeId={selectedTheme.id} onReady={setSentinelReady} />
                 </div>
               )}
 
