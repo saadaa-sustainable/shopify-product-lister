@@ -1,8 +1,6 @@
-﻿import { NextRequest, NextResponse } from 'next/server'
-import { jwtVerify } from 'jose'
+import { NextRequest, NextResponse } from 'next/server'
 
 const PUBLIC_PATHS = ['/login', '/api/auth/login', '/products_template.xlsx']
-const secret = () => new TextEncoder().encode(process.env.AUTH_SECRET ?? 'dev-secret-change-me')
 const VALID_ROLES = new Set(['admin', 'uploader', 'graphic'])
 
 const ROUTE_ROLES: [string, string[]][] = [
@@ -10,6 +8,33 @@ const ROUTE_ROLES: [string, string[]][] = [
   ['/graphic',   ['admin', 'graphic']],
   ['/dashboard', ['admin', 'uploader']],
 ]
+
+// Pure edge-compatible JWT verification (no jose dependency)
+async function verifyJwt(token: string, secret: string): Promise<Record<string, unknown> | null> {
+  try {
+    const parts = token.split('.')
+    if (parts.length !== 3) return null
+
+    const key = await crypto.subtle.importKey(
+      'raw',
+      new TextEncoder().encode(secret),
+      { name: 'HMAC', hash: 'SHA-256' },
+      false,
+      ['verify']
+    )
+
+    const data = new TextEncoder().encode(`${parts[0]}.${parts[1]}`)
+    const sig = Uint8Array.from(atob(parts[2].replace(/-/g, '+').replace(/_/g, '/')), c => c.charCodeAt(0))
+    const valid = await crypto.subtle.verify('HMAC', key, sig, data)
+    if (!valid) return null
+
+    const payload = JSON.parse(atob(parts[1].replace(/-/g, '+').replace(/_/g, '/')))
+    if (payload.exp && payload.exp < Math.floor(Date.now() / 1000)) return null
+    return payload
+  } catch {
+    return null
+  }
+}
 
 export async function middleware(req: NextRequest) {
   const { pathname } = req.nextUrl
@@ -22,14 +47,15 @@ export async function middleware(req: NextRequest) {
     return NextResponse.redirect(new URL('/login', req.url))
   }
 
-  let role: string
-  try {
-    const { payload } = await jwtVerify(token, secret())
-    role = payload.role as string
-  } catch {
+  const secret = process.env.AUTH_SECRET ?? 'dev-secret-change-me'
+  const payload = await verifyJwt(token, secret)
+
+  if (!payload) {
     if (pathname.startsWith('/api/')) return NextResponse.json({ error: 'Unauthorized' }, { status: 401 })
     return NextResponse.redirect(new URL('/login', req.url))
   }
+
+  const role = payload.role as string
 
   if (!VALID_ROLES.has(role)) {
     if (pathname.startsWith('/api/')) {
