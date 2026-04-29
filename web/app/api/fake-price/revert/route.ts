@@ -1,21 +1,39 @@
 import { NextRequest, NextResponse } from 'next/server'
 import { getCampaign, updateCampaign } from '@/lib/fake-price-campaigns'
 import { themeClientFromEnv } from '@/lib/shopify-theme-client'
-import { PATCH_TARGETS, revertContent, hasSentinels } from '@/lib/fake-price-liquid-patcher'
+import { PATCH_TARGETS, patchContent, hasSentinels, REVERT_PLACEHOLDER } from '@/lib/fake-price-liquid-patcher'
+import type { PatchProduct } from '@/lib/fake-price-liquid-patcher'
 import { getSessionUser } from '@/lib/auth'
 import { logFakePriceAction } from '@/lib/fake-price-log'
 
 export const runtime = 'nodejs'
 
+interface RevertPrice { title: string; fakePricePaise: number; fakeMrpPaise: number }
+
 export async function POST(req: NextRequest) {
   try {
-    const { id } = await req.json() as { id: string }
+    const body = await req.json() as { id: string; revertPrices?: RevertPrice[] }
+    const { id, revertPrices } = body
     const campaign = await getCampaign(id)
     if (!campaign) return NextResponse.json({ error: 'Campaign not found' }, { status: 404 })
 
     const themeClient = themeClientFromEnv()
     const results: { assetKey: string; ok: boolean; error?: string }[] = []
     let anyFailed = false
+
+    // Build patch products from revertPrices if provided, otherwise use original campaign products
+    const patchProducts: PatchProduct[] = revertPrices
+      ? campaign.products.map(p => {
+          const override = revertPrices.find(r => r.title === p.title)
+          return {
+            title: p.title,
+            category: p.category,
+            tag: p.tag,
+            fakePricePaise: override?.fakePricePaise ?? p.currentPricePaise,
+            fakeMrpPaise: override?.fakeMrpPaise ?? p.currentComparePaise,
+          }
+        })
+      : []
 
     for (const target of PATCH_TARGETS) {
       try {
@@ -25,7 +43,11 @@ export async function POST(req: NextRequest) {
           anyFailed = true
           continue
         }
-        const { patched, found } = revertContent(asset.value)
+        // If revertPrices provided, patch with new prices; otherwise clear to placeholder
+        const injection = patchProducts.length > 0
+          ? target.generateContent(patchProducts)
+          : REVERT_PLACEHOLDER
+        const { patched, found } = patchContent(asset.value, injection)
         if (!found) {
           results.push({ assetKey: target.assetKey, ok: false, error: 'Could not locate sentinel block' })
           anyFailed = true

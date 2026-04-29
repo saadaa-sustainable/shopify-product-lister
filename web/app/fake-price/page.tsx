@@ -277,12 +277,89 @@ function ProductEditor({ tag, products, onChange }: {
   )
 }
 
+// ── Revert Modal ─────────────────────────────────────────────────────────────
+
+interface RevertPrice { title: string; fakePricePaise: number; fakeMrpPaise: number }
+
+function RevertModal({ campaign, onConfirm, onCancel, acting }: {
+  campaign: FakePriceCampaign
+  onConfirm: (prices: RevertPrice[]) => void
+  onCancel: () => void
+  acting: boolean
+}) {
+  const [prices, setPrices] = useState<RevertPrice[]>(
+    campaign.products.map(p => ({
+      title: p.title,
+      fakePricePaise: p.currentPricePaise || p.fakePricePaise,
+      fakeMrpPaise: p.currentComparePaise || p.fakeMrpPaise,
+    }))
+  )
+
+  const update = (i: number, field: 'fakePricePaise' | 'fakeMrpPaise', val: string) => {
+    setPrices(prev => prev.map((p, idx) => idx === i ? { ...p, [field]: toPaise(val) } : p))
+  }
+
+  return (
+    <div className="fixed inset-0 z-50 flex items-center justify-center p-4"
+      style={{ background: 'rgba(0,0,0,0.5)' }}>
+      <div className="rounded-2xl border w-full max-w-lg max-h-[90vh] overflow-y-auto p-6 space-y-4"
+        style={{ background: 'var(--surface)', borderColor: 'var(--border)' }}>
+        <div>
+          <h3 className="font-semibold text-base" style={{ color: 'var(--text)' }}>Revert: Set Post-Campaign Prices</h3>
+          <p className="text-xs mt-1" style={{ color: 'var(--text3)' }}>
+            These prices will be injected into the theme after reverting the fake prices.
+            Pre-filled with the original real prices.
+          </p>
+        </div>
+        <div className="space-y-3">
+          {prices.map((p, i) => (
+            <div key={p.title} className="rounded-lg p-3 space-y-2"
+              style={{ background: 'var(--surface3)', border: '1px solid var(--border)' }}>
+              <p className="text-xs font-medium truncate" style={{ color: 'var(--text)' }}>{p.title}</p>
+              <div className="grid grid-cols-2 gap-2">
+                <div>
+                  <label className="text-xs mb-1 block" style={{ color: 'var(--text3)' }}>Sell Price (₹)</label>
+                  <input type="number" defaultValue={Math.round(p.fakePricePaise / 100)}
+                    onChange={e => update(i, 'fakePricePaise', e.target.value)}
+                    className="w-full text-xs rounded-lg px-2 py-1.5 border"
+                    style={{ background: 'var(--surface)', borderColor: 'var(--border)', color: 'var(--text)' }} />
+                </div>
+                <div>
+                  <label className="text-xs mb-1 block" style={{ color: 'var(--text3)' }}>MRP (₹)</label>
+                  <input type="number" defaultValue={Math.round(p.fakeMrpPaise / 100)}
+                    onChange={e => update(i, 'fakeMrpPaise', e.target.value)}
+                    className="w-full text-xs rounded-lg px-2 py-1.5 border"
+                    style={{ background: 'var(--surface)', borderColor: 'var(--border)', color: 'var(--text)' }} />
+                </div>
+              </div>
+            </div>
+          ))}
+        </div>
+        <div className="flex gap-2 justify-end pt-2">
+          <button onClick={onCancel} disabled={acting}
+            className="text-xs px-4 py-2 rounded-lg font-medium disabled:opacity-50"
+            style={{ background: 'var(--surface3)', color: 'var(--text2)' }}>
+            Cancel
+          </button>
+          <button onClick={() => onConfirm(prices)} disabled={acting}
+            className="text-xs px-4 py-2 rounded-lg font-medium disabled:opacity-50"
+            style={{ background: '#b45309', color: '#fff' }}>
+            {acting ? 'Reverting…' : 'Confirm Revert'}
+          </button>
+        </div>
+      </div>
+    </div>
+  )
+}
+
 // ── Section: Campaign List ───────────────────────────────────────────────────
 
 function CampaignList({ refresh }: { refresh: number }) {
   const [campaigns, setCampaigns] = useState<FakePriceCampaign[]>([])
   const [loading, setLoading]     = useState(true)
   const [acting, setActing]       = useState<string | null>(null)
+  const [revertTarget, setRevertTarget] = useState<FakePriceCampaign | null>(null)
+  const [revertError, setRevertError]   = useState<string | null>(null)
 
   useEffect(() => {
     setLoading(true)
@@ -294,18 +371,29 @@ function CampaignList({ refresh }: { refresh: number }) {
 
   const applyNow = async (id: string) => {
     setActing(id)
-    await fetch('/api/fake-price/apply', { method: 'POST', body: JSON.stringify({ id }), headers: { 'Content-Type': 'application/json' } })
+    const res = await fetch('/api/fake-price/apply', { method: 'POST', body: JSON.stringify({ id }), headers: { 'Content-Type': 'application/json' } })
+    const json = await res.json()
+    if (!res.ok || json.error) setRevertError(json.error ?? 'Apply failed')
     const d = await fetch('/api/fake-price/campaigns').then(r => r.json())
     setCampaigns(d.campaigns ?? [])
     setActing(null)
   }
 
-  const revertNow = async (id: string) => {
-    setActing(id)
-    await fetch('/api/fake-price/revert', { method: 'POST', body: JSON.stringify({ id }), headers: { 'Content-Type': 'application/json' } })
+  const confirmRevert = async (prices: RevertPrice[]) => {
+    if (!revertTarget) return
+    setActing(revertTarget.id)
+    setRevertError(null)
+    const res = await fetch('/api/fake-price/revert', {
+      method: 'POST',
+      body: JSON.stringify({ id: revertTarget.id, revertPrices: prices }),
+      headers: { 'Content-Type': 'application/json' },
+    })
+    const json = await res.json()
+    if (!res.ok || json.error) setRevertError(json.error ?? 'Revert failed')
     const d = await fetch('/api/fake-price/campaigns').then(r => r.json())
     setCampaigns(d.campaigns ?? [])
     setActing(null)
+    setRevertTarget(null)
   }
 
   const deleteCampaign = async (id: string) => {
@@ -322,59 +410,74 @@ function CampaignList({ refresh }: { refresh: number }) {
   )
 
   return (
-    <div className="space-y-3">
-      {campaigns.map(c => {
-        const s = STATUS_COLORS[c.status] ?? STATUS_COLORS.error
-        return (
-          <div key={c.id} className="rounded-xl border p-4 space-y-2"
-            style={{ background: 'var(--surface)', borderColor: 'var(--border)' }}>
-            <div className="flex items-start justify-between gap-3 flex-wrap">
-              <div>
-                <div className="flex items-center gap-2 mb-0.5">
-                  <span className="font-semibold text-sm" style={{ color: 'var(--text)' }}>{c.label}</span>
-                  <span className="text-xs font-mono px-1.5 py-0.5 rounded" style={{ background: 'var(--surface3)', color: 'var(--text2)' }}>
-                    {c.tag}
-                  </span>
-                  <span className="text-xs font-semibold px-2 py-0.5 rounded-full"
-                    style={{ background: s.bg, color: s.text }}>{s.label}</span>
+    <>
+      {revertTarget && (
+        <RevertModal
+          campaign={revertTarget}
+          onConfirm={confirmRevert}
+          onCancel={() => setRevertTarget(null)}
+          acting={acting === revertTarget.id}
+        />
+      )}
+      {revertError && (
+        <p className="text-xs mb-2 p-2 rounded-lg" style={{ background: 'rgba(239,68,68,0.1)', color: '#ef4444' }}>
+          {revertError}
+        </p>
+      )}
+      <div className="space-y-3">
+        {campaigns.map(c => {
+          const s = STATUS_COLORS[c.status] ?? STATUS_COLORS.error
+          return (
+            <div key={c.id} className="rounded-xl border p-4 space-y-2"
+              style={{ background: 'var(--surface)', borderColor: 'var(--border)' }}>
+              <div className="flex items-start justify-between gap-3 flex-wrap">
+                <div>
+                  <div className="flex items-center gap-2 mb-0.5">
+                    <span className="font-semibold text-sm" style={{ color: 'var(--text)' }}>{c.label}</span>
+                    <span className="text-xs font-mono px-1.5 py-0.5 rounded" style={{ background: 'var(--surface3)', color: 'var(--text2)' }}>
+                      {c.tag}
+                    </span>
+                    <span className="text-xs font-semibold px-2 py-0.5 rounded-full"
+                      style={{ background: s.bg, color: s.text }}>{s.label}</span>
+                  </div>
+                  <p className="text-xs" style={{ color: 'var(--text3)' }}>
+                    Theme: <span style={{ color: 'var(--text2)' }}>{c.themeName}</span>
+                    {' · '}{c.products.length} products
+                    {' · '}{fmtDateLocal(c.startAt)} → {fmtDateLocal(c.endAt)}
+                  </p>
+                  {c.errorMsg && (
+                    <p className="text-xs mt-1" style={{ color: '#ef4444' }}>{c.errorMsg}</p>
+                  )}
                 </div>
-                <p className="text-xs" style={{ color: 'var(--text3)' }}>
-                  Theme: <span style={{ color: 'var(--text2)' }}>{c.themeName}</span>
-                  {' · '}{c.products.length} products
-                  {' · '}{fmtDateLocal(c.startAt)} → {fmtDateLocal(c.endAt)}
-                </p>
-                {c.errorMsg && (
-                  <p className="text-xs mt-1" style={{ color: '#ef4444' }}>{c.errorMsg}</p>
-                )}
-              </div>
-              <div className="flex gap-2 shrink-0">
-                {(c.status === 'scheduled' || c.status === 'error') && (
-                  <button onClick={() => applyNow(c.id)} disabled={acting === c.id}
-                    className="text-xs px-3 py-1.5 rounded-lg font-medium disabled:opacity-50 transition-all"
-                    style={{ background: '#16a34a', color: '#fff' }}>
-                    {acting === c.id ? '…' : 'Apply Now'}
-                  </button>
-                )}
-                {c.status === 'active' && (
-                  <button onClick={() => revertNow(c.id)} disabled={acting === c.id}
-                    className="text-xs px-3 py-1.5 rounded-lg font-medium disabled:opacity-50 transition-all"
-                    style={{ background: '#b45309', color: '#fff' }}>
-                    {acting === c.id ? '…' : 'Revert Now'}
-                  </button>
-                )}
-                {c.status !== 'active' && (
-                  <button onClick={() => deleteCampaign(c.id)} disabled={acting === c.id}
-                    className="text-xs px-3 py-1.5 rounded-lg font-medium disabled:opacity-50 transition-all"
-                    style={{ background: 'var(--surface3)', color: 'var(--text2)' }}>
-                    Delete
-                  </button>
-                )}
+                <div className="flex gap-2 shrink-0">
+                  {(c.status === 'scheduled' || c.status === 'error') && (
+                    <button onClick={() => applyNow(c.id)} disabled={acting === c.id}
+                      className="text-xs px-3 py-1.5 rounded-lg font-medium disabled:opacity-50 transition-all"
+                      style={{ background: '#16a34a', color: '#fff' }}>
+                      {acting === c.id ? '…' : 'Apply Now'}
+                    </button>
+                  )}
+                  {c.status === 'active' && (
+                    <button onClick={() => { setRevertError(null); setRevertTarget(c) }} disabled={acting === c.id}
+                      className="text-xs px-3 py-1.5 rounded-lg font-medium disabled:opacity-50 transition-all"
+                      style={{ background: '#b45309', color: '#fff' }}>
+                      {acting === c.id ? '…' : 'Revert Now'}
+                    </button>
+                  )}
+                  {c.status !== 'active' && (
+                    <button onClick={() => deleteCampaign(c.id)} disabled={acting === c.id}
+                      className="text-xs px-3 py-1.5 rounded-lg font-medium disabled:opacity-50 transition-all"
+                      style={{ background: 'var(--surface3)', color: 'var(--text2)' }}>
+                      Delete
+                    </button>
+                  )}
+                </div>
               </div>
             </div>
-          </div>
-        )
-      })}
-    </div>
+          )
+        })}
+      </div>
+    </>
   )
 }
 
