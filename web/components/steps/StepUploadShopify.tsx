@@ -22,7 +22,7 @@ export default function StepUploadShopify() {
   const [error, setError] = useState('')
   const [checking, setChecking] = useState(false)
   const [checkDone, setCheckDone] = useState(false)
-  const [conflicts, setConflicts] = useState<Array<{ title: string; conflictingSku: string }>>([])
+  const [conflicts, setConflicts] = useState<Array<{ title: string; conflictingSku: string; reason: 'sku_and_title' | 'title_only' }>>([])
   const abortRef = useRef<AbortController | null>(null)
 
   const val = state.validation
@@ -219,14 +219,20 @@ export default function StepUploadShopify() {
           {checkDone && conflicts.length > 0 && (
             <div className="rounded-xl border p-4 animate-in" style={{ borderColor: 'rgba(248,113,113,0.3)', background: 'rgba(248,113,113,0.06)' }}>
               <p className="text-sm font-semibold text-red-500 mb-2">Upload blocked — {conflicts.length} duplicate{conflicts.length > 1 ? 's' : ''} found</p>
-              <p className="text-xs mb-3" style={{ color: 'var(--text3)' }}>These products already exist in Shopify with matching title and SKU:</p>
+              <p className="text-xs mb-3" style={{ color: 'var(--text3)' }}>These products already exist in Shopify:</p>
               <div className="space-y-1.5">
                 {conflicts.map((c, i) => (
-                  <div key={i} className="text-xs flex items-center gap-2" style={{ color: 'var(--text2)' }}>
+                  <div key={i} className="text-xs flex items-center gap-2 flex-wrap" style={{ color: 'var(--text2)' }}>
                     <span className="text-red-400 flex-shrink-0">·</span>
                     <span className="font-medium">{c.title}</span>
-                    <span style={{ color: 'var(--text3)' }}>·</span>
-                    <span className="font-mono" style={{ color: 'var(--text3)' }}>{c.conflictingSku}</span>
+                    {c.reason === 'sku_and_title' && c.conflictingSku ? (
+                      <>
+                        <span style={{ color: 'var(--text3)' }}>·</span>
+                        <span className="font-mono" style={{ color: 'var(--text3)' }}>{c.conflictingSku}</span>
+                      </>
+                    ) : (
+                      <span className="px-1.5 py-0.5 rounded text-red-400" style={{ background: 'rgba(220,38,38,0.1)' }}>title match</span>
+                    )}
                   </div>
                 ))}
               </div>
