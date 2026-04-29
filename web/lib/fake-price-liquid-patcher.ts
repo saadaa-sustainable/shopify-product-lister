@@ -7,8 +7,8 @@
 //
 // On revert, everything between sentinels is replaced with an empty placeholder comment.
 
-export const SENTINEL_START = '{% comment %} SD_FAKE_PRICE_START {% endcomment %}'
-export const SENTINEL_END   = '{% comment %} SD_FAKE_PRICE_END {% endcomment %}'
+export const SENTINEL_START = '{%- comment -%} SD_FAKE_PRICE_START {%- endcomment -%}'
+export const SENTINEL_END   = '{%- comment -%} SD_FAKE_PRICE_END {%- endcomment -%}'
 export const REVERT_PLACEHOLDER = '\n  {{- /* fake price override removed */ -}}\n'
 
 export interface PatchTarget {
