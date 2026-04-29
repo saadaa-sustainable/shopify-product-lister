@@ -29,5 +29,3 @@ export async function POST(req: NextRequest) {
   return res
 }
 
-// Keep for compatibility — lib/auth.ts getUsers() still used in other places
-export { getUsers }

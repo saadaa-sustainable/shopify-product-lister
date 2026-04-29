@@ -24,7 +24,7 @@ export async function POST(req: NextRequest) {
       return NextResponse.json({ error: 'startAt must be before endAt' }, { status: 400 })
     }
 
-    const campaign = createCampaign({
+    const campaign = await createCampaign({
       label: body.label,
       tag: body.tag,
       themeId: body.themeId,
@@ -44,7 +44,7 @@ export async function DELETE(req: NextRequest) {
   try {
     const { id } = await req.json() as { id: string }
     if (!id) return NextResponse.json({ error: 'id required' }, { status: 400 })
-    const ok = deleteCampaign(id)
+    const ok = await deleteCampaign(id)
     return NextResponse.json({ ok })
   } catch (err) {
     return NextResponse.json({ error: String(err) }, { status: 500 })

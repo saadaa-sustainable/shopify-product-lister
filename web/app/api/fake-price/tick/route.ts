@@ -10,7 +10,7 @@ import type { PatchProduct } from '@/lib/fake-price-liquid-patcher'
 export const runtime = 'nodejs'
 
 async function applyOrRevert(campaignId: string, mode: 'apply' | 'revert') {
-  const campaign = getCampaign(campaignId)
+  const campaign = await getCampaign(campaignId)
   if (!campaign) return
 
   const themeClient = themeClientFromEnv()
@@ -44,7 +44,7 @@ async function applyOrRevert(campaignId: string, mode: 'apply' | 'revert') {
     }
   }
 
-  updateCampaign(campaignId, {
+  await updateCampaign(campaignId, {
     status: errors.length > 0 ? 'error' : mode === 'apply' ? 'active' : 'reverted',
     ...(mode === 'apply' ? { appliedAt: new Date().toISOString() } : { revertedAt: new Date().toISOString() }),
     errorMsg: errors.length > 0 ? errors.join('; ') : undefined,
@@ -62,8 +62,8 @@ export async function GET(req: NextRequest) {
   }
 
   try {
-    const due     = getDueCampaigns()
-    const expired = getExpiredCampaigns()
+    const due     = await getDueCampaigns()
+    const expired = await getExpiredCampaigns()
 
     await Promise.all([
       ...due.map(c => applyOrRevert(c.id, 'apply')),

@@ -9,7 +9,7 @@ export const runtime = 'nodejs'
 export async function POST(req: NextRequest) {
   try {
     const { id } = await req.json() as { id: string }
-    const campaign = getCampaign(id)
+    const campaign = await getCampaign(id)
     if (!campaign) return NextResponse.json({ error: 'Campaign not found' }, { status: 404 })
     if (campaign.status === 'active') return NextResponse.json({ error: 'Already active' }, { status: 400 })
 
@@ -48,7 +48,7 @@ export async function POST(req: NextRequest) {
       }
     }
 
-    const updated = updateCampaign(id, {
+    const updated = await updateCampaign(id, {
       status: anyFailed ? 'error' : 'active',
       appliedAt: new Date().toISOString(),
       errorMsg: anyFailed ? results.filter(r => !r.ok).map(r => `${r.assetKey}: ${r.error}`).join('; ') : undefined,
