@@ -4,12 +4,12 @@ const PUBLIC_PATHS = ['/login', '/api/auth/login', '/products_template.xlsx']
 const VALID_ROLES = new Set(['admin', 'uploader', 'graphic'])
 
 const ROUTE_ROLES: [string, string[]][] = [
-  ['/admin',     ['admin']],
-  ['/graphic',   ['admin', 'graphic']],
+  ['/admin', ['admin']],
+  ['/graphic', ['admin', 'graphic']],
   ['/dashboard', ['admin', 'uploader']],
 ]
 
-// Pure edge-compatible JWT verification (no jose dependency)
+// Keep token verification local to proxy so the request boundary stays lightweight.
 async function verifyJwt(token: string, secret: string): Promise<Record<string, unknown> | null> {
   try {
     const parts = token.split('.')
@@ -36,7 +36,7 @@ async function verifyJwt(token: string, secret: string): Promise<Record<string, 
   }
 }
 
-export async function middleware(req: NextRequest) {
+export async function proxy(req: NextRequest) {
   const { pathname } = req.nextUrl
 
   if (PUBLIC_PATHS.some(p => pathname.startsWith(p))) return NextResponse.next()
