@@ -3,7 +3,7 @@ import { getCampaign, updateCampaign } from '@/lib/fake-price-campaigns'
 import { themeClientFromEnv } from '@/lib/shopify-theme-client'
 import { PATCH_TARGETS, revertContent, hasSentinels } from '@/lib/fake-price-liquid-patcher'
 import { getSessionUser } from '@/lib/auth'
-import { logChange } from '@/lib/change-log'
+import { logFakePriceAction } from '@/lib/fake-price-log'
 
 export const runtime = 'nodejs'
 
@@ -46,13 +46,16 @@ export async function POST(req: NextRequest) {
     })
 
     const caller = await getSessionUser()
-    const status = anyFailed ? 'error' : 'reverted'
-    logChange(
-      caller?.name ?? 'System',
-      caller?.role ?? '',
-      'Fake Price Reverted',
-      `Campaign "${campaign.label}" (${campaign.tag}) → ${status} on theme "${campaign.themeName}"`,
-    )
+    logFakePriceAction({
+      userName: caller?.name ?? 'System',
+      role: caller?.role ?? '',
+      action: 'Reverted',
+      campaignLabel: campaign.label,
+      tag: campaign.tag,
+      themeName: campaign.themeName,
+      productCount: campaign.products.length,
+      status: anyFailed ? 'error' : 'reverted',
+    })
 
     return NextResponse.json({ results, campaign: updated })
   } catch (err) {

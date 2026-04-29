@@ -4,7 +4,7 @@ import { themeClientFromEnv } from '@/lib/shopify-theme-client'
 import { PATCH_TARGETS, patchContent, hasSentinels } from '@/lib/fake-price-liquid-patcher'
 import type { PatchProduct } from '@/lib/fake-price-liquid-patcher'
 import { getSessionUser } from '@/lib/auth'
-import { logChange } from '@/lib/change-log'
+import { logFakePriceAction } from '@/lib/fake-price-log'
 
 export const runtime = 'nodejs'
 
@@ -57,13 +57,16 @@ export async function POST(req: NextRequest) {
     })
 
     const caller = await getSessionUser()
-    const status = anyFailed ? 'error' : 'active'
-    logChange(
-      caller?.name ?? 'System',
-      caller?.role ?? '',
-      'Fake Price Applied',
-      `Campaign "${campaign.label}" (${campaign.tag}) → ${status} on theme "${campaign.themeName}" | ${campaign.products.length} products`,
-    )
+    logFakePriceAction({
+      userName: caller?.name ?? 'System',
+      role: caller?.role ?? '',
+      action: 'Applied',
+      campaignLabel: campaign.label,
+      tag: campaign.tag,
+      themeName: campaign.themeName,
+      productCount: campaign.products.length,
+      status: anyFailed ? 'error' : 'active',
+    })
 
     return NextResponse.json({ results, campaign: updated })
   } catch (err) {
