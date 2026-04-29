@@ -1,5 +1,3 @@
-import path from 'path'
-import fs from 'fs'
 import type { UserRole } from './auth'
 
 const AUTH_USERS_TAB = 'auth_users'
@@ -17,12 +15,14 @@ export interface SheetUser {
 
 // ── Google Sheets client ─────────────────────────────────────────────────────
 
-function loadCredentials(): Record<string, unknown> | null {
+async function loadCredentials(): Promise<Record<string, unknown> | null> {
   try {
     const b64 = process.env.GOOGLE_SERVICE_ACCOUNT_JSON_BASE64
     if (b64) return JSON.parse(Buffer.from(b64, 'base64').toString('utf8'))
     const filePath = process.env.GOOGLE_SHEETS_CREDENTIALS_PATH
     if (filePath) {
+      const { default: path } = await import('path')
+      const { default: fs } = await import('fs')
       const candidates = [path.resolve(process.cwd(), filePath), path.resolve(process.cwd(), '..', filePath)]
       for (const p of candidates) if (fs.existsSync(p)) return JSON.parse(fs.readFileSync(p, 'utf8'))
     }
@@ -31,7 +31,7 @@ function loadCredentials(): Record<string, unknown> | null {
 }
 
 async function getSheetsClient() {
-  const creds = loadCredentials()
+  const creds = await loadCredentials()
   const sheetId = process.env.GOOGLE_SHEET_ID
   if (!creds || !sheetId) return null
   const { google } = await import('googleapis')

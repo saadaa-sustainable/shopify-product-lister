@@ -1,17 +1,16 @@
 // Append a row to the change_log Google Sheet tab (non-blocking, fire-and-forget).
 // Creates the tab + headers on first call if missing.
-import path from 'path'
-import fs from 'fs'
-
 const TAB    = 'change_log'
 const HEADER = ['timestamp', 'user', 'role', 'action', 'details']
 
-function loadCredentials(): Record<string, unknown> | null {
+async function loadCredentials(): Promise<Record<string, unknown> | null> {
   try {
     const b64 = process.env.GOOGLE_SERVICE_ACCOUNT_JSON_BASE64
     if (b64) return JSON.parse(Buffer.from(b64, 'base64').toString('utf8'))
     const fp = process.env.GOOGLE_SHEETS_CREDENTIALS_PATH
     if (fp) {
+      const { default: path } = await import('path')
+      const { default: fs } = await import('fs')
       for (const p of [path.resolve(process.cwd(), fp), path.resolve(process.cwd(), '..', fp)])
         if (fs.existsSync(p)) return JSON.parse(fs.readFileSync(p, 'utf8'))
     }
@@ -25,7 +24,7 @@ export async function logChange(
   action: string,
   details: string,
 ): Promise<void> {
-  const creds   = loadCredentials()
+  const creds   = await loadCredentials()
   const sheetId = process.env.GOOGLE_SHEET_ID
   if (!creds || !sheetId) return
 
