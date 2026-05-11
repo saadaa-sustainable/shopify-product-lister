@@ -74,6 +74,14 @@ export async function POST(req: NextRequest) {
       }
     `
 
+    const checkHandleQuery = `
+      query CheckHandle($handle: String!) {
+        productByHandle(handle: $handle) {
+          id
+        }
+      }
+    `
+
     const duplicateMutation = `
       mutation DuplicateProduct($productId: ID!, $newTitle: String!, $newStatus: ProductStatus) {
         productDuplicate(
@@ -174,6 +182,17 @@ export async function POST(req: NextRequest) {
 
         const original = productData.product
         const originalHandle = original.handle
+
+        if (transform?.urlSuffix) {
+          const targetHandle = `${originalHandle}${transform.urlSuffix}`
+          type HandleCheckResult = { productByHandle: { id: string } | null }
+          const handleCheck = await client.graphql<HandleCheckResult>(checkHandleQuery, { handle: targetHandle })
+          if (handleCheck.productByHandle) {
+            errors.push(`${original.title}: Handle "${targetHandle}" already exists. Skipped.`)
+            failed++
+            continue
+          }
+        }
 
         const newTitle = transform?.titleSuffix
           ? `${original.title}${transform.titleSuffix}`
