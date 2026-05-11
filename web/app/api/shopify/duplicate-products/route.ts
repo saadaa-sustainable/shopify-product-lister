@@ -224,9 +224,10 @@ export async function POST(req: NextRequest) {
           let needsUpdate = false
 
           if (transform.productTypeSuffix) {
+            const suffix = transform.productTypeSuffix.trim()
             const newType = original.productType
-              ? `${original.productType}${transform.productTypeSuffix}`
-              : transform.productTypeSuffix.trim()
+              ? `${original.productType} ${suffix}`
+              : suffix
             updateInput.productType = newType
             needsUpdate = true
           }
