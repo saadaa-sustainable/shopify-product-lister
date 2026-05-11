@@ -72,7 +72,7 @@ export default function DuplicatePage() {
   const [loading, setLoading] = useState(false)
   const [duplicating, setDuplicating] = useState(false)
   const [error, setError] = useState<string | null>(null)
-  const [duplicateResult, setDuplicateResult] = useState<{ success: number; failed: number; sheetTab?: string } | null>(null)
+  const [duplicateResult, setDuplicateResult] = useState<{ success: number; failed: number; sheetTab?: string; errors?: string[] } | null>(null)
 
   const [transform, setTransform] = useState<TransformSettings>({
     titleSuffix: '',
@@ -201,7 +201,12 @@ export default function DuplicatePage() {
       })
       const data = await res.json()
       if (!res.ok) throw new Error(data.error || 'Duplicate failed')
-      setDuplicateResult({ success: data.success, failed: data.failed, sheetTab: data.sheetTab })
+      setDuplicateResult({
+        success: data.success,
+        failed: data.failed,
+        sheetTab: data.sheetTab,
+        errors: data.errors,
+      })
       if (data.success > 0) {
         setSelected(new Set())
         setShowTransform(false)
@@ -315,13 +320,28 @@ export default function DuplicatePage() {
       )}
 
       {duplicateResult && (
-        <div
-          className="px-4 py-3 rounded-lg text-sm"
-          style={{ background: 'rgba(34,197,94,0.1)', color: 'var(--success)' }}
-        >
-          Duplicated {duplicateResult.success} product(s) as draft.
-          {duplicateResult.failed > 0 && ` ${duplicateResult.failed} failed.`}
-          {duplicateResult.sheetTab && ` Logged to sheet tab: ${duplicateResult.sheetTab}`}
+        <div className="space-y-2">
+          <div
+            className="px-4 py-3 rounded-lg text-sm"
+            style={{ background: 'rgba(34,197,94,0.1)', color: 'var(--success)' }}
+          >
+            Duplicated {duplicateResult.success} product(s) as draft.
+            {duplicateResult.failed > 0 && ` ${duplicateResult.failed} failed.`}
+            {duplicateResult.sheetTab && ` Logged to sheet tab: ${duplicateResult.sheetTab}`}
+          </div>
+          {duplicateResult.errors && duplicateResult.errors.length > 0 && (
+            <div
+              className="px-4 py-3 rounded-lg text-sm space-y-1"
+              style={{ background: 'rgba(239,68,68,0.1)', color: 'var(--error)' }}
+            >
+              <p className="font-medium">Errors:</p>
+              <ul className="list-disc list-inside text-xs">
+                {duplicateResult.errors.map((e, i) => (
+                  <li key={i}>{e}</li>
+                ))}
+              </ul>
+            </div>
+          )}
         </div>
       )}
 

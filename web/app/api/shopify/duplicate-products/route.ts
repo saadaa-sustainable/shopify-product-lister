@@ -54,7 +54,6 @@ export async function POST(req: NextRequest) {
     }
 
     const client = clientFromEnv()
-    const storeDomain = process.env.SHOPIFY_STORE ?? ''
 
     const getProductQuery = `
       query GetProduct($id: ID!) {
@@ -97,11 +96,13 @@ export async function POST(req: NextRequest) {
     `
 
     const updateProductMutation = `
-      mutation UpdateProduct($input: ProductInput!) {
-        productUpdate(input: $input) {
+      mutation UpdateProduct($product: ProductUpdateInput!) {
+        productUpdate(product: $product) {
           product {
             id
             handle
+            productType
+            tags
           }
           userErrors {
             field
@@ -111,11 +112,12 @@ export async function POST(req: NextRequest) {
       }
     `
 
-    const updateVariantMutation = `
-      mutation UpdateVariant($input: ProductVariantInput!) {
-        productVariantUpdate(input: $input) {
-          productVariant {
+    const bulkVariantUpdateMutation = `
+      mutation BulkUpdateVariants($productId: ID!, $variants: [ProductVariantsBulkInput!]!) {
+        productVariantsBulkUpdate(productId: $productId, variants: $variants) {
+          productVariants {
             id
+            price
           }
           userErrors {
             field
@@ -144,7 +146,14 @@ export async function POST(req: NextRequest) {
 
     type UpdateProductResult = {
       productUpdate: {
-        product: { id: string; handle: string } | null
+        product: { id: string; handle: string; productType: string; tags: string[] } | null
+        userErrors: { field: string; message: string }[]
+      }
+    }
+
+    type BulkVariantResult = {
+      productVariantsBulkUpdate: {
+        productVariants: { id: string; price: string }[] | null
         userErrors: { field: string; message: string }[]
       }
     }
@@ -177,39 +186,55 @@ export async function POST(req: NextRequest) {
         })
 
         if (result.productDuplicate.userErrors.length > 0) {
-          errors.push(`${original.title}: ${result.productDuplicate.userErrors.map(e => e.message).join(', ')}`)
+          errors.push(`Duplicate ${original.title}: ${result.productDuplicate.userErrors.map(e => e.message).join(', ')}`)
           failed++
           continue
         }
 
         const newProduct = result.productDuplicate.newProduct
         if (!newProduct) {
-          errors.push(`${original.title}: Unknown error`)
+          errors.push(`${original.title}: No product returned`)
           failed++
           continue
         }
 
+        let finalHandle = newProduct.handle
+
         if (transform) {
           const updateInput: Record<string, unknown> = { id: newProduct.id }
+          let needsUpdate = false
 
-          if (transform.productTypeSuffix && original.productType) {
-            updateInput.productType = `${original.productType}${transform.productTypeSuffix}`
+          if (transform.productTypeSuffix) {
+            const newType = original.productType
+              ? `${original.productType}${transform.productTypeSuffix}`
+              : transform.productTypeSuffix.trim()
+            updateInput.productType = newType
+            needsUpdate = true
           }
 
           if (transform.tagSuffix) {
             updateInput.tags = [...original.tags, transform.tagSuffix]
+            needsUpdate = true
           }
 
           if (transform.urlSuffix) {
             updateInput.handle = `${originalHandle}${transform.urlSuffix}`
+            finalHandle = `${originalHandle}${transform.urlSuffix}`
+            needsUpdate = true
           }
 
-          if (Object.keys(updateInput).length > 1) {
-            const updateResult = await client.graphql<UpdateProductResult>(updateProductMutation, {
-              input: updateInput,
-            })
-            if (updateResult.productUpdate.userErrors.length > 0) {
-              errors.push(`${original.title} update: ${updateResult.productUpdate.userErrors.map(e => e.message).join(', ')}`)
+          if (needsUpdate) {
+            try {
+              const updateResult = await client.graphql<UpdateProductResult>(updateProductMutation, {
+                product: updateInput,
+              })
+              if (updateResult.productUpdate.userErrors.length > 0) {
+                errors.push(`Update ${original.title}: ${updateResult.productUpdate.userErrors.map(e => `${e.field}: ${e.message}`).join(', ')}`)
+              } else if (updateResult.productUpdate.product) {
+                finalHandle = updateResult.productUpdate.product.handle
+              }
+            } catch (e) {
+              errors.push(`Update ${original.title} failed: ${e instanceof Error ? e.message : 'Unknown'}`)
             }
           }
 
@@ -228,24 +253,31 @@ export async function POST(req: NextRequest) {
               }
             `
             type NewVariantsResult = { product: { variants: { edges: { node: { id: string } }[] } } | null }
-            const newVariantsData = await client.graphql<NewVariantsResult>(newVariantsQuery, { id: newProduct.id })
 
-            for (const edge of newVariantsData.product?.variants?.edges ?? []) {
-              try {
-                await client.graphql(updateVariantMutation, {
-                  input: {
-                    id: edge.node.id,
-                    price: transform.newPrice,
-                  },
+            try {
+              const newVariantsData = await client.graphql<NewVariantsResult>(newVariantsQuery, { id: newProduct.id })
+              const variantEdges = newVariantsData.product?.variants?.edges ?? []
+
+              if (variantEdges.length > 0) {
+                const variantsInput = variantEdges.map(edge => ({
+                  id: edge.node.id,
+                  price: transform.newPrice,
+                }))
+
+                const bulkResult = await client.graphql<BulkVariantResult>(bulkVariantUpdateMutation, {
+                  productId: newProduct.id,
+                  variants: variantsInput,
                 })
-              } catch (e) {
-                errors.push(`Variant price update: ${e instanceof Error ? e.message : 'Unknown'}`)
+
+                if (bulkResult.productVariantsBulkUpdate.userErrors.length > 0) {
+                  errors.push(`Price update ${original.title}: ${bulkResult.productVariantsBulkUpdate.userErrors.map(e => e.message).join(', ')}`)
+                }
               }
+            } catch (e) {
+              errors.push(`Price update ${original.title} failed: ${e instanceof Error ? e.message : 'Unknown'}`)
             }
           }
         }
-
-        const finalHandle = transform?.urlSuffix ? `${originalHandle}${transform.urlSuffix}` : newProduct.handle
 
         duplicated.push({
           originalHandle,
@@ -310,9 +342,10 @@ export async function POST(req: NextRequest) {
 
           sheetTab = sheetTabName
         } catch (e) {
-          console.error('Sheet logging error:', e)
           errors.push(`Sheet logging failed: ${e instanceof Error ? e.message : 'Unknown'}`)
         }
+      } else {
+        errors.push('Sheet not configured (missing credentials or GOOGLE_SHEET_ID)')
       }
     }
 
