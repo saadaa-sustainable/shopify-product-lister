@@ -169,7 +169,7 @@ export default function DuplicatePage() {
     const confirmed = window.confirm(
       `This will duplicate ${selected.size} product(s) as DRAFT in Shopify with transformations:\n\n` +
       `• Product Type suffix: "${transform.productTypeSuffix || '(none)'}"\n` +
-      `• Tag suffix: "${transform.tagSuffix || '(none)'}"\n` +
+      `• Add Tag: "${transform.tagSuffix || '(none)'}"\n` +
       `• URL suffix: "${transform.urlSuffix}"\n` +
       `• New Price: ${transform.newPrice || '(keep original)'}\n` +
       `• Sheet Tab: "${transform.sheetTabName}"\n\n` +
@@ -384,16 +384,19 @@ export default function DuplicatePage() {
 
                   <div>
                     <label className="block text-xs font-medium mb-1" style={{ color: 'var(--text2)' }}>
-                      Tag Suffix (added to each tag)
+                      Add Tag (to duplicate)
                     </label>
                     <input
                       type="text"
                       value={transform.tagSuffix}
                       onChange={e => setTransform(t => ({ ...t, tagSuffix: e.target.value }))}
-                      placeholder="e.g. -test (optional)"
+                      placeholder="e.g. price-test (optional)"
                       className="w-full px-3 py-2 rounded-lg border text-sm"
                       style={{ background: 'var(--surface)', borderColor: 'var(--border)', color: 'var(--text)' }}
                     />
+                    <p className="text-xs mt-1" style={{ color: 'var(--text3)' }}>
+                      New tag added to duplicate product
+                    </p>
                   </div>
 
                   <div>

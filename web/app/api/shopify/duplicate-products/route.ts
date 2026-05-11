@@ -196,8 +196,8 @@ export async function POST(req: NextRequest) {
             updateInput.productType = `${original.productType}${transform.productTypeSuffix}`
           }
 
-          if (transform.tagSuffix && original.tags.length > 0) {
-            updateInput.tags = original.tags.map(t => `${t}${transform.tagSuffix}`)
+          if (transform.tagSuffix) {
+            updateInput.tags = [...original.tags, transform.tagSuffix]
           }
 
           if (transform.urlSuffix) {
