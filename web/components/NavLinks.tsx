@@ -5,7 +5,7 @@ import { useState, useEffect, useRef } from 'react'
 
 interface Props {
   role: string
-  current: 'dashboard' | 'graphic' | 'admin'
+  current: 'dashboard' | 'graphic' | 'admin' | 'duplicate'
 }
 
 export default function NavLinks({ role, current }: Props) {
@@ -14,6 +14,7 @@ export default function NavLinks({ role, current }: Props) {
 
   const links: { href: string; label: string; id: typeof current; roles: string[] }[] = [
     { href: '/dashboard',  label: 'Upload',      id: 'dashboard',   roles: ['admin', 'uploader'] },
+    { href: '/duplicate',  label: 'Duplicate',   id: 'duplicate',   roles: ['admin', 'uploader'] },
     { href: '/graphic',    label: 'Images',      id: 'graphic',     roles: ['admin', 'graphic']  },
     { href: '/admin',      label: 'Admin',       id: 'admin',       roles: ['admin']             },
   ]
