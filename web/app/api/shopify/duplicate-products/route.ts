@@ -53,6 +53,34 @@ export async function POST(req: NextRequest) {
       return NextResponse.json({ error: 'Maximum 50 products per request' }, { status: 400 })
     }
 
+    // Pre-check: Verify sheet access BEFORE any product duplication
+    if (sheetTabName) {
+      const sheetId = process.env.DUPLICATE_SHEET_ID || process.env.GOOGLE_SHEET_ID
+      const creds = loadCredentials()
+
+      if (!creds || !sheetId) {
+        return NextResponse.json({
+          error: 'Sheet not configured. Cannot proceed without sheet logging.',
+        }, { status: 400 })
+      }
+
+      try {
+        const { google } = await import('googleapis')
+        const auth = new google.auth.GoogleAuth({
+          credentials: creds,
+          scopes: ['https://www.googleapis.com/auth/spreadsheets'],
+        })
+        const sheets = google.sheets({ version: 'v4', auth })
+
+        // Test access by reading sheet metadata
+        await sheets.spreadsheets.get({ spreadsheetId: sheetId, fields: 'spreadsheetId' })
+      } catch (e) {
+        return NextResponse.json({
+          error: `Sheet access failed: ${e instanceof Error ? e.message : 'Permission denied'}. Fix sheet permissions before duplicating.`,
+        }, { status: 400 })
+      }
+    }
+
     const client = clientFromEnv()
 
     const getProductQuery = `
