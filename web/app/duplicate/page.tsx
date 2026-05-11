@@ -1,6 +1,6 @@
 'use client'
 
-import { useState, useCallback } from 'react'
+import { useState, useCallback, useEffect } from 'react'
 import Card from '@/components/ui/Card'
 
 type FilterField = 'tag' | 'title' | 'status' | 'vendor' | 'product_type'
@@ -23,6 +23,25 @@ interface Product {
   tags: string[]
   image: string | null
   variantCount: number
+  handle: string
+  price: string
+}
+
+interface TransformSettings {
+  titleSuffix: string
+  productTypeSuffix: string
+  tagSuffix: string
+  urlSuffix: string
+  newPrice: string
+  sheetTabName: string
+}
+
+interface DuplicateBatch {
+  tabName: string
+  timestamp: string
+  count: number
+  originalPrice: string
+  newPrice: string
 }
 
 const FIELDS: { value: FilterField; label: string }[] = [
@@ -53,7 +72,30 @@ export default function DuplicatePage() {
   const [loading, setLoading] = useState(false)
   const [duplicating, setDuplicating] = useState(false)
   const [error, setError] = useState<string | null>(null)
-  const [duplicateResult, setDuplicateResult] = useState<{ success: number; failed: number } | null>(null)
+  const [duplicateResult, setDuplicateResult] = useState<{ success: number; failed: number; sheetTab?: string } | null>(null)
+
+  const [transform, setTransform] = useState<TransformSettings>({
+    titleSuffix: ' price test',
+    productTypeSuffix: ' price test',
+    tagSuffix: '',
+    urlSuffix: '-2',
+    newPrice: '',
+    sheetTabName: '',
+  })
+
+  const [showTransform, setShowTransform] = useState(false)
+  const [batches, setBatches] = useState<DuplicateBatch[]>([])
+  const [loadingBatches, setLoadingBatches] = useState(true)
+
+  useEffect(() => {
+    fetch('/api/shopify/duplicate-batches')
+      .then(r => r.json())
+      .then(data => {
+        if (data.batches) setBatches(data.batches)
+      })
+      .catch(() => {})
+      .finally(() => setLoadingBatches(false))
+  }, [duplicateResult])
 
   const addRule = () => {
     setFilters(f => [...f, { id: genId(), field: 'tag', operator: 'contains_all', value: '' }])
@@ -83,7 +125,7 @@ export default function DuplicatePage() {
       const res = await fetch('/api/shopify/search-products', {
         method: 'POST',
         headers: { 'Content-Type': 'application/json' },
-        body: JSON.stringify({ filters: validFilters }),
+        body: JSON.stringify({ filters: validFilters, includePrice: true }),
       })
       const data = await res.json()
       if (!res.ok) throw new Error(data.error || 'Search failed')
@@ -116,8 +158,23 @@ export default function DuplicatePage() {
   const duplicateSelected = async () => {
     if (!selected.size) return
 
+    if (!transform.sheetTabName.trim()) {
+      setError('Sheet tab name is required')
+      return
+    }
+
+    const selectedProducts = products.filter(p => selected.has(p.gid))
+    const firstPrice = selectedProducts[0]?.price || '?'
+
     const confirmed = window.confirm(
-      `This will duplicate ${selected.size} product(s) as DRAFT in Shopify.\n\nProceed?`
+      `This will duplicate ${selected.size} product(s) as DRAFT in Shopify with transformations:\n\n` +
+      `• Title suffix: "${transform.titleSuffix}"\n` +
+      `• Product Type suffix: "${transform.productTypeSuffix}"\n` +
+      `• Tag suffix: "${transform.tagSuffix || '(none)'}"\n` +
+      `• URL suffix: "${transform.urlSuffix}"\n` +
+      `• New Price: ${transform.newPrice || '(keep original)'}\n` +
+      `• Sheet Tab: "${transform.sheetTabName}"\n\n` +
+      `Proceed?`
     )
     if (!confirmed) return
 
@@ -129,13 +186,25 @@ export default function DuplicatePage() {
       const res = await fetch('/api/shopify/duplicate-products', {
         method: 'POST',
         headers: { 'Content-Type': 'application/json' },
-        body: JSON.stringify({ productIds: Array.from(selected) }),
+        body: JSON.stringify({
+          productIds: Array.from(selected),
+          transform: {
+            titleSuffix: transform.titleSuffix,
+            productTypeSuffix: transform.productTypeSuffix,
+            tagSuffix: transform.tagSuffix,
+            urlSuffix: transform.urlSuffix,
+            newPrice: transform.newPrice,
+          },
+          sheetTabName: transform.sheetTabName,
+          originalPrice: firstPrice,
+        }),
       })
       const data = await res.json()
       if (!res.ok) throw new Error(data.error || 'Duplicate failed')
-      setDuplicateResult({ success: data.success, failed: data.failed })
+      setDuplicateResult({ success: data.success, failed: data.failed, sheetTab: data.sheetTab })
       if (data.success > 0) {
         setSelected(new Set())
+        setShowTransform(false)
       }
     } catch (e) {
       setError(e instanceof Error ? e.message : 'Duplicate failed')
@@ -252,13 +321,14 @@ export default function DuplicatePage() {
         >
           Duplicated {duplicateResult.success} product(s) as draft.
           {duplicateResult.failed > 0 && ` ${duplicateResult.failed} failed.`}
+          {duplicateResult.sheetTab && ` Logged to sheet tab: ${duplicateResult.sheetTab}`}
         </div>
       )}
 
       {products.length > 0 && (
         <Card icon="📦" title="Results" subtitle={`${products.length} product(s) found`}>
           <div className="space-y-4">
-            <div className="flex items-center justify-between">
+            <div className="flex items-center justify-between flex-wrap gap-2">
               <div className="flex items-center gap-3">
                 <input
                   type="checkbox"
@@ -273,18 +343,141 @@ export default function DuplicatePage() {
               </div>
 
               <button
-                onClick={duplicateSelected}
-                disabled={!selected.size || duplicating}
+                onClick={() => setShowTransform(s => !s)}
+                disabled={!selected.size}
                 className="px-4 py-2 rounded-lg text-sm font-semibold transition"
                 style={{
                   background: selected.size ? 'var(--accent)' : 'var(--border)',
                   color: selected.size ? '#fff' : 'var(--text3)',
-                  opacity: duplicating ? 0.6 : 1,
                 }}
               >
-                {duplicating ? 'Duplicating...' : `Duplicate ${selected.size || ''} as Draft`}
+                {showTransform ? 'Hide Settings' : `Configure Duplicate (${selected.size})`}
               </button>
             </div>
+
+            {showTransform && selected.size > 0 && (
+              <div
+                className="p-4 rounded-xl border space-y-4"
+                style={{ background: 'var(--bg)', borderColor: 'var(--border)' }}
+              >
+                <h3 className="text-sm font-semibold" style={{ color: 'var(--text)' }}>
+                  Transformation Settings
+                </h3>
+                <p className="text-xs" style={{ color: 'var(--text3)' }}>
+                  These changes apply to the DUPLICATE only. Original products remain unchanged.
+                </p>
+
+                <div className="grid grid-cols-1 md:grid-cols-2 gap-4">
+                  <div>
+                    <label className="block text-xs font-medium mb-1" style={{ color: 'var(--text2)' }}>
+                      Title Suffix
+                    </label>
+                    <input
+                      type="text"
+                      value={transform.titleSuffix}
+                      onChange={e => setTransform(t => ({ ...t, titleSuffix: e.target.value }))}
+                      placeholder="e.g. price test"
+                      className="w-full px-3 py-2 rounded-lg border text-sm"
+                      style={{ background: 'var(--surface)', borderColor: 'var(--border)', color: 'var(--text)' }}
+                    />
+                    <p className="text-xs mt-1" style={{ color: 'var(--text3)' }}>
+                      "Men Cotton Pant" → "Men Cotton Pant{transform.titleSuffix}"
+                    </p>
+                  </div>
+
+                  <div>
+                    <label className="block text-xs font-medium mb-1" style={{ color: 'var(--text2)' }}>
+                      Product Type Suffix
+                    </label>
+                    <input
+                      type="text"
+                      value={transform.productTypeSuffix}
+                      onChange={e => setTransform(t => ({ ...t, productTypeSuffix: e.target.value }))}
+                      placeholder="e.g. price test"
+                      className="w-full px-3 py-2 rounded-lg border text-sm"
+                      style={{ background: 'var(--surface)', borderColor: 'var(--border)', color: 'var(--text)' }}
+                    />
+                  </div>
+
+                  <div>
+                    <label className="block text-xs font-medium mb-1" style={{ color: 'var(--text2)' }}>
+                      Tag Suffix (added to each tag)
+                    </label>
+                    <input
+                      type="text"
+                      value={transform.tagSuffix}
+                      onChange={e => setTransform(t => ({ ...t, tagSuffix: e.target.value }))}
+                      placeholder="e.g. -test (optional)"
+                      className="w-full px-3 py-2 rounded-lg border text-sm"
+                      style={{ background: 'var(--surface)', borderColor: 'var(--border)', color: 'var(--text)' }}
+                    />
+                  </div>
+
+                  <div>
+                    <label className="block text-xs font-medium mb-1" style={{ color: 'var(--text2)' }}>
+                      URL Handle Suffix
+                    </label>
+                    <input
+                      type="text"
+                      value={transform.urlSuffix}
+                      onChange={e => setTransform(t => ({ ...t, urlSuffix: e.target.value }))}
+                      placeholder="e.g. -2"
+                      className="w-full px-3 py-2 rounded-lg border text-sm"
+                      style={{ background: 'var(--surface)', borderColor: 'var(--border)', color: 'var(--text)' }}
+                    />
+                    <p className="text-xs mt-1" style={{ color: 'var(--text3)' }}>
+                      "/products/cotton-pant" → "/products/cotton-pant{transform.urlSuffix}"
+                    </p>
+                  </div>
+
+                  <div>
+                    <label className="block text-xs font-medium mb-1" style={{ color: 'var(--text2)' }}>
+                      New Base Price (all variants)
+                    </label>
+                    <input
+                      type="text"
+                      value={transform.newPrice}
+                      onChange={e => setTransform(t => ({ ...t, newPrice: e.target.value }))}
+                      placeholder="e.g. 999 (leave empty to keep original)"
+                      className="w-full px-3 py-2 rounded-lg border text-sm"
+                      style={{ background: 'var(--surface)', borderColor: 'var(--border)', color: 'var(--text)' }}
+                    />
+                  </div>
+
+                  <div>
+                    <label className="block text-xs font-medium mb-1" style={{ color: 'var(--text2)' }}>
+                      Sheet Tab Name *
+                    </label>
+                    <input
+                      type="text"
+                      value={transform.sheetTabName}
+                      onChange={e => setTransform(t => ({ ...t, sheetTabName: e.target.value }))}
+                      placeholder="e.g. SDRST"
+                      className="w-full px-3 py-2 rounded-lg border text-sm"
+                      style={{ background: 'var(--surface)', borderColor: 'var(--border)', color: 'var(--text)' }}
+                    />
+                    <p className="text-xs mt-1" style={{ color: 'var(--text3)' }}>
+                      Creates new tab in Google Sheet to track original vs duplicate URLs
+                    </p>
+                  </div>
+                </div>
+
+                <div className="flex justify-end pt-2">
+                  <button
+                    onClick={duplicateSelected}
+                    disabled={duplicating || !transform.sheetTabName.trim()}
+                    className="px-6 py-2.5 rounded-lg text-sm font-semibold transition"
+                    style={{
+                      background: transform.sheetTabName.trim() ? 'var(--accent)' : 'var(--border)',
+                      color: transform.sheetTabName.trim() ? '#fff' : 'var(--text3)',
+                      opacity: duplicating ? 0.6 : 1,
+                    }}
+                  >
+                    {duplicating ? 'Duplicating...' : `Duplicate ${selected.size} Products as Draft`}
+                  </button>
+                </div>
+              </div>
+            )}
 
             <div className="grid gap-3">
               {products.map(p => (
@@ -329,6 +522,7 @@ export default function DuplicatePage() {
                       {p.vendor && `${p.vendor} · `}
                       {p.productType && `${p.productType} · `}
                       {p.variantCount} variant(s)
+                      {p.price && ` · ₹${p.price}`}
                     </p>
                   </div>
 
@@ -366,6 +560,36 @@ export default function DuplicatePage() {
           </div>
         </Card>
       )}
+
+      <Card icon="📋" title="Duplicate Batches" subtitle="History of duplicate operations">
+        {loadingBatches ? (
+          <p className="text-sm" style={{ color: 'var(--text3)' }}>Loading...</p>
+        ) : batches.length === 0 ? (
+          <p className="text-sm" style={{ color: 'var(--text3)' }}>No duplicate batches yet</p>
+        ) : (
+          <div className="space-y-2">
+            {batches.map((b, i) => (
+              <div
+                key={i}
+                className="flex items-center justify-between p-3 rounded-lg border"
+                style={{ borderColor: 'var(--border)' }}
+              >
+                <div>
+                  <p className="text-sm font-medium" style={{ color: 'var(--text)' }}>
+                    {b.tabName}
+                  </p>
+                  <p className="text-xs" style={{ color: 'var(--text3)' }}>
+                    {b.count} products · Original ₹{b.originalPrice} → New ₹{b.newPrice}
+                  </p>
+                </div>
+                <span className="text-xs" style={{ color: 'var(--text3)' }}>
+                  {b.timestamp}
+                </span>
+              </div>
+            ))}
+          </div>
+        )}
+      </Card>
     </div>
   )
 }

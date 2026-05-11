@@ -23,11 +23,11 @@ export default async function DuplicateLayout({ children }: { children: React.Re
                 Product Duplicator
               </p>
               <p className="text-xs" style={{ color: 'var(--text3)' }}>
-                Search · Bulk duplicate to draft
+                Search · Transform · Duplicate to draft
               </p>
             </div>
             <p className="font-bold text-sm sm:hidden" style={{ color: 'var(--text)' }}>
-              Duplicator
+              Product Duplicator
             </p>
             <NavLinks role={user.role} current="duplicate" />
           </div>

@@ -14,6 +14,7 @@ interface FilterRule {
 
 interface RequestBody {
   filters: FilterRule[]
+  includePrice?: boolean
 }
 
 function buildShopifyQuery(filters: FilterRule[]): string {
@@ -54,7 +55,7 @@ function buildShopifyQuery(filters: FilterRule[]): string {
 export async function POST(req: NextRequest) {
   try {
     const body: RequestBody = await req.json()
-    const { filters } = body
+    const { filters, includePrice } = body
 
     if (!filters?.length) {
       return NextResponse.json({ error: 'No filters provided' }, { status: 400 })
@@ -66,6 +67,16 @@ export async function POST(req: NextRequest) {
     }
 
     const client = clientFromEnv()
+
+    const priceFragment = includePrice ? `
+              handle
+              variants(first: 1) {
+                edges {
+                  node {
+                    price
+                  }
+                }
+              }` : ''
 
     const gql = `
       query SearchProducts($query: String!, $cursor: String) {
@@ -81,6 +92,7 @@ export async function POST(req: NextRequest) {
               tags
               featuredImage { url }
               variantsCount { count }
+              ${priceFragment}
             }
           }
           pageInfo {
@@ -100,6 +112,8 @@ export async function POST(req: NextRequest) {
       tags: string[]
       featuredImage: { url: string } | null
       variantsCount: { count: number }
+      handle?: string
+      variants?: { edges: { node: { price: string } }[] }
     }
 
     type ProductsResult = {
@@ -134,6 +148,8 @@ export async function POST(req: NextRequest) {
       tags: p.tags || [],
       image: p.featuredImage?.url || null,
       variantCount: p.variantsCount?.count ?? 0,
+      handle: p.handle || '',
+      price: p.variants?.edges?.[0]?.node?.price || '',
     }))
 
     return NextResponse.json({ products, query: queryStr })
