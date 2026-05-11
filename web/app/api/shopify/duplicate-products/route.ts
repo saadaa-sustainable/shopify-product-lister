@@ -168,7 +168,7 @@ export async function POST(req: NextRequest) {
 
         const newTitle = transform?.titleSuffix
           ? `${original.title}${transform.titleSuffix}`
-          : `${original.title} (Copy)`
+          : original.title
 
         const result = await client.graphql<DuplicateResult>(duplicateMutation, {
           productId: gid,

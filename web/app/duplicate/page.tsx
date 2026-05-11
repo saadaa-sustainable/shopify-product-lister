@@ -75,7 +75,7 @@ export default function DuplicatePage() {
   const [duplicateResult, setDuplicateResult] = useState<{ success: number; failed: number; sheetTab?: string } | null>(null)
 
   const [transform, setTransform] = useState<TransformSettings>({
-    titleSuffix: ' price test',
+    titleSuffix: '',
     productTypeSuffix: ' price test',
     tagSuffix: '',
     urlSuffix: '-2',
@@ -168,12 +168,12 @@ export default function DuplicatePage() {
 
     const confirmed = window.confirm(
       `This will duplicate ${selected.size} product(s) as DRAFT in Shopify with transformations:\n\n` +
-      `• Title suffix: "${transform.titleSuffix}"\n` +
-      `• Product Type suffix: "${transform.productTypeSuffix}"\n` +
+      `• Product Type suffix: "${transform.productTypeSuffix || '(none)'}"\n` +
       `• Tag suffix: "${transform.tagSuffix || '(none)'}"\n` +
       `• URL suffix: "${transform.urlSuffix}"\n` +
       `• New Price: ${transform.newPrice || '(keep original)'}\n` +
       `• Sheet Tab: "${transform.sheetTabName}"\n\n` +
+      `Title remains same as original (no "Copy" suffix).\n\n` +
       `Proceed?`
     )
     if (!confirmed) return
@@ -368,23 +368,6 @@ export default function DuplicatePage() {
                 </p>
 
                 <div className="grid grid-cols-1 md:grid-cols-2 gap-4">
-                  <div>
-                    <label className="block text-xs font-medium mb-1" style={{ color: 'var(--text2)' }}>
-                      Title Suffix
-                    </label>
-                    <input
-                      type="text"
-                      value={transform.titleSuffix}
-                      onChange={e => setTransform(t => ({ ...t, titleSuffix: e.target.value }))}
-                      placeholder="e.g. price test"
-                      className="w-full px-3 py-2 rounded-lg border text-sm"
-                      style={{ background: 'var(--surface)', borderColor: 'var(--border)', color: 'var(--text)' }}
-                    />
-                    <p className="text-xs mt-1" style={{ color: 'var(--text3)' }}>
-                      "Men Cotton Pant" → "Men Cotton Pant{transform.titleSuffix}"
-                    </p>
-                  </div>
-
                   <div>
                     <label className="block text-xs font-medium mb-1" style={{ color: 'var(--text2)' }}>
                       Product Type Suffix
