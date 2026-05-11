@@ -26,7 +26,7 @@ interface DuplicateBatch {
 }
 
 export async function GET() {
-  const sheetId = process.env.GOOGLE_SHEET_ID
+  const sheetId = process.env.DUPLICATE_SHEET_ID || process.env.GOOGLE_SHEET_ID
   const creds = loadCredentials()
 
   if (!creds || !sheetId) {

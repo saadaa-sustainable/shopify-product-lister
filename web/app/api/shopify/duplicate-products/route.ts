@@ -315,7 +315,7 @@ export async function POST(req: NextRequest) {
 
     let sheetTab: string | undefined
     if (sheetTabName && duplicated.length > 0) {
-      const sheetId = process.env.GOOGLE_SHEET_ID
+      const sheetId = process.env.DUPLICATE_SHEET_ID || process.env.GOOGLE_SHEET_ID
       const creds = loadCredentials()
 
       if (creds && sheetId) {

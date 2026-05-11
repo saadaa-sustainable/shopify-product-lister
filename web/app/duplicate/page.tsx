@@ -87,6 +87,10 @@ export default function DuplicatePage() {
   const [batches, setBatches] = useState<DuplicateBatch[]>([])
   const [loadingBatches, setLoadingBatches] = useState(true)
 
+  const [selectedBatch, setSelectedBatch] = useState<DuplicateBatch | null>(null)
+  const [batchContent, setBatchContent] = useState<{ header: string[]; rows: string[][] } | null>(null)
+  const [loadingBatchContent, setLoadingBatchContent] = useState(false)
+
   useEffect(() => {
     fetch('/api/shopify/duplicate-batches')
       .then(r => r.json())
@@ -96,6 +100,28 @@ export default function DuplicatePage() {
       .catch(() => {})
       .finally(() => setLoadingBatches(false))
   }, [duplicateResult])
+
+  const openBatchModal = async (batch: DuplicateBatch) => {
+    setSelectedBatch(batch)
+    setBatchContent(null)
+    setLoadingBatchContent(true)
+
+    try {
+      const res = await fetch(`/api/shopify/duplicate-batch-content?tab=${encodeURIComponent(batch.tabName)}`)
+      const data = await res.json()
+      if (res.ok) {
+        setBatchContent({ header: data.header, rows: data.rows })
+      }
+    } catch { /* */ }
+    finally {
+      setLoadingBatchContent(false)
+    }
+  }
+
+  const closeBatchModal = () => {
+    setSelectedBatch(null)
+    setBatchContent(null)
+  }
 
   const addRule = () => {
     setFilters(f => [...f, { id: genId(), field: 'tag', operator: 'contains_all', value: '' }])
@@ -567,35 +593,119 @@ export default function DuplicatePage() {
         </Card>
       )}
 
-      <Card icon="📋" title="Duplicate Batches" subtitle="History of duplicate operations">
+      <Card icon="📋" title="Duplicate Batches" subtitle="Click to view sheet content">
         {loadingBatches ? (
           <p className="text-sm" style={{ color: 'var(--text3)' }}>Loading...</p>
         ) : batches.length === 0 ? (
           <p className="text-sm" style={{ color: 'var(--text3)' }}>No duplicate batches yet</p>
         ) : (
-          <div className="space-y-2">
+          <div className="grid grid-cols-1 sm:grid-cols-2 lg:grid-cols-3 gap-3">
             {batches.map((b, i) => (
               <div
                 key={i}
-                className="flex items-center justify-between p-3 rounded-lg border"
-                style={{ borderColor: 'var(--border)' }}
+                onClick={() => openBatchModal(b)}
+                className="p-4 rounded-xl border cursor-pointer transition hover:shadow-md"
+                style={{
+                  borderColor: 'var(--border)',
+                  background: 'var(--bg)',
+                }}
               >
-                <div>
-                  <p className="text-sm font-medium" style={{ color: 'var(--text)' }}>
+                <div className="flex items-center gap-2 mb-2">
+                  <span className="text-lg">📄</span>
+                  <p className="text-sm font-semibold" style={{ color: 'var(--text)' }}>
                     {b.tabName}
                   </p>
-                  <p className="text-xs" style={{ color: 'var(--text3)' }}>
-                    {b.count} products · Original ₹{b.originalPrice} → New ₹{b.newPrice}
-                  </p>
                 </div>
-                <span className="text-xs" style={{ color: 'var(--text3)' }}>
-                  {b.timestamp}
-                </span>
+                <p className="text-xs" style={{ color: 'var(--text3)' }}>
+                  {b.count} products
+                </p>
+                <p className="text-xs mt-1" style={{ color: 'var(--accent)' }}>
+                  ₹{b.originalPrice} → ₹{b.newPrice}
+                </p>
               </div>
             ))}
           </div>
         )}
       </Card>
+
+      {selectedBatch && (
+        <div
+          className="fixed inset-0 z-50 flex items-center justify-center p-4"
+          style={{ background: 'rgba(0,0,0,0.5)' }}
+          onClick={closeBatchModal}
+        >
+          <div
+            className="w-full max-w-3xl max-h-[80vh] rounded-2xl overflow-hidden flex flex-col"
+            style={{ background: 'var(--surface)' }}
+            onClick={e => e.stopPropagation()}
+          >
+            <div
+              className="flex items-center justify-between px-6 py-4 border-b"
+              style={{ borderColor: 'var(--border)' }}
+            >
+              <div>
+                <h2 className="text-lg font-bold" style={{ color: 'var(--text)' }}>
+                  {selectedBatch.tabName}
+                </h2>
+                <p className="text-xs" style={{ color: 'var(--text3)' }}>
+                  {selectedBatch.count} products · ₹{selectedBatch.originalPrice} → ₹{selectedBatch.newPrice}
+                </p>
+              </div>
+              <button
+                onClick={closeBatchModal}
+                className="p-2 rounded-lg hover:opacity-70"
+                style={{ color: 'var(--text2)' }}
+              >
+                ✕
+              </button>
+            </div>
+
+            <div className="flex-1 overflow-auto p-6">
+              {loadingBatchContent ? (
+                <p className="text-sm" style={{ color: 'var(--text3)' }}>Loading sheet content...</p>
+              ) : batchContent ? (
+                <div className="space-y-2">
+                  <div
+                    className="grid grid-cols-2 gap-2 p-3 rounded-lg text-xs font-semibold"
+                    style={{ background: 'var(--accent-soft)', color: 'var(--accent)' }}
+                  >
+                    <span className="truncate">{batchContent.header[0] || 'Original URL'}</span>
+                    <span className="truncate">{batchContent.header[1] || 'New URL'}</span>
+                  </div>
+                  {batchContent.rows.map((row, i) => (
+                    <div
+                      key={i}
+                      className="grid grid-cols-2 gap-2 p-3 rounded-lg border text-xs"
+                      style={{ borderColor: 'var(--border)' }}
+                    >
+                      <a
+                        href={row[0]}
+                        target="_blank"
+                        rel="noopener noreferrer"
+                        className="truncate hover:underline"
+                        style={{ color: 'var(--accent)' }}
+                      >
+                        {row[0]?.replace('https://saadaa.in/products/', '') || '-'}
+                      </a>
+                      <a
+                        href={row[1]}
+                        target="_blank"
+                        rel="noopener noreferrer"
+                        className="truncate hover:underline"
+                        style={{ color: 'var(--accent)' }}
+                      >
+                        {row[1]?.replace('https://saadaa.in/products/', '') || '-'}
+                      </a>
+                    </div>
+                  ))}
+                </div>
+              ) : (
+                <p className="text-sm" style={{ color: 'var(--text3)' }}>No content found</p>
+              )}
+            </div>
+          </div>
+        </div>
+      )}
     </div>
   )
 }
