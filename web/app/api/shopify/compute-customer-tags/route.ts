@@ -43,8 +43,8 @@ export async function POST(req: NextRequest) {
           firstName
           lastName
           tags
-          ordersCount
-          totalSpentV2 { amount }
+          numberOfOrders
+          amountSpent { amount }
           defaultAddress {
             city
             province
@@ -110,8 +110,8 @@ export async function POST(req: NextRequest) {
         firstName: string
         lastName: string
         tags: string[]
-        ordersCount: string
-        totalSpentV2: { amount: string }
+        numberOfOrders: number
+        amountSpent: { amount: string }
         defaultAddress: { city: string; province: string; zip: string } | null
         orders: { edges: { node: OrderNode }[] }
       } | null
@@ -169,7 +169,7 @@ export async function POST(req: NextRequest) {
     }
 
     // ORDER METRICS
-    const totalOrders = parseInt(customer.ordersCount) || orders.length
+    const totalOrders = customer.numberOfOrders || orders.length
     properties.push({
       name: 'total_orders',
       value: String(totalOrders),
@@ -178,7 +178,7 @@ export async function POST(req: NextRequest) {
       source: 'Shopify Orders',
     })
 
-    const totalSpend = Math.round(parseFloat(customer.totalSpentV2?.amount || '0'))
+    const totalSpend = Math.round(parseFloat(customer.amountSpent?.amount || '0'))
     properties.push({
       name: 'total_spend',
       value: String(totalSpend),

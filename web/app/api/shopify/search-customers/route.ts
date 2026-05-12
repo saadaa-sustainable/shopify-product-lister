@@ -8,8 +8,8 @@ interface Customer {
   email: string
   firstName: string
   lastName: string
-  ordersCount: string
-  totalSpentV2: { amount: string }
+  numberOfOrders: number
+  amountSpent: { amount: string }
   tags: string[]
   defaultAddress: {
     city: string
@@ -43,8 +43,8 @@ export async function GET(req: NextRequest) {
               email
               firstName
               lastName
-              ordersCount
-              totalSpentV2 {
+              numberOfOrders
+              amountSpent {
                 amount
               }
               tags
@@ -66,8 +66,8 @@ export async function GET(req: NextRequest) {
       email: edge.node.email || '',
       firstName: edge.node.firstName || '',
       lastName: edge.node.lastName || '',
-      ordersCount: parseInt(edge.node.ordersCount) || 0,
-      totalSpent: edge.node.totalSpentV2?.amount || '0',
+      ordersCount: edge.node.numberOfOrders || 0,
+      totalSpent: edge.node.amountSpent?.amount || '0',
       tags: edge.node.tags || [],
       defaultAddress: edge.node.defaultAddress,
     }))
