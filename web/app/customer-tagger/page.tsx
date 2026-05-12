@@ -304,61 +304,76 @@ export default function CustomerTaggerPage() {
 
         <div className="space-y-3">
           {filters.map((rule) => (
-            <div key={rule.id} className="flex items-center gap-2 flex-wrap">
-              <select
-                value={rule.field}
-                onChange={e => updateRule(rule.id, { field: e.target.value as CustomerFilterField })}
-                className="px-3 py-2 rounded-lg border text-sm min-w-[120px]"
-                style={{ background: 'var(--bg-primary)', borderColor: 'var(--border-mid)', color: 'var(--text-primary)' }}
-              >
-                {FIELDS.map(f => (
-                  <option key={f.value} value={f.value}>{f.label}</option>
-                ))}
-              </select>
-
-              <select
-                value={rule.operator}
-                onChange={e => updateRule(rule.id, { operator: e.target.value as CustomerFilterOperator })}
-                className="px-3 py-2 rounded-lg border text-sm min-w-[140px]"
-                style={{ background: 'var(--bg-primary)', borderColor: 'var(--border-mid)', color: 'var(--text-primary)' }}
-              >
-                {OPERATORS.map(o => (
-                  <option key={o.value} value={o.value}>{o.label}</option>
-                ))}
-              </select>
-
-              <input
-                type="text"
-                value={rule.value}
-                onChange={e => updateRule(rule.id, { value: e.target.value })}
-                placeholder="Search value..."
-                className="flex-1 min-w-[180px] px-3 py-2 rounded-lg border text-sm"
-                style={{ background: 'var(--bg-primary)', borderColor: 'var(--border-mid)', color: 'var(--text-primary)' }}
-                onKeyDown={e => { if (e.key === 'Enter') searchCustomers() }}
-              />
-
-              {filters.length > 1 && (
-                <button
-                  onClick={() => removeRule(rule.id)}
-                  className="p-2 rounded-lg hover:opacity-80 transition"
-                  style={{ color: 'var(--error-text)' }}
-                  title="Remove rule"
+            <div key={rule.id} className="flex flex-col sm:flex-row gap-2">
+              <div className="flex gap-2">
+                <select
+                  value={rule.field}
+                  onChange={e => updateRule(rule.id, { field: e.target.value as CustomerFilterField })}
+                  className="flex-1 sm:flex-none px-3 py-2.5 rounded-lg border text-sm"
+                  style={{ background: 'var(--bg-primary)', borderColor: 'var(--border-mid)', color: 'var(--text-primary)' }}
                 >
-                  ✕
-                </button>
-              )}
+                  {FIELDS.map(f => (
+                    <option key={f.value} value={f.value}>{f.label}</option>
+                  ))}
+                </select>
+
+                <select
+                  value={rule.operator}
+                  onChange={e => updateRule(rule.id, { operator: e.target.value as CustomerFilterOperator })}
+                  className="flex-1 sm:flex-none px-3 py-2.5 rounded-lg border text-sm"
+                  style={{ background: 'var(--bg-primary)', borderColor: 'var(--border-mid)', color: 'var(--text-primary)' }}
+                >
+                  {OPERATORS.map(o => (
+                    <option key={o.value} value={o.value}>{o.label}</option>
+                  ))}
+                </select>
+
+                {filters.length > 1 && (
+                  <button
+                    onClick={() => removeRule(rule.id)}
+                    className="sm:hidden p-2.5 rounded-lg hover:opacity-80 transition"
+                    style={{ color: 'var(--error-text)', background: 'var(--error-bg)' }}
+                    title="Remove rule"
+                  >
+                    ✕
+                  </button>
+                )}
+              </div>
+
+              <div className="flex gap-2 flex-1">
+                <input
+                  type="text"
+                  value={rule.value}
+                  onChange={e => updateRule(rule.id, { value: e.target.value })}
+                  placeholder="Search value..."
+                  className="flex-1 px-3 py-2.5 rounded-lg border text-sm"
+                  style={{ background: 'var(--bg-primary)', borderColor: 'var(--border-mid)', color: 'var(--text-primary)' }}
+                  onKeyDown={e => { if (e.key === 'Enter') searchCustomers() }}
+                />
+
+                {filters.length > 1 && (
+                  <button
+                    onClick={() => removeRule(rule.id)}
+                    className="hidden sm:flex p-2.5 rounded-lg hover:opacity-80 transition items-center justify-center"
+                    style={{ color: 'var(--error-text)' }}
+                    title="Remove rule"
+                  >
+                    ✕
+                  </button>
+                )}
+              </div>
             </div>
           ))}
         </div>
 
-        <div className="flex items-center gap-4 mt-4">
-          <button onClick={addRule} className="text-sm font-medium" style={{ color: 'var(--accent-yellow)' }}>
+        <div className="flex flex-col-reverse sm:flex-row sm:items-center gap-3 mt-4">
+          <button onClick={addRule} className="text-sm font-medium text-center sm:text-left" style={{ color: 'var(--accent-yellow)' }}>
             + Add Rule
           </button>
           <motion.button
             onClick={searchCustomers}
             disabled={loading}
-            className="btn-primary px-6"
+            className="btn-primary w-full sm:w-auto px-6 py-3 sm:py-2"
             whileHover={{ scale: 1.02 }}
             whileTap={{ scale: 0.98 }}
           >

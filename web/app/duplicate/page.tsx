@@ -263,71 +263,72 @@ export default function DuplicatePage() {
         <div className="space-y-4">
           <div className="space-y-3">
             {filters.map((rule) => (
-              <div key={rule.id} className="flex items-center gap-2 flex-wrap">
-                <select
-                  value={rule.field}
-                  onChange={e => updateRule(rule.id, { field: e.target.value as FilterField })}
-                  className="px-3 py-2 rounded-lg border text-sm min-w-[140px]"
-                  style={{
-                    background: 'var(--surface)',
-                    borderColor: 'var(--border)',
-                    color: 'var(--text)',
-                  }}
-                >
-                  {FIELDS.map(f => (
-                    <option key={f.value} value={f.value}>{f.label}</option>
-                  ))}
-                </select>
-
-                <select
-                  value={rule.operator}
-                  onChange={e => updateRule(rule.id, { operator: e.target.value as FilterOperator })}
-                  className="px-3 py-2 rounded-lg border text-sm min-w-[150px]"
-                  style={{
-                    background: 'var(--surface)',
-                    borderColor: 'var(--border)',
-                    color: 'var(--text)',
-                  }}
-                >
-                  {OPERATORS.map(o => (
-                    <option key={o.value} value={o.value}>{o.label}</option>
-                  ))}
-                </select>
-
-                <input
-                  type="text"
-                  value={rule.value}
-                  onChange={e => updateRule(rule.id, { value: e.target.value })}
-                  placeholder="Keywords separated by space (e.g. sale 14/03/26)"
-                  className="flex-1 min-w-[280px] px-3 py-2 rounded-lg border text-sm"
-                  style={{
-                    background: 'var(--surface)',
-                    borderColor: 'var(--border)',
-                    color: 'var(--text)',
-                  }}
-                  onKeyDown={e => {
-                    if (e.key === 'Enter') search()
-                  }}
-                />
-
-                {filters.length > 1 && (
-                  <button
-                    onClick={() => removeRule(rule.id)}
-                    className="p-2 rounded-lg hover:opacity-80 transition"
-                    style={{ color: 'var(--error)' }}
-                    title="Remove rule"
+              <div key={rule.id} className="flex flex-col sm:flex-row gap-2">
+                <div className="flex gap-2">
+                  <select
+                    value={rule.field}
+                    onChange={e => updateRule(rule.id, { field: e.target.value as FilterField })}
+                    className="flex-1 sm:flex-none px-3 py-2.5 rounded-lg border text-sm"
+                    style={{ background: 'var(--surface)', borderColor: 'var(--border)', color: 'var(--text)' }}
                   >
-                    ✕
-                  </button>
-                )}
+                    {FIELDS.map(f => (
+                      <option key={f.value} value={f.value}>{f.label}</option>
+                    ))}
+                  </select>
+
+                  <select
+                    value={rule.operator}
+                    onChange={e => updateRule(rule.id, { operator: e.target.value as FilterOperator })}
+                    className="flex-1 sm:flex-none px-3 py-2.5 rounded-lg border text-sm"
+                    style={{ background: 'var(--surface)', borderColor: 'var(--border)', color: 'var(--text)' }}
+                  >
+                    {OPERATORS.map(o => (
+                      <option key={o.value} value={o.value}>{o.label}</option>
+                    ))}
+                  </select>
+
+                  {filters.length > 1 && (
+                    <button
+                      onClick={() => removeRule(rule.id)}
+                      className="sm:hidden p-2.5 rounded-lg hover:opacity-80 transition"
+                      style={{ color: 'var(--error)', background: 'rgba(239,68,68,0.1)' }}
+                      title="Remove rule"
+                    >
+                      ✕
+                    </button>
+                  )}
+                </div>
+
+                <div className="flex gap-2 flex-1">
+                  <input
+                    type="text"
+                    value={rule.value}
+                    onChange={e => updateRule(rule.id, { value: e.target.value })}
+                    placeholder="Keywords (e.g. sale 14/03/26)"
+                    className="flex-1 px-3 py-2.5 rounded-lg border text-sm"
+                    style={{ background: 'var(--surface)', borderColor: 'var(--border)', color: 'var(--text)' }}
+                    onKeyDown={e => { if (e.key === 'Enter') search() }}
+                  />
+
+                  {filters.length > 1 && (
+                    <button
+                      onClick={() => removeRule(rule.id)}
+                      className="hidden sm:flex p-2.5 rounded-lg hover:opacity-80 transition items-center justify-center"
+                      style={{ color: 'var(--error)' }}
+                      title="Remove rule"
+                    >
+                      ✕
+                    </button>
+                  )}
+                </div>
               </div>
             ))}
           </div>
 
-          <div className="flex items-center gap-4">
+          <div className="flex flex-col-reverse sm:flex-row sm:items-center gap-3">
             <button
               onClick={addRule}
-              className="text-sm font-medium"
+              className="text-sm font-medium text-center sm:text-left"
               style={{ color: 'var(--accent)' }}
             >
               + Add Rule
@@ -336,12 +337,8 @@ export default function DuplicatePage() {
             <button
               onClick={search}
               disabled={loading}
-              className="px-4 py-2 rounded-lg text-sm font-semibold transition"
-              style={{
-                background: 'var(--accent)',
-                color: '#fff',
-                opacity: loading ? 0.6 : 1,
-              }}
+              className="w-full sm:w-auto px-4 py-3 sm:py-2 rounded-lg text-sm font-semibold transition"
+              style={{ background: 'var(--accent)', color: '#fff', opacity: loading ? 0.6 : 1 }}
             >
               {loading ? 'Searching...' : 'Search Products'}
             </button>

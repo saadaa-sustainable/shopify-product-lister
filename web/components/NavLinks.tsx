@@ -58,7 +58,7 @@ export default function NavLinks({ role, current }: Props) {
       </nav>
 
       {/* Mobile hamburger */}
-      <div ref={menuRef} className="relative md:hidden" style={{ order: -1 }}>
+      <div className="md:hidden" style={{ order: -1 }}>
         <motion.button
           onClick={() => setMobileOpen(o => !o)}
           aria-label="Navigation menu"
@@ -82,31 +82,59 @@ export default function NavLinks({ role, current }: Props) {
             style={{ background: mobileOpen ? 'var(--accent-sand)' : 'var(--text-secondary)' }}
           />
         </motion.button>
-
-        <AnimatePresence>
-          {mobileOpen && (
-            <motion.div
-              initial={{ opacity: 0, y: -8, scale: 0.95 }}
-              animate={{ opacity: 1, y: 0, scale: 1 }}
-              exit={{ opacity: 0, y: -8, scale: 0.95 }}
-              transition={{ duration: 0.15 }}
-              className="absolute top-10 left-0 z-50 glass-card p-1.5 min-w-[120px]"
-            >
-              {visible.map(l => (
-                <Link
-                  key={l.href}
-                  href={l.href}
-                  onClick={() => setMobileOpen(false)}
-                  className="block px-3 py-2 rounded-lg text-xs font-semibold transition-all"
-                  style={linkStyle(l.id)}
-                >
-                  {l.label}
-                </Link>
-              ))}
-            </motion.div>
-          )}
-        </AnimatePresence>
       </div>
+
+      {/* Mobile slide-in sidebar */}
+      <AnimatePresence>
+        {mobileOpen && (
+          <>
+            {/* Backdrop */}
+            <motion.div
+              initial={{ opacity: 0 }}
+              animate={{ opacity: 1 }}
+              exit={{ opacity: 0 }}
+              transition={{ duration: 0.2 }}
+              className="fixed inset-0 z-40 md:hidden"
+              style={{ background: 'rgba(0,0,0,0.4)' }}
+              onClick={() => setMobileOpen(false)}
+            />
+            {/* Sidebar */}
+            <motion.nav
+              ref={menuRef}
+              initial={{ x: '-100%' }}
+              animate={{ x: 0 }}
+              exit={{ x: '-100%' }}
+              transition={{ type: 'spring', damping: 25, stiffness: 300 }}
+              className="fixed top-0 left-0 h-full w-64 z-50 p-5 md:hidden"
+              style={{ background: 'var(--bg-primary)', borderRight: '1px solid var(--border-soft)' }}
+            >
+              <div className="flex items-center justify-between mb-6">
+                <span className="font-bold text-lg" style={{ color: 'var(--text-primary)' }}>Menu</span>
+                <button
+                  onClick={() => setMobileOpen(false)}
+                  className="w-8 h-8 flex items-center justify-center rounded-lg"
+                  style={{ color: 'var(--text-tertiary)' }}
+                >
+                  ✕
+                </button>
+              </div>
+              <div className="space-y-1">
+                {visible.map(l => (
+                  <Link
+                    key={l.href}
+                    href={l.href}
+                    onClick={() => setMobileOpen(false)}
+                    className="block px-4 py-3 rounded-xl text-sm font-semibold transition-all"
+                    style={linkStyle(l.id)}
+                  >
+                    {l.label}
+                  </Link>
+                ))}
+              </div>
+            </motion.nav>
+          </>
+        )}
+      </AnimatePresence>
     </>
   )
 }

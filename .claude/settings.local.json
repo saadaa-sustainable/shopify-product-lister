@@ -11,7 +11,13 @@
       "Bash(npm run *)",
       "Bash(npm install *)",
       "Bash(git commit *)",
-      "Bash(git push *)"
+      "Bash(git push *)",
+      "Bash(Get-ChildItem -Path \"d:\\\\Claude Code\\\\shopify-product-lister\\\\web\\\\app\" -Recurse -Filter \"*.tsx\")",
+      "Bash(Select-Object -ExpandProperty FullName)",
+      "Bash(cat /dev/stdin *)",
+      "Read(//dev/**)",
+      "Bash(npx vercel *)",
+      "Bash(npx tsc *)"
     ]
   },
   "enableAllProjectMcpServers": true,
