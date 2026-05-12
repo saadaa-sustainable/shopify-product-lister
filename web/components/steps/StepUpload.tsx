@@ -122,7 +122,7 @@ export default function StepUpload() {
             className="flex flex-col items-center justify-center text-center cursor-pointer rounded-2xl border-2 border-dashed px-6 py-12 transition-all duration-200"
             style={{
               borderColor: dragging ? 'var(--accent-yellow)' : 'var(--border-mid)',
-              background: dragging ? 'var(--accent-warm-tint)' : 'var(--bg-muted)',
+              background: dragging ? 'var(--accent-warm-tint)' : 'transparent',
               transform: dragging ? 'scale(1.01)' : 'scale(1)',
             }}
             onDragOver={e => { e.preventDefault(); setDragging(true) }}

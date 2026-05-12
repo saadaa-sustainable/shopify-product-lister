@@ -46,7 +46,7 @@ export default async function AdminPage() {
             target="_blank"
             rel="noopener noreferrer"
             className="flex items-center gap-2 px-4 py-2.5 rounded-xl text-sm font-medium border transition hover:opacity-80"
-            style={{ background: 'var(--surface2)', borderColor: 'var(--border2)', color: 'var(--text2)' }}
+            style={{ background: 'var(--bg-muted)', borderColor: 'var(--border-mid)', color: 'var(--text-secondary)' }}
           >
             🛍️ Shopify Admin
           </a>
@@ -56,7 +56,7 @@ export default async function AdminPage() {
               target="_blank"
               rel="noopener noreferrer"
               className="flex items-center gap-2 px-4 py-2.5 rounded-xl text-sm font-medium border transition hover:opacity-80"
-              style={{ background: 'var(--surface2)', borderColor: 'var(--border2)', color: 'var(--text2)' }}
+              style={{ background: 'var(--bg-muted)', borderColor: 'var(--border-mid)', color: 'var(--text-secondary)' }}
             >
               📊 Upload Log (Google Sheet)
             </a>
@@ -64,14 +64,28 @@ export default async function AdminPage() {
           <a
             href="/dashboard"
             className="flex items-center gap-2 px-4 py-2.5 rounded-xl text-sm font-medium border transition hover:opacity-80"
-            style={{ background: 'var(--surface2)', borderColor: 'var(--border2)', color: 'var(--text2)' }}
+            style={{ background: 'var(--bg-muted)', borderColor: 'var(--border-mid)', color: 'var(--text-secondary)' }}
           >
             📦 Product Upload
           </a>
           <a
+            href="/duplicate"
+            className="flex items-center gap-2 px-4 py-2.5 rounded-xl text-sm font-medium border transition hover:opacity-80"
+            style={{ background: 'var(--bg-muted)', borderColor: 'var(--border-mid)', color: 'var(--text-secondary)' }}
+          >
+            📋 Product Duplicator
+          </a>
+          <a
+            href="/customer-tagger"
+            className="flex items-center gap-2 px-4 py-2.5 rounded-xl text-sm font-medium border transition hover:opacity-80"
+            style={{ background: 'var(--bg-muted)', borderColor: 'var(--border-mid)', color: 'var(--text-secondary)' }}
+          >
+            🏷️ Customer Tagger
+          </a>
+          <a
             href="/graphic"
             className="flex items-center gap-2 px-4 py-2.5 rounded-xl text-sm font-medium border transition hover:opacity-80"
-            style={{ background: 'var(--surface2)', borderColor: 'var(--border2)', color: 'var(--text2)' }}
+            style={{ background: 'var(--bg-muted)', borderColor: 'var(--border-mid)', color: 'var(--text-secondary)' }}
           >
             🖼️ Image Upload
           </a>
