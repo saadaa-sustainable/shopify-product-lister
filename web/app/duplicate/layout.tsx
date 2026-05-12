@@ -12,10 +12,9 @@ export default async function DuplicateLayout({ children }: { children: React.Re
 
   return (
     <div className="min-h-screen flex flex-col" style={{ background: 'var(--bg)' }}>
-      <div className="sticky top-0 z-40" style={{ background: 'var(--surface)', boxShadow: 'var(--shadow-sm)' }}>
+      <div className="sticky top-0 z-40 glass-header">
         <header
-          className="flex items-center justify-between px-4 md:px-6 py-3 border-b"
-          style={{ borderColor: 'var(--border)' }}
+          className="flex items-center justify-between px-4 md:px-6 py-3"
         >
           <div className="flex items-center gap-3">
             <div className="hidden sm:block">

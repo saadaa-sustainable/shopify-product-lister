@@ -140,10 +140,7 @@ export default function CustomerTaggerPage() {
   return (
     <div className="max-w-5xl mx-auto space-y-6">
       {/* Logic Explanation Card */}
-      <div
-        className="rounded-xl border overflow-hidden"
-        style={{ background: 'var(--surface)', borderColor: 'var(--border)' }}
-      >
+      <div className="glass-card overflow-hidden">
         <button
           onClick={() => setShowLogic(!showLogic)}
           className="w-full flex items-center justify-between px-5 py-4 hover:bg-black/5 transition-colors"
@@ -246,11 +243,8 @@ export default function CustomerTaggerPage() {
       </div>
 
       {/* Search Card */}
-      <div
-        className="rounded-xl border p-5"
-        style={{ background: 'var(--surface)', borderColor: 'var(--border)' }}
-      >
-        <h2 className="font-semibold mb-4" style={{ color: 'var(--text)' }}>Search Customer</h2>
+      <div className="glass-card p-5">
+        <h2 className="font-semibold mb-4 gradient-text">Search Customer</h2>
         <div className="flex gap-3">
           <input
             type="text"
@@ -258,18 +252,13 @@ export default function CustomerTaggerPage() {
             onChange={(e) => setSearchQuery(e.target.value)}
             onKeyDown={(e) => e.key === 'Enter' && searchCustomers()}
             placeholder="Search by email, name, or phone..."
-            className="flex-1 px-4 py-2.5 rounded-lg border text-sm transition-all focus:ring-2 focus:ring-blue-500/20"
-            style={{
-              background: 'var(--bg)',
-              borderColor: 'var(--border)',
-              color: 'var(--text)',
-            }}
+            className="flex-1 px-4 py-2.5 rounded-xl text-sm glass-input"
+            style={{ color: 'var(--text)' }}
           />
           <button
             onClick={searchCustomers}
             disabled={loading}
-            className="px-6 py-2.5 rounded-lg font-medium text-sm transition-all disabled:opacity-50"
-            style={{ background: 'var(--accent)', color: 'white' }}
+            className="px-6 py-2.5 glass-button text-sm"
           >
             {loading ? 'Searching...' : 'Search'}
           </button>
@@ -298,12 +287,9 @@ export default function CustomerTaggerPage() {
 
       {/* Customer List */}
       {customers.length > 0 && !selectedCustomer && (
-        <div
-          className="rounded-xl border overflow-hidden"
-          style={{ background: 'var(--surface)', borderColor: 'var(--border)' }}
-        >
-          <div className="px-5 py-3 border-b" style={{ borderColor: 'var(--border)', background: 'var(--bg)' }}>
-            <p className="font-semibold text-sm" style={{ color: 'var(--text)' }}>
+        <div className="glass-card overflow-hidden">
+          <div className="px-5 py-3 border-b" style={{ borderColor: 'var(--glass-border)' }}>
+            <p className="font-semibold text-sm gradient-text">
               Found {customers.length} customers
             </p>
           </div>
@@ -338,12 +324,8 @@ export default function CustomerTaggerPage() {
 
       {/* Computing Loader */}
       {computing && (
-        <div
-          className="rounded-xl border p-8 text-center"
-          style={{ background: 'var(--surface)', borderColor: 'var(--border)' }}
-        >
-          <div
-            className="w-8 h-8 border-4 border-t-transparent rounded-full animate-spin mx-auto mb-4"
+        <div className="glass-card p-8 text-center animate-in">
+          <div className="w-10 h-10 border-4 border-t-transparent rounded-full spin mx-auto mb-4 animate-glow"
             style={{ borderColor: 'var(--accent)', borderTopColor: 'transparent' }}
           ></div>
           <p className="text-sm" style={{ color: 'var(--text2)' }}>
@@ -356,10 +338,7 @@ export default function CustomerTaggerPage() {
       {tagPreview && selectedCustomer && !computing && (
         <div className="space-y-4">
           {/* Customer Header */}
-          <div
-            className="rounded-xl border p-5"
-            style={{ background: 'var(--surface)', borderColor: 'var(--border)' }}
-          >
+          <div className="glass-card p-5 animate-in">
             <div className="flex justify-between items-start mb-4">
               <div>
                 <h2 className="text-lg font-bold" style={{ color: 'var(--text)' }}>
@@ -408,11 +387,11 @@ export default function CustomerTaggerPage() {
           </div>
 
           {/* Computed Properties by Group */}
-          {Object.entries(groupedProperties).map(([group, props]) => (
+          {Object.entries(groupedProperties).map(([group, props], idx) => (
             <div
               key={group}
-              className="rounded-xl border overflow-hidden"
-              style={{ background: 'var(--surface)', borderColor: 'var(--border)' }}
+              className="glass-card overflow-hidden animate-in"
+              style={{ animationDelay: `${idx * 0.1}s` }}
             >
               <div
                 className="px-5 py-3 border-b flex items-center gap-2"
@@ -450,10 +429,7 @@ export default function CustomerTaggerPage() {
           ))}
 
           {/* Apply Tags */}
-          <div
-            className="rounded-xl border p-5"
-            style={{ background: 'var(--surface)', borderColor: 'var(--border)' }}
-          >
+          <div className="glass-card p-5 animate-in">
             <div className="flex items-center justify-between mb-4">
               <div>
                 <p className="font-semibold text-sm" style={{ color: 'var(--text)' }}>
@@ -467,8 +443,8 @@ export default function CustomerTaggerPage() {
                 <button
                   onClick={applyTags}
                   disabled={applying}
-                  className="px-5 py-2 rounded-lg font-medium text-sm transition-all disabled:opacity-50"
-                  style={{ background: '#16a34a', color: 'white' }}
+                  className="px-5 py-2.5 rounded-xl font-medium text-sm text-white transition-all disabled:opacity-50"
+                  style={{ background: 'linear-gradient(135deg, #10b981 0%, #059669 100%)', boxShadow: '0 4px 16px rgba(16, 185, 129, 0.3)' }}
                 >
                   {applying ? 'Applying...' : `Apply ${tagPreview.newTags.length} Tags`}
                 </button>
@@ -480,8 +456,7 @@ export default function CustomerTaggerPage() {
                 {tagPreview.newTags.map((tag) => (
                   <code
                     key={tag}
-                    className="px-2 py-1 rounded text-xs"
-                    style={{ background: '#dcfce7', color: '#166534' }}
+                    className="px-2.5 py-1 rounded-lg text-xs font-medium glass-tag-success"
                   >
                     {tag}
                   </code>
