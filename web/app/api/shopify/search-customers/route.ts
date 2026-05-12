@@ -3,7 +3,7 @@ import { clientFromEnv } from '@/lib/shopify-client'
 
 export const runtime = 'nodejs'
 
-type CustomerFilterField = 'email' | 'name' | 'tag' | 'city' | 'state'
+type CustomerFilterField = 'customer_id' | 'email' | 'name' | 'tag' | 'city' | 'state'
 type CustomerFilterOperator = 'contains' | 'equals' | 'not_contains'
 
 interface FilterRule {
@@ -41,6 +41,7 @@ function buildCustomerQuery(filters: FilterRule[]): string {
     if (!keywords.length) continue
 
     const fieldMap: Record<CustomerFilterField, string> = {
+      customer_id: 'id',
       email: 'email',
       name: 'name',
       tag: 'tag',

@@ -49,7 +49,9 @@ export default function StepUpload() {
   return (
     <Card icon="📄" title="Step 1 · Upload Excel" subtitle="Drop your products spreadsheet to get started">
 
-      <HelpTips tips={UPLOAD_TIPS} label="How does this work?" />
+      <div className="mb-4">
+        <HelpTips tips={UPLOAD_TIPS} label="How does this work?" />
+      </div>
 
       {/* Template download */}
       <motion.a

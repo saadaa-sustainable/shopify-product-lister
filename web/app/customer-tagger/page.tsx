@@ -2,8 +2,16 @@
 
 import { useState } from 'react'
 import { motion, AnimatePresence } from 'framer-motion'
+import HelpTips from '@/components/ui/HelpTips'
 
-type CustomerFilterField = 'email' | 'name' | 'tag' | 'city' | 'state'
+const TAGGER_TIPS = [
+  { icon: '🔍', text: 'Search customers by ID, email, name, tag, city, or state.' },
+  { icon: '👤', text: 'Click a customer to view computed tags based on their order history.' },
+  { icon: '🏷️', text: 'Static tags (ID, city) are set once. Dynamic tags (orders, spend) update with activity.' },
+  { icon: '✅', text: 'Review tags before applying — only new tags are added to Shopify.' },
+]
+
+type CustomerFilterField = 'customer_id' | 'email' | 'name' | 'tag' | 'city' | 'state'
 type CustomerFilterOperator = 'contains' | 'equals' | 'not_contains'
 
 interface FilterRule {
@@ -14,6 +22,7 @@ interface FilterRule {
 }
 
 const FIELDS: { value: CustomerFilterField; label: string }[] = [
+  { value: 'customer_id', label: 'Customer ID' },
   { value: 'email', label: 'Email' },
   { value: 'name', label: 'Name' },
   { value: 'tag', label: 'Tag' },
@@ -286,9 +295,12 @@ export default function CustomerTaggerPage() {
         transition={{ delay: 0.1 }}
         className="glass-card p-5"
       >
-        <h2 className="font-semibold mb-4" style={{ color: 'var(--text-primary)' }}>
+        <h2 className="font-semibold mb-2" style={{ color: 'var(--text-primary)' }}>
           Search Customers
         </h2>
+        <div className="mb-4">
+          <HelpTips tips={TAGGER_TIPS} label="How does this work?" />
+        </div>
 
         <div className="space-y-3">
           {filters.map((rule) => (

@@ -2,6 +2,16 @@
 
 import { useState, useCallback, useEffect } from 'react'
 import Card from '@/components/ui/Card'
+import HelpTips from '@/components/ui/HelpTips'
+
+const DUPLICATE_TIPS = [
+  { icon: '🔍', text: 'Use filters to search products by tag, title, status, vendor, or product type.' },
+  { icon: '✓', text: 'Select products to duplicate, then configure transformation settings.' },
+  { icon: '📝', text: 'Add suffixes to title, product type, tags, or URL to differentiate copies.' },
+  { icon: '💰', text: 'Set a new price for all duplicated products (optional).' },
+  { icon: '📊', text: 'Duplicates are logged to Google Sheets for tracking.' },
+  { icon: '✅', text: 'All duplicated products are created as DRAFT status.' },
+]
 
 type FilterField = 'tag' | 'title' | 'status' | 'vendor' | 'product_type'
 type FilterOperator = 'contains_all' | 'contains_any' | 'equals' | 'not_contains'
@@ -247,6 +257,9 @@ export default function DuplicatePage() {
   return (
     <div className="space-y-6">
       <Card icon="🔍" title="Multi-Filter" subtitle="Search products by tag, title, status, vendor">
+        <div className="mb-4">
+          <HelpTips tips={DUPLICATE_TIPS} label="How does this work?" />
+        </div>
         <div className="space-y-4">
           <div className="space-y-3">
             {filters.map((rule) => (
