@@ -4,13 +4,42 @@ import { useState, useCallback, useRef, useEffect, useLayoutEffect, Fragment } f
 import HelpTips from '@/components/ui/HelpTips'
 
 const HELP_TIPS = [
-  { icon: '🔍', text: 'Search for a product by name. Click "Show recent products" to browse the latest.' },
+  { icon: '🔍', text: 'Use filters to search products by tag, title, status, or vendor.' },
   { icon: '🖼️', text: 'Hold and drag thumbnails to reorder them (works on mobile too).' },
   { icon: '🔍', text: 'Click any thumbnail to view it full-screen. Press Esc to close.' },
   { icon: '🗑️', text: 'Click × to delete. You have 10 seconds to Undo before it commits to Shopify.' },
   { icon: '☑️', text: 'Click "Select" to enter bulk-delete mode — tick multiple images, then delete them all.' },
   { icon: '📁', text: 'Drop new images into the dashed zone (or click to browse) to upload them to Shopify.' },
 ]
+
+type FilterField = 'tag' | 'title' | 'status' | 'vendor' | 'product_type'
+type FilterOperator = 'contains_all' | 'contains_any' | 'equals' | 'not_contains'
+
+interface FilterRule {
+  id: string
+  field: FilterField
+  operator: FilterOperator
+  value: string
+}
+
+const FIELDS: { value: FilterField; label: string }[] = [
+  { value: 'tag', label: 'Tag' },
+  { value: 'title', label: 'Title' },
+  { value: 'status', label: 'Status' },
+  { value: 'vendor', label: 'Vendor' },
+  { value: 'product_type', label: 'Product Type' },
+]
+
+const OPERATORS: { value: FilterOperator; label: string }[] = [
+  { value: 'contains_all', label: 'contains all of' },
+  { value: 'contains_any', label: 'contains any of' },
+  { value: 'equals', label: 'equals' },
+  { value: 'not_contains', label: 'does not contain' },
+]
+
+function genId() {
+  return Math.random().toString(36).slice(2, 9)
+}
 
 interface ProductImage {
   gid: string
@@ -44,9 +73,12 @@ interface UndoToast {
 }
 
 export default function GraphicUploader() {
-  const [query, setQuery] = useState('')
+  const [filters, setFilters] = useState<FilterRule[]>([
+    { id: genId(), field: 'tag', operator: 'contains_all', value: '' },
+  ])
   const [products, setProducts] = useState<Product[]>([])
   const [searching, setSearching] = useState(false)
+  const [searchError, setSearchError] = useState<string | null>(null)
   const [uploadStates, setUploadStates] = useState<Record<string, UploadState>>({})
   const [productImages, setProductImages] = useState<Record<string, ProductImage[]>>({})
   const [lightbox, setLightbox] = useState<string | null>(null)
@@ -56,7 +88,6 @@ export default function GraphicUploader() {
   const [undoToasts, setUndoToasts] = useState<UndoToast[]>([])
   const [bulkMode, setBulkMode] = useState<Record<string, boolean>>({})
   const [selectedIds, setSelectedIds] = useState<Record<string, Set<string>>>({})
-  const searchTimeout = useRef<ReturnType<typeof setTimeout> | null>(null)
   const dragFrom = useRef<{ productId: string; index: number } | null>(null)
   const undoToastsRef = useRef(undoToasts)
   undoToastsRef.current = undoToasts
@@ -74,10 +105,54 @@ export default function GraphicUploader() {
     return () => { undoToastsRef.current.forEach(t => clearTimeout(t.timer)) }
   }, [])
 
-  async function search(q: string) {
+  const addRule = () => {
+    setFilters(f => [...f, { id: genId(), field: 'tag', operator: 'contains_all', value: '' }])
+  }
+
+  const removeRule = (id: string) => {
+    if (filters.length <= 1) return
+    setFilters(f => f.filter(r => r.id !== id))
+  }
+
+  const updateRule = (id: string, updates: Partial<FilterRule>) => {
+    setFilters(f => f.map(r => (r.id === id ? { ...r, ...updates } : r)))
+  }
+
+  async function search() {
+    const validFilters = filters.filter(f => f.value.trim())
+    if (!validFilters.length) {
+      setSearchError('Add at least one filter with a value')
+      return
+    }
+
     setSearching(true)
+    setSearchError(null)
     try {
-      const res = await fetch(`/api/shopify/products?q=${encodeURIComponent(q)}`)
+      const res = await fetch('/api/shopify/search-products', {
+        method: 'POST',
+        headers: { 'Content-Type': 'application/json' },
+        body: JSON.stringify({ filters: validFilters, includeImages: true }),
+      })
+      const data = await res.json()
+      if (!res.ok) throw new Error(data.error || 'Search failed')
+      const prods: Product[] = data.products ?? []
+      setProducts(prods)
+      const imgMap: Record<string, ProductImage[]> = {}
+      for (const p of prods) imgMap[p.id] = p.images ?? []
+      setProductImages(imgMap)
+    } catch (e) {
+      setProducts([])
+      setSearchError(e instanceof Error ? e.message : 'Search failed')
+    } finally {
+      setSearching(false)
+    }
+  }
+
+  async function loadRecentProducts() {
+    setSearching(true)
+    setSearchError(null)
+    try {
+      const res = await fetch('/api/shopify/products?q=')
       const data = await res.json()
       const prods: Product[] = data.products ?? []
       setProducts(prods)
@@ -89,12 +164,6 @@ export default function GraphicUploader() {
     } finally {
       setSearching(false)
     }
-  }
-
-  function handleQueryChange(q: string) {
-    setQuery(q)
-    if (searchTimeout.current) clearTimeout(searchTimeout.current)
-    searchTimeout.current = setTimeout(() => search(q), 400)
   }
 
   const handleFiles = useCallback(async (productId: string, files: File[]) => {
@@ -401,41 +470,92 @@ export default function GraphicUploader() {
         </div>
       )}
 
-      <div className="max-w-5xl mx-auto space-y-5">
-        {/* Search */}
+      <div className="space-y-5">
+        {/* Multi-Filter Search */}
         <div className="rounded-2xl border p-5" style={{ background: 'var(--surface)', borderColor: 'var(--border)', boxShadow: 'var(--shadow-sm)' }}>
-          <div className="flex items-center gap-3 mb-1">
+          <div className="flex items-center gap-3 mb-4">
             <div className="w-9 h-9 rounded-xl flex items-center justify-center text-lg flex-shrink-0"
               style={{ background: 'rgba(180,83,9,0.1)', border: '1px solid rgba(180,83,9,0.2)' }}>
               🖼️
             </div>
             <div>
               <h2 className="font-bold text-sm md:text-base" style={{ color: 'var(--text)' }}>Product Image Upload</h2>
-              <p className="text-xs" style={{ color: 'var(--text3)' }}>Search for a product, view existing images, and drop new ones to upload</p>
+              <p className="text-xs" style={{ color: 'var(--text3)' }}>Search products by tag, title, status, or vendor</p>
             </div>
           </div>
 
-          <div className="mt-4 relative">
-            <input
-              type="text"
-              value={query}
-              onChange={e => handleQueryChange(e.target.value)}
-              placeholder="Search products by name…"
-              className="w-full px-4 py-3 rounded-xl border text-sm transition-all"
-              style={{ background: 'var(--surface2)', borderColor: 'var(--border2)', color: 'var(--text)' }}
-              onFocus={e => { e.target.style.borderColor = 'var(--accent)'; e.target.style.boxShadow = '0 0 0 3px var(--accent-soft)' }}
-              onBlur={e => { e.target.style.borderColor = 'var(--border2)'; e.target.style.boxShadow = 'none' }}
-            />
-            {searching && (
-              <div className="absolute right-3 top-1/2 -translate-y-1/2">
-                <div className="w-4 h-4 border-2 rounded-full" style={{ borderColor: 'var(--accent)', borderTopColor: 'transparent', animation: 'spin 0.75s linear infinite' }} />
+          <div className="space-y-3">
+            {filters.map((rule) => (
+              <div key={rule.id} className="flex items-center gap-2 flex-wrap">
+                <select
+                  value={rule.field}
+                  onChange={e => updateRule(rule.id, { field: e.target.value as FilterField })}
+                  className="px-3 py-2 rounded-lg border text-sm min-w-[140px]"
+                  style={{ background: 'var(--surface)', borderColor: 'var(--border)', color: 'var(--text)' }}
+                >
+                  {FIELDS.map(f => (
+                    <option key={f.value} value={f.value}>{f.label}</option>
+                  ))}
+                </select>
+
+                <select
+                  value={rule.operator}
+                  onChange={e => updateRule(rule.id, { operator: e.target.value as FilterOperator })}
+                  className="px-3 py-2 rounded-lg border text-sm min-w-[150px]"
+                  style={{ background: 'var(--surface)', borderColor: 'var(--border)', color: 'var(--text)' }}
+                >
+                  {OPERATORS.map(o => (
+                    <option key={o.value} value={o.value}>{o.label}</option>
+                  ))}
+                </select>
+
+                <input
+                  type="text"
+                  value={rule.value}
+                  onChange={e => updateRule(rule.id, { value: e.target.value })}
+                  placeholder="Keywords separated by space"
+                  className="flex-1 min-w-[200px] px-3 py-2 rounded-lg border text-sm"
+                  style={{ background: 'var(--surface)', borderColor: 'var(--border)', color: 'var(--text)' }}
+                  onKeyDown={e => { if (e.key === 'Enter') search() }}
+                />
+
+                {filters.length > 1 && (
+                  <button
+                    onClick={() => removeRule(rule.id)}
+                    className="p-2 rounded-lg hover:opacity-80 transition"
+                    style={{ color: 'var(--error)' }}
+                    title="Remove rule"
+                  >
+                    ✕
+                  </button>
+                )}
               </div>
-            )}
+            ))}
           </div>
 
-          {!hasResults && !searching && query.length === 0 && (
+          <div className="flex items-center gap-4 mt-4">
+            <button onClick={addRule} className="text-sm font-medium" style={{ color: 'var(--accent)' }}>
+              + Add Rule
+            </button>
             <button
-              onClick={() => search('')}
+              onClick={search}
+              disabled={searching}
+              className="px-4 py-2 rounded-lg text-sm font-semibold transition"
+              style={{ background: 'var(--accent)', color: '#fff', opacity: searching ? 0.6 : 1 }}
+            >
+              {searching ? 'Searching...' : 'Search Products'}
+            </button>
+          </div>
+
+          {searchError && (
+            <div className="mt-3 px-4 py-3 rounded-lg text-sm" style={{ background: 'rgba(239,68,68,0.1)', color: 'var(--error)' }}>
+              {searchError}
+            </div>
+          )}
+
+          {!hasResults && !searching && (
+            <button
+              onClick={loadRecentProducts}
               className="mt-3 text-xs font-medium transition hover:opacity-70"
               style={{ color: 'var(--accent)' }}
             >
@@ -474,10 +594,10 @@ export default function GraphicUploader() {
           </div>
         )}
 
-        {!hasResults && !searching && query.length > 0 && (
+        {!hasResults && !searching && filters.some(f => f.value.trim()) && (
           <div className="text-center py-12" style={{ color: 'var(--text3)' }}>
             <p className="text-4xl mb-3">🔍</p>
-            <p className="text-sm">No products found for &ldquo;{query}&rdquo;</p>
+            <p className="text-sm">No products found matching your filters</p>
           </div>
         )}
       </div>

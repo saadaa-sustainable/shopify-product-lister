@@ -3,6 +3,34 @@
 import { useState } from 'react'
 import { motion, AnimatePresence } from 'framer-motion'
 
+type CustomerFilterField = 'email' | 'name' | 'tag' | 'city' | 'state'
+type CustomerFilterOperator = 'contains' | 'equals' | 'not_contains'
+
+interface FilterRule {
+  id: string
+  field: CustomerFilterField
+  operator: CustomerFilterOperator
+  value: string
+}
+
+const FIELDS: { value: CustomerFilterField; label: string }[] = [
+  { value: 'email', label: 'Email' },
+  { value: 'name', label: 'Name' },
+  { value: 'tag', label: 'Tag' },
+  { value: 'city', label: 'City' },
+  { value: 'state', label: 'State' },
+]
+
+const OPERATORS: { value: CustomerFilterOperator; label: string }[] = [
+  { value: 'contains', label: 'contains' },
+  { value: 'equals', label: 'equals' },
+  { value: 'not_contains', label: 'does not contain' },
+]
+
+function genId() {
+  return Math.random().toString(36).slice(2, 9)
+}
+
 interface Customer {
   id: string
   email: string
@@ -47,7 +75,9 @@ const itemVariants = {
 }
 
 export default function CustomerTaggerPage() {
-  const [searchQuery, setSearchQuery] = useState('')
+  const [filters, setFilters] = useState<FilterRule[]>([
+    { id: genId(), field: 'email', operator: 'contains', value: '' },
+  ])
   const [customers, setCustomers] = useState<Customer[]>([])
   const [selectedCustomer, setSelectedCustomer] = useState<Customer | null>(null)
   const [tagPreview, setTagPreview] = useState<TagPreview | null>(null)
@@ -58,8 +88,25 @@ export default function CustomerTaggerPage() {
   const [success, setSuccess] = useState('')
   const [showLogic, setShowLogic] = useState(false)
 
+  const addRule = () => {
+    setFilters(f => [...f, { id: genId(), field: 'email', operator: 'contains', value: '' }])
+  }
+
+  const removeRule = (id: string) => {
+    if (filters.length <= 1) return
+    setFilters(f => f.filter(r => r.id !== id))
+  }
+
+  const updateRule = (id: string, updates: Partial<FilterRule>) => {
+    setFilters(f => f.map(r => (r.id === id ? { ...r, ...updates } : r)))
+  }
+
   const searchCustomers = async () => {
-    if (!searchQuery.trim()) return
+    const validFilters = filters.filter(f => f.value.trim())
+    if (!validFilters.length) {
+      setError('Add at least one filter with a value')
+      return
+    }
     setLoading(true)
     setError('')
     setCustomers([])
@@ -67,7 +114,11 @@ export default function CustomerTaggerPage() {
     setTagPreview(null)
 
     try {
-      const res = await fetch(`/api/shopify/search-customers?q=${encodeURIComponent(searchQuery)}`)
+      const res = await fetch('/api/shopify/search-customers', {
+        method: 'POST',
+        headers: { 'Content-Type': 'application/json' },
+        body: JSON.stringify({ filters: validFilters }),
+      })
       const data = await res.json()
       if (data.error) setError(data.error)
       else setCustomers(data.customers || [])
@@ -145,7 +196,7 @@ export default function CustomerTaggerPage() {
   }
 
   return (
-    <div className="max-w-4xl mx-auto space-y-5">
+    <div className="space-y-5">
       {/* How it Works */}
       <motion.div
         initial={{ opacity: 0, y: 10 }}
@@ -228,7 +279,7 @@ export default function CustomerTaggerPage() {
         </AnimatePresence>
       </motion.div>
 
-      {/* Search */}
+      {/* Multi-Filter Search */}
       <motion.div
         initial={{ opacity: 0, y: 10 }}
         animate={{ opacity: 1, y: 0 }}
@@ -236,17 +287,62 @@ export default function CustomerTaggerPage() {
         className="glass-card p-5"
       >
         <h2 className="font-semibold mb-4" style={{ color: 'var(--text-primary)' }}>
-          Search Customer
+          Search Customers
         </h2>
-        <div className="flex gap-3">
-          <input
-            type="text"
-            value={searchQuery}
-            onChange={(e) => setSearchQuery(e.target.value)}
-            onKeyDown={(e) => e.key === 'Enter' && searchCustomers()}
-            placeholder="Search by email, name, or phone..."
-            className="input flex-1"
-          />
+
+        <div className="space-y-3">
+          {filters.map((rule) => (
+            <div key={rule.id} className="flex items-center gap-2 flex-wrap">
+              <select
+                value={rule.field}
+                onChange={e => updateRule(rule.id, { field: e.target.value as CustomerFilterField })}
+                className="px-3 py-2 rounded-lg border text-sm min-w-[120px]"
+                style={{ background: 'var(--bg-primary)', borderColor: 'var(--border-mid)', color: 'var(--text-primary)' }}
+              >
+                {FIELDS.map(f => (
+                  <option key={f.value} value={f.value}>{f.label}</option>
+                ))}
+              </select>
+
+              <select
+                value={rule.operator}
+                onChange={e => updateRule(rule.id, { operator: e.target.value as CustomerFilterOperator })}
+                className="px-3 py-2 rounded-lg border text-sm min-w-[140px]"
+                style={{ background: 'var(--bg-primary)', borderColor: 'var(--border-mid)', color: 'var(--text-primary)' }}
+              >
+                {OPERATORS.map(o => (
+                  <option key={o.value} value={o.value}>{o.label}</option>
+                ))}
+              </select>
+
+              <input
+                type="text"
+                value={rule.value}
+                onChange={e => updateRule(rule.id, { value: e.target.value })}
+                placeholder="Search value..."
+                className="flex-1 min-w-[180px] px-3 py-2 rounded-lg border text-sm"
+                style={{ background: 'var(--bg-primary)', borderColor: 'var(--border-mid)', color: 'var(--text-primary)' }}
+                onKeyDown={e => { if (e.key === 'Enter') searchCustomers() }}
+              />
+
+              {filters.length > 1 && (
+                <button
+                  onClick={() => removeRule(rule.id)}
+                  className="p-2 rounded-lg hover:opacity-80 transition"
+                  style={{ color: 'var(--error-text)' }}
+                  title="Remove rule"
+                >
+                  ✕
+                </button>
+              )}
+            </div>
+          ))}
+        </div>
+
+        <div className="flex items-center gap-4 mt-4">
+          <button onClick={addRule} className="text-sm font-medium" style={{ color: 'var(--accent-yellow)' }}>
+            + Add Rule
+          </button>
           <motion.button
             onClick={searchCustomers}
             disabled={loading}
@@ -259,7 +355,7 @@ export default function CustomerTaggerPage() {
                 <span className="w-4 h-4 border-2 border-current border-t-transparent rounded-full spin"></span>
                 Searching
               </span>
-            ) : 'Search'}
+            ) : 'Search Customers'}
           </motion.button>
         </div>
       </motion.div>

@@ -15,6 +15,7 @@ interface FilterRule {
 interface RequestBody {
   filters: FilterRule[]
   includePrice?: boolean
+  includeImages?: boolean
 }
 
 function buildShopifyQuery(filters: FilterRule[]): string {
@@ -55,7 +56,7 @@ function buildShopifyQuery(filters: FilterRule[]): string {
 export async function POST(req: NextRequest) {
   try {
     const body: RequestBody = await req.json()
-    const { filters, includePrice } = body
+    const { filters, includePrice, includeImages } = body
 
     if (!filters?.length) {
       return NextResponse.json({ error: 'No filters provided' }, { status: 400 })
@@ -78,6 +79,16 @@ export async function POST(req: NextRequest) {
                 }
               }` : ''
 
+    const imagesFragment = includeImages ? `
+              images(first: 30) {
+                edges {
+                  node {
+                    id
+                    url
+                  }
+                }
+              }` : ''
+
     const gql = `
       query SearchProducts($query: String!, $cursor: String) {
         products(first: 50, query: $query, after: $cursor) {
@@ -90,9 +101,11 @@ export async function POST(req: NextRequest) {
               vendor
               productType
               tags
+              handle
               featuredImage { url }
               variantsCount { count }
               ${priceFragment}
+              ${imagesFragment}
             }
           }
           pageInfo {
@@ -112,8 +125,9 @@ export async function POST(req: NextRequest) {
       tags: string[]
       featuredImage: { url: string } | null
       variantsCount: { count: number }
-      handle?: string
+      handle: string
       variants?: { edges: { node: { price: string } }[] }
+      images?: { edges: { node: { id: string; url: string } }[] }
     }
 
     type ProductsResult = {
@@ -150,6 +164,11 @@ export async function POST(req: NextRequest) {
       variantCount: p.variantsCount?.count ?? 0,
       handle: p.handle || '',
       price: p.variants?.edges?.[0]?.node?.price || '',
+      images: p.images?.edges?.map(img => ({
+        gid: img.node.id,
+        id: img.node.id.split('/').pop()!,
+        url: img.node.url,
+      })) ?? [],
     }))
 
     return NextResponse.json({ products, query: queryStr })
