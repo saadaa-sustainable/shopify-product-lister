@@ -5,7 +5,7 @@ import { useState, useEffect, useRef } from 'react'
 
 interface Props {
   role: string
-  current: 'dashboard' | 'graphic' | 'admin' | 'duplicate'
+  current: 'dashboard' | 'graphic' | 'admin' | 'duplicate' | 'customer-tagger'
 }
 
 export default function NavLinks({ role, current }: Props) {
@@ -13,10 +13,11 @@ export default function NavLinks({ role, current }: Props) {
   const menuRef = useRef<HTMLDivElement>(null)
 
   const links: { href: string; label: string; id: typeof current; roles: string[] }[] = [
-    { href: '/dashboard',  label: 'Upload',      id: 'dashboard',   roles: ['admin', 'uploader'] },
-    { href: '/duplicate',  label: 'Duplicate',   id: 'duplicate',   roles: ['admin', 'uploader'] },
-    { href: '/graphic',    label: 'Images',      id: 'graphic',     roles: ['admin', 'graphic']  },
-    { href: '/admin',      label: 'Admin',       id: 'admin',       roles: ['admin']             },
+    { href: '/dashboard',        label: 'Upload',    id: 'dashboard',        roles: ['admin', 'uploader'] },
+    { href: '/duplicate',        label: 'Duplicate', id: 'duplicate',        roles: ['admin', 'uploader'] },
+    { href: '/customer-tagger',  label: 'Tagger',    id: 'customer-tagger',  roles: ['admin'] },
+    { href: '/graphic',          label: 'Images',    id: 'graphic',          roles: ['admin', 'graphic']  },
+    { href: '/admin',            label: 'Admin',     id: 'admin',            roles: ['admin']             },
   ]
 
   const visible = links.filter(l => l.roles.includes(role))
