@@ -255,7 +255,7 @@ export default function DuplicatePage() {
   }
 
   return (
-    <div className="space-y-6">
+    <div className="space-y-6 overflow-x-hidden">
       <Card icon="🔍" title="Multi-Filter" subtitle="Search products by tag, title, status, vendor">
         <div className="mb-4">
           <HelpTips tips={DUPLICATE_TIPS} label="How does this work?" />

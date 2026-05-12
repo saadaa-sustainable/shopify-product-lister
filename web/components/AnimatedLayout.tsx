@@ -27,7 +27,7 @@ export function AnimatedMain({ children, className = '' }: Props) {
       variants={containerVariants}
       initial="hidden"
       animate="visible"
-      className={`flex-1 px-4 md:px-6 py-6 pb-20 md:pb-8 w-full space-y-4 ${className}`}
+      className={`flex-1 px-4 md:px-6 py-6 pb-20 md:pb-8 w-full max-w-full overflow-x-hidden space-y-4 ${className}`}
     >
       {children}
     </motion.main>

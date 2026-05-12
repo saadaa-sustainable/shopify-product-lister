@@ -111,7 +111,7 @@ export default function NavLinks({ role, current }: Props) {
                 exit={{ x: '-100%' }}
                 transition={{ type: 'spring', damping: 25, stiffness: 300 }}
                 className="fixed top-0 left-0 h-full w-64 p-5 md:hidden shadow-2xl"
-                style={{ background: 'var(--bg-primary)', borderRight: '1px solid var(--border-soft)', zIndex: 9999 }}
+                style={{ backgroundColor: 'var(--bg-base)', borderRight: '1px solid var(--border-soft)', zIndex: 9999 }}
               >
                 <div className="flex items-center justify-between mb-6">
                   <span className="font-bold text-lg" style={{ color: 'var(--text-primary)' }}>Menu</span>
