@@ -96,6 +96,7 @@
 
 /* ── Dark Mode ─────────────────────────────────────────────── */
 html.dark {
+  /* ── Backgrounds ─────────────────────────────────────────── */
   --bg-base:     #1A1816;
   --bg-surface:  #242220;
   --bg-ecru:     #2C2A26;
@@ -103,25 +104,69 @@ html.dark {
   --bg-muted:    #2A2826;
   --bg-white:    #2E2C2A;
 
+  /* ── Text ────────────────────────────────────────────────── */
   --text-primary:       #FAF8F5;
   --text-primary-hover: #FFFFFF;
   --text-charcoal:      #E8E4E0;
   --text-mid:           #C4BEB6;
-  --text-secondary:     #9A9384;
-  --text-tertiary:      #6E695E;
+  --text-secondary:     #B8B0A4;
+  --text-tertiary:      #8A8478;
+  --text-link:          #6B9FE8;
 
+  /* ── Borders ─────────────────────────────────────────────── */
   --border-primary: #3A3632;
   --border-soft:    #2E2A28;
-  --border-warm:    #363230;
+  --border-warm:    #3A3632;
   --border-mid:     #4A4640;
   --border-strong:  #5A5650;
 
-  --glass-bg:     rgba(36, 34, 32, 0.85);
+  /* ── Primary Accent — Yellow (brighter in dark) ──────────── */
+  --accent-yellow:    #F5D02E;
+  --accent-sand:      #D4B88E;
+  --accent-amber:     #F0D080;
+  --accent-warm-tint: rgba(240, 198, 30, 0.15);
+
+  /* ── Status Colors (adjusted for dark bg) ────────────────── */
+  --success-text: #6FCF97;
+  --success-mid:  #4CAF7D;
+  --success-bg:   rgba(79, 175, 125, 0.15);
+  --success-alt:  #5AC88A;
+
+  --warning-text:   #F5C542;
+  --warning-mid:    #E8B84A;
+  --warning-bg:     rgba(240, 198, 30, 0.12);
+  --warning-border: rgba(240, 198, 30, 0.3);
+
+  --error-text: #F07A70;
+  --error-mid:  #E85C5C;
+  --error-dark: #C94343;
+  --error-bg:   rgba(220, 60, 50, 0.15);
+
+  --info-text: #7EB5E8;
+  --info-mid:  #5A9AD8;
+  --info-link: #6B9FE8;
+  --info-bg:   rgba(90, 154, 216, 0.15);
+
+  /* ── Glass Card ──────────────────────────────────────────── */
+  --glass-bg:     rgba(36, 34, 32, 0.88);
   --glass-border: rgba(74, 70, 64, 0.5);
 
+  /* ── Shadows ─────────────────────────────────────────────── */
+  --shadow-xs: 0 1px 2px rgba(0, 0, 0, 0.2);
   --shadow-sm: 0 2px 8px rgba(0, 0, 0, 0.3);
   --shadow-md: 0 4px 16px rgba(0, 0, 0, 0.4);
   --shadow-lg: 0 8px 32px rgba(0, 0, 0, 0.5);
+  --shadow-xl: 0 16px 48px rgba(0, 0, 0, 0.6);
+
+  /* ── Legacy variable mappings ────────────────────────────── */
+  --bg:      var(--bg-base);
+  --surface: var(--bg-surface);
+  --border:  var(--border-primary);
+  --text:    var(--text-primary);
+  --text2:   var(--text-secondary);
+  --text3:   var(--text-tertiary);
+  --accent:  var(--accent-yellow);
+  --accent-soft: rgba(240, 198, 30, 0.15);
 }
 
 /* ══════════════════════════════════════════════════════════════
@@ -170,7 +215,7 @@ body {
 
 .btn-primary {
   background: var(--accent-yellow);
-  color: var(--text-primary);
+  color: #161513;
   font-weight: 600;
   border: none;
   border-radius: 12px;
