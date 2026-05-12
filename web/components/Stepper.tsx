@@ -1,6 +1,7 @@
 'use client'
 
 import { useWizard, currentStep } from '@/context/wizard'
+import { motion } from 'framer-motion'
 
 const STEPS = [
   { n: 1, label: 'Upload',   icon: '📄' },
@@ -18,31 +19,36 @@ export default function Stepper() {
       {/* Desktop: horizontal bar */}
       <div
         className="hidden md:flex items-center px-6 py-3 border-b gap-0"
-        style={{ background: 'var(--surface)', borderColor: 'var(--border)' }}
+        style={{ background: 'var(--bg-surface)', borderColor: 'var(--border-soft)' }}
       >
         {STEPS.map((s, i) => (
           <div key={s.n} className="flex items-center flex-1 last:flex-none">
             <div className="flex items-center gap-2">
-              <div
+              <motion.div
+                initial={false}
+                animate={{
+                  scale: s.n === cur ? 1.05 : 1,
+                }}
+                transition={{ type: 'spring', stiffness: 400, damping: 25 }}
                 className="w-8 h-8 rounded-full flex items-center justify-center text-xs font-bold transition-all duration-200 flex-shrink-0"
                 style={
                   s.n < cur
-                    ? { background: '#10b981', color: '#fff' }
+                    ? { background: 'var(--success-alt)', color: '#fff' }
                     : s.n === cur
                     ? {
-                        background: 'var(--accent)',
-                        color: '#fff',
-                        boxShadow: '0 0 0 4px var(--accent-soft)',
+                        background: 'var(--accent-yellow)',
+                        color: 'var(--text-primary)',
+                        boxShadow: '0 0 0 4px rgba(240, 198, 30, 0.15)',
                       }
-                    : { background: 'var(--surface2)', color: 'var(--text3)', border: '1px solid var(--border2)' }
+                    : { background: 'var(--bg-muted)', color: 'var(--text-tertiary)', border: '1px solid var(--border-mid)' }
                 }
               >
                 {s.n < cur ? '✓' : s.n}
-              </div>
+              </motion.div>
               <span
                 className="text-sm font-medium"
                 style={{
-                  color: s.n < cur ? '#10b981' : s.n === cur ? 'var(--text)' : 'var(--text3)',
+                  color: s.n < cur ? 'var(--success-text)' : s.n === cur ? 'var(--text-primary)' : 'var(--text-tertiary)',
                   fontWeight: s.n === cur ? 600 : 400,
                 }}
               >
@@ -50,8 +56,12 @@ export default function Stepper() {
               </span>
             </div>
             {i < STEPS.length - 1 && (
-              <div className="flex-1 mx-3 h-px transition-all duration-300"
-                style={{ background: s.n < cur ? '#10b981' : 'var(--border)' }}
+              <motion.div
+                initial={false}
+                animate={{ scaleX: s.n < cur ? 1 : 0.3, opacity: s.n < cur ? 1 : 0.5 }}
+                transition={{ duration: 0.3 }}
+                className="flex-1 mx-3 h-px origin-left"
+                style={{ background: s.n < cur ? 'var(--success-alt)' : 'var(--border-mid)' }}
               />
             )}
           </div>
@@ -60,36 +70,39 @@ export default function Stepper() {
 
       {/* Mobile: fixed bottom pill */}
       <div className="md:hidden fixed bottom-0 left-0 right-0 z-50 px-4 pb-safe pb-4">
-        <div
-          className="rounded-2xl px-5 py-3 flex items-center justify-between border"
-          style={{
-            background: 'var(--surface)',
-            borderColor: 'var(--border2)',
-            boxShadow: 'var(--shadow-lg)',
-          }}
+        <motion.div
+          initial={{ y: 20, opacity: 0 }}
+          animate={{ y: 0, opacity: 1 }}
+          transition={{ delay: 0.2 }}
+          className="glass-card px-5 py-3 flex items-center justify-between"
         >
-          <span className="text-xs font-medium" style={{ color: 'var(--text3)' }}>
+          <span className="text-xs font-medium" style={{ color: 'var(--text-tertiary)' }}>
             Step {cur} of {STEPS.length}
           </span>
           <div className="flex items-center gap-1.5">
             {STEPS.map(s => (
-              <div
+              <motion.div
                 key={s.n}
-                className="rounded-full transition-all duration-300"
-                style={
-                  s.n === cur
-                    ? { width: 24, height: 8, background: 'var(--accent)' }
+                initial={false}
+                animate={{
+                  width: s.n === cur ? 24 : 8,
+                }}
+                transition={{ type: 'spring', stiffness: 400, damping: 25 }}
+                className="rounded-full h-2"
+                style={{
+                  background: s.n === cur
+                    ? 'var(--accent-yellow)'
                     : s.n < cur
-                    ? { width: 8, height: 8, background: '#10b981' }
-                    : { width: 8, height: 8, background: 'var(--border2)' }
-                }
+                    ? 'var(--success-alt)'
+                    : 'var(--border-mid)',
+                }}
               />
             ))}
           </div>
-          <span className="text-sm font-semibold" style={{ color: 'var(--text)' }}>
+          <span className="text-sm font-semibold" style={{ color: 'var(--text-primary)' }}>
             {STEPS.find(s => s.n === cur)?.label}
           </span>
-        </div>
+        </motion.div>
       </div>
     </>
   )

@@ -2,6 +2,7 @@
 
 import Link from 'next/link'
 import { useState, useEffect, useRef } from 'react'
+import { motion, AnimatePresence } from 'framer-motion'
 
 interface Props {
   role: string
@@ -23,7 +24,6 @@ export default function NavLinks({ role, current }: Props) {
   const visible = links.filter(l => l.roles.includes(role))
   if (visible.length <= 1) return null
 
-  // Close menu on outside click
   useEffect(() => {
     if (!mobileOpen) return
     function handler(e: MouseEvent) {
@@ -36,8 +36,9 @@ export default function NavLinks({ role, current }: Props) {
   }, [mobileOpen])
 
   const linkStyle = (id: typeof current) => ({
-    color: current === id ? 'var(--accent)' : 'var(--text3)',
-    background: current === id ? 'var(--accent-soft)' : 'transparent',
+    color: current === id ? 'var(--text-primary)' : 'var(--text-tertiary)',
+    background: current === id ? 'var(--accent-warm-tint)' : 'transparent',
+    borderColor: current === id ? 'var(--border-warm)' : 'transparent',
   })
 
   return (
@@ -48,7 +49,7 @@ export default function NavLinks({ role, current }: Props) {
           <Link
             key={l.href}
             href={l.href}
-            className="px-3 py-1.5 rounded-lg text-xs font-semibold transition-all"
+            className="px-3 py-1.5 rounded-lg text-xs font-semibold transition-all border"
             style={linkStyle(l.id)}
           >
             {l.label}
@@ -56,37 +57,55 @@ export default function NavLinks({ role, current }: Props) {
         ))}
       </nav>
 
-      {/* Mobile hamburger — order:-1 makes it the first child in parent flex */}
+      {/* Mobile hamburger */}
       <div ref={menuRef} className="relative md:hidden" style={{ order: -1 }}>
-        <button
+        <motion.button
           onClick={() => setMobileOpen(o => !o)}
           aria-label="Navigation menu"
+          whileTap={{ scale: 0.95 }}
           className="w-8 h-8 flex flex-col items-center justify-center gap-[5px] rounded-lg transition"
-          style={{ background: mobileOpen ? 'var(--accent-soft)' : 'transparent' }}
+          style={{ background: mobileOpen ? 'var(--accent-warm-tint)' : 'transparent' }}
         >
-          <span className="w-4 h-0.5 rounded-full block transition-all" style={{ background: mobileOpen ? 'var(--accent)' : 'var(--text2)' }} />
-          <span className="w-4 h-0.5 rounded-full block transition-all" style={{ background: mobileOpen ? 'var(--accent)' : 'var(--text2)' }} />
-          <span className="w-4 h-0.5 rounded-full block transition-all" style={{ background: mobileOpen ? 'var(--accent)' : 'var(--text2)' }} />
-        </button>
+          <motion.span
+            animate={{ rotate: mobileOpen ? 45 : 0, y: mobileOpen ? 6 : 0 }}
+            className="w-4 h-0.5 rounded-full block"
+            style={{ background: mobileOpen ? 'var(--accent-sand)' : 'var(--text-secondary)' }}
+          />
+          <motion.span
+            animate={{ opacity: mobileOpen ? 0 : 1 }}
+            className="w-4 h-0.5 rounded-full block"
+            style={{ background: mobileOpen ? 'var(--accent-sand)' : 'var(--text-secondary)' }}
+          />
+          <motion.span
+            animate={{ rotate: mobileOpen ? -45 : 0, y: mobileOpen ? -6 : 0 }}
+            className="w-4 h-0.5 rounded-full block"
+            style={{ background: mobileOpen ? 'var(--accent-sand)' : 'var(--text-secondary)' }}
+          />
+        </motion.button>
 
-        {mobileOpen && (
-          <div
-            className="absolute top-10 left-0 z-50 rounded-xl border p-1.5 min-w-[120px]"
-            style={{ background: 'var(--surface)', borderColor: 'var(--border)', boxShadow: '0 8px 24px rgba(0,0,0,0.15)' }}
-          >
-            {visible.map(l => (
-              <Link
-                key={l.href}
-                href={l.href}
-                onClick={() => setMobileOpen(false)}
-                className="block px-3 py-2 rounded-lg text-xs font-semibold transition-all"
-                style={linkStyle(l.id)}
-              >
-                {l.label}
-              </Link>
-            ))}
-          </div>
-        )}
+        <AnimatePresence>
+          {mobileOpen && (
+            <motion.div
+              initial={{ opacity: 0, y: -8, scale: 0.95 }}
+              animate={{ opacity: 1, y: 0, scale: 1 }}
+              exit={{ opacity: 0, y: -8, scale: 0.95 }}
+              transition={{ duration: 0.15 }}
+              className="absolute top-10 left-0 z-50 glass-card p-1.5 min-w-[120px]"
+            >
+              {visible.map(l => (
+                <Link
+                  key={l.href}
+                  href={l.href}
+                  onClick={() => setMobileOpen(false)}
+                  className="block px-3 py-2 rounded-lg text-xs font-semibold transition-all"
+                  style={linkStyle(l.id)}
+                >
+                  {l.label}
+                </Link>
+              ))}
+            </motion.div>
+          )}
+        </AnimatePresence>
       </div>
     </>
   )

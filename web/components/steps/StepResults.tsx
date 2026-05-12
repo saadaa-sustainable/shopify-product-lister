@@ -4,13 +4,14 @@ import { useEffect, useRef } from 'react'
 import { useWizard } from '@/context/wizard'
 import type { UploadOutcome } from '@/context/wizard'
 import Card from '@/components/ui/Card'
+import { motion } from 'framer-motion'
 
 function StatusBadge({ status }: { status: UploadOutcome['status'] }) {
   const config: Record<UploadOutcome['status'], { label: string; color: string; bg: string; border: string }> = {
-    success: { label: 'Success', color: '#059669', bg: 'rgba(5,150,105,0.12)',   border: 'rgba(5,150,105,0.28)'  },
-    partial:  { label: 'Partial', color: '#b45309', bg: 'rgba(217,119,6,0.12)',  border: 'rgba(217,119,6,0.28)'  },
-    error:    { label: 'Failed',  color: '#dc2626', bg: 'rgba(220,38,38,0.12)',  border: 'rgba(220,38,38,0.28)'  },
-    skipped:  { label: 'Skipped', color: 'var(--text3)', bg: 'var(--surface2)', border: 'var(--border2)'         },
+    success: { label: 'Success', color: 'var(--success-text)', bg: 'var(--success-bg)',   border: 'rgba(79, 175, 125, 0.3)'  },
+    partial:  { label: 'Partial', color: 'var(--warning-text)', bg: 'var(--warning-bg)',  border: 'var(--warning-border)'  },
+    error:    { label: 'Failed',  color: 'var(--error-text)', bg: 'var(--error-bg)',  border: 'rgba(192, 57, 43, 0.3)'  },
+    skipped:  { label: 'Skipped', color: 'var(--text-tertiary)', bg: 'var(--bg-muted)', border: 'var(--border-mid)'         },
   }
   const { label, color, bg, border } = config[status]
   return (
@@ -106,47 +107,64 @@ export default function StepResults() {
       {/* Stats grid */}
       <div className="grid grid-cols-4 gap-3 mb-5">
         {[
-          { label: 'Created', value: s, color: '#10b981', bg: 'rgba(16,185,129,0.1)',  border: 'rgba(16,185,129,0.2)' },
-          { label: 'Partial', value: p, color: '#fbbf24', bg: 'rgba(251,191,36,0.1)',  border: 'rgba(251,191,36,0.2)' },
-          { label: 'Failed',  value: e, color: '#f87171', bg: 'rgba(248,113,113,0.1)', border: 'rgba(248,113,113,0.2)' },
-          { label: 'Total',   value: outcomes.length, color: 'var(--text)', bg: 'var(--surface2)', border: 'var(--border)' },
-        ].map(({ label, value, color, bg, border }) => (
-          <div key={label} className="rounded-xl p-3 text-center border"
-            style={{ background: bg, borderColor: border }}>
+          { label: 'Created', value: s, color: 'var(--success-text)', bg: 'var(--success-bg)',  border: 'rgba(79, 175, 125, 0.2)' },
+          { label: 'Partial', value: p, color: 'var(--warning-text)', bg: 'var(--warning-bg)',  border: 'var(--warning-border)' },
+          { label: 'Failed',  value: e, color: 'var(--error-text)', bg: 'var(--error-bg)', border: 'rgba(192, 57, 43, 0.2)' },
+          { label: 'Total',   value: outcomes.length, color: 'var(--text-primary)', bg: 'var(--bg-muted)', border: 'var(--border-primary)' },
+        ].map(({ label, value, color, bg, border }, idx) => (
+          <motion.div
+            key={label}
+            initial={{ opacity: 0, y: 10 }}
+            animate={{ opacity: 1, y: 0 }}
+            transition={{ delay: idx * 0.08 }}
+            className="rounded-xl p-3 text-center border"
+            style={{ background: bg, borderColor: border }}
+          >
             <div className="text-2xl font-bold" style={{ color }}>{value}</div>
-            <div className="text-xs mt-0.5 font-medium" style={{ color: 'var(--text3)' }}>{label}</div>
-          </div>
+            <div className="text-xs mt-0.5 font-medium" style={{ color: 'var(--text-tertiary)' }}>{label}</div>
+          </motion.div>
         ))}
       </div>
 
       {/* Google Sheets chip */}
       {sheetLog && (
-        <div className={`mb-5 flex items-center gap-2 text-sm rounded-xl px-4 py-3 border ${
-          sheetLog.kind === 'ok'    ? 'bg-emerald-900/10 border-emerald-900/30 text-emerald-400' :
-          sheetLog.kind === 'error' ? 'bg-red-900/10 border-red-900/30 text-red-400' : ''
-        }`}
-          style={sheetLog.kind === 'skipped' ? { background: 'var(--surface2)', borderColor: 'var(--border2)', color: 'var(--text3)' } : {}}
+        <motion.div
+          initial={{ opacity: 0, y: -8 }}
+          animate={{ opacity: 1, y: 0 }}
+          className="mb-5 flex items-center gap-2 text-sm rounded-xl px-4 py-3 border"
+          style={
+            sheetLog.kind === 'ok'    ? { background: 'var(--success-bg)', borderColor: 'rgba(79, 175, 125, 0.3)', color: 'var(--success-text)' } :
+            sheetLog.kind === 'error' ? { background: 'var(--error-bg)', borderColor: 'rgba(192, 57, 43, 0.3)', color: 'var(--error-text)' } :
+            { background: 'var(--bg-muted)', borderColor: 'var(--border-mid)', color: 'var(--text-tertiary)' }
+          }
         >
           <span>📊</span>
           <span>Google Sheet: {sheetLog.msg}</span>
-        </div>
+        </motion.div>
       )}
 
       {/* Mobile: card list */}
       <div className="space-y-2 md:hidden">
-        {outcomes.map(o => (
-          <div key={o.rowIndex} className="rounded-xl px-4 py-3 border" style={{ background: 'var(--surface2)', borderColor: 'var(--border)' }}>
+        {outcomes.map((o, idx) => (
+          <motion.div
+            key={o.rowIndex}
+            initial={{ opacity: 0, y: 8 }}
+            animate={{ opacity: 1, y: 0 }}
+            transition={{ delay: idx * 0.03 }}
+            className="rounded-xl px-4 py-3 border"
+            style={{ background: 'var(--bg-muted)', borderColor: 'var(--border-primary)' }}
+          >
             <div className="flex items-start justify-between gap-2 mb-1.5">
               <div className="min-w-0">
-                <p className="text-sm font-semibold truncate" style={{ color: 'var(--text)' }}>{o.productName}</p>
-                <p className="text-xs mt-0.5" style={{ color: 'var(--text3)' }}>
+                <p className="text-sm font-semibold truncate" style={{ color: 'var(--text-primary)' }}>{o.productName}</p>
+                <p className="text-xs mt-0.5" style={{ color: 'var(--text-tertiary)' }}>
                   {o.handle ? `@${o.handle}` : `Row ${o.rowIndex}`}
                   {o.categorySet && ` · ${o.categorySet}`}
                 </p>
               </div>
               <StatusBadge status={o.status} />
             </div>
-            <div className="flex items-center gap-3 text-xs" style={{ color: 'var(--text3)' }}>
+            <div className="flex items-center gap-3 text-xs" style={{ color: 'var(--text-tertiary)' }}>
               {o.metafields.length > 0 && (
                 <span>Metafields: {o.metafields.filter(m => m.status === 'ok').length}/{o.metafields.length}</span>
               )}
@@ -155,27 +173,27 @@ export default function StepResults() {
             {adminLink(o.shopifyId) && (
               <a href={adminLink(o.shopifyId)!} target="_blank" rel="noopener noreferrer"
                 className="inline-block text-xs font-medium mt-2 transition hover:opacity-70"
-                style={{ color: 'var(--accent)' }}>
+                style={{ color: 'var(--accent-yellow)' }}>
                 View in Shopify admin ↗
               </a>
             )}
             {o.productError && (
-              <p className="text-xs text-red-400 mt-1.5 flex items-start gap-1">
+              <p className="text-xs mt-1.5 flex items-start gap-1" style={{ color: 'var(--error-text)' }}>
                 <span>·</span> {o.productError}
               </p>
             )}
-          </div>
+          </motion.div>
         ))}
       </div>
 
       {/* Desktop: table */}
-      <div className="hidden md:block overflow-x-auto rounded-xl border" style={{ borderColor: 'var(--border)' }}>
+      <div className="hidden md:block overflow-x-auto rounded-xl border" style={{ borderColor: 'var(--border-primary)' }}>
         <table className="w-full text-sm">
           <thead>
-            <tr style={{ background: 'var(--surface2)' }}>
+            <tr style={{ background: 'var(--bg-muted)' }}>
               {['Row', 'Product', 'Status', 'ID', 'Handle', 'Category', 'Metafields', 'Channels', ''].map(h => (
                 <th key={h} className="px-4 py-3 text-left font-semibold text-xs uppercase tracking-wide whitespace-nowrap"
-                  style={{ color: 'var(--text3)' }}>{h}</th>
+                  style={{ color: 'var(--text-tertiary)' }}>{h}</th>
               ))}
             </tr>
           </thead>
@@ -183,25 +201,25 @@ export default function StepResults() {
             {outcomes.map(o => {
               const mfOk = o.metafields.filter(m => m.status === 'ok').length
               return (
-                <tr key={o.rowIndex} className="tr-hover border-t" style={{ borderColor: 'var(--border)' }}>
-                  <td className="px-4 py-3 font-mono text-xs" style={{ color: 'var(--text3)' }}>{o.rowIndex}</td>
+                <tr key={o.rowIndex} className="border-t transition-colors hover:bg-[var(--bg-muted)]" style={{ borderColor: 'var(--border-soft)' }}>
+                  <td className="px-4 py-3 font-mono text-xs" style={{ color: 'var(--text-tertiary)' }}>{o.rowIndex}</td>
                   <td className="px-4 py-3 max-w-[200px]">
-                    <p className="font-semibold truncate text-sm" style={{ color: 'var(--text)' }}>{o.productName}</p>
+                    <p className="font-semibold truncate text-sm" style={{ color: 'var(--text-primary)' }}>{o.productName}</p>
                     {o.productError && (
-                      <p className="text-xs truncate mt-0.5" style={{ color: '#f87171' }} title={o.productError}>{o.productError}</p>
+                      <p className="text-xs truncate mt-0.5" style={{ color: 'var(--error-text)' }} title={o.productError}>{o.productError}</p>
                     )}
                   </td>
                   <td className="px-4 py-3"><StatusBadge status={o.status} /></td>
-                  <td className="px-4 py-3 font-mono text-xs" style={{ color: 'var(--text3)' }}>{o.shopifyId ?? '—'}</td>
-                  <td className="px-4 py-3 text-xs" style={{ color: 'var(--text2)' }}>{o.handle ?? '—'}</td>
-                  <td className="px-4 py-3 text-xs" style={{ color: 'var(--text2)' }}>{o.categorySet ?? '—'}</td>
-                  <td className="px-4 py-3 text-xs" style={{ color: 'var(--text2)' }}>{o.metafields.length ? `${mfOk}/${o.metafields.length}` : '—'}</td>
-                  <td className="px-4 py-3 text-xs" style={{ color: 'var(--text2)' }}>{o.channelsPublished}</td>
+                  <td className="px-4 py-3 font-mono text-xs" style={{ color: 'var(--text-tertiary)' }}>{o.shopifyId ?? '—'}</td>
+                  <td className="px-4 py-3 text-xs" style={{ color: 'var(--text-secondary)' }}>{o.handle ?? '—'}</td>
+                  <td className="px-4 py-3 text-xs" style={{ color: 'var(--text-secondary)' }}>{o.categorySet ?? '—'}</td>
+                  <td className="px-4 py-3 text-xs" style={{ color: 'var(--text-secondary)' }}>{o.metafields.length ? `${mfOk}/${o.metafields.length}` : '—'}</td>
+                  <td className="px-4 py-3 text-xs" style={{ color: 'var(--text-secondary)' }}>{o.channelsPublished}</td>
                   <td className="px-4 py-3">
                     {adminLink(o.shopifyId) && (
                       <a href={adminLink(o.shopifyId)!} target="_blank" rel="noopener noreferrer"
                         className="text-xs font-medium whitespace-nowrap transition hover:opacity-70"
-                        style={{ color: 'var(--accent)' }}>
+                        style={{ color: 'var(--accent-yellow)' }}>
                         View ↗
                       </a>
                     )}
@@ -215,36 +233,43 @@ export default function StepResults() {
 
       {/* Actions */}
       <div className="flex flex-col sm:flex-row gap-3 mt-5">
-        <button
+        <motion.button
           onClick={downloadCsv}
-          className="flex items-center justify-center gap-2 flex-1 sm:flex-none px-5 py-2.5 rounded-xl text-sm font-semibold border transition active:scale-95"
-          style={{ borderColor: '#059669', color: '#059669', background: 'transparent' }}
+          whileHover={{ scale: 1.02 }}
+          whileTap={{ scale: 0.98 }}
+          className="flex items-center justify-center gap-2 flex-1 sm:flex-none px-5 py-2.5 rounded-xl text-sm font-semibold border transition"
+          style={{ borderColor: 'var(--success-text)', color: 'var(--success-text)', background: 'transparent' }}
         >
           📥 CSV
-        </button>
-        <button
+        </motion.button>
+        <motion.button
           onClick={downloadExcel}
-          className="flex items-center justify-center gap-2 flex-1 sm:flex-none px-5 py-2.5 rounded-xl text-white text-sm font-semibold transition active:scale-95"
-          style={{ background: '#059669', boxShadow: '0 2px 10px rgba(5,150,105,0.35)' }}
+          whileHover={{ scale: 1.02 }}
+          whileTap={{ scale: 0.98 }}
+          className="flex items-center justify-center gap-2 flex-1 sm:flex-none px-5 py-2.5 rounded-xl text-white text-sm font-semibold transition"
+          style={{ background: 'var(--success-alt)', boxShadow: '0 2px 10px rgba(79, 175, 125, 0.35)' }}
         >
           📊 Excel
-        </button>
+        </motion.button>
         {e > 0 && (
-          <button
+          <motion.button
             onClick={() => dispatch({ type: 'RETRY_FAILED' })}
-            className="flex items-center justify-center gap-2 flex-1 sm:flex-none px-5 py-2.5 rounded-xl text-white text-sm font-semibold transition active:scale-95"
-            style={{ background: '#dc2626', boxShadow: '0 2px 10px rgba(220,38,38,0.35)' }}
+            whileHover={{ scale: 1.02 }}
+            whileTap={{ scale: 0.98 }}
+            className="flex items-center justify-center gap-2 flex-1 sm:flex-none px-5 py-2.5 rounded-xl text-white text-sm font-semibold transition"
+            style={{ background: 'var(--error-dark)', boxShadow: '0 2px 10px rgba(160, 58, 44, 0.35)' }}
           >
             Retry {e} failed row{e !== 1 ? 's' : ''}
-          </button>
+          </motion.button>
         )}
-        <button
+        <motion.button
           onClick={() => dispatch({ type: 'RESET' })}
-          className="flex items-center justify-center gap-2 flex-1 sm:flex-none px-5 py-2.5 rounded-xl border text-sm font-medium transition hover:opacity-80"
-          style={{ borderColor: 'var(--border2)', color: 'var(--text2)', background: 'var(--surface2)' }}
+          whileHover={{ scale: 1.02 }}
+          whileTap={{ scale: 0.98 }}
+          className="btn-secondary flex items-center justify-center gap-2 flex-1 sm:flex-none px-5 py-2.5"
         >
           ↩ Upload another file
-        </button>
+        </motion.button>
       </div>
     </Card>
     </div>

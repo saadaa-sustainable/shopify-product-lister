@@ -2,6 +2,7 @@
 
 import { useState, FormEvent } from 'react'
 import { useRouter } from 'next/navigation'
+import { motion } from 'framer-motion'
 
 export default function LoginPage() {
   const router = useRouter()
@@ -35,53 +36,55 @@ export default function LoginPage() {
     }
   }
 
-  const inputStyle = {
-    background: 'var(--surface2)',
-    borderColor: 'var(--border2)',
-    color: 'var(--text)',
-    outline: 'none',
-  }
-
   return (
-    <div className="min-h-screen flex items-center justify-center px-4" style={{ background: 'var(--bg)' }}>
+    <div className="min-h-screen flex items-center justify-center px-4" style={{ background: 'var(--bg-base)' }}>
+      {/* Warm gradient background */}
       <div
         className="fixed inset-0 pointer-events-none"
-        style={{ background: 'radial-gradient(ellipse 60% 50% at 50% 40%, rgba(99,102,241,0.08) 0%, transparent 70%)' }}
+        style={{ background: 'radial-gradient(ellipse 60% 50% at 50% 40%, rgba(240,198,30,0.08) 0%, transparent 70%)' }}
       />
 
-      <div className="relative w-full max-w-sm">
+      <motion.div
+        initial={{ opacity: 0, y: 20 }}
+        animate={{ opacity: 1, y: 0 }}
+        transition={{ duration: 0.5, ease: 'easeOut' }}
+        className="relative w-full max-w-sm"
+      >
         {/* Branding */}
-        <div className="text-center mb-8">
+        <motion.div
+          initial={{ opacity: 0, scale: 0.9 }}
+          animate={{ opacity: 1, scale: 1 }}
+          transition={{ duration: 0.4, delay: 0.1 }}
+          className="text-center mb-8"
+        >
           <div
-            className="w-16 h-16 rounded-2xl flex items-center justify-center text-3xl mx-auto mb-4"
+            className="w-16 h-16 rounded-2xl flex items-center justify-center text-2xl font-bold mx-auto mb-4"
             style={{
-              background: 'var(--accent-soft)',
-              border: '1px solid rgba(99,102,241,0.3)',
-              boxShadow: '0 0 40px rgba(99,102,241,0.15)',
+              background: 'var(--accent-yellow)',
+              color: 'var(--text-primary)',
+              boxShadow: '0 4px 24px rgba(240,198,30,0.25)',
             }}
           >
-            🛍️
+            S
           </div>
-          <h1 className="text-2xl font-bold tracking-tight" style={{ color: 'var(--text)' }}>
-            Saadaa Shopify Product Lister
+          <h1 className="text-2xl font-bold tracking-tight" style={{ color: 'var(--text-primary)' }}>
+            Saadaa Product Lister
           </h1>
-          <p className="text-sm mt-1.5" style={{ color: 'var(--text3)' }}>
+          <p className="text-sm mt-1.5" style={{ color: 'var(--text-tertiary)' }}>
             Sign in with your team account
           </p>
-        </div>
+        </motion.div>
 
         {/* Login card */}
-        <div
-          className="rounded-2xl border p-6"
-          style={{
-            background: 'var(--surface)',
-            borderColor: 'var(--border)',
-            boxShadow: 'var(--shadow-lg)',
-          }}
+        <motion.div
+          initial={{ opacity: 0, y: 10 }}
+          animate={{ opacity: 1, y: 0 }}
+          transition={{ duration: 0.4, delay: 0.2 }}
+          className="glass-card p-6"
         >
           <form onSubmit={handleSubmit} className="space-y-4">
             <div>
-              <label className="block text-sm font-semibold mb-2" style={{ color: 'var(--text2)' }}>
+              <label className="block text-sm font-semibold mb-2" style={{ color: 'var(--text-secondary)' }}>
                 Email
               </label>
               <input
@@ -90,16 +93,13 @@ export default function LoginPage() {
                 value={email}
                 onChange={e => setEmail(e.target.value)}
                 placeholder="you@saadaa.in"
-                className="w-full px-4 py-3 rounded-xl border text-base transition-all"
-                style={inputStyle}
-                onFocus={e => { e.target.style.borderColor = 'var(--accent)'; e.target.style.boxShadow = '0 0 0 3px var(--accent-soft)' }}
-                onBlur={e => { e.target.style.borderColor = 'var(--border2)'; e.target.style.boxShadow = 'none' }}
+                className="input"
                 required
               />
             </div>
 
             <div>
-              <label className="block text-sm font-semibold mb-2" style={{ color: 'var(--text2)' }}>
+              <label className="block text-sm font-semibold mb-2" style={{ color: 'var(--text-secondary)' }}>
                 Password
               </label>
               <div className="relative">
@@ -108,10 +108,7 @@ export default function LoginPage() {
                   value={password}
                   onChange={e => setPassword(e.target.value)}
                   placeholder="Enter password"
-                  className="w-full px-4 py-3 pr-11 rounded-xl border text-base transition-all"
-                  style={inputStyle}
-                  onFocus={e => { e.target.style.borderColor = 'var(--accent)'; e.target.style.boxShadow = '0 0 0 3px var(--accent-soft)' }}
-                  onBlur={e => { e.target.style.borderColor = 'var(--border2)'; e.target.style.boxShadow = 'none' }}
+                  className="input pr-11"
                   required
                 />
                 <button
@@ -120,6 +117,7 @@ export default function LoginPage() {
                   className="absolute right-3 top-1/2 -translate-y-1/2 text-base transition-opacity hover:opacity-70"
                   tabIndex={-1}
                   aria-label={showPw ? 'Hide password' : 'Show password'}
+                  style={{ color: 'var(--text-tertiary)' }}
                 >
                   {showPw ? '🙈' : '👁'}
                 </button>
@@ -127,29 +125,38 @@ export default function LoginPage() {
             </div>
 
             {error && (
-              <div className="flex items-center gap-2 text-sm text-red-400 bg-red-900/15 border border-red-900/30 rounded-xl px-4 py-3">
+              <motion.div
+                initial={{ opacity: 0, x: -10 }}
+                animate={{ opacity: 1, x: 0 }}
+                className="flex items-center gap-2 text-sm rounded-xl px-4 py-3"
+                style={{ background: 'var(--error-bg)', color: 'var(--error-text)' }}
+              >
                 <span>⚠️</span> {error}
-              </div>
+              </motion.div>
             )}
 
-            <button
+            <motion.button
               type="submit"
               disabled={loading || !email || !password}
-              className="w-full py-3 rounded-xl text-white font-semibold text-base transition-all active:scale-[0.98] disabled:opacity-50 disabled:cursor-not-allowed"
-              style={{
-                background: 'var(--accent)',
-                boxShadow: loading || !email || !password ? 'none' : '0 2px 16px rgba(99,102,241,0.45)',
-              }}
+              whileHover={{ scale: loading ? 1 : 1.01 }}
+              whileTap={{ scale: loading ? 1 : 0.98 }}
+              className="btn-primary w-full"
             >
               {loading ? 'Signing in…' : 'Sign in →'}
-            </button>
+            </motion.button>
           </form>
-        </div>
+        </motion.div>
 
-        <p className="text-center text-xs mt-6" style={{ color: 'var(--text3)' }}>
+        <motion.p
+          initial={{ opacity: 0 }}
+          animate={{ opacity: 1 }}
+          transition={{ delay: 0.4 }}
+          className="text-center text-xs mt-6"
+          style={{ color: 'var(--text-tertiary)' }}
+        >
           Saadaa · Private access only
-        </p>
-      </div>
+        </motion.p>
+      </motion.div>
     </div>
   )
 }

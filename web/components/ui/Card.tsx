@@ -1,4 +1,7 @@
+'use client'
+
 import { ReactNode } from 'react'
+import { motion } from 'framer-motion'
 
 interface Props {
   icon: string
@@ -10,31 +13,33 @@ interface Props {
 
 export default function Card({ icon, title, subtitle, children, accent }: Props) {
   return (
-    <div
-      className="rounded-2xl border"
-      style={{
-        background: 'var(--surface)',
-        borderColor: accent ? 'rgba(99,102,241,0.35)' : 'var(--border)',
-        boxShadow: accent ? '0 0 0 1px rgba(99,102,241,0.1), var(--shadow-md)' : 'var(--shadow-sm)',
-      }}
+    <motion.div
+      initial={{ opacity: 0, y: 8 }}
+      animate={{ opacity: 1, y: 0 }}
+      transition={{ duration: 0.3, ease: 'easeOut' }}
+      className="glass-card"
+      style={accent ? {
+        borderColor: 'rgba(240, 198, 30, 0.35)',
+        boxShadow: '0 0 0 1px rgba(240, 198, 30, 0.1), var(--shadow-md)',
+      } : undefined}
     >
-      {/* Card header strip */}
+      {/* Card header */}
       <div
         className="flex items-center gap-3 px-5 md:px-6 py-4 border-b"
-        style={{ borderColor: 'var(--border)' }}
+        style={{ borderColor: 'var(--border-soft)' }}
       >
         <div
           className="w-9 h-9 rounded-xl flex items-center justify-center text-lg flex-shrink-0"
-          style={{ background: 'var(--accent-soft)', border: '1px solid rgba(99,102,241,0.2)' }}
+          style={{ background: 'var(--accent-warm-tint)', border: '1px solid var(--border-warm)' }}
         >
           {icon}
         </div>
         <div className="min-w-0">
-          <h2 className="font-bold text-sm md:text-base leading-tight" style={{ color: 'var(--text)' }}>
+          <h2 className="font-bold text-sm md:text-base leading-tight" style={{ color: 'var(--text-primary)' }}>
             {title}
           </h2>
           {subtitle && (
-            <p className="text-xs mt-0.5 truncate" style={{ color: 'var(--text3)' }}>
+            <p className="text-xs mt-0.5 truncate" style={{ color: 'var(--text-tertiary)' }}>
               {subtitle}
             </p>
           )}
@@ -45,6 +50,6 @@ export default function Card({ icon, title, subtitle, children, accent }: Props)
       <div className="p-5 md:p-6">
         {children}
       </div>
-    </div>
+    </motion.div>
   )
 }

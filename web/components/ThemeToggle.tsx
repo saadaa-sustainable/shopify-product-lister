@@ -1,6 +1,7 @@
 'use client'
 
 import { useEffect, useState } from 'react'
+import { motion } from 'framer-motion'
 
 export default function ThemeToggle() {
   const [dark, setDark] = useState(false)
@@ -25,19 +26,28 @@ export default function ThemeToggle() {
   }
 
   return (
-    <button
+    <motion.button
       onClick={toggle}
+      whileHover={{ scale: 1.02 }}
+      whileTap={{ scale: 0.95 }}
       title={dark ? 'Switch to light mode' : 'Switch to dark mode'}
-      className="flex items-center gap-1.5 px-3 py-1.5 rounded-lg border text-sm font-medium transition-all hover:opacity-80 active:scale-95"
+      className="flex items-center gap-1.5 px-3 py-1.5 rounded-lg border text-sm font-medium transition-colors"
       style={{
-        borderColor: 'var(--border2)',
-        background: 'var(--surface2)',
-        color: 'var(--text2)',
+        borderColor: 'var(--border-mid)',
+        background: 'var(--bg-muted)',
+        color: 'var(--text-secondary)',
         visibility: mounted ? 'visible' : 'hidden',
       }}
     >
-      <span className="text-base leading-none">{dark ? '🌙' : '☀️'}</span>
-      <span className="hidden sm:block">{dark ? 'Dark Mode' : 'Light Mode'}</span>
-    </button>
+      <motion.span
+        initial={false}
+        animate={{ rotate: dark ? 0 : 360 }}
+        transition={{ duration: 0.3 }}
+        className="text-base leading-none"
+      >
+        {dark ? '🌙' : '☀️'}
+      </motion.span>
+      <span className="hidden sm:block">{dark ? 'Dark' : 'Light'}</span>
+    </motion.button>
   )
 }
