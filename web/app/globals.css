@@ -358,8 +358,10 @@ body {
 }
 
 .badge-yellow {
-  background: var(--accent-yellow);
-  color: var(--text-primary);
+  background: var(--accent-warm-tint);
+  color: var(--accent-sand);
+  font-weight: 600;
+  border: 1px solid var(--border-warm);
 }
 
 /* ══════════════════════════════════════════════════════════════
