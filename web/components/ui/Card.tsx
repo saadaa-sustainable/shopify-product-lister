@@ -25,21 +25,21 @@ export default function Card({ icon, title, subtitle, children, accent }: Props)
     >
       {/* Card header */}
       <div
-        className="flex items-center gap-3 px-5 md:px-6 py-4 border-b"
+        className="flex items-center gap-2 sm:gap-3 px-3 sm:px-5 md:px-6 py-2.5 sm:py-4 border-b"
         style={{ borderColor: 'var(--border-soft)' }}
       >
         <div
-          className="w-9 h-9 rounded-xl flex items-center justify-center text-lg flex-shrink-0"
+          className="w-7 h-7 sm:w-9 sm:h-9 rounded-lg sm:rounded-xl flex items-center justify-center text-sm sm:text-lg flex-shrink-0"
           style={{ background: 'var(--accent-warm-tint)', border: '1px solid var(--border-warm)' }}
         >
           {icon}
         </div>
         <div className="min-w-0">
-          <h2 className="font-bold text-sm md:text-base leading-tight" style={{ color: 'var(--text-primary)' }}>
+          <h2 className="font-bold text-xs sm:text-sm md:text-base leading-tight" style={{ color: 'var(--text-primary)' }}>
             {title}
           </h2>
           {subtitle && (
-            <p className="text-xs mt-0.5 truncate" style={{ color: 'var(--text-tertiary)' }}>
+            <p className="text-[10px] sm:text-xs mt-0.5 truncate" style={{ color: 'var(--text-tertiary)' }}>
               {subtitle}
             </p>
           )}
@@ -47,7 +47,7 @@ export default function Card({ icon, title, subtitle, children, accent }: Props)
       </div>
 
       {/* Card body */}
-      <div className="p-5 md:p-6">
+      <div className="p-3 sm:p-5 md:p-6">
         {children}
       </div>
     </motion.div>

@@ -49,7 +49,7 @@ export default function StepUpload() {
   return (
     <Card icon="📄" title="Step 1 · Upload Excel" subtitle="Drop your products spreadsheet to get started">
 
-      <div className="mb-4">
+      <div className="mb-3 sm:mb-4">
         <HelpTips tips={UPLOAD_TIPS} label="How does this work?" />
       </div>
 
@@ -59,7 +59,7 @@ export default function StepUpload() {
         download
         whileHover={{ scale: 1.01 }}
         whileTap={{ scale: 0.99 }}
-        className="flex items-center gap-3 w-full mb-5 px-4 py-3 rounded-xl border text-sm font-medium"
+        className="flex items-center gap-2 sm:gap-3 w-full mb-3 sm:mb-5 px-3 sm:px-4 py-2.5 sm:py-3 rounded-lg sm:rounded-xl border text-xs sm:text-sm font-medium"
         style={{
           background: 'var(--bg-muted)',
           borderColor: 'var(--border-mid)',
@@ -68,16 +68,16 @@ export default function StepUpload() {
         }}
       >
         <div
-          className="w-8 h-8 rounded-lg flex items-center justify-center text-base flex-shrink-0"
+          className="w-7 h-7 sm:w-8 sm:h-8 rounded-lg flex items-center justify-center text-sm sm:text-base flex-shrink-0"
           style={{ background: 'var(--success-bg)', border: '1px solid rgba(79, 175, 125, 0.25)' }}
         >
           📥
         </div>
         <div className="flex-1 min-w-0">
-          <p className="font-semibold text-sm" style={{ color: 'var(--text-primary)' }}>Download sample template</p>
-          <p className="text-xs" style={{ color: 'var(--text-tertiary)' }}>Fill this Excel and upload below</p>
+          <p className="font-semibold text-xs sm:text-sm" style={{ color: 'var(--text-primary)' }}>Download template</p>
+          <p className="text-[10px] sm:text-xs" style={{ color: 'var(--text-tertiary)' }}>Fill & upload below</p>
         </div>
-        <span className="text-xs font-medium px-2 py-1 rounded-lg" style={{ background: 'var(--bg-ecru)', color: 'var(--text-tertiary)' }}>.xlsx</span>
+        <span className="text-[10px] sm:text-xs font-medium px-1.5 sm:px-2 py-0.5 sm:py-1 rounded-lg" style={{ background: 'var(--bg-ecru)', color: 'var(--text-tertiary)' }}>.xlsx</span>
       </motion.a>
 
       <AnimatePresence mode="wait">
@@ -88,20 +88,20 @@ export default function StepUpload() {
             initial={{ opacity: 0, y: 10 }}
             animate={{ opacity: 1, y: 0 }}
             exit={{ opacity: 0, y: -10 }}
-            className="flex flex-col sm:flex-row items-start sm:items-center justify-between gap-3 rounded-xl px-4 py-4 border"
+            className="flex flex-col sm:flex-row items-start sm:items-center justify-between gap-2 sm:gap-3 rounded-lg sm:rounded-xl px-3 sm:px-4 py-3 sm:py-4 border"
             style={{ background: 'var(--accent-warm-tint)', borderColor: 'rgba(240, 198, 30, 0.3)' }}
           >
-            <div className="flex items-center gap-3 min-w-0">
+            <div className="flex items-center gap-2 sm:gap-3 min-w-0">
               <div
-                className="w-10 h-10 rounded-xl flex items-center justify-center text-xl flex-shrink-0"
+                className="w-8 h-8 sm:w-10 sm:h-10 rounded-lg sm:rounded-xl flex items-center justify-center text-base sm:text-xl flex-shrink-0"
                 style={{ background: 'rgba(240, 198, 30, 0.2)', border: '1px solid rgba(240, 198, 30, 0.35)' }}
               >
                 📊
               </div>
               <div className="min-w-0">
-                <p className="text-sm font-semibold truncate" style={{ color: 'var(--text-primary)' }}>{state.filename}</p>
-                <p className="text-xs mt-0.5" style={{ color: 'var(--text-secondary)' }}>
-                  {state.rows.length} product{state.rows.length !== 1 ? 's' : ''} ready to process
+                <p className="text-xs sm:text-sm font-semibold truncate" style={{ color: 'var(--text-primary)' }}>{state.filename}</p>
+                <p className="text-[10px] sm:text-xs mt-0.5" style={{ color: 'var(--text-secondary)' }}>
+                  {state.rows.length} product{state.rows.length !== 1 ? 's' : ''} ready
                 </p>
               </div>
             </div>
@@ -109,9 +109,9 @@ export default function StepUpload() {
               whileHover={{ scale: 1.02 }}
               whileTap={{ scale: 0.98 }}
               onClick={() => dispatch({ type: 'RESET' })}
-              className="btn-secondary flex-shrink-0 text-xs px-3 py-1.5"
+              className="btn-secondary flex-shrink-0 text-[10px] sm:text-xs px-2.5 sm:px-3 py-1 sm:py-1.5"
             >
-              Change file
+              Change
             </motion.button>
           </motion.div>
         ) : (
@@ -121,7 +121,7 @@ export default function StepUpload() {
             initial={{ opacity: 0 }}
             animate={{ opacity: 1 }}
             exit={{ opacity: 0 }}
-            className="flex flex-col items-center justify-center text-center cursor-pointer rounded-2xl border-2 border-dashed px-6 py-12 transition-all duration-200"
+            className="flex flex-col items-center justify-center text-center cursor-pointer rounded-xl sm:rounded-2xl border-2 border-dashed px-4 sm:px-6 py-8 sm:py-12 transition-all duration-200"
             style={{
               borderColor: dragging ? 'var(--accent-yellow)' : 'var(--border-mid)',
               background: dragging ? 'var(--accent-warm-tint)' : 'transparent',
@@ -134,18 +134,18 @@ export default function StepUpload() {
             <input type="file" accept=".xlsx" onChange={onInput} className="sr-only" />
             <motion.div
               animate={{ scale: dragging ? 1.15 : 1 }}
-              className="text-4xl mb-4"
+              className="text-2xl sm:text-4xl mb-2 sm:mb-4"
             >
               {loading ? '⏳' : dragging ? '✨' : '📂'}
             </motion.div>
-            <p className="text-base font-semibold mb-1" style={{ color: 'var(--text-primary)' }}>
-              {loading ? 'Reading file…' : dragging ? 'Release to upload' : 'Drop your Excel file here'}
+            <p className="text-sm sm:text-base font-semibold mb-1" style={{ color: 'var(--text-primary)' }}>
+              {loading ? 'Reading file…' : dragging ? 'Release to upload' : 'Drop Excel here'}
             </p>
-            <p className="text-xs mb-5" style={{ color: 'var(--text-tertiary)' }}>
-              {loading ? 'Parsing rows…' : 'Supports .xlsx format only'}
+            <p className="text-[10px] sm:text-xs mb-3 sm:mb-5" style={{ color: 'var(--text-tertiary)' }}>
+              {loading ? 'Parsing…' : '.xlsx only'}
             </p>
             {!loading && (
-              <span className="btn-primary px-5 py-2.5 text-sm">
+              <span className="btn-primary px-4 sm:px-5 py-2 sm:py-2.5 text-xs sm:text-sm">
                 Browse file
               </span>
             )}

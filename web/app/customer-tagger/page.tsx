@@ -214,24 +214,25 @@ export default function CustomerTaggerPage() {
       >
         <motion.button
           onClick={() => setShowLogic(!showLogic)}
-          className="w-full flex items-center justify-between px-5 py-4 text-left"
+          className="w-full flex items-center justify-between px-3 sm:px-5 py-3 sm:py-4 text-left"
           whileTap={{ scale: 0.995 }}
           style={{ minHeight: 44 }}
         >
-          <div className="flex items-center gap-3">
-            <span className="text-lg">📋</span>
+          <div className="flex items-center gap-2 sm:gap-3">
+            <span className="text-sm sm:text-lg">📋</span>
             <div>
-              <p className="font-semibold text-sm" style={{ color: 'var(--text-primary)' }}>
-                How Customer Tagging Works
+              <p className="font-semibold text-xs sm:text-sm" style={{ color: 'var(--text-primary)' }}>
+                How Tagging Works
               </p>
-              <p className="text-xs" style={{ color: 'var(--text-tertiary)' }}>
-                Logic explanation and tag format
+              <p className="text-[10px] sm:text-xs" style={{ color: 'var(--text-tertiary)' }}>
+                Logic & format
               </p>
             </div>
           </div>
           <motion.span
             animate={{ rotate: showLogic ? 180 : 0 }}
             transition={{ duration: 0.2 }}
+            className="text-xs sm:text-sm"
             style={{ color: 'var(--text-tertiary)' }}
           >
             ▼
@@ -293,23 +294,23 @@ export default function CustomerTaggerPage() {
         initial={{ opacity: 0, y: 10 }}
         animate={{ opacity: 1, y: 0 }}
         transition={{ delay: 0.1 }}
-        className="glass-card p-5"
+        className="glass-card p-3 sm:p-5"
       >
-        <h2 className="font-semibold mb-2" style={{ color: 'var(--text-primary)' }}>
+        <h2 className="font-semibold text-xs sm:text-base mb-2" style={{ color: 'var(--text-primary)' }}>
           Search Customers
         </h2>
-        <div className="mb-4">
+        <div className="mb-3 sm:mb-4">
           <HelpTips tips={TAGGER_TIPS} label="How does this work?" />
         </div>
 
-        <div className="space-y-3">
+        <div className="space-y-2 sm:space-y-3">
           {filters.map((rule) => (
-            <div key={rule.id} className="flex flex-col sm:flex-row gap-2">
-              <div className="flex gap-2">
+            <div key={rule.id} className="flex flex-col sm:flex-row gap-1.5 sm:gap-2">
+              <div className="flex gap-1.5 sm:gap-2">
                 <select
                   value={rule.field}
                   onChange={e => updateRule(rule.id, { field: e.target.value as CustomerFilterField })}
-                  className="flex-1 sm:flex-none px-3 py-2.5 rounded-lg border text-sm"
+                  className="flex-1 sm:flex-none px-2 sm:px-3 py-2 sm:py-2.5 rounded-lg border text-xs sm:text-sm"
                   style={{ background: 'var(--bg-primary)', borderColor: 'var(--border-mid)', color: 'var(--text-primary)' }}
                 >
                   {FIELDS.map(f => (
@@ -320,7 +321,7 @@ export default function CustomerTaggerPage() {
                 <select
                   value={rule.operator}
                   onChange={e => updateRule(rule.id, { operator: e.target.value as CustomerFilterOperator })}
-                  className="flex-1 sm:flex-none px-3 py-2.5 rounded-lg border text-sm"
+                  className="flex-1 sm:flex-none px-2 sm:px-3 py-2 sm:py-2.5 rounded-lg border text-xs sm:text-sm"
                   style={{ background: 'var(--bg-primary)', borderColor: 'var(--border-mid)', color: 'var(--text-primary)' }}
                 >
                   {OPERATORS.map(o => (
@@ -331,7 +332,7 @@ export default function CustomerTaggerPage() {
                 {filters.length > 1 && (
                   <button
                     onClick={() => removeRule(rule.id)}
-                    className="sm:hidden p-2.5 rounded-lg hover:opacity-80 transition"
+                    className="sm:hidden p-2 rounded-lg hover:opacity-80 transition"
                     style={{ color: 'var(--error-text)', background: 'var(--error-bg)' }}
                     title="Remove rule"
                   >
@@ -340,13 +341,13 @@ export default function CustomerTaggerPage() {
                 )}
               </div>
 
-              <div className="flex gap-2 flex-1">
+              <div className="flex gap-1.5 sm:gap-2 flex-1">
                 <input
                   type="text"
                   value={rule.value}
                   onChange={e => updateRule(rule.id, { value: e.target.value })}
-                  placeholder="Search value..."
-                  className="flex-1 px-3 py-2.5 rounded-lg border text-sm"
+                  placeholder="Search..."
+                  className="flex-1 px-2 sm:px-3 py-2 sm:py-2.5 rounded-lg border text-xs sm:text-sm"
                   style={{ background: 'var(--bg-primary)', borderColor: 'var(--border-mid)', color: 'var(--text-primary)' }}
                   onKeyDown={e => { if (e.key === 'Enter') searchCustomers() }}
                 />
@@ -366,23 +367,23 @@ export default function CustomerTaggerPage() {
           ))}
         </div>
 
-        <div className="flex flex-col-reverse sm:flex-row sm:items-center gap-3 mt-4">
-          <button onClick={addRule} className="text-sm font-medium text-center sm:text-left" style={{ color: 'var(--accent-yellow)' }}>
+        <div className="flex flex-col-reverse sm:flex-row sm:items-center gap-2 sm:gap-3 mt-3 sm:mt-4">
+          <button onClick={addRule} className="text-xs sm:text-sm font-medium text-center sm:text-left" style={{ color: 'var(--accent-yellow)' }}>
             + Add Rule
           </button>
           <motion.button
             onClick={searchCustomers}
             disabled={loading}
-            className="btn-primary w-full sm:w-auto px-6 py-3 sm:py-2"
+            className="btn-primary w-full sm:w-auto px-4 sm:px-6 py-2.5 sm:py-2 text-xs sm:text-sm"
             whileHover={{ scale: 1.02 }}
             whileTap={{ scale: 0.98 }}
           >
             {loading ? (
               <span className="flex items-center gap-2">
-                <span className="w-4 h-4 border-2 border-current border-t-transparent rounded-full spin"></span>
+                <span className="w-3 h-3 sm:w-4 sm:h-4 border-2 border-current border-t-transparent rounded-full spin"></span>
                 Searching
               </span>
-            ) : 'Search Customers'}
+            ) : 'Search'}
           </motion.button>
         </div>
       </motion.div>
@@ -427,33 +428,33 @@ export default function CustomerTaggerPage() {
             exit={{ opacity: 0 }}
             className="glass-card overflow-hidden"
           >
-            <div className="px-5 py-3 border-b" style={{ borderColor: 'var(--border-soft)' }}>
-              <p className="font-semibold text-sm" style={{ color: 'var(--text-primary)' }}>
+            <div className="px-3 sm:px-5 py-2 sm:py-3 border-b" style={{ borderColor: 'var(--border-soft)' }}>
+              <p className="font-semibold text-xs sm:text-sm" style={{ color: 'var(--text-primary)' }}>
                 Found {customers.length} customers
               </p>
             </div>
-            <div>
+            <div className="grid grid-cols-1 sm:grid-cols-2">
               {customers.map((c, idx) => (
                 <motion.div
                   key={c.id}
                   variants={itemVariants}
                   onClick={() => computeProperties(c)}
-                  className="px-5 py-4 flex justify-between items-center cursor-pointer border-b last:border-b-0"
+                  className="px-3 sm:px-5 py-3 sm:py-4 flex justify-between items-center cursor-pointer border-b sm:border-r sm:last:border-r-0 last:border-b-0"
                   style={{ borderColor: 'var(--border-soft)' }}
                   whileHover={{ backgroundColor: 'var(--bg-ecru)' }}
                   whileTap={{ scale: 0.995 }}
                 >
-                  <div>
-                    <p className="font-medium text-sm" style={{ color: 'var(--text-primary)' }}>
+                  <div className="min-w-0 flex-1">
+                    <p className="font-medium text-xs sm:text-sm truncate" style={{ color: 'var(--text-primary)' }}>
                       {c.firstName} {c.lastName}
                     </p>
-                    <p className="text-xs" style={{ color: 'var(--text-tertiary)' }}>{c.email}</p>
-                    <p className="text-xs mt-1" style={{ color: 'var(--text-tertiary)' }}>
+                    <p className="text-[10px] sm:text-xs truncate" style={{ color: 'var(--text-tertiary)' }}>{c.email}</p>
+                    <p className="text-[10px] sm:text-xs mt-0.5 sm:mt-1 truncate" style={{ color: 'var(--text-tertiary)' }}>
                       {c.ordersCount} orders · ₹{Math.round(parseFloat(c.totalSpent)).toLocaleString()}
                       {c.defaultAddress && ` · ${c.defaultAddress.city}`}
                     </p>
                   </div>
-                  <span className="badge-yellow px-3 py-1.5 rounded-lg text-xs">
+                  <span className="badge-yellow px-2 sm:px-3 py-1 sm:py-1.5 rounded-lg text-[10px] sm:text-xs flex-shrink-0 ml-2">
                     Compute →
                   </span>
                 </motion.div>
@@ -492,20 +493,20 @@ export default function CustomerTaggerPage() {
             variants={containerVariants}
             initial="hidden"
             animate="visible"
-            className="space-y-4"
+            className="space-y-3 sm:space-y-4"
           >
             {/* Customer Header */}
-            <motion.div variants={itemVariants} className="glass-card p-5">
-              <div className="flex justify-between items-start mb-4">
-                <div>
-                  <h2 className="text-lg font-bold" style={{ color: 'var(--text-primary)' }}>
+            <motion.div variants={itemVariants} className="glass-card p-3 sm:p-5">
+              <div className="flex justify-between items-start mb-3 sm:mb-4">
+                <div className="min-w-0 flex-1">
+                  <h2 className="text-sm sm:text-lg font-bold truncate" style={{ color: 'var(--text-primary)' }}>
                     {selectedCustomer.firstName} {selectedCustomer.lastName}
                   </h2>
-                  <p className="text-sm" style={{ color: 'var(--text-secondary)' }}>{selectedCustomer.email}</p>
+                  <p className="text-xs sm:text-sm truncate" style={{ color: 'var(--text-secondary)' }}>{selectedCustomer.email}</p>
                 </div>
                 <motion.button
                   onClick={() => { setSelectedCustomer(null); setTagPreview(null) }}
-                  className="btn-ghost text-xs"
+                  className="btn-ghost text-[10px] sm:text-xs flex-shrink-0 ml-2"
                   whileHover={{ scale: 1.02 }}
                   whileTap={{ scale: 0.98 }}
                 >
@@ -515,16 +516,16 @@ export default function CustomerTaggerPage() {
 
               {tagPreview.existingTags.length > 0 && (
                 <div>
-                  <p className="text-xs font-medium mb-2" style={{ color: 'var(--text-tertiary)' }}>
+                  <p className="text-[10px] sm:text-xs font-medium mb-1.5 sm:mb-2" style={{ color: 'var(--text-tertiary)' }}>
                     Existing Tags ({tagPreview.existingTags.length})
                   </p>
-                  <div className="flex flex-wrap gap-1.5">
-                    {tagPreview.existingTags.slice(0, 15).map((tag) => (
-                      <span key={tag} className="tag text-xs">{tag}</span>
+                  <div className="flex flex-wrap gap-1 sm:gap-1.5">
+                    {tagPreview.existingTags.slice(0, 10).map((tag) => (
+                      <span key={tag} className="tag text-[10px] sm:text-xs">{tag}</span>
                     ))}
-                    {tagPreview.existingTags.length > 15 && (
-                      <span className="text-xs" style={{ color: 'var(--text-tertiary)' }}>
-                        +{tagPreview.existingTags.length - 15} more
+                    {tagPreview.existingTags.length > 10 && (
+                      <span className="text-[10px] sm:text-xs" style={{ color: 'var(--text-tertiary)' }}>
+                        +{tagPreview.existingTags.length - 10} more
                       </span>
                     )}
                   </div>
@@ -539,23 +540,23 @@ export default function CustomerTaggerPage() {
                 variants={itemVariants}
                 className="glass-card overflow-hidden"
               >
-                <div className="px-5 py-3 border-b flex items-center gap-2" style={{ borderColor: 'var(--border-soft)' }}>
-                  <span>{groupIcons[group] || '📌'}</span>
-                  <p className="font-semibold text-sm" style={{ color: 'var(--text-primary)' }}>{group}</p>
-                  <span className="ml-auto badge-yellow text-xs">{props.length}</span>
+                <div className="px-3 sm:px-5 py-2 sm:py-3 border-b flex items-center gap-1.5 sm:gap-2" style={{ borderColor: 'var(--border-soft)' }}>
+                  <span className="text-sm sm:text-base">{groupIcons[group] || '📌'}</span>
+                  <p className="font-semibold text-xs sm:text-sm" style={{ color: 'var(--text-primary)' }}>{group}</p>
+                  <span className="ml-auto badge-yellow text-[10px] sm:text-xs">{props.length}</span>
                 </div>
-                <div>
+                <div className="grid grid-cols-1 sm:grid-cols-2">
                   {props.map((prop, i) => (
                     <div
                       key={prop.name}
-                      className="px-5 py-3 flex justify-between items-center border-b last:border-b-0"
+                      className="px-3 sm:px-5 py-2 sm:py-3 flex justify-between items-center border-b sm:border-r sm:last:border-r-0 last:border-b-0"
                       style={{ borderColor: 'var(--border-soft)' }}
                     >
-                      <div>
-                        <p className="font-medium text-sm" style={{ color: 'var(--text-primary)' }}>{prop.name}</p>
-                        <p className="text-xs" style={{ color: 'var(--text-tertiary)' }}>{prop.source}</p>
+                      <div className="min-w-0 flex-1">
+                        <p className="font-medium text-xs sm:text-sm truncate" style={{ color: 'var(--text-primary)' }}>{prop.name}</p>
+                        <p className="text-[10px] sm:text-xs truncate" style={{ color: 'var(--text-tertiary)' }}>{prop.source}</p>
                       </div>
-                      <span className="tag-success text-xs font-mono">{prop.tag}</span>
+                      <span className="tag-success text-[10px] sm:text-xs font-mono flex-shrink-0 ml-2">{prop.tag}</span>
                     </div>
                   ))}
                 </div>
@@ -563,45 +564,45 @@ export default function CustomerTaggerPage() {
             ))}
 
             {/* Apply Tags */}
-            <motion.div variants={itemVariants} className="glass-card p-5">
-              <div className="flex items-center justify-between mb-4">
+            <motion.div variants={itemVariants} className="glass-card p-3 sm:p-5">
+              <div className="flex items-center justify-between mb-3 sm:mb-4">
                 <div>
-                  <p className="font-semibold text-sm" style={{ color: 'var(--text-primary)' }}>
-                    New Tags to Apply
+                  <p className="font-semibold text-xs sm:text-sm" style={{ color: 'var(--text-primary)' }}>
+                    New Tags
                   </p>
-                  <p className="text-xs" style={{ color: 'var(--text-tertiary)' }}>
-                    {tagPreview.newTags.length} tags will be added
+                  <p className="text-[10px] sm:text-xs" style={{ color: 'var(--text-tertiary)' }}>
+                    {tagPreview.newTags.length} to add
                   </p>
                 </div>
                 {tagPreview.newTags.length > 0 && (
                   <motion.button
                     onClick={applyTags}
                     disabled={applying}
-                    className="btn-primary px-5 text-sm"
+                    className="btn-primary px-3 sm:px-5 py-2 text-xs sm:text-sm"
                     whileHover={{ scale: 1.02 }}
                     whileTap={{ scale: 0.98 }}
                   >
-                    {applying ? 'Applying...' : `Apply ${tagPreview.newTags.length} Tags`}
+                    {applying ? 'Applying...' : `Apply ${tagPreview.newTags.length}`}
                   </motion.button>
                 )}
               </div>
 
               {tagPreview.newTags.length > 0 ? (
-                <div className="flex flex-wrap gap-2">
+                <div className="flex flex-wrap gap-1.5 sm:gap-2">
                   {tagPreview.newTags.map((tag) => (
                     <motion.span
                       key={tag}
                       initial={{ opacity: 0, scale: 0.9 }}
                       animate={{ opacity: 1, scale: 1 }}
-                      className="tag-success text-xs font-mono"
+                      className="tag-success text-[10px] sm:text-xs font-mono"
                     >
                       {tag}
                     </motion.span>
                   ))}
                 </div>
               ) : (
-                <p className="text-sm text-center py-4" style={{ color: 'var(--text-tertiary)' }}>
-                  All computed tags already exist
+                <p className="text-xs sm:text-sm text-center py-3 sm:py-4" style={{ color: 'var(--text-tertiary)' }}>
+                  All tags exist
                 </p>
               )}
             </motion.div>

@@ -334,37 +334,37 @@ export default function GraphicUploader() {
       {/* Single image delete confirmation modal */}
       {deleteConfirm && (
         <div
-          className="fixed inset-0 z-50 flex items-center justify-center p-4"
+          className="fixed inset-0 z-50 flex items-center justify-center p-3 sm:p-4"
           style={{ background: 'rgba(0,0,0,0.6)' }}
           onClick={() => setDeleteConfirm(null)}
         >
           <div
-            className="rounded-2xl border p-6 w-full max-w-sm"
+            className="rounded-xl sm:rounded-2xl border p-4 sm:p-6 w-full max-w-xs sm:max-w-sm"
             style={{ background: 'var(--surface)', borderColor: 'var(--border)', boxShadow: '0 8px 40px rgba(0,0,0,0.35)' }}
             onClick={e => e.stopPropagation()}
           >
-            <div className="w-12 h-12 rounded-full flex items-center justify-center mx-auto mb-4"
+            <div className="w-10 h-10 sm:w-12 sm:h-12 rounded-full flex items-center justify-center mx-auto mb-3 sm:mb-4"
               style={{ background: 'rgba(220,38,38,0.1)' }}>
-              <svg viewBox="0 0 24 24" fill="none" stroke="#dc2626" strokeWidth={2} strokeLinecap="round" strokeLinejoin="round" className="w-6 h-6">
+              <svg viewBox="0 0 24 24" fill="none" stroke="#dc2626" strokeWidth={2} strokeLinecap="round" strokeLinejoin="round" className="w-5 h-5 sm:w-6 sm:h-6">
                 <polyline points="3 6 5 6 21 6"/><path d="M19 6l-1 14a2 2 0 0 1-2 2H8a2 2 0 0 1-2-2L5 6"/><path d="M10 11v6"/><path d="M14 11v6"/><path d="M9 6V4a1 1 0 0 1 1-1h4a1 1 0 0 1 1 1v2"/>
               </svg>
             </div>
-            <h3 className="text-center font-bold text-base mb-1" style={{ color: 'var(--text)' }}>Delete this image?</h3>
-            <p className="text-center text-xs mb-1" style={{ color: 'var(--text2)' }}>{deleteConfirm.productTitle}</p>
-            <p className="text-center text-xs mb-5" style={{ color: 'var(--text3)' }}>
-              You&apos;ll have 10 seconds to undo after confirming.
+            <h3 className="text-center font-bold text-sm sm:text-base mb-1" style={{ color: 'var(--text)' }}>Delete image?</h3>
+            <p className="text-center text-[10px] sm:text-xs mb-1 truncate px-2" style={{ color: 'var(--text2)' }}>{deleteConfirm.productTitle}</p>
+            <p className="text-center text-[10px] sm:text-xs mb-4 sm:mb-5" style={{ color: 'var(--text3)' }}>
+              10s to undo after confirm.
             </p>
-            <div className="flex gap-3">
+            <div className="flex gap-2 sm:gap-3">
               <button
                 onClick={() => setDeleteConfirm(null)}
-                className="flex-1 py-2.5 rounded-xl text-sm font-semibold border transition hover:opacity-80"
+                className="flex-1 py-2 sm:py-2.5 rounded-lg sm:rounded-xl text-xs sm:text-sm font-semibold border transition hover:opacity-80"
                 style={{ borderColor: 'var(--border2)', color: 'var(--text2)', background: 'var(--surface2)' }}
               >
                 Cancel
               </button>
               <button
                 onClick={() => { initiateDelete(deleteConfirm.productId, deleteConfirm.imgId); setDeleteConfirm(null) }}
-                className="flex-1 py-2.5 rounded-xl text-sm font-semibold text-white transition hover:opacity-80"
+                className="flex-1 py-2 sm:py-2.5 rounded-lg sm:rounded-xl text-xs sm:text-sm font-semibold text-white transition hover:opacity-80"
                 style={{ background: '#dc2626' }}
               >
                 Delete
@@ -377,39 +377,39 @@ export default function GraphicUploader() {
       {/* Bulk delete confirmation modal */}
       {bulkDeleteConfirm && (
         <div
-          className="fixed inset-0 z-50 flex items-center justify-center p-4"
+          className="fixed inset-0 z-50 flex items-center justify-center p-3 sm:p-4"
           style={{ background: 'rgba(0,0,0,0.6)' }}
           onClick={() => setBulkDeleteConfirm(null)}
         >
           <div
-            className="rounded-2xl border p-6 w-full max-w-sm"
+            className="rounded-xl sm:rounded-2xl border p-4 sm:p-6 w-full max-w-xs sm:max-w-sm"
             style={{ background: 'var(--surface)', borderColor: 'var(--border)', boxShadow: '0 8px 40px rgba(0,0,0,0.35)' }}
             onClick={e => e.stopPropagation()}
           >
-            <div className="w-12 h-12 rounded-full flex items-center justify-center mx-auto mb-4"
+            <div className="w-10 h-10 sm:w-12 sm:h-12 rounded-full flex items-center justify-center mx-auto mb-3 sm:mb-4"
               style={{ background: 'rgba(220,38,38,0.1)' }}>
-              <svg viewBox="0 0 24 24" fill="none" stroke="#dc2626" strokeWidth={2} strokeLinecap="round" strokeLinejoin="round" className="w-6 h-6">
+              <svg viewBox="0 0 24 24" fill="none" stroke="#dc2626" strokeWidth={2} strokeLinecap="round" strokeLinejoin="round" className="w-5 h-5 sm:w-6 sm:h-6">
                 <polyline points="3 6 5 6 21 6"/><path d="M19 6l-1 14a2 2 0 0 1-2 2H8a2 2 0 0 1-2-2L5 6"/><path d="M10 11v6"/><path d="M14 11v6"/><path d="M9 6V4a1 1 0 0 1 1-1h4a1 1 0 0 1 1 1v2"/>
               </svg>
             </div>
-            <h3 className="text-center font-bold text-base mb-1" style={{ color: 'var(--text)' }}>
+            <h3 className="text-center font-bold text-sm sm:text-base mb-1" style={{ color: 'var(--text)' }}>
               Delete {bulkDeleteConfirm.count} image{bulkDeleteConfirm.count !== 1 ? 's' : ''}?
             </h3>
-            <p className="text-center text-xs mb-1" style={{ color: 'var(--text2)' }}>{bulkDeleteConfirm.productTitle}</p>
-            <p className="text-center text-xs mb-5" style={{ color: 'var(--text3)' }}>
-              Each image will have a 10-second undo window after confirming.
+            <p className="text-center text-[10px] sm:text-xs mb-1 truncate px-2" style={{ color: 'var(--text2)' }}>{bulkDeleteConfirm.productTitle}</p>
+            <p className="text-center text-[10px] sm:text-xs mb-4 sm:mb-5" style={{ color: 'var(--text3)' }}>
+              Each has 10s undo window.
             </p>
-            <div className="flex gap-3">
+            <div className="flex gap-2 sm:gap-3">
               <button
                 onClick={() => setBulkDeleteConfirm(null)}
-                className="flex-1 py-2.5 rounded-xl text-sm font-semibold border transition hover:opacity-80"
+                className="flex-1 py-2 sm:py-2.5 rounded-lg sm:rounded-xl text-xs sm:text-sm font-semibold border transition hover:opacity-80"
                 style={{ borderColor: 'var(--border2)', color: 'var(--text2)', background: 'var(--surface2)' }}
               >
                 Cancel
               </button>
               <button
                 onClick={confirmBulkDelete}
-                className="flex-1 py-2.5 rounded-xl text-sm font-semibold text-white transition hover:opacity-80"
+                className="flex-1 py-2 sm:py-2.5 rounded-lg sm:rounded-xl text-xs sm:text-sm font-semibold text-white transition hover:opacity-80"
                 style={{ background: '#dc2626' }}
               >
                 Delete {bulkDeleteConfirm.count}
@@ -446,23 +446,23 @@ export default function GraphicUploader() {
 
       {/* Undo toast stack */}
       {undoToasts.length > 0 && (
-        <div className="fixed bottom-6 right-6 z-50 flex flex-col gap-2 pointer-events-none">
+        <div className="fixed bottom-4 sm:bottom-6 right-3 sm:right-6 left-3 sm:left-auto z-50 flex flex-col gap-2 pointer-events-none">
           {undoToasts.map(toast => (
             <div
               key={toast.id}
-              className="flex items-center gap-3 px-4 py-3 rounded-xl border relative overflow-hidden animate-in pointer-events-auto"
-              style={{ background: 'var(--surface)', borderColor: 'var(--border)', boxShadow: 'var(--shadow-md)', minWidth: '220px' }}
+              className="flex items-center gap-2 sm:gap-3 px-3 sm:px-4 py-2.5 sm:py-3 rounded-lg sm:rounded-xl border relative overflow-hidden animate-in pointer-events-auto"
+              style={{ background: 'var(--surface)', borderColor: 'var(--border)', boxShadow: 'var(--shadow-md)', minWidth: '180px' }}
             >
-              <span className="text-sm flex-1" style={{ color: 'var(--text)' }}>Image deleted</span>
+              <span className="text-xs sm:text-sm flex-1" style={{ color: 'var(--text)' }}>Image deleted</span>
               <button
                 onClick={() => undoDelete(toast.id)}
-                className="text-sm font-bold transition hover:opacity-70 flex-shrink-0"
+                className="text-xs sm:text-sm font-bold transition hover:opacity-70 flex-shrink-0"
                 style={{ color: 'var(--accent)' }}
               >
                 Undo
               </button>
               <div
-                className="absolute bottom-0 left-0 h-[3px]"
+                className="absolute bottom-0 left-0 h-[2px] sm:h-[3px]"
                 style={{ background: 'var(--accent)', width: '100%', animation: 'countdown 10s linear forwards' }}
               />
             </div>
@@ -472,26 +472,26 @@ export default function GraphicUploader() {
 
       <div className="space-y-5">
         {/* Multi-Filter Search */}
-        <div className="rounded-2xl border p-5" style={{ background: 'var(--surface)', borderColor: 'var(--border)', boxShadow: 'var(--shadow-sm)' }}>
-          <div className="flex items-center gap-3 mb-4">
-            <div className="w-9 h-9 rounded-xl flex items-center justify-center text-lg flex-shrink-0"
+        <div className="rounded-xl sm:rounded-2xl border p-3 sm:p-5" style={{ background: 'var(--surface)', borderColor: 'var(--border)', boxShadow: 'var(--shadow-sm)' }}>
+          <div className="flex items-center gap-2 sm:gap-3 mb-3 sm:mb-4">
+            <div className="w-7 h-7 sm:w-9 sm:h-9 rounded-lg sm:rounded-xl flex items-center justify-center text-sm sm:text-lg flex-shrink-0"
               style={{ background: 'rgba(180,83,9,0.1)', border: '1px solid rgba(180,83,9,0.2)' }}>
               🖼️
             </div>
             <div>
-              <h2 className="font-bold text-sm md:text-base" style={{ color: 'var(--text)' }}>Product Image Upload</h2>
-              <p className="text-xs" style={{ color: 'var(--text3)' }}>Search products by tag, title, status, or vendor</p>
+              <h2 className="font-bold text-xs sm:text-base" style={{ color: 'var(--text)' }}>Product Images</h2>
+              <p className="text-[10px] sm:text-xs" style={{ color: 'var(--text3)' }}>Search by tag, title, status</p>
             </div>
           </div>
 
-          <div className="space-y-3">
+          <div className="space-y-2 sm:space-y-3">
             {filters.map((rule) => (
-              <div key={rule.id} className="flex flex-col sm:flex-row gap-2">
-                <div className="flex gap-2">
+              <div key={rule.id} className="flex flex-col sm:flex-row gap-1.5 sm:gap-2">
+                <div className="flex gap-1.5 sm:gap-2">
                   <select
                     value={rule.field}
                     onChange={e => updateRule(rule.id, { field: e.target.value as FilterField })}
-                    className="flex-1 sm:flex-none px-3 py-2.5 rounded-lg border text-sm"
+                    className="flex-1 sm:flex-none px-2 sm:px-3 py-2 sm:py-2.5 rounded-lg border text-xs sm:text-sm"
                     style={{ background: 'var(--surface)', borderColor: 'var(--border)', color: 'var(--text)' }}
                   >
                     {FIELDS.map(f => (
@@ -502,7 +502,7 @@ export default function GraphicUploader() {
                   <select
                     value={rule.operator}
                     onChange={e => updateRule(rule.id, { operator: e.target.value as FilterOperator })}
-                    className="flex-1 sm:flex-none px-3 py-2.5 rounded-lg border text-sm"
+                    className="flex-1 sm:flex-none px-2 sm:px-3 py-2 sm:py-2.5 rounded-lg border text-xs sm:text-sm"
                     style={{ background: 'var(--surface)', borderColor: 'var(--border)', color: 'var(--text)' }}
                   >
                     {OPERATORS.map(o => (
@@ -513,7 +513,7 @@ export default function GraphicUploader() {
                   {filters.length > 1 && (
                     <button
                       onClick={() => removeRule(rule.id)}
-                      className="sm:hidden p-2.5 rounded-lg hover:opacity-80 transition"
+                      className="sm:hidden p-2 rounded-lg hover:opacity-80 transition"
                       style={{ color: 'var(--error)', background: 'rgba(239,68,68,0.1)' }}
                       title="Remove rule"
                     >
@@ -522,13 +522,13 @@ export default function GraphicUploader() {
                   )}
                 </div>
 
-                <div className="flex gap-2 flex-1">
+                <div className="flex gap-1.5 sm:gap-2 flex-1">
                   <input
                     type="text"
                     value={rule.value}
                     onChange={e => updateRule(rule.id, { value: e.target.value })}
                     placeholder="Keywords..."
-                    className="flex-1 px-3 py-2.5 rounded-lg border text-sm"
+                    className="flex-1 px-2 sm:px-3 py-2 sm:py-2.5 rounded-lg border text-xs sm:text-sm"
                     style={{ background: 'var(--surface)', borderColor: 'var(--border)', color: 'var(--text)' }}
                     onKeyDown={e => { if (e.key === 'Enter') search() }}
                   />
@@ -548,22 +548,22 @@ export default function GraphicUploader() {
             ))}
           </div>
 
-          <div className="flex flex-col-reverse sm:flex-row sm:items-center gap-3 mt-4">
-            <button onClick={addRule} className="text-sm font-medium text-center sm:text-left" style={{ color: 'var(--accent)' }}>
+          <div className="flex flex-col-reverse sm:flex-row sm:items-center gap-2 sm:gap-3 mt-3 sm:mt-4">
+            <button onClick={addRule} className="text-xs sm:text-sm font-medium text-center sm:text-left" style={{ color: 'var(--accent)' }}>
               + Add Rule
             </button>
             <button
               onClick={search}
               disabled={searching}
-              className="w-full sm:w-auto px-4 py-3 sm:py-2 rounded-lg text-sm font-semibold transition"
+              className="w-full sm:w-auto px-3 sm:px-4 py-2.5 sm:py-2 rounded-lg text-xs sm:text-sm font-semibold transition"
               style={{ background: 'var(--accent)', color: '#fff', opacity: searching ? 0.6 : 1 }}
             >
-              {searching ? 'Searching...' : 'Search Products'}
+              {searching ? 'Searching...' : 'Search'}
             </button>
           </div>
 
           {searchError && (
-            <div className="mt-3 px-4 py-3 rounded-lg text-sm" style={{ background: 'rgba(239,68,68,0.1)', color: 'var(--error)' }}>
+            <div className="mt-2 sm:mt-3 px-3 sm:px-4 py-2 sm:py-3 rounded-lg text-xs sm:text-sm" style={{ background: 'rgba(239,68,68,0.1)', color: 'var(--error)' }}>
               {searchError}
             </div>
           )}
@@ -571,10 +571,10 @@ export default function GraphicUploader() {
           {!hasResults && !searching && (
             <button
               onClick={loadRecentProducts}
-              className="mt-3 text-xs font-medium transition hover:opacity-70"
+              className="mt-2 sm:mt-3 text-[10px] sm:text-xs font-medium transition hover:opacity-70"
               style={{ color: 'var(--accent)' }}
             >
-              Show recent products →
+              Show recent →
             </button>
           )}
 
@@ -583,7 +583,7 @@ export default function GraphicUploader() {
 
         {/* Product grid */}
         {hasResults && (
-          <div className="grid grid-cols-1 sm:grid-cols-2 lg:grid-cols-3 gap-4">
+          <div className="grid grid-cols-2 sm:grid-cols-2 lg:grid-cols-3 gap-2 sm:gap-4">
             {products.map(p => (
               <ProductImageCard
                 key={p.id}
@@ -743,25 +743,25 @@ function ProductImageCard({
   }, [productId]) // Only re-attach if productId changes; callbacks/state accessed via refs
 
   return (
-    <div className="rounded-2xl border overflow-hidden flex flex-col" style={{ background: 'var(--surface)', borderColor: 'var(--border)', boxShadow: 'var(--shadow-sm)' }}>
+    <div className="rounded-xl sm:rounded-2xl border overflow-hidden flex flex-col" style={{ background: 'var(--surface)', borderColor: 'var(--border)', boxShadow: 'var(--shadow-sm)' }}>
       {/* Product header */}
-      <div className="px-4 py-3 border-b flex items-center gap-3" style={{ borderColor: 'var(--border)' }}>
+      <div className="px-2 sm:px-4 py-2 sm:py-3 border-b flex items-center gap-2 sm:gap-3" style={{ borderColor: 'var(--border)' }}>
         {product.image ? (
           // eslint-disable-next-line @next/next/no-img-element
-          <img src={product.image} alt={product.title} className="w-10 h-10 rounded-lg object-cover flex-shrink-0" />
+          <img src={product.image} alt={product.title} className="w-8 h-8 sm:w-10 sm:h-10 rounded-lg object-cover flex-shrink-0" />
         ) : (
-          <div className="w-10 h-10 rounded-lg flex items-center justify-center flex-shrink-0" style={{ background: 'var(--surface2)' }}>
-            <span className="text-lg">📦</span>
+          <div className="w-8 h-8 sm:w-10 sm:h-10 rounded-lg flex items-center justify-center flex-shrink-0" style={{ background: 'var(--surface2)' }}>
+            <span className="text-sm sm:text-lg">📦</span>
           </div>
         )}
         <div className="min-w-0 flex-1">
-          <p className="text-sm font-semibold truncate" style={{ color: 'var(--text)' }}>{product.title}</p>
-          <p className="text-xs truncate" style={{ color: 'var(--text3)' }}>{product.handle}</p>
+          <p className="text-xs sm:text-sm font-semibold truncate" style={{ color: 'var(--text)' }}>{product.title}</p>
+          <p className="text-[10px] sm:text-xs truncate" style={{ color: 'var(--text3)' }}>{product.handle}</p>
         </div>
         {existingImages.length > 0 && (
           <button
             onClick={onToggleBulkMode}
-            className="flex-shrink-0 text-xs font-medium px-2.5 py-1 rounded-lg border transition hover:opacity-80"
+            className="flex-shrink-0 text-[10px] sm:text-xs font-medium px-1.5 sm:px-2.5 py-0.5 sm:py-1 rounded-lg border transition hover:opacity-80"
             style={bulkMode
               ? { background: 'var(--accent)', color: '#fff', borderColor: 'var(--accent)' }
               : { background: 'var(--surface2)', color: 'var(--text3)', borderColor: 'var(--border2)' }
@@ -774,14 +774,14 @@ function ProductImageCard({
 
       {/* Bulk action bar */}
       {bulkMode && (
-        <div className="px-4 py-2 flex items-center justify-between border-b" style={{ borderColor: 'var(--border)', background: 'var(--accent-soft)' }}>
-          <span className="text-xs font-medium" style={{ color: 'var(--text2)' }}>
+        <div className="px-2 sm:px-4 py-1.5 sm:py-2 flex items-center justify-between border-b" style={{ borderColor: 'var(--border)', background: 'var(--accent-soft)' }}>
+          <span className="text-[10px] sm:text-xs font-medium" style={{ color: 'var(--text2)' }}>
             {selectedCount} selected
           </span>
           {selectedCount > 0 && (
             <button
               onClick={onBulkDelete}
-              className="text-xs font-semibold px-3 py-1 rounded-lg text-white transition hover:opacity-80 active:scale-95"
+              className="text-[10px] sm:text-xs font-semibold px-2 sm:px-3 py-0.5 sm:py-1 rounded-lg text-white transition hover:opacity-80 active:scale-95"
               style={{ background: '#dc2626' }}
             >
               Delete {selectedCount}
@@ -792,20 +792,20 @@ function ProductImageCard({
 
       {/* Existing images gallery */}
       {existingImages.length === 0 && (
-        <div className="mx-4 mt-3 rounded-xl px-4 py-3 text-center" style={{ background: 'var(--surface2)' }}>
-          <p className="text-xs" style={{ color: 'var(--text3)' }}>No images yet — drop files below to upload the first one.</p>
+        <div className="mx-2 sm:mx-4 mt-2 sm:mt-3 rounded-lg sm:rounded-xl px-2 sm:px-4 py-2 sm:py-3 text-center" style={{ background: 'var(--surface2)' }}>
+          <p className="text-[10px] sm:text-xs" style={{ color: 'var(--text3)' }}>No images yet — drop files below.</p>
         </div>
       )}
 
       {existingImages.length > 0 && (
-        <div className="px-4 pt-3 pb-1">
-          <p className="text-xs font-medium mb-2" style={{ color: 'var(--text3)' }}>
-            {existingImages.length} image{existingImages.length !== 1 ? 's' : ''} · {bulkMode ? 'tap to select' : 'hold & drag to reorder'}
+        <div className="px-2 sm:px-4 pt-2 sm:pt-3 pb-1">
+          <p className="text-[10px] sm:text-xs font-medium mb-1.5 sm:mb-2" style={{ color: 'var(--text3)' }}>
+            {existingImages.length} image{existingImages.length !== 1 ? 's' : ''} · {bulkMode ? 'tap to select' : 'drag to reorder'}
           </p>
           {/* Images flex container — touch listeners attached via ref */}
           <div
             ref={imagesContainerRef}
-            className="flex flex-wrap gap-1.5"
+            className="flex flex-wrap gap-1 sm:gap-1.5"
             onDragLeave={e => { if (!e.currentTarget.contains(e.relatedTarget as Node)) setDragOver(null) }}
           >
             {existingImages.map((img, i) => {
@@ -818,12 +818,12 @@ function ProductImageCard({
                   {/* Drag-reorder placeholder slot */}
                   {showPlaceholder && (
                     <div
-                      className="w-28 h-28 rounded-lg border-2 border-dashed flex-shrink-0 flex items-center justify-center"
+                      className="w-16 h-16 sm:w-28 sm:h-28 rounded-md sm:rounded-lg border-2 border-dashed flex-shrink-0 flex items-center justify-center"
                       style={{ borderColor: 'var(--accent)', background: 'var(--accent-soft)' }}
                       onDragOver={e => e.preventDefault()}
                       onDrop={e => { e.preventDefault(); setDragOver(null); onDropImage(i) }}
                     >
-                      <span className="text-xl font-bold pointer-events-none" style={{ color: 'var(--accent)' }}>
+                      <span className="text-sm sm:text-xl font-bold pointer-events-none" style={{ color: 'var(--accent)' }}>
                         {draggingFrom !== null ? (draggingFrom < i ? i : i + 1) : ''}
                       </span>
                     </div>
@@ -853,7 +853,7 @@ function ProductImageCard({
                     <img
                       src={img.url}
                       alt=""
-                      className="w-28 h-28 rounded-lg object-cover select-none cursor-pointer"
+                      className="w-16 h-16 sm:w-28 sm:h-28 rounded-md sm:rounded-lg object-cover select-none cursor-pointer"
                       onClick={e => { if (bulkMode) return; e.stopPropagation(); onImageClick(img.url) }}
                       onContextMenu={e => e.preventDefault()}
                       draggable={false}
@@ -863,7 +863,7 @@ function ProductImageCard({
                     {/* Position badge (normal mode only) */}
                     {!bulkMode && (
                       <span
-                        className="absolute top-1 left-1 text-[10px] font-bold w-5 h-5 flex items-center justify-center rounded-full pointer-events-none"
+                        className="absolute top-0.5 left-0.5 sm:top-1 sm:left-1 text-[8px] sm:text-[10px] font-bold w-4 h-4 sm:w-5 sm:h-5 flex items-center justify-center rounded-full pointer-events-none"
                         style={{ background: 'rgba(0,0,0,0.55)', color: '#fff' }}
                       >
                         {i + 1}
@@ -873,18 +873,18 @@ function ProductImageCard({
                     {/* Bulk mode: selection overlay */}
                     {bulkMode && (
                       <div
-                        className="absolute inset-0 rounded-lg flex items-center justify-center transition-colors pointer-events-none"
+                        className="absolute inset-0 rounded-md sm:rounded-lg flex items-center justify-center transition-colors pointer-events-none"
                         style={{ background: isSelected ? 'rgba(99,102,241,0.45)' : 'rgba(0,0,0,0.18)' }}
                       >
                         <div
-                          className="w-6 h-6 rounded-full border-2 flex items-center justify-center transition-all"
+                          className="w-5 h-5 sm:w-6 sm:h-6 rounded-full border-2 flex items-center justify-center transition-all"
                           style={{
                             borderColor: '#fff',
                             background: isSelected ? 'var(--accent)' : 'rgba(255,255,255,0.2)',
                           }}
                         >
                           {isSelected && (
-                            <svg viewBox="0 0 24 24" fill="none" stroke="#fff" strokeWidth={3} strokeLinecap="round" strokeLinejoin="round" className="w-3 h-3">
+                            <svg viewBox="0 0 24 24" fill="none" stroke="#fff" strokeWidth={3} strokeLinecap="round" strokeLinejoin="round" className="w-2.5 h-2.5 sm:w-3 sm:h-3">
                               <path d="M20 6L9 17l-5-5"/>
                             </svg>
                           )}
@@ -897,7 +897,7 @@ function ProductImageCard({
                       <button
                         onClick={e => { e.stopPropagation(); onDeleteImage(img.id) }}
                         disabled={isDeleting}
-                        className="absolute top-1 right-1 z-10 w-7 h-7 flex items-center justify-center rounded-full text-sm font-bold leading-none transition hover:scale-110 active:scale-95"
+                        className="absolute top-0.5 right-0.5 sm:top-1 sm:right-1 z-10 w-5 h-5 sm:w-7 sm:h-7 flex items-center justify-center rounded-full text-xs sm:text-sm font-bold leading-none transition hover:scale-110 active:scale-95"
                         style={{ background: '#ef4444', color: '#fff', boxShadow: '0 1px 4px rgba(0,0,0,0.3)' }}
                         title="Delete image"
                       >×</button>
@@ -906,7 +906,7 @@ function ProductImageCard({
                     {/* Desktop zoom overlay */}
                     {!bulkMode && (
                       <div
-                        className="absolute inset-0 rounded-lg hidden md:flex opacity-0 group-hover:opacity-100 items-center justify-center transition-opacity pointer-events-none"
+                        className="absolute inset-0 rounded-md sm:rounded-lg hidden md:flex opacity-0 group-hover:opacity-100 items-center justify-center transition-opacity pointer-events-none"
                         style={{ background: 'rgba(0,0,0,0.28)' }}
                       >
                         <span className="text-white text-sm">🔍</span>
@@ -925,26 +925,25 @@ function ProductImageCard({
         htmlFor={inputId}
         onDragOver={e => { e.preventDefault(); e.dataTransfer.dropEffect = 'copy' }}
         onDrop={onDropZone}
-        className="block cursor-pointer transition-all flex-1"
-        style={{ padding: '12px 16px' }}
+        className="block cursor-pointer transition-all flex-1 p-2 sm:p-4"
       >
         <div
-          className="rounded-xl border-2 border-dashed flex flex-col items-center justify-center gap-2 transition-all"
+          className="rounded-lg sm:rounded-xl border-2 border-dashed flex flex-col items-center justify-center gap-1 sm:gap-2 transition-all"
           style={{
             borderColor: isDone ? 'rgba(5,150,105,0.4)' : isError ? 'rgba(220,38,38,0.4)' : 'var(--border2)',
             background: isDone ? 'rgba(5,150,105,0.05)' : isError ? 'rgba(220,38,38,0.05)' : 'var(--surface2)',
-            minHeight: '110px',
+            minHeight: '70px',
           }}
         >
-          <span className="text-2xl">{isUploading ? '⏳' : isDone ? '✅' : isError ? '❌' : '📁'}</span>
-          <p className="text-xs text-center font-medium" style={{ color: 'var(--text3)' }}>
+          <span className="text-lg sm:text-2xl">{isUploading ? '⏳' : isDone ? '✅' : isError ? '❌' : '📁'}</span>
+          <p className="text-[10px] sm:text-xs text-center font-medium px-2" style={{ color: 'var(--text3)' }}>
             {isUploading
-              ? `Uploading ${state.count} / ${state.total ?? '?'}…`
+              ? `Uploading ${state.count}/${state.total ?? '?'}…`
               : isDone
-              ? `${state.count} image${state.count !== 1 ? 's' : ''} uploaded`
+              ? `${state.count} uploaded`
               : isError
               ? state.error
-              : 'Drop new images here or click to browse'}
+              : 'Drop images or tap'}
           </p>
         </div>
         <input id={inputId} type="file" multiple accept="image/*" className="hidden" onChange={onFilePick} />
@@ -953,15 +952,15 @@ function ProductImageCard({
       {/* Status bar */}
       {state && (
         <div
-          className="px-4 py-2 text-xs font-medium border-t"
+          className="px-2 sm:px-4 py-1.5 sm:py-2 text-[10px] sm:text-xs font-medium border-t"
           style={{
             borderColor: 'var(--border)',
             color: isDone ? '#059669' : isError ? '#dc2626' : 'var(--text3)',
             background: isDone ? 'rgba(5,150,105,0.06)' : isError ? 'rgba(220,38,38,0.06)' : 'var(--surface2)',
           }}
         >
-          {isUploading && `Uploading ${state.count} / ${state.total ?? '?'}…`}
-          {isDone && `✓ ${state.count} image${state.count !== 1 ? 's' : ''} added to Shopify`}
+          {isUploading && `Uploading ${state.count}/${state.total ?? '?'}…`}
+          {isDone && `✓ ${state.count} added`}
           {isError && `Error: ${state.error}`}
         </div>
       )}

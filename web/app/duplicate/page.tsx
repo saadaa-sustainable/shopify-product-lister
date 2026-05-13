@@ -255,20 +255,20 @@ export default function DuplicatePage() {
   }
 
   return (
-    <div className="space-y-6 overflow-x-hidden">
-      <Card icon="🔍" title="Multi-Filter" subtitle="Search products by tag, title, status, vendor">
-        <div className="mb-4">
+    <div className="space-y-4 sm:space-y-6 overflow-x-hidden">
+      <Card icon="🔍" title="Multi-Filter" subtitle="Search by tag, title, status">
+        <div className="mb-3 sm:mb-4">
           <HelpTips tips={DUPLICATE_TIPS} label="How does this work?" />
         </div>
-        <div className="space-y-4">
-          <div className="space-y-3">
+        <div className="space-y-3 sm:space-y-4">
+          <div className="space-y-2 sm:space-y-3">
             {filters.map((rule) => (
-              <div key={rule.id} className="flex flex-col sm:flex-row gap-2">
-                <div className="flex gap-2">
+              <div key={rule.id} className="flex flex-col sm:flex-row gap-1.5 sm:gap-2">
+                <div className="flex gap-1.5 sm:gap-2">
                   <select
                     value={rule.field}
                     onChange={e => updateRule(rule.id, { field: e.target.value as FilterField })}
-                    className="flex-1 sm:flex-none px-3 py-2.5 rounded-lg border text-sm"
+                    className="flex-1 sm:flex-none px-2 sm:px-3 py-2 sm:py-2.5 rounded-lg border text-xs sm:text-sm"
                     style={{ background: 'var(--surface)', borderColor: 'var(--border)', color: 'var(--text)' }}
                   >
                     {FIELDS.map(f => (
@@ -279,7 +279,7 @@ export default function DuplicatePage() {
                   <select
                     value={rule.operator}
                     onChange={e => updateRule(rule.id, { operator: e.target.value as FilterOperator })}
-                    className="flex-1 sm:flex-none px-3 py-2.5 rounded-lg border text-sm"
+                    className="flex-1 sm:flex-none px-2 sm:px-3 py-2 sm:py-2.5 rounded-lg border text-xs sm:text-sm"
                     style={{ background: 'var(--surface)', borderColor: 'var(--border)', color: 'var(--text)' }}
                   >
                     {OPERATORS.map(o => (
@@ -290,7 +290,7 @@ export default function DuplicatePage() {
                   {filters.length > 1 && (
                     <button
                       onClick={() => removeRule(rule.id)}
-                      className="sm:hidden p-2.5 rounded-lg hover:opacity-80 transition"
+                      className="sm:hidden p-2 rounded-lg hover:opacity-80 transition"
                       style={{ color: 'var(--error)', background: 'rgba(239,68,68,0.1)' }}
                       title="Remove rule"
                     >
@@ -299,13 +299,13 @@ export default function DuplicatePage() {
                   )}
                 </div>
 
-                <div className="flex gap-2 flex-1">
+                <div className="flex gap-1.5 sm:gap-2 flex-1">
                   <input
                     type="text"
                     value={rule.value}
                     onChange={e => updateRule(rule.id, { value: e.target.value })}
-                    placeholder="Keywords (e.g. sale 14/03/26)"
-                    className="flex-1 px-3 py-2.5 rounded-lg border text-sm"
+                    placeholder="Keywords..."
+                    className="flex-1 px-2 sm:px-3 py-2 sm:py-2.5 rounded-lg border text-xs sm:text-sm"
                     style={{ background: 'var(--surface)', borderColor: 'var(--border)', color: 'var(--text)' }}
                     onKeyDown={e => { if (e.key === 'Enter') search() }}
                   />
@@ -325,10 +325,10 @@ export default function DuplicatePage() {
             ))}
           </div>
 
-          <div className="flex flex-col-reverse sm:flex-row sm:items-center gap-3">
+          <div className="flex flex-col-reverse sm:flex-row sm:items-center gap-2 sm:gap-3">
             <button
               onClick={addRule}
-              className="text-sm font-medium text-center sm:text-left"
+              className="text-xs sm:text-sm font-medium text-center sm:text-left"
               style={{ color: 'var(--accent)' }}
             >
               + Add Rule
@@ -337,10 +337,10 @@ export default function DuplicatePage() {
             <button
               onClick={search}
               disabled={loading}
-              className="w-full sm:w-auto px-4 py-3 sm:py-2 rounded-lg text-sm font-semibold transition"
+              className="w-full sm:w-auto px-3 sm:px-4 py-2.5 sm:py-2 rounded-lg text-xs sm:text-sm font-semibold transition"
               style={{ background: 'var(--accent)', color: '#fff', opacity: loading ? 0.6 : 1 }}
             >
-              {loading ? 'Searching...' : 'Search Products'}
+              {loading ? 'Searching...' : 'Search'}
             </button>
           </div>
         </div>
@@ -521,81 +521,65 @@ export default function DuplicatePage() {
               </div>
             )}
 
-            <div className="grid gap-3">
+            <div className="grid grid-cols-2 md:grid-cols-3 lg:grid-cols-4 gap-2 sm:gap-3">
               {products.map(p => (
                 <div
                   key={p.gid}
                   onClick={() => toggleSelect(p.gid)}
-                  className="flex items-center gap-3 p-3 rounded-lg border cursor-pointer transition hover:border-[var(--accent)]"
+                  className="flex flex-col p-2 sm:p-3 rounded-lg border cursor-pointer transition hover:border-[var(--accent)]"
                   style={{
                     borderColor: selected.has(p.gid) ? 'var(--accent)' : 'var(--border)',
                     background: selected.has(p.gid) ? 'var(--accent-soft)' : 'transparent',
                   }}
                 >
-                  <input
-                    type="checkbox"
-                    checked={selected.has(p.gid)}
-                    onChange={() => toggleSelect(p.gid)}
-                    onClick={e => e.stopPropagation()}
-                    className="w-4 h-4 rounded"
-                  />
-
-                  {p.image ? (
-                    <img
-                      src={p.image}
-                      alt=""
-                      className="w-12 h-12 rounded object-cover"
-                      style={{ background: 'var(--border)' }}
+                  <div className="flex items-start gap-2 mb-2">
+                    <input
+                      type="checkbox"
+                      checked={selected.has(p.gid)}
+                      onChange={() => toggleSelect(p.gid)}
+                      onClick={e => e.stopPropagation()}
+                      className="w-3.5 h-3.5 sm:w-4 sm:h-4 rounded mt-0.5"
                     />
-                  ) : (
-                    <div
-                      className="w-12 h-12 rounded flex items-center justify-center text-xs"
-                      style={{ background: 'var(--border)', color: 'var(--text3)' }}
-                    >
-                      No img
-                    </div>
-                  )}
-
-                  <div className="flex-1 min-w-0">
-                    <p className="text-sm font-medium truncate" style={{ color: 'var(--text)' }}>
-                      {p.title}
-                    </p>
-                    <p className="text-xs truncate" style={{ color: 'var(--text3)' }}>
-                      {p.vendor && `${p.vendor} · `}
-                      {p.productType && `${p.productType} · `}
-                      {p.variantCount} variant(s)
-                      {p.price && ` · ₹${p.price}`}
-                    </p>
+                    {p.image ? (
+                      <img
+                        src={p.image}
+                        alt=""
+                        className="w-10 h-10 sm:w-12 sm:h-12 rounded object-cover flex-shrink-0"
+                        style={{ background: 'var(--border)' }}
+                      />
+                    ) : (
+                      <div
+                        className="w-10 h-10 sm:w-12 sm:h-12 rounded flex items-center justify-center text-[10px] flex-shrink-0"
+                        style={{ background: 'var(--border)', color: 'var(--text3)' }}
+                      >
+                        No img
+                      </div>
+                    )}
                   </div>
 
-                  <span
-                    className="text-xs px-2 py-0.5 rounded-full font-medium uppercase"
-                    style={{
-                      background: p.status === 'ACTIVE' ? 'rgba(34,197,94,0.15)' : 'rgba(156,163,175,0.15)',
-                      color: p.status === 'ACTIVE' ? 'var(--success)' : 'var(--text3)',
-                    }}
-                  >
-                    {p.status}
-                  </span>
+                  <p className="text-xs sm:text-sm font-medium line-clamp-2 mb-1" style={{ color: 'var(--text)' }}>
+                    {p.title}
+                  </p>
+                  <p className="text-[10px] sm:text-xs truncate mb-1" style={{ color: 'var(--text3)' }}>
+                    {p.vendor || p.productType || `${p.variantCount}v`}
+                  </p>
 
-                  {p.tags.length > 0 && (
-                    <div className="hidden sm:flex gap-1 flex-wrap max-w-[200px]">
-                      {p.tags.slice(0, 3).map(t => (
-                        <span
-                          key={t}
-                          className="text-xs px-2 py-0.5 rounded-full"
-                          style={{ background: 'var(--border)', color: 'var(--text2)' }}
-                        >
-                          {t}
-                        </span>
-                      ))}
-                      {p.tags.length > 3 && (
-                        <span className="text-xs" style={{ color: 'var(--text3)' }}>
-                          +{p.tags.length - 3}
-                        </span>
-                      )}
-                    </div>
-                  )}
+                  <div className="flex items-center justify-between mt-auto pt-1">
+                    <span
+                      className="text-[10px] sm:text-xs px-1.5 py-0.5 rounded font-medium"
+                      style={{
+                        background: p.status === 'ACTIVE' ? 'rgba(34,197,94,0.15)' : 'rgba(156,163,175,0.15)',
+                        color: p.status === 'ACTIVE' ? 'var(--success)' : 'var(--text3)',
+                      }}
+                    >
+                      {p.status === 'ACTIVE' ? '●' : '○'}
+                    </span>
+                    {p.price && (
+                      <span className="text-[10px] sm:text-xs font-medium" style={{ color: 'var(--text2)' }}>
+                        ₹{p.price}
+                      </span>
+                    )}
+                  </div>
                 </div>
               ))}
             </div>
@@ -609,27 +593,27 @@ export default function DuplicatePage() {
         ) : batches.length === 0 ? (
           <p className="text-sm" style={{ color: 'var(--text3)' }}>No duplicate batches yet</p>
         ) : (
-          <div className="grid grid-cols-1 sm:grid-cols-2 lg:grid-cols-3 gap-3">
+          <div className="grid grid-cols-2 sm:grid-cols-2 lg:grid-cols-3 gap-2 sm:gap-3">
             {batches.map((b, i) => (
               <div
                 key={i}
                 onClick={() => openBatchModal(b)}
-                className="p-4 rounded-xl border cursor-pointer transition hover:shadow-md"
+                className="p-2 sm:p-3 rounded-lg border cursor-pointer transition hover:shadow-md"
                 style={{
                   borderColor: 'var(--border)',
                   background: 'var(--bg)',
                 }}
               >
-                <div className="flex items-center gap-2 mb-2">
-                  <span className="text-lg">📄</span>
-                  <p className="text-sm font-semibold" style={{ color: 'var(--text)' }}>
+                <div className="flex items-center gap-1.5 mb-1">
+                  <span className="text-sm sm:text-base">📄</span>
+                  <p className="text-xs sm:text-sm font-semibold truncate" style={{ color: 'var(--text)' }}>
                     {b.tabName}
                   </p>
                 </div>
-                <p className="text-xs" style={{ color: 'var(--text3)' }}>
+                <p className="text-[10px] sm:text-xs" style={{ color: 'var(--text3)' }}>
                   {b.count} products
                 </p>
-                <p className="text-xs mt-1" style={{ color: 'var(--accent)' }}>
+                <p className="text-[10px] sm:text-xs mt-0.5" style={{ color: 'var(--accent)' }}>
                   ₹{b.originalPrice} → ₹{b.newPrice}
                 </p>
               </div>
