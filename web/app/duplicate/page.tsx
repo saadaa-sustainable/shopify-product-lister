@@ -413,81 +413,77 @@ export default function DuplicatePage() {
 
             {showTransform && selected.size > 0 && (
               <div
-                className="p-4 rounded-xl border space-y-4"
+                className="p-3 sm:p-4 rounded-lg sm:rounded-xl border space-y-3 sm:space-y-4"
                 style={{ background: 'var(--bg)', borderColor: 'var(--border)' }}
               >
-                <h3 className="text-sm font-semibold" style={{ color: 'var(--text)' }}>
-                  Transformation Settings
-                </h3>
-                <p className="text-xs" style={{ color: 'var(--text3)' }}>
-                  These changes apply to the DUPLICATE only. Original products remain unchanged.
-                </p>
+                <div>
+                  <h3 className="text-xs sm:text-sm font-semibold" style={{ color: 'var(--text)' }}>
+                    Transform Settings
+                  </h3>
+                  <p className="text-[10px] sm:text-xs" style={{ color: 'var(--text3)' }}>
+                    Applies to DUPLICATE only
+                  </p>
+                </div>
 
-                <div className="grid grid-cols-1 md:grid-cols-2 gap-4">
+                <div className="grid grid-cols-2 gap-2 sm:gap-4">
                   <div>
-                    <label className="block text-xs font-medium mb-1" style={{ color: 'var(--text2)' }}>
-                      Product Type Suffix
+                    <label className="block text-[10px] sm:text-xs font-medium mb-0.5 sm:mb-1" style={{ color: 'var(--text2)' }}>
+                      Type Suffix
                     </label>
                     <input
                       type="text"
                       value={transform.productTypeSuffix}
                       onChange={e => setTransform(t => ({ ...t, productTypeSuffix: e.target.value }))}
-                      placeholder="e.g. price test"
-                      className="w-full px-3 py-2 rounded-lg border text-sm"
+                      placeholder="price test"
+                      className="w-full px-2 sm:px-3 py-1.5 sm:py-2 rounded-lg border text-xs sm:text-sm"
                       style={{ background: 'var(--surface)', borderColor: 'var(--border)', color: 'var(--text)' }}
                     />
                   </div>
 
                   <div>
-                    <label className="block text-xs font-medium mb-1" style={{ color: 'var(--text2)' }}>
-                      Add Tag (to duplicate)
+                    <label className="block text-[10px] sm:text-xs font-medium mb-0.5 sm:mb-1" style={{ color: 'var(--text2)' }}>
+                      Add Tag
                     </label>
                     <input
                       type="text"
                       value={transform.tagSuffix}
                       onChange={e => setTransform(t => ({ ...t, tagSuffix: e.target.value }))}
-                      placeholder="e.g. price-test (optional)"
-                      className="w-full px-3 py-2 rounded-lg border text-sm"
+                      placeholder="price-test"
+                      className="w-full px-2 sm:px-3 py-1.5 sm:py-2 rounded-lg border text-xs sm:text-sm"
                       style={{ background: 'var(--surface)', borderColor: 'var(--border)', color: 'var(--text)' }}
                     />
-                    <p className="text-xs mt-1" style={{ color: 'var(--text3)' }}>
-                      New tag added to duplicate product
-                    </p>
                   </div>
 
                   <div>
-                    <label className="block text-xs font-medium mb-1" style={{ color: 'var(--text2)' }}>
-                      URL Handle Suffix
+                    <label className="block text-[10px] sm:text-xs font-medium mb-0.5 sm:mb-1" style={{ color: 'var(--text2)' }}>
+                      URL Suffix
                     </label>
                     <input
                       type="text"
                       value={transform.urlSuffix}
                       onChange={e => setTransform(t => ({ ...t, urlSuffix: e.target.value }))}
-                      placeholder="e.g. -2"
-                      className="w-full px-3 py-2 rounded-lg border text-sm"
+                      placeholder="-2"
+                      className="w-full px-2 sm:px-3 py-1.5 sm:py-2 rounded-lg border text-xs sm:text-sm"
                       style={{ background: 'var(--surface)', borderColor: 'var(--border)', color: 'var(--text)' }}
                     />
-                    <p className="text-xs mt-1" style={{ color: 'var(--text3)' }}>
-                      "/products/cotton-pant" → "/products/cotton-pant{transform.urlSuffix}"
-                    </p>
                   </div>
 
                   <div>
-                    <label className="block text-xs font-medium mb-1" style={{ color: 'var(--text2)' }}>
-                      New Base Price (all variants)
+                    <label className="block text-[10px] sm:text-xs font-medium mb-0.5 sm:mb-1" style={{ color: 'var(--text2)' }}>
+                      New Price
                     </label>
                     <input
                       type="text"
                       value={transform.newPrice}
                       onChange={e => setTransform(t => ({ ...t, newPrice: e.target.value }))}
-                      placeholder="e.g. 999 (leave empty to keep original)"
-                      className="w-full px-3 py-2 rounded-lg border text-sm"
+                      placeholder="999"
+                      className="w-full px-2 sm:px-3 py-1.5 sm:py-2 rounded-lg border text-xs sm:text-sm"
                       style={{ background: 'var(--surface)', borderColor: 'var(--border)', color: 'var(--text)' }}
                     />
                   </div>
 
-                  <div>
-                    <label className="block text-xs font-medium mb-1" style={{ color: 'var(--text2)' }}>
+                  <div className="col-span-2">
+                    <label className="block text-[10px] sm:text-xs font-medium mb-0.5 sm:mb-1" style={{ color: 'var(--text2)' }}>
                       Sheet Tab Name *
                     </label>
                     <input
@@ -495,27 +491,24 @@ export default function DuplicatePage() {
                       value={transform.sheetTabName}
                       onChange={e => setTransform(t => ({ ...t, sheetTabName: e.target.value }))}
                       placeholder="e.g. SDRST"
-                      className="w-full px-3 py-2 rounded-lg border text-sm"
+                      className="w-full px-2 sm:px-3 py-1.5 sm:py-2 rounded-lg border text-xs sm:text-sm"
                       style={{ background: 'var(--surface)', borderColor: 'var(--border)', color: 'var(--text)' }}
                     />
-                    <p className="text-xs mt-1" style={{ color: 'var(--text3)' }}>
-                      Creates new tab in Google Sheet to track original vs duplicate URLs
-                    </p>
                   </div>
                 </div>
 
-                <div className="flex justify-end pt-2">
+                <div className="flex justify-end pt-1 sm:pt-2">
                   <button
                     onClick={duplicateSelected}
                     disabled={duplicating || !transform.sheetTabName.trim()}
-                    className="px-6 py-2.5 rounded-lg text-sm font-semibold transition"
+                    className="w-full sm:w-auto px-4 sm:px-6 py-2 sm:py-2.5 rounded-lg text-xs sm:text-sm font-semibold transition"
                     style={{
                       background: transform.sheetTabName.trim() ? 'var(--accent)' : 'var(--border)',
                       color: transform.sheetTabName.trim() ? '#fff' : 'var(--text3)',
                       opacity: duplicating ? 0.6 : 1,
                     }}
                   >
-                    {duplicating ? 'Duplicating...' : `Duplicate ${selected.size} Products as Draft`}
+                    {duplicating ? 'Duplicating...' : `Duplicate ${selected.size}`}
                   </button>
                 </div>
               </div>

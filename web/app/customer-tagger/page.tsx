@@ -248,38 +248,35 @@ export default function CustomerTaggerPage() {
               transition={{ duration: 0.2 }}
               className="overflow-hidden"
             >
-              <div className="px-5 pb-5 border-t" style={{ borderColor: 'var(--border-soft)' }}>
-                <div className="grid md:grid-cols-2 gap-5 mt-4">
-                  <div className="card-muted">
-                    <h4 className="font-semibold text-sm mb-2 flex items-center gap-2" style={{ color: 'var(--text-primary)' }}>
-                      <span className="w-2 h-2 rounded-full" style={{ background: 'var(--text-tertiary)' }}></span>
-                      Static Tags
+              <div className="px-3 sm:px-5 pb-3 sm:pb-5 border-t" style={{ borderColor: 'var(--border-soft)' }}>
+                <div className="grid grid-cols-2 gap-2 sm:gap-4 mt-2 sm:mt-4">
+                  <div className="card-muted p-2 sm:p-3">
+                    <h4 className="font-semibold text-[10px] sm:text-sm mb-1 sm:mb-2 flex items-center gap-1.5" style={{ color: 'var(--text-primary)' }}>
+                      <span className="w-1.5 h-1.5 sm:w-2 sm:h-2 rounded-full" style={{ background: 'var(--text-tertiary)' }}></span>
+                      Static
                     </h4>
-                    <ul className="text-xs space-y-1" style={{ color: 'var(--text-secondary)' }}>
-                      <li>• customer_id, city, state, zone</li>
-                      <li>• Set once, rarely change</li>
-                    </ul>
+                    <p className="text-[10px] sm:text-xs" style={{ color: 'var(--text-secondary)' }}>
+                      customer_id, city, zone
+                    </p>
                   </div>
 
-                  <div className="card-muted">
-                    <h4 className="font-semibold text-sm mb-2 flex items-center gap-2" style={{ color: 'var(--text-primary)' }}>
-                      <span className="w-2 h-2 rounded-full" style={{ background: 'var(--accent-yellow)' }}></span>
-                      Dynamic Tags
+                  <div className="card-muted p-2 sm:p-3">
+                    <h4 className="font-semibold text-[10px] sm:text-sm mb-1 sm:mb-2 flex items-center gap-1.5" style={{ color: 'var(--text-primary)' }}>
+                      <span className="w-1.5 h-1.5 sm:w-2 sm:h-2 rounded-full" style={{ background: 'var(--accent-yellow)' }}></span>
+                      Dynamic
                     </h4>
-                    <ul className="text-xs space-y-1" style={{ color: 'var(--text-secondary)' }}>
-                      <li>• total_orders, total_spend, dormancy</li>
-                      <li>• Update periodically with orders</li>
-                    </ul>
+                    <p className="text-[10px] sm:text-xs" style={{ color: 'var(--text-secondary)' }}>
+                      orders, spend, dormancy
+                    </p>
                   </div>
 
-                  <div className="md:col-span-2 card-muted">
-                    <h4 className="font-semibold text-sm mb-2" style={{ color: 'var(--text-primary)' }}>
-                      Tag Format
+                  <div className="col-span-2 card-muted p-2 sm:p-3">
+                    <h4 className="font-semibold text-[10px] sm:text-sm mb-1 sm:mb-2" style={{ color: 'var(--text-primary)' }}>
+                      Format
                     </h4>
-                    <div className="flex flex-wrap gap-2">
-                      <span className="tag-success">total_orders - 5</span>
-                      <span className="tag-success">zone - North</span>
-                      <span className="tag-success">customer_type - Repeat</span>
+                    <div className="flex flex-wrap gap-1 sm:gap-2">
+                      <span className="tag-success text-[10px] sm:text-xs">total_orders - 5</span>
+                      <span className="tag-success text-[10px] sm:text-xs">zone - North</span>
                     </div>
                   </div>
                 </div>

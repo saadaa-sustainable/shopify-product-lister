@@ -133,12 +133,55 @@ export async function POST(req: NextRequest) {
       return NextResponse.json({ error: 'No filters provided' }, { status: 400 })
     }
 
-    const queryStr = buildCustomerQuery(filters)
+    const client = clientFromEnv()
+
+    // Special handling: if searching by customer_id, do direct GID lookup
+    const idFilter = filters.find(f => f.field === 'customer_id' && f.value.trim())
+    if (idFilter) {
+      const numericId = idFilter.value.trim().replace(/\D/g, '')
+      if (numericId) {
+        const gid = `gid://shopify/Customer/${numericId}`
+        const directQuery = `
+          query GetCustomer($id: ID!) {
+            customer(id: $id) {
+              id
+              email
+              firstName
+              lastName
+              numberOfOrders
+              amountSpent { amount }
+              tags
+              defaultAddress { city province zip }
+            }
+          }
+        `
+        const result = await client.graphql<{ customer: Customer | null }>(directQuery, { id: gid })
+        if (result.customer) {
+          const c = result.customer
+          return NextResponse.json({
+            customers: [{
+              id: c.id,
+              email: c.email || '',
+              firstName: c.firstName || '',
+              lastName: c.lastName || '',
+              ordersCount: c.numberOfOrders || 0,
+              totalSpent: c.amountSpent?.amount || '0',
+              tags: c.tags || [],
+              defaultAddress: c.defaultAddress,
+            }],
+            query: `Direct lookup: ${gid}`,
+          })
+        }
+        return NextResponse.json({ customers: [], query: `No customer found with ID ${numericId}` })
+      }
+    }
+
+    // Normal multi-filter search
+    const nonIdFilters = filters.filter(f => f.field !== 'customer_id')
+    const queryStr = buildCustomerQuery(nonIdFilters.length ? nonIdFilters : filters)
     if (!queryStr) {
       return NextResponse.json({ error: 'No valid filter values' }, { status: 400 })
     }
-
-    const client = clientFromEnv()
 
     const searchQuery = `
       query SearchCustomers($query: String!) {

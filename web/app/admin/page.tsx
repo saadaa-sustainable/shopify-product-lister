@@ -23,71 +23,71 @@ export default async function AdminPage() {
   const users = getUsers()
 
   return (
-    <div className="max-w-4xl mx-auto space-y-4">
+    <div className="max-w-4xl mx-auto space-y-3 sm:space-y-4">
 
       {/* Team members — dynamic from Google Sheets */}
-      <Card icon="👥" title="Team Members" subtitle="Add, remove, and manage roles">
+      <Card icon="👥" title="Team" subtitle="Manage roles">
         <AdminUserManager currentUserEmail={currentEmail} />
       </Card>
 
       {/* Passwords reference */}
-      <Card icon="🔑" title="Login Credentials" subtitle="Click 👁 to reveal · click Change to update password">
-        <HelpTips tips={ADMIN_TIPS} label="How to change a password" />
-        <div className="mt-4">
+      <Card icon="🔑" title="Credentials" subtitle="Click 👁 to reveal">
+        <HelpTips tips={ADMIN_TIPS} label="How to change password" />
+        <div className="mt-3 sm:mt-4">
           <AdminCredentials users={users} />
         </div>
       </Card>
 
       {/* Quick links */}
       <Card icon="🔗" title="Quick Links">
-        <div className="flex flex-wrap gap-3">
+        <div className="grid grid-cols-2 sm:flex sm:flex-wrap gap-2 sm:gap-3">
           <a
             href={SHOPIFY_URL}
             target="_blank"
             rel="noopener noreferrer"
-            className="flex items-center gap-2 px-4 py-2.5 rounded-xl text-sm font-medium border transition hover:opacity-80"
+            className="flex items-center gap-1.5 sm:gap-2 px-2.5 sm:px-4 py-2 sm:py-2.5 rounded-lg sm:rounded-xl text-xs sm:text-sm font-medium border transition hover:opacity-80"
             style={{ background: 'var(--bg-muted)', borderColor: 'var(--border-mid)', color: 'var(--text-secondary)' }}
           >
-            🛍️ Shopify Admin
+            🛍️ <span className="truncate">Shopify</span>
           </a>
           {process.env.GOOGLE_SHEET_ID && (
             <a
               href={SHEET_URL}
               target="_blank"
               rel="noopener noreferrer"
-              className="flex items-center gap-2 px-4 py-2.5 rounded-xl text-sm font-medium border transition hover:opacity-80"
+              className="flex items-center gap-1.5 sm:gap-2 px-2.5 sm:px-4 py-2 sm:py-2.5 rounded-lg sm:rounded-xl text-xs sm:text-sm font-medium border transition hover:opacity-80"
               style={{ background: 'var(--bg-muted)', borderColor: 'var(--border-mid)', color: 'var(--text-secondary)' }}
             >
-              📊 Upload Log (Google Sheet)
+              📊 <span className="truncate">Sheet</span>
             </a>
           )}
           <a
             href="/dashboard"
-            className="flex items-center gap-2 px-4 py-2.5 rounded-xl text-sm font-medium border transition hover:opacity-80"
+            className="flex items-center gap-1.5 sm:gap-2 px-2.5 sm:px-4 py-2 sm:py-2.5 rounded-lg sm:rounded-xl text-xs sm:text-sm font-medium border transition hover:opacity-80"
             style={{ background: 'var(--bg-muted)', borderColor: 'var(--border-mid)', color: 'var(--text-secondary)' }}
           >
-            📦 Product Upload
+            📦 <span className="truncate">Upload</span>
           </a>
           <a
             href="/duplicate"
-            className="flex items-center gap-2 px-4 py-2.5 rounded-xl text-sm font-medium border transition hover:opacity-80"
+            className="flex items-center gap-1.5 sm:gap-2 px-2.5 sm:px-4 py-2 sm:py-2.5 rounded-lg sm:rounded-xl text-xs sm:text-sm font-medium border transition hover:opacity-80"
             style={{ background: 'var(--bg-muted)', borderColor: 'var(--border-mid)', color: 'var(--text-secondary)' }}
           >
-            📋 Product Duplicator
+            📋 <span className="truncate">Duplicator</span>
           </a>
           <a
             href="/customer-tagger"
-            className="flex items-center gap-2 px-4 py-2.5 rounded-xl text-sm font-medium border transition hover:opacity-80"
+            className="flex items-center gap-1.5 sm:gap-2 px-2.5 sm:px-4 py-2 sm:py-2.5 rounded-lg sm:rounded-xl text-xs sm:text-sm font-medium border transition hover:opacity-80"
             style={{ background: 'var(--bg-muted)', borderColor: 'var(--border-mid)', color: 'var(--text-secondary)' }}
           >
-            🏷️ Customer Tagger
+            🏷️ <span className="truncate">Tagger</span>
           </a>
           <a
             href="/graphic"
-            className="flex items-center gap-2 px-4 py-2.5 rounded-xl text-sm font-medium border transition hover:opacity-80"
+            className="flex items-center gap-1.5 sm:gap-2 px-2.5 sm:px-4 py-2 sm:py-2.5 rounded-lg sm:rounded-xl text-xs sm:text-sm font-medium border transition hover:opacity-80"
             style={{ background: 'var(--bg-muted)', borderColor: 'var(--border-mid)', color: 'var(--text-secondary)' }}
           >
-            🖼️ Image Upload
+            🖼️ <span className="truncate">Images</span>
           </a>
         </div>
       </Card>
