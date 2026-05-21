@@ -10,25 +10,22 @@ interface RequestBody {
   skus: Record<string, string>  // size → SKU
 }
 
+function replaceColorInTitle(title: string, oldColor: string, newColor: string): string {
+  if (!oldColor.trim()) return title
+  const escaped = oldColor.trim().replace(/[.*+?^${}()|[\]\\]/g, '\\$&')
+  return title.replace(new RegExp(escaped, 'gi'), newColor.trim())
+}
+
 export async function POST(req: NextRequest) {
   const body: RequestBody = await req.json()
   const { productIds, colorName, colorValue, skus } = body
 
-  if (!productIds?.length) {
-    return NextResponse.json({ error: 'No products provided' }, { status: 400 })
-  }
-  if (!colorName?.trim()) {
-    return NextResponse.json({ error: 'Color name is required' }, { status: 400 })
-  }
-  if (!colorValue?.trim()) {
-    return NextResponse.json({ error: 'Color value is required' }, { status: 400 })
-  }
-  if (!skus || !Object.keys(skus).length) {
-    return NextResponse.json({ error: 'SKU map is required' }, { status: 400 })
-  }
+  if (!productIds?.length) return NextResponse.json({ error: 'No products provided' }, { status: 400 })
+  if (!colorName?.trim()) return NextResponse.json({ error: 'Color name is required' }, { status: 400 })
+  if (!colorValue?.trim()) return NextResponse.json({ error: 'Color value is required' }, { status: 400 })
+  if (!skus || !Object.keys(skus).length) return NextResponse.json({ error: 'SKU map is required' }, { status: 400 })
 
   const encoder = new TextEncoder()
-
   function send(controller: ReadableStreamDefaultController, event: string, data: unknown) {
     controller.enqueue(encoder.encode(`event: ${event}\ndata: ${JSON.stringify(data)}\n\n`))
   }
@@ -42,19 +39,43 @@ export async function POST(req: NextRequest) {
         let failed = 0
         const errors: string[] = []
 
-        const getVariantsQuery = `
-          query GetProductVariants($id: ID!) {
+        const sourceQuery = `
+          query GetSourceProduct($id: ID!) {
             product(id: $id) {
-              title
-              variants(first: 100) {
-                edges {
-                  node {
-                    id
-                    sku
-                    selectedOptions { name value }
-                  }
-                }
-              }
+              title handle tags productType
+              metafield(namespace: "custom", key: "product_variant_name") { value }
+              variants(first: 100) { edges { node { id price } } }
+            }
+          }
+        `
+
+        const duplicateMutation = `
+          mutation DuplicateProduct($productId: ID!, $newTitle: String!, $newStatus: ProductStatus) {
+            productDuplicate(
+              productId: $productId
+              newTitle: $newTitle
+              newStatus: $newStatus
+              includeImages: false
+            ) {
+              newProduct { id title handle }
+              userErrors { field message }
+            }
+          }
+        `
+
+        const getMediaQuery = `
+          query GetProductMedia($id: ID!) {
+            product(id: $id) {
+              media(first: 250) { edges { node { id } } }
+            }
+          }
+        `
+
+        const deleteMediaMutation = `
+          mutation DeleteProductMedia($productId: ID!, $mediaIds: [ID!]!) {
+            productDeleteMedia(productId: $productId, mediaIds: $mediaIds) {
+              deletedMediaIds
+              userErrors { field message }
             }
           }
         `
@@ -77,19 +98,43 @@ export async function POST(req: NextRequest) {
           }
         `
 
-        type VariantsResult = {
+        const newVariantsQuery = `
+          query GetNewProductVariants($id: ID!) {
+            product(id: $id) {
+              variants(first: 100) {
+                edges { node { id selectedOptions { name value } } }
+              }
+            }
+          }
+        `
+
+        type SourceResult = {
           product: {
             title: string
-            variants: {
-              edges: {
-                node: {
-                  id: string
-                  sku: string
-                  selectedOptions: { name: string; value: string }[]
-                }
-              }[]
-            }
+            handle: string
+            tags: string[]
+            productType: string
+            metafield: { value: string } | null
+            variants: { edges: { node: { id: string; price: string } }[] }
           } | null
+        }
+
+        type DuplicateResult = {
+          productDuplicate: {
+            newProduct: { id: string; title: string; handle: string } | null
+            userErrors: { field: string; message: string }[]
+          }
+        }
+
+        type MediaResult = {
+          product: { media: { edges: { node: { id: string } }[] } } | null
+        }
+
+        type DeleteMediaResult = {
+          productDeleteMedia: {
+            deletedMediaIds: string[]
+            userErrors: { field: string; message: string }[]
+          }
         }
 
         type MetafieldsResult = {
@@ -97,6 +142,12 @@ export async function POST(req: NextRequest) {
             metafields: { namespace: string; key: string }[] | null
             userErrors: { field: string[] | null; message: string }[]
           }
+        }
+
+        type NewVariantsResult = {
+          product: {
+            variants: { edges: { node: { id: string; selectedOptions: { name: string; value: string }[] } }[] }
+          } | null
         }
 
         type BulkVariantResult = {
@@ -110,36 +161,84 @@ export async function POST(req: NextRequest) {
           const gid = productIds[i]
 
           try {
+            // Phase 1: Fetch source
             send(controller, 'progress', {
-              current: i + 1, total, phase: 1,
-              message: 'Fetching variants…', productName: 'Loading…',
+              current: i + 1, total, phase: 1, message: 'Fetching source product…', productName: 'Loading…',
             })
 
-            const variantsData = await client.graphql<VariantsResult>(getVariantsQuery, { id: gid })
-            if (!variantsData.product) {
+            const sourceData = await client.graphql<SourceResult>(sourceQuery, { id: gid })
+            if (!sourceData.product) {
               errors.push(`Product ${gid} not found`)
               failed++
               continue
             }
 
-            const productTitle = variantsData.product.title
-            const variantEdges = variantsData.product.variants.edges
+            const source = sourceData.product
+            const oldColorName = source.metafield?.value?.trim() || ''
+            const newTitle = oldColorName
+              ? replaceColorInTitle(source.title, oldColorName, colorName.trim())
+              : source.title
 
             send(controller, 'progress', {
-              current: i + 1, total, phase: 2,
-              message: 'Setting color metafields…', productName: productTitle,
+              current: i + 1, total, phase: 1, message: 'Fetching source product…', productName: source.title,
+            })
+
+            // Phase 2: Duplicate with new title, no images
+            send(controller, 'progress', {
+              current: i + 1, total, phase: 2, message: 'Duplicating with new title…', productName: source.title,
+            })
+
+            const dupResult = await client.graphql<DuplicateResult>(duplicateMutation, {
+              productId: gid,
+              newTitle,
+              newStatus: 'DRAFT',
+            })
+
+            if (dupResult.productDuplicate.userErrors.length > 0) {
+              errors.push(`Duplicate ${source.title}: ${dupResult.productDuplicate.userErrors.map(e => e.message).join(', ')}`)
+              failed++
+              continue
+            }
+
+            const newProduct = dupResult.productDuplicate.newProduct
+            if (!newProduct) {
+              errors.push(`${source.title}: No product returned from duplicate`)
+              failed++
+              continue
+            }
+
+            // Delete any stray media that may have been copied
+            try {
+              const mediaData = await client.graphql<MediaResult>(getMediaQuery, { id: newProduct.id })
+              const mediaIds = mediaData.product?.media?.edges?.map(e => e.node.id) ?? []
+              if (mediaIds.length > 0) {
+                const delResult = await client.graphql<DeleteMediaResult>(deleteMediaMutation, {
+                  productId: newProduct.id,
+                  mediaIds,
+                })
+                if (delResult.productDeleteMedia.userErrors.length > 0) {
+                  errors.push(`Media delete ${newTitle}: ${delResult.productDeleteMedia.userErrors.map(e => e.message).join(', ')}`)
+                }
+              }
+            } catch (e) {
+              errors.push(`Media delete ${newTitle} failed: ${e instanceof Error ? e.message : 'Unknown'}`)
+            }
+
+            // Phase 3: Set color metafields
+            send(controller, 'progress', {
+              current: i + 1, total, phase: 3, message: 'Setting color metafields…', productName: newTitle,
             })
 
             const metafields = [
               {
-                ownerId: gid,
+                ownerId: newProduct.id,
                 namespace: 'custom',
                 key: 'product_variant_name',
                 type: 'single_line_text_field',
                 value: colorName.trim(),
               },
               {
-                ownerId: gid,
+                ownerId: newProduct.id,
                 namespace: 'custom',
                 key: 'product_variant_value',
                 type: 'single_line_text_field',
@@ -149,13 +248,16 @@ export async function POST(req: NextRequest) {
 
             const metaResult = await client.graphql<MetafieldsResult>(setMetafieldsMutation, { metafields })
             if (metaResult.metafieldsSet.userErrors.length > 0) {
-              errors.push(`Metafields ${productTitle}: ${metaResult.metafieldsSet.userErrors.map(e => e.message).join(', ')}`)
+              errors.push(`Metafields ${newTitle}: ${metaResult.metafieldsSet.userErrors.map(e => e.message).join(', ')}`)
             }
 
+            // Phase 4: Update variant SKUs
             send(controller, 'progress', {
-              current: i + 1, total, phase: 3,
-              message: 'Updating SKUs…', productName: productTitle,
+              current: i + 1, total, phase: 4, message: 'Updating SKUs…', productName: newTitle,
             })
+
+            const newVariantsData = await client.graphql<NewVariantsResult>(newVariantsQuery, { id: newProduct.id })
+            const variantEdges = newVariantsData.product?.variants?.edges ?? []
 
             const variantsToUpdate = variantEdges
               .map(edge => {
@@ -169,11 +271,11 @@ export async function POST(req: NextRequest) {
 
             if (variantsToUpdate.length > 0) {
               const bulkResult = await client.graphql<BulkVariantResult>(bulkVariantUpdateMutation, {
-                productId: gid,
+                productId: newProduct.id,
                 variants: variantsToUpdate,
               })
               if (bulkResult.productVariantsBulkUpdate.userErrors.length > 0) {
-                errors.push(`SKU update ${productTitle}: ${bulkResult.productVariantsBulkUpdate.userErrors.map(e => e.message).join(', ')}`)
+                errors.push(`SKU update ${newTitle}: ${bulkResult.productVariantsBulkUpdate.userErrors.map(e => e.message).join(', ')}`)
               }
             }
 

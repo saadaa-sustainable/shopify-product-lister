@@ -29,8 +29,8 @@ const NEW_COLOR_TIPS = [
 const DUPE_PHASE_LABELS = ['', 'Fetch source', 'Duplicating', 'Update metadata', 'Update prices']
 const DUPE_TOTAL_PHASES = 4
 
-const COLOR_PHASE_LABELS = ['', 'Fetch variants', 'Set metafields', 'Update SKUs']
-const COLOR_TOTAL_PHASES = 3
+const COLOR_PHASE_LABELS = ['', 'Fetch source', 'Duplicate product', 'Set metafields', 'Update SKUs']
+const COLOR_TOTAL_PHASES = 4
 
 type ViewMode = 'duplicator' | 'new-color'
 type FilterField = 'tag' | 'title' | 'status' | 'vendor' | 'product_type'
@@ -760,7 +760,7 @@ export default function DuplicatePage() {
           {ncResult && (
             <div className="space-y-2">
               <div className="px-4 py-3 rounded-lg text-sm" style={{ background: 'rgba(34,197,94,0.1)', color: 'var(--success)' }}>
-                Updated {ncResult.success} product(s) with new color.
+                Duplicated {ncResult.success} product(s) with new color as draft.
                 {ncResult.failed > 0 && ` ${ncResult.failed} failed.`}
               </div>
               {ncResult.errors && ncResult.errors.length > 0 && (
@@ -800,7 +800,7 @@ export default function DuplicatePage() {
                     <div>
                       <h3 className="text-xs sm:text-sm font-semibold" style={{ color: 'var(--text)' }}>New Color Settings</h3>
                       <p className="text-[10px] sm:text-xs mt-0.5" style={{ color: 'var(--text3)' }}>
-                        Updates metafields + SKUs on {ncSelected.size} selected product(s)
+                        Duplicates {ncSelected.size} product(s) · swaps color in title · removes media · sets metafields + SKUs
                         {tagPrefix && <span> · Tag prefix: <strong style={{ color: 'var(--accent)' }}>{tagPrefix}</strong></span>}
                       </p>
                     </div>
@@ -1077,7 +1077,7 @@ export default function DuplicatePage() {
               </div>
 
               <p className="text-sm" style={{ color: 'var(--text2)' }}>
-                Updates <strong style={{ color: 'var(--text)' }}>{ncSelected.size} product(s)</strong> — sets color metafields and updates variant SKUs.
+                Duplicates <strong style={{ color: 'var(--text)' }}>{ncSelected.size} product(s)</strong> as <strong style={{ color: 'var(--text)' }}>DRAFT</strong> — swaps color word in title, removes all media, sets color metafields, updates variant SKUs.
               </p>
 
               <div className="p-3 rounded-xl text-xs space-y-1.5" style={{ background: 'var(--bg)' }}>
