@@ -71,7 +71,7 @@ export async function POST(req: NextRequest) {
         const bulkVariantUpdateMutation = `
           mutation BulkUpdateVariantSkus($productId: ID!, $variants: [ProductVariantsBulkInput!]!) {
             productVariantsBulkUpdate(productId: $productId, variants: $variants) {
-              productVariants { id sku }
+              productVariants { id inventoryItem { sku } }
               userErrors { field message }
             }
           }
@@ -101,7 +101,7 @@ export async function POST(req: NextRequest) {
 
         type BulkVariantResult = {
           productVariantsBulkUpdate: {
-            productVariants: { id: string; sku: string }[] | null
+            productVariants: { id: string; inventoryItem: { sku: string } }[] | null
             userErrors: { field: string; message: string }[]
           }
         }
@@ -163,9 +163,9 @@ export async function POST(req: NextRequest) {
                 const sizeValue = sizeOption?.value ?? ''
                 const newSku = skus[sizeValue] ?? skus[sizeValue.toUpperCase()] ?? skus[sizeValue.toLowerCase()]
                 if (!newSku) return null
-                return { id: edge.node.id, sku: newSku }
+                return { id: edge.node.id, inventoryItem: { sku: newSku } }
               })
-              .filter((v): v is { id: string; sku: string } => v !== null)
+              .filter((v): v is { id: string; inventoryItem: { sku: string } } => v !== null)
 
             if (variantsToUpdate.length > 0) {
               const bulkResult = await client.graphql<BulkVariantResult>(bulkVariantUpdateMutation, {
