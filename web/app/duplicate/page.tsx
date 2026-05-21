@@ -19,11 +19,11 @@ const DUPLICATE_TIPS = [
 
 const NEW_COLOR_TIPS = [
   { icon: '🎨', text: 'Search products by tag (e.g. SDCP) to find the product family.' },
-  { icon: '✓', text: 'Select products you want to assign the new color to.' },
-  { icon: '🏷️', text: 'Enter the new color name — this updates custom.product_variant_name metafield.' },
-  { icon: '🔵', text: 'Enter RGB value (e.g. rgb(255,182,193)) — updates custom.product_variant_value metafield.' },
-  { icon: '🔖', text: 'SKU suffix is auto-generated from the color name (e.g. "Blush Pink" → BP).' },
-  { icon: '✏️', text: 'Review and edit generated SKUs before applying.' },
+  { icon: '✓', text: 'Select all products you want to launch new colors for.' },
+  { icon: '🏷️', text: 'Add one or more colors — each gets its own name, value, and SKU map.' },
+  { icon: '🔵', text: 'Enter RGB value (e.g. rgb(255,182,193)) — updates custom.product_variant_value.' },
+  { icon: '🔖', text: 'SKU suffix is auto-generated from each color name (e.g. "Blush Pink" → BP).' },
+  { icon: '🚀', text: 'Launch all colors at once — creates N colors × M products duplicates in one run.' },
 ]
 
 const DUPE_PHASE_LABELS = ['', 'Fetch source', 'Duplicating', 'Update metadata', 'Update prices']
@@ -77,6 +77,14 @@ interface DuplicateBatch {
   newPrice: string
 }
 
+interface ColorRow {
+  id: string
+  colorName: string
+  colorValue: string
+  skuSuffix: string
+  editedSkus: Record<string, string>
+}
+
 // ─── Helpers ─────────────────────────────────────────────────────────────────
 
 const FIELDS: { value: FilterField; label: string }[] = [
@@ -96,6 +104,10 @@ const OPERATORS: { value: FilterOperator; label: string }[] = [
 
 function genId() {
   return Math.random().toString(36).slice(2, 9)
+}
+
+function newColorRow(): ColorRow {
+  return { id: genId(), colorName: '', colorValue: '', skuSuffix: '', editedSkus: {} }
 }
 
 function parseRgbPreview(val: string): string | null {
@@ -149,11 +161,9 @@ export default function DuplicatePage() {
   // ── Tab 2: New Color Launch ──
   const [ncSelected, setNcSelected] = useState<Set<string>>(new Set())
   const [showColorForm, setShowColorForm] = useState(false)
-  const [colorName, setColorName] = useState('')
-  const [colorValue, setColorValue] = useState('')
-  const [skuSuffix, setSkuSuffix] = useState('')
-  const [editedSkus, setEditedSkus] = useState<Record<string, string>>({})
-  const [editingSkuSize, setEditingSkuSize] = useState<string | null>(null)
+  const [colorRows, setColorRows] = useState<ColorRow[]>([newColorRow()])
+  const [expandedSkuRow, setExpandedSkuRow] = useState<string | null>(null)
+  const [editingSkuCell, setEditingSkuCell] = useState<{ rowId: string; size: string } | null>(null)
   const [ncDuplicating, setNcDuplicating] = useState(false)
   const [ncError, setNcError] = useState<string | null>(null)
   const [ncResult, setNcResult] = useState<{ success: number; failed: number; errors?: string[] } | null>(null)
@@ -163,6 +173,9 @@ export default function DuplicatePage() {
   const [ncCurrentProduct, setNcCurrentProduct] = useState('')
   const [ncPhase, setNcPhase] = useState(0)
   const [ncPhaseMsg, setNcPhaseMsg] = useState('')
+  const [ncCurrentColor, setNcCurrentColor] = useState('')
+  const [ncColorIndex, setNcColorIndex] = useState(0)
+  const [ncColorTotal, setNcColorTotal] = useState(0)
 
   // ── Progress pct ──
   const dupePct = duplicatingTotal
@@ -184,7 +197,6 @@ export default function DuplicatePage() {
       const prefix = extractTagPrefix(p.tags.join(', '))
       if (prefix) return prefix
     }
-    // fallback: look at the tag filter value
     const tagFilter = filters.find(f => f.field === 'tag')?.value.trim().toUpperCase() || ''
     return tagFilter.replace(/[^A-Z]/g, '') || null
   }, [ncSelectedProducts, filters])
@@ -201,29 +213,28 @@ export default function DuplicatePage() {
     return out
   }, [ncSelectedProducts])
 
-  const baseSkus = useMemo(() => {
-    if (!tagPrefix || !skuSuffix || !allSizes.length) return {}
-    return Object.fromEntries(
-      allSizes.map(size => [size, `${tagPrefix}${skuSuffix}_${size.toUpperCase()}`])
-    )
-  }, [tagPrefix, skuSuffix, allSizes])
+  const getRowBaseSkus = useCallback((row: ColorRow) => {
+    if (!tagPrefix || !row.skuSuffix || !allSizes.length) return {} as Record<string, string>
+    return Object.fromEntries(allSizes.map(s => [s, `${tagPrefix}${row.skuSuffix}_${s.toUpperCase()}`])) as Record<string, string>
+  }, [tagPrefix, allSizes])
 
-  const finalSkus = useMemo(() => ({ ...baseSkus, ...editedSkus }), [baseSkus, editedSkus])
+  const getRowFinalSkus = useCallback((row: ColorRow) => {
+    return { ...getRowBaseSkus(row), ...row.editedSkus }
+  }, [getRowBaseSkus])
 
-  const swatchColor = useMemo(() => parseRgbPreview(colorValue), [colorValue])
+  // ── Color row helpers ──
+  const updateColorRow = (id: string, updates: Partial<ColorRow>) =>
+    setColorRows(rows => rows.map(r => r.id === id ? { ...r, ...updates } : r))
 
-  // Auto-derive skuSuffix from colorName
-  useEffect(() => {
-    if (colorName.trim()) {
-      setSkuSuffix(colorAbbr(colorName))
-      setEditedSkus({})
-    }
-  }, [colorName])
+  const addColorRow = () => {
+    const r = newColorRow()
+    setColorRows(rows => [...rows, r])
+    setExpandedSkuRow(r.id)
+  }
 
-  // Reset edits when suffix changes manually
-  const handleSkuSuffixChange = (val: string) => {
-    setSkuSuffix(val.toUpperCase().replace(/[^A-Z]/g, ''))
-    setEditedSkus({})
+  const removeColorRow = (id: string) => {
+    setColorRows(rows => rows.filter(r => r.id !== id))
+    if (expandedSkuRow === id) setExpandedSkuRow(null)
   }
 
   // ── Batches load ──
@@ -380,10 +391,12 @@ export default function DuplicatePage() {
 
   const openNcConfirm = () => {
     if (!ncSelected.size) return
-    if (!colorName.trim()) { setNcError('Color name is required'); return }
-    if (!colorValue.trim()) { setNcError('Color value is required'); return }
-    if (!skuSuffix.trim()) { setNcError('SKU suffix is required'); return }
-    if (!Object.keys(finalSkus).length) { setNcError('No SKUs generated — check tag prefix and sizes'); return }
+    for (const row of colorRows) {
+      if (!row.colorName.trim()) { setNcError('All colors require a name'); return }
+      if (!row.colorValue.trim()) { setNcError('All colors require a color value'); return }
+      if (!row.skuSuffix.trim()) { setNcError('All colors require a SKU suffix'); return }
+      if (!Object.keys(getRowFinalSkus(row)).length) { setNcError(`No SKUs for "${row.colorName}" — check tag prefix and sizes`); return }
+    }
     setNcError(null)
     setNcShowConfirm(true)
   }
@@ -395,10 +408,13 @@ export default function DuplicatePage() {
     setNcPhase(0)
     setNcPhaseMsg('')
     setNcCurrentProduct('')
+    setNcCurrentColor('')
+    setNcColorIndex(0)
     setNcError(null)
     setNcResult(null)
-    const total = ncSelected.size
+    const total = ncSelected.size * colorRows.length
     setNcTotal(total)
+    setNcColorTotal(colorRows.length)
 
     try {
       const res = await fetch('/api/shopify/new-color-launch', {
@@ -406,12 +422,14 @@ export default function DuplicatePage() {
         headers: { 'Content-Type': 'application/json' },
         body: JSON.stringify({
           productIds: Array.from(ncSelected),
-          colorName: colorName.trim(),
-          colorValue: colorValue.trim(),
-          skus: finalSkus,
+          colors: colorRows.map(r => ({
+            colorName: r.colorName.trim(),
+            colorValue: r.colorValue.trim(),
+            skus: getRowFinalSkus(r),
+          })),
         }),
       })
-      if (!res.ok) { const d = await res.json(); throw new Error(d.error || 'Update failed') }
+      if (!res.ok) { const d = await res.json(); throw new Error(d.error || 'Launch failed') }
 
       const reader = res.body?.getReader()
       const decoder = new TextDecoder()
@@ -431,6 +449,8 @@ export default function DuplicatePage() {
             setNcCurrentProduct(data.productName)
             setNcPhase(data.phase)
             setNcPhaseMsg(data.message)
+            setNcCurrentColor(data.colorName || '')
+            setNcColorIndex(data.colorIndex || 0)
             if (data.phase === 1) setNcDoneProducts(data.current - 1)
           } else if (ev?.includes('done')) {
             setNcResult({ success: data.success, failed: data.failed, errors: data.errors })
@@ -443,7 +463,7 @@ export default function DuplicatePage() {
         }
       }
     } catch (e) {
-      setNcError(e instanceof Error ? e.message : 'Update failed')
+      setNcError(e instanceof Error ? e.message : 'Launch failed')
     } finally {
       setNcDuplicating(false)
     }
@@ -760,7 +780,7 @@ export default function DuplicatePage() {
           {ncResult && (
             <div className="space-y-2">
               <div className="px-4 py-3 rounded-lg text-sm" style={{ background: 'rgba(34,197,94,0.1)', color: 'var(--success)' }}>
-                Duplicated {ncResult.success} product(s) with new color as draft.
+                Created {ncResult.success} product(s) as draft.
                 {ncResult.failed > 0 && ` ${ncResult.failed} failed.`}
               </div>
               {ncResult.errors && ncResult.errors.length > 0 && (
@@ -790,174 +810,200 @@ export default function DuplicatePage() {
                     className="px-4 py-2 rounded-lg text-sm font-semibold transition"
                     style={{ background: ncSelected.size ? 'var(--accent)' : 'var(--border)', color: ncSelected.size ? '#fff' : 'var(--text3)' }}
                   >
-                    {showColorForm ? 'Hide Form' : `Add New Color (${ncSelected.size})`}
+                    {showColorForm ? 'Hide Colors' : `Add Colors (${ncSelected.size} products)`}
                   </button>
                 </div>
 
                 {/* ── Color Form ── */}
                 {showColorForm && ncSelected.size > 0 && (
-                  <div className="p-3 sm:p-4 rounded-xl border space-y-4" style={{ background: 'var(--bg)', borderColor: 'var(--border)' }}>
-                    <div>
-                      <h3 className="text-xs sm:text-sm font-semibold" style={{ color: 'var(--text)' }}>New Color Settings</h3>
-                      <p className="text-[10px] sm:text-xs mt-0.5" style={{ color: 'var(--text3)' }}>
-                        Duplicates {ncSelected.size} product(s) · swaps color in title · removes media · sets metafields + SKUs
-                        {tagPrefix && <span> · Tag prefix: <strong style={{ color: 'var(--accent)' }}>{tagPrefix}</strong></span>}
-                      </p>
+                  <div className="p-3 sm:p-4 rounded-xl border space-y-3" style={{ background: 'var(--bg)', borderColor: 'var(--border)' }}>
+                    <div className="flex items-start justify-between gap-2">
+                      <div>
+                        <h3 className="text-xs sm:text-sm font-semibold" style={{ color: 'var(--text)' }}>Color List</h3>
+                        <p className="text-[10px] sm:text-xs mt-0.5" style={{ color: 'var(--text3)' }}>
+                          {colorRows.length} color(s) × {ncSelected.size} product(s) = <strong style={{ color: 'var(--accent)' }}>{colorRows.length * ncSelected.size} duplicates</strong>
+                          {tagPrefix && <span> · prefix: <span className="font-mono" style={{ color: 'var(--accent)' }}>{tagPrefix}</span></span>}
+                        </p>
+                      </div>
                     </div>
 
-                    <div className="grid grid-cols-1 sm:grid-cols-2 gap-3">
-                      {/* Color name */}
-                      <div>
-                        <label className="block text-[10px] sm:text-xs font-medium mb-1" style={{ color: 'var(--text2)' }}>
-                          Color Name
-                          <span className="ml-1 font-normal" style={{ color: 'var(--text3)' }}>→ custom.product_variant_name</span>
-                        </label>
-                        <input
-                          type="text"
-                          value={colorName}
-                          onChange={e => setColorName(e.target.value)}
-                          placeholder="e.g. Blush Pink"
-                          className="w-full px-3 py-2 rounded-lg border text-xs sm:text-sm"
-                          style={{ background: 'var(--surface)', borderColor: 'var(--border)', color: 'var(--text)' }}
-                        />
-                      </div>
+                    {/* Color rows */}
+                    <div className="space-y-2">
+                      {colorRows.map((row, rowIdx) => {
+                        const swatch = parseRgbPreview(row.colorValue)
+                        const finalSkus = getRowFinalSkus(row)
+                        const isExpanded = expandedSkuRow === row.id
+                        const skuCount = Object.keys(finalSkus).length
 
-                      {/* SKU suffix */}
-                      <div>
-                        <label className="block text-[10px] sm:text-xs font-medium mb-1" style={{ color: 'var(--text2)' }}>
-                          SKU Suffix
-                          <span className="ml-1 font-normal" style={{ color: 'var(--text3)' }}>(auto from name)</span>
-                        </label>
-                        <input
-                          type="text"
-                          value={skuSuffix}
-                          onChange={e => handleSkuSuffixChange(e.target.value)}
-                          placeholder="e.g. BP"
-                          maxLength={6}
-                          className="w-full px-3 py-2 rounded-lg border text-xs sm:text-sm font-mono uppercase"
-                          style={{ background: 'var(--surface)', borderColor: 'var(--border)', color: 'var(--text)' }}
-                        />
-                        {tagPrefix && skuSuffix && (
-                          <p className="text-[10px] mt-1" style={{ color: 'var(--text3)' }}>
-                            Preview: <span className="font-mono" style={{ color: 'var(--accent)' }}>{tagPrefix}{skuSuffix}_XS</span>
-                          </p>
-                        )}
-                      </div>
-
-                      {/* Color value + swatch */}
-                      <div className="sm:col-span-2">
-                        <label className="block text-[10px] sm:text-xs font-medium mb-1" style={{ color: 'var(--text2)' }}>
-                          Color Value (RGB)
-                          <span className="ml-1 font-normal" style={{ color: 'var(--text3)' }}>→ custom.product_variant_value</span>
-                        </label>
-                        <div className="flex items-center gap-2">
-                          <input
-                            type="text"
-                            value={colorValue}
-                            onChange={e => setColorValue(e.target.value)}
-                            placeholder="e.g. rgb(255,182,193)"
-                            className="flex-1 px-3 py-2 rounded-lg border text-xs sm:text-sm font-mono"
-                            style={{ background: 'var(--surface)', borderColor: 'var(--border)', color: 'var(--text)' }}
-                          />
+                        return (
                           <div
-                            className="w-9 h-9 rounded-full border-2 flex-shrink-0 transition-all duration-200"
-                            style={{
-                              background: swatchColor ?? 'transparent',
-                              borderColor: swatchColor ? 'var(--border-strong)' : 'var(--border)',
-                              backgroundImage: swatchColor ? 'none' : 'repeating-linear-gradient(45deg, var(--border) 0, var(--border) 2px, transparent 2px, transparent 8px)',
-                            }}
-                            title={swatchColor ? colorValue : 'Enter valid RGB to preview'}
-                          />
-                        </div>
-                        {colorValue && !swatchColor && (
-                          <p className="text-[10px] mt-1" style={{ color: 'var(--warning-mid)' }}>
-                            Use format: rgb(R,G,B) or #RRGGBB
-                          </p>
-                        )}
-                      </div>
-                    </div>
+                            key={row.id}
+                            className="rounded-lg border overflow-hidden"
+                            style={{ borderColor: 'var(--border)', background: 'var(--surface)' }}
+                          >
+                            {/* Row header */}
+                            <div className="flex items-center gap-2 px-3 py-2">
+                              <span className="text-[10px] font-bold w-5 text-center flex-shrink-0" style={{ color: 'var(--text3)' }}>
+                                {rowIdx + 1}
+                              </span>
 
-                    {/* ── SKU Table ── */}
-                    {allSizes.length > 0 && skuSuffix && tagPrefix ? (
-                      <div>
-                        <div className="flex items-center justify-between mb-2">
-                          <p className="text-[10px] sm:text-xs font-semibold" style={{ color: 'var(--text2)' }}>
-                            SKU Preview <span className="font-normal" style={{ color: 'var(--text3)' }}>— click to edit</span>
-                          </p>
-                          <p className="text-[10px]" style={{ color: 'var(--text3)' }}>{allSizes.length} sizes</p>
-                        </div>
-                        <div className="grid grid-cols-2 sm:grid-cols-3 gap-1.5">
-                          {allSizes.map(size => {
-                            const sku = finalSkus[size] ?? ''
-                            const isEditing = editingSkuSize === size
-                            return (
+                              {/* Swatch */}
                               <div
-                                key={size}
-                                className="flex items-center gap-1.5 px-2 py-1.5 rounded-lg border"
+                                className="w-6 h-6 rounded-full border flex-shrink-0 transition-all duration-200"
                                 style={{
-                                  borderColor: isEditing ? 'var(--accent)' : 'var(--border)',
-                                  background: isEditing ? 'var(--accent-soft)' : 'var(--surface)',
+                                  background: swatch ?? 'transparent',
+                                  borderColor: swatch ? 'var(--border-strong)' : 'var(--border)',
+                                  backgroundImage: swatch ? 'none' : 'repeating-linear-gradient(45deg, var(--border) 0, var(--border) 2px, transparent 2px, transparent 6px)',
                                 }}
-                              >
-                                <span
-                                  className="text-[10px] font-bold w-6 text-center flex-shrink-0"
-                                  style={{ color: 'var(--text3)' }}
-                                >
-                                  {size}
-                                </span>
-                                {isEditing ? (
-                                  <input
-                                    autoFocus
-                                    type="text"
-                                    value={editedSkus[size] ?? sku}
-                                    onChange={e => setEditedSkus(s => ({ ...s, [size]: e.target.value.toUpperCase() }))}
-                                    onBlur={() => setEditingSkuSize(null)}
-                                    onKeyDown={e => { if (e.key === 'Enter' || e.key === 'Escape') setEditingSkuSize(null) }}
-                                    className="flex-1 min-w-0 text-[10px] font-mono bg-transparent outline-none"
-                                    style={{ color: 'var(--text)' }}
-                                  />
-                                ) : (
-                                  <button
-                                    onClick={() => setEditingSkuSize(size)}
-                                    className="flex-1 min-w-0 text-left text-[10px] font-mono truncate hover:opacity-70 transition"
-                                    style={{ color: sku ? 'var(--text)' : 'var(--text3)' }}
-                                  >
-                                    {sku || '—'}
-                                  </button>
-                                )}
+                              />
+
+                              {/* Color name */}
+                              <input
+                                type="text"
+                                value={row.colorName}
+                                onChange={e => {
+                                  const name = e.target.value
+                                  updateColorRow(row.id, {
+                                    colorName: name,
+                                    skuSuffix: name.trim() ? colorAbbr(name) : row.skuSuffix,
+                                    editedSkus: name.trim() !== row.colorName.trim() ? {} : row.editedSkus,
+                                  })
+                                }}
+                                placeholder="Color name…"
+                                className="flex-1 min-w-0 px-2 py-1 rounded-md border text-xs"
+                                style={{ background: 'var(--bg)', borderColor: 'var(--border)', color: 'var(--text)' }}
+                              />
+
+                              {/* RGB value */}
+                              <input
+                                type="text"
+                                value={row.colorValue}
+                                onChange={e => updateColorRow(row.id, { colorValue: e.target.value })}
+                                placeholder="rgb(R,G,B)"
+                                className="w-28 sm:w-36 px-2 py-1 rounded-md border text-xs font-mono"
+                                style={{ background: 'var(--bg)', borderColor: swatch ? 'var(--border)' : row.colorValue ? 'var(--warning-mid)' : 'var(--border)', color: 'var(--text)' }}
+                              />
+
+                              {/* SKU suffix */}
+                              <input
+                                type="text"
+                                value={row.skuSuffix}
+                                onChange={e => updateColorRow(row.id, {
+                                  skuSuffix: e.target.value.toUpperCase().replace(/[^A-Z]/g, ''),
+                                  editedSkus: {},
+                                })}
+                                placeholder="BP"
+                                maxLength={6}
+                                className="w-12 px-2 py-1 rounded-md border text-xs font-mono uppercase text-center"
+                                style={{ background: 'var(--bg)', borderColor: 'var(--border)', color: 'var(--text)' }}
+                              />
+
+                              {/* SKU toggle */}
+                              {skuCount > 0 && (
                                 <button
-                                  onClick={() => setEditingSkuSize(size)}
-                                  className="flex-shrink-0 opacity-40 hover:opacity-100 transition"
-                                  style={{ color: 'var(--text3)' }}
-                                  title="Edit SKU"
+                                  onClick={() => setExpandedSkuRow(isExpanded ? null : row.id)}
+                                  className="text-[10px] px-2 py-1 rounded-md flex-shrink-0 transition font-medium"
+                                  style={{ background: isExpanded ? 'var(--accent-soft)' : 'var(--bg-muted)', color: isExpanded ? 'var(--accent)' : 'var(--text3)' }}
+                                >
+                                  {isExpanded ? '▲ SKUs' : `▼ ${skuCount}`}
+                                </button>
+                              )}
+
+                              {/* Remove */}
+                              {colorRows.length > 1 && (
+                                <button
+                                  onClick={() => removeColorRow(row.id)}
+                                  className="p-1 rounded-md flex-shrink-0 hover:opacity-80 transition"
+                                  style={{ color: 'var(--error)', background: 'rgba(239,68,68,0.1)' }}
                                 >
                                   <svg viewBox="0 0 16 16" fill="currentColor" className="w-3 h-3">
-                                    <path d="M11.013 1.427a1.75 1.75 0 0 1 2.474 0l1.086 1.086a1.75 1.75 0 0 1 0 2.474l-8.61 8.61c-.21.21-.47.364-.756.445l-3.251.93a.75.75 0 0 1-.927-.928l.929-3.25c.081-.286.235-.547.445-.758l8.61-8.61Zm1.414 1.06a.25.25 0 0 0-.354 0L10.811 3.75l1.439 1.44 1.263-1.263a.25.25 0 0 0 0-.354l-1.086-1.086ZM11.189 6.25 9.75 4.81 3.44 11.12a.558.558 0 0 0-.107.181l-.652 2.281 2.28-.651a.558.558 0 0 0 .182-.107L11.19 6.25Z"/>
+                                    <path d="M3.72 3.72a.75.75 0 0 1 1.06 0L8 6.94l3.22-3.22a.749.749 0 0 1 1.275.326.749.749 0 0 1-.215.734L9.06 8l3.22 3.22a.749.749 0 0 1-.326 1.275.749.749 0 0 1-.734-.215L8 9.06l-3.22 3.22a.751.751 0 0 1-1.042-.018.751.751 0 0 1-.018-1.042L6.94 8 3.72 4.78a.75.75 0 0 1 0-1.06Z"/>
                                   </svg>
                                 </button>
-                              </div>
-                            )
-                          })}
-                        </div>
-                      </div>
-                    ) : skuSuffix && !allSizes.length ? (
-                      <p className="text-xs" style={{ color: 'var(--text3)' }}>
-                        No size options found — search and select products first
-                      </p>
-                    ) : null}
+                              )}
+                            </div>
 
+                            {/* SKU table (expanded) */}
+                            {isExpanded && skuCount > 0 && (
+                              <div className="px-3 pb-3 pt-1 border-t" style={{ borderColor: 'var(--border)' }}>
+                                <div className="grid grid-cols-2 sm:grid-cols-3 gap-1.5">
+                                  {allSizes.map(size => {
+                                    const sku = finalSkus[size] ?? ''
+                                    const isEditing = editingSkuCell?.rowId === row.id && editingSkuCell?.size === size
+                                    return (
+                                      <div
+                                        key={size}
+                                        className="flex items-center gap-1.5 px-2 py-1.5 rounded-lg border"
+                                        style={{
+                                          borderColor: isEditing ? 'var(--accent)' : 'var(--border)',
+                                          background: isEditing ? 'var(--accent-soft)' : 'var(--bg)',
+                                        }}
+                                      >
+                                        <span className="text-[10px] font-bold w-6 text-center flex-shrink-0" style={{ color: 'var(--text3)' }}>{size}</span>
+                                        {isEditing ? (
+                                          <input
+                                            autoFocus
+                                            type="text"
+                                            value={row.editedSkus[size] ?? sku}
+                                            onChange={e => updateColorRow(row.id, { editedSkus: { ...row.editedSkus, [size]: e.target.value.toUpperCase() } })}
+                                            onBlur={() => setEditingSkuCell(null)}
+                                            onKeyDown={e => { if (e.key === 'Enter' || e.key === 'Escape') setEditingSkuCell(null) }}
+                                            className="flex-1 min-w-0 text-[10px] font-mono bg-transparent outline-none"
+                                            style={{ color: 'var(--text)' }}
+                                          />
+                                        ) : (
+                                          <button
+                                            onClick={() => setEditingSkuCell({ rowId: row.id, size })}
+                                            className="flex-1 min-w-0 text-left text-[10px] font-mono truncate hover:opacity-70 transition"
+                                            style={{ color: sku ? 'var(--text)' : 'var(--text3)' }}
+                                          >
+                                            {sku || '—'}
+                                          </button>
+                                        )}
+                                        <button
+                                          onClick={() => setEditingSkuCell({ rowId: row.id, size })}
+                                          className="flex-shrink-0 opacity-40 hover:opacity-100 transition"
+                                          style={{ color: 'var(--text3)' }}
+                                        >
+                                          <svg viewBox="0 0 16 16" fill="currentColor" className="w-3 h-3">
+                                            <path d="M11.013 1.427a1.75 1.75 0 0 1 2.474 0l1.086 1.086a1.75 1.75 0 0 1 0 2.474l-8.61 8.61c-.21.21-.47.364-.756.445l-3.251.93a.75.75 0 0 1-.927-.928l.929-3.25c.081-.286.235-.547.445-.758l8.61-8.61Zm1.414 1.06a.25.25 0 0 0-.354 0L10.811 3.75l1.439 1.44 1.263-1.263a.25.25 0 0 0 0-.354l-1.086-1.086ZM11.189 6.25 9.75 4.81 3.44 11.12a.558.558 0 0 0-.107.181l-.652 2.281 2.28-.651a.558.558 0 0 0 .182-.107L11.19 6.25Z"/>
+                                          </svg>
+                                        </button>
+                                      </div>
+                                    )
+                                  })}
+                                </div>
+                              </div>
+                            )}
+                          </div>
+                        )
+                      })}
+                    </div>
+
+                    {/* Add color button */}
+                    <button
+                      onClick={addColorRow}
+                      className="w-full py-2 rounded-lg border-dashed border text-xs font-medium transition hover:opacity-80"
+                      style={{ borderColor: 'var(--accent)', color: 'var(--accent)', background: 'transparent' }}
+                    >
+                      + Add Another Color
+                    </button>
+
+                    {/* Launch button */}
                     <div className="flex justify-end pt-1">
                       <button
                         onClick={openNcConfirm}
-                        disabled={ncDuplicating || !colorName.trim() || !colorValue.trim() || !skuSuffix.trim()}
+                        disabled={ncDuplicating}
                         className="w-full sm:w-auto px-4 sm:px-6 py-2 sm:py-2.5 rounded-lg text-xs sm:text-sm font-semibold transition"
                         style={{
-                          background: (colorName.trim() && colorValue.trim() && skuSuffix.trim()) ? 'var(--accent)' : 'var(--border)',
-                          color: (colorName.trim() && colorValue.trim() && skuSuffix.trim()) ? '#fff' : 'var(--text3)',
+                          background: 'var(--accent)',
+                          color: '#fff',
                           opacity: ncDuplicating ? 0.6 : 1,
                         }}
                       >
-                        {ncDuplicating ? 'Applying…' : `Apply to ${ncSelected.size} product(s)`}
+                        {ncDuplicating
+                          ? `Launching… (${ncDoneProducts}/${ncTotal})`
+                          : `Launch ${colorRows.length} color(s) × ${ncSelected.size} product(s)`}
                       </button>
                     </div>
 
@@ -971,8 +1017,19 @@ export default function DuplicatePage() {
                         >
                           <div className="flex items-center justify-between">
                             <div>
-                              <p className="text-sm font-semibold" style={{ color: 'var(--text-primary)' }}>{ncCurrentProduct || 'Starting…'}</p>
-                              <p className="text-xs mt-0.5" style={{ color: 'var(--text-tertiary)' }}>{ncPhaseMsg || 'Preparing…'} · Product {ncDoneProducts + 1} of {ncTotal}</p>
+                              <div className="flex items-center gap-2">
+                                <p className="text-sm font-semibold" style={{ color: 'var(--text-primary)' }}>{ncCurrentProduct || 'Starting…'}</p>
+                                {ncCurrentColor && (
+                                  <span className="text-[10px] px-1.5 py-0.5 rounded font-medium" style={{ background: 'var(--accent-soft)', color: 'var(--accent)' }}>
+                                    {ncCurrentColor}
+                                  </span>
+                                )}
+                              </div>
+                              <p className="text-xs mt-0.5" style={{ color: 'var(--text-tertiary)' }}>
+                                {ncPhaseMsg || 'Preparing…'}
+                                {ncColorTotal > 1 && ` · Color ${ncColorIndex}/${ncColorTotal}`}
+                                {` · ${ncDoneProducts + 1}/${ncTotal}`}
+                              </p>
                             </div>
                             <p className="text-lg font-bold tabular-nums" style={{ color: 'var(--accent-yellow)' }}>{ncPct}%</p>
                           </div>
@@ -1060,7 +1117,7 @@ export default function DuplicatePage() {
       <AnimatePresence>
         {ncShowConfirm && (
           <motion.div initial={{ opacity: 0 }} animate={{ opacity: 1 }} exit={{ opacity: 0 }} className="fixed inset-0 z-50 flex items-center justify-center p-4" style={{ background: 'rgba(0,0,0,0.5)' }} onClick={() => setNcShowConfirm(false)}>
-            <motion.div initial={{ opacity: 0, scale: 0.95 }} animate={{ opacity: 1, scale: 1 }} exit={{ opacity: 0, scale: 0.95 }} className="w-full max-w-lg rounded-2xl p-5 space-y-4" style={{ background: 'var(--surface)' }} onClick={e => e.stopPropagation()}>
+            <motion.div initial={{ opacity: 0, scale: 0.95 }} animate={{ opacity: 1, scale: 1 }} exit={{ opacity: 0, scale: 0.95 }} className="w-full max-w-lg rounded-2xl p-5 space-y-4 max-h-[85vh] overflow-y-auto" style={{ background: 'var(--surface)' }} onClick={e => e.stopPropagation()}>
               <div className="flex items-center gap-2">
                 <svg viewBox="0 0 24 24" fill="none" stroke="var(--warning-mid)" strokeWidth={2} strokeLinecap="round" strokeLinejoin="round" className="w-5 h-5 flex-shrink-0">
                   <path d="M10.29 3.86L1.82 18a2 2 0 0 0 1.71 3h16.94a2 2 0 0 0 1.71-3L13.71 3.86a2 2 0 0 0-3.42 0z"/><line x1="12" y1="9" x2="12" y2="13"/><line x1="12" y1="17" x2="12.01" y2="17"/>
@@ -1068,32 +1125,41 @@ export default function DuplicatePage() {
                 <p className="font-bold text-base" style={{ color: 'var(--text)' }}>Confirm New Color Launch</p>
               </div>
 
-              <div className="flex items-center gap-3 p-3 rounded-xl" style={{ background: 'var(--bg)' }}>
-                <div className="w-10 h-10 rounded-full border-2 flex-shrink-0" style={{ background: swatchColor ?? 'var(--border)', borderColor: 'var(--border-strong)' }} />
-                <div>
-                  <p className="text-sm font-semibold" style={{ color: 'var(--text)' }}>{colorName}</p>
-                  <p className="text-xs font-mono" style={{ color: 'var(--text3)' }}>{colorValue}</p>
-                </div>
-              </div>
-
               <p className="text-sm" style={{ color: 'var(--text2)' }}>
-                Duplicates <strong style={{ color: 'var(--text)' }}>{ncSelected.size} product(s)</strong> as <strong style={{ color: 'var(--text)' }}>DRAFT</strong> — swaps color word in title, removes all media, sets color metafields, updates variant SKUs.
+                Creates <strong style={{ color: 'var(--accent)' }}>{colorRows.length * ncSelected.size} duplicate(s)</strong> as DRAFT —{' '}
+                <strong>{colorRows.length}</strong> color(s) × <strong>{ncSelected.size}</strong> product(s).
+                Each duplicate: swaps color in title, removes media, sets metafields + SKUs + tags.
               </p>
 
-              <div className="p-3 rounded-xl text-xs space-y-1.5" style={{ background: 'var(--bg)' }}>
-                <div className="flex gap-2"><span style={{ color: 'var(--text3)' }}>product_variant_name:</span><span style={{ color: 'var(--text)' }}>{colorName}</span></div>
-                <div className="flex gap-2"><span style={{ color: 'var(--text3)' }}>product_variant_value:</span><span style={{ color: 'var(--text)' }}>{colorValue}</span></div>
-                <div className="flex gap-2"><span style={{ color: 'var(--text3)' }}>SKUs:</span><span className="font-mono" style={{ color: 'var(--accent)' }}>{tagPrefix}{skuSuffix}_[SIZE]</span></div>
+              {/* Color summary */}
+              <div className="space-y-2">
+                {colorRows.map((row, i) => {
+                  const swatch = parseRgbPreview(row.colorValue)
+                  const finalSkus = getRowFinalSkus(row)
+                  return (
+                    <div key={row.id} className="flex items-center gap-3 p-2.5 rounded-xl" style={{ background: 'var(--bg)' }}>
+                      <div className="w-8 h-8 rounded-full border-2 flex-shrink-0" style={{ background: swatch ?? 'var(--border)', borderColor: 'var(--border-strong)' }} />
+                      <div className="flex-1 min-w-0">
+                        <div className="flex items-center gap-2">
+                          <span className="text-[10px] font-bold" style={{ color: 'var(--text3)' }}>#{i + 1}</span>
+                          <p className="text-sm font-semibold truncate" style={{ color: 'var(--text)' }}>{row.colorName}</p>
+                        </div>
+                        <p className="text-xs font-mono truncate" style={{ color: 'var(--text3)' }}>{row.colorValue}</p>
+                      </div>
+                      <div className="flex flex-wrap gap-1 max-w-[140px] justify-end">
+                        {Object.values(finalSkus).slice(0, 3).map((sku, si) => (
+                          <span key={si} className="text-[9px] px-1.5 py-0.5 rounded font-mono" style={{ background: 'var(--accent-soft)', color: 'var(--accent)' }}>{sku}</span>
+                        ))}
+                        {Object.keys(finalSkus).length > 3 && (
+                          <span className="text-[9px] px-1.5 py-0.5 rounded font-mono" style={{ background: 'var(--bg-muted)', color: 'var(--text3)' }}>+{Object.keys(finalSkus).length - 3}</span>
+                        )}
+                      </div>
+                    </div>
+                  )
+                })}
               </div>
 
-              <div className="flex gap-2 flex-wrap">
-                {Object.entries(finalSkus).map(([size, sku]) => (
-                  <span key={size} className="text-[10px] px-2 py-0.5 rounded font-mono" style={{ background: 'var(--accent-soft)', color: 'var(--accent)' }}>
-                    {sku}
-                  </span>
-                ))}
-              </div>
-
+              {/* Products preview */}
               <div className="space-y-1">
                 {ncSelectedProducts.slice(0, 3).map((p, i) => (
                   <p key={i} className="text-xs flex items-center gap-2" style={{ color: 'var(--text2)' }}>
@@ -1107,7 +1173,9 @@ export default function DuplicatePage() {
 
               <div className="flex gap-3">
                 <button onClick={() => setNcShowConfirm(false)} className="flex-1 px-4 py-2.5 rounded-lg text-sm font-semibold border transition hover:opacity-80" style={{ borderColor: 'var(--border)', color: 'var(--text2)', background: 'transparent' }}>Cancel</button>
-                <motion.button onClick={runNewColor} whileHover={{ scale: 1.02 }} whileTap={{ scale: 0.98 }} className="flex-1 px-4 py-2.5 rounded-lg text-sm font-semibold transition" style={{ background: 'var(--accent)', color: '#fff' }}>Yes, apply now</motion.button>
+                <motion.button onClick={runNewColor} whileHover={{ scale: 1.02 }} whileTap={{ scale: 0.98 }} className="flex-1 px-4 py-2.5 rounded-lg text-sm font-semibold transition" style={{ background: 'var(--accent)', color: '#fff' }}>
+                  Yes, launch {colorRows.length * ncSelected.size}
+                </motion.button>
               </div>
             </motion.div>
           </motion.div>

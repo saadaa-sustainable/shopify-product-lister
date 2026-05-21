@@ -3,11 +3,15 @@ import { clientFromEnv } from '@/lib/shopify-client'
 
 export const runtime = 'nodejs'
 
-interface RequestBody {
-  productIds: string[]
+interface ColorEntry {
   colorName: string
   colorValue: string
-  skus: Record<string, string>  // size → SKU
+  skus: Record<string, string>
+}
+
+interface RequestBody {
+  productIds: string[]
+  colors: ColorEntry[]
 }
 
 const NEW_COLOR_TAGS = ['on_top_of_collection', 'new_launch', 'new_color_launch_products', 'new_color', 'PAUSE']
@@ -18,14 +22,24 @@ function replaceColorInTitle(title: string, oldColor: string, newColor: string):
   return title.replace(new RegExp(escaped, 'gi'), newColor.trim())
 }
 
+function slugify(str: string): string {
+  return str.toLowerCase()
+    .replace(/[^a-z0-9\s-]/g, '')
+    .trim()
+    .replace(/[\s-]+/g, '-')
+}
+
 export async function POST(req: NextRequest) {
   const body: RequestBody = await req.json()
-  const { productIds, colorName, colorValue, skus } = body
+  const { productIds, colors } = body
 
   if (!productIds?.length) return NextResponse.json({ error: 'No products provided' }, { status: 400 })
-  if (!colorName?.trim()) return NextResponse.json({ error: 'Color name is required' }, { status: 400 })
-  if (!colorValue?.trim()) return NextResponse.json({ error: 'Color value is required' }, { status: 400 })
-  if (!skus || !Object.keys(skus).length) return NextResponse.json({ error: 'SKU map is required' }, { status: 400 })
+  if (!colors?.length) return NextResponse.json({ error: 'No colors provided' }, { status: 400 })
+  for (const c of colors) {
+    if (!c.colorName?.trim()) return NextResponse.json({ error: 'All colors require a name' }, { status: 400 })
+    if (!c.colorValue?.trim()) return NextResponse.json({ error: 'All colors require a value' }, { status: 400 })
+    if (!c.skus || !Object.keys(c.skus).length) return NextResponse.json({ error: `Color "${c.colorName}" requires SKUs` }, { status: 400 })
+  }
 
   const encoder = new TextEncoder()
   function send(controller: ReadableStreamDefaultController, event: string, data: unknown) {
@@ -36,12 +50,12 @@ export async function POST(req: NextRequest) {
     async start(controller) {
       try {
         const client = clientFromEnv()
-        const total = productIds.length
+        const total = colors.length * productIds.length
         let success = 0
         let failed = 0
         const errors: string[] = []
-        const duplicatedIds: string[] = []   // GIDs of newly created products
-        const sourceIds: string[] = productIds  // originals
+        const duplicatedIds: string[] = []
+        const sourceIds: string[] = productIds
 
         const sourceQuery = `
           query GetSourceProduct($id: ID!) {
@@ -87,7 +101,7 @@ export async function POST(req: NextRequest) {
         const updateProductMutation = `
           mutation UpdateProduct($product: ProductUpdateInput!) {
             productUpdate(product: $product) {
-              product { id tags }
+              product { id tags handle }
               userErrors { field message }
             }
           }
@@ -152,7 +166,7 @@ export async function POST(req: NextRequest) {
 
         type UpdateProductResult = {
           productUpdate: {
-            product: { id: string; tags: string[] } | null
+            product: { id: string; tags: string[]; handle: string } | null
             userErrors: { field: string; message: string }[]
           }
         }
@@ -177,157 +191,164 @@ export async function POST(req: NextRequest) {
           }
         }
 
-        for (let i = 0; i < productIds.length; i++) {
-          const gid = productIds[i]
+        for (let ci = 0; ci < colors.length; ci++) {
+          const { colorName, colorValue, skus } = colors[ci]
 
-          try {
-            // Phase 1: Fetch source
-            send(controller, 'progress', {
-              current: i + 1, total, phase: 1, message: 'Fetching source product…', productName: 'Loading…',
-            })
+          for (let i = 0; i < productIds.length; i++) {
+            const gid = productIds[i]
+            const current = ci * productIds.length + i + 1
 
-            const sourceData = await client.graphql<SourceResult>(sourceQuery, { id: gid })
-            if (!sourceData.product) {
-              errors.push(`Product ${gid} not found`)
-              failed++
-              continue
-            }
-
-            const source = sourceData.product
-            const oldColorName = source.metafield?.value?.trim() || ''
-            const newTitle = oldColorName
-              ? replaceColorInTitle(source.title, oldColorName, colorName.trim())
-              : source.title
-
-            send(controller, 'progress', {
-              current: i + 1, total, phase: 1, message: 'Fetching source product…', productName: source.title,
-            })
-
-            // Phase 2: Duplicate with new title, no images
-            send(controller, 'progress', {
-              current: i + 1, total, phase: 2, message: 'Duplicating with new title…', productName: source.title,
-            })
-
-            const dupResult = await client.graphql<DuplicateResult>(duplicateMutation, {
-              productId: gid,
-              newTitle,
-              newStatus: 'DRAFT',
-            })
-
-            if (dupResult.productDuplicate.userErrors.length > 0) {
-              errors.push(`Duplicate ${source.title}: ${dupResult.productDuplicate.userErrors.map(e => e.message).join(', ')}`)
-              failed++
-              continue
-            }
-
-            const newProduct = dupResult.productDuplicate.newProduct
-            if (!newProduct) {
-              errors.push(`${source.title}: No product returned from duplicate`)
-              failed++
-              continue
-            }
-
-            // Delete any stray media that may have been copied
             try {
-              const mediaData = await client.graphql<MediaResult>(getMediaQuery, { id: newProduct.id })
-              const mediaIds = mediaData.product?.media?.edges?.map(e => e.node.id) ?? []
-              if (mediaIds.length > 0) {
-                const delResult = await client.graphql<DeleteMediaResult>(deleteMediaMutation, {
-                  productId: newProduct.id,
-                  mediaIds,
-                })
-                if (delResult.productDeleteMedia.userErrors.length > 0) {
-                  errors.push(`Media delete ${newTitle}: ${delResult.productDeleteMedia.userErrors.map(e => e.message).join(', ')}`)
-                }
-              }
-            } catch (e) {
-              errors.push(`Media delete ${newTitle} failed: ${e instanceof Error ? e.message : 'Unknown'}`)
-            }
+              send(controller, 'progress', {
+                current, total, phase: 1, message: 'Fetching source product…', productName: 'Loading…',
+                colorName, colorIndex: ci + 1, colorTotal: colors.length,
+              })
 
-            // Add new-color tags (skip any already present on source)
-            const existingTagSet = new Set(source.tags)
-            const tagsToAdd = NEW_COLOR_TAGS.filter(t => !existingTagSet.has(t))
-            if (tagsToAdd.length > 0) {
+              const sourceData = await client.graphql<SourceResult>(sourceQuery, { id: gid })
+              if (!sourceData.product) {
+                errors.push(`[${colorName}] Product ${gid} not found`)
+                failed++
+                continue
+              }
+
+              const source = sourceData.product
+              const oldColorName = source.metafield?.value?.trim() || ''
+              const newTitle = oldColorName
+                ? replaceColorInTitle(source.title, oldColorName, colorName.trim())
+                : source.title
+
+              send(controller, 'progress', {
+                current, total, phase: 1, message: 'Fetching source product…', productName: source.title,
+                colorName, colorIndex: ci + 1, colorTotal: colors.length,
+              })
+
+              send(controller, 'progress', {
+                current, total, phase: 2, message: 'Duplicating with new title…', productName: source.title,
+                colorName, colorIndex: ci + 1, colorTotal: colors.length,
+              })
+
+              const dupResult = await client.graphql<DuplicateResult>(duplicateMutation, {
+                productId: gid,
+                newTitle,
+                newStatus: 'DRAFT',
+              })
+
+              if (dupResult.productDuplicate.userErrors.length > 0) {
+                errors.push(`[${colorName}] Duplicate ${source.title}: ${dupResult.productDuplicate.userErrors.map(e => e.message).join(', ')}`)
+                failed++
+                continue
+              }
+
+              const newProduct = dupResult.productDuplicate.newProduct
+              if (!newProduct) {
+                errors.push(`[${colorName}] ${source.title}: No product returned from duplicate`)
+                failed++
+                continue
+              }
+
               try {
-                const tagResult = await client.graphql<UpdateProductResult>(updateProductMutation, {
-                  product: { id: newProduct.id, tags: [...source.tags, ...tagsToAdd] },
-                })
-                if (tagResult.productUpdate.userErrors.length > 0) {
-                  errors.push(`Tag update ${newTitle}: ${tagResult.productUpdate.userErrors.map(e => e.message).join(', ')}`)
+                const mediaData = await client.graphql<MediaResult>(getMediaQuery, { id: newProduct.id })
+                const mediaIds = mediaData.product?.media?.edges?.map(e => e.node.id) ?? []
+                if (mediaIds.length > 0) {
+                  const delResult = await client.graphql<DeleteMediaResult>(deleteMediaMutation, {
+                    productId: newProduct.id,
+                    mediaIds,
+                  })
+                  if (delResult.productDeleteMedia.userErrors.length > 0) {
+                    errors.push(`[${colorName}] Media delete ${newTitle}: ${delResult.productDeleteMedia.userErrors.map(e => e.message).join(', ')}`)
+                  }
                 }
               } catch (e) {
-                errors.push(`Tag update ${newTitle} failed: ${e instanceof Error ? e.message : 'Unknown'}`)
+                errors.push(`[${colorName}] Media delete ${newTitle} failed: ${e instanceof Error ? e.message : 'Unknown'}`)
               }
-            }
 
-            // Phase 3: Set color metafields
-            send(controller, 'progress', {
-              current: i + 1, total, phase: 3, message: 'Setting color metafields…', productName: newTitle,
-            })
-
-            const metafields = [
-              {
-                ownerId: newProduct.id,
-                namespace: 'custom',
-                key: 'product_variant_name',
-                type: 'single_line_text_field',
-                value: colorName.trim(),
-              },
-              {
-                ownerId: newProduct.id,
-                namespace: 'custom',
-                key: 'product_variant_value',
-                type: 'single_line_text_field',
-                value: colorValue.trim(),
-              },
-            ]
-
-            const metaResult = await client.graphql<MetafieldsResult>(setMetafieldsMutation, { metafields })
-            if (metaResult.metafieldsSet.userErrors.length > 0) {
-              errors.push(`Metafields ${newTitle}: ${metaResult.metafieldsSet.userErrors.map(e => e.message).join(', ')}`)
-            }
-
-            // Phase 4: Update variant SKUs
-            send(controller, 'progress', {
-              current: i + 1, total, phase: 4, message: 'Updating SKUs…', productName: newTitle,
-            })
-
-            const newVariantsData = await client.graphql<NewVariantsResult>(newVariantsQuery, { id: newProduct.id })
-            const variantEdges = newVariantsData.product?.variants?.edges ?? []
-
-            const variantsToUpdate = variantEdges
-              .map(edge => {
-                const sizeOption = edge.node.selectedOptions.find(o => o.name.toLowerCase() === 'size') ?? edge.node.selectedOptions[0]
-                const sizeValue = sizeOption?.value ?? ''
-                const newSku = skus[sizeValue] ?? skus[sizeValue.toUpperCase()] ?? skus[sizeValue.toLowerCase()]
-                if (!newSku) return null
-                return { id: edge.node.id, inventoryItem: { sku: newSku } }
-              })
-              .filter((v): v is { id: string; inventoryItem: { sku: string } } => v !== null)
-
-            if (variantsToUpdate.length > 0) {
-              const bulkResult = await client.graphql<BulkVariantResult>(bulkVariantUpdateMutation, {
-                productId: newProduct.id,
-                variants: variantsToUpdate,
-              })
-              if (bulkResult.productVariantsBulkUpdate.userErrors.length > 0) {
-                errors.push(`SKU update ${newTitle}: ${bulkResult.productVariantsBulkUpdate.userErrors.map(e => e.message).join(', ')}`)
+              try {
+                const existingTagSet = new Set(source.tags)
+                const tagsToAdd = NEW_COLOR_TAGS.filter(t => !existingTagSet.has(t))
+                const updateResult = await client.graphql<UpdateProductResult>(updateProductMutation, {
+                  product: {
+                    id: newProduct.id,
+                    tags: tagsToAdd.length > 0 ? [...source.tags, ...tagsToAdd] : undefined,
+                    handle: slugify(newTitle),
+                    seo: { title: '' },
+                  },
+                })
+                if (updateResult.productUpdate.userErrors.length > 0) {
+                  errors.push(`[${colorName}] Product update ${newTitle}: ${updateResult.productUpdate.userErrors.map(e => e.message).join(', ')}`)
+                }
+              } catch (e) {
+                errors.push(`[${colorName}] Product update ${newTitle} failed: ${e instanceof Error ? e.message : 'Unknown'}`)
               }
-            }
 
-            duplicatedIds.push(newProduct.id)
-            success++
-          } catch (e) {
-            errors.push(`${gid}: ${e instanceof Error ? e.message : 'Unknown error'}`)
-            failed++
+              send(controller, 'progress', {
+                current, total, phase: 3, message: 'Setting color metafields…', productName: newTitle,
+                colorName, colorIndex: ci + 1, colorTotal: colors.length,
+              })
+
+              const metafields = [
+                {
+                  ownerId: newProduct.id,
+                  namespace: 'custom',
+                  key: 'product_variant_name',
+                  type: 'single_line_text_field',
+                  value: colorName.trim(),
+                },
+                {
+                  ownerId: newProduct.id,
+                  namespace: 'custom',
+                  key: 'product_variant_value',
+                  type: 'single_line_text_field',
+                  value: colorValue.trim(),
+                },
+              ]
+
+              const metaResult = await client.graphql<MetafieldsResult>(setMetafieldsMutation, { metafields })
+              if (metaResult.metafieldsSet.userErrors.length > 0) {
+                errors.push(`[${colorName}] Metafields ${newTitle}: ${metaResult.metafieldsSet.userErrors.map(e => e.message).join(', ')}`)
+              }
+
+              send(controller, 'progress', {
+                current, total, phase: 4, message: 'Updating SKUs…', productName: newTitle,
+                colorName, colorIndex: ci + 1, colorTotal: colors.length,
+              })
+
+              const newVariantsData = await client.graphql<NewVariantsResult>(newVariantsQuery, { id: newProduct.id })
+              const variantEdges = newVariantsData.product?.variants?.edges ?? []
+
+              const variantsToUpdate = variantEdges
+                .map(edge => {
+                  const sizeOption = edge.node.selectedOptions.find(o => o.name.toLowerCase() === 'size') ?? edge.node.selectedOptions[0]
+                  const sizeValue = sizeOption?.value ?? ''
+                  const newSku = skus[sizeValue] ?? skus[sizeValue.toUpperCase()] ?? skus[sizeValue.toLowerCase()]
+                  if (!newSku) return null
+                  return { id: edge.node.id, inventoryItem: { sku: newSku } }
+                })
+                .filter((v): v is { id: string; inventoryItem: { sku: string } } => v !== null)
+
+              if (variantsToUpdate.length > 0) {
+                const bulkResult = await client.graphql<BulkVariantResult>(bulkVariantUpdateMutation, {
+                  productId: newProduct.id,
+                  variants: variantsToUpdate,
+                })
+                if (bulkResult.productVariantsBulkUpdate.userErrors.length > 0) {
+                  errors.push(`[${colorName}] SKU update ${newTitle}: ${bulkResult.productVariantsBulkUpdate.userErrors.map(e => e.message).join(', ')}`)
+                }
+              }
+
+              duplicatedIds.push(newProduct.id)
+              success++
+            } catch (e) {
+              errors.push(`[${colorName}] ${gid}: ${e instanceof Error ? e.message : 'Unknown error'}`)
+              failed++
+            }
           }
         }
 
-        // Append new products to custom.product_variants family list on ALL related products
         if (duplicatedIds.length > 0) {
           send(controller, 'progress', {
             current: total, total, phase: 5,
             message: 'Updating product variant family…', productName: '',
+            colorName: '', colorIndex: colors.length, colorTotal: colors.length,
           })
 
           try {
@@ -348,18 +369,15 @@ export async function POST(req: NextRequest) {
               }
             }
 
-            // Fetch existing family list from first source product
             const metaData = await client.graphql<VariantsMetaResult>(getVariantsMetaQuery, { id: sourceIds[0] })
             const existingRaw = metaData.product?.metafield?.value
             const existingList: string[] = existingRaw ? JSON.parse(existingRaw) : []
 
-            // Build deduplicated master list: existing + sources + new duplicates
             const seen = new Set<string>(existingList)
             for (const id of sourceIds) seen.add(id)
             for (const id of duplicatedIds) seen.add(id)
             const masterList = Array.from(seen)
 
-            // Update metafield on every product in the master list
             const allToUpdate = masterList
             const chunks: string[][] = []
             for (let i = 0; i < allToUpdate.length; i += 25) chunks.push(allToUpdate.slice(i, i + 25))
