@@ -10,6 +10,8 @@ interface RequestBody {
   skus: Record<string, string>  // size → SKU
 }
 
+const NEW_COLOR_TAGS = ['on_top_of_collection', 'new_launch', 'new_color_launch_products', 'new_color']
+
 function replaceColorInTitle(title: string, oldColor: string, newColor: string): string {
   if (!oldColor.trim()) return title
   const escaped = oldColor.trim().replace(/[.*+?^${}()|[\]\\]/g, '\\$&')
@@ -82,6 +84,15 @@ export async function POST(req: NextRequest) {
           }
         `
 
+        const updateProductMutation = `
+          mutation UpdateProduct($product: ProductUpdateInput!) {
+            productUpdate(product: $product) {
+              product { id tags }
+              userErrors { field message }
+            }
+          }
+        `
+
         const setMetafieldsMutation = `
           mutation SetColorMetafields($metafields: [MetafieldsSetInput!]!) {
             metafieldsSet(metafields: $metafields) {
@@ -135,6 +146,13 @@ export async function POST(req: NextRequest) {
         type DeleteMediaResult = {
           productDeleteMedia: {
             deletedMediaIds: string[]
+            userErrors: { field: string; message: string }[]
+          }
+        }
+
+        type UpdateProductResult = {
+          productUpdate: {
+            product: { id: string; tags: string[] } | null
             userErrors: { field: string; message: string }[]
           }
         }
@@ -224,6 +242,22 @@ export async function POST(req: NextRequest) {
               }
             } catch (e) {
               errors.push(`Media delete ${newTitle} failed: ${e instanceof Error ? e.message : 'Unknown'}`)
+            }
+
+            // Add new-color tags (skip any already present on source)
+            const existingTagSet = new Set(source.tags)
+            const tagsToAdd = NEW_COLOR_TAGS.filter(t => !existingTagSet.has(t))
+            if (tagsToAdd.length > 0) {
+              try {
+                const tagResult = await client.graphql<UpdateProductResult>(updateProductMutation, {
+                  product: { id: newProduct.id, tags: [...source.tags, ...tagsToAdd] },
+                })
+                if (tagResult.productUpdate.userErrors.length > 0) {
+                  errors.push(`Tag update ${newTitle}: ${tagResult.productUpdate.userErrors.map(e => e.message).join(', ')}`)
+                }
+              } catch (e) {
+                errors.push(`Tag update ${newTitle} failed: ${e instanceof Error ? e.message : 'Unknown'}`)
+              }
             }
 
             // Phase 3: Set color metafields
