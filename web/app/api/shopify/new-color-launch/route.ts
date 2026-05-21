@@ -1,5 +1,7 @@
 import { NextRequest, NextResponse } from 'next/server'
 import { clientFromEnv } from '@/lib/shopify-client'
+import { getSessionUser } from '@/lib/auth'
+import { logChange } from '@/lib/change-log'
 
 export const runtime = 'nodejs'
 
@@ -30,6 +32,7 @@ function slugify(str: string): string {
 }
 
 export async function POST(req: NextRequest) {
+  const caller = await getSessionUser()
   const body: RequestBody = await req.json()
   const { productIds, colors } = body
 
@@ -402,6 +405,12 @@ export async function POST(req: NextRequest) {
         }
 
         send(controller, 'done', { success, failed, errors })
+        logChange(
+          caller?.name ?? 'Unknown',
+          caller?.role ?? '',
+          'New Color Launch',
+          `${success}/${total} products created (${failed} failed) · ${colors.length} color(s): ${colors.map(c => c.colorName).join(', ')}`,
+        )
       } catch (e) {
         send(controller, 'error', { error: e instanceof Error ? e.message : 'Failed' })
       } finally {

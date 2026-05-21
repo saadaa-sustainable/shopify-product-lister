@@ -110,6 +110,17 @@ function newColorRow(): ColorRow {
   return { id: genId(), colorName: '', colorValue: '', skuSuffix: '', editedSkus: {} }
 }
 
+function fireConfetti() {
+  import('canvas-confetti').then(({ default: confetti }) => {
+    const end = Date.now() + 900
+    ;(function frame() {
+      confetti({ particleCount: 4, angle: 60, spread: 55, startVelocity: 45, scalar: 0.75, origin: { x: 0.02, y: 0.9 } })
+      confetti({ particleCount: 4, angle: 120, spread: 55, startVelocity: 45, scalar: 0.75, origin: { x: 0.98, y: 0.9 } })
+      if (Date.now() < end) requestAnimationFrame(frame)
+    })()
+  }).catch(() => {})
+}
+
 function parseRgbPreview(val: string): string | null {
   const clean = val.trim()
   if (!clean) return null
@@ -369,7 +380,7 @@ export default function DuplicatePage() {
             setDuplicateResult({ success: data.success, failed: data.failed, sheetTab: data.sheetTab, errors: data.errors })
             setCurrentPhase(DUPE_TOTAL_PHASES)
             setDoneProducts(total)
-            if (data.success > 0) { setSelected(new Set()); setShowTransform(false) }
+            if (data.success > 0) { setSelected(new Set()); setShowTransform(false); fireConfetti() }
           } else if (ev?.includes('error')) {
             throw new Error(data.error)
           }
@@ -458,7 +469,7 @@ export default function DuplicatePage() {
             setNcResult({ success: data.success, failed: data.failed, errors: data.errors })
             setNcPhase(COLOR_TOTAL_PHASES)
             setNcDoneProducts(total)
-            if (data.success > 0) { setNcSelected(new Set()); setShowColorForm(false) }
+            if (data.success > 0) { setNcSelected(new Set()); setShowColorForm(false); fireConfetti() }
           } else if (ev?.includes('error')) {
             throw new Error(data.error)
           }

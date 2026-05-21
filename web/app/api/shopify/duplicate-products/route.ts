@@ -1,5 +1,7 @@
 import { NextRequest, NextResponse } from 'next/server'
 import { clientFromEnv } from '@/lib/shopify-client'
+import { getSessionUser } from '@/lib/auth'
+import { logChange } from '@/lib/change-log'
 import path from 'path'
 import fs from 'fs'
 
@@ -64,6 +66,7 @@ function loadCredentials(): Record<string, unknown> | null {
 }
 
 export async function POST(req: NextRequest) {
+  const caller = await getSessionUser()
   const body: RequestBody = await req.json()
   const { productIds, transform, sheetTabName, originalPrice } = body
 
@@ -471,6 +474,15 @@ export async function POST(req: NextRequest) {
         }
 
         send(controller, 'done', { success, failed, errors, sheetTab })
+        logChange(
+          caller?.name ?? 'Unknown',
+          caller?.role ?? '',
+          'Product Duplicate',
+          `${success}/${total} products duplicated (${failed} failed)` +
+            (transform?.tagSuffix ? ` · tag: ${transform.tagSuffix}` : '') +
+            (transform?.urlSuffix ? ` · url-suffix: ${transform.urlSuffix}` : '') +
+            (sheetTab ? ` · sheet: ${sheetTab}` : ''),
+        )
       } catch (e) {
         send(controller, 'error', { error: e instanceof Error ? e.message : 'Duplicate failed' })
       } finally {
