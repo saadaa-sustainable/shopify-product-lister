@@ -38,6 +38,8 @@ export async function POST(req: NextRequest) {
         let success = 0
         let failed = 0
         const errors: string[] = []
+        const duplicatedIds: string[] = []   // GIDs of newly created products
+        const sourceIds: string[] = productIds  // originals
 
         const sourceQuery = `
           query GetSourceProduct($id: ID!) {
@@ -279,10 +281,71 @@ export async function POST(req: NextRequest) {
               }
             }
 
+            duplicatedIds.push(newProduct.id)
             success++
           } catch (e) {
             errors.push(`${gid}: ${e instanceof Error ? e.message : 'Unknown error'}`)
             failed++
+          }
+        }
+
+        // Append new products to custom.product_variants family list on ALL related products
+        if (duplicatedIds.length > 0) {
+          send(controller, 'progress', {
+            current: total, total, phase: 5,
+            message: 'Updating product variant family…', productName: '',
+          })
+
+          try {
+            const getVariantsMetaQuery = `
+              query GetProductVariantsMeta($id: ID!) {
+                product(id: $id) {
+                  metafield(namespace: "custom", key: "product_variants") { value }
+                }
+              }
+            `
+            type VariantsMetaResult = {
+              product: { metafield: { value: string } | null } | null
+            }
+            type SetVariantsMetaResult = {
+              metafieldsSet: {
+                metafields: { namespace: string; key: string }[] | null
+                userErrors: { field: string[] | null; message: string }[]
+              }
+            }
+
+            // Fetch existing family list from first source product
+            const metaData = await client.graphql<VariantsMetaResult>(getVariantsMetaQuery, { id: sourceIds[0] })
+            const existingRaw = metaData.product?.metafield?.value
+            const existingList: string[] = existingRaw ? JSON.parse(existingRaw) : []
+
+            // Build deduplicated master list: existing + sources + new duplicates
+            const seen = new Set<string>(existingList)
+            for (const id of sourceIds) seen.add(id)
+            for (const id of duplicatedIds) seen.add(id)
+            const masterList = Array.from(seen)
+
+            // Update metafield on every product in the master list
+            const allToUpdate = masterList
+            const chunks: string[][] = []
+            for (let i = 0; i < allToUpdate.length; i += 25) chunks.push(allToUpdate.slice(i, i + 25))
+
+            for (const chunk of chunks) {
+              const metafields = chunk.map(productId => ({
+                ownerId: productId,
+                namespace: 'custom',
+                key: 'product_variants',
+                type: 'list.product_reference',
+                value: JSON.stringify(masterList),
+              }))
+              const result = await client.graphql<SetVariantsMetaResult>(setMetafieldsMutation, { metafields })
+              const errs = result.metafieldsSet.userErrors ?? []
+              if (errs.length > 0) {
+                errors.push(`product_variants update: ${errs.map(e => e.message).join(', ')}`)
+              }
+            }
+          } catch (e) {
+            errors.push(`product_variants family update failed: ${e instanceof Error ? e.message : 'Unknown'}`)
           }
         }
 
