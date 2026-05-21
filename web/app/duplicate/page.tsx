@@ -3,6 +3,7 @@
 import { useState, useCallback, useEffect } from 'react'
 import Card from '@/components/ui/Card'
 import HelpTips from '@/components/ui/HelpTips'
+import { motion, AnimatePresence } from 'framer-motion'
 
 const DUPLICATE_TIPS = [
   { icon: '🔍', text: 'Use filters to search products by tag, title, status, vendor, or product type.' },
@@ -12,6 +13,9 @@ const DUPLICATE_TIPS = [
   { icon: '📊', text: 'Duplicates are logged to Google Sheets for tracking.' },
   { icon: '✅', text: 'All duplicated products are created as DRAFT status.' },
 ]
+
+const DUPE_PHASE_LABELS = ['', 'Fetch source', 'Duplicating', 'Update metadata', 'Update prices']
+const DUPE_TOTAL_PHASES = 4
 
 type FilterField = 'tag' | 'title' | 'status' | 'vendor' | 'product_type'
 type FilterOperator = 'contains_all' | 'contains_any' | 'equals' | 'not_contains'
@@ -83,6 +87,14 @@ export default function DuplicatePage() {
   const [duplicating, setDuplicating] = useState(false)
   const [error, setError] = useState<string | null>(null)
   const [duplicateResult, setDuplicateResult] = useState<{ success: number; failed: number; sheetTab?: string; errors?: string[] } | null>(null)
+  const [showConfirm, setShowConfirm] = useState(false)
+
+  // Progress state
+  const [doneProducts, setDoneProducts] = useState(0)
+  const [duplicatingTotal, setDuplicatingTotal] = useState(0)
+  const [currentProductName, setCurrentProductName] = useState('')
+  const [currentPhase, setCurrentPhase] = useState(0)
+  const [phaseMessage, setPhaseMessage] = useState('')
 
   const [transform, setTransform] = useState<TransformSettings>({
     titleSuffix: '',
@@ -100,6 +112,10 @@ export default function DuplicatePage() {
   const [selectedBatch, setSelectedBatch] = useState<DuplicateBatch | null>(null)
   const [batchContent, setBatchContent] = useState<{ header: string[]; rows: string[][] } | null>(null)
   const [loadingBatchContent, setLoadingBatchContent] = useState(false)
+
+  const pct = duplicatingTotal
+    ? Math.min(100, Math.round(((doneProducts * DUPE_TOTAL_PHASES + currentPhase) / (duplicatingTotal * DUPE_TOTAL_PHASES)) * 100))
+    : 0
 
   useEffect(() => {
     fetch('/api/shopify/duplicate-batches')
@@ -191,34 +207,31 @@ export default function DuplicatePage() {
     }
   }
 
-  const duplicateSelected = async () => {
+  const openConfirm = () => {
     if (!selected.size) return
-
     if (!transform.sheetTabName.trim()) {
       setError('Sheet tab name is required')
       return
     }
+    setError(null)
+    setShowConfirm(true)
+  }
+
+  const runDuplicate = async () => {
+    setShowConfirm(false)
+    setDuplicating(true)
+    setDoneProducts(0)
+    setCurrentPhase(0)
+    setPhaseMessage('')
+    setCurrentProductName('')
+    setError(null)
+    setDuplicateResult(null)
+
+    const total = selected.size
+    setDuplicatingTotal(total)
 
     const selectedProducts = products.filter(p => selected.has(p.gid))
     const firstPrice = selectedProducts[0]?.price || '?'
-
-    const confirmed = window.confirm(
-      `This will duplicate ${selected.size} product(s) as DRAFT in Shopify with transformations:\n\n` +
-      `• Product Type suffix: "${transform.productTypeSuffix || '(none)'}"\n` +
-      `• Add Tag: "${transform.tagSuffix || '(none)'}"\n` +
-      `• URL suffix: "${transform.urlSuffix}"\n` +
-      `• New Price: ${transform.newPrice || '(keep original)'}\n` +
-      `• Compare-at price: base price × 2\n` +
-      `• custom.product_variants: products with Add Tag\n` +
-      `• Sheet Tab: "${transform.sheetTabName}"\n\n` +
-      `Title remains same as original (no "Copy" suffix).\n\n` +
-      `Proceed?`
-    )
-    if (!confirmed) return
-
-    setDuplicating(true)
-    setError(null)
-    setDuplicateResult(null)
 
     try {
       const res = await fetch('/api/shopify/duplicate-products', {
@@ -237,17 +250,52 @@ export default function DuplicatePage() {
           originalPrice: firstPrice,
         }),
       })
-      const data = await res.json()
-      if (!res.ok) throw new Error(data.error || 'Duplicate failed')
-      setDuplicateResult({
-        success: data.success,
-        failed: data.failed,
-        sheetTab: data.sheetTab,
-        errors: data.errors,
-      })
-      if (data.success > 0) {
-        setSelected(new Set())
-        setShowTransform(false)
+
+      if (!res.ok) {
+        const data = await res.json()
+        throw new Error(data.error || 'Duplicate failed')
+      }
+
+      const reader = res.body?.getReader()
+      const decoder = new TextDecoder()
+      let buf = ''
+
+      while (reader) {
+        const { done, value } = await reader.read()
+        if (done) break
+        buf += decoder.decode(value, { stream: true })
+        const parts = buf.split('\n\n')
+        buf = parts.pop() ?? ''
+
+        for (const part of parts) {
+          const lines = part.split('\n')
+          const eventLine = lines.find(l => l.startsWith('event:'))
+          const dataLine = lines.find(l => l.startsWith('data:'))
+          if (!dataLine) continue
+          const data = JSON.parse(dataLine.slice(5))
+
+          if (eventLine?.includes('progress')) {
+            setCurrentProductName(data.productName)
+            setCurrentPhase(data.phase)
+            setPhaseMessage(data.message)
+            if (data.phase === 1) setDoneProducts(data.current - 1)
+          } else if (eventLine?.includes('done')) {
+            setDuplicateResult({
+              success: data.success,
+              failed: data.failed,
+              sheetTab: data.sheetTab,
+              errors: data.errors,
+            })
+            setCurrentPhase(DUPE_TOTAL_PHASES)
+            setDoneProducts(total)
+            if (data.success > 0) {
+              setSelected(new Set())
+              setShowTransform(false)
+            }
+          } else if (eventLine?.includes('error')) {
+            throw new Error(data.error)
+          }
+        }
       }
     } catch (e) {
       setError(e instanceof Error ? e.message : 'Duplicate failed')
@@ -255,6 +303,8 @@ export default function DuplicatePage() {
       setDuplicating(false)
     }
   }
+
+  const selectedProducts = products.filter(p => selected.has(p.gid))
 
   return (
     <div className="space-y-4 sm:space-y-6 overflow-x-hidden">
@@ -501,7 +551,7 @@ export default function DuplicatePage() {
 
                 <div className="flex justify-end pt-1 sm:pt-2">
                   <button
-                    onClick={duplicateSelected}
+                    onClick={openConfirm}
                     disabled={duplicating || !transform.sheetTabName.trim()}
                     className="w-full sm:w-auto px-4 sm:px-6 py-2 sm:py-2.5 rounded-lg text-xs sm:text-sm font-semibold transition"
                     style={{
@@ -510,9 +560,67 @@ export default function DuplicatePage() {
                       opacity: duplicating ? 0.6 : 1,
                     }}
                   >
-                    {duplicating ? 'Duplicating...' : `Duplicate ${selected.size}`}
+                    {duplicating ? 'Duplicating…' : `Duplicate ${selected.size}`}
                   </button>
                 </div>
+
+                {/* Live progress */}
+                <AnimatePresence>
+                  {duplicating && (
+                    <motion.div
+                      initial={{ opacity: 0, y: 10 }}
+                      animate={{ opacity: 1, y: 0 }}
+                      exit={{ opacity: 0, y: -10 }}
+                      className="rounded-xl border p-4 space-y-3"
+                      style={{ background: 'var(--bg-muted)', borderColor: 'var(--border-primary)' }}
+                    >
+                      <div className="flex items-center justify-between">
+                        <div>
+                          <p className="text-sm font-semibold" style={{ color: 'var(--text-primary)' }}>
+                            {currentProductName || 'Starting…'}
+                          </p>
+                          <p className="text-xs mt-0.5" style={{ color: 'var(--text-tertiary)' }}>
+                            {phaseMessage || 'Preparing…'} &nbsp;·&nbsp; Product {doneProducts + 1} of {duplicatingTotal}
+                          </p>
+                        </div>
+                        <p className="text-lg font-bold tabular-nums" style={{ color: 'var(--accent-yellow)' }}>{pct}%</p>
+                      </div>
+
+                      <div className="h-2 rounded-full overflow-hidden" style={{ background: 'var(--border-mid)' }}>
+                        <motion.div
+                          initial={{ width: 0 }}
+                          animate={{ width: `${pct}%` }}
+                          transition={{ duration: 0.3 }}
+                          className="h-full rounded-full"
+                          style={{ background: 'linear-gradient(90deg, var(--accent-yellow), var(--accent-sand))' }}
+                        />
+                      </div>
+
+                      <div className="flex items-center gap-2">
+                        {DUPE_PHASE_LABELS.slice(1).map((label, i) => {
+                          const phaseN = i + 1
+                          const active = phaseN === currentPhase
+                          const done = phaseN < currentPhase
+                          return (
+                            <div key={phaseN} className="flex items-center gap-1.5 flex-1 min-w-0">
+                              <motion.div
+                                animate={{ scale: active ? 1.2 : 1 }}
+                                className="w-2 h-2 rounded-full flex-shrink-0 transition-colors duration-300"
+                                style={{
+                                  background: active ? 'var(--accent-yellow)' : done ? 'var(--success-alt)' : 'var(--border-mid)',
+                                  boxShadow: active ? '0 0 6px rgba(240, 198, 30, 0.6)' : 'none',
+                                }}
+                              />
+                              <span className="text-xs truncate" style={{ color: active ? 'var(--text-secondary)' : 'var(--text-tertiary)' }}>
+                                {label}
+                              </span>
+                            </div>
+                          )
+                        })}
+                      </div>
+                    </motion.div>
+                  )}
+                </AnimatePresence>
               </div>
             )}
 
@@ -616,6 +724,107 @@ export default function DuplicatePage() {
           </div>
         )}
       </Card>
+
+      {/* Confirm overview modal */}
+      <AnimatePresence>
+        {showConfirm && (
+          <motion.div
+            initial={{ opacity: 0 }}
+            animate={{ opacity: 1 }}
+            exit={{ opacity: 0 }}
+            className="fixed inset-0 z-50 flex items-center justify-center p-4"
+            style={{ background: 'rgba(0,0,0,0.5)' }}
+            onClick={() => setShowConfirm(false)}
+          >
+            <motion.div
+              initial={{ opacity: 0, scale: 0.95 }}
+              animate={{ opacity: 1, scale: 1 }}
+              exit={{ opacity: 0, scale: 0.95 }}
+              className="w-full max-w-lg rounded-2xl p-5 space-y-4"
+              style={{ background: 'var(--surface)' }}
+              onClick={e => e.stopPropagation()}
+            >
+              <div className="flex items-center gap-2">
+                <svg viewBox="0 0 24 24" fill="none" stroke="var(--warning-mid)" strokeWidth={2} strokeLinecap="round" strokeLinejoin="round" className="w-5 h-5 flex-shrink-0">
+                  <path d="M10.29 3.86L1.82 18a2 2 0 0 0 1.71 3h16.94a2 2 0 0 0 1.71-3L13.71 3.86a2 2 0 0 0-3.42 0z"/><line x1="12" y1="9" x2="12" y2="13"/><line x1="12" y1="17" x2="12.01" y2="17"/>
+                </svg>
+                <p className="font-bold text-base" style={{ color: 'var(--text)' }}>Confirm Duplicate</p>
+              </div>
+
+              <p className="text-sm" style={{ color: 'var(--text2)' }}>
+                This will create{' '}
+                <strong style={{ color: 'var(--text)' }}>{selected.size} product(s)</strong>{' '}
+                as <strong style={{ color: 'var(--text)' }}>DRAFT</strong> in Shopify.
+              </p>
+
+              <div className="p-3 rounded-xl text-xs space-y-1.5" style={{ background: 'var(--bg)' }}>
+                <div className="flex gap-2">
+                  <span style={{ color: 'var(--text3)' }}>Type suffix:</span>
+                  <span style={{ color: 'var(--text)' }}>{transform.productTypeSuffix || '(none)'}</span>
+                </div>
+                <div className="flex gap-2">
+                  <span style={{ color: 'var(--text3)' }}>Add tag:</span>
+                  <span style={{ color: 'var(--text)' }}>{transform.tagSuffix || '(none)'}</span>
+                </div>
+                <div className="flex gap-2">
+                  <span style={{ color: 'var(--text3)' }}>URL suffix:</span>
+                  <span style={{ color: 'var(--text)' }}>{transform.urlSuffix}</span>
+                </div>
+                <div className="flex gap-2">
+                  <span style={{ color: 'var(--text3)' }}>New price:</span>
+                  <span style={{ color: 'var(--text)' }}>{transform.newPrice ? `₹${transform.newPrice}` : '(keep original)'}</span>
+                </div>
+                <div className="flex gap-2">
+                  <span style={{ color: 'var(--text3)' }}>Compare-at:</span>
+                  <span style={{ color: 'var(--text)' }}>base price × 2</span>
+                </div>
+                {transform.tagSuffix && (
+                  <div className="flex gap-2">
+                    <span style={{ color: 'var(--text3)' }}>product_variants:</span>
+                    <span style={{ color: 'var(--text)' }}>all products tagged &quot;{transform.tagSuffix}&quot;</span>
+                  </div>
+                )}
+                <div className="flex gap-2">
+                  <span style={{ color: 'var(--text3)' }}>Sheet tab:</span>
+                  <span style={{ color: 'var(--accent)' }}>{transform.sheetTabName}</span>
+                </div>
+              </div>
+
+              <div className="space-y-1">
+                {selectedProducts.slice(0, 3).map((p, i) => (
+                  <p key={i} className="text-xs flex items-center gap-2" style={{ color: 'var(--text2)' }}>
+                    <span style={{ color: 'var(--text3)' }}>·</span>
+                    <span className="flex-1 truncate">{p.title}</span>
+                    {p.price && <span style={{ color: 'var(--text3)' }}>₹{p.price}</span>}
+                  </p>
+                ))}
+                {selected.size > 3 && (
+                  <p className="text-xs" style={{ color: 'var(--text3)' }}>… and {selected.size - 3} more</p>
+                )}
+              </div>
+
+              <div className="flex gap-3">
+                <button
+                  onClick={() => setShowConfirm(false)}
+                  className="flex-1 px-4 py-2.5 rounded-lg text-sm font-semibold border transition hover:opacity-80"
+                  style={{ borderColor: 'var(--border)', color: 'var(--text2)', background: 'transparent' }}
+                >
+                  Cancel
+                </button>
+                <motion.button
+                  onClick={runDuplicate}
+                  whileHover={{ scale: 1.02 }}
+                  whileTap={{ scale: 0.98 }}
+                  className="flex-1 px-4 py-2.5 rounded-lg text-sm font-semibold transition"
+                  style={{ background: 'var(--accent)', color: '#fff' }}
+                >
+                  Yes, duplicate now
+                </motion.button>
+              </div>
+            </motion.div>
+          </motion.div>
+        )}
+      </AnimatePresence>
 
       {selectedBatch && (
         <div
