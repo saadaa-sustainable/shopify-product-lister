@@ -162,7 +162,7 @@ export default function DuplicatePage() {
   const [ncSelected, setNcSelected] = useState<Set<string>>(new Set())
   const [showColorForm, setShowColorForm] = useState(false)
   const [colorRows, setColorRows] = useState<ColorRow[]>([newColorRow()])
-  const [expandedSkuRow, setExpandedSkuRow] = useState<string | null>(null)
+  const [collapsedSkuRows, setCollapsedSkuRows] = useState<Set<string>>(new Set())
   const [editingSkuCell, setEditingSkuCell] = useState<{ rowId: string; size: string } | null>(null)
   const [ncDuplicating, setNcDuplicating] = useState(false)
   const [ncError, setNcError] = useState<string | null>(null)
@@ -227,14 +227,16 @@ export default function DuplicatePage() {
     setColorRows(rows => rows.map(r => r.id === id ? { ...r, ...updates } : r))
 
   const addColorRow = () => {
-    const r = newColorRow()
-    setColorRows(rows => [...rows, r])
-    setExpandedSkuRow(r.id)
+    setColorRows(rows => [...rows, newColorRow()])
   }
 
   const removeColorRow = (id: string) => {
     setColorRows(rows => rows.filter(r => r.id !== id))
-    if (expandedSkuRow === id) setExpandedSkuRow(null)
+    setCollapsedSkuRows(s => { const n = new Set(s); n.delete(id); return n })
+  }
+
+  const toggleSkuRow = (id: string) => {
+    setCollapsedSkuRows(s => { const n = new Set(s); n.has(id) ? n.delete(id) : n.add(id); return n })
   }
 
   // ── Batches load ──
@@ -832,7 +834,7 @@ export default function DuplicatePage() {
                       {colorRows.map((row, rowIdx) => {
                         const swatch = parseRgbPreview(row.colorValue)
                         const finalSkus = getRowFinalSkus(row)
-                        const isExpanded = expandedSkuRow === row.id
+                        const isExpanded = !collapsedSkuRows.has(row.id)
                         const skuCount = Object.keys(finalSkus).length
 
                         return (
@@ -901,7 +903,7 @@ export default function DuplicatePage() {
                               {/* SKU toggle */}
                               {skuCount > 0 && (
                                 <button
-                                  onClick={() => setExpandedSkuRow(isExpanded ? null : row.id)}
+                                  onClick={() => toggleSkuRow(row.id)}
                                   className="text-[10px] px-2 py-1 rounded-md flex-shrink-0 transition font-medium"
                                   style={{ background: isExpanded ? 'var(--accent-soft)' : 'var(--bg-muted)', color: isExpanded ? 'var(--accent)' : 'var(--text3)' }}
                                 >
