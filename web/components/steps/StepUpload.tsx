@@ -1,11 +1,14 @@
-'use client'
+'use client';
 
-import { useCallback, useState } from 'react'
-import { useWizard } from '@/context/wizard'
-import { parseExcel } from '@/lib/excel'
-import Card from '@/components/ui/Card'
-import HelpTips from '@/components/ui/HelpTips'
-import { motion, AnimatePresence } from 'framer-motion'
+import { useCallback, useState } from 'react';
+import { useWizard } from '@/context/wizard';
+import { parseExcel } from '@/lib/excel';
+import Card from '@/components/ui/Card';
+import HelpTips from '@/components/ui/HelpTips';
+import Skeleton from '@/components/ui/Skeleton';
+import FileDropZone from '@/components/ui/FileDropZone';
+import FileInfo from '@/components/ui/FileInfo';
+import { motion, AnimatePresence } from 'framer-motion';
 
 const UPLOAD_TIPS = [
   { icon: '📥', text: 'Download the sample template above and fill in your product details.' },
@@ -14,41 +17,49 @@ const UPLOAD_TIPS = [
   { icon: '🤖', text: 'Step 3 uses AI to suggest categories and tags before sending to Shopify.' },
   { icon: '✅', text: 'Products are always created as DRAFT — review and publish in Shopify Admin.' },
   { icon: '📊', text: 'Every upload is logged to the Google Sheet for audit tracking.' },
-]
+];
 
 export default function StepUpload() {
-  const { state, dispatch } = useWizard()
-  const [dragging, setDragging] = useState(false)
-  const [error, setError] = useState('')
-  const [loading, setLoading] = useState(false)
+  const { state, dispatch } = useWizard();
+  const [dragging, setDragging] = useState(false);
+  const [error, setError] = useState('');
+  const [loading, setLoading] = useState(false);
 
   const processFile = useCallback(async (file: File) => {
     if (!file.name.endsWith('.xlsx')) { setError('Please upload an .xlsx file'); return }
-    setLoading(true); setError('')
+    setLoading(true); setError('');
     try {
-      const rows = await parseExcel(file)
-      if (rows.length === 0) throw new Error('No product rows found in the file')
-      dispatch({ type: 'LOAD_FILE', filename: file.name, rows })
+      const rows = await parseExcel(file);
+      if (rows.length === 0) throw new Error('No product rows found in the file');
+      dispatch({ type: 'LOAD_FILE', filename: file.name, rows });
     } catch (e: unknown) {
-      setError(e instanceof Error ? e.message : 'Failed to read file')
-    } finally { setLoading(false) }
-  }, [dispatch])
+      setError(e instanceof Error ? e.message : 'Failed to read file');
+    } finally { setLoading(false); }
+  }, [dispatch]);
 
   const onDrop = useCallback((e: React.DragEvent) => {
-    e.preventDefault(); setDragging(false)
-    const file = e.dataTransfer.files[0]
-    if (file) processFile(file)
-  }, [processFile])
+    e.preventDefault(); 
+    setDragging(false);
+    const file = e.dataTransfer.files[0];
+    if (file) processFile(file);
+  }, [processFile]);
+
+  const onClick = useCallback(() => {
+    // Trigger file input click
+    const fileInput = document.querySelector('input[type="file"]');
+    if (fileInput) {
+      (fileInput as HTMLInputElement).click();
+    }
+  }, []);
 
   const onInput = (e: React.ChangeEvent<HTMLInputElement>) => {
-    const file = e.target.files?.[0]
-    if (file) processFile(file)
-    e.target.value = ''
-  }
+    const file = e.target.files?.[0];
+    if (file) processFile(file);
+    e.target.value = '';
+  };
 
   return (
     <Card icon="📄" title="Step 1 · Upload Excel" subtitle="Drop your products spreadsheet to get started">
-
       <div className="mb-3 sm:mb-4">
         <HelpTips tips={UPLOAD_TIPS} label="How does this work?" />
       </div>
@@ -80,56 +91,21 @@ export default function StepUpload() {
         <span className="text-[10px] sm:text-xs font-medium px-1.5 sm:px-2 py-0.5 sm:py-1 rounded-lg" style={{ background: 'var(--bg-ecru)', color: 'var(--text-tertiary)' }}>.xlsx</span>
       </motion.a>
 
+      {/* File info or drop zone */}
       <AnimatePresence mode="wait">
         {state.filename ? (
-          /* File loaded state */
-          <motion.div
-            key="loaded"
-            initial={{ opacity: 0, y: 10 }}
-            animate={{ opacity: 1, y: 0 }}
-            exit={{ opacity: 0, y: -10 }}
-            className="flex flex-col sm:flex-row items-start sm:items-center justify-between gap-2 sm:gap-3 rounded-lg sm:rounded-xl px-3 sm:px-4 py-3 sm:py-4 border"
-            style={{ background: 'var(--accent-warm-tint)', borderColor: 'rgba(240, 198, 30, 0.3)' }}
-          >
-            <div className="flex items-center gap-2 sm:gap-3 min-w-0">
-              <div
-                className="w-8 h-8 sm:w-10 sm:h-10 rounded-lg sm:rounded-xl flex items-center justify-center text-base sm:text-xl flex-shrink-0"
-                style={{ background: 'rgba(240, 198, 30, 0.2)', border: '1px solid rgba(240, 198, 30, 0.35)' }}
-              >
-                📊
-              </div>
-              <div className="min-w-0">
-                <p className="text-xs sm:text-sm font-semibold truncate" style={{ color: 'var(--text-primary)' }}>{state.filename}</p>
-                <p className="text-[10px] sm:text-xs mt-0.5" style={{ color: 'var(--text-secondary)' }}>
-                  {state.rows.length} product{state.rows.length !== 1 ? 's' : ''} ready
-                </p>
-              </div>
-            </div>
-            <motion.button
-              whileHover={{ scale: 1.02 }}
-              whileTap={{ scale: 0.98 }}
-              onClick={() => dispatch({ type: 'RESET' })}
-              className="btn-secondary flex-shrink-0 text-[10px] sm:text-xs px-2.5 sm:px-3 py-1 sm:py-1.5"
-            >
-              Change
-            </motion.button>
-          </motion.div>
+          <FileInfo filename={state.filename} rowCount={state.rows.length} />
         ) : (
-          /* Drop zone */
           <motion.label
-            key="dropzone"
-            initial={{ opacity: 0 }}
-            animate={{ opacity: 1 }}
-            exit={{ opacity: 0 }}
+            onDragOver={(e) => { e.preventDefault(); setDragging(true); }}
+            onDragLeave={() => setDragging(false)}
+            onDrop={onDrop}
+            onClick={onClick}
             className="flex flex-col items-center justify-center text-center cursor-pointer rounded-xl sm:rounded-2xl border-2 border-dashed px-4 sm:px-6 py-8 sm:py-12 transition-all duration-200"
             style={{
               borderColor: dragging ? 'var(--accent-yellow)' : 'var(--border-mid)',
               background: dragging ? 'var(--accent-warm-tint)' : 'transparent',
-              transform: dragging ? 'scale(1.01)' : 'scale(1)',
             }}
-            onDragOver={e => { e.preventDefault(); setDragging(true) }}
-            onDragLeave={() => setDragging(false)}
-            onDrop={onDrop}
           >
             <input type="file" accept=".xlsx" onChange={onInput} className="sr-only" />
             <motion.div
@@ -167,7 +143,7 @@ export default function StepUpload() {
         )}
       </AnimatePresence>
 
-      {/* Preview */}
+      {/* Preview with skeleton loader */}
       <AnimatePresence>
         {state.rows.length > 0 && (
           <motion.div
@@ -201,8 +177,25 @@ export default function StepUpload() {
               </table>
             </div>
           </motion.div>
+        ) : (
+          <motion.div
+            initial={{ opacity: 0, y: 10 }}
+            animate={{ opacity: 1, y: 0 }}
+            exit={{ opacity: 0 }}
+            className="mt-5"
+          >
+            <div className="flex items-center justify-between mb-2">
+              <p className="text-xs font-semibold" style={{ color: 'var(--text-secondary)' }}>Preview</p>
+              <p className="text-xs" style={{ color: 'var(--text-tertiary)' }}>No data yet</p>
+            </div>
+            <div className="overflow-x-auto rounded-xl border" style={{ borderColor: 'var(--border-primary)', maxHeight: '360px' }}>
+              <Skeleton width="100%" height="16px" className="mb-1" />
+              <Skeleton width="80%" height="16px" className="mb-1" />
+              <Skeleton width="60%" height="16px" />
+            </div>
+          </motion.div>
         )}
       </AnimatePresence>
     </Card>
-  )
+  );
 }
