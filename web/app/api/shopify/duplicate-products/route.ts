@@ -21,10 +21,33 @@ interface RequestBody {
 }
 
 interface DuplicatedProduct {
+  id: string
   originalHandle: string
   originalUrl: string
   newHandle: string
   newUrl: string
+}
+
+function parseMoney(value: string): number | null {
+  const normalized = value.trim().replace(/,/g, '')
+  if (!normalized) return null
+  const parsed = Number(normalized)
+  if (!Number.isFinite(parsed)) return null
+  return parsed
+}
+
+function formatMoney(value: number): string {
+  return value.toFixed(2).replace(/\.00$/, '')
+}
+
+function escapeShopifySearchValue(value: string): string {
+  return value.replace(/\\/g, '\\\\').replace(/"/g, '\\"')
+}
+
+function chunkArray<T>(items: T[], size: number): T[][] {
+  const chunks: T[][] = []
+  for (let i = 0; i < items.length; i += size) chunks.push(items.slice(i, i + size))
+  return chunks
 }
 
 function loadCredentials(): Record<string, unknown> | null {
@@ -154,6 +177,7 @@ export async function POST(req: NextRequest) {
           productVariants {
             id
             price
+            compareAtPrice
           }
           userErrors {
             field
@@ -189,8 +213,60 @@ export async function POST(req: NextRequest) {
 
     type BulkVariantResult = {
       productVariantsBulkUpdate: {
-        productVariants: { id: string; price: string }[] | null
+        productVariants: { id: string; price: string; compareAtPrice: string | null }[] | null
         userErrors: { field: string; message: string }[]
+      }
+    }
+
+    const taggedProductsQuery = `
+      query TaggedProducts($query: String!, $cursor: String) {
+        products(first: 250, query: $query, after: $cursor) {
+          edges {
+            cursor
+            node {
+              id
+              tags
+            }
+          }
+          pageInfo {
+            hasNextPage
+            endCursor
+          }
+        }
+      }
+    `
+
+    const setMetafieldsMutation = `
+      mutation SetProductVariantsMetafield($metafields: [MetafieldsSetInput!]!) {
+        metafieldsSet(metafields: $metafields) {
+          metafields {
+            owner {
+              ... on Product {
+                id
+              }
+            }
+            namespace
+            key
+          }
+          userErrors {
+            field
+            message
+          }
+        }
+      }
+    `
+
+    type TaggedProductsResult = {
+      products: {
+        edges: { node: { id: string; tags: string[] } }[]
+        pageInfo: { hasNextPage: boolean; endCursor: string | null }
+      }
+    }
+
+    type SetMetafieldsResult = {
+      metafieldsSet: {
+        metafields: { namespace: string; key: string }[] | null
+        userErrors: { field: string[] | null; message: string }[]
       }
     }
 
@@ -286,7 +362,7 @@ export async function POST(req: NextRequest) {
             }
           }
 
-          if (transform.newPrice) {
+          {
             const newVariantsQuery = `
               query GetNewProductVariants($id: ID!) {
                 product(id: $id) {
@@ -294,31 +370,40 @@ export async function POST(req: NextRequest) {
                     edges {
                       node {
                         id
+                        price
                       }
                     }
                   }
                 }
               }
             `
-            type NewVariantsResult = { product: { variants: { edges: { node: { id: string } }[] } } | null }
+            type NewVariantsResult = { product: { variants: { edges: { node: { id: string; price: string } }[] } } | null }
 
             try {
               const newVariantsData = await client.graphql<NewVariantsResult>(newVariantsQuery, { id: newProduct.id })
               const variantEdges = newVariantsData.product?.variants?.edges ?? []
 
               if (variantEdges.length > 0) {
-                const variantsInput = variantEdges.map(edge => ({
-                  id: edge.node.id,
-                  price: transform.newPrice,
-                }))
+                const newPrice = transform.newPrice ? parseMoney(transform.newPrice) : null
+                if (transform.newPrice && newPrice === null) {
+                  errors.push(`Price update ${original.title}: "${transform.newPrice}" is not a valid price`)
+                } else {
+                  const variantsInput = variantEdges.map(edge => {
+                    const basePrice = newPrice ?? parseMoney(edge.node.price)
+                    const input: { id: string; price?: string; compareAtPrice?: string } = { id: edge.node.id }
+                    if (newPrice !== null) input.price = transform.newPrice
+                    if (basePrice !== null) input.compareAtPrice = formatMoney(basePrice * 2)
+                    return input
+                  })
 
-                const bulkResult = await client.graphql<BulkVariantResult>(bulkVariantUpdateMutation, {
-                  productId: newProduct.id,
-                  variants: variantsInput,
-                })
+                  const bulkResult = await client.graphql<BulkVariantResult>(bulkVariantUpdateMutation, {
+                    productId: newProduct.id,
+                    variants: variantsInput,
+                  })
 
-                if (bulkResult.productVariantsBulkUpdate.userErrors.length > 0) {
-                  errors.push(`Price update ${original.title}: ${bulkResult.productVariantsBulkUpdate.userErrors.map(e => e.message).join(', ')}`)
+                  if (bulkResult.productVariantsBulkUpdate.userErrors.length > 0) {
+                    errors.push(`Price update ${original.title}: ${bulkResult.productVariantsBulkUpdate.userErrors.map(e => e.message).join(', ')}`)
+                  }
                 }
               }
             } catch (e) {
@@ -328,6 +413,7 @@ export async function POST(req: NextRequest) {
         }
 
         duplicated.push({
+          id: newProduct.id,
           originalHandle,
           originalUrl: `https://saadaa.in/products/${originalHandle}`,
           newHandle: finalHandle,
@@ -338,6 +424,49 @@ export async function POST(req: NextRequest) {
       } catch (e) {
         errors.push(`${gid}: ${e instanceof Error ? e.message : 'Unknown error'}`)
         failed++
+      }
+    }
+
+    const tagForVariantsMetafield = transform?.tagSuffix?.trim()
+    if (tagForVariantsMetafield && duplicated.length > 0) {
+      try {
+        const query = `tag:"${escapeShopifySearchValue(tagForVariantsMetafield)}"`
+        const taggedProductIds = new Set<string>()
+        let cursor: string | null = null
+
+        while (true) {
+          const taggedData: TaggedProductsResult = await client.graphql<TaggedProductsResult>(taggedProductsQuery, { query, cursor })
+          for (const edge of taggedData.products.edges) {
+            if (edge.node.tags.includes(tagForVariantsMetafield)) {
+              taggedProductIds.add(edge.node.id)
+            }
+          }
+          if (!taggedData.products.pageInfo.hasNextPage) break
+          cursor = taggedData.products.pageInfo.endCursor
+        }
+
+        for (const duplicate of duplicated) taggedProductIds.add(duplicate.id)
+
+        const productVariantRefs = Array.from(taggedProductIds)
+        if (productVariantRefs.length > 0) {
+          const metafields = productVariantRefs.map(productId => ({
+            ownerId: productId,
+            namespace: 'custom',
+            key: 'product_variants',
+            type: 'list.product_reference',
+            value: JSON.stringify(productVariantRefs),
+          }))
+
+          for (const metafieldsBatch of chunkArray(metafields, 25)) {
+            const metafieldResult = await client.graphql<SetMetafieldsResult>(setMetafieldsMutation, { metafields: metafieldsBatch })
+            const metafieldErrors = metafieldResult.metafieldsSet.userErrors ?? []
+            if (metafieldErrors.length > 0) {
+              errors.push(`custom.product_variants update: ${metafieldErrors.map(e => e.message).join(', ')}`)
+            }
+          }
+        }
+      } catch (e) {
+        errors.push(`custom.product_variants update failed: ${e instanceof Error ? e.message : 'Unknown'}`)
       }
     }
 

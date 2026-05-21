@@ -208,6 +208,8 @@ export default function DuplicatePage() {
       `• Add Tag: "${transform.tagSuffix || '(none)'}"\n` +
       `• URL suffix: "${transform.urlSuffix}"\n` +
       `• New Price: ${transform.newPrice || '(keep original)'}\n` +
+      `• Compare-at price: base price × 2\n` +
+      `• custom.product_variants: products with Add Tag\n` +
       `• Sheet Tab: "${transform.sheetTabName}"\n\n` +
       `Title remains same as original (no "Copy" suffix).\n\n` +
       `Proceed?`
