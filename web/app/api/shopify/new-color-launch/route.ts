@@ -138,6 +138,34 @@ export async function POST(req: NextRequest) {
           }
         `
 
+        const inventoryQuery = `
+          query GetProductInventory($id: ID!) {
+            product(id: $id) {
+              variants(first: 100) {
+                edges {
+                  node {
+                    inventoryItem {
+                      id
+                      inventoryLevels(first: 10) {
+                        edges { node { location { id } } }
+                      }
+                    }
+                  }
+                }
+              }
+            }
+          }
+        `
+
+        const setInventoryMutation = `
+          mutation SetInventoryToZero($input: InventorySetOnHandQuantitiesInput!) {
+            inventorySetOnHandQuantities(input: $input) {
+              inventoryAdjustmentGroup { reason }
+              userErrors { field message }
+            }
+          }
+        `
+
         type SourceResult = {
           product: {
             title: string
@@ -190,6 +218,28 @@ export async function POST(req: NextRequest) {
         type BulkVariantResult = {
           productVariantsBulkUpdate: {
             productVariants: { id: string; inventoryItem: { sku: string } }[] | null
+            userErrors: { field: string; message: string }[]
+          }
+        }
+
+        type InventoryResult = {
+          product: {
+            variants: {
+              edges: {
+                node: {
+                  inventoryItem: {
+                    id: string
+                    inventoryLevels: { edges: { node: { location: { id: string } } }[] }
+                  }
+                }
+              }[]
+            }
+          } | null
+        }
+
+        type SetInventoryResult = {
+          inventorySetOnHandQuantities: {
+            inventoryAdjustmentGroup: { reason: string } | null
             userErrors: { field: string; message: string }[]
           }
         }
@@ -336,6 +386,28 @@ export async function POST(req: NextRequest) {
                 if (bulkResult.productVariantsBulkUpdate.userErrors.length > 0) {
                   errors.push(`[${colorName}] SKU update ${newTitle}: ${bulkResult.productVariantsBulkUpdate.userErrors.map(e => e.message).join(', ')}`)
                 }
+              }
+
+              // Zero out all inventory — new color launch products start with no stock
+              try {
+                const invData = await client.graphql<InventoryResult>(inventoryQuery, { id: newProduct.id })
+                const setQuantities: { inventoryItemId: string; locationId: string; quantity: number }[] = []
+                for (const edge of invData.product?.variants?.edges ?? []) {
+                  const itemId = edge.node.inventoryItem.id
+                  for (const lvl of edge.node.inventoryItem.inventoryLevels.edges) {
+                    setQuantities.push({ inventoryItemId: itemId, locationId: lvl.node.location.id, quantity: 0 })
+                  }
+                }
+                if (setQuantities.length > 0) {
+                  const invResult = await client.graphql<SetInventoryResult>(setInventoryMutation, {
+                    input: { reason: 'correction', setQuantities },
+                  })
+                  if (invResult.inventorySetOnHandQuantities.userErrors.length > 0) {
+                    errors.push(`[${colorName}] Inventory reset ${newTitle}: ${invResult.inventorySetOnHandQuantities.userErrors.map(e => e.message).join(', ')}`)
+                  }
+                }
+              } catch (e) {
+                errors.push(`[${colorName}] Inventory reset ${newTitle} failed: ${e instanceof Error ? e.message : 'Unknown'}`)
               }
 
               duplicatedIds.push(newProduct.id)
