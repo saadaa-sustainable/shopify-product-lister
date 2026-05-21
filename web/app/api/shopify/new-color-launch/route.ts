@@ -10,7 +10,7 @@ interface RequestBody {
   skus: Record<string, string>  // size → SKU
 }
 
-const NEW_COLOR_TAGS = ['on_top_of_collection', 'new_launch', 'new_color_launch_products', 'new_color']
+const NEW_COLOR_TAGS = ['on_top_of_collection', 'new_launch', 'new_color_launch_products', 'new_color', 'PAUSE']
 
 function replaceColorInTitle(title: string, oldColor: string, newColor: string): string {
   if (!oldColor.trim()) return title

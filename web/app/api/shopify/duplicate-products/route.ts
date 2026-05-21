@@ -291,8 +291,12 @@ export async function POST(req: NextRequest) {
                 needsUpdate = true
               }
 
-              if (transform.tagSuffix) {
-                updateInput.tags = [...original.tags, transform.tagSuffix]
+              {
+                const existingTagSet = new Set(original.tags)
+                const newTags = [...original.tags]
+                if (!existingTagSet.has('PAUSE')) newTags.push('PAUSE')
+                if (transform.tagSuffix && !existingTagSet.has(transform.tagSuffix)) newTags.push(transform.tagSuffix)
+                updateInput.tags = newTags
                 needsUpdate = true
               }
 
@@ -346,6 +350,14 @@ export async function POST(req: NextRequest) {
                 }
               } catch (e) {
                 errors.push(`Price update ${original.title} failed: ${e instanceof Error ? e.message : 'Unknown'}`)
+              }
+            } else if (!original.tags.includes('PAUSE')) {
+              try {
+                await client.graphql<UpdateProductResult>(updateProductMutation, {
+                  product: { id: newProduct.id, tags: [...original.tags, 'PAUSE'] },
+                })
+              } catch (e) {
+                errors.push(`PAUSE tag ${original.title} failed: ${e instanceof Error ? e.message : 'Unknown'}`)
               }
             }
 
