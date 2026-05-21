@@ -7,7 +7,7 @@ import Card from '@/components/ui/Card';
 import HelpTips from '@/components/ui/HelpTips';
 import Skeleton from '@/components/ui/Skeleton';
 import FileDropZone from '@/components/ui/FileDropZone';
-import FileInfo from '@/components/ui/FileInfo';
+import FileInfo from '@/components/ui/FileInfoDisplay';
 import { motion, AnimatePresence } from 'framer-motion';
 
 const UPLOAD_TIPS = [
@@ -110,18 +110,18 @@ export default function StepUpload() {
             <input type="file" accept=".xlsx" onChange={onInput} className="sr-only" />
             <motion.div
               animate={{ scale: dragging ? 1.15 : 1 }}
-              className="text-2xl sm:text-4xl mb-2 sm:mb-4"
+              className="text-2xl sm:text-4xl mb-2 mb-2"
             >
               {loading ? '⏳' : dragging ? '✨' : '📂'}
             </motion.div>
             <p className="text-sm sm:text-base font-semibold mb-1" style={{ color: 'var(--text-primary)' }}>
               {loading ? 'Reading file…' : dragging ? 'Release to upload' : 'Drop Excel here'}
             </p>
-            <p className="text-[10px] sm:text-xs mb-3 sm:mb-5" style={{ color: 'var(--text-tertiary)' }}>
+            <p className="text-[10px] sm:text-xs mb-3 mb-3" style={{ color: 'var(--text-tertiary)' }}>
               {loading ? 'Parsing…' : '.xlsx only'}
             </p>
             {!loading && (
-              <span className="btn-primary px-4 sm:px-5 py-2 sm:py-2.5 text-xs sm:text-sm">
+              <span className="btn-primary px-4 px-4 sm:px-5 py-2 sm:py-2.5 text-xs sm:text-sm">
                 Browse file
               </span>
             )}
@@ -145,7 +145,7 @@ export default function StepUpload() {
 
       {/* Preview with skeleton loader */}
       <AnimatePresence>
-        {state.rows.length > 0 && (
+        {state.rows.length > 0 ? (
           <motion.div
             initial={{ opacity: 0, y: 10 }}
             animate={{ opacity: 1, y: 0 }}
@@ -169,7 +169,7 @@ export default function StepUpload() {
                   {state.rows.map((row, i) => (
                     <tr key={i} className="border-t" style={{ borderColor: 'var(--border-soft)' }}>
                       {Object.values(row).map((v, j) => (
-                        <td key={j} className="px-3 py-2 whitespace-nowrap max-w-[200px] truncate" style={{ color: 'var(--text-primary)' }}>{String(v || '—')}</td>
+                        <td key={j} className="px-3 py-2 whitespace-nowrap truncate" style={{ color: 'var(--text-primary)', maxWidth: '200px' }}>{String(v || '—')}</td>
                       ))}
                     </tr>
                   ))}
