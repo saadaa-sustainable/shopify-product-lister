@@ -3,6 +3,7 @@
 import { useEffect, useRef } from 'react'
 import { useWizard } from '@/context/wizard'
 import type { UploadOutcome } from '@/context/wizard'
+import { useBrand } from '@/context/brand'
 import Card from '@/components/ui/Card'
 import { motion } from 'framer-motion'
 
@@ -24,15 +25,15 @@ function StatusBadge({ status }: { status: UploadOutcome['status'] }) {
   )
 }
 
-const SHOPIFY_STORE = process.env.NEXT_PUBLIC_SHOPIFY_STORE ?? ''
-
-function adminLink(shopifyId?: string) {
-  if (!shopifyId || !SHOPIFY_STORE) return null
-  return `https://${SHOPIFY_STORE}/admin/products/${shopifyId}`
-}
-
 export default function StepResults() {
   const { state, dispatch } = useWizard()
+  const brand = useBrand()
+
+  function adminLink(shopifyId?: string) {
+    if (!shopifyId || !brand.storeDomain) return null
+    return `https://${brand.storeDomain}/admin/products/${shopifyId}`
+  }
+
   const outcomes = state.uploadResults ?? []
   const cardRef = useRef<HTMLDivElement>(null)
   const notifiedRef = useRef(false)
