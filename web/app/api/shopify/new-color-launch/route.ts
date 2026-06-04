@@ -1,5 +1,5 @@
 import { NextRequest, NextResponse } from 'next/server'
-import { clientFromEnv } from '@/lib/shopify-client'
+import { shopifyForRequest } from '@/lib/brands/server'
 import { getSessionUser } from '@/lib/auth'
 import { logChange } from '@/lib/change-log'
 
@@ -52,7 +52,7 @@ export async function POST(req: NextRequest) {
   const stream = new ReadableStream({
     async start(controller) {
       try {
-        const client = clientFromEnv()
+        const client = await shopifyForRequest()
         const total = colors.length * productIds.length
         let success = 0
         let failed = 0

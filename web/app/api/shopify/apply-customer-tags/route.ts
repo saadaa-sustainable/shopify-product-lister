@@ -1,5 +1,5 @@
 import { NextRequest, NextResponse } from 'next/server'
-import { clientFromEnv } from '@/lib/shopify-client'
+import { shopifyForRequest } from '@/lib/brands/server'
 
 export const runtime = 'nodejs'
 
@@ -15,7 +15,7 @@ export async function POST(req: NextRequest) {
       return NextResponse.json({ error: 'Tags array required' }, { status: 400 })
     }
 
-    const client = clientFromEnv()
+    const client = await shopifyForRequest()
 
     // First get existing tags
     const getQuery = `

@@ -1,5 +1,5 @@
 import { NextRequest, NextResponse } from 'next/server'
-import { clientFromEnv } from '@/lib/shopify-client'
+import { shopifyForRequest } from '@/lib/brands/server'
 
 export const runtime = 'nodejs'
 
@@ -74,7 +74,7 @@ export async function GET(req: NextRequest) {
   }
 
   try {
-    const client = clientFromEnv()
+    const client = await shopifyForRequest()
 
     const searchQuery = `
       query SearchCustomers($query: String!) {
@@ -133,7 +133,7 @@ export async function POST(req: NextRequest) {
       return NextResponse.json({ error: 'No filters provided' }, { status: 400 })
     }
 
-    const client = clientFromEnv()
+    const client = await shopifyForRequest()
 
     // Special handling: if searching by customer_id, do direct GID lookup
     const idFilter = filters.find(f => f.field === 'customer_id' && f.value.trim())

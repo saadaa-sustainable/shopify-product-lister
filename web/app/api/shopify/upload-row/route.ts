@@ -1,5 +1,5 @@
 import { NextRequest } from 'next/server'
-import { clientFromEnv, ShopifyClient } from '@/lib/shopify-client'
+import { shopifyForRequest } from '@/lib/brands/server'
 import { buildMetafieldValue, MetafieldValueError, UnsupportedMetafieldType } from '@/lib/metafield-builder'
 import { buildProductPayload, metafieldColumns } from '@/lib/product-payload'
 import type { ProductRow } from '@/context/wizard'
@@ -11,15 +11,6 @@ interface UploadRowBody {
   suggestedCategory: string
   enrichedTags: string[]
   generatedSkuMap: Record<string, string>
-}
-
-// Module-level singleton: caches (metafield defs, publications, taxonomy) survive
-// across sequential row uploads in the same server process — avoids re-fetching
-// Shopify metadata on every single row.
-let _client: ShopifyClient | null = null
-function getClient(): ShopifyClient {
-  if (!_client) _client = clientFromEnv()
-  return _client
 }
 
 export async function POST(req: NextRequest) {
@@ -34,7 +25,7 @@ export async function POST(req: NextRequest) {
       }
 
       try {
-        const client = getClient()
+        const client = await shopifyForRequest()
         await client.loadMetafieldDefinitions()
 
         // Build payload

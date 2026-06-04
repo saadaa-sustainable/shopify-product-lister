@@ -1,5 +1,5 @@
 import { NextRequest, NextResponse } from 'next/server'
-import { clientFromEnv } from '@/lib/shopify-client'
+import { shopifyForRequest } from '@/lib/brands/server'
 import { findConflicts, type ProductCheck, type ExistingVariant } from './conflict-checker'
 
 interface CheckBody {
@@ -10,7 +10,7 @@ export async function POST(req: NextRequest) {
   try {
     const { products } = (await req.json()) as CheckBody
 
-    const client = clientFromEnv()
+    const client = await shopifyForRequest()
 
     const allSkus = products.flatMap(p => p.skus).filter(Boolean)
     const allTitles = products.map(p => p.title).filter(Boolean)

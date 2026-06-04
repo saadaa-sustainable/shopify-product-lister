@@ -1,9 +1,9 @@
 import { NextResponse } from 'next/server'
-import { clientFromEnv } from '@/lib/shopify-client'
+import { shopifyForRequest } from '@/lib/brands/server'
 
 export async function GET() {
   try {
-    const client = clientFromEnv()
+    const client = await shopifyForRequest()
     await client.loadMetafieldDefinitions()
     // Expose the internal cache as a plain object
     const defs: Record<string, unknown>[] = []
