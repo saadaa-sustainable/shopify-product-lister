@@ -49,7 +49,7 @@ export async function POST(req: NextRequest) {
   const name   = caller?.name ?? 'Unknown'
   const role   = caller?.role ?? ''
 
-  logChange(name, role, 'Image Uploaded', `"${filename}" added to "${prodTitle}" — ${imgSrc}`)
+  logChange(name, role, 'Image Uploaded', `"${filename}" added to "${prodTitle}" — ${imgSrc}`, process.env[brand.sheets.sheetIdEnvKey])
 
   const imagePreview = imgSrc
     ? `<div style="margin-top:12px;text-align:center">

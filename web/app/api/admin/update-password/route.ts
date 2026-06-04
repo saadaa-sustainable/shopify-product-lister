@@ -3,6 +3,7 @@ import { getSessionUser, getUsers } from '@/lib/auth'
 import { updateAuthUserPassword, getAuthUsers } from '@/lib/user-store'
 import { sendEmail } from '@/lib/email'
 import { logChange } from '@/lib/change-log'
+import { getActiveBrand } from '@/lib/brands/server'
 
 export const runtime = 'nodejs'
 
@@ -25,7 +26,8 @@ export async function PUT(req: NextRequest) {
 
   try {
     await updateAuthUserPassword(email, newPassword)
-    logChange(caller.name, caller.role, 'Password Changed', `Password updated for ${user.name} (${email})`)
+    const brand = await getActiveBrand()
+    logChange(caller.name, caller.role, 'Password Changed', `Password updated for ${user.name} (${email})`, process.env[brand.sheets.sheetIdEnvKey])
 
     await sendEmail(
       `Password changed: ${user.name}`,

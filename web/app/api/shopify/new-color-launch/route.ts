@@ -1,5 +1,5 @@
 import { NextRequest, NextResponse } from 'next/server'
-import { shopifyForRequest } from '@/lib/brands/server'
+import { shopifyForRequest, getActiveBrand } from '@/lib/brands/server'
 import { getSessionUser } from '@/lib/auth'
 import { logChange } from '@/lib/change-log'
 
@@ -32,7 +32,9 @@ function slugify(str: string): string {
 }
 
 export async function POST(req: NextRequest) {
-  const caller = await getSessionUser()
+  const caller  = await getSessionUser()
+  const brand   = await getActiveBrand()
+  const sheetId = process.env[brand.sheets.sheetIdEnvKey]
   const body: RequestBody = await req.json()
   const { productIds, colors } = body
 
@@ -482,6 +484,7 @@ export async function POST(req: NextRequest) {
           caller?.role ?? '',
           'New Color Launch',
           `${success}/${total} products created (${failed} failed) · ${colors.length} color(s): ${colors.map(c => c.colorName).join(', ')}`,
+          sheetId,
         )
       } catch (e) {
         send(controller, 'error', { error: e instanceof Error ? e.message : 'Failed' })

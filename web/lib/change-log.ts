@@ -23,10 +23,11 @@ export async function logChange(
   role: string,
   action: string,
   details: string,
+  sheetId?: string,
 ): Promise<void> {
-  const creds   = await loadCredentials()
-  const sheetId = process.env.GOOGLE_SHEET_ID
-  if (!creds || !sheetId) return
+  const creds = await loadCredentials()
+  const id    = sheetId ?? process.env.GOOGLE_SHEET_ID
+  if (!creds || !id) return
 
   try {
     const { google } = await import('googleapis')
@@ -35,16 +36,16 @@ export async function logChange(
 
     // Create tab + headers if missing
     // eslint-disable-next-line @typescript-eslint/no-explicit-any
-    const meta: any = await sheets.spreadsheets.get({ spreadsheetId: sheetId, fields: 'sheets.properties' })
+    const meta: any = await sheets.spreadsheets.get({ spreadsheetId: id, fields: 'sheets.properties' })
     // eslint-disable-next-line @typescript-eslint/no-explicit-any
     const exists = (meta.data.sheets ?? []).some((s: any) => s.properties?.title === TAB)
     if (!exists) {
       await sheets.spreadsheets.batchUpdate({
-        spreadsheetId: sheetId,
+        spreadsheetId: id,
         requestBody: { requests: [{ addSheet: { properties: { title: TAB } } }] },
       })
       await sheets.spreadsheets.values.update({
-        spreadsheetId: sheetId,
+        spreadsheetId: id,
         range: `${TAB}!A1:E1`,
         valueInputOption: 'USER_ENTERED',
         requestBody: { values: [HEADER] },
@@ -53,7 +54,7 @@ export async function logChange(
 
     const ts = new Date().toLocaleString('en-IN', { timeZone: 'Asia/Kolkata' })
     await sheets.spreadsheets.values.append({
-      spreadsheetId: sheetId,
+      spreadsheetId: id,
       range: `${TAB}!A:E`,
       valueInputOption: 'USER_ENTERED',
       requestBody: { values: [[ts, userName, role, action, details]] },

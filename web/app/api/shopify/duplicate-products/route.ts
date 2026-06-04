@@ -1,5 +1,5 @@
 import { NextRequest, NextResponse } from 'next/server'
-import { shopifyForRequest } from '@/lib/brands/server'
+import { shopifyForRequest, getActiveBrand } from '@/lib/brands/server'
 import { getSessionUser } from '@/lib/auth'
 import { logChange } from '@/lib/change-log'
 import path from 'path'
@@ -66,7 +66,9 @@ function loadCredentials(): Record<string, unknown> | null {
 }
 
 export async function POST(req: NextRequest) {
-  const caller = await getSessionUser()
+  const caller  = await getSessionUser()
+  const brand   = await getActiveBrand()
+  const sheetId = process.env[brand.sheets.sheetIdEnvKey]
   const body: RequestBody = await req.json()
   const { productIds, transform, sheetTabName, originalPrice } = body
 
@@ -482,6 +484,7 @@ export async function POST(req: NextRequest) {
             (transform?.tagSuffix ? ` · tag: ${transform.tagSuffix}` : '') +
             (transform?.urlSuffix ? ` · url-suffix: ${transform.urlSuffix}` : '') +
             (sheetTab ? ` · sheet: ${sheetTab}` : ''),
+          sheetId,
         )
       } catch (e) {
         send(controller, 'error', { error: e instanceof Error ? e.message : 'Duplicate failed' })

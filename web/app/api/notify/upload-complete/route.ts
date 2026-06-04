@@ -2,6 +2,7 @@ import { NextRequest, NextResponse } from 'next/server'
 import { getSessionUser } from '@/lib/auth'
 import { sendEmail } from '@/lib/email'
 import { logChange } from '@/lib/change-log'
+import { getActiveBrand } from '@/lib/brands/server'
 
 export const runtime = 'nodejs'
 
@@ -17,8 +18,11 @@ export async function POST(req: NextRequest) {
   const caller = await getSessionUser()
   if (!caller) return NextResponse.json({ error: 'Unauthorized' }, { status: 401 })
 
+  const brand   = await getActiveBrand()
+  const sheetId = process.env[brand.sheets.sheetIdEnvKey]
+  const store   = process.env[brand.shopify.storeEnvKey] ?? ''
+
   const { total, success, partial, error, products } = await req.json() as UploadSummary
-  const store = process.env.SHOPIFY_STORE ?? ''
 
   const productRows = products.slice(0, 10).map(p =>
     `<tr style="border-bottom:1px solid #eee">
@@ -45,7 +49,12 @@ export async function POST(req: NextRequest) {
     ${moreCount > 0 ? `<p style="font-size:11px;color:#999;margin:8px 0 0">+${moreCount} more products</p>` : ''}
   `
 
-  logChange(caller.name, caller.role, 'Product Upload', `${success}/${total} products uploaded (${partial} partial, ${error} failed)`)
+  logChange(caller.name, caller.role, 'Product Upload', `${success}/${total} products uploaded (${partial} partial, ${error} failed)`, sheetId)
+
+  if (!brand.features.emailNotifications) {
+    return NextResponse.json({ ok: true, emailSkipped: true })
+  }
+
   await sendEmail(
     `Upload complete: ${success}/${total} products added`,
     `Product Upload Complete`,

@@ -45,7 +45,7 @@ export async function DELETE(req: NextRequest) {
   const name   = caller?.name ?? 'Unknown'
   const role   = caller?.role ?? ''
 
-  logChange(name, role, 'Image Deleted', `Deleted from "${prodTitle}" — ${imgSrc || imageId}`)
+  logChange(name, role, 'Image Deleted', `Deleted from "${prodTitle}" — ${imgSrc || imageId}`, process.env[brand.sheets.sheetIdEnvKey])
 
   const imagePreview = imgSrc
     ? `<div style="margin-top:12px;text-align:center">

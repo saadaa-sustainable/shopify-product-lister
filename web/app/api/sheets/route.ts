@@ -2,6 +2,7 @@ import { NextRequest, NextResponse } from 'next/server'
 import type { UploadOutcome } from '@/context/wizard'
 import path from 'path'
 import fs from 'fs'
+import { getActiveBrand } from '@/lib/brands/server'
 
 export const runtime = 'nodejs'
 
@@ -32,7 +33,13 @@ function a1Tab(name: string): string {
 }
 
 export async function POST(req: NextRequest) {
-  const sheetId = process.env.GOOGLE_SHEET_ID
+  const brand = await getActiveBrand()
+
+  if (!brand.features.sheetsLog) {
+    return NextResponse.json({ skipped: true, reason: 'sheets disabled for brand' })
+  }
+
+  const sheetId = process.env[brand.sheets.sheetIdEnvKey]
   const creds   = loadCredentials()
 
   if (!creds || !sheetId) {
@@ -51,7 +58,7 @@ export async function POST(req: NextRequest) {
     return NextResponse.json({ skipped: true, reason: 'No outcomes to log' })
   }
 
-  const storeDomain = process.env.SHOPIFY_STORE ?? ''
+  const storeDomain = process.env[brand.shopify.storeEnvKey] ?? ''
 
   try {
     const { google } = await import('googleapis')
