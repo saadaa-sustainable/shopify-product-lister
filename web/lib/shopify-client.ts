@@ -1,3 +1,6 @@
+import type { BrandConfig } from './brands/types'
+import { getBrand, DEFAULT_BRAND_ID } from './brands'
+
 export interface MetafieldDef {
   id: string
   name: string
@@ -287,10 +290,17 @@ export class ShopifyClient {
   }
 }
 
-export function clientFromEnv(): ShopifyClient {
-  const store   = process.env.SHOPIFY_STORE ?? ''
-  const token   = process.env.SHOPIFY_ACCESS_TOKEN ?? ''
-  const version = process.env.SHOPIFY_API_VERSION ?? '2024-10'
-  if (!store || !token) throw new Error('SHOPIFY_STORE and SHOPIFY_ACCESS_TOKEN must be set')
+export function clientForBrand(brand: BrandConfig): ShopifyClient {
+  const store   = process.env[brand.shopify.storeEnvKey] ?? ''
+  const token   = process.env[brand.shopify.tokenEnvKey] ?? ''
+  const version = brand.shopify.apiVersion ?? process.env.SHOPIFY_API_VERSION ?? '2024-10'
+  if (!store || !token) {
+    throw new Error(`Missing Shopify credentials for brand "${brand.id}" (need ${brand.shopify.storeEnvKey} and ${brand.shopify.tokenEnvKey})`)
+  }
   return new ShopifyClient(store, token, version)
+}
+
+// Back-compat: default brand client.
+export function clientFromEnv(): ShopifyClient {
+  return clientForBrand(getBrand(DEFAULT_BRAND_ID))
 }
