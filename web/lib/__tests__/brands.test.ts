@@ -21,6 +21,6 @@ describe('brand registry', () => {
   it('publicBrand exposes store domain from env, no token', () => {
     const pb = publicBrand(getBrand('weave'))
     expect(pb.storeDomain).toBe('weavebyshubhkari.myshopify.com')
-    expect((pb as Record<string, unknown>).shopify).toBeUndefined()
+    expect((pb as unknown as Record<string, unknown>).shopify).toBeUndefined()
   })
 })
