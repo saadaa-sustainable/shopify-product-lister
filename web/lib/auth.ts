@@ -1,5 +1,6 @@
 import { SignJWT, jwtVerify } from 'jose'
 import { cookies } from 'next/headers'
+import type { BrandId } from '@/lib/brands/types'
 
 export type UserRole = 'admin' | 'uploader' | 'graphic'
 
@@ -7,6 +8,7 @@ export interface AuthUser {
   email: string
   name: string
   role: UserRole
+  brands?: BrandId[]
 }
 
 export interface UserRecord extends AuthUser {
