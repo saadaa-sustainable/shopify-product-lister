@@ -1,11 +1,13 @@
 import { NextRequest, NextResponse } from 'next/server'
+import { getActiveBrand } from '@/lib/brands/server'
 
 export const runtime = 'nodejs'
 
 export async function GET(req: NextRequest) {
-  const store   = process.env.SHOPIFY_STORE
-  const token   = process.env.SHOPIFY_ACCESS_TOKEN
-  const version = process.env.SHOPIFY_API_VERSION ?? '2025-10'
+  const brand   = await getActiveBrand()
+  const store   = process.env[brand.shopify.storeEnvKey] ?? ''
+  const token   = process.env[brand.shopify.tokenEnvKey] ?? ''
+  const version = brand.shopify.apiVersion ?? process.env.SHOPIFY_API_VERSION ?? '2024-10'
 
   if (!store || !token) {
     return NextResponse.json({ error: 'Shopify not configured' }, { status: 500 })

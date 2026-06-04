@@ -1,6 +1,8 @@
 // Shopify Theme REST API client
 // Requires write_themes + read_themes scopes
 
+import type { BrandConfig } from './brands/types'
+
 export interface ShopifyTheme {
   id: number
   name: string
@@ -55,6 +57,17 @@ export class ShopifyThemeClient {
   }
 }
 
+export function clientForBrandTheme(brand: BrandConfig): ShopifyThemeClient {
+  const store   = process.env[brand.shopify.storeEnvKey] ?? ''
+  const token   = process.env[brand.shopify.tokenEnvKey] ?? ''
+  const version = brand.shopify.apiVersion ?? process.env.SHOPIFY_API_VERSION ?? '2024-10'
+  if (!store || !token) {
+    throw new Error(`Missing Shopify credentials for brand "${brand.id}" (need ${brand.shopify.storeEnvKey} and ${brand.shopify.tokenEnvKey})`)
+  }
+  return new ShopifyThemeClient(store, token, version)
+}
+
+// Back-compat: env-based factory (kept until callers are migrated).
 export function themeClientFromEnv(): ShopifyThemeClient {
   const store   = process.env.SHOPIFY_STORE ?? ''
   const token   = process.env.SHOPIFY_ACCESS_TOKEN ?? ''
