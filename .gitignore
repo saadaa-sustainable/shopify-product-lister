@@ -1,0 +1,11 @@
+node_modules/
+.next/
+.env
+.env.local
+*.log
+.DS_Store
+web/.vercel/
+tsconfig.tsbuildinfo
+__pycache__/
+.venv/
+service_account.json
