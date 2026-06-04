@@ -56,7 +56,12 @@ COLUMNS_WEAVE = [
     ("compare_at_price",20, "Optional MSRP."),
     ("meta_description",50, "SEO description (~160 chars)."),
     ("sku",             22, "One SKU per product, applied to every size, e.g. WE-WB-007-WHITE."),
-    # metafield columns appended later (Phase 7.3) from metafield_definitions_weave.json
+    # ---- Product metafields (custom namespace) — discovered from the live weave store ----
+    # Only text-settable metafields are included here. The store's other metafields are set in
+    # Shopify admin, not the uploader: Washing Care (page reference), Size chart (file reference),
+    # Color/Image swatches (metaobject refs), and the shopify.* / app-managed (discovery, reviews) fields.
+    ("metafield_custom.shipping_information", 44, "Multi-line text. Shipping info shown on the product page."),
+    ("metafield_custom.return_exchange",      44, "Multi-line text. Return & exchange policy."),
 ]
 
 # ---------------------------------------------------------------------------

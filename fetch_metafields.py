@@ -15,6 +15,8 @@ import requests
 from dotenv import load_dotenv
 
 load_dotenv()
+# Also load the Next.js app's env file, where per-brand creds live for local dev.
+load_dotenv(os.path.join(os.path.dirname(__file__), "web", ".env.local"))
 
 # ---------------------------------------------------------------------------
 # Brand → env key mapping
