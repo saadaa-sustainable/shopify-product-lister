@@ -1,0 +1,84 @@
+import { NextRequest, NextResponse } from 'next/server'
+
+const PUBLIC_PATHS = ['/login', '/api/auth/login', '/products_template.xlsx']
+const VALID_ROLES = new Set(['admin', 'uploader', 'graphic'])
+
+const ROUTE_ROLES: [string, string[]][] = [
+  ['/admin', ['admin']],
+  ['/graphic', ['admin', 'graphic']],
+  ['/dashboard', ['admin', 'uploader']],
+]
+
+// Keep token verification local to proxy so the request boundary stays lightweight.
+async function verifyJwt(token: string, secret: string): Promise<Record<string, unknown> | null> {
+  try {
+    const parts = token.split('.')
+    if (parts.length !== 3) return null
+
+    const key = await crypto.subtle.importKey(
+      'raw',
+      new TextEncoder().encode(secret),
+      { name: 'HMAC', hash: 'SHA-256' },
+      false,
+      ['verify']
+    )
+
+    const data = new TextEncoder().encode(`${parts[0]}.${parts[1]}`)
+    const sig = Uint8Array.from(atob(parts[2].replace(/-/g, '+').replace(/_/g, '/')), c => c.charCodeAt(0))
+    const valid = await crypto.subtle.verify('HMAC', key, sig, data)
+    if (!valid) return null
+
+    const payload = JSON.parse(atob(parts[1].replace(/-/g, '+').replace(/_/g, '/')))
+    if (payload.exp && payload.exp < Math.floor(Date.now() / 1000)) return null
+    return payload
+  } catch {
+    return null
+  }
+}
+
+export async function proxy(req: NextRequest) {
+  const { pathname } = req.nextUrl
+
+  if (PUBLIC_PATHS.some(p => pathname.startsWith(p))) return NextResponse.next()
+
+  const token = req.cookies.get('auth')?.value
+  if (!token) {
+    if (pathname.startsWith('/api/')) return NextResponse.json({ error: 'Unauthorized' }, { status: 401 })
+    return NextResponse.redirect(new URL('/login', req.url))
+  }
+
+  const secret = process.env.AUTH_SECRET ?? 'dev-secret-change-me'
+  const payload = await verifyJwt(token, secret)
+
+  if (!payload) {
+    if (pathname.startsWith('/api/')) return NextResponse.json({ error: 'Unauthorized' }, { status: 401 })
+    return NextResponse.redirect(new URL('/login', req.url))
+  }
+
+  const role = payload.role as string
+
+  if (!VALID_ROLES.has(role)) {
+    if (pathname.startsWith('/api/')) {
+      const r = NextResponse.json({ error: 'Unauthorized' }, { status: 401 })
+      r.cookies.delete('auth')
+      return r
+    }
+    const r = NextResponse.redirect(new URL('/login', req.url))
+    r.cookies.delete('auth')
+    return r
+  }
+
+  for (const [prefix, allowed] of ROUTE_ROLES) {
+    if (pathname.startsWith(prefix) && !allowed.includes(role)) {
+      if (pathname.startsWith('/api/')) return NextResponse.json({ error: 'Forbidden' }, { status: 403 })
+      const home = role === 'graphic' ? '/graphic' : '/dashboard'
+      return NextResponse.redirect(new URL(home, req.url))
+    }
+  }
+
+  return NextResponse.next()
+}
+
+export const config = {
+  matcher: ['/((?!_next/static|_next/image|favicon.ico).*)'],
+}

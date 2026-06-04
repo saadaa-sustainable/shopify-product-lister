@@ -1,0 +1,534 @@
+@import "tailwindcss";
+
+/* ══════════════════════════════════════════════════════════════
+   SAADAA DESIGN — Brand Theme
+   Warm ecru backgrounds, yellow CTAs, glass cards
+   ══════════════════════════════════════════════════════════════ */
+
+:root {
+  /* ── Backgrounds ─────────────────────────────────────────── */
+  --bg-base:       #FAF8F5;
+  --bg-surface:    #F5F1EC;
+  --bg-ecru:       #F0EAD6;
+  --bg-page-alt:   #F6F3F1;
+  --bg-muted:      #F0EDE6;
+  --bg-white:      #FFFFFF;
+
+  /* ── Text ────────────────────────────────────────────────── */
+  --text-primary:       #161513;
+  --text-primary-hover: #1B1A17;
+  --text-charcoal:      #2C2420;
+  --text-mid:           #494640;
+  --text-secondary:     #6E695E;
+  --text-tertiary:      #9A9384;
+  --text-link:          #3B6FD4;
+
+  /* ── Borders ─────────────────────────────────────────────── */
+  --border-primary: #E7E2D2;
+  --border-soft:    #EFEAE0;
+  --border-warm:    #EDE8DC;
+  --border-mid:     #DDD8CC;
+  --border-strong:  #C9C2AE;
+
+  /* ── Primary Accent — Yellow ─────────────────────────────── */
+  --accent-yellow:    #F0C61E;
+  --accent-sand:      #C9A882;
+  --accent-amber:     #E8C87A;
+  --accent-warm-tint: #FAF1DC;
+
+  /* ── Status Colors ───────────────────────────────────────── */
+  --success-text: #4F7C4D;
+  --success-mid:  #3D9E6B;
+  --success-bg:   #ECF1E9;
+  --success-alt:  #4CAF7D;
+
+  --warning-text:   #B57514;
+  --warning-mid:    #D9922A;
+  --warning-bg:     #FAF1DC;
+  --warning-border: #E8C87A;
+
+  --error-text: #C0392B;
+  --error-mid:  #C94343;
+  --error-dark: #A03A2C;
+  --error-bg:   #FDECEA;
+
+  --info-text: #355C7A;
+  --info-mid:  #2C5AB8;
+  --info-link: #3B6FD4;
+  --info-bg:   #D6E1F5;
+
+  /* ── Secondary Accents (Detail panels only) ──────────────── */
+  --accent-purple:    #7B4FBF;
+  --accent-purple-bg: #F5F3FB;
+  --accent-pink:      #B54F7A;
+  --accent-pink-bg:   #FDF3F8;
+  --accent-indigo:    #3B6FD4;
+  --accent-indigo-bg: #F0F6FB;
+
+  /* ── Sidebar ─────────────────────────────────────────────── */
+  --sidebar-bg:     rgba(44, 36, 32, 0.88);
+  --sidebar-text:   rgba(250, 248, 245, 0.85);
+  --sidebar-active: rgba(232, 168, 124, 0.2);
+  --sidebar-border: #E7E2D2;
+
+  /* ── Glass Card ──────────────────────────────────────────── */
+  --glass-bg:     rgba(250, 248, 245, 0.96);
+  --glass-border: rgba(255, 255, 255, 0.55);
+  --glass-blur:   12px;
+
+  /* ── Shadows ─────────────────────────────────────────────── */
+  --shadow-xs: 0 1px 2px rgba(22, 21, 19, 0.04);
+  --shadow-sm: 0 2px 8px rgba(22, 21, 19, 0.06);
+  --shadow-md: 0 4px 16px rgba(22, 21, 19, 0.08);
+  --shadow-lg: 0 8px 32px rgba(22, 21, 19, 0.10);
+  --shadow-xl: 0 16px 48px rgba(22, 21, 19, 0.12);
+
+  /* ── Legacy variable mappings ────────────────────────────── */
+  --bg:      var(--bg-base);
+  --surface: var(--bg-surface);
+  --border:  var(--border-primary);
+  --text:    var(--text-primary);
+  --text2:   var(--text-secondary);
+  --text3:   var(--text-tertiary);
+  --accent:  var(--accent-yellow);
+  --accent-soft: rgba(240, 198, 30, 0.12);
+}
+
+/* ── Dark Mode ─────────────────────────────────────────────── */
+html.dark {
+  /* ── Backgrounds ─────────────────────────────────────────── */
+  --bg-base:     #1A1816;
+  --bg-surface:  #242220;
+  --bg-ecru:     #2C2A26;
+  --bg-page-alt: #1E1C1A;
+  --bg-muted:    #2A2826;
+  --bg-white:    #2E2C2A;
+
+  /* ── Text ────────────────────────────────────────────────── */
+  --text-primary:       #FAF8F5;
+  --text-primary-hover: #FFFFFF;
+  --text-charcoal:      #E8E4E0;
+  --text-mid:           #C4BEB6;
+  --text-secondary:     #B8B0A4;
+  --text-tertiary:      #8A8478;
+  --text-link:          #6B9FE8;
+
+  /* ── Borders ─────────────────────────────────────────────── */
+  --border-primary: #3A3632;
+  --border-soft:    #2E2A28;
+  --border-warm:    #3A3632;
+  --border-mid:     #4A4640;
+  --border-strong:  #5A5650;
+
+  /* ── Primary Accent — Yellow (brighter in dark) ──────────── */
+  --accent-yellow:    #F5D02E;
+  --accent-sand:      #D4B88E;
+  --accent-amber:     #F0D080;
+  --accent-warm-tint: rgba(240, 198, 30, 0.15);
+
+  /* ── Status Colors (adjusted for dark bg) ────────────────── */
+  --success-text: #6FCF97;
+  --success-mid:  #4CAF7D;
+  --success-bg:   rgba(79, 175, 125, 0.15);
+  --success-alt:  #5AC88A;
+
+  --warning-text:   #F5C542;
+  --warning-mid:    #E8B84A;
+  --warning-bg:     rgba(240, 198, 30, 0.12);
+  --warning-border: rgba(240, 198, 30, 0.3);
+
+  --error-text: #F07A70;
+  --error-mid:  #E85C5C;
+  --error-dark: #C94343;
+  --error-bg:   rgba(220, 60, 50, 0.15);
+
+  --info-text: #7EB5E8;
+  --info-mid:  #5A9AD8;
+  --info-link: #6B9FE8;
+  --info-bg:   rgba(90, 154, 216, 0.15);
+
+  /* ── Glass Card ──────────────────────────────────────────── */
+  --glass-bg:     rgba(26, 24, 22, 0.97);
+  --glass-border: rgba(74, 70, 64, 0.5);
+
+  /* ── Shadows ─────────────────────────────────────────────── */
+  --shadow-xs: 0 1px 2px rgba(0, 0, 0, 0.2);
+  --shadow-sm: 0 2px 8px rgba(0, 0, 0, 0.3);
+  --shadow-md: 0 4px 16px rgba(0, 0, 0, 0.4);
+  --shadow-lg: 0 8px 32px rgba(0, 0, 0, 0.5);
+  --shadow-xl: 0 16px 48px rgba(0, 0, 0, 0.6);
+
+  /* ── Legacy variable mappings ────────────────────────────── */
+  --bg:      var(--bg-base);
+  --surface: var(--bg-surface);
+  --border:  var(--border-primary);
+  --text:    var(--text-primary);
+  --text2:   var(--text-secondary);
+  --text3:   var(--text-tertiary);
+  --accent:  var(--accent-yellow);
+  --accent-soft: rgba(240, 198, 30, 0.15);
+}
+
+/* ══════════════════════════════════════════════════════════════
+   BASE STYLES
+   ══════════════════════════════════════════════════════════════ */
+
+html {
+  font-family: 'Inter', -apple-system, BlinkMacSystemFont, 'Segoe UI', sans-serif;
+  background: var(--bg-base);
+  color: var(--text-primary);
+  -webkit-font-smoothing: antialiased;
+  -moz-osx-font-smoothing: grayscale;
+}
+
+body {
+  background: var(--bg-base);
+  color: var(--text-primary);
+  line-height: 1.5;
+}
+
+/* ══════════════════════════════════════════════════════════════
+   GLASS CARD
+   ══════════════════════════════════════════════════════════════ */
+
+.glass-card {
+  background: var(--glass-bg);
+  backdrop-filter: blur(var(--glass-blur));
+  -webkit-backdrop-filter: blur(var(--glass-blur));
+  border: 1px solid var(--glass-border);
+  border-radius: 16px;
+  box-shadow: var(--shadow-md);
+}
+
+.glass-card-hover {
+  transition: transform 0.2s ease, box-shadow 0.2s ease;
+}
+
+.glass-card-hover:hover {
+  transform: translateY(-2px);
+  box-shadow: var(--shadow-lg);
+}
+
+/* ══════════════════════════════════════════════════════════════
+   BUTTONS
+   ══════════════════════════════════════════════════════════════ */
+
+.btn-primary {
+  background: var(--accent-yellow);
+  color: #161513;
+  font-weight: 600;
+  border: none;
+  border-radius: 12px;
+  padding: 12px 24px;
+  cursor: pointer;
+  transition: transform 0.15s ease, box-shadow 0.15s ease, opacity 0.15s ease;
+  box-shadow: 0 4px 12px rgba(240, 198, 30, 0.25);
+  min-height: 44px;
+}
+
+.btn-primary:hover:not(:disabled) {
+  transform: translateY(-1px);
+  box-shadow: 0 6px 20px rgba(240, 198, 30, 0.35);
+}
+
+.btn-primary:active:not(:disabled) {
+  transform: translateY(0);
+}
+
+.btn-primary:disabled {
+  opacity: 0.5;
+  cursor: not-allowed;
+}
+
+.btn-secondary {
+  background: var(--bg-surface);
+  color: var(--text-primary);
+  font-weight: 500;
+  border: 1px solid var(--border-primary);
+  border-radius: 12px;
+  padding: 12px 24px;
+  cursor: pointer;
+  transition: background 0.15s ease, border-color 0.15s ease;
+  min-height: 44px;
+}
+
+.btn-secondary:hover:not(:disabled) {
+  background: var(--bg-ecru);
+  border-color: var(--border-mid);
+}
+
+.btn-ghost {
+  background: transparent;
+  color: var(--text-secondary);
+  font-weight: 500;
+  border: none;
+  border-radius: 8px;
+  padding: 8px 16px;
+  cursor: pointer;
+  transition: background 0.15s ease, color 0.15s ease;
+  min-height: 40px;
+}
+
+.btn-ghost:hover {
+  background: var(--bg-muted);
+  color: var(--text-primary);
+}
+
+/* ══════════════════════════════════════════════════════════════
+   INPUTS
+   ══════════════════════════════════════════════════════════════ */
+
+.input {
+  background: var(--bg-white);
+  border: 1px solid var(--border-primary);
+  border-radius: 12px;
+  padding: 12px 16px;
+  font-size: 14px;
+  color: var(--text-primary);
+  transition: border-color 0.15s ease, box-shadow 0.15s ease;
+  min-height: 44px;
+  width: 100%;
+}
+
+.input::placeholder {
+  color: var(--text-tertiary);
+}
+
+.input:focus {
+  outline: none;
+  border-color: var(--accent-yellow);
+  box-shadow: 0 0 0 3px rgba(240, 198, 30, 0.15);
+}
+
+.input:disabled {
+  background: var(--bg-muted);
+  cursor: not-allowed;
+}
+
+/* ══════════════════════════════════════════════════════════════
+   TAGS & BADGES
+   ══════════════════════════════════════════════════════════════ */
+
+.tag {
+  display: inline-flex;
+  align-items: center;
+  padding: 4px 10px;
+  border-radius: 8px;
+  font-size: 12px;
+  font-weight: 500;
+  background: var(--bg-ecru);
+  color: var(--text-mid);
+  border: 1px solid var(--border-soft);
+}
+
+.tag-success {
+  background: var(--success-bg);
+  color: var(--success-text);
+  border-color: transparent;
+}
+
+.tag-warning {
+  background: var(--warning-bg);
+  color: var(--warning-text);
+  border-color: var(--warning-border);
+}
+
+.tag-error {
+  background: var(--error-bg);
+  color: var(--error-text);
+  border-color: transparent;
+}
+
+.tag-info {
+  background: var(--info-bg);
+  color: var(--info-text);
+  border-color: transparent;
+}
+
+.badge {
+  display: inline-flex;
+  align-items: center;
+  justify-content: center;
+  padding: 2px 8px;
+  border-radius: 100px;
+  font-size: 11px;
+  font-weight: 600;
+  text-transform: uppercase;
+  letter-spacing: 0.5px;
+}
+
+.badge-yellow {
+  background: var(--accent-warm-tint);
+  color: var(--accent-sand);
+  font-weight: 600;
+  border: 1px solid var(--border-warm);
+}
+
+/* ══════════════════════════════════════════════════════════════
+   HEADER
+   ══════════════════════════════════════════════════════════════ */
+
+.header {
+  background: var(--glass-bg);
+  backdrop-filter: blur(var(--glass-blur));
+  -webkit-backdrop-filter: blur(var(--glass-blur));
+  border-bottom: 1px solid var(--border-soft);
+  position: sticky;
+  top: 0;
+  z-index: 40;
+}
+
+/* ══════════════════════════════════════════════════════════════
+   SCROLLBAR
+   ══════════════════════════════════════════════════════════════ */
+
+::-webkit-scrollbar {
+  width: 6px;
+  height: 6px;
+}
+
+::-webkit-scrollbar-track {
+  background: transparent;
+}
+
+::-webkit-scrollbar-thumb {
+  background: var(--border-mid);
+  border-radius: 6px;
+}
+
+::-webkit-scrollbar-thumb:hover {
+  background: var(--border-strong);
+}
+
+/* ══════════════════════════════════════════════════════════════
+   FOCUS
+   ══════════════════════════════════════════════════════════════ */
+
+*:focus-visible {
+  outline: 2px solid var(--accent-yellow);
+  outline-offset: 2px;
+}
+
+/* ══════════════════════════════════════════════════════════════
+   UTILITIES
+   ══════════════════════════════════════════════════════════════ */
+
+.text-gradient {
+  background: linear-gradient(135deg, var(--accent-yellow) 0%, var(--accent-sand) 100%);
+  -webkit-background-clip: text;
+  -webkit-text-fill-color: transparent;
+  background-clip: text;
+}
+
+.divider {
+  height: 1px;
+  background: var(--border-soft);
+  width: 100%;
+}
+
+.card {
+  background: var(--bg-white);
+  border: 1px solid var(--border-primary);
+  border-radius: 16px;
+  padding: 20px;
+}
+
+.card-muted {
+  background: var(--bg-muted);
+  border: 1px solid var(--border-soft);
+  border-radius: 12px;
+  padding: 16px;
+}
+
+/* ══════════════════════════════════════════════════════════════
+   LEGACY SUPPORT (for existing components)
+   ══════════════════════════════════════════════════════════════ */
+
+.glass-header {
+  background: var(--glass-bg);
+  backdrop-filter: blur(var(--glass-blur));
+  -webkit-backdrop-filter: blur(var(--glass-blur));
+  border-bottom: 1px solid var(--border-soft);
+}
+
+.glass-input {
+  background: var(--bg-white);
+  border: 1px solid var(--border-primary);
+  border-radius: 12px;
+  transition: border-color 0.15s ease, box-shadow 0.15s ease;
+}
+
+.glass-input:focus {
+  border-color: var(--accent-yellow);
+  box-shadow: 0 0 0 3px rgba(240, 198, 30, 0.15);
+  outline: none;
+}
+
+.glass-button {
+  background: var(--accent-yellow);
+  color: var(--text-primary);
+  font-weight: 600;
+  border: none;
+  border-radius: 12px;
+  box-shadow: 0 4px 12px rgba(240, 198, 30, 0.25);
+  transition: transform 0.15s ease, box-shadow 0.15s ease;
+}
+
+.glass-button:hover:not(:disabled) {
+  transform: translateY(-1px);
+  box-shadow: 0 6px 20px rgba(240, 198, 30, 0.35);
+}
+
+.glass-tag-success {
+  background: var(--success-bg);
+  color: var(--success-text);
+  border: 1px solid transparent;
+}
+
+.gradient-text {
+  background: linear-gradient(135deg, var(--text-charcoal) 0%, var(--text-mid) 100%);
+  -webkit-background-clip: text;
+  -webkit-text-fill-color: transparent;
+  background-clip: text;
+}
+
+/* ══════════════════════════════════════════════════════════════
+   ANIMATIONS (CSS only per brand rules, Framer for complex)
+   ══════════════════════════════════════════════════════════════ */
+
+@keyframes fade-in {
+  from { opacity: 0; }
+  to { opacity: 1; }
+}
+
+@keyframes slide-up {
+  from { opacity: 0; transform: translateY(8px); }
+  to { opacity: 1; transform: translateY(0); }
+}
+
+@keyframes spin {
+  to { transform: rotate(360deg); }
+}
+
+.animate-fade-in {
+  animation: fade-in 0.2s ease both;
+}
+
+.animate-slide-up {
+  animation: slide-up 0.3s ease both;
+}
+
+.spin {
+  animation: spin 0.75s linear infinite;
+}
+
+/* ══════════════════════════════════════════════════════════════
+   REDUCED MOTION
+   ══════════════════════════════════════════════════════════════ */
+
+@media (prefers-reduced-motion: reduce) {
+  *, *::before, *::after {
+    animation-duration: 0.01ms !important;
+    transition-duration: 0.01ms !important;
+  }
+}

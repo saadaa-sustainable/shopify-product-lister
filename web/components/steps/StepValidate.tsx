@@ -1,0 +1,359 @@
+'use client'
+
+import React, { useState } from 'react'
+import { useWizard } from '@/context/wizard'
+import type { ValidationResult } from '@/context/wizard'
+import Card from '@/components/ui/Card'
+import { motion, AnimatePresence } from 'framer-motion'
+
+export default function StepValidate() {
+  const { state, dispatch } = useWizard()
+  const [loading, setLoading] = useState(false)
+  const [error, setError] = useState('')
+  const [collapsedRows, setCollapsedRows] = useState<Set<number>>(new Set())
+  const [editingCell, setEditingCell] = useState<{ rowIdx: number; size: string } | null>(null)
+  const [editValue, setEditValue] = useState('')
+
+  async function runValidation() {
+    setLoading(true); setError('')
+    try {
+      const res = await fetch('/api/shopify/validate', {
+        method: 'POST',
+        headers: { 'Content-Type': 'application/json' },
+        body: JSON.stringify({ rows: state.rows }),
+      })
+      if (!res.ok) { const e = await res.json(); throw new Error(e.error ?? `HTTP ${res.status}`) }
+      const { results, generatedSkus }: { results: ValidationResult[]; generatedSkus: Record<number, Record<string, string>> } = await res.json()
+      dispatch({ type: 'SET_VALIDATION', results })
+      dispatch({ type: 'SET_GENERATED_SKUS', skus: generatedSkus })
+      setCollapsedRows(new Set())
+    } catch (e: unknown) {
+      setError(e instanceof Error ? e.message : String(e))
+    } finally { setLoading(false) }
+  }
+
+  function toggleRow(rowIdx: number) {
+    setCollapsedRows(prev => {
+      const next = new Set(prev)
+      next.has(rowIdx) ? next.delete(rowIdx) : next.add(rowIdx)
+      return next
+    })
+  }
+
+  function startEdit(rowIdx: number, size: string, current: string) {
+    setEditingCell({ rowIdx, size })
+    setEditValue(current)
+  }
+
+  function commitEdit() {
+    if (!editingCell) return
+    dispatch({ type: 'EDIT_SKU', rowIdx: editingCell.rowIdx, size: editingCell.size, sku: editValue.trim() })
+    setEditingCell(null)
+  }
+
+  function cancelEdit() {
+    setEditingCell(null)
+  }
+
+  const val = state.validation
+  const genSkus = state.generatedSkus
+  const okCount  = val?.filter(r => r.issues.length === 0).length ?? 0
+  const errCount = val ? val.length - okCount : 0
+
+  return (
+    <Card icon="🔍" title="Step 2 · Validate" subtitle="Read-only checks against your live Shopify store — no writes">
+
+      <motion.button
+        onClick={runValidation}
+        disabled={loading}
+        whileHover={{ scale: loading ? 1 : 1.02 }}
+        whileTap={{ scale: loading ? 1 : 0.98 }}
+        className="btn-primary inline-flex items-center gap-2 mb-5"
+      >
+        {loading ? (
+          <>
+            <svg className="spin w-4 h-4" viewBox="0 0 24 24" fill="none" stroke="currentColor" strokeWidth={2.5} strokeLinecap="round">
+              <path d="M21 12a9 9 0 1 1-6.219-8.56"/>
+            </svg>
+            Validating…
+          </>
+        ) : (
+          <>{val ? 'Re-run checks' : 'Run pre-flight checks'}</>
+        )}
+      </motion.button>
+
+      {loading && (
+        <div className="w-full h-1.5 rounded-full overflow-hidden mb-5" style={{ background: 'var(--bg-muted)' }}>
+          <motion.div
+            initial={{ width: '10%' }}
+            animate={{ width: '90%' }}
+            transition={{ duration: 2, ease: 'easeInOut' }}
+            className="h-full rounded-full"
+            style={{ background: 'var(--accent-yellow)' }}
+          />
+        </div>
+      )}
+
+      <AnimatePresence>
+        {error && (
+          <motion.div
+            initial={{ opacity: 0, y: -8 }}
+            animate={{ opacity: 1, y: 0 }}
+            exit={{ opacity: 0, y: -8 }}
+            className="mb-5 flex items-start gap-2.5 text-sm rounded-xl px-4 py-3"
+            style={{ background: 'var(--error-bg)', color: 'var(--error-text)' }}
+          >
+            <span className="mt-0.5 flex-shrink-0">⚠️</span>
+            <span>{error}</span>
+          </motion.div>
+        )}
+      </AnimatePresence>
+
+      {val && (
+        <motion.div
+          initial={{ opacity: 0, y: 10 }}
+          animate={{ opacity: 1, y: 0 }}
+          transition={{ duration: 0.3 }}
+        >
+          {errCount === 0 && (
+            <motion.div
+              initial={{ opacity: 0, scale: 0.95 }}
+              animate={{ opacity: 1, scale: 1 }}
+              className="flex items-center gap-2.5 px-4 py-3 rounded-xl border mb-5 text-sm"
+              style={{ background: 'var(--success-bg)', borderColor: 'rgba(79, 175, 125, 0.3)', color: 'var(--success-text)' }}
+            >
+              <svg viewBox="0 0 24 24" fill="none" stroke="currentColor" strokeWidth={2.5} strokeLinecap="round" strokeLinejoin="round" className="w-4 h-4 flex-shrink-0">
+                <path d="M20 6L9 17l-5-5"/>
+              </svg>
+              All {val.length} product{val.length !== 1 ? 's' : ''} passed — ready for Step 3.
+            </motion.div>
+          )}
+
+          {/* Stats */}
+          <div className="grid grid-cols-3 gap-3 mb-5">
+            {[
+              { label: 'Valid',  value: okCount,    color: 'var(--success-text)', bg: 'var(--success-bg)', border: 'rgba(79, 175, 125, 0.2)' },
+              { label: 'Issues', value: errCount,   color: 'var(--error-text)', bg: 'var(--error-bg)', border: 'rgba(192, 57, 43, 0.2)' },
+              { label: 'Total',  value: val.length, color: 'var(--text-primary)', bg: 'var(--bg-muted)', border: 'var(--border-primary)' },
+            ].map(({ label, value, color, bg, border }, idx) => (
+              <motion.div
+                key={label}
+                initial={{ opacity: 0, y: 10 }}
+                animate={{ opacity: 1, y: 0 }}
+                transition={{ delay: idx * 0.1 }}
+                className="rounded-xl p-3 text-center border"
+                style={{ background: bg, borderColor: border }}
+              >
+                <div className="text-2xl font-bold" style={{ color }}>{value}</div>
+                <div className="text-xs mt-0.5 font-medium" style={{ color: 'var(--text-tertiary)' }}>{label}</div>
+              </motion.div>
+            ))}
+          </div>
+
+          {/* Mobile card list */}
+          <div className="space-y-2 md:hidden">
+            {val.map((r, i) => {
+              const skus = genSkus[i]
+              const collapsed = collapsedRows.has(i)
+              return (
+                <motion.div
+                  key={r.row}
+                  initial={{ opacity: 0, y: 8 }}
+                  animate={{ opacity: 1, y: 0 }}
+                  transition={{ delay: i * 0.03 }}
+                  className="rounded-xl border px-4 py-3"
+                  style={{
+                    borderColor: r.issues.length ? 'rgba(192, 57, 43, 0.3)' : 'rgba(79, 175, 125, 0.3)',
+                    background:  r.issues.length ? 'var(--error-bg)' : 'var(--success-bg)',
+                  }}
+                >
+                  <div className="flex items-start justify-between gap-2">
+                    <div>
+                      <p className="text-sm font-semibold" style={{ color: 'var(--text-primary)' }}>{r.product}</p>
+                      <p className="text-xs mt-0.5" style={{ color: 'var(--text-tertiary)' }}>Row {r.row}</p>
+                    </div>
+                    <span className={`text-xs font-semibold px-2.5 py-1 rounded-full flex-shrink-0 border`}
+                      style={r.issues.length
+                        ? { background: 'rgba(192, 57, 43, 0.12)', borderColor: 'rgba(192, 57, 43, 0.25)', color: 'var(--error-text)' }
+                        : { background: 'rgba(79, 175, 125, 0.12)', borderColor: 'rgba(79, 175, 125, 0.25)', color: 'var(--success-text)' }}>
+                      {r.issues.length ? `${r.issues.length} issue${r.issues.length > 1 ? 's' : ''}` : '✓ OK'}
+                    </span>
+                  </div>
+                  {r.issues.map((issue, j) => (
+                    <p key={j} className="text-xs mt-1.5 flex items-start gap-1" style={{ color: 'var(--error-text)' }}>
+                      <span className="flex-shrink-0">·</span> {issue}
+                    </p>
+                  ))}
+                  {skus && (
+                    <>
+                      <button
+                        onClick={() => toggleRow(i)}
+                        className="mt-2 text-xs flex items-center gap-1"
+                        style={{ color: 'var(--text-tertiary)' }}
+                      >
+                        <svg viewBox="0 0 24 24" fill="none" stroke="currentColor" strokeWidth={2} strokeLinecap="round" strokeLinejoin="round"
+                          className={`w-3 h-3 transition-transform ${collapsed ? '' : 'rotate-90'}`}>
+                          <path d="M9 18l6-6-6-6"/>
+                        </svg>
+                        {collapsed ? 'Show' : 'Hide'} SKUs ({Object.keys(skus).length})
+                      </button>
+                      <AnimatePresence>
+                        {!collapsed && (
+                          <motion.div
+                            initial={{ opacity: 0, height: 0 }}
+                            animate={{ opacity: 1, height: 'auto' }}
+                            exit={{ opacity: 0, height: 0 }}
+                            className="mt-2 rounded-lg overflow-hidden border"
+                            style={{ borderColor: 'var(--border-primary)' }}
+                          >
+                            <table className="w-full text-xs">
+                              <thead>
+                                <tr style={{ background: 'var(--bg-muted)' }}>
+                                  <th className="px-3 py-1.5 text-left font-semibold" style={{ color: 'var(--text-tertiary)' }}>Size</th>
+                                  <th className="px-3 py-1.5 text-left font-semibold font-mono" style={{ color: 'var(--text-tertiary)' }}>SKU</th>
+                                  <th className="px-3 py-1.5" />
+                                </tr>
+                              </thead>
+                              <tbody>
+                                {Object.entries(skus).map(([size, sku]) => {
+                                  const isEditing = editingCell?.rowIdx === i && editingCell?.size === size
+                                  return (
+                                    <tr key={size} className="border-t" style={{ borderColor: 'var(--border-soft)' }}>
+                                      <td className="px-3 py-1.5" style={{ color: 'var(--text-secondary)' }}>{size}</td>
+                                      <td className="px-3 py-1.5 font-mono" style={{ color: 'var(--text-primary)' }}>
+                                        {isEditing ? (
+                                          <input
+                                            autoFocus
+                                            className="input w-full py-0.5 text-xs font-mono"
+                                            value={editValue}
+                                            onChange={e => setEditValue(e.target.value)}
+                                            onKeyDown={e => { if (e.key === 'Enter') commitEdit(); if (e.key === 'Escape') cancelEdit() }}
+                                            onBlur={commitEdit}
+                                          />
+                                        ) : sku}
+                                      </td>
+                                      <td className="px-3 py-1.5 text-right">
+                                        {!isEditing && (
+                                          <button onClick={() => startEdit(i, size, sku)} className="text-xs" style={{ color: 'var(--text-tertiary)' }} title="Edit SKU">✏️</button>
+                                        )}
+                                      </td>
+                                    </tr>
+                                  )
+                                })}
+                              </tbody>
+                            </table>
+                          </motion.div>
+                        )}
+                      </AnimatePresence>
+                    </>
+                  )}
+                </motion.div>
+              )
+            })}
+          </div>
+
+          {/* Desktop table */}
+          <div className="hidden md:block overflow-x-auto rounded-xl border" style={{ borderColor: 'var(--border-primary)' }}>
+            <table className="w-full text-sm">
+              <thead>
+                <tr style={{ background: 'var(--bg-muted)' }}>
+                  {['Row', 'Product', 'Status', 'Issues', 'SKUs'].map(h => (
+                    <th key={h} className="px-4 py-3 text-left font-semibold text-xs uppercase tracking-wide" style={{ color: 'var(--text-tertiary)' }}>{h}</th>
+                  ))}
+                </tr>
+              </thead>
+              <tbody>
+                {val.map((r, i) => {
+                  const skus = genSkus[i]
+                  const collapsed = collapsedRows.has(i)
+                  return (
+                    <React.Fragment key={r.row}>
+                      <tr className="border-t transition-colors hover:bg-[var(--bg-muted)]" style={{ borderColor: 'var(--border-soft)' }}>
+                        <td className="px-4 py-3 font-mono text-xs" style={{ color: 'var(--text-tertiary)' }}>{r.row}</td>
+                        <td className="px-4 py-3 font-medium" style={{ color: 'var(--text-primary)' }}>{r.product}</td>
+                        <td className="px-4 py-3">
+                          <span className={`text-xs font-semibold px-2.5 py-1 rounded-full border`}
+                            style={r.issues.length
+                              ? { background: 'rgba(192, 57, 43, 0.12)', borderColor: 'rgba(192, 57, 43, 0.25)', color: 'var(--error-text)' }
+                              : { background: 'rgba(79, 175, 125, 0.12)', borderColor: 'rgba(79, 175, 125, 0.25)', color: 'var(--success-text)' }}>
+                            {r.issues.length ? '⚠ Issues' : '✓ OK'}
+                          </span>
+                        </td>
+                        <td className="px-4 py-3 text-xs" style={{ color: 'var(--text-secondary)' }}>
+                          {r.issues.join(' · ') || <span style={{ color: 'var(--text-tertiary)' }}>—</span>}
+                        </td>
+                        <td className="px-4 py-3">
+                          {skus ? (
+                            <button
+                              onClick={() => toggleRow(i)}
+                              className="btn-ghost text-xs flex items-center gap-1 px-2.5 py-1"
+                            >
+                              <svg viewBox="0 0 24 24" fill="none" stroke="currentColor" strokeWidth={2} strokeLinecap="round" strokeLinejoin="round"
+                                className={`w-3 h-3 transition-transform ${collapsed ? '' : 'rotate-90'}`}>
+                                <path d="M9 18l6-6-6-6"/>
+                              </svg>
+                              {collapsed ? 'Show' : 'Hide'} {Object.keys(skus).length} SKUs
+                            </button>
+                          ) : (
+                            <span className="text-xs" style={{ color: 'var(--text-tertiary)' }}>—</span>
+                          )}
+                        </td>
+                      </tr>
+                      <AnimatePresence>
+                        {skus && !collapsed && (
+                          <motion.tr
+                            key={`${r.row}-skus`}
+                            initial={{ opacity: 0 }}
+                            animate={{ opacity: 1 }}
+                            exit={{ opacity: 0 }}
+                            className="border-t"
+                            style={{ borderColor: 'var(--border-soft)', background: 'var(--bg-muted)' }}
+                          >
+                            <td colSpan={5} className="px-6 py-3">
+                              <div className="flex flex-wrap gap-2">
+                                {Object.entries(skus).map(([size, sku]) => {
+                                  const isEditing = editingCell?.rowIdx === i && editingCell?.size === size
+                                  return (
+                                    <span key={size} className="inline-flex items-center gap-1.5 px-2.5 py-1 rounded-lg border text-xs font-mono"
+                                      style={{ borderColor: 'var(--border-mid)', background: 'var(--bg-white)', color: 'var(--text-secondary)' }}>
+                                      <span style={{ color: 'var(--text-tertiary)' }}>{size}</span>
+                                      <span>·</span>
+                                      {isEditing ? (
+                                        <input
+                                          autoFocus
+                                          className="input rounded px-1 py-0 text-xs font-mono w-28"
+                                          value={editValue}
+                                          onChange={e => setEditValue(e.target.value)}
+                                          onKeyDown={e => { if (e.key === 'Enter') commitEdit(); if (e.key === 'Escape') cancelEdit() }}
+                                          onBlur={commitEdit}
+                                        />
+                                      ) : (
+                                        <>
+                                          <span style={{ color: 'var(--text-primary)' }}>{sku}</span>
+                                          <button
+                                            onClick={() => startEdit(i, size, sku)}
+                                            className="text-xs leading-none"
+                                            style={{ color: 'var(--text-tertiary)' }}
+                                            title="Edit SKU"
+                                          >✏️</button>
+                                        </>
+                                      )}
+                                    </span>
+                                  )
+                                })}
+                              </div>
+                            </td>
+                          </motion.tr>
+                        )}
+                      </AnimatePresence>
+                    </React.Fragment>
+                  )
+                })}
+              </tbody>
+            </table>
+          </div>
+        </motion.div>
+      )}
+    </Card>
+  )
+}

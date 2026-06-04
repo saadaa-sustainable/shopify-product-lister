@@ -1,0 +1,953 @@
+[
+  {
+    "id": "gid://shopify/MetafieldDefinition/591757558",
+    "name": "Product Description",
+    "namespace": "custom",
+    "key": "description",
+    "description": "Product Description under Buy Now",
+    "type": {
+      "name": "multi_line_text_field"
+    },
+    "validations": []
+  },
+  {
+    "id": "gid://shopify/MetafieldDefinition/988807414",
+    "name": "Offers",
+    "namespace": "custom",
+    "key": "offers",
+    "description": "",
+    "type": {
+      "name": "multi_line_text_field"
+    },
+    "validations": []
+  },
+  {
+    "id": "gid://shopify/MetafieldDefinition/1099301110",
+    "name": "Pre-Order Date",
+    "namespace": "custom",
+    "key": "pre_order_date",
+    "description": "",
+    "type": {
+      "name": "single_line_text_field"
+    },
+    "validations": []
+  },
+  {
+    "id": "gid://shopify/MetafieldDefinition/2446655734",
+    "name": "product extra info",
+    "namespace": "custom",
+    "key": "product_extra_info",
+    "description": "",
+    "type": {
+      "name": "single_line_text_field"
+    },
+    "validations": []
+  },
+  {
+    "id": "gid://shopify/MetafieldDefinition/2465333494",
+    "name": "product specification",
+    "namespace": "custom",
+    "key": "product_specification",
+    "description": "",
+    "type": {
+      "name": "metaobject_reference"
+    },
+    "validations": [
+      {
+        "name": "metaobject_definition_id",
+        "value": "gid://shopify/MetaobjectDefinition/144539894"
+      }
+    ]
+  },
+  {
+    "id": "gid://shopify/MetafieldDefinition/2468839670",
+    "name": "product variant value",
+    "namespace": "custom",
+    "key": "product_variant_value",
+    "description": "",
+    "type": {
+      "name": "single_line_text_field"
+    },
+    "validations": []
+  },
+  {
+    "id": "gid://shopify/MetafieldDefinition/2468872438",
+    "name": "product variants",
+    "namespace": "custom",
+    "key": "product_variants",
+    "description": "",
+    "type": {
+      "name": "list.product_reference"
+    },
+    "validations": []
+  },
+  {
+    "id": "gid://shopify/MetafieldDefinition/3000926454",
+    "name": "Product variant name",
+    "namespace": "custom",
+    "key": "product_variant_name",
+    "description": "",
+    "type": {
+      "name": "single_line_text_field"
+    },
+    "validations": []
+  },
+  {
+    "id": "gid://shopify/MetafieldDefinition/3013181686",
+    "name": "style with product",
+    "namespace": "custom",
+    "key": "style_with_product",
+    "description": "",
+    "type": {
+      "name": "list.product_reference"
+    },
+    "validations": []
+  },
+  {
+    "id": "gid://shopify/MetafieldDefinition/3037462774",
+    "name": "product badges",
+    "namespace": "custom",
+    "key": "product_badges",
+    "description": "",
+    "type": {
+      "name": "single_line_text_field"
+    },
+    "validations": []
+  },
+  {
+    "id": "gid://shopify/MetafieldDefinition/21245559030",
+    "name": "Google: Custom Product",
+    "namespace": "mm-google-shopping",
+    "key": "custom_product",
+    "description": "Use to indicate whether or not the unique product identifiers (UPIs) GTIN, MPN, and brand are available for your product.",
+    "type": {
+      "name": "boolean"
+    },
+    "validations": []
+  },
+  {
+    "id": "gid://shopify/MetafieldDefinition/32458408182",
+    "name": "Search product boosts",
+    "namespace": "shopify--discovery--product_search_boost",
+    "key": "queries",
+    "description": "List of search queries for which a product gets higher rank in search results",
+    "type": {
+      "name": "list.single_line_text_field"
+    },
+    "validations": [
+      {
+        "name": "max",
+        "value": "100"
+      },
+      {
+        "name": "list.max",
+        "value": "10"
+      }
+    ]
+  },
+  {
+    "id": "gid://shopify/MetafieldDefinition/32458440950",
+    "name": "Related products",
+    "namespace": "shopify--discovery--product_recommendation",
+    "key": "related_products",
+    "description": "List of related products",
+    "type": {
+      "name": "list.product_reference"
+    },
+    "validations": [
+      {
+        "name": "list.max",
+        "value": "10"
+      }
+    ]
+  },
+  {
+    "id": "gid://shopify/MetafieldDefinition/32458473718",
+    "name": "Related products settings",
+    "namespace": "shopify--discovery--product_recommendation",
+    "key": "related_products_display",
+    "description": "Determines how related products are displayed along with algorithmic product recommendations",
+    "type": {
+      "name": "single_line_text_field"
+    },
+    "validations": [
+      {
+        "name": "choices",
+        "value": "[\"ahead\",\"only manual\"]"
+      }
+    ]
+  },
+  {
+    "id": "gid://shopify/MetafieldDefinition/32458506486",
+    "name": "Complementary products",
+    "namespace": "shopify--discovery--product_recommendation",
+    "key": "complementary_products",
+    "description": "List of complementary products",
+    "type": {
+      "name": "list.product_reference"
+    },
+    "validations": [
+      {
+        "name": "list.max",
+        "value": "10"
+      }
+    ]
+  },
+  {
+    "id": "gid://shopify/MetafieldDefinition/39716618486",
+    "name": "category filter name",
+    "namespace": "custom",
+    "key": "category_filter_name",
+    "description": "",
+    "type": {
+      "name": "single_line_text_field"
+    },
+    "validations": []
+  },
+  {
+    "id": "gid://shopify/MetafieldDefinition/47154495734",
+    "name": "Color",
+    "namespace": "shopify",
+    "key": "color-pattern",
+    "description": "Defines the primary color or pattern, such as blue or striped",
+    "type": {
+      "name": "list.metaobject_reference"
+    },
+    "validations": [
+      {
+        "name": "metaobject_definition_id",
+        "value": "gid://shopify/MetaobjectDefinition/3883794678"
+      }
+    ]
+  },
+  {
+    "id": "gid://shopify/MetafieldDefinition/49580441846",
+    "name": "Fabric",
+    "namespace": "shopify",
+    "key": "fabric",
+    "description": "Identifies the type of fabric used in a product, for example, cotton or denim",
+    "type": {
+      "name": "list.metaobject_reference"
+    },
+    "validations": [
+      {
+        "name": "metaobject_definition_id",
+        "value": "gid://shopify/MetaobjectDefinition/4219470070"
+      }
+    ]
+  },
+  {
+    "id": "gid://shopify/MetafieldDefinition/65072234742",
+    "name": "Size",
+    "namespace": "shopify",
+    "key": "size",
+    "description": "Used to specify the size of a product, such as 0-3 months or Extra large (XL)",
+    "type": {
+      "name": "list.metaobject_reference"
+    },
+    "validations": [
+      {
+        "name": "metaobject_definition_id",
+        "value": "gid://shopify/MetaobjectDefinition/6050545910"
+      }
+    ]
+  },
+  {
+    "id": "gid://shopify/MetafieldDefinition/65565098230",
+    "name": "Custom id identifier for product",
+    "namespace": "kwik-cart",
+    "key": "custom-id",
+    "description": "Custom id identifier for product",
+    "type": {
+      "name": "id"
+    },
+    "validations": []
+  },
+  {
+    "id": "gid://shopify/MetafieldDefinition/65565130998",
+    "name": "Hide product from search",
+    "namespace": "seo",
+    "key": "hidden",
+    "description": "Hide product from search",
+    "type": {
+      "name": "number_integer"
+    },
+    "validations": []
+  },
+  {
+    "id": "gid://shopify/MetafieldDefinition/73524052214",
+    "name": "Age group",
+    "namespace": "shopify",
+    "key": "age-group",
+    "description": "Defines the target age range for a product, such as adults or kids",
+    "type": {
+      "name": "list.metaobject_reference"
+    },
+    "validations": [
+      {
+        "name": "metaobject_definition_id",
+        "value": "gid://shopify/MetaobjectDefinition/7085916406"
+      }
+    ]
+  },
+  {
+    "id": "gid://shopify/MetafieldDefinition/73524084982",
+    "name": "Waist rise",
+    "namespace": "shopify",
+    "key": "waist-rise",
+    "description": "Indicates where on the waist a garment sits, like low, medium or high",
+    "type": {
+      "name": "list.metaobject_reference"
+    },
+    "validations": [
+      {
+        "name": "metaobject_definition_id",
+        "value": "gid://shopify/MetaobjectDefinition/7085883638"
+      }
+    ]
+  },
+  {
+    "id": "gid://shopify/MetafieldDefinition/73524117750",
+    "name": "Target gender",
+    "namespace": "shopify",
+    "key": "target-gender",
+    "description": "Identifies the intended gender for a product, such as female, male or unisex",
+    "type": {
+      "name": "list.metaobject_reference"
+    },
+    "validations": [
+      {
+        "name": "metaobject_definition_id",
+        "value": "gid://shopify/MetaobjectDefinition/7085949174"
+      }
+    ]
+  },
+  {
+    "id": "gid://shopify/MetafieldDefinition/98661630198",
+    "name": "category-filter-image",
+    "namespace": "custom",
+    "key": "category_filter_image",
+    "description": "",
+    "type": {
+      "name": "file_reference"
+    },
+    "validations": [
+      {
+        "name": "file_type_options",
+        "value": "[\"Image\",\"Video\"]"
+      }
+    ]
+  },
+  {
+    "id": "gid://shopify/MetafieldDefinition/102345244918",
+    "name": "Bundles",
+    "namespace": "custom",
+    "key": "bundles",
+    "description": "",
+    "type": {
+      "name": "list.metaobject_reference"
+    },
+    "validations": [
+      {
+        "name": "metaobject_definition_id",
+        "value": "gid://shopify/MetaobjectDefinition/8721596662"
+      }
+    ]
+  },
+  {
+    "id": "gid://shopify/MetafieldDefinition/102999916790",
+    "name": "Half Sleeve Toggle Product",
+    "namespace": "custom",
+    "key": "half_sleeve_toggle_link1",
+    "description": "",
+    "type": {
+      "name": "product_reference"
+    },
+    "validations": []
+  },
+  {
+    "id": "gid://shopify/MetafieldDefinition/102999949558",
+    "name": "Full Sleeve Toggle Product",
+    "namespace": "custom",
+    "key": "full_sleeve_toggle_link1",
+    "description": "",
+    "type": {
+      "name": "product_reference"
+    },
+    "validations": []
+  },
+  {
+    "id": "gid://shopify/MetafieldDefinition/103000637686",
+    "name": "Short Kurta Toggle Product",
+    "namespace": "custom",
+    "key": "short_kurta_toggle_link1",
+    "description": "",
+    "type": {
+      "name": "product_reference"
+    },
+    "validations": []
+  },
+  {
+    "id": "gid://shopify/MetafieldDefinition/103000670454",
+    "name": "Long Kurta Toggle Product",
+    "namespace": "custom",
+    "key": "long_kurta_toggle_link1",
+    "description": "",
+    "type": {
+      "name": "product_reference"
+    },
+    "validations": []
+  },
+  {
+    "id": "gid://shopify/MetafieldDefinition/103011385590",
+    "name": "bundle2",
+    "namespace": "custom",
+    "key": "bundle2",
+    "description": "",
+    "type": {
+      "name": "list.metaobject_reference"
+    },
+    "validations": [
+      {
+        "name": "metaobject_definition_id",
+        "value": "gid://shopify/MetaobjectDefinition/8721596662"
+      }
+    ]
+  },
+  {
+    "id": "gid://shopify/MetafieldDefinition/103011451126",
+    "name": "bundle3",
+    "namespace": "custom",
+    "key": "bundle3",
+    "description": "",
+    "type": {
+      "name": "list.metaobject_reference"
+    },
+    "validations": [
+      {
+        "name": "metaobject_definition_id",
+        "value": "gid://shopify/MetaobjectDefinition/8721596662"
+      }
+    ]
+  },
+  {
+    "id": "gid://shopify/MetafieldDefinition/104096760054",
+    "name": "fabric_filter_image",
+    "namespace": "custom",
+    "key": "fabric_filter_image",
+    "description": "",
+    "type": {
+      "name": "file_reference"
+    },
+    "validations": [
+      {
+        "name": "file_type_options",
+        "value": "[\"Image\",\"Video\"]"
+      }
+    ]
+  },
+  {
+    "id": "gid://shopify/MetafieldDefinition/106162356470",
+    "name": "color_image",
+    "namespace": "custom",
+    "key": "color_image",
+    "description": "",
+    "type": {
+      "name": "file_reference"
+    },
+    "validations": [
+      {
+        "name": "file_type_options",
+        "value": "[\"Image\",\"Video\"]"
+      }
+    ]
+  },
+  {
+    "id": "gid://shopify/MetafieldDefinition/106310861046",
+    "name": "data_sizing_id_kiwi",
+    "namespace": "custom",
+    "key": "data_sizing_id_kiwi",
+    "description": "",
+    "type": {
+      "name": "multi_line_text_field"
+    },
+    "validations": []
+  },
+  {
+    "id": "gid://shopify/MetafieldDefinition/111762768118",
+    "name": "Combo Config",
+    "namespace": "custom",
+    "key": "combo_config",
+    "description": "",
+    "type": {
+      "name": "metaobject_reference"
+    },
+    "validations": [
+      {
+        "name": "metaobject_definition_id",
+        "value": "gid://shopify/MetaobjectDefinition/9688187126"
+      }
+    ]
+  },
+  {
+    "id": "gid://shopify/MetafieldDefinition/112183509238",
+    "name": "Why you will love this ( BYOB Page ) ?",
+    "namespace": "custom",
+    "key": "specification_image",
+    "description": "",
+    "type": {
+      "name": "list.file_reference"
+    },
+    "validations": [
+      {
+        "name": "file_type_options",
+        "value": "[\"Image\",\"Video\"]"
+      }
+    ]
+  },
+  {
+    "id": "gid://shopify/MetafieldDefinition/112964731126",
+    "name": "Straight Pant Toggle Product",
+    "namespace": "custom",
+    "key": "straight_pant_toggle_product",
+    "description": "",
+    "type": {
+      "name": "product_reference"
+    },
+    "validations": []
+  },
+  {
+    "id": "gid://shopify/MetafieldDefinition/112964763894",
+    "name": "Wide Leg Pant Toggle Product",
+    "namespace": "custom",
+    "key": "wide_leg_pant_toggle_product",
+    "description": "",
+    "type": {
+      "name": "product_reference"
+    },
+    "validations": []
+  },
+  {
+    "id": "gid://shopify/MetafieldDefinition/114450170102",
+    "name": "faq2",
+    "namespace": "custom",
+    "key": "faq2",
+    "description": "",
+    "type": {
+      "name": "metaobject_reference"
+    },
+    "validations": [
+      {
+        "name": "metaobject_definition_id",
+        "value": "gid://shopify/MetaobjectDefinition/378306806"
+      }
+    ]
+  },
+  {
+    "id": "gid://shopify/MetafieldDefinition/115558023414",
+    "name": "bundle_products",
+    "namespace": "custom",
+    "key": "bundle_products",
+    "description": "",
+    "type": {
+      "name": "list.product_reference"
+    },
+    "validations": []
+  },
+  {
+    "id": "gid://shopify/MetafieldDefinition/119119839478",
+    "name": "notch collar product toggles",
+    "namespace": "custom",
+    "key": "notch_collar_product_toggles",
+    "description": "",
+    "type": {
+      "name": "product_reference"
+    },
+    "validations": []
+  },
+  {
+    "id": "gid://shopify/MetafieldDefinition/119119872246",
+    "name": "regular collar product toggles",
+    "namespace": "custom",
+    "key": "regular_collar_product_toggles",
+    "description": "",
+    "type": {
+      "name": "product_reference"
+    },
+    "validations": []
+  },
+  {
+    "id": "gid://shopify/MetafieldDefinition/120057987318",
+    "name": "single product toggle",
+    "namespace": "custom",
+    "key": "single_product_toggle",
+    "description": "",
+    "type": {
+      "name": "product_reference"
+    },
+    "validations": []
+  },
+  {
+    "id": "gid://shopify/MetafieldDefinition/120058020086",
+    "name": "pack of 2 product toggle",
+    "namespace": "custom",
+    "key": "pack_of_2_product_toggle",
+    "description": "",
+    "type": {
+      "name": "product_reference"
+    },
+    "validations": []
+  },
+  {
+    "id": "gid://shopify/MetafieldDefinition/120058052854",
+    "name": "pack of 3 product toggle",
+    "namespace": "custom",
+    "key": "pack_of_3_product_toggle",
+    "description": "",
+    "type": {
+      "name": "product_reference"
+    },
+    "validations": []
+  },
+  {
+    "id": "gid://shopify/MetafieldDefinition/120820105462",
+    "name": "Mid Thigh Length",
+    "namespace": "custom",
+    "key": "mid_thigh_length",
+    "description": "",
+    "type": {
+      "name": "product_reference"
+    },
+    "validations": []
+  },
+  {
+    "id": "gid://shopify/MetafieldDefinition/120820138230",
+    "name": "Short Length",
+    "namespace": "custom",
+    "key": "short_length",
+    "description": "",
+    "type": {
+      "name": "product_reference"
+    },
+    "validations": []
+  },
+  {
+    "id": "gid://shopify/MetafieldDefinition/120821055734",
+    "name": "Straight Fit Product Toggle",
+    "namespace": "custom",
+    "key": "straight_fit_product_toggle",
+    "description": "",
+    "type": {
+      "name": "product_reference"
+    },
+    "validations": []
+  },
+  {
+    "id": "gid://shopify/MetafieldDefinition/120821285110",
+    "name": "Regular Fit Product Toggle",
+    "namespace": "custom",
+    "key": "regular_fit_product_toggle",
+    "description": "",
+    "type": {
+      "name": "product_reference"
+    },
+    "validations": []
+  },
+  {
+    "id": "gid://shopify/MetafieldDefinition/122632896758",
+    "name": "EasifyBoxBuilderUrl",
+    "namespace": "_easifyBoxBuilder",
+    "key": "url",
+    "description": "",
+    "type": {
+      "name": "single_line_text_field"
+    },
+    "validations": []
+  },
+  {
+    "id": "gid://shopify/MetafieldDefinition/123957543158",
+    "name": "lea40_toggle_product",
+    "namespace": "custom",
+    "key": "lea40_toggle_product",
+    "description": "",
+    "type": {
+      "name": "product_reference"
+    },
+    "validations": []
+  },
+  {
+    "id": "gid://shopify/MetafieldDefinition/123957575926",
+    "name": "lea44_toggle_product",
+    "namespace": "custom",
+    "key": "lea44_toggle_product",
+    "description": "",
+    "type": {
+      "name": "product_reference"
+    },
+    "validations": []
+  },
+  {
+    "id": "gid://shopify/MetafieldDefinition/128518783222",
+    "name": "pick any 3 offer image",
+    "namespace": "custom",
+    "key": "pick_any_3_offer_image",
+    "description": "",
+    "type": {
+      "name": "file_reference"
+    },
+    "validations": [
+      {
+        "name": "file_type_options",
+        "value": "[\"Image\"]"
+      }
+    ]
+  },
+  {
+    "id": "gid://shopify/MetafieldDefinition/128683540726",
+    "name": "With Slit",
+    "namespace": "custom",
+    "key": "with_slit",
+    "description": "",
+    "type": {
+      "name": "product_reference"
+    },
+    "validations": []
+  },
+  {
+    "id": "gid://shopify/MetafieldDefinition/128683606262",
+    "name": "Without Slit",
+    "namespace": "custom",
+    "key": "without_slit",
+    "description": "",
+    "type": {
+      "name": "product_reference"
+    },
+    "validations": []
+  },
+  {
+    "id": "gid://shopify/MetafieldDefinition/129667563766",
+    "name": "Zip Neck",
+    "namespace": "custom",
+    "key": "zip_neck",
+    "description": "",
+    "type": {
+      "name": "product_reference"
+    },
+    "validations": []
+  },
+  {
+    "id": "gid://shopify/MetafieldDefinition/129667825910",
+    "name": "Round Neck",
+    "namespace": "custom",
+    "key": "round_neck",
+    "description": "",
+    "type": {
+      "name": "product_reference"
+    },
+    "validations": []
+  },
+  {
+    "id": "gid://shopify/MetafieldDefinition/129667956982",
+    "name": "Pullover Hoodie",
+    "namespace": "custom",
+    "key": "pullover_hoodie",
+    "description": "",
+    "type": {
+      "name": "product_reference"
+    },
+    "validations": []
+  },
+  {
+    "id": "gid://shopify/MetafieldDefinition/130796781814",
+    "name": "Fit",
+    "namespace": "shopify",
+    "key": "fit",
+    "description": "Describes the fit of a garment, typically pant shape; e.g. skinny leg, wide",
+    "type": {
+      "name": "list.metaobject_reference"
+    },
+    "validations": [
+      {
+        "name": "metaobject_definition_id",
+        "value": "gid://shopify/MetaobjectDefinition/7086440694"
+      }
+    ]
+  },
+  {
+    "id": "gid://shopify/MetafieldDefinition/130796814582",
+    "name": "Pants length type",
+    "namespace": "shopify",
+    "key": "pants-length-type",
+    "description": "Used to defines the length of pants, such as cropped or long",
+    "type": {
+      "name": "list.metaobject_reference"
+    },
+    "validations": [
+      {
+        "name": "metaobject_definition_id",
+        "value": "gid://shopify/MetaobjectDefinition/11763908854"
+      }
+    ]
+  },
+  {
+    "id": "gid://shopify/MetafieldDefinition/133739446518",
+    "name": "fly_bundle_id",
+    "namespace": "custom",
+    "key": "fly_bundle_id",
+    "description": "",
+    "type": {
+      "name": "single_line_text_field"
+    },
+    "validations": []
+  },
+  {
+    "id": "gid://shopify/MetafieldDefinition/135015989494",
+    "name": "Product rating",
+    "namespace": "reviews",
+    "key": "rating",
+    "description": "Average rating from customers",
+    "type": {
+      "name": "rating"
+    },
+    "validations": [
+      {
+        "name": "scale_min",
+        "value": "1.0"
+      },
+      {
+        "name": "scale_max",
+        "value": "5.0"
+      }
+    ]
+  },
+  {
+    "id": "gid://shopify/MetafieldDefinition/135016022262",
+    "name": "Product rating count",
+    "namespace": "reviews",
+    "key": "rating_count",
+    "description": "Total number of ratings from customers",
+    "type": {
+      "name": "number_integer"
+    },
+    "validations": [
+      {
+        "name": "min",
+        "value": "0"
+      }
+    ]
+  },
+  {
+    "id": "gid://shopify/MetafieldDefinition/139283726582",
+    "name": "Linen Blend Regular Collar Toggle",
+    "namespace": "custom",
+    "key": "linen_blend_regular_collar_toggle",
+    "description": "",
+    "type": {
+      "name": "product_reference"
+    },
+    "validations": []
+  },
+  {
+    "id": "gid://shopify/MetafieldDefinition/139283759350",
+    "name": "Linen Blend Mandarin Collar Toggle",
+    "namespace": "custom",
+    "key": "linen_blend_mandarin_collar_toggle",
+    "description": "",
+    "type": {
+      "name": "product_reference"
+    },
+    "validations": []
+  },
+  {
+    "id": "gid://shopify/MetafieldDefinition/146304860406",
+    "name": "Men Flat Knit Round Neckline",
+    "namespace": "custom",
+    "key": "men_flat_knit_round_neckline",
+    "description": "",
+    "type": {
+      "name": "product_reference"
+    },
+    "validations": []
+  },
+  {
+    "id": "gid://shopify/MetafieldDefinition/146304893174",
+    "name": "Men Flat Knit Collared Neckline",
+    "namespace": "custom",
+    "key": "men_flat_knit_collared_neckline",
+    "description": "",
+    "type": {
+      "name": "product_reference"
+    },
+    "validations": []
+  },
+  {
+    "id": "gid://shopify/MetafieldDefinition/146713477366",
+    "name": "Combo Products",
+    "namespace": "custom",
+    "key": "combo_products",
+    "description": "",
+    "type": {
+      "name": "list.product_reference"
+    },
+    "validations": []
+  },
+  {
+    "id": "gid://shopify/MetafieldDefinition/146713510134",
+    "name": "Combo Images",
+    "namespace": "custom",
+    "key": "combo_images",
+    "description": "",
+    "type": {
+      "name": "list.file_reference"
+    },
+    "validations": [
+      {
+        "name": "file_type_options",
+        "value": "[\"Image\"]"
+      }
+    ]
+  },
+  {
+    "id": "gid://shopify/MetafieldDefinition/151094460662",
+    "name": "Size Chart Note",
+    "namespace": "custom",
+    "key": "size_chart_note",
+    "description": "",
+    "type": {
+      "name": "rich_text_field"
+    },
+    "validations": []
+  },
+  {
+    "id": "gid://shopify/MetafieldDefinition/151103897846",
+    "name": "How to Measure Image",
+    "namespace": "custom",
+    "key": "how_to_measure_image",
+    "description": "",
+    "type": {
+      "name": "list.file_reference"
+    },
+    "validations": [
+      {
+        "name": "file_type_options",
+        "value": "[\"Image\"]"
+      }
+    ]
+  },
+  {
+    "id": "gid://shopify/MetafieldDefinition/154231275766",
+    "name": "Fit Guide Image for Size chart",
+    "namespace": "custom",
+    "key": "fit_guide_image_for_size_chart",
+    "description": "",
+    "type": {
+      "name": "list.file_reference"
+    },
+    "validations": [
+      {
+        "name": "file_type_options",
+        "value": "[\"Image\"]"
+      }
+    ]
+  }
+]
