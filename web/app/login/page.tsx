@@ -41,7 +41,7 @@ export default function LoginPage() {
       {/* Warm gradient background */}
       <div
         className="fixed inset-0 pointer-events-none"
-        style={{ background: 'radial-gradient(ellipse 60% 50% at 50% 40%, rgba(240,198,30,0.08) 0%, transparent 70%)' }}
+        style={{ background: 'radial-gradient(ellipse 60% 50% at 50% 40%, rgba(100,116,139,0.10) 0%, transparent 70%)' }}
       />
 
       <motion.div
@@ -58,17 +58,17 @@ export default function LoginPage() {
           className="text-center mb-8"
         >
           <div
-            className="w-16 h-16 rounded-2xl flex items-center justify-center text-2xl font-bold mx-auto mb-4"
+            className="w-16 h-16 rounded-2xl flex items-center justify-center text-3xl mx-auto mb-4"
             style={{
-              background: 'var(--accent-yellow)',
-              color: 'var(--text-primary)',
-              boxShadow: '0 4px 24px rgba(240,198,30,0.25)',
+              background: '#1F2937',
+              color: '#FFFFFF',
+              boxShadow: '0 4px 24px rgba(31,41,55,0.25)',
             }}
           >
-            S
+            📦
           </div>
           <h1 className="text-2xl font-bold tracking-tight" style={{ color: 'var(--text-primary)' }}>
-            Saadaa Product Lister
+            Product Lister
           </h1>
           <p className="text-sm mt-1.5" style={{ color: 'var(--text-tertiary)' }}>
             Sign in with your team account
@@ -92,7 +92,7 @@ export default function LoginPage() {
                 autoFocus
                 value={email}
                 onChange={e => setEmail(e.target.value)}
-                placeholder="you@saadaa.in"
+                placeholder="you@example.com"
                 className="input"
                 required
               />
@@ -141,6 +141,7 @@ export default function LoginPage() {
               whileHover={{ scale: loading ? 1 : 1.01 }}
               whileTap={{ scale: loading ? 1 : 0.98 }}
               className="btn-primary w-full"
+              style={{ background: '#1F2937', color: '#FFFFFF', boxShadow: '0 4px 12px rgba(31,41,55,0.25)' }}
             >
               {loading ? 'Signing in…' : 'Sign in →'}
             </motion.button>
@@ -154,7 +155,7 @@ export default function LoginPage() {
           className="text-center text-xs mt-6"
           style={{ color: 'var(--text-tertiary)' }}
         >
-          Saadaa · Private access only
+          Private access only
         </motion.p>
       </motion.div>
     </div>
