@@ -4,6 +4,7 @@ import Link from 'next/link'
 import { useState, useEffect, useRef } from 'react'
 import { createPortal } from 'react-dom'
 import { motion, AnimatePresence } from 'framer-motion'
+import { useBrand } from '@/context/brand'
 
 interface Props {
   role: string
@@ -14,18 +15,19 @@ export default function NavLinks({ role, current }: Props) {
   const [mobileOpen, setMobileOpen] = useState(false)
   const [mounted, setMounted] = useState(false)
   const menuRef = useRef<HTMLDivElement>(null)
+  const brand = useBrand()
 
   useEffect(() => { setMounted(true) }, [])
 
-  const links: { href: string; label: string; id: typeof current; roles: string[] }[] = [
-    { href: '/dashboard',        label: 'Upload',            id: 'dashboard',        roles: ['admin', 'uploader'] },
-    { href: '/duplicate',        label: 'Product Duplicator', id: 'duplicate',        roles: ['admin', 'uploader'] },
-    { href: '/customer-tagger',  label: 'Customer Tagger',   id: 'customer-tagger',  roles: ['admin'] },
-    { href: '/graphic',          label: 'Images',            id: 'graphic',          roles: ['admin', 'graphic']  },
-    { href: '/admin',            label: 'Admin',             id: 'admin',            roles: ['admin']             },
+  const links = [
+    { href: '/dashboard',       label: 'Upload',             id: 'dashboard'       as const, roles: ['admin', 'uploader'], feat: brand.features.upload },
+    { href: '/duplicate',       label: 'Product Duplicator', id: 'duplicate'       as const, roles: ['admin', 'uploader'], feat: brand.features.duplicate },
+    { href: '/customer-tagger', label: 'Customer Tagger',    id: 'customer-tagger' as const, roles: ['admin'],             feat: brand.features.customerTagger },
+    { href: '/graphic',         label: 'Images',             id: 'graphic'         as const, roles: ['admin', 'graphic'],  feat: brand.features.graphic },
+    { href: '/admin',           label: 'Admin',              id: 'admin'           as const, roles: ['admin'],             feat: brand.features.admin },
   ]
 
-  const visible = links.filter(l => l.roles.includes(role))
+  const visible = links.filter(l => l.feat && l.roles.includes(role))
   if (visible.length <= 1) return null
 
   useEffect(() => {

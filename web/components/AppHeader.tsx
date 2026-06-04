@@ -4,15 +4,18 @@ import { motion } from 'framer-motion'
 import LogoutButton from '@/components/LogoutButton'
 import ThemeToggle from '@/components/ThemeToggle'
 import NavLinks from '@/components/NavLinks'
+import BrandSwitcher from '@/components/BrandSwitcher'
+import { useBrand } from '@/context/brand'
 
 interface Props {
-  title: string
-  subtitle: string
   user: { name: string; role: string }
   current: 'dashboard' | 'graphic' | 'admin' | 'duplicate' | 'customer-tagger'
+  allowedBrands: { id: string; label: string }[]
 }
 
-export default function AppHeader({ title, subtitle, user, current }: Props) {
+export default function AppHeader({ user, current, allowedBrands }: Props) {
+  const brand = useBrand()
+
   return (
     <motion.div
       initial={{ opacity: 0, y: -10 }}
@@ -31,14 +34,14 @@ export default function AppHeader({ title, subtitle, user, current }: Props) {
               className="w-9 h-9 rounded-xl flex items-center justify-center font-bold text-sm"
               style={{ background: 'var(--accent-yellow)', color: 'var(--text-primary)' }}
             >
-              S
+              {brand.logoLetter}
             </div>
             <div className="hidden sm:block">
               <p className="font-semibold text-sm" style={{ color: 'var(--text-primary)' }}>
-                {title}
+                {brand.label}
               </p>
               <p className="text-xs" style={{ color: 'var(--text-tertiary)' }}>
-                {subtitle}
+                {brand.subtitle}
               </p>
             </div>
           </motion.div>
@@ -56,6 +59,7 @@ export default function AppHeader({ title, subtitle, user, current }: Props) {
             <RoleBadge role={user.role} />
           </div>
 
+          <BrandSwitcher allowed={allowedBrands} />
           <ThemeToggle />
           <LogoutButton />
         </div>

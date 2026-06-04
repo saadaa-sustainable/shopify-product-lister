@@ -2,6 +2,9 @@ import AppHeader from '@/components/AppHeader'
 import { AnimatedMain } from '@/components/AnimatedLayout'
 import { getSessionUser } from '@/lib/auth'
 import { redirect } from 'next/navigation'
+import { getActiveBrand } from '@/lib/brands/server'
+import { publicBrand, listBrands } from '@/lib/brands'
+import { BrandProvider } from '@/context/brand'
 
 export default async function AdminLayout({ children }: { children: React.ReactNode }) {
   const user = await getSessionUser()
@@ -9,18 +12,24 @@ export default async function AdminLayout({ children }: { children: React.ReactN
     redirect('/login')
   }
 
-  return (
-    <div className="min-h-screen flex flex-col" style={{ background: 'var(--bg-base)' }}>
-      <AppHeader
-        title="Admin Panel"
-        subtitle="Team management"
-        user={user}
-        current="admin"
-      />
+  const brand = await getActiveBrand()
+  const allowed = listBrands()
+    .filter(b => !user.brands || user.brands.includes(b.id))
+    .map(b => ({ id: b.id, label: b.label }))
 
-      <AnimatedMain>
-        {children}
-      </AnimatedMain>
-    </div>
+  return (
+    <BrandProvider value={publicBrand(brand)}>
+      <div className="min-h-screen flex flex-col" style={{ background: 'var(--bg-base)' }}>
+        <AppHeader
+          user={user}
+          current="admin"
+          allowedBrands={allowed}
+        />
+
+        <AnimatedMain>
+          {children}
+        </AnimatedMain>
+      </div>
+    </BrandProvider>
   )
 }
