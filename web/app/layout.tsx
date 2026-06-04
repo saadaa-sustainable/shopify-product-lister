@@ -1,14 +1,16 @@
 import type { Metadata } from 'next'
 import './globals.css'
+import { getActiveBrandId } from '@/lib/brands/server'
 
 export const metadata: Metadata = {
   title: 'Shopify Product Lister',
   description: 'Bulk-upload products from Excel to Shopify',
 }
 
-export default function RootLayout({ children }: { children: React.ReactNode }) {
+export default async function RootLayout({ children }: { children: React.ReactNode }) {
+  const brandId = await getActiveBrandId()
   return (
-    <html lang="en" className="h-full antialiased">
+    <html lang="en" className="h-full antialiased" data-brand={brandId}>
       <head>
         {/* Prevents dark-mode flash: runs before first paint, reads saved preference */}
         <script dangerouslySetInnerHTML={{ __html: `
