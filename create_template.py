@@ -1,15 +1,17 @@
 """
 Generates a pre-formatted Excel template for the Shopify Product Lister.
-Run:  python create_template.py
+Run:  python create_template.py [--brand saadaa|weave]
 """
 
+import argparse
 import openpyxl
 from openpyxl.styles import Font, PatternFill, Alignment, Border, Side
 from openpyxl.utils import get_column_letter
 
-OUTPUT_FILE = "products_template.xlsx"
-
-COLUMNS = [
+# ---------------------------------------------------------------------------
+# SAADAA columns (original, unchanged)
+# ---------------------------------------------------------------------------
+COLUMNS_SAADAA = [
     # (header, width, note)
     ("product_name",     28, "Required. Product title as shown in Shopify."),
     ("description",      40, "HTML or plain-text product description."),
@@ -36,6 +38,30 @@ COLUMNS = [
     ("metafield_custom.product_specification", 30, "Metaobject handle (single). e.g.  women-flowy-camisole-top-spec"),
 ]
 
+# ---------------------------------------------------------------------------
+# WEAVE columns
+# ---------------------------------------------------------------------------
+COLUMNS_WEAVE = [
+    ("product_name",    28, "Required. Product title."),
+    ("description",     40, "Body text/HTML. Footer auto-appended at upload."),
+    ("tags",            30, "Comma-separated, e.g. summer sorbet, kaftan"),
+    ("product_type",    20, "e.g. Summer Sorbet"),
+    ("vendor",          20, "We'ave By Shubhkari"),
+    ("option1_name",    14, "First option label. Use: Size"),
+    ("option1_values",  28, "e.g. XS,S,M,L,XL,XXL  or  Free-Size"),
+    ("option2_name",    14, "Second option label. Use: Fabric"),
+    ("option2_values",  24, "e.g. 100% Cotton  or  Cotton Flex"),
+    ("variant_weights", 42, "Grams per size, e.g. XS:200,S:210 (decimals auto-convert from kg)."),
+    ("base_price",      16, "Selling price. Single 1399 or per-size XS:1399,M:1499."),
+    ("compare_at_price",20, "Optional MSRP."),
+    ("meta_description",50, "SEO description (~160 chars)."),
+    ("sku",             22, "One SKU per product, applied to every size, e.g. WE-WB-007-WHITE."),
+    # metafield columns appended later (Phase 7.3) from metafield_definitions_weave.json
+]
+
+# ---------------------------------------------------------------------------
+# Sample data (saadaa only)
+# ---------------------------------------------------------------------------
 SAMPLE_DATA = [
     [
         "Women Jade Camisole Top",
@@ -83,19 +109,39 @@ SAMPLE_DATA = [
     ],
 ]
 
+# ---------------------------------------------------------------------------
+# Brand registry
+# ---------------------------------------------------------------------------
+BRANDS = {
+    "saadaa": {"columns": COLUMNS_SAADAA, "out": "products_template_saadaa.xlsx", "sample": SAMPLE_DATA},
+    "weave":  {"columns": COLUMNS_WEAVE,  "out": "products_template_weave.xlsx",  "sample": None},
+}
+
+# ---------------------------------------------------------------------------
+# SKU notes per brand (brand-aware line in Instructions sheet)
+# ---------------------------------------------------------------------------
+SKU_NOTES = {
+    "saadaa": "• SKUs are auto-generated from your product tag (e.g. SDCP) + color + size. No sku column needed.",
+    "weave":  "• Enter ONE sku per product in the sku column (e.g. WE-WB-007-WHITE); it is applied to every size variant.",
+}
+
+
+# ---------------------------------------------------------------------------
+# Styling helpers
+# ---------------------------------------------------------------------------
 
 def make_border():
     thin = Side(style="thin", color="D0D0D0")
     return Border(left=thin, right=thin, top=thin, bottom=thin)
 
 
-def _apply_header_row(ws):
+def _apply_header_row(ws, columns):
     """Write styled header row at row 1 and set column widths."""
     header_fill  = PatternFill("solid", fgColor="1A1A2E")
     header_font  = Font(name="Calibri", bold=True, color="FFFFFF", size=11)
     center_align = Alignment(horizontal="center", vertical="center", wrap_text=True)
 
-    for col_idx, (col_name, col_width, _) in enumerate(COLUMNS, start=1):
+    for col_idx, (col_name, col_width, _) in enumerate(columns, start=1):
         cell = ws.cell(row=1, column=col_idx, value=col_name)
         cell.font      = header_font
         cell.fill      = header_fill
@@ -105,11 +151,11 @@ def _apply_header_row(ws):
     ws.row_dimensions[1].height = 28
 
 
-def _apply_notes_row(ws, row=2):
+def _apply_notes_row(ws, columns, row=2):
     """Write italic hint row describing each column."""
     note_fill = PatternFill("solid", fgColor="F0F4FF")
     note_font = Font(name="Calibri", italic=True, color="555577", size=9)
-    for col_idx, (_, _, note) in enumerate(COLUMNS, start=1):
+    for col_idx, (_, _, note) in enumerate(columns, start=1):
         cell = ws.cell(row=row, column=col_idx, value=note)
         cell.font      = note_font
         cell.fill      = note_fill
@@ -137,7 +183,11 @@ def _apply_sample_rows(ws, samples, start_row=3):
         ws.row_dimensions[row_offset].height = 40
 
 
-def create_template():
+# ---------------------------------------------------------------------------
+# Main template builder
+# ---------------------------------------------------------------------------
+
+def create_template(columns, output_file, sample_data=None, brand="saadaa"):
     wb = openpyxl.Workbook()
 
     # ----------------------------------------------------------------
@@ -145,15 +195,16 @@ def create_template():
     # ----------------------------------------------------------------
     ws_ex = wb.active
     ws_ex.title = "Example"
-    _apply_header_row(ws_ex)
-    _apply_notes_row(ws_ex, row=2)
-    _apply_sample_rows(ws_ex, SAMPLE_DATA[:1], start_row=3)
+    _apply_header_row(ws_ex, columns)
+    _apply_notes_row(ws_ex, columns, row=2)
+    if sample_data:
+        _apply_sample_rows(ws_ex, sample_data[:1], start_row=3)
 
     # ----------------------------------------------------------------
     # Sheet 2 — Products (MAIN; user fills starting at row 2)
     # ----------------------------------------------------------------
     ws_prod = wb.create_sheet("Products")
-    _apply_header_row(ws_prod)
+    _apply_header_row(ws_prod, columns)
 
     # Make the "Products" sheet the active sheet when the file opens
     wb.active = wb.sheetnames.index("Products")
@@ -163,6 +214,8 @@ def create_template():
     # ----------------------------------------------------------------
     ws2 = wb.create_sheet("Instructions")
     ws2.column_dimensions["A"].width = 90
+
+    sku_note = SKU_NOTES.get(brand, SKU_NOTES["saadaa"])
 
     instructions = [
         ("SHOPIFY PRODUCT LISTER — EXCEL TEMPLATE GUIDE", True, "1A1A2E", "FFFFFF", 14),
@@ -208,7 +261,7 @@ def create_template():
         ("NOTES", True, "C62828", "FFFFFF", 12),
         ("• Only the 'Products' sheet is read by the uploader. 'Example' is reference-only.", False, "FFF3F3", "000000", 10),
         ("• Do not rename the 'Products' sheet or its columns.", False, "FFF3F3", "000000", 10),
-        ("• SKUs are auto-generated from your product tag (e.g. SDCP) + color + size. No sku column needed.", False, "FFF3F3", "000000", 10),
+        (sku_note, False, "FFF3F3", "000000", 10),
         ("• Add your products starting at row 2 of the 'Products' sheet.", False, "FFF3F3", "000000", 10),
         ("• Validate in the UI before uploading — it catches bad handles early.", False, "FFF3F3", "000000", 10),
     ]
@@ -220,11 +273,22 @@ def create_template():
         cell.alignment = Alignment(horizontal="left", vertical="center")
         ws2.row_dimensions[r_idx].height = 20
 
-    wb.save(OUTPUT_FILE)
-    print(f"Template created: {OUTPUT_FILE}")
+    wb.save(output_file)
+    print(f"Template created: {output_file}")
     print(f"Open in Excel. Fill the 'Products' sheet from row 2 onwards.")
     print(f"Then upload via the UI:  run_ui.bat  (or  streamlit run app.py)")
 
 
 if __name__ == "__main__":
-    create_template()
+    parser = argparse.ArgumentParser(description="Generate Shopify product upload template")
+    parser.add_argument(
+        "--brand",
+        choices=list(BRANDS.keys()),
+        default="saadaa",
+        help="Which brand template to generate (default: saadaa)",
+    )
+    args = parser.parse_args()
+
+    brand = args.brand
+    cfg = BRANDS[brand]
+    create_template(cfg["columns"], cfg["out"], cfg["sample"], brand)
