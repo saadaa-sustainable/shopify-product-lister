@@ -1,4 +1,5 @@
 import { getSessionUser } from '@/lib/auth'
+import { getActiveBrand } from '@/lib/brands/server'
 import Card from '@/components/ui/Card'
 import AdminCredentials from '@/components/admin/AdminCredentials'
 import AdminUserManager from '@/components/admin/AdminUserManager'
@@ -11,12 +12,16 @@ const ADMIN_TIPS = [
   { icon: '🔗', text: 'Use Quick Links below to jump to Shopify Admin or the upload log.' },
 ]
 
-const SHEET_URL = `https://docs.google.com/spreadsheets/d/${process.env.GOOGLE_SHEET_ID ?? ''}/edit`
-const SHOPIFY_URL = `https://${process.env.SHOPIFY_STORE ?? 'admin.shopify.com'}/admin/products`
-
 export default async function AdminPage() {
   const user = await getSessionUser()
   const currentEmail = user?.email ?? ''
+
+  // Brand-aware Quick Links (active brand's store + audit sheet)
+  const brand = await getActiveBrand()
+  const storeDomain = process.env[brand.shopify.storeEnvKey] ?? 'admin.shopify.com'
+  const sheetId = process.env[brand.sheets.sheetIdEnvKey] ?? ''
+  const SHOPIFY_URL = `https://${storeDomain}/admin/products`
+  const SHEET_URL = `https://docs.google.com/spreadsheets/d/${sheetId}/edit`
 
   // getUsers() for credentials — uses env var USERS as fallback for password display
   const { getUsers } = await import('@/lib/auth')
@@ -50,7 +55,7 @@ export default async function AdminPage() {
           >
             🛍️ <span className="truncate">Shopify</span>
           </a>
-          {process.env.GOOGLE_SHEET_ID && (
+          {sheetId && (
             <a
               href={SHEET_URL}
               target="_blank"
@@ -68,20 +73,24 @@ export default async function AdminPage() {
           >
             📦 <span className="truncate">Upload</span>
           </a>
-          <a
-            href="/duplicate"
-            className="flex items-center gap-1.5 sm:gap-2 px-2.5 sm:px-4 py-2 sm:py-2.5 rounded-lg sm:rounded-xl text-xs sm:text-sm font-medium border transition hover:opacity-80"
-            style={{ background: 'var(--bg-muted)', borderColor: 'var(--border-mid)', color: 'var(--text-secondary)' }}
-          >
-            📋 <span className="truncate">Duplicator</span>
-          </a>
-          <a
-            href="/customer-tagger"
-            className="flex items-center gap-1.5 sm:gap-2 px-2.5 sm:px-4 py-2 sm:py-2.5 rounded-lg sm:rounded-xl text-xs sm:text-sm font-medium border transition hover:opacity-80"
-            style={{ background: 'var(--bg-muted)', borderColor: 'var(--border-mid)', color: 'var(--text-secondary)' }}
-          >
-            🏷️ <span className="truncate">Tagger</span>
-          </a>
+          {brand.features.duplicate && (
+            <a
+              href="/duplicate"
+              className="flex items-center gap-1.5 sm:gap-2 px-2.5 sm:px-4 py-2 sm:py-2.5 rounded-lg sm:rounded-xl text-xs sm:text-sm font-medium border transition hover:opacity-80"
+              style={{ background: 'var(--bg-muted)', borderColor: 'var(--border-mid)', color: 'var(--text-secondary)' }}
+            >
+              📋 <span className="truncate">Duplicator</span>
+            </a>
+          )}
+          {brand.features.customerTagger && (
+            <a
+              href="/customer-tagger"
+              className="flex items-center gap-1.5 sm:gap-2 px-2.5 sm:px-4 py-2 sm:py-2.5 rounded-lg sm:rounded-xl text-xs sm:text-sm font-medium border transition hover:opacity-80"
+              style={{ background: 'var(--bg-muted)', borderColor: 'var(--border-mid)', color: 'var(--text-secondary)' }}
+            >
+              🏷️ <span className="truncate">Tagger</span>
+            </a>
+          )}
           <a
             href="/graphic"
             className="flex items-center gap-1.5 sm:gap-2 px-2.5 sm:px-4 py-2 sm:py-2.5 rounded-lg sm:rounded-xl text-xs sm:text-sm font-medium border transition hover:opacity-80"

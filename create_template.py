@@ -281,7 +281,7 @@ def create_template(columns, output_file, sample_data=None, brand="saadaa"):
     wb.save(output_file)
     print(f"Template created: {output_file}")
     print(f"Open in Excel. Fill the 'Products' sheet from row 2 onwards.")
-    print(f"Then upload via the UI:  run_ui.bat  (or  streamlit run app.py)")
+    print(f"Then upload via the web UI:  cd web && npm run dev  (http://localhost:3000)")
 
 
 if __name__ == "__main__":
