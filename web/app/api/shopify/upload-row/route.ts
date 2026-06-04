@@ -1,5 +1,5 @@
 import { NextRequest } from 'next/server'
-import { shopifyForRequest } from '@/lib/brands/server'
+import { shopifyForRequest, getActiveBrand } from '@/lib/brands/server'
 import { buildMetafieldValue, MetafieldValueError, UnsupportedMetafieldType } from '@/lib/metafield-builder'
 import { buildProductPayload, metafieldColumns } from '@/lib/product-payload'
 import type { ProductRow } from '@/context/wizard'
@@ -26,12 +26,13 @@ export async function POST(req: NextRequest) {
 
       try {
         const client = await shopifyForRequest()
+        const brand = await getActiveBrand()
         await client.loadMetafieldDefinitions()
 
         // Build payload
         let payload: ReturnType<typeof buildProductPayload>
         try {
-          payload = buildProductPayload(row, suggestedCategory, enrichedTags, generatedSkuMap ?? {})
+          payload = buildProductPayload(row, suggestedCategory, enrichedTags, brand, generatedSkuMap ?? {})
         } catch (e) {
           const outcome: UploadOutcome = { rowIndex, productName, status: 'error', productError: String(e), metafields: [], channelsPublished: 0, channelsErrors: [], categoryErrors: [] }
           send('outcome', outcome)
