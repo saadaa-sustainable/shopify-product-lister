@@ -1,4 +1,5 @@
 import type { ProductRow } from '@/context/wizard'
+import type { BrandConfig } from './brands/types'
 
 function safeStr(val: string | undefined, fallback = ''): string {
   if (!val) return fallback
@@ -84,8 +85,24 @@ function plaintextToHtml(text: string): string {
   }).join('')
 }
 
+function splitVals(s?: string): string[] {
+  const v = safeStr(s)
+  return v ? v.split(',').map(x => x.trim()).filter(Boolean) : []
+}
+
+function readOptions(row: ProductRow, brand: BrandConfig) {
+  if (brand.variants === 'size+fabric') {
+    const o1 = { name: safeStr(row.option1_name, 'Size'),   values: splitVals(row.option1_values) }
+    const o2 = { name: safeStr(row.option2_name, 'Fabric'), values: splitVals(row.option2_values) }
+    return [o1, o2].filter(o => o.values.length > 0)
+  }
+  const o1 = { name: safeStr(row.option_name, 'Size'), values: splitVals(row.option_values) }
+  return o1.values.length ? [o1] : []
+}
+
 interface Variant {
   option1: string
+  option2?: string
   sku: string
   weight: number
   weight_unit: 'g'
@@ -112,14 +129,13 @@ export function buildProductPayload(
   row: ProductRow,
   suggestedCategory: string,
   enrichedTags: string[],
+  brand: BrandConfig,
   generatedSkuMap?: Record<string, string>,
 ): ProductPayload {
   const title       = safeStr(row.product_name)
   const description = safeStr(row.description)
   const productType = safeStr(row.product_type)
   const vendor      = safeStr(row.vendor)
-  const optionName  = safeStr(row.option_name, 'Size')
-  const optionVals  = safeStr(row.option_values)
   const skuRaw      = safeStr(row.sku)
   const weightsRaw  = safeStr(row.variant_weights)
   const priceRaw    = safeStr(row.base_price || row.price, '0.00')
@@ -128,29 +144,41 @@ export function buildProductPayload(
 
   if (!title) throw new Error('product_name is required')
 
-  const values = optionVals ? optionVals.split(',').map(v => v.trim()).filter(Boolean) : []
-  const skuMap: Record<string, string> = skuRaw
-    ? parseSkuMap(skuRaw, values)
-    : generatedSkuMap ?? parseSkuMap('', values)
+  const opts = readOptions(row, brand)
+  // option1 (sizes) drives weight/price maps; option2 (fabrics) is a plain dimension.
+  const sizeVals   = opts.length ? opts[0].values : []
+  const fabricVals = opts.length > 1 ? opts[1].values : ['']
+
+  // SKU resolution. Manual brands apply the single raw sku verbatim to every variant
+  // (no -size suffix). Auto brands keep the existing map-or-generated behavior.
+  const skuMap: Record<string, string> = brand.sku === 'manual'
+    ? {}
+    : skuRaw
+      ? parseSkuMap(skuRaw, sizeVals)
+      : generatedSkuMap ?? parseSkuMap('', sizeVals)
   const weightMap = parseWeightMap(weightsRaw)
-  const priceMap  = parsePriceMap(priceRaw, values)
-  const capMap    = capRaw ? parsePriceMap(capRaw, values) : {}
+  const priceMap  = parsePriceMap(priceRaw, sizeVals)
+  const capMap    = capRaw ? parsePriceMap(capRaw, sizeVals) : {}
 
   let variants: Variant[]
-  if (values.length > 0) {
-    variants = values.map(val => {
-      const v: Variant = {
-        option1: val,
-        sku: skuMap[val] ?? '',
-        weight: toGrams(weightMap[val] ?? 0),
-        weight_unit: 'g',
-        inventory_management: 'shopify',
-        inventory_policy: 'deny',
+  if (opts.length > 0) {
+    variants = []
+    for (const size of sizeVals) {
+      for (const fabric of fabricVals) {
+        const v: Variant = {
+          option1: size,
+          sku: brand.sku === 'manual' ? skuRaw : (skuMap[size] ?? ''),
+          weight: toGrams(weightMap[size] ?? 0),
+          weight_unit: 'g',
+          inventory_management: 'shopify',
+          inventory_policy: 'deny',
+        }
+        if (fabric) v.option2 = fabric
+        if (priceMap[size]) v.price = priceMap[size]
+        if (capMap[size]) v.compare_at_price = capMap[size]
+        variants.push(v)
       }
-      if (priceMap[val]) v.price = priceMap[val]
-      if (capMap[val]) v.compare_at_price = capMap[val]
-      return v
-    })
+    }
   } else {
     const singleVariant: Variant = {
       option1: 'Default',
@@ -165,9 +193,12 @@ export function buildProductPayload(
     variants = [singleVariant]
   }
 
+  let body = plaintextToHtml(description)
+  if (brand.descriptionFooter) body += brand.descriptionFooter
+
   const payload: ProductPayload = {
     title,
-    body_html: plaintextToHtml(description),
+    body_html: body,
     product_type: productType || suggestedCategory,
     tags: enrichedTags.join(', '),
     status: 'draft',
@@ -176,7 +207,7 @@ export function buildProductPayload(
   }
 
   if (vendor) payload.vendor = vendor
-  if (values.length > 0) payload.options = [{ name: optionName, values }]
+  if (opts.length) payload.options = opts.map(o => ({ name: o.name, values: o.values }))
   if (metaDesc) {
     payload.metafields = [{
       namespace: 'global',
