@@ -32,7 +32,7 @@ export default function AppHeader({ user, current, allowedBrands }: Props) {
           >
             <div
               className="w-9 h-9 rounded-xl flex items-center justify-center font-bold text-sm"
-              style={{ background: 'var(--accent-yellow)', color: 'var(--text-primary)' }}
+              style={{ background: 'var(--accent-yellow)', color: 'var(--on-accent)' }}
             >
               {brand.logoLetter}
             </div>
@@ -70,7 +70,7 @@ export default function AppHeader({ user, current, allowedBrands }: Props) {
 
 function RoleBadge({ role }: { role: string }) {
   const styles: Record<string, { bg: string; color: string }> = {
-    admin:    { bg: 'var(--accent-yellow)', color: 'var(--text-primary)' },
+    admin:    { bg: 'var(--accent-yellow)', color: 'var(--on-accent)' },
     uploader: { bg: 'var(--info-bg)', color: 'var(--info-text)' },
     graphic:  { bg: 'var(--accent-warm-tint)', color: 'var(--warning-text)' },
   }

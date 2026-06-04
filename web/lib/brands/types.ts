@@ -34,6 +34,8 @@ export interface BrandConfig {
   metafieldNamespace: string
   features: BrandFeatures
   sheets: { sheetIdEnvKey: string }
+  /** Public path (under /public) of this brand's downloadable Excel template. */
+  templateFile: string
 }
 
 /** Public subset safe to send to the browser. */
@@ -44,4 +46,5 @@ export interface PublicBrand {
   storeDomain: string
   logoLetter: string
   features: BrandFeatures
+  templateFile: string
 }

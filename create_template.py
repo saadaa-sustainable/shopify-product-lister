@@ -45,17 +45,17 @@ COLUMNS_WEAVE = [
     ("product_name",    28, "Required. Product title."),
     ("description",     40, "Body text/HTML. Footer auto-appended at upload."),
     ("tags",            30, "Comma-separated, e.g. summer sorbet, kaftan"),
-    ("product_type",    20, "e.g. Summer Sorbet"),
+    ("product_type",    20, "Optional. e.g. Everyday Essentials (often left blank)."),
     ("vendor",          20, "We'ave By Shubhkari"),
     ("option1_name",    14, "First option label. Use: Size"),
-    ("option1_values",  28, "e.g. XS,S,M,L,XL,XXL  or  Free-Size"),
+    ("option1_values",  28, "e.g. XS,S,M,L,XL,XXL,3XL  or  Free-Size"),
     ("option2_name",    14, "Second option label. Use: Fabric"),
-    ("option2_values",  24, "e.g. 100% Cotton  or  Cotton Flex"),
+    ("option2_values",  24, "One fabric per product, e.g. Poplin / Denim / Cotton Yarn"),
     ("variant_weights", 42, "Grams per size, e.g. XS:200,S:210 (decimals auto-convert from kg)."),
     ("base_price",      16, "Selling price. Single 1399 or per-size XS:1399,M:1499."),
     ("compare_at_price",20, "Optional MSRP."),
     ("meta_description",50, "SEO description (~160 chars)."),
-    ("sku",             22, "One SKU per product, applied to every size, e.g. WE-WB-007-WHITE."),
+    ("sku",             22, "One SKU per product, applied to every size, e.g. WE-EE-064-WHITE. May be left blank."),
     # ---- Product metafields (custom namespace) — discovered from the live weave store ----
     # Only text-settable metafields are included here. The store's other metafields are set in
     # Shopify admin, not the uploader: Washing Care (page reference), Size chart (file reference),
@@ -115,11 +115,91 @@ SAMPLE_DATA = [
 ]
 
 # ---------------------------------------------------------------------------
+# Weave canonical policy text (pulled live from weavebyshubhkari.myshopify.com).
+# Identical across products on the store, so it ships as the example default.
+# ---------------------------------------------------------------------------
+WEAVE_SHIPPING_INFO = (
+    "At We'ave By Shubhkari, we are committed to delivering your products quickly, safely, and "
+    "cost-effectively. On average, it takes us 2-3 business days to dispatch orders from our warehouse "
+    "across India. If there are any delays, we will inform you immediately. Once your order is dispatched, "
+    "you can typically expect delivery within 7-8 days. We work with trusted courier services to ensure "
+    "timely delivery and will send you tracking information via email as soon as your shipment is on its way.\n\n"
+    "Please note that cancellation requests are accepted only within 24 hours of placing your order."
+)
+
+WEAVE_RETURN_EXCHANGE = (
+    "**Returns Policy**\n\n"
+    "At We'ave by Shubhkari, we offer a 7-day return policy. If you are not satisfied with your product, "
+    "please email us at weavebyshubhkari@gmail.com within 7 days of receiving your parcel. To be eligible for "
+    "a return, items must be unused, unworn, unwashed, and undamaged, and should be returned in their original packaging.\n\n"
+    "**Refunds (if applicable)**\n\n"
+    "Once we receive and inspect your returned item, we will notify you via email regarding the approval or "
+    "rejection of your refund. If approved, your refund will be processed, and a credit will be applied to your "
+    "original method of payment within a specified number of days.\n\n"
+    "**Late or Missing Refunds (if applicable)**\n\n"
+    "If you have not yet received your refund, first check your bank account. Then contact your concerned mode of "
+    "payment company, as it may take some time before your refund is officially posted. If needed, contact your "
+    "bank, as there may be a processing delay. If you have completed these steps and still have not received your "
+    "refund, please reach out to us at weavebyshubhkari@gmail.com.\n\n"
+    "**Sale Items (if applicable)**\n\n"
+    "Please note that only regular-priced items are eligible for a refund. Sale items cannot be refunded.\n\n"
+    "**Exchanges (if applicable)**\n\n"
+    "We offer exchanges for defective or damaged items. To request an exchange for the same item, please email us "
+    "at weavebyshubhkari@gmail.com and send your item to:  G1/153 Garment Zone, Sitapura Industrial Area, Jaipur, "
+    "Rajasthan 302022 \n\n"
+    "**Shipping**\n\n"
+    "To return your product, please mail it to: G1/153 Garment Zone, Sitapura Industrial Area, Jaipur, Rajasthan "
+    "302022 \n\n"
+    "The time it takes for your exchanged product to reach you may vary depending on your location."
+)
+
+# Weave sample rows — modelled on real listings (Size + single Fabric, manual SKU repeated
+# per size, INR pricing, lowercase slash tags, vendor fixed to the brand).
+SAMPLE_DATA_WEAVE = [
+    [
+        "Abstract Block Print Shirt",
+        "<p>Hand-block printed shirt in breathable poplin. Relaxed everyday fit.</p>",
+        "everyday-essential, shirt/tops",
+        "Everyday Essentials",
+        "We'ave By Shubhkari",
+        "Size",
+        "XS,S,M,L,XL,XXL,3XL",
+        "Fabric",
+        "Poplin",
+        "XS:0.25,S:0.26,M:0.27,L:0.28,XL:0.30,XXL:0.32,3XL:0.34",
+        "2999.00",
+        "3500.00",
+        "Hand-block printed poplin shirt. Relaxed fit, sizes XS to 3XL.",
+        "WE-EE-064-WHITE",
+        WEAVE_SHIPPING_INFO,
+        WEAVE_RETURN_EXCHANGE,
+    ],
+    [
+        "Poplin Baggy Pant",
+        "<p>Relaxed baggy pant in soft poplin. Easy everyday wear.</p>",
+        "bottom",
+        "",
+        "We'ave By Shubhkari",
+        "Size",
+        "XS,S,M,L,XL,XXL",
+        "Fabric",
+        "Poplin",
+        "",
+        "999.00",
+        "",
+        "Relaxed poplin baggy pant. Sizes XS to XXL.",
+        "",
+        WEAVE_SHIPPING_INFO,
+        WEAVE_RETURN_EXCHANGE,
+    ],
+]
+
+# ---------------------------------------------------------------------------
 # Brand registry
 # ---------------------------------------------------------------------------
 BRANDS = {
     "saadaa": {"columns": COLUMNS_SAADAA, "out": "products_template_saadaa.xlsx", "sample": SAMPLE_DATA},
-    "weave":  {"columns": COLUMNS_WEAVE,  "out": "products_template_weave.xlsx",  "sample": None},
+    "weave":  {"columns": COLUMNS_WEAVE,  "out": "products_template_weave.xlsx",  "sample": SAMPLE_DATA_WEAVE},
 }
 
 # ---------------------------------------------------------------------------

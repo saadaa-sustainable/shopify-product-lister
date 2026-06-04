@@ -37,8 +37,8 @@ export default function Stepper() {
                     : s.n === cur
                     ? {
                         background: 'var(--accent-yellow)',
-                        color: 'var(--text-primary)',
-                        boxShadow: '0 0 0 4px rgba(240, 198, 30, 0.15)',
+                        color: 'var(--on-accent)',
+                        boxShadow: '0 0 0 4px var(--accent-ring)',
                       }
                     : { background: 'var(--bg-muted)', color: 'var(--text-tertiary)', border: '1px solid var(--border-mid)' }
                 }

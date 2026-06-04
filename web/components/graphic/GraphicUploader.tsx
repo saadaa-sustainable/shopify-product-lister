@@ -556,7 +556,7 @@ export default function GraphicUploader() {
               onClick={search}
               disabled={searching}
               className="w-full sm:w-auto px-3 sm:px-4 py-2.5 sm:py-2 rounded-lg text-xs sm:text-sm font-semibold transition"
-              style={{ background: 'var(--accent)', color: '#fff', opacity: searching ? 0.6 : 1 }}
+              style={{ background: 'var(--accent)', color: 'var(--on-accent)', opacity: searching ? 0.6 : 1 }}
             >
               {searching ? 'Searching...' : 'Search'}
             </button>
@@ -763,7 +763,7 @@ function ProductImageCard({
             onClick={onToggleBulkMode}
             className="flex-shrink-0 text-[10px] sm:text-xs font-medium px-1.5 sm:px-2.5 py-0.5 sm:py-1 rounded-lg border transition hover:opacity-80"
             style={bulkMode
-              ? { background: 'var(--accent)', color: '#fff', borderColor: 'var(--accent)' }
+              ? { background: 'var(--accent)', color: 'var(--on-accent)', borderColor: 'var(--accent)' }
               : { background: 'var(--surface2)', color: 'var(--text3)', borderColor: 'var(--border2)' }
             }
           >

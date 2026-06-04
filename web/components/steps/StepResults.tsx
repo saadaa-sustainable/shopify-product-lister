@@ -174,7 +174,7 @@ export default function StepResults() {
             {adminLink(o.shopifyId) && (
               <a href={adminLink(o.shopifyId)!} target="_blank" rel="noopener noreferrer"
                 className="inline-block text-xs font-medium mt-2 transition hover:opacity-70"
-                style={{ color: 'var(--accent-yellow)' }}>
+                style={{ color: 'var(--accent-text)' }}>
                 View in Shopify admin ↗
               </a>
             )}
@@ -220,7 +220,7 @@ export default function StepResults() {
                     {adminLink(o.shopifyId) && (
                       <a href={adminLink(o.shopifyId)!} target="_blank" rel="noopener noreferrer"
                         className="text-xs font-medium whitespace-nowrap transition hover:opacity-70"
-                        style={{ color: 'var(--accent-yellow)' }}>
+                        style={{ color: 'var(--accent-text)' }}>
                         View ↗
                       </a>
                     )}

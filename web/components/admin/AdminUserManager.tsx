@@ -243,7 +243,7 @@ function AddUserForm({ onSuccess, onCancel }: { onSuccess: () => void; onCancel:
       <div className="flex gap-2">
         <button type="submit" disabled={saving}
           className="flex-1 py-2 rounded-xl text-sm font-semibold transition disabled:opacity-50"
-          style={{ background: 'var(--accent)', color: '#fff' }}>
+          style={{ background: 'var(--accent)', color: 'var(--on-accent)' }}>
           {saving ? 'Adding…' : 'Add Member'}
         </button>
         <button type="button" onClick={onCancel}

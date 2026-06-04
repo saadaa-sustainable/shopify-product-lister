@@ -232,7 +232,7 @@ function ActionButtons({
           onClick={onSave}
           disabled={isSaving}
           className="px-2.5 py-1 rounded-lg text-xs font-semibold transition hover:opacity-80 disabled:opacity-50"
-          style={{ background: 'var(--accent)', color: '#fff' }}
+          style={{ background: 'var(--accent)', color: 'var(--on-accent)' }}
         >
           {isSaving ? '…' : 'Save'}
         </button>

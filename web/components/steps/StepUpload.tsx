@@ -2,6 +2,7 @@
 
 import { useCallback, useState } from 'react';
 import { useWizard } from '@/context/wizard';
+import { useBrand } from '@/context/brand';
 import { parseExcel } from '@/lib/excel';
 import Card from '@/components/ui/Card';
 import HelpTips from '@/components/ui/HelpTips';
@@ -21,6 +22,7 @@ const UPLOAD_TIPS = [
 
 export default function StepUpload() {
   const { state, dispatch } = useWizard();
+  const brand = useBrand();
   const [dragging, setDragging] = useState(false);
   const [error, setError] = useState('');
   const [loading, setLoading] = useState(false);
@@ -66,7 +68,7 @@ export default function StepUpload() {
 
       {/* Template download */}
       <motion.a
-        href="/products_template.xlsx"
+        href={brand.templateFile}
         download
         whileHover={{ scale: 1.01 }}
         whileTap={{ scale: 0.99 }}

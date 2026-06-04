@@ -19,4 +19,5 @@ export const weave: BrandConfig = {
     aiTags: true, sheetsLog: true, emailNotifications: false,
   },
   sheets: { sheetIdEnvKey: 'WEAVE_GOOGLE_SHEET_ID' },
+  templateFile: '/products_template_weave.xlsx',
 }

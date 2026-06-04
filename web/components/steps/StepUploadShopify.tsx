@@ -347,7 +347,7 @@ export default function StepUploadShopify() {
                   {phaseMessage || 'Starting…'} &nbsp;·&nbsp; Row {doneRows + 1} of {total}
                 </p>
               </div>
-              <p className="text-lg font-bold tabular-nums" style={{ color: 'var(--accent-yellow)' }}>{pct}%</p>
+              <p className="text-lg font-bold tabular-nums" style={{ color: 'var(--accent-text)' }}>{pct}%</p>
             </div>
 
             <div className="h-2 rounded-full overflow-hidden" style={{ background: 'var(--border-mid)' }}>

@@ -25,6 +25,7 @@ export function publicBrand(brand: BrandConfig): PublicBrand {
     storeDomain: process.env[brand.shopify.storeEnvKey] ?? '',
     logoLetter: brand.theme.logoLetter,
     features: brand.features,
+    templateFile: brand.templateFile,
   }
 }
 

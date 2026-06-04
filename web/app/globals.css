@@ -95,6 +95,8 @@
   --accent-shadow: rgba(240, 198, 30, 0.25);
   --accent-shadow-strong: rgba(240, 198, 30, 0.35);
   --accent-ring: rgba(240, 198, 30, 0.15);
+  --on-accent: #161513; /* readable text on accent bg — dark for light-yellow accent */
+  --accent-text: var(--accent-yellow); /* accent used AS text on light bg */
 }
 
 /* ── Dark Mode ─────────────────────────────────────────────── */
@@ -173,38 +175,45 @@ html.dark, html.dark[data-brand="saadaa"] {
   --accent-shadow: rgba(240, 198, 30, 0.25);
   --accent-shadow-strong: rgba(240, 198, 30, 0.35);
   --accent-ring: rgba(240, 198, 30, 0.15);
+  --on-accent: #161513;
+  --accent-text: var(--accent-yellow);
 }
 
 /* ── Weave Brand — Light ───────────────────────────────────── */
 [data-brand="weave"] {
-  --bg-base: #FFFFFF;  --bg-surface: #F5F2EA;  --bg-ecru: #EFEAD9;
-  --bg-page-alt: #FAF9F5;  --bg-muted: #F1EEE4;  --bg-white: #FFFFFF;
-  --text-primary: #1A1A1A;  --text-primary-hover: #000000;  --text-charcoal: #2A2A28;
-  --text-mid: #44433D;  --text-secondary: #5C5B53;  --text-tertiary: #9A9890;  --text-link: #8C2D4A;
-  --border-primary: #E8E5DA;  --border-soft: #EFEBE0;  --border-warm: #E8E5DA;
-  --border-mid: #DAD6C8;  --border-strong: #BDB98F;
-  --accent-yellow: #8C2D4A;
-  --accent-sand: #BDB98F;  --accent-amber: #C9A45B;  --accent-warm-tint: #F4E9EC;
+  /* Primary brand color #dfdcaf (pale sage) + shade ramp project-wide */
+  --bg-base: #FFFFFF;  --bg-surface: #F7F6EC;  --bg-ecru: #EDEBD3;
+  --bg-page-alt: #FBFAF2;  --bg-muted: #F1F0E0;  --bg-white: #FFFFFF;
+  --text-primary: #1A1A14;  --text-primary-hover: #000000;  --text-charcoal: #2A2A22;
+  --text-mid: #45443A;  --text-secondary: #5C5B4C;  --text-tertiary: #97957E;  --text-link: #6F6D42;
+  --border-primary: #E7E5C7;  --border-soft: #EEEDD9;  --border-warm: #E7E5C7;
+  --border-mid: #D6D3A6;  --border-strong: #C2BE88;
+  --accent-yellow: #DFDCAF;
+  --accent-sand: #C9C68E;  --accent-amber: #B0AD71;  --accent-warm-tint: #F1F0DA;
   --success-text:#4F7C4D; --success-mid:#3D9E6B; --success-bg:#ECF1E9; --success-alt:#4CAF7D;
   --warning-text:#B57514; --warning-mid:#D9922A; --warning-bg:#FAF1DC; --warning-border:#E8C87A;
   --error-text:#C0392B; --error-mid:#C94343; --error-dark:#A03A2C; --error-bg:#FDECEA;
   --info-text:#355C7A; --info-mid:#2C5AB8; --info-link:#3B6FD4; --info-bg:#D6E1F5;
-  --accent: var(--accent-yellow);  --accent-soft: rgba(140,45,74,0.10);
-  --accent-shadow: rgba(140, 45, 74, 0.22);
-  --accent-shadow-strong: rgba(140, 45, 74, 0.32);
-  --accent-ring: rgba(140, 45, 74, 0.15);
+  --accent: var(--accent-yellow);  --accent-soft: rgba(176,173,113,0.20);
+  --accent-shadow: rgba(150,147,88,0.28);
+  --accent-shadow-strong: rgba(150,147,88,0.40);
+  --accent-ring: rgba(150,147,88,0.40);
+  --on-accent: #2A2A1A;            /* dark text on pale-sage accent bg */
+  --accent-text: #6F6D42;          /* deep sage when accent used AS text on light bg */
 }
 
 /* ── Weave Brand — Dark ────────────────────────────────────── */
 html.dark[data-brand="weave"] {
-  --bg-base:#171513; --bg-surface:#221F1D; --bg-ecru:#2A2724; --bg-page-alt:#1C1A18; --bg-muted:#272421; --bg-white:#2C2926;
-  --text-primary:#FAF8F5; --text-primary-hover:#FFFFFF; --text-charcoal:#E8E4E0; --text-mid:#C4BEB6; --text-secondary:#B8B0A4; --text-tertiary:#8A8478; --text-link:#D98AA3;
-  --border-primary:#3A3632; --border-soft:#2E2A28; --border-warm:#3A3632; --border-mid:#4A4640; --border-strong:#5A5650;
-  --accent-yellow:#C0476A; --accent-sand:#CFCBA0; --accent-amber:#D8B86E; --accent-warm-tint: rgba(192,71,106,0.16);
-  --accent: var(--accent-yellow); --accent-soft: rgba(192,71,106,0.18);
-  --accent-shadow: rgba(192, 71, 106, 0.25);
-  --accent-shadow-strong: rgba(192, 71, 106, 0.35);
-  --accent-ring: rgba(192, 71, 106, 0.18);
+  --bg-base:#16160F; --bg-surface:#201F15; --bg-ecru:#2A291F; --bg-page-alt:#1A1A11; --bg-muted:#26251A; --bg-white:#2B2A1F;
+  --text-primary:#FAF9EE; --text-primary-hover:#FFFFFF; --text-charcoal:#E9E7D9; --text-mid:#C6C3B0; --text-secondary:#B6B39E; --text-tertiary:#8B8973; --text-link:#CFCB95;
+  --border-primary:#3A3A2B; --border-soft:#2E2D21; --border-warm:#3A3A2B; --border-mid:#4A492E; --border-strong:#5A583E;
+  --accent-yellow:#DFDCAF; --accent-sand:#CFCBA0; --accent-amber:#D8C97E; --accent-warm-tint: rgba(223,220,175,0.16);
+  --accent: var(--accent-yellow); --accent-soft: rgba(223,220,175,0.18);
+  --accent-shadow: rgba(223,220,175,0.20);
+  --accent-shadow-strong: rgba(223,220,175,0.30);
+  --accent-ring: rgba(223,220,175,0.32);
+  --on-accent: #1A1A10;            /* dark text on pale-sage accent bg (light button on dark) */
+  --accent-text: #CFCB95;          /* light sage when accent used AS text on dark bg */
 }
 
 /* ══════════════════════════════════════════════════════════════
@@ -253,7 +262,7 @@ body {
 
 .btn-primary {
   background: var(--accent-yellow);
-  color: #161513;
+  color: var(--on-accent);
   font-weight: 600;
   border: none;
   border-radius: 12px;
@@ -504,7 +513,7 @@ body {
 
 .glass-button {
   background: var(--accent-yellow);
-  color: var(--text-primary);
+  color: var(--on-accent);
   font-weight: 600;
   border: none;
   border-radius: 12px;

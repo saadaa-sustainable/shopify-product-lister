@@ -15,4 +15,5 @@ export const saadaa: BrandConfig = {
     aiTags: true, sheetsLog: true, emailNotifications: true,
   },
   sheets: { sheetIdEnvKey: 'SAADAA_GOOGLE_SHEET_ID' },
+  templateFile: '/products_template_saadaa.xlsx',
 }
