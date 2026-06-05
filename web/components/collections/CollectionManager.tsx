@@ -2,6 +2,7 @@
 
 import { useState, useCallback } from 'react'
 import CollectionList from './CollectionList'
+import CreateCollectionForm from './CreateCollectionForm'
 
 export type Mode =
   | { name: 'list' }
@@ -23,7 +24,7 @@ export default function CollectionManager() {
         <CollectionList onOpen={openDetail} onCreate={openCreate} />
       )}
       {mode.name === 'create' && (
-        <Placeholder label="Create view (Task 14)" onBack={openList} />
+        <CreateCollectionForm onBack={openList} onCreated={openDetail} />
       )}
       {mode.name === 'detail' && (
         <Placeholder label={`Detail view for ${mode.title} (Task 15)`} onBack={openList} />
