@@ -13,10 +13,12 @@ export default function ProductPicker({ selected, onChange }: Props) {
   const [q, setQ] = useState('')
   const [results, setResults] = useState<PickedProduct[]>([])
   const [loading, setLoading] = useState(false)
+  const [error, setError] = useState<string | null>(null)
 
   async function search() {
     if (!q.trim()) return
     setLoading(true)
+    setError(null)
     try {
       const res = await fetch('/api/shopify/search-products', {
         method: 'POST',
@@ -24,12 +26,16 @@ export default function ProductPicker({ selected, onChange }: Props) {
         body: JSON.stringify({ filters: [{ field: 'title', operator: 'contains_all', value: q.trim() }] }),
       })
       const data = await res.json()
+      if (!res.ok) throw new Error(data.error || 'Search failed')
       // search-products returns numeric id; map to full GID for collection mutations
       const prods = (data.products ?? []).map((p: { id: string; title: string }) => ({
         id: `gid://shopify/Product/${p.id}`,
         title: p.title,
       }))
       setResults(prods)
+    } catch (e) {
+      setResults([])
+      setError(e instanceof Error ? e.message : 'Search failed')
     } finally {
       setLoading(false)
     }
@@ -58,6 +64,10 @@ export default function ProductPicker({ selected, onChange }: Props) {
           {loading ? '…' : 'Search'}
         </button>
       </div>
+
+      {error && (
+        <p className="text-xs" style={{ color: 'var(--error)' }}>{error}</p>
+      )}
 
       {results.length > 0 && (
         <div className="rounded-lg border max-h-48 overflow-auto" style={{ borderColor: 'var(--border)' }}>

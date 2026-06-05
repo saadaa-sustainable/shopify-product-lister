@@ -23,7 +23,7 @@ export default function RefPicker({ kind, def, value, onChange }: Props) {
 
   const selected: string[] = isList(kind)
     ? (Array.isArray(value) ? value : [])
-    : value ? [value as string] : []
+    : typeof value === 'string' && value ? [value] : []
 
   const fetchOptions = useCallback(async (search: string) => {
     setLoading(true)
@@ -69,6 +69,7 @@ export default function RefPicker({ kind, def, value, onChange }: Props) {
     } else {
       onChange(id)
       setOpen(false)
+      setOptions([])
     }
   }
   function unpick(id: string) {
@@ -106,7 +107,7 @@ export default function RefPicker({ kind, def, value, onChange }: Props) {
               style={{ background: 'var(--surface)', borderColor: 'var(--border)', color: 'var(--text)' }}
             />
             <button type="button" onClick={() => fetchOptions(q)} className="px-2 py-1.5 rounded-lg text-white text-xs" style={{ background: 'var(--accent)' }}>Go</button>
-            <button type="button" onClick={() => setOpen(false)} className="px-2 py-1.5 rounded-lg text-xs border" style={{ borderColor: 'var(--border2)', color: 'var(--text3)' }}>Close</button>
+            <button type="button" onClick={() => { setOpen(false); setOptions([]) }} className="px-2 py-1.5 rounded-lg text-xs border" style={{ borderColor: 'var(--border2)', color: 'var(--text3)' }}>Close</button>
           </div>
           <div className="max-h-48 overflow-auto rounded-lg border" style={{ borderColor: 'var(--border)' }}>
             {loading && <p className="px-3 py-2 text-xs" style={{ color: 'var(--text3)' }}>Loading…</p>}
