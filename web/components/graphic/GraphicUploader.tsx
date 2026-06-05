@@ -854,11 +854,11 @@ function ProductImageCard({
                     <img
                       src={img.url}
                       alt=""
-                      className="w-16 h-16 sm:w-28 sm:h-28 rounded-md sm:rounded-lg object-cover select-none cursor-pointer"
+                      className="w-16 h-16 sm:w-28 sm:h-28 rounded-md sm:rounded-lg object-contain select-none cursor-pointer"
                       onClick={e => { if (bulkMode) return; e.stopPropagation(); onImageClick(img.url) }}
                       onContextMenu={e => e.preventDefault()}
                       draggable={false}
-                      style={{ WebkitTouchCallout: 'none', pointerEvents: bulkMode ? 'none' : 'auto' }}
+                      style={{ WebkitTouchCallout: 'none', pointerEvents: bulkMode ? 'none' : 'auto', background: 'var(--surface2)' }}
                     />
 
                     {/* Position badge (normal mode only) */}

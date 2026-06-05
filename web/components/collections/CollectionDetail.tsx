@@ -4,6 +4,7 @@ import { useState, useEffect, useCallback, useMemo } from 'react'
 import type { CollectionDetail as CollectionDetailData, CollectionMetafieldValue } from '@/lib/shopify-client'
 import type { CollectionMetafieldDef } from '@/lib/collection-metafields'
 import { parseMetafieldValue, serializeMetafieldValue } from '@/lib/collection-metafields'
+import { convertToWebP, fileToBase64 } from '@/lib/image-webp'
 import MetafieldEditor, { type FieldState } from './MetafieldEditor'
 
 interface Props {
@@ -14,6 +15,18 @@ interface Props {
 
 const STORE_DOMAIN = 'saadaa.in'
 const ADMIN_STORE = 'saadaa-design'
+
+// Only these collection metafields are editable in the tool, in this order.
+const EDITABLE_KEYS = [
+  'custom.collection_banner',                // banner desktop
+  'custom.collection_banner_mobile',         // banner mobile
+  'custom.specification_image',              // why you will love this
+  'custom.build_your_own_bundle_collection', // build your own bundle
+  'custom.pair_it_with',
+  'custom.more_like_this',
+  'custom.faq2',
+]
+const KEY_ORDER = new Map(EDITABLE_KEYS.map((k, i) => [k, i]))
 
 function numericId(gid: string): string {
   return gid.split('/').pop() ?? gid
@@ -29,6 +42,8 @@ export default function CollectionDetail({ id, title, onBack }: Props) {
   const [error, setError] = useState<string | null>(null)
   const [saved, setSaved] = useState(false)
   const [confirmOpen, setConfirmOpen] = useState(false)
+  const [imgBusy, setImgBusy] = useState(false)
+  const [imgErr, setImgErr] = useState<string | null>(null)
 
   const load = useCallback(async () => {
     setLoading(true)
@@ -38,7 +53,9 @@ export default function CollectionDetail({ id, title, onBack }: Props) {
       const data = await res.json()
       if (!res.ok) throw new Error(data.error || 'Load failed')
       const col: CollectionDetailData = data.collection
-      const defs: CollectionMetafieldDef[] = data.definitions
+      const defs: CollectionMetafieldDef[] = (data.definitions as CollectionMetafieldDef[])
+        .filter(d => KEY_ORDER.has(`${d.namespace}.${d.key}`))
+        .sort((a, b) => KEY_ORDER.get(`${a.namespace}.${a.key}`)! - KEY_ORDER.get(`${b.namespace}.${b.key}`)!)
       setCollection(col)
 
       const existing = new Map(col.metafields.map(m => [`${m.namespace}.${m.key}`, m]))
@@ -100,6 +117,37 @@ export default function CollectionDetail({ id, title, onBack }: Props) {
     }
   }
 
+  // Upload + set the collection's own image (WebP → Shopify Files → collectionUpdate).
+  async function uploadCollectionImage(e: React.ChangeEvent<HTMLInputElement>) {
+    const file = e.target.files?.[0]
+    e.target.value = ''
+    if (!file || !collection) return
+    setImgBusy(true)
+    setImgErr(null)
+    try {
+      const { blob, filename } = await convertToWebP(file)
+      const data = await fileToBase64(blob)
+      const up = await fetch('/api/shopify/collections/upload-file', {
+        method: 'POST', headers: { 'Content-Type': 'application/json' },
+        body: JSON.stringify({ filename, mimeType: 'image/webp', data }),
+      })
+      const upj = await up.json()
+      if (!up.ok) throw new Error(upj.error || 'Upload failed')
+      if (!upj.url) throw new Error('Image is still processing on Shopify — try again in a moment.')
+      const r = await fetch('/api/shopify/collections/image', {
+        method: 'POST', headers: { 'Content-Type': 'application/json' },
+        body: JSON.stringify({ collectionId: collection.id, imageSrc: upj.url, collectionTitle: collection.title }),
+      })
+      const rj = await r.json()
+      if (!r.ok) throw new Error(rj.error || 'Update failed')
+      setCollection(c => (c ? { ...c, image: upj.url } : c))
+    } catch (err) {
+      setImgErr(err instanceof Error ? err.message : 'Image update failed')
+    } finally {
+      setImgBusy(false)
+    }
+  }
+
   const liveUrl = collection ? `https://${STORE_DOMAIN}/collections/${collection.handle}` : '#'
   const adminUrl = collection ? `https://admin.shopify.com/store/${ADMIN_STORE}/collections/${numericId(collection.id)}` : '#'
 
@@ -124,19 +172,33 @@ export default function CollectionDetail({ id, title, onBack }: Props) {
           <div className="grid gap-4 lg:grid-cols-3">
             {/* Summary tile */}
             <div className="lg:col-span-1 rounded-2xl border overflow-hidden flex flex-col" style={{ background: 'var(--surface)', borderColor: 'var(--border)', boxShadow: 'var(--shadow-sm)' }}>
-              <div className="aspect-[16/10] relative" style={{ background: 'var(--bg-muted)' }}>
+              <label className="group/img aspect-[4/5] relative flex items-center justify-center cursor-pointer" style={{ background: 'var(--bg-muted)' }}>
                 {collection.image ? (
                   // eslint-disable-next-line @next/next/no-img-element
-                  <img src={collection.image} alt="" className="w-full h-full object-cover" />
+                  <img src={collection.image} alt="" className="w-full h-full object-contain" />
                 ) : (
-                  <div className="w-full h-full flex items-center justify-center" style={{ color: 'var(--text3)' }}>
-                    <svg width="40" height="40" viewBox="0 0 24 24" fill="none" stroke="currentColor" strokeWidth="1.4" strokeLinecap="round" strokeLinejoin="round"><rect x="3" y="3" width="7" height="7" rx="1" /><rect x="14" y="3" width="7" height="7" rx="1" /><rect x="14" y="14" width="7" height="7" rx="1" /><rect x="3" y="14" width="7" height="7" rx="1" /></svg>
+                  <div className="flex flex-col items-center gap-1.5" style={{ color: 'var(--text3)' }}>
+                    <svg width="28" height="28" viewBox="0 0 24 24" fill="none" stroke="currentColor" strokeWidth="1.5" strokeLinecap="round" strokeLinejoin="round"><rect x="3" y="3" width="18" height="18" rx="2" /><circle cx="9" cy="9" r="2" /><path d="m21 15-3.1-3.1a2 2 0 0 0-2.8 0L6 21" /></svg>
+                    <span className="text-xs font-medium">Add collection image</span>
                   </div>
                 )}
-                <span className="absolute top-3 left-3 text-[11px] font-semibold px-2 py-1 rounded-full backdrop-blur" style={{ background: 'var(--accent-warm-tint)', color: 'var(--text)' }}>
+                {/* Hover overlay change-image affordance */}
+                <div className="absolute inset-0 flex items-center justify-center opacity-0 transition-opacity duration-200 group-hover/img:opacity-100" style={{ background: 'rgba(0,0,0,0.35)' }}>
+                  <span className="inline-flex items-center gap-1.5 text-xs font-semibold px-3 py-1.5 rounded-lg" style={{ background: 'var(--bg-white)', color: 'var(--text)' }}>
+                    {imgBusy ? (
+                      <svg className="animate-spin" width="13" height="13" viewBox="0 0 24 24" fill="none" stroke="currentColor" strokeWidth="2.4" strokeLinecap="round"><path d="M21 12a9 9 0 1 1-6.2-8.5" /></svg>
+                    ) : (
+                      <svg width="13" height="13" viewBox="0 0 24 24" fill="none" stroke="currentColor" strokeWidth="2.2" strokeLinecap="round" strokeLinejoin="round"><path d="M12 5v14M5 12h14" /></svg>
+                    )}
+                    {imgBusy ? 'Uploading…' : collection.image ? 'Change image' : 'Add image'}
+                  </span>
+                </div>
+                <span className="absolute top-3 left-3 text-[11px] font-semibold px-2 py-1 rounded-full" style={{ background: 'var(--accent-warm-tint)', color: 'var(--text)' }}>
                   {collection.isSmart ? 'Smart' : 'Manual'}
                 </span>
-              </div>
+                <input type="file" accept="image/*" className="hidden" onChange={uploadCollectionImage} disabled={imgBusy} />
+              </label>
+              {imgErr && <p className="px-4 pt-2 text-xs" style={{ color: 'var(--error-text)' }}>{imgErr}</p>}
               <div className="p-4 flex-1 flex flex-col">
                 <h2 className="font-bold text-lg leading-tight" style={{ color: 'var(--text)' }}>{collection.title}</h2>
                 <p className="text-xs mt-1" style={{ color: 'var(--text3)' }}>{collection.productsCount} products · /{collection.handle}</p>
@@ -166,10 +228,10 @@ export default function CollectionDetail({ id, title, onBack }: Props) {
                       className="group block"
                       title={p.title}
                     >
-                      <div className="aspect-square rounded-lg overflow-hidden relative" style={{ background: 'var(--bg-muted)' }}>
+                      <div className="aspect-[3/4] rounded-lg overflow-hidden relative" style={{ background: 'var(--bg-muted)' }}>
                         {p.image ? (
                           // eslint-disable-next-line @next/next/no-img-element
-                          <img src={p.image} alt={p.title} className="w-full h-full object-cover transition-transform duration-300 group-hover:scale-105" />
+                          <img src={p.image} alt={p.title} className="w-full h-full object-contain transition-transform duration-300 group-hover:scale-[1.03]" />
                         ) : (
                           <div className="w-full h-full flex items-center justify-center text-[10px]" style={{ color: 'var(--text3)' }}>no image</div>
                         )}
@@ -187,7 +249,7 @@ export default function CollectionDetail({ id, title, onBack }: Props) {
                     </a>
                   ))}
                   {collection.productsCount > collection.products.length && (
-                    <div className="aspect-square rounded-lg flex items-center justify-center text-xs font-semibold" style={{ background: 'var(--bg-muted)', color: 'var(--text3)' }}>
+                    <div className="aspect-[3/4] rounded-lg flex items-center justify-center text-xs font-semibold" style={{ background: 'var(--bg-muted)', color: 'var(--text3)' }}>
                       +{collection.productsCount - collection.products.length}
                     </div>
                   )}

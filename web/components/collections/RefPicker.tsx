@@ -11,8 +11,25 @@ interface Props {
 }
 
 interface Option { id: string; label: string }
+interface MoField { key: string; name: string; type: string; required: boolean }
 
 const isList = (k: EditorKind) => k === 'metaobject_ref_list' || k === 'product_ref_list'
+const isMetaobject = (k: EditorKind) => k === 'metaobject_ref' || k === 'metaobject_ref_list'
+
+function humanize(s: string): string {
+  return s.replace(/_/g, ' ').replace(/\b\w/g, c => c.toUpperCase())
+}
+
+// Wrap numeric product ids from search-products as GIDs.
+async function searchProducts(q: string): Promise<Option[]> {
+  const res = await fetch('/api/shopify/search-products', {
+    method: 'POST',
+    headers: { 'Content-Type': 'application/json' },
+    body: JSON.stringify({ filters: [{ field: 'title', operator: 'contains_all', value: q || 'a' }] }),
+  })
+  const data = await res.json()
+  return (data.products ?? []).map((p: { id: string; title: string }) => ({ id: `gid://shopify/Product/${p.id}`, label: p.title }))
+}
 
 export default function RefPicker({ kind, def, value, onChange }: Props) {
   const [q, setQ] = useState('')
@@ -20,6 +37,7 @@ export default function RefPicker({ kind, def, value, onChange }: Props) {
   const [labels, setLabels] = useState<Record<string, string>>({})
   const [loading, setLoading] = useState(false)
   const [open, setOpen] = useState(false)
+  const [creating, setCreating] = useState(false)
 
   const selected: string[] = isList(kind)
     ? (Array.isArray(value) ? value : [])
@@ -28,26 +46,15 @@ export default function RefPicker({ kind, def, value, onChange }: Props) {
   const fetchOptions = useCallback(async (search: string) => {
     setLoading(true)
     try {
-      let url = ''
-      if (kind === 'page_ref') {
-        url = `/api/shopify/collections/pages?q=${encodeURIComponent(search)}`
-      } else if (kind === 'metaobject_ref' || kind === 'metaobject_ref_list') {
-        url = `/api/shopify/collections/metaobjects?definitionId=${encodeURIComponent(def.metaobjectDefinitionId ?? '')}&q=${encodeURIComponent(search)}`
-      } else {
-        // product_ref / product_ref_list use POST search-products; ids are numeric -> wrap as GIDs.
-        // search-products has no "all products" query, so on empty search we send 'a' as a broad
-        // seed term (matches most titles). Users type to narrow; products with no 'a' need a search.
-        const res = await fetch('/api/shopify/search-products', {
-          method: 'POST',
-          headers: { 'Content-Type': 'application/json' },
-          body: JSON.stringify({ filters: [{ field: 'title', operator: 'contains_all', value: search || 'a' }] }),
-        })
-        const data = await res.json()
-        const opts: Option[] = (data.products ?? []).map((p: { id: string; title: string }) => ({ id: `gid://shopify/Product/${p.id}`, label: p.title }))
+      if (kind === 'product_ref' || kind === 'product_ref_list') {
+        const opts = await searchProducts(search)
         setOptions(opts)
         setLabels(prev => ({ ...prev, ...Object.fromEntries(opts.map(o => [o.id, o.label])) }))
         return
       }
+      const url = kind === 'page_ref'
+        ? `/api/shopify/collections/pages?q=${encodeURIComponent(search)}`
+        : `/api/shopify/collections/metaobjects?definitionId=${encodeURIComponent(def.metaobjectDefinitionId ?? '')}&q=${encodeURIComponent(search)}`
       const res = await fetch(url)
       const data = await res.json()
       const raw: { id: string; title?: string; displayName?: string }[] = data.pages ?? data.metaobjects ?? []
@@ -59,15 +66,13 @@ export default function RefPicker({ kind, def, value, onChange }: Props) {
     }
   }, [kind, def.metaobjectDefinitionId])
 
-  // Load options when the picker opens
   useEffect(() => {
-    if (open && options.length === 0) fetchOptions('')
-  }, [open, options.length, fetchOptions])
+    if (open && !creating && options.length === 0) fetchOptions('')
+  }, [open, creating, options.length, fetchOptions])
 
   function pick(id: string) {
     if (isList(kind)) {
-      if (selected.includes(id)) return
-      onChange([...selected, id])
+      if (!selected.includes(id)) onChange([...selected, id])
     } else {
       onChange(id)
       setOpen(false)
@@ -79,48 +84,221 @@ export default function RefPicker({ kind, def, value, onChange }: Props) {
     else onChange('')
   }
 
+  function onCreated(id: string, displayName: string) {
+    setLabels(prev => ({ ...prev, [id]: displayName }))
+    setCreating(false)
+    setOptions([]) // force refresh next open
+    pick(id)
+    if (isList(kind)) setOpen(true)
+  }
+
   return (
     <div className="space-y-2">
       {/* Selected chips */}
       {selected.length > 0 && (
         <div className="flex flex-wrap gap-1.5">
           {selected.map(id => (
-            <span key={id} className="inline-flex items-center gap-1 px-2 py-1 rounded-lg text-xs" style={{ background: 'var(--surface2)', color: 'var(--text2)' }}>
+            <span key={id} className="inline-flex items-center gap-1.5 pl-2.5 pr-1.5 py-1 rounded-lg text-xs font-medium" style={{ background: 'var(--accent-warm-tint)', color: 'var(--text)' }}>
               {labels[id] ?? id}
-              <button type="button" onClick={() => unpick(id)} style={{ color: 'var(--error)' }}>×</button>
+              <button type="button" onClick={() => unpick(id)} aria-label="Remove" className="hover:opacity-70" style={{ color: 'var(--text2)' }}>
+                <svg width="11" height="11" viewBox="0 0 24 24" fill="none" stroke="currentColor" strokeWidth="2.6" strokeLinecap="round" strokeLinejoin="round"><path d="M18 6 6 18M6 6l12 12" /></svg>
+              </button>
             </span>
           ))}
         </div>
       )}
 
       {!open ? (
-        <button type="button" onClick={() => setOpen(true)} className="px-3 py-2 rounded-lg border text-sm" style={{ borderColor: 'var(--border2)', color: 'var(--text2)' }}>
+        <button type="button" onClick={() => setOpen(true)} className="inline-flex items-center gap-1.5 px-3 py-2 rounded-lg border text-sm font-medium transition-colors hover:border-solid" style={{ borderColor: 'var(--border-mid)', color: 'var(--text2)' }}>
+          <svg width="14" height="14" viewBox="0 0 24 24" fill="none" stroke="currentColor" strokeWidth="2" strokeLinecap="round" strokeLinejoin="round"><circle cx="11" cy="11" r="8" /><path d="m21 21-4.3-4.3" /></svg>
           {selected.length ? 'Edit selection' : 'Select…'}
         </button>
+      ) : creating && def.metaobjectDefinitionId ? (
+        <MetaobjectCreateForm
+          definitionId={def.metaobjectDefinitionId}
+          typeName={def.name}
+          onCancel={() => setCreating(false)}
+          onCreated={onCreated}
+        />
       ) : (
-        <div className="rounded-lg border p-2 space-y-2" style={{ borderColor: 'var(--border)', background: 'var(--surface)' }}>
+        <div className="rounded-xl border p-2.5 space-y-2.5" style={{ borderColor: 'var(--border)', background: 'var(--bg-white)' }}>
           <div className="flex gap-2">
             <input
               value={q}
               onChange={e => setQ(e.target.value)}
               onKeyDown={e => { if (e.key === 'Enter') { e.preventDefault(); fetchOptions(q) } }}
               placeholder="Search…"
-              className="flex-1 px-2 py-1.5 rounded-lg border text-sm"
-              style={{ background: 'var(--surface)', borderColor: 'var(--border)', color: 'var(--text)' }}
+              className="flex-1 px-2.5 py-1.5 rounded-lg border text-sm focus:outline-none focus:ring-2"
+              style={{ background: 'var(--bg-white)', borderColor: 'var(--border)', color: 'var(--text)', ['--tw-ring-color' as string]: 'var(--accent-soft)' }}
             />
-            <button type="button" onClick={() => fetchOptions(q)} className="px-2 py-1.5 rounded-lg text-white text-xs" style={{ background: 'var(--accent)' }}>Go</button>
-            <button type="button" onClick={() => { setOpen(false); setOptions([]) }} className="px-2 py-1.5 rounded-lg text-xs border" style={{ borderColor: 'var(--border2)', color: 'var(--text3)' }}>Close</button>
+            <button type="button" onClick={() => fetchOptions(q)} className="px-3 py-1.5 rounded-lg text-xs font-semibold" style={{ background: 'var(--accent)', color: 'var(--text-primary)' }}>Go</button>
+            <button type="button" onClick={() => { setOpen(false); setOptions([]) }} className="px-2.5 py-1.5 rounded-lg text-xs font-medium border" style={{ borderColor: 'var(--border-mid)', color: 'var(--text3)' }}>Close</button>
           </div>
           <div className="max-h-48 overflow-auto rounded-lg border" style={{ borderColor: 'var(--border)' }}>
             {loading && <p className="px-3 py-2 text-xs" style={{ color: 'var(--text3)' }}>Loading…</p>}
             {!loading && options.length === 0 && <p className="px-3 py-2 text-xs" style={{ color: 'var(--text3)' }}>No results.</p>}
             {options.map(o => (
-              <button key={o.id} type="button" onClick={() => pick(o.id)} className="block w-full text-left px-3 py-2 text-sm border-b hover:opacity-80"
-                style={{ color: 'var(--text)', borderColor: 'var(--border)', background: selected.includes(o.id) ? 'var(--surface2)' : 'transparent' }}>
+              <button key={o.id} type="button" onClick={() => pick(o.id)} className="block w-full text-left px-3 py-2 text-sm border-b last:border-b-0 transition-colors hover:opacity-80"
+                style={{ color: 'var(--text)', borderColor: 'var(--border-soft)', background: selected.includes(o.id) ? 'var(--accent-soft)' : 'transparent' }}>
                 {selected.includes(o.id) ? '✓ ' : '+ '}{o.label}
               </button>
             ))}
           </div>
+          {isMetaobject(kind) && def.metaobjectDefinitionId && (
+            <button type="button" onClick={() => setCreating(true)} className="inline-flex items-center gap-1.5 text-sm font-semibold transition-opacity hover:opacity-70" style={{ color: 'var(--text-link)' }}>
+              <svg width="14" height="14" viewBox="0 0 24 24" fill="none" stroke="currentColor" strokeWidth="2.4" strokeLinecap="round" strokeLinejoin="round"><path d="M12 5v14M5 12h14" /></svg>
+              Create new {def.name}
+            </button>
+          )}
+        </div>
+      )}
+    </div>
+  )
+}
+
+// ── Inline metaobject create form ──────────────────────────────────────────
+
+function MetaobjectCreateForm({ definitionId, typeName, onCancel, onCreated }: {
+  definitionId: string
+  typeName: string
+  onCancel: () => void
+  onCreated: (id: string, displayName: string) => void
+}) {
+  const [fields, setFields] = useState<MoField[]>([])
+  const [values, setValues] = useState<Record<string, string>>({})
+  const [productLabels, setProductLabels] = useState<Record<string, string>>({})
+  const [loading, setLoading] = useState(true)
+  const [busy, setBusy] = useState(false)
+  const [error, setError] = useState<string | null>(null)
+
+  useEffect(() => {
+    let active = true
+    ;(async () => {
+      try {
+        const res = await fetch(`/api/shopify/collections/metaobject-fields?definitionId=${encodeURIComponent(definitionId)}`)
+        const data = await res.json()
+        if (!res.ok) throw new Error(data.error || 'Load failed')
+        if (active) setFields(data.fields ?? [])
+      } catch (e) {
+        if (active) setError(e instanceof Error ? e.message : 'Load failed')
+      } finally {
+        if (active) setLoading(false)
+      }
+    })()
+    return () => { active = false }
+  }, [definitionId])
+
+  function set(key: string, v: string) {
+    setValues(prev => ({ ...prev, [key]: v }))
+  }
+
+  async function submit() {
+    const filled = fields.map(f => ({ key: f.key, value: values[f.key] ?? '' })).filter(x => x.value.trim() !== '')
+    if (!filled.length) { setError('Fill at least one field.'); return }
+    setBusy(true)
+    setError(null)
+    try {
+      const res = await fetch('/api/shopify/collections/metaobject-create', {
+        method: 'POST',
+        headers: { 'Content-Type': 'application/json' },
+        body: JSON.stringify({ definitionId, fields: filled }),
+      })
+      const json = await res.json()
+      if (!res.ok) throw new Error(json.error || 'Create failed')
+      onCreated(json.id, json.displayName || 'New entry')
+    } catch (e) {
+      setError(e instanceof Error ? e.message : 'Create failed')
+    } finally {
+      setBusy(false)
+    }
+  }
+
+  const inputStyle = { background: 'var(--bg-white)', borderColor: 'var(--border)', color: 'var(--text)', ['--tw-ring-color' as string]: 'var(--accent-soft)' }
+
+  return (
+    <div className="rounded-xl border p-3 space-y-3" style={{ borderColor: 'var(--accent-sand)', background: 'var(--bg-white)' }}>
+      <div className="flex items-center justify-between">
+        <h5 className="text-sm font-bold" style={{ color: 'var(--text)' }}>New {typeName}</h5>
+        <button type="button" onClick={onCancel} className="text-xs font-medium" style={{ color: 'var(--text3)' }}>Back to list</button>
+      </div>
+
+      {loading && <p className="text-xs" style={{ color: 'var(--text3)' }}>Loading fields…</p>}
+
+      {!loading && (
+        <div className="space-y-2.5 max-h-80 overflow-auto pr-1">
+          {fields.map(f => (
+            <div key={f.key}>
+              <label className="block text-xs font-medium mb-1" style={{ color: 'var(--text2)' }}>{humanize(f.name)}</label>
+              {f.type === 'multi_line_text_field' ? (
+                <textarea rows={2} value={values[f.key] ?? ''} onChange={e => set(f.key, e.target.value)} className="w-full px-2.5 py-1.5 rounded-lg border text-sm resize-y focus:outline-none focus:ring-2" style={inputStyle} />
+              ) : f.type === 'product_reference' ? (
+                <MoProductField
+                  value={values[f.key] ?? ''}
+                  label={productLabels[f.key]}
+                  onChange={(gid, lbl) => { set(f.key, gid); setProductLabels(p => ({ ...p, [f.key]: lbl })) }}
+                />
+              ) : (
+                <input value={values[f.key] ?? ''} onChange={e => set(f.key, e.target.value)} className="w-full px-2.5 py-1.5 rounded-lg border text-sm focus:outline-none focus:ring-2" style={inputStyle} />
+              )}
+            </div>
+          ))}
+        </div>
+      )}
+
+      {error && <p className="text-xs" style={{ color: 'var(--error-text)' }}>{error}</p>}
+
+      <div className="flex gap-2">
+        <button type="button" onClick={onCancel} className="flex-1 py-2 rounded-lg text-sm font-semibold border" style={{ borderColor: 'var(--border-mid)', color: 'var(--text2)' }}>Cancel</button>
+        <button type="button" onClick={submit} disabled={busy || loading} className="flex-1 py-2 rounded-lg text-sm font-semibold transition-all active:scale-[0.98] disabled:opacity-50" style={{ background: 'var(--accent)', color: 'var(--text-primary)' }}>
+          {busy ? 'Creating…' : `Create ${typeName}`}
+        </button>
+      </div>
+    </div>
+  )
+}
+
+// Single product picker used inside metaobject create forms.
+function MoProductField({ value, label, onChange }: {
+  value: string
+  label?: string
+  onChange: (gid: string, label: string) => void
+}) {
+  const [q, setQ] = useState('')
+  const [results, setResults] = useState<Option[]>([])
+  const [openList, setOpenList] = useState(false)
+  const [loading, setLoading] = useState(false)
+
+  async function run() {
+    if (!q.trim()) return
+    setLoading(true)
+    try {
+      setResults(await searchProducts(q.trim()))
+      setOpenList(true)
+    } finally {
+      setLoading(false)
+    }
+  }
+
+  if (value && !openList) {
+    return (
+      <div className="flex items-center gap-2 px-2.5 py-1.5 rounded-lg border text-sm" style={{ borderColor: 'var(--border)', background: 'var(--bg-white)', color: 'var(--text)' }}>
+        <span className="truncate flex-1">{label ?? value}</span>
+        <button type="button" onClick={() => { onChange('', ''); setOpenList(true) }} className="text-xs font-medium" style={{ color: 'var(--text-link)' }}>Change</button>
+      </div>
+    )
+  }
+
+  return (
+    <div className="space-y-1.5">
+      <div className="flex gap-2">
+        <input value={q} onChange={e => setQ(e.target.value)} onKeyDown={e => { if (e.key === 'Enter') { e.preventDefault(); run() } }} placeholder="Search product…" className="flex-1 px-2.5 py-1.5 rounded-lg border text-sm focus:outline-none focus:ring-2" style={{ background: 'var(--bg-white)', borderColor: 'var(--border)', color: 'var(--text)', ['--tw-ring-color' as string]: 'var(--accent-soft)' }} />
+        <button type="button" onClick={run} className="px-2.5 py-1.5 rounded-lg text-xs font-semibold" style={{ background: 'var(--accent-soft)', color: 'var(--text)' }}>{loading ? '…' : 'Find'}</button>
+      </div>
+      {openList && results.length > 0 && (
+        <div className="max-h-32 overflow-auto rounded-lg border" style={{ borderColor: 'var(--border)' }}>
+          {results.map(r => (
+            <button key={r.id} type="button" onClick={() => { onChange(r.id, r.label); setOpenList(false); setResults([]) }} className="block w-full text-left px-2.5 py-1.5 text-sm border-b last:border-b-0 hover:opacity-80" style={{ color: 'var(--text)', borderColor: 'var(--border-soft)' }}>{r.label}</button>
+          ))}
         </div>
       )}
     </div>

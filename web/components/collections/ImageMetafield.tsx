@@ -103,7 +103,7 @@ export default function ImageMetafield({ multi, value, previews, onChange }: Pro
           <div key={gid} className="relative group">
             {previews[gid] ? (
               // eslint-disable-next-line @next/next/no-img-element
-              <img src={previews[gid]} alt="" className="w-16 h-16 rounded-lg object-cover border" style={{ borderColor: 'var(--border)' }} />
+              <img src={previews[gid]} alt="" className="w-16 h-16 rounded-lg object-contain border" style={{ borderColor: 'var(--border)', background: 'var(--bg-muted)' }} />
             ) : (
               <div className="w-16 h-16 rounded-lg flex flex-col items-center justify-center gap-0.5 border" style={{ background: 'var(--bg-muted)', borderColor: 'var(--border)', color: 'var(--text3)' }}>
                 <svg width="18" height="18" viewBox="0 0 24 24" fill="none" stroke="currentColor" strokeWidth="1.5" strokeLinecap="round" strokeLinejoin="round"><rect x="3" y="3" width="18" height="18" rx="2" /><circle cx="9" cy="9" r="2" /><path d="m21 15-3.1-3.1a2 2 0 0 0-2.8 0L6 21" /></svg>

@@ -1,0 +1,39 @@
+import { NextRequest, NextResponse } from 'next/server'
+import { clientFromEnv } from '@/lib/shopify-client'
+import { getSessionUser } from '@/lib/auth'
+import { logChange } from '@/lib/change-log'
+
+export const runtime = 'nodejs'
+
+interface Body {
+  collectionId: string
+  imageSrc: string
+  collectionTitle?: string
+}
+
+export async function POST(req: NextRequest) {
+  try {
+    const body = (await req.json()) as Body
+    if (!body.collectionId || !body.imageSrc) {
+      return NextResponse.json({ error: 'collectionId and imageSrc are required' }, { status: 400 })
+    }
+
+    const client = clientFromEnv()
+    const errors = await client.setCollectionImage(body.collectionId, body.imageSrc)
+    if (errors.length) {
+      return NextResponse.json({ error: errors.join('; ') }, { status: 400 })
+    }
+
+    const caller = await getSessionUser()
+    logChange(
+      caller?.name ?? 'Unknown',
+      caller?.role ?? '',
+      'Collection Image Updated',
+      `"${body.collectionTitle ?? body.collectionId}" image set`,
+    )
+
+    return NextResponse.json({ ok: true })
+  } catch (e) {
+    return NextResponse.json({ error: e instanceof Error ? e.message : 'Update failed' }, { status: 500 })
+  }
+}

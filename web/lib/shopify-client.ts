@@ -536,6 +536,60 @@ export class ShopifyClient {
     }
     return list
   }
+
+  // Set the collection's own image (distinct from metafield images).
+  async setCollectionImage(collectionId: string, src: string): Promise<string[]> {
+    const data = await this.graphql<{ collectionUpdate: { userErrors: { field: string; message: string }[] } }>(
+      `mutation UpdImg($input: CollectionInput!) {
+        collectionUpdate(input: $input) { userErrors { field message } }
+      }`,
+      { input: { id: collectionId, image: { src } } },
+    )
+    return data.collectionUpdate.userErrors.map(u => `${u.field}: ${u.message}`)
+  }
+
+  // Field schema for a metaobject definition (used to render an inline create form).
+  async getMetaobjectDefinitionFields(definitionGid: string): Promise<{ type: string; fields: { key: string; name: string; type: string; required: boolean }[] } | null> {
+    const data = await this.graphql<{ metaobjectDefinition: { type: string; fieldDefinitions: { key: string; name: string; required: boolean; type: { name: string } }[] } | null }>(
+      `query MoDef($id: ID!) {
+        metaobjectDefinition(id: $id) {
+          type
+          fieldDefinitions { key name required type { name } }
+        }
+      }`,
+      { id: definitionGid },
+    )
+    const d = data.metaobjectDefinition
+    if (!d) return null
+    return { type: d.type, fields: d.fieldDefinitions.map(f => ({ key: f.key, name: f.name, type: f.type.name, required: f.required })) }
+  }
+
+  // Create a metaobject of the given definition. Tries ACTIVE (publishable) first,
+  // falls back to no-capabilities for definitions without the publishable capability.
+  async createMetaobject(definitionGid: string, fields: { key: string; value: string }[]): Promise<{ id: string; displayName: string; userErrors: string[] }> {
+    const type = await this.getMetaobjectTypeForDef(definitionGid)
+    if (!type) return { id: '', displayName: '', userErrors: ['Could not resolve metaobject type'] }
+    const nonEmpty = fields.filter(f => f.value != null && f.value.trim() !== '')
+
+    const mutation = `mutation MoCreate($metaobject: MetaobjectCreateInput!) {
+      metaobjectCreate(metaobject: $metaobject) {
+        metaobject { id displayName }
+        userErrors { field message }
+      }
+    }`
+    const run = (withCap: boolean) => this.graphql<{ metaobjectCreate: { metaobject: { id: string; displayName: string } | null; userErrors: { field: string; message: string }[] } }>(
+      mutation,
+      { metaobject: { type, fields: nonEmpty, ...(withCap ? { capabilities: { publishable: { status: 'ACTIVE' } } } : {}) } },
+    )
+
+    let data = await run(true)
+    let r = data.metaobjectCreate
+    if (r.userErrors.some(u => /capab|publish/i.test(u.message))) {
+      data = await run(false)
+      r = data.metaobjectCreate
+    }
+    return { id: r.metaobject?.id ?? '', displayName: r.metaobject?.displayName ?? '', userErrors: r.userErrors.map(u => `${u.field}: ${u.message}`) }
+  }
 }
 
 export function clientFromEnv(): ShopifyClient {

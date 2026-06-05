@@ -135,7 +135,7 @@ export default function CollectionList({ onOpen, onCreate }: Props) {
                 <div className={`relative overflow-hidden ${feature ? 'aspect-[16/10] lg:aspect-auto lg:flex-1' : 'aspect-[4/3]'}`} style={{ background: 'var(--bg-muted)' }}>
                   {c.image ? (
                     // eslint-disable-next-line @next/next/no-img-element
-                    <img src={c.image} alt="" className="w-full h-full object-cover transition-transform duration-500 group-hover:scale-105" />
+                    <img src={c.image} alt="" className="w-full h-full object-contain transition-transform duration-500 group-hover:scale-105" />
                   ) : (
                     <div className="w-full h-full flex items-center justify-center" style={{ color: 'var(--text3)' }}><GridIcon size={feature ? 40 : 26} /></div>
                   )}
