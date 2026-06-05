@@ -23,10 +23,18 @@ export interface CollectionMetafieldValue {
   value: string
 }
 
+export interface CollectionProduct {
+  id: string
+  title: string
+  image: string | null
+  status: string
+}
+
 export interface CollectionDetail extends CollectionSummary {
   descriptionHtml: string
   ruleSet: CollectionRuleSet | null
   metafields: CollectionMetafieldValue[]
+  products: CollectionProduct[]
 }
 
 export interface MetafieldDef {
@@ -346,11 +354,13 @@ export class ShopifyClient {
   }
 
   async getCollection(id: string): Promise<CollectionDetail | null> {
+    type RawProduct = { id: string; title: string; status: string; featuredImage: { url: string } | null }
     type Raw = {
       id: string; title: string; handle: string; descriptionHtml: string | null; updatedAt: string
       image: { url: string } | null; productsCount: { count: number } | null
       ruleSet: CollectionRuleSet | null
       metafields: { edges: { node: CollectionMetafieldValue }[] }
+      products: { edges: { node: RawProduct }[] }
     }
     const data = await this.graphql<{ collection: Raw | null }>(
       `query Col($id: ID!) {
@@ -360,6 +370,9 @@ export class ShopifyClient {
           productsCount { count }
           ruleSet { appliedDisjunctively rules { column relation condition } }
           metafields(first: 100) { edges { node { namespace key type value } } }
+          products(first: 50, sortKey: COLLECTION_DEFAULT) {
+            edges { node { id title status featuredImage { url } } }
+          }
         }
       }`,
       { id },
@@ -377,6 +390,12 @@ export class ShopifyClient {
       isSmart: c.ruleSet != null,
       ruleSet: c.ruleSet,
       metafields: c.metafields.edges.map(e => e.node),
+      products: (c.products?.edges ?? []).map(e => ({
+        id: e.node.id,
+        title: e.node.title,
+        image: e.node.featuredImage?.url ?? null,
+        status: e.node.status,
+      })),
     }
   }
 

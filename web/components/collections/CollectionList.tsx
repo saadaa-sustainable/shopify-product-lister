@@ -8,13 +8,21 @@ interface Props {
   onCreate: () => void
 }
 
+function GridIcon({ size = 22 }: { size?: number }) {
+  return (
+    <svg width={size} height={size} viewBox="0 0 24 24" fill="none" stroke="currentColor" strokeWidth="1.4" strokeLinecap="round" strokeLinejoin="round">
+      <rect x="3" y="3" width="7" height="7" rx="1" /><rect x="14" y="3" width="7" height="7" rx="1" /><rect x="14" y="14" width="7" height="7" rx="1" /><rect x="3" y="14" width="7" height="7" rx="1" />
+    </svg>
+  )
+}
+
 export default function CollectionList({ onOpen, onCreate }: Props) {
   const [q, setQ] = useState('')
   const [type, setType] = useState<'' | 'smart' | 'custom'>('')
   const [items, setItems] = useState<CollectionSummary[]>([])
   const [loading, setLoading] = useState(false)
   const [error, setError] = useState<string | null>(null)
-  const [heading, setHeading] = useState('Newest collections')
+  const [searched, setSearched] = useState(false)
 
   const load = useCallback(async (searchQ: string, searchType: string) => {
     setLoading(true)
@@ -27,7 +35,7 @@ export default function CollectionList({ onOpen, onCreate }: Props) {
       const data = await res.json()
       if (!res.ok) throw new Error(data.error || 'Load failed')
       setItems(data.collections ?? [])
-      setHeading(searchQ.trim() || searchType ? 'Results' : 'Newest collections')
+      setSearched(Boolean(searchQ.trim() || searchType))
     } catch (e) {
       setItems([])
       setError(e instanceof Error ? e.message : 'Load failed')
@@ -36,86 +44,117 @@ export default function CollectionList({ onOpen, onCreate }: Props) {
     }
   }, [])
 
-  // Initial load: newest collections
   useEffect(() => { load('', '') }, [load])
 
+  const inputStyle = { background: 'var(--bg-white)', borderColor: 'var(--border)', color: 'var(--text)' }
+
   return (
-    <div className="space-y-4">
-      {/* Search bar */}
-      <div className="rounded-xl sm:rounded-2xl border p-3 sm:p-5" style={{ background: 'var(--surface)', borderColor: 'var(--border)', boxShadow: 'var(--shadow-sm)' }}>
-        <div className="flex items-center justify-between mb-3">
-          <h2 className="font-bold text-sm sm:text-base" style={{ color: 'var(--text)' }}>Collections</h2>
-          <button onClick={onCreate} className="px-3 py-1.5 rounded-lg text-white text-xs font-semibold" style={{ background: 'var(--accent)' }}>
-            + Create collection
-          </button>
+    <div className="space-y-6">
+      {/* Header */}
+      <div className="flex flex-col sm:flex-row sm:items-end justify-between gap-4">
+        <div>
+          <h1 className="text-2xl font-bold tracking-tight" style={{ color: 'var(--text)' }}>Collections</h1>
+          <p className="text-sm mt-0.5" style={{ color: 'var(--text3)' }}>Create, find, and update collection metafields.</p>
         </div>
-        <div className="flex flex-col sm:flex-row gap-2">
+        <button
+          onClick={onCreate}
+          className="inline-flex items-center gap-2 px-4 py-2.5 rounded-xl text-sm font-semibold transition-all active:scale-[0.98] hover:brightness-105 self-start sm:self-auto"
+          style={{ background: 'var(--accent)', color: 'var(--text-primary)' }}
+        >
+          <svg width="16" height="16" viewBox="0 0 24 24" fill="none" stroke="currentColor" strokeWidth="2.4" strokeLinecap="round" strokeLinejoin="round"><path d="M12 5v14M5 12h14" /></svg>
+          New collection
+        </button>
+      </div>
+
+      {/* Search row */}
+      <div className="flex flex-col sm:flex-row gap-2.5">
+        <div className="relative flex-1">
+          <svg className="absolute left-3 top-1/2 -translate-y-1/2 pointer-events-none" width="16" height="16" viewBox="0 0 24 24" fill="none" stroke="currentColor" strokeWidth="2" strokeLinecap="round" strokeLinejoin="round" style={{ color: 'var(--text3)' }}><circle cx="11" cy="11" r="8" /><path d="m21 21-4.3-4.3" /></svg>
           <input
             value={q}
             onChange={e => setQ(e.target.value)}
             onKeyDown={e => { if (e.key === 'Enter') load(q, type) }}
-            placeholder="Search by name…"
-            className="flex-1 px-3 py-2.5 rounded-lg border text-sm"
-            style={{ background: 'var(--surface)', borderColor: 'var(--border)', color: 'var(--text)' }}
+            placeholder="Search collections by name…"
+            className="w-full pl-9 pr-3 py-2.5 rounded-xl border text-sm focus:outline-none focus:ring-2"
+            style={{ ...inputStyle, ['--tw-ring-color' as string]: 'var(--accent-soft)' }}
           />
-          <select
-            value={type}
-            onChange={e => setType(e.target.value as '' | 'smart' | 'custom')}
-            className="px-3 py-2.5 rounded-lg border text-sm"
-            style={{ background: 'var(--surface)', borderColor: 'var(--border)', color: 'var(--text)' }}
-          >
-            <option value="">All types</option>
-            <option value="smart">Smart</option>
-            <option value="custom">Manual</option>
-          </select>
-          <button
-            onClick={() => load(q, type)}
-            disabled={loading}
-            className="px-4 py-2.5 rounded-lg text-white text-sm font-semibold"
-            style={{ background: 'var(--accent)', opacity: loading ? 0.6 : 1 }}
-          >
-            {loading ? 'Searching…' : 'Search'}
-          </button>
         </div>
-        {(q || type) && (
-          <button onClick={() => { setQ(''); setType(''); load('', '') }} className="mt-2 text-xs font-medium" style={{ color: 'var(--accent)' }}>
-            ← Show newest
-          </button>
-        )}
-        {error && (
-          <div className="mt-3 px-3 py-2 rounded-lg text-sm" style={{ background: 'rgba(239,68,68,0.1)', color: 'var(--error)' }}>{error}</div>
+        <select
+          value={type}
+          onChange={e => { const t = e.target.value as '' | 'smart' | 'custom'; setType(t); load(q, t) }}
+          className="px-3 py-2.5 rounded-xl border text-sm focus:outline-none focus:ring-2"
+          style={{ ...inputStyle, ['--tw-ring-color' as string]: 'var(--accent-soft)' }}
+        >
+          <option value="">All types</option>
+          <option value="smart">Smart</option>
+          <option value="custom">Manual</option>
+        </select>
+        <button onClick={() => load(q, type)} disabled={loading} className="px-5 py-2.5 rounded-xl text-sm font-semibold transition-all active:scale-[0.98] disabled:opacity-50" style={{ background: 'var(--text)', color: 'var(--bg-base)' }}>
+          {loading ? 'Searching…' : 'Search'}
+        </button>
+      </div>
+
+      {/* Section label */}
+      <div className="flex items-center justify-between">
+        <h2 className="text-xs font-bold uppercase tracking-wider" style={{ color: 'var(--text2)' }}>
+          {searched ? 'Results' : 'Newest collections'}
+        </h2>
+        {searched && (
+          <button onClick={() => { setQ(''); setType(''); load('', '') }} className="text-xs font-medium transition-colors hover:opacity-70" style={{ color: 'var(--text-link)' }}>Clear filters</button>
         )}
       </div>
 
-      {/* Results */}
-      <h3 className="text-xs font-semibold uppercase tracking-wide px-1" style={{ color: 'var(--text3)' }}>{heading}</h3>
-      {!loading && items.length === 0 && (
-        <div className="text-center py-10 text-sm" style={{ color: 'var(--text3)' }}>No collections found.</div>
+      {error && (
+        <div className="px-4 py-3 rounded-xl text-sm" style={{ background: 'var(--error-bg)', color: 'var(--error-text)' }}>{error}</div>
       )}
-      <div className="grid grid-cols-1 sm:grid-cols-2 lg:grid-cols-3 gap-3">
-        {items.map(c => (
-          <button
-            key={c.id}
-            onClick={() => onOpen({ id: c.id, title: c.title })}
-            className="text-left rounded-xl border overflow-hidden flex items-center gap-3 p-3 transition hover:opacity-90"
-            style={{ background: 'var(--surface)', borderColor: 'var(--border)', boxShadow: 'var(--shadow-sm)' }}
-          >
-            {c.image ? (
-              // eslint-disable-next-line @next/next/no-img-element
-              <img src={c.image} alt="" className="w-12 h-12 rounded-lg object-cover flex-shrink-0" />
-            ) : (
-              <div className="w-12 h-12 rounded-lg flex items-center justify-center flex-shrink-0" style={{ background: 'var(--surface2)' }}>🗂️</div>
-            )}
-            <div className="min-w-0 flex-1">
-              <p className="text-sm font-semibold truncate" style={{ color: 'var(--text)' }}>{c.title}</p>
-              <p className="text-[11px]" style={{ color: 'var(--text3)' }}>
-                <span className="px-1.5 py-0.5 rounded" style={{ background: 'var(--surface2)' }}>{c.isSmart ? 'Smart' : 'Manual'}</span>
-                <span className="ml-2">{c.productsCount} products</span>
-              </p>
-            </div>
-          </button>
-        ))}
-      </div>
+
+      {/* Bento grid */}
+      {loading ? (
+        <div className="grid grid-cols-2 lg:grid-cols-4 gap-3">
+          {Array.from({ length: 8 }).map((_, i) => (
+            <div key={i} className="aspect-[4/5] rounded-2xl border animate-pulse" style={{ background: 'var(--surface)', borderColor: 'var(--border)' }} />
+          ))}
+        </div>
+      ) : items.length === 0 ? (
+        <div className="rounded-2xl border py-16 text-center" style={{ background: 'var(--surface)', borderColor: 'var(--border)' }}>
+          <div className="inline-flex mb-3" style={{ color: 'var(--text3)' }}><GridIcon size={32} /></div>
+          <p className="text-sm" style={{ color: 'var(--text2)' }}>No collections found.</p>
+        </div>
+      ) : (
+        <div className="grid grid-cols-2 lg:grid-cols-4 gap-3 sm:gap-4">
+          {items.map((c, i) => {
+            // First tile is a wide feature in the newest view to give the grid bento rhythm.
+            const feature = !searched && i === 0
+            return (
+              <button
+                key={c.id}
+                onClick={() => onOpen({ id: c.id, title: c.title })}
+                className={`group text-left rounded-2xl border overflow-hidden flex flex-col transition-all duration-300 hover:-translate-y-0.5 ${feature ? 'col-span-2 lg:row-span-2' : ''}`}
+                style={{ background: 'var(--surface)', borderColor: 'var(--border)', boxShadow: 'var(--shadow-sm)' }}
+              >
+                <div className={`relative overflow-hidden ${feature ? 'aspect-[16/10] lg:aspect-auto lg:flex-1' : 'aspect-[4/3]'}`} style={{ background: 'var(--bg-muted)' }}>
+                  {c.image ? (
+                    // eslint-disable-next-line @next/next/no-img-element
+                    <img src={c.image} alt="" className="w-full h-full object-cover transition-transform duration-500 group-hover:scale-105" />
+                  ) : (
+                    <div className="w-full h-full flex items-center justify-center" style={{ color: 'var(--text3)' }}><GridIcon size={feature ? 40 : 26} /></div>
+                  )}
+                  <span className="absolute top-2.5 left-2.5 text-[10px] font-semibold px-2 py-0.5 rounded-full" style={{ background: 'var(--accent-warm-tint)', color: 'var(--text)' }}>
+                    {c.isSmart ? 'Smart' : 'Manual'}
+                  </span>
+                </div>
+                <div className="p-3 flex items-center justify-between gap-2">
+                  <div className="min-w-0">
+                    <p className={`font-semibold truncate ${feature ? 'text-base' : 'text-sm'}`} style={{ color: 'var(--text)' }}>{c.title}</p>
+                    <p className="text-[11px] tabular-nums" style={{ color: 'var(--text3)' }}>{c.productsCount} products</p>
+                  </div>
+                  <svg className="shrink-0 opacity-0 -translate-x-1 transition-all duration-200 group-hover:opacity-100 group-hover:translate-x-0" width="16" height="16" viewBox="0 0 24 24" fill="none" stroke="currentColor" strokeWidth="2.2" strokeLinecap="round" strokeLinejoin="round" style={{ color: 'var(--text2)' }}><path d="M5 12h14M12 5l7 7-7 7" /></svg>
+                </div>
+              </button>
+            )
+          })}
+        </div>
+      )}
     </div>
   )
 }

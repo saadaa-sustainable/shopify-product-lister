@@ -92,6 +92,9 @@
   --text3:   var(--text-tertiary);
   --accent:  var(--accent-yellow);
   --accent-soft: rgba(240, 198, 30, 0.12);
+  --surface2: var(--bg-muted);
+  --border2:  var(--border-mid);
+  --error:    var(--error-text);
 }
 
 /* ── Dark Mode ─────────────────────────────────────────────── */
@@ -167,6 +170,9 @@ html.dark {
   --text3:   var(--text-tertiary);
   --accent:  var(--accent-yellow);
   --accent-soft: rgba(240, 198, 30, 0.15);
+  --surface2: var(--bg-muted);
+  --border2:  var(--border-mid);
+  --error:    var(--error-text);
 }
 
 /* ══════════════════════════════════════════════════════════════
@@ -508,6 +514,18 @@ body {
 
 @keyframes spin {
   to { transform: rotate(360deg); }
+}
+
+/* Collection undo-toast countdown bar */
+@keyframes cmf-countdown {
+  from { width: 100%; }
+  to { width: 0%; }
+}
+.cmf-countdown-bar {
+  animation: cmf-countdown 10s linear forwards;
+}
+@media (prefers-reduced-motion: reduce) {
+  .cmf-countdown-bar { animation: none; width: 0; }
 }
 
 .animate-fade-in {
