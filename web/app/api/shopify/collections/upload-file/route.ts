@@ -32,6 +32,7 @@ export async function POST(req: NextRequest) {
       caller?.role ?? '',
       'Collection File Uploaded',
       `"${body.filename}" → ${gid}`,
+      { imageUrl: url || undefined },
     )
 
     return NextResponse.json({ gid, url })

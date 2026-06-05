@@ -9,6 +9,9 @@ interface Props {
   value: string | string[]
   // previews: map of GID -> url (best-effort; may be empty for freshly stored)
   previews: Record<string, string>
+  // filenameBase: name uploaded files get (e.g. "Women Cotton Pant desktop").
+  // Multi-image fields append a 1-based index.
+  filenameBase?: string
   onChange: (value: string | string[], newPreviews: Record<string, string>) => void
 }
 
@@ -19,13 +22,14 @@ interface UndoEntry {
   timer: ReturnType<typeof setTimeout>
 }
 
-export default function ImageMetafield({ multi, value, previews, onChange }: Props) {
+export default function ImageMetafield({ multi, value, previews, filenameBase, onChange }: Props) {
   const [uploading, setUploading] = useState(false)
   const [error, setError] = useState<string | null>(null)
   const [undos, setUndos] = useState<UndoEntry[]>([])
   const [lightbox, setLightbox] = useState<string | null>(null)
   const [dragOver, setDragOver] = useState<number | null>(null)
   const [dragging, setDragging] = useState<number | null>(null)
+  const [dropping, setDropping] = useState(false)
   const dragIndex = useRef<number | null>(null)
 
   const gids: string[] = multi ? (Array.isArray(value) ? value : []) : value ? [value as string] : []
@@ -45,8 +49,8 @@ export default function ImageMetafield({ multi, value, previews, onChange }: Pro
     return () => window.removeEventListener('keydown', h)
   }, [lightbox])
 
-  async function uploadOne(file: File): Promise<{ gid: string; url: string }> {
-    const { blob, filename } = await convertToWebP(file)
+  async function uploadOne(file: File, filename: string): Promise<{ gid: string; url: string }> {
+    const { blob } = await convertToWebP(file)
     const data = await fileToBase64(blob)
     const res = await fetch('/api/shopify/collections/upload-file', {
       method: 'POST',
@@ -58,15 +62,25 @@ export default function ImageMetafield({ multi, value, previews, onChange }: Pro
     return { gid: json.gid, url: json.url }
   }
 
-  async function handleFiles(e: React.ChangeEvent<HTMLInputElement>) {
-    const files = Array.from(e.target.files ?? [])
-    e.target.value = ''
+  // Name uploads after the collection + field purpose (e.g. "Women Cotton Pant desktop").
+  function buildFilename(file: File, index: number): string {
+    const base = filenameBase
+      ? (multi ? `${filenameBase} ${index + 1}` : filenameBase)
+      : file.name.replace(/\.[^.]+$/, '')
+    const safe = base.replace(/[^\w\s-]/g, '').replace(/\s+/g, ' ').trim() || 'image'
+    return `${safe}.webp`
+  }
+
+  async function processFiles(all: File[]) {
+    const files = all.filter(f => f.type.startsWith('image/'))
     if (!files.length) return
     setUploading(true)
     setError(null)
     try {
+      const list = multi ? files : files.slice(0, 1)
+      const startIndex = multi ? gids.length : 0
       const uploaded: { gid: string; url: string }[] = []
-      for (const f of multi ? files : files.slice(0, 1)) uploaded.push(await uploadOne(f))
+      for (let i = 0; i < list.length; i++) uploaded.push(await uploadOne(list[i], buildFilename(list[i], startIndex + i)))
       const newPreviews = { ...previews }
       uploaded.forEach(u => { if (u.url) newPreviews[u.gid] = u.url })
       if (multi) onChange([...gids, ...uploaded.map(u => u.gid)], newPreviews)
@@ -76,6 +90,21 @@ export default function ImageMetafield({ multi, value, previews, onChange }: Pro
     } finally {
       setUploading(false)
     }
+  }
+
+  function onPick(e: React.ChangeEvent<HTMLInputElement>) {
+    const files = Array.from(e.target.files ?? [])
+    e.target.value = ''
+    if (files.length) processFiles(files)
+  }
+
+  // OS drag-and-drop (drop image files from the computer).
+  function onDropFiles(e: React.DragEvent) {
+    e.preventDefault()
+    setDropping(false)
+    if (dragIndex.current != null) return // internal reorder, not an external file drop
+    const files = Array.from(e.dataTransfer.files ?? [])
+    if (files.length) processFiles(files)
   }
 
   // Remove with a 10s undo window (mirrors the Images tab).
@@ -119,7 +148,12 @@ export default function ImageMetafield({ multi, value, previews, onChange }: Pro
 
   return (
     <div className="space-y-2.5">
-      <div className="flex flex-wrap gap-2.5">
+      <div
+        className="flex flex-wrap gap-2.5"
+        onDragOver={e => { if (dragIndex.current == null) { e.preventDefault(); setDropping(true) } }}
+        onDragLeave={e => { if (!e.currentTarget.contains(e.relatedTarget as Node)) setDropping(false) }}
+        onDrop={onDropFiles}
+      >
         {gids.map((gid, i) => (
           <div
             key={gid}
@@ -158,16 +192,22 @@ export default function ImageMetafield({ multi, value, previews, onChange }: Pro
           </div>
         ))}
 
-        <label className="w-24 h-32 rounded-xl border-2 border-dashed flex flex-col items-center justify-center gap-1 cursor-pointer transition-colors hover:border-solid" style={{ borderColor: 'var(--border-mid)', color: 'var(--text3)' }}>
+        <label
+          onDragOver={e => { e.preventDefault(); if (dragIndex.current == null) setDropping(true) }}
+          onDragLeave={() => setDropping(false)}
+          onDrop={onDropFiles}
+          className="w-24 h-32 rounded-xl border-2 border-dashed flex flex-col items-center justify-center gap-1 cursor-pointer transition-colors hover:border-solid"
+          style={{ borderColor: dropping ? 'var(--accent)' : 'var(--border-mid)', background: dropping ? 'var(--accent-soft)' : 'transparent', color: dropping ? 'var(--text)' : 'var(--text3)' }}
+        >
           {uploading ? (
             <svg className="animate-spin" width="22" height="22" viewBox="0 0 24 24" fill="none" stroke="currentColor" strokeWidth="2" strokeLinecap="round"><path d="M21 12a9 9 0 1 1-6.2-8.5" /></svg>
           ) : (
             <>
               <svg width="22" height="22" viewBox="0 0 24 24" fill="none" stroke="currentColor" strokeWidth="2" strokeLinecap="round" strokeLinejoin="round"><path d="M12 5v14M5 12h14" /></svg>
-              <span className="text-[10px] font-medium">{multi ? 'Add' : gids.length ? 'Replace' : 'Add'}</span>
+              <span className="text-[10px] font-medium text-center leading-tight px-1">{dropping ? 'Drop here' : multi ? 'Add / drop' : gids.length ? 'Replace' : 'Add / drop'}</span>
             </>
           )}
-          <input type="file" accept="image/*" multiple={multi} className="hidden" onChange={handleFiles} disabled={uploading} />
+          <input type="file" accept="image/*" multiple={multi} className="hidden" onChange={onPick} disabled={uploading} />
         </label>
       </div>
 

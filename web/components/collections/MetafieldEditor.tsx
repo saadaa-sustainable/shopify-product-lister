@@ -13,8 +13,16 @@ interface Props {
   fields: FieldState[]
   previews: Record<string, string>
   refLabels?: Record<string, string>
+  collectionTitle?: string
   onFieldChange: (key: string, value: string | string[]) => void
   onPreviews: (p: Record<string, string>) => void
+}
+
+// Uploaded image filenames per image metafield: "<Collection> <suffix>".
+const IMAGE_NAME_SUFFIX: Record<string, string> = {
+  'custom.collection_banner': 'desktop',
+  'custom.collection_banner_mobile': 'mobile',
+  'custom.specification_image': 'why you love this',
 }
 
 const inputStyle = { background: 'var(--bg-white)', borderColor: 'var(--border)', color: 'var(--text)' }
@@ -30,7 +38,7 @@ function spanClass(kind: EditorKind): string {
   return kind === 'textarea' || kind === 'multi_image' || kind === 'raw' ? 'sm:col-span-2' : ''
 }
 
-export default function MetafieldEditor({ fields, previews, refLabels, onFieldChange, onPreviews }: Props) {
+export default function MetafieldEditor({ fields, previews, refLabels, collectionTitle, onFieldChange, onPreviews }: Props) {
   const groups = { media: [] as FieldState[], content: [] as FieldState[], linked: [] as FieldState[] }
   for (const f of fields) groups[groupOf(editorForType(f.def.type))].push(f)
 
@@ -63,6 +71,7 @@ export default function MetafieldEditor({ fields, previews, refLabels, onFieldCh
             multi={kind === 'multi_image'}
             value={f.value}
             previews={previews}
+            filenameBase={collectionTitle && IMAGE_NAME_SUFFIX[fullKey] ? `${collectionTitle} ${IMAGE_NAME_SUFFIX[fullKey]}` : undefined}
             onChange={(v, p) => { onFieldChange(fullKey, v); onPreviews(p) }}
           />
         )}

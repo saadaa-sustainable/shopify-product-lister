@@ -269,6 +269,7 @@ export default function BulkEditor({ ids, onBack, onOpenDetail }: Props) {
                               fields={mf[row.id].fields}
                               previews={mf[row.id].previews}
                               refLabels={mf[row.id].refLabels}
+                              collectionTitle={row.title}
                               onFieldChange={(k, v) => mfFieldChange(row.id, k, v)}
                               onPreviews={p => mfSetPreviews(row.id, p)}
                             />

@@ -33,6 +33,7 @@ export default function CollectionDetail({ id, title, onBack }: Props) {
   const [confirmOpen, setConfirmOpen] = useState(false)
   const [imgBusy, setImgBusy] = useState(false)
   const [imgErr, setImgErr] = useState<string | null>(null)
+  const [imgDrop, setImgDrop] = useState(false)
 
   const load = useCallback(async () => {
     setLoading(true)
@@ -107,10 +108,8 @@ export default function CollectionDetail({ id, title, onBack }: Props) {
   }
 
   // Upload + set the collection's own image (WebP → Shopify Files → collectionUpdate).
-  async function uploadCollectionImage(e: React.ChangeEvent<HTMLInputElement>) {
-    const file = e.target.files?.[0]
-    e.target.value = ''
-    if (!file || !collection) return
+  async function doUploadCollectionImage(file: File) {
+    if (!collection) return
     setImgBusy(true)
     setImgErr(null)
     try {
@@ -137,6 +136,18 @@ export default function CollectionDetail({ id, title, onBack }: Props) {
     }
   }
 
+  function onImagePick(e: React.ChangeEvent<HTMLInputElement>) {
+    const file = e.target.files?.[0]
+    e.target.value = ''
+    if (file) doUploadCollectionImage(file)
+  }
+  function onImageDrop(e: React.DragEvent) {
+    e.preventDefault()
+    setImgDrop(false)
+    const file = Array.from(e.dataTransfer.files ?? []).find(f => f.type.startsWith('image/'))
+    if (file) doUploadCollectionImage(file)
+  }
+
   const liveUrl = collection ? `https://${STORE_DOMAIN}/collections/${collection.handle}` : '#'
   const adminUrl = collection ? `https://admin.shopify.com/store/${ADMIN_STORE}/collections/${numericId(collection.id)}` : '#'
 
@@ -161,14 +172,20 @@ export default function CollectionDetail({ id, title, onBack }: Props) {
           <div className="grid gap-4 lg:grid-cols-3 items-start">
             {/* Summary tile */}
             <div className="lg:col-span-1 rounded-2xl border overflow-hidden flex flex-col" style={{ background: 'var(--surface)', borderColor: 'var(--border)', boxShadow: 'var(--shadow-sm)' }}>
-              <label className="group/img aspect-square relative flex items-center justify-center cursor-pointer" style={{ background: 'var(--bg-muted)' }}>
+              <label
+                onDragOver={e => { e.preventDefault(); setImgDrop(true) }}
+                onDragLeave={() => setImgDrop(false)}
+                onDrop={onImageDrop}
+                className="group/img aspect-square relative flex items-center justify-center cursor-pointer transition-colors"
+                style={{ background: 'var(--bg-muted)', outline: imgDrop ? '2px dashed var(--accent)' : 'none', outlineOffset: '-4px' }}
+              >
                 {collection.image ? (
                   // eslint-disable-next-line @next/next/no-img-element
                   <img src={collection.image} alt="" className="w-full h-full object-contain" />
                 ) : (
                   <div className="flex flex-col items-center gap-1.5" style={{ color: 'var(--text3)' }}>
                     <svg width="28" height="28" viewBox="0 0 24 24" fill="none" stroke="currentColor" strokeWidth="1.5" strokeLinecap="round" strokeLinejoin="round"><rect x="3" y="3" width="18" height="18" rx="2" /><circle cx="9" cy="9" r="2" /><path d="m21 15-3.1-3.1a2 2 0 0 0-2.8 0L6 21" /></svg>
-                    <span className="text-xs font-medium">Add collection image</span>
+                    <span className="text-xs font-medium">{imgDrop ? 'Drop to upload' : 'Add image — click or drop'}</span>
                   </div>
                 )}
                 {/* Hover overlay change-image affordance */}
@@ -179,13 +196,13 @@ export default function CollectionDetail({ id, title, onBack }: Props) {
                     ) : (
                       <svg width="13" height="13" viewBox="0 0 24 24" fill="none" stroke="currentColor" strokeWidth="2.2" strokeLinecap="round" strokeLinejoin="round"><path d="M12 5v14M5 12h14" /></svg>
                     )}
-                    {imgBusy ? 'Uploading…' : collection.image ? 'Change image' : 'Add image'}
+                    {imgBusy ? 'Uploading…' : imgDrop ? 'Drop to upload' : collection.image ? 'Change image' : 'Add image'}
                   </span>
                 </div>
                 <span className="absolute top-3 left-3 text-[11px] font-semibold px-2 py-1 rounded-full" style={{ background: 'var(--accent-warm-tint)', color: 'var(--text)' }}>
                   {collection.isSmart ? 'Smart' : 'Manual'}
                 </span>
-                <input type="file" accept="image/*" className="hidden" onChange={uploadCollectionImage} disabled={imgBusy} />
+                <input type="file" accept="image/*" className="hidden" onChange={onImagePick} disabled={imgBusy} />
               </label>
               {imgErr && <p className="px-4 pt-2 text-xs" style={{ color: 'var(--error-text)' }}>{imgErr}</p>}
               <div className="p-4 flex-1 flex flex-col">
@@ -257,7 +274,7 @@ export default function CollectionDetail({ id, title, onBack }: Props) {
                 </span>
               )}
             </div>
-            <MetafieldEditor fields={fields} previews={previews} refLabels={refLabels} onFieldChange={onFieldChange} onPreviews={setPreviews} />
+            <MetafieldEditor fields={fields} previews={previews} refLabels={refLabels} collectionTitle={collection.title} onFieldChange={onFieldChange} onPreviews={setPreviews} />
           </div>
         </>
       )}
