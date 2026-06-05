@@ -1,4 +1,5 @@
 import { NextRequest, NextResponse } from 'next/server'
+import { baseSku } from '@/lib/sku-base'
 
 export const runtime = 'nodejs'
 
@@ -12,7 +13,7 @@ export async function GET(req: NextRequest) {
   }
 
   const q = req.nextUrl.searchParams.get('q') ?? ''
-  const nodeFields = `id title handle featuredImage { url } images(first: 30) { edges { node { id url } } }`
+  const nodeFields = `id title handle featuredImage { url } skuVar: variants(first: 1) { edges { node { sku } } } images(first: 30) { edges { node { id url } } }`
   const query = q
     ? `query ProductSearch($q: String!) { products(first: 24, query: $q) { edges { node { ${nodeFields} } } } }`
     : `{ products(first: 24, sortKey: UPDATED_AT, reverse: true) { edges { node { ${nodeFields} } } } }`
@@ -32,6 +33,7 @@ export async function GET(req: NextRequest) {
     node: {
       id: string; title: string; handle: string
       featuredImage?: { url: string }
+      skuVar?: { edges: { node: { sku: string | null } }[] }
       images?: { edges: { node: { id: string; url: string } }[] }
     }
   }) => ({
@@ -39,6 +41,7 @@ export async function GET(req: NextRequest) {
     gid: e.node.id,
     title: e.node.title,
     handle: e.node.handle,
+    sku: baseSku(e.node.skuVar?.edges?.[0]?.node?.sku || ''),
     image: e.node.featuredImage?.url ?? null,
     images: (e.node.images?.edges ?? []).map(img => ({
       gid: img.node.id,

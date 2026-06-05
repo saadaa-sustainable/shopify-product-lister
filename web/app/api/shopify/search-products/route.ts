@@ -1,5 +1,6 @@
 import { NextRequest, NextResponse } from 'next/server'
 import { clientFromEnv } from '@/lib/shopify-client'
+import { baseSku } from '@/lib/sku-base'
 
 export const runtime = 'nodejs'
 
@@ -108,6 +109,7 @@ export async function POST(req: NextRequest) {
               handle
               featuredImage { url }
               variantsCount { count }
+              skuVar: variants(first: 1) { edges { node { sku } } }
               ${priceFragment}
               ${imagesFragment}
               ${optionsFragment}
@@ -131,6 +133,7 @@ export async function POST(req: NextRequest) {
       featuredImage: { url: string } | null
       variantsCount: { count: number }
       handle: string
+      skuVar?: { edges: { node: { sku: string | null } }[] }
       variants?: { edges: { node: { price: string } }[] }
       images?: { edges: { node: { id: string; url: string } }[] }
       options?: { name: string; values: string[] }[]
@@ -169,6 +172,7 @@ export async function POST(req: NextRequest) {
       image: p.featuredImage?.url || null,
       variantCount: p.variantsCount?.count ?? 0,
       handle: p.handle || '',
+      sku: baseSku(p.skuVar?.edges?.[0]?.node?.sku || ''),
       price: p.variants?.edges?.[0]?.node?.price || '',
       images: p.images?.edges?.map(img => ({
         gid: img.node.id,

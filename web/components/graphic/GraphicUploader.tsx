@@ -54,6 +54,7 @@ interface Product {
   handle: string
   image: string | null
   images: ProductImage[]
+  sku?: string
 }
 
 interface UploadState {
@@ -167,21 +168,24 @@ export default function GraphicUploader() {
     }
   }
 
-  const handleFiles = useCallback(async (productId: string, files: File[]) => {
+  const handleFiles = useCallback(async (productId: string, files: File[], sku?: string, startIndex = 0) => {
     const imageFiles = files.filter(f => f.type.startsWith('image/'))
     if (!imageFiles.length) return
 
     setUploadStates(s => ({ ...s, [productId]: { status: 'uploading', count: 0, total: imageFiles.length } }))
     let uploaded = 0
 
-    for (const file of imageFiles) {
+    for (let i = 0; i < imageFiles.length; i++) {
+      const file = imageFiles[i]
       try {
         const { blob, filename: webpName } = await convertToWebP(file)
         const base64 = await fileToBase64(blob)
+        // Name uploads after the product's base SKU: <SKU>_<n>.webp (e.g. SDCFDBL_1).
+        const filename = sku ? `${sku}_${startIndex + i + 1}.webp` : webpName
         const res = await fetch('/api/shopify/upload-image', {
           method: 'POST',
           headers: { 'Content-Type': 'application/json' },
-          body: JSON.stringify({ productId, attachment: base64, filename: webpName }),
+          body: JSON.stringify({ productId, attachment: base64, filename }),
         })
         if (res.ok) {
           uploaded++
@@ -212,7 +216,10 @@ export default function GraphicUploader() {
 
   function onFilePick(productId: string, e: React.ChangeEvent<HTMLInputElement>) {
     const files = Array.from(e.target.files ?? [])
-    if (files.length) handleFiles(productId, files)
+    if (files.length) {
+      const product = products.find(p => p.id === productId)
+      handleFiles(productId, files, product?.sku, productImages[productId]?.length ?? 0)
+    }
     e.target.value = ''
   }
 
@@ -220,7 +227,8 @@ export default function GraphicUploader() {
     e.preventDefault()
     if (dragFrom.current) return
     const files = Array.from(e.dataTransfer.files)
-    handleFiles(productId, files)
+    const product = products.find(p => p.id === productId)
+    handleFiles(productId, files, product?.sku, productImages[productId]?.length ?? 0)
   }
 
   function onDragStartImage(productId: string, index: number) {
