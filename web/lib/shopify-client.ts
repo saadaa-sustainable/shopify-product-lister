@@ -1,3 +1,34 @@
+import type { CollectionMetafieldDef } from '@/lib/collection-metafields'
+import type { RuleInput } from '@/lib/collection-rules'
+
+export interface CollectionSummary {
+  id: string
+  title: string
+  handle: string
+  image: string | null
+  productsCount: number
+  updatedAt: string
+  isSmart: boolean
+}
+
+export interface CollectionRuleSet {
+  appliedDisjunctively: boolean
+  rules: { column: string; relation: string; condition: string }[]
+}
+
+export interface CollectionMetafieldValue {
+  namespace: string
+  key: string
+  type: string
+  value: string
+}
+
+export interface CollectionDetail extends CollectionSummary {
+  descriptionHtml: string
+  ruleSet: CollectionRuleSet | null
+  metafields: CollectionMetafieldValue[]
+}
+
 export interface MetafieldDef {
   id: string
   name: string
@@ -284,6 +315,204 @@ export class ShopifyClient {
 
     const data = await this.graphql<ProductsResult>(gql, { q: queryStr })
     return (data?.products?.edges ?? []).map(e => e.node.title)
+  }
+
+  // ── Collections ─────────────────────────────────────────────────────────
+
+  async listCollections(opts: { q?: string; type?: 'smart' | 'custom'; first?: number }): Promise<CollectionSummary[]> {
+    const parts: string[] = []
+    if (opts.q?.trim()) parts.push(`title:*${opts.q.trim()}*`)
+    if (opts.type) parts.push(`collection_type:${opts.type}`)
+    const query = parts.join(' AND ') || null
+
+    type Node = { id: string; title: string; handle: string; updatedAt: string; image: { url: string } | null; productsCount: { count: number } | null; ruleSet: { appliedDisjunctively: boolean } | null }
+    const data = await this.graphql<{ collections: { edges: { node: Node }[] } }>(
+      `query Cols($q: String, $first: Int!) {
+        collections(first: $first, sortKey: ID, reverse: true, query: $q) {
+          edges { node { id title handle updatedAt image { url } productsCount { count } ruleSet { appliedDisjunctively } } }
+        }
+      }`,
+      { q: query, first: opts.first ?? 25 },
+    )
+    return data.collections.edges.map(({ node }) => ({
+      id: node.id,
+      title: node.title,
+      handle: node.handle,
+      image: node.image?.url ?? null,
+      productsCount: node.productsCount?.count ?? 0,
+      updatedAt: node.updatedAt,
+      isSmart: node.ruleSet != null,
+    }))
+  }
+
+  async getCollection(id: string): Promise<CollectionDetail | null> {
+    type Raw = {
+      id: string; title: string; handle: string; descriptionHtml: string | null; updatedAt: string
+      image: { url: string } | null; productsCount: { count: number } | null
+      ruleSet: CollectionRuleSet | null
+      metafields: { edges: { node: CollectionMetafieldValue }[] }
+    }
+    const data = await this.graphql<{ collection: Raw | null }>(
+      `query Col($id: ID!) {
+        collection(id: $id) {
+          id title handle descriptionHtml updatedAt
+          image { url }
+          productsCount { count }
+          ruleSet { appliedDisjunctively rules { column relation condition } }
+          metafields(first: 100) { edges { node { namespace key type value } } }
+        }
+      }`,
+      { id },
+    )
+    const c = data.collection
+    if (!c) return null
+    return {
+      id: c.id,
+      title: c.title,
+      handle: c.handle,
+      descriptionHtml: c.descriptionHtml ?? '',
+      updatedAt: c.updatedAt,
+      image: c.image?.url ?? null,
+      productsCount: c.productsCount?.count ?? 0,
+      isSmart: c.ruleSet != null,
+      ruleSet: c.ruleSet,
+      metafields: c.metafields.edges.map(e => e.node),
+    }
+  }
+
+  async loadCollectionMetafieldDefinitions(): Promise<CollectionMetafieldDef[]> {
+    const out: CollectionMetafieldDef[] = []
+    let cursor: string | null = null
+    const query = `
+      query Defs($cursor: String) {
+        metafieldDefinitions(first: 100, ownerType: COLLECTION, after: $cursor) {
+          edges { node { id name namespace key type { name } description validations { name value } } }
+          pageInfo { hasNextPage endCursor }
+        }
+      }`
+    while (true) {
+      type RawDef = { id: string; name: string; namespace: string; key: string; type: { name: string }; description: string | null; validations: { name: string; value: string }[] }
+      type Page = { metafieldDefinitions: { edges: { node: RawDef }[]; pageInfo: { hasNextPage: boolean; endCursor: string } } }
+      const data: Page = await this.graphql<Page>(query, { cursor })
+      for (const { node } of data.metafieldDefinitions.edges) {
+        const moDef = (node.validations ?? []).find(v => v.name === 'metaobject_definition_id')?.value ?? null
+        out.push({
+          id: node.id, name: node.name, namespace: node.namespace, key: node.key,
+          type: node.type.name, description: node.description ?? undefined, metaobjectDefinitionId: moDef,
+        })
+      }
+      if (!data.metafieldDefinitions.pageInfo.hasNextPage) break
+      cursor = data.metafieldDefinitions.pageInfo.endCursor
+    }
+    return out
+  }
+
+  async createCollection(input: {
+    title: string
+    descriptionHtml?: string
+    imageSrc?: string | null
+    ruleSet?: { appliedDisjunctively: boolean; rules: RuleInput[] } | null
+  }): Promise<{ id: string; handle: string; userErrors: string[] }> {
+    const collectionInput: Record<string, unknown> = { title: input.title }
+    if (input.descriptionHtml) collectionInput.descriptionHtml = input.descriptionHtml
+    if (input.imageSrc) collectionInput.image = { src: input.imageSrc }
+    if (input.ruleSet) collectionInput.ruleSet = input.ruleSet
+
+    const data = await this.graphql<{ collectionCreate: { collection: { id: string; handle: string } | null; userErrors: { field: string; message: string }[] } }>(
+      `mutation Create($input: CollectionInput!) {
+        collectionCreate(input: $input) { collection { id handle } userErrors { field message } }
+      }`,
+      { input: collectionInput },
+    )
+    const r = data.collectionCreate
+    return { id: r.collection?.id ?? '', handle: r.collection?.handle ?? '', userErrors: r.userErrors.map(u => `${u.field}: ${u.message}`) }
+  }
+
+  async addProductsToCollection(collectionId: string, productIds: string[]): Promise<string[]> {
+    if (!productIds.length) return []
+    const data = await this.graphql<{ collectionAddProducts: { userErrors: { field: string; message: string }[] } }>(
+      `mutation Add($id: ID!, $productIds: [ID!]!) {
+        collectionAddProducts(id: $id, productIds: $productIds) { userErrors { field message } }
+      }`,
+      { id: collectionId, productIds },
+    )
+    return data.collectionAddProducts.userErrors.map(u => u.message)
+  }
+
+  async setCollectionMetafields(ownerId: string, metafields: CollectionMetafieldValue[]): Promise<string[]> {
+    if (!metafields.length) return []
+    const data = await this.graphql<{ metafieldsSet: { userErrors: { field: string; message: string }[] } }>(
+      `mutation Set($metafields: [MetafieldsSetInput!]!) {
+        metafieldsSet(metafields: $metafields) { userErrors { field message } }
+      }`,
+      { metafields: metafields.map(m => ({ ownerId, namespace: m.namespace, key: m.key, type: m.type, value: m.value })) },
+    )
+    return data.metafieldsSet.userErrors.map(u => `${u.field}: ${u.message}`)
+  }
+
+  async uploadFileWebp(opts: { filename: string; mimeType: string; bytes: Uint8Array }): Promise<{ gid: string; url: string }> {
+    const staged = await this.graphql<{ stagedUploadsCreate: { stagedTargets: { url: string; resourceUrl: string; parameters: { name: string; value: string }[] }[]; userErrors: { message: string }[] } }>(
+      `mutation Staged($input: [StagedUploadInput!]!) {
+        stagedUploadsCreate(input: $input) {
+          stagedTargets { url resourceUrl parameters { name value } }
+          userErrors { message }
+        }
+      }`,
+      { input: [{ resource: 'FILE', filename: opts.filename, mimeType: opts.mimeType, httpMethod: 'POST' }] },
+    )
+    const target = staged.stagedUploadsCreate.stagedTargets[0]
+    if (!target) throw new Error('Staged upload target missing: ' + JSON.stringify(staged.stagedUploadsCreate.userErrors))
+
+    const form = new FormData()
+    for (const p of target.parameters) form.append(p.name, p.value)
+    form.append('file', new Blob([opts.bytes.buffer as ArrayBuffer], { type: opts.mimeType }), opts.filename)
+    const up = await fetch(target.url, { method: 'POST', body: form })
+    if (!up.ok && up.status !== 201) throw new Error(`Staged upload failed: HTTP ${up.status}: ${await up.text()}`)
+
+    const created = await this.graphql<{ fileCreate: { files: { id: string }[]; userErrors: { message: string }[] } }>(
+      `mutation FileCreate($files: [FileCreateInput!]!) {
+        fileCreate(files: $files) { files { id } userErrors { message } }
+      }`,
+      { files: [{ originalSource: target.resourceUrl, contentType: 'IMAGE' }] },
+    )
+    const fileId = created.fileCreate.files[0]?.id
+    if (!fileId) throw new Error('fileCreate failed: ' + JSON.stringify(created.fileCreate.userErrors))
+
+    for (let i = 0; i < 15; i++) {
+      const node = await this.graphql<{ node: { fileStatus: string; image: { url: string } | null } | null }>(
+        `query Node($id: ID!) { node(id: $id) { ... on MediaImage { fileStatus image { url } } } }`,
+        { id: fileId },
+      )
+      const status = node.node?.fileStatus
+      if (status === 'READY') return { gid: fileId, url: node.node?.image?.url ?? '' }
+      if (status === 'FAILED') throw new Error('File processing failed on Shopify')
+      await new Promise(r => setTimeout(r, 1000))
+    }
+    return { gid: fileId, url: '' } // metafield only needs the GID
+  }
+
+  async listPages(q?: string): Promise<{ id: string; title: string }[]> {
+    const query = q?.trim() ? `title:*${q.trim()}*` : null
+    const data = await this.graphql<{ pages: { edges: { node: { id: string; title: string } }[] } }>(
+      `query Pages($q: String) { pages(first: 50, query: $q) { edges { node { id title } } } }`,
+      { q: query },
+    )
+    return data.pages.edges.map(e => e.node)
+  }
+
+  async listMetaobjectsByDefinition(definitionGid: string, q?: string): Promise<{ id: string; displayName: string }[]> {
+    const type = await this.getMetaobjectTypeForDef(definitionGid)
+    if (!type) return []
+    const data = await this.graphql<{ metaobjects: { edges: { node: { id: string; displayName: string } }[] } }>(
+      `query MOs($type: String!) { metaobjects(type: $type, first: 100) { edges { node { id displayName } } } }`,
+      { type },
+    )
+    let list = data.metaobjects.edges.map(e => e.node)
+    if (q?.trim()) {
+      const s = q.trim().toLowerCase()
+      list = list.filter(m => m.displayName.toLowerCase().includes(s))
+    }
+    return list
   }
 }
 
