@@ -34,7 +34,9 @@ export default function RefPicker({ kind, def, value, onChange }: Props) {
       } else if (kind === 'metaobject_ref' || kind === 'metaobject_ref_list') {
         url = `/api/shopify/collections/metaobjects?definitionId=${encodeURIComponent(def.metaobjectDefinitionId ?? '')}&q=${encodeURIComponent(search)}`
       } else {
-        // product_ref / product_ref_list use POST search-products; ids are numeric -> wrap as GIDs
+        // product_ref / product_ref_list use POST search-products; ids are numeric -> wrap as GIDs.
+        // search-products has no "all products" query, so on empty search we send 'a' as a broad
+        // seed term (matches most titles). Users type to narrow; products with no 'a' need a search.
         const res = await fetch('/api/shopify/search-products', {
           method: 'POST',
           headers: { 'Content-Type': 'application/json' },

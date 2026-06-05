@@ -39,7 +39,14 @@ export default function CreateCollectionForm({ onBack, onCreated }: Props) {
       })
       const json = await res.json()
       if (!res.ok) throw new Error(json.error || 'Image upload failed')
-      setImageSrc(json.url || null)
+      // collectionCreate needs the CDN URL as image.src. If Shopify is still
+      // processing the file (poll timed out → empty url), don't silently drop it.
+      if (!json.url) {
+        setImageSrc(null)
+        setError('Image is still processing on Shopify — wait a moment and re-upload before creating, or create without it and add the image later.')
+        return
+      }
+      setImageSrc(json.url)
     } catch (err) {
       setError(err instanceof Error ? err.message : 'Image upload failed')
     } finally {

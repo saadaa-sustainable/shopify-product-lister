@@ -436,7 +436,7 @@ export class ShopifyClient {
       }`,
       { id: collectionId, productIds },
     )
-    return data.collectionAddProducts.userErrors.map(u => u.message)
+    return (data.collectionAddProducts?.userErrors ?? []).map(u => u.message)
   }
 
   async setCollectionMetafields(ownerId: string, metafields: CollectionMetafieldValue[]): Promise<string[]> {
@@ -447,7 +447,7 @@ export class ShopifyClient {
       }`,
       { metafields: metafields.map(m => ({ ownerId, namespace: m.namespace, key: m.key, type: m.type, value: m.value })) },
     )
-    return data.metafieldsSet.userErrors.map(u => `${u.field}: ${u.message}`)
+    return (data.metafieldsSet?.userErrors ?? []).map(u => `${u.field}: ${u.message}`)
   }
 
   async uploadFileWebp(opts: { filename: string; mimeType: string; bytes: Uint8Array }): Promise<{ gid: string; url: string }> {
