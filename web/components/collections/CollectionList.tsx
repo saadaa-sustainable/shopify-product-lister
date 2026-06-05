@@ -6,6 +6,7 @@ import type { CollectionSummary } from '@/lib/shopify-client'
 interface Props {
   onOpen: (c: { id: string; title: string }) => void
   onCreate: () => void
+  canCreate?: boolean
 }
 
 function GridIcon({ size = 22 }: { size?: number }) {
@@ -16,7 +17,7 @@ function GridIcon({ size = 22 }: { size?: number }) {
   )
 }
 
-export default function CollectionList({ onOpen, onCreate }: Props) {
+export default function CollectionList({ onOpen, onCreate, canCreate = false }: Props) {
   const [q, setQ] = useState('')
   const [type, setType] = useState<'' | 'smart' | 'custom'>('')
   const [items, setItems] = useState<CollectionSummary[]>([])
@@ -56,14 +57,16 @@ export default function CollectionList({ onOpen, onCreate }: Props) {
           <h1 className="text-2xl font-bold tracking-tight" style={{ color: 'var(--text)' }}>Collections</h1>
           <p className="text-sm mt-0.5" style={{ color: 'var(--text3)' }}>Create, find, and update collection metafields.</p>
         </div>
-        <button
-          onClick={onCreate}
-          className="inline-flex items-center gap-2 px-4 py-2.5 rounded-xl text-sm font-semibold transition-all active:scale-[0.98] hover:brightness-105 self-start sm:self-auto"
-          style={{ background: 'var(--accent)', color: 'var(--text-primary)' }}
-        >
-          <svg width="16" height="16" viewBox="0 0 24 24" fill="none" stroke="currentColor" strokeWidth="2.4" strokeLinecap="round" strokeLinejoin="round"><path d="M12 5v14M5 12h14" /></svg>
-          New collection
-        </button>
+        {canCreate && (
+          <button
+            onClick={onCreate}
+            className="inline-flex items-center gap-2 px-4 py-2.5 rounded-xl text-sm font-semibold transition-all active:scale-[0.98] hover:brightness-105 self-start sm:self-auto"
+            style={{ background: 'var(--accent)', color: 'var(--text-primary)' }}
+          >
+            <svg width="16" height="16" viewBox="0 0 24 24" fill="none" stroke="currentColor" strokeWidth="2.4" strokeLinecap="round" strokeLinejoin="round"><path d="M12 5v14M5 12h14" /></svg>
+            New collection
+          </button>
+        )}
       </div>
 
       {/* Search row */}

@@ -283,20 +283,32 @@ export default function CollectionDetail({ id, title, onBack }: Props) {
             <span className="text-xs" style={{ color: 'var(--text3)' }}>
               {changed.length > 0 ? `${changed.length} field${changed.length === 1 ? '' : 's'} ready to write` : saved ? 'All changes saved' : 'No changes'}
             </span>
-            {saved && (
+            {saved && changed.length === 0 && (
               <span className="inline-flex items-center gap-1 text-xs font-medium" style={{ color: '#16a34a' }}>
                 <svg width="14" height="14" viewBox="0 0 24 24" fill="none" stroke="currentColor" strokeWidth="2.5" strokeLinecap="round" strokeLinejoin="round"><path d="M20 6 9 17l-5-5" /></svg>
                 Saved
               </span>
             )}
-            <button
-              onClick={() => setConfirmOpen(true)}
-              disabled={saving || changed.length === 0}
-              className="ml-auto px-5 py-2.5 rounded-xl text-sm font-semibold transition-all disabled:opacity-40 disabled:cursor-not-allowed enabled:hover:brightness-105 active:scale-[0.98]"
-              style={{ background: 'var(--accent)', color: 'var(--text-primary)' }}
-            >
-              {saving ? 'Saving…' : 'Save metafields'}
-            </button>
+            <div className="ml-auto flex items-center gap-2">
+              {changed.length > 0 && (
+                <button
+                  onClick={load}
+                  disabled={saving}
+                  className="px-4 py-2.5 rounded-xl text-sm font-semibold border transition-colors hover:opacity-80 disabled:opacity-50"
+                  style={{ borderColor: 'var(--border-mid)', color: 'var(--text2)' }}
+                >
+                  Clear changes
+                </button>
+              )}
+              <button
+                onClick={() => setConfirmOpen(true)}
+                disabled={saving || changed.length === 0}
+                className="px-5 py-2.5 rounded-xl text-sm font-semibold transition-all disabled:opacity-40 disabled:cursor-not-allowed enabled:hover:brightness-105 active:scale-[0.98]"
+                style={{ background: 'var(--accent)', color: 'var(--text-primary)' }}
+              >
+                {saving ? 'Saving…' : 'Save metafields'}
+              </button>
+            </div>
           </div>
         </div>
       )}
