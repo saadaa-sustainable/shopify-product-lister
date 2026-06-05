@@ -334,7 +334,7 @@ export class ShopifyClient {
       }`,
       { q: query, first: opts.first ?? 25 },
     )
-    return data.collections.edges.map(({ node }) => ({
+    return (data?.collections?.edges ?? []).map(({ node }) => ({
       id: node.id,
       title: node.title,
       handle: node.handle,
@@ -500,7 +500,7 @@ export class ShopifyClient {
       `query Pages($q: String) { pages(first: 50, query: $q) { edges { node { id title } } } }`,
       { q: query },
     )
-    return data.pages.edges.map(e => e.node)
+    return (data?.pages?.edges ?? []).map(e => e.node)
   }
 
   async listMetaobjectsByDefinition(definitionGid: string, q?: string): Promise<{ id: string; displayName: string }[]> {
@@ -510,7 +510,7 @@ export class ShopifyClient {
       `query MOs($type: String!) { metaobjects(type: $type, first: 100) { edges { node { id displayName } } } }`,
       { type },
     )
-    let list = data.metaobjects.edges.map(e => e.node)
+    let list = (data?.metaobjects?.edges ?? []).map(e => e.node)
     if (q?.trim()) {
       const s = q.trim().toLowerCase()
       list = list.filter(m => m.displayName.toLowerCase().includes(s))
