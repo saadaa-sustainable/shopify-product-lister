@@ -1,6 +1,7 @@
 'use client'
 
 import { useState, useCallback } from 'react'
+import CollectionList from './CollectionList'
 
 export type Mode =
   | { name: 'list' }
@@ -19,7 +20,7 @@ export default function CollectionManager() {
   return (
     <div className="space-y-5">
       {mode.name === 'list' && (
-        <Placeholder label="List view (Task 13)" onCreate={openCreate} />
+        <CollectionList onOpen={openDetail} onCreate={openCreate} />
       )}
       {mode.name === 'create' && (
         <Placeholder label="Create view (Task 14)" onBack={openList} />
@@ -27,8 +28,6 @@ export default function CollectionManager() {
       {mode.name === 'detail' && (
         <Placeholder label={`Detail view for ${mode.title} (Task 15)`} onBack={openList} />
       )}
-      {/* openDetail wired in Task 13 */}
-      <span className="hidden">{typeof openDetail}</span>
     </div>
   )
 }
