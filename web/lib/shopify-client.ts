@@ -465,7 +465,10 @@ export class ShopifyClient {
 
     const form = new FormData()
     for (const p of target.parameters) form.append(p.name, p.value)
-    form.append('file', new Blob([opts.bytes.buffer as ArrayBuffer], { type: opts.mimeType }), opts.filename)
+    // Slice the exact byte range — Buffer.from() can return a view into Node's shared
+    // pool, so opts.bytes.buffer may be larger than the data. .slice() copies just this view.
+    const fileBytes = opts.bytes.buffer.slice(opts.bytes.byteOffset, opts.bytes.byteOffset + opts.bytes.byteLength) as ArrayBuffer
+    form.append('file', new Blob([fileBytes], { type: opts.mimeType }), opts.filename)
     const up = await fetch(target.url, { method: 'POST', body: form })
     if (!up.ok && up.status !== 201) throw new Error(`Staged upload failed: HTTP ${up.status}: ${await up.text()}`)
 
