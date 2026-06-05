@@ -3,7 +3,7 @@
 import { useState, useEffect, useCallback, useMemo } from 'react'
 import type { CollectionDetail as CollectionDetailData, CollectionMetafieldValue } from '@/lib/shopify-client'
 import type { CollectionMetafieldDef } from '@/lib/collection-metafields'
-import { parseMetafieldValue, serializeMetafieldValue } from '@/lib/collection-metafields'
+import { parseMetafieldValue, serializeMetafieldValue, filterEditableDefs } from '@/lib/collection-metafields'
 import { convertToWebP, fileToBase64 } from '@/lib/image-webp'
 import MetafieldEditor, { type FieldState } from './MetafieldEditor'
 
@@ -15,15 +15,6 @@ interface Props {
 
 const STORE_DOMAIN = 'saadaa.in'
 const ADMIN_STORE = 'saadaa-design'
-
-// Only these collection metafields are editable in the tool, in this order.
-const EDITABLE_KEYS = [
-  'custom.collection_banner',          // banner desktop
-  'custom.collection_banner_mobile',   // banner mobile
-  'custom.specification_image',        // why you will love this
-  'custom.faq2',                       // FAQ (metaobject)
-]
-const KEY_ORDER = new Map(EDITABLE_KEYS.map((k, i) => [k, i]))
 
 function numericId(gid: string): string {
   return gid.split('/').pop() ?? gid
@@ -51,9 +42,7 @@ export default function CollectionDetail({ id, title, onBack }: Props) {
       const data = await res.json()
       if (!res.ok) throw new Error(data.error || 'Load failed')
       const col: CollectionDetailData = data.collection
-      const defs: CollectionMetafieldDef[] = (data.definitions as CollectionMetafieldDef[])
-        .filter(d => KEY_ORDER.has(`${d.namespace}.${d.key}`))
-        .sort((a, b) => KEY_ORDER.get(`${a.namespace}.${a.key}`)! - KEY_ORDER.get(`${b.namespace}.${b.key}`)!)
+      const defs: CollectionMetafieldDef[] = filterEditableDefs(data.definitions as CollectionMetafieldDef[])
       setCollection(col)
       setPreviews(col.previews ?? {})
       setRefLabels(col.refLabels ?? {})

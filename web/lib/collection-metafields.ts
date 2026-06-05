@@ -46,6 +46,22 @@ export function isImageEditor(kind: EditorKind): boolean {
   return kind === 'image' || kind === 'multi_image'
 }
 
+// Only these collection metafields are editable in the tool, in this order.
+export const EDITABLE_COLLECTION_METAFIELD_KEYS = [
+  'custom.collection_banner',          // banner desktop
+  'custom.collection_banner_mobile',   // banner mobile
+  'custom.specification_image',        // why you will love this
+  'custom.faq2',                       // FAQ (metaobject)
+]
+
+// Filter + order metafield definitions down to the editable set.
+export function filterEditableDefs<T extends { namespace: string; key: string }>(defs: T[]): T[] {
+  const order = new Map(EDITABLE_COLLECTION_METAFIELD_KEYS.map((k, i) => [k, i]))
+  return defs
+    .filter(d => order.has(`${d.namespace}.${d.key}`))
+    .sort((a, b) => order.get(`${a.namespace}.${a.key}`)! - order.get(`${b.namespace}.${b.key}`)!)
+}
+
 export function isListEditor(kind: EditorKind): boolean {
   return LIST_EDITORS.includes(kind)
 }

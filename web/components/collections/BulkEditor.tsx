@@ -1,6 +1,9 @@
 'use client'
 
-import { useState, useEffect, useMemo } from 'react'
+import { useState, useEffect, useMemo, Fragment } from 'react'
+import MetafieldEditor, { type FieldState } from './MetafieldEditor'
+import { parseMetafieldValue, serializeMetafieldValue, filterEditableDefs, type CollectionMetafieldDef } from '@/lib/collection-metafields'
+import type { CollectionMetafieldValue } from '@/lib/shopify-client'
 
 interface Core {
   id: string
@@ -16,6 +19,14 @@ interface Core {
 
 type Field = 'title' | 'descriptionHtml' | 'templateSuffix' | 'seoTitle' | 'seoDescription'
 type Edits = Partial<Record<Field, string>>
+
+interface MfState {
+  fields: FieldState[]
+  previews: Record<string, string>
+  refLabels: Record<string, string>
+  initial: Record<string, string>
+  loading: boolean
+}
 
 const COLUMNS: { field: Field; label: string; kind: 'text' | 'area'; width: string }[] = [
   { field: 'title', label: 'Title', kind: 'text', width: 'min-w-[15rem]' },
@@ -34,6 +45,8 @@ interface Props {
 export default function BulkEditor({ ids, onBack, onOpenDetail }: Props) {
   const [rows, setRows] = useState<Core[]>([])
   const [edits, setEdits] = useState<Record<string, Edits>>({})
+  const [mf, setMf] = useState<Record<string, MfState>>({})
+  const [expanded, setExpanded] = useState<Set<string>>(new Set())
   const [loading, setLoading] = useState(true)
   const [error, setError] = useState<string | null>(null)
   const [confirmOpen, setConfirmOpen] = useState(false)
@@ -60,6 +73,7 @@ export default function BulkEditor({ ids, onBack, onOpenDetail }: Props) {
     return () => { active = false }
   }, [ids])
 
+  // ── Core field editing ──────────────────────────────────────────────────
   function orig(row: Core, f: Field): string {
     return f === 'templateSuffix' ? (row.templateSuffix ?? '') : (row[f] as string)
   }
@@ -72,37 +86,82 @@ export default function BulkEditor({ ids, onBack, onOpenDetail }: Props) {
     setEdits(prev => ({ ...prev, [id]: { ...prev[id], [f]: v } }))
   }
 
-  // Per-row changed field list.
-  const changes = useMemo(() => {
-    return rows
-      .map(row => {
-        const fields = (Object.keys(edits[row.id] ?? {}) as Field[]).filter(f => (edits[row.id]?.[f] ?? '') !== orig(row, f))
-        return { row, fields }
+  // ── Metafield editing (lazy per row) ────────────────────────────────────
+  async function toggleExpand(id: string) {
+    setExpanded(s => { const n = new Set(s); if (n.has(id)) n.delete(id); else n.add(id); return n })
+    if (mf[id]) return
+    setMf(prev => ({ ...prev, [id]: { fields: [], previews: {}, refLabels: {}, initial: {}, loading: true } }))
+    try {
+      const res = await fetch(`/api/shopify/collections/${encodeURIComponent(id)}`)
+      const data = await res.json()
+      if (!res.ok) throw new Error(data.error || 'Load failed')
+      const col = data.collection
+      const defs = filterEditableDefs(data.definitions as CollectionMetafieldDef[])
+      const existing = new Map((col.metafields as CollectionMetafieldValue[]).map(m => [`${m.namespace}.${m.key}`, m]))
+      const fields: FieldState[] = defs.map(def => {
+        const cur = existing.get(`${def.namespace}.${def.key}`)
+        return { def, value: parseMetafieldValue(def.type, cur?.value ?? null) as string | string[] }
       })
-      .filter(x => x.fields.length > 0)
-  }, [rows, edits])
+      const initial: Record<string, string> = {}
+      for (const f of fields) initial[`${f.def.namespace}.${f.def.key}`] = serializeMetafieldValue(f.def.type, f.value)
+      setMf(prev => ({ ...prev, [id]: { fields, previews: col.previews ?? {}, refLabels: col.refLabels ?? {}, initial, loading: false } }))
+    } catch {
+      setMf(prev => ({ ...prev, [id]: { fields: [], previews: {}, refLabels: {}, initial: {}, loading: false } }))
+    }
+  }
+  function mfFieldChange(id: string, key: string, value: string | string[]) {
+    setResults({})
+    setMf(prev => {
+      const st = prev[id]; if (!st) return prev
+      return { ...prev, [id]: { ...st, fields: st.fields.map(f => (`${f.def.namespace}.${f.def.key}` === key ? { ...f, value } : f)) } }
+    })
+  }
+  function mfSetPreviews(id: string, p: Record<string, string>) {
+    setMf(prev => { const st = prev[id]; return st ? { ...prev, [id]: { ...st, previews: p } } : prev })
+  }
+
+  // ── Combined changes (core + metafields) per row ────────────────────────
+  const changes = useMemo(() => {
+    return rows.map(row => {
+      const coreFields = (Object.keys(edits[row.id] ?? {}) as Field[]).filter(f => (edits[row.id]?.[f] ?? '') !== orig(row, f))
+      const st = mf[row.id]
+      const mfChanged: CollectionMetafieldValue[] = st
+        ? st.fields
+            .map(f => ({ namespace: f.def.namespace, key: f.def.key, type: f.def.type, value: serializeMetafieldValue(f.def.type, f.value) }))
+            .filter(m => m.value !== (st.initial[`${m.namespace}.${m.key}`] ?? '') && m.value !== '' && m.value !== '[]')
+        : []
+      return { row, coreFields, mfChanged }
+    }).filter(x => x.coreFields.length || x.mfChanged.length)
+    // eslint-disable-next-line react-hooks/exhaustive-deps
+  }, [rows, edits, mf])
 
   async function confirmSave() {
     setConfirmOpen(false)
     setSaving(true)
     const next: Record<string, 'ok' | string> = {}
-    for (const { row, fields } of changes) {
+    for (const { row, coreFields, mfChanged } of changes) {
       try {
-        const body: Record<string, unknown> = { collectionId: row.id, collectionTitle: row.title, changedFields: fields }
-        for (const f of fields) body[f] = edits[row.id]?.[f] ?? ''
-        const res = await fetch('/api/shopify/collections/update-core', {
-          method: 'POST', headers: { 'Content-Type': 'application/json' },
-          body: JSON.stringify(body),
-        })
-        const json = await res.json()
-        next[row.id] = res.ok ? 'ok' : (json.error || 'Failed')
+        if (coreFields.length) {
+          const body: Record<string, unknown> = { collectionId: row.id, collectionTitle: row.title, changedFields: coreFields }
+          for (const f of coreFields) body[f] = edits[row.id]?.[f] ?? ''
+          const res = await fetch('/api/shopify/collections/update-core', { method: 'POST', headers: { 'Content-Type': 'application/json' }, body: JSON.stringify(body) })
+          const json = await res.json()
+          if (!res.ok) throw new Error(json.error || 'Core update failed')
+        }
+        if (mfChanged.length) {
+          const res = await fetch('/api/shopify/collections/metafields', { method: 'POST', headers: { 'Content-Type': 'application/json' }, body: JSON.stringify({ collectionId: row.id, collectionTitle: row.title, metafields: mfChanged }) })
+          const json = await res.json()
+          if (!res.ok) throw new Error(json.error || 'Metafield save failed')
+        }
+        next[row.id] = 'ok'
       } catch (e) {
         next[row.id] = e instanceof Error ? e.message : 'Failed'
       }
     }
     setResults(next)
     setSaving(false)
-    // Re-baseline succeeded rows so they no longer count as changed.
+
+    // Re-baseline succeeded rows (core + metafields) so they no longer count as changed.
     setRows(prev => prev.map(r => {
       if (next[r.id] !== 'ok') return r
       const e = edits[r.id] ?? {}
@@ -116,9 +175,21 @@ export default function BulkEditor({ ids, onBack, onOpenDetail }: Props) {
       }
     }))
     setEdits(prev => { const n = { ...prev }; for (const id of Object.keys(next)) if (next[id] === 'ok') delete n[id]; return n })
+    setMf(prev => {
+      const n = { ...prev }
+      for (const id of Object.keys(next)) {
+        if (next[id] === 'ok' && n[id]) {
+          const init: Record<string, string> = {}
+          for (const f of n[id].fields) init[`${f.def.namespace}.${f.def.key}`] = serializeMetafieldValue(f.def.type, f.value)
+          n[id] = { ...n[id], initial: init }
+        }
+      }
+      return n
+    })
   }
 
   const inputStyle = { background: 'var(--bg-white)', borderColor: 'var(--border)', color: 'var(--text)', ['--tw-ring-color' as string]: 'var(--accent-soft)' }
+  const colSpan = COLUMNS.length + 2
 
   return (
     <div className="space-y-5 pb-24">
@@ -151,45 +222,67 @@ export default function BulkEditor({ ids, onBack, onOpenDetail }: Props) {
             <tbody>
               {rows.map(row => {
                 const status = results[row.id]
+                const isOpen = expanded.has(row.id)
                 return (
-                  <tr key={row.id} style={{ borderBottom: '1px solid var(--border-soft)' }}>
-                    <td className="px-3 py-2.5 sticky left-0 z-10 align-top" style={{ background: 'var(--surface)' }}>
-                      <div className="flex items-center gap-2 min-w-[12rem]">
-                        {row.image ? (
-                          // eslint-disable-next-line @next/next/no-img-element
-                          <img src={row.image} alt="" className="w-9 h-9 rounded-lg object-contain flex-shrink-0" style={{ background: 'var(--bg-muted)' }} />
-                        ) : (
-                          <div className="w-9 h-9 rounded-lg flex-shrink-0" style={{ background: 'var(--bg-muted)' }} />
-                        )}
-                        <div className="min-w-0">
-                          <p className="font-semibold truncate" style={{ color: 'var(--text)' }}>{row.title}</p>
-                          <p className="text-[11px]" style={{ color: 'var(--text3)' }}>{row.isSmart ? 'Smart' : 'Manual'}</p>
+                  <Fragment key={row.id}>
+                    <tr style={{ borderBottom: isOpen ? 'none' : '1px solid var(--border-soft)' }}>
+                      <td className="px-3 py-2.5 sticky left-0 z-10 align-top" style={{ background: 'var(--surface)' }}>
+                        <div className="flex items-center gap-2 min-w-[12rem]">
+                          {row.image ? (
+                            // eslint-disable-next-line @next/next/no-img-element
+                            <img src={row.image} alt="" className="w-9 h-9 rounded-lg object-contain flex-shrink-0" style={{ background: 'var(--bg-muted)' }} />
+                          ) : (
+                            <div className="w-9 h-9 rounded-lg flex-shrink-0" style={{ background: 'var(--bg-muted)' }} />
+                          )}
+                          <div className="min-w-0">
+                            <p className="font-semibold truncate" style={{ color: 'var(--text)' }}>{row.title}</p>
+                            <p className="text-[11px]" style={{ color: 'var(--text3)' }}>{row.isSmart ? 'Smart' : 'Manual'}</p>
+                          </div>
                         </div>
-                      </div>
-                    </td>
-                    {COLUMNS.map(col => (
-                      <td key={col.field} className="px-3 py-2.5 align-top">
-                        {col.kind === 'area' ? (
-                          <textarea rows={2} value={val(row, col.field)} onChange={e => setVal(row.id, col.field, e.target.value)} className={`w-full px-2.5 py-1.5 rounded-lg border text-sm resize-y focus:outline-none focus:ring-2 ${col.width}`} style={inputStyle} />
-                        ) : (
-                          <input value={val(row, col.field)} onChange={e => setVal(row.id, col.field, e.target.value)} className={`w-full px-2.5 py-1.5 rounded-lg border text-sm focus:outline-none focus:ring-2 ${col.width}`} style={inputStyle} />
-                        )}
                       </td>
-                    ))}
-                    <td className="px-3 py-2.5 align-top whitespace-nowrap">
-                      <button onClick={() => onOpenDetail({ id: row.id, title: row.title })} className="text-xs font-semibold transition-opacity hover:opacity-70" style={{ color: 'var(--text-link)' }}>Metafields →</button>
-                      {status === 'ok' && <span className="block text-[11px] mt-1" style={{ color: '#16a34a' }}>✓ saved</span>}
-                      {status && status !== 'ok' && <span className="block text-[11px] mt-1" style={{ color: 'var(--error-text)' }}>{status}</span>}
-                    </td>
-                  </tr>
+                      {COLUMNS.map(col => (
+                        <td key={col.field} className="px-3 py-2.5 align-top">
+                          {col.kind === 'area' ? (
+                            <textarea rows={2} value={val(row, col.field)} onChange={e => setVal(row.id, col.field, e.target.value)} className={`w-full px-2.5 py-1.5 rounded-lg border text-sm resize-y focus:outline-none focus:ring-2 ${col.width}`} style={inputStyle} />
+                          ) : (
+                            <input value={val(row, col.field)} onChange={e => setVal(row.id, col.field, e.target.value)} className={`w-full px-2.5 py-1.5 rounded-lg border text-sm focus:outline-none focus:ring-2 ${col.width}`} style={inputStyle} />
+                          )}
+                        </td>
+                      ))}
+                      <td className="px-3 py-2.5 align-top whitespace-nowrap">
+                        <button onClick={() => toggleExpand(row.id)} className="inline-flex items-center gap-1 text-xs font-semibold transition-opacity hover:opacity-70" style={{ color: 'var(--text-link)' }}>
+                          Metafields
+                          <svg width="12" height="12" viewBox="0 0 24 24" fill="none" stroke="currentColor" strokeWidth="2.4" strokeLinecap="round" strokeLinejoin="round" style={{ transform: isOpen ? 'rotate(180deg)' : 'none', transition: 'transform 0.2s' }}><path d="m6 9 6 6 6-6" /></svg>
+                        </button>
+                        <button onClick={() => onOpenDetail({ id: row.id, title: row.title })} className="block text-[11px] mt-1 hover:opacity-70" style={{ color: 'var(--text3)' }}>Open full ↗</button>
+                        {status === 'ok' && <span className="block text-[11px] mt-1" style={{ color: '#16a34a' }}>✓ saved</span>}
+                        {status && status !== 'ok' && <span className="block text-[11px] mt-1" style={{ color: 'var(--error-text)' }}>{status}</span>}
+                      </td>
+                    </tr>
+                    {isOpen && (
+                      <tr style={{ borderBottom: '1px solid var(--border-soft)' }}>
+                        <td colSpan={colSpan} className="px-4 py-4" style={{ background: 'var(--bg-page-alt)' }}>
+                          {mf[row.id]?.loading ? (
+                            <p className="text-sm" style={{ color: 'var(--text3)' }}>Loading metafields…</p>
+                          ) : mf[row.id] ? (
+                            <MetafieldEditor
+                              fields={mf[row.id].fields}
+                              previews={mf[row.id].previews}
+                              refLabels={mf[row.id].refLabels}
+                              onFieldChange={(k, v) => mfFieldChange(row.id, k, v)}
+                              onPreviews={p => mfSetPreviews(row.id, p)}
+                            />
+                          ) : null}
+                        </td>
+                      </tr>
+                    )}
+                  </Fragment>
                 )
               })}
             </tbody>
           </table>
         </div>
       )}
-
-      <p className="text-xs" style={{ color: 'var(--text3)' }}>Tip: edit titles, descriptions, template and SEO inline. For banners, FAQ and other metafields, open a collection&apos;s <span className="font-semibold">Metafields →</span>.</p>
 
       {/* Sticky save bar */}
       {!loading && rows.length > 0 && (
@@ -217,10 +310,12 @@ export default function BulkEditor({ ids, onBack, onOpenDetail }: Props) {
             <h3 className="font-bold text-base" style={{ color: 'var(--text)' }}>Write to Shopify?</h3>
             <p className="text-sm mt-1" style={{ color: 'var(--text2)' }}>Updating {changes.length} collection{changes.length === 1 ? '' : 's'} in the live store.</p>
             <ul className="mt-3 max-h-60 overflow-auto rounded-xl border" style={{ borderColor: 'var(--border)' }}>
-              {changes.map(({ row, fields }) => (
+              {changes.map(({ row, coreFields, mfChanged }) => (
                 <li key={row.id} className="px-3 py-2 text-sm border-b last:border-b-0" style={{ borderColor: 'var(--border-soft)' }}>
                   <span className="font-semibold" style={{ color: 'var(--text)' }}>{row.title}</span>
-                  <span className="ml-2 text-xs" style={{ color: 'var(--text3)' }}>{fields.join(', ')}</span>
+                  <span className="ml-2 text-xs" style={{ color: 'var(--text3)' }}>
+                    {[...coreFields, ...(mfChanged.length ? [`${mfChanged.length} metafield${mfChanged.length === 1 ? '' : 's'}`] : [])].join(', ')}
+                  </span>
                 </li>
               ))}
             </ul>
