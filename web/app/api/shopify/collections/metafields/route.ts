@@ -9,6 +9,8 @@ interface Body {
   collectionId: string
   collectionTitle?: string
   metafields: CollectionMetafieldValue[]
+  imageUrls?: string[]
+  changeDetails?: string
 }
 
 export async function POST(req: NextRequest) {
@@ -25,11 +27,15 @@ export async function POST(req: NextRequest) {
     }
 
     const caller = await getSessionUser()
+    const details = body.changeDetails
+      ? `"${body.collectionTitle ?? body.collectionId}" — ${body.changeDetails}`
+      : `"${body.collectionTitle ?? body.collectionId}" — ${body.metafields.length} field(s): ${body.metafields.map(m => `${m.namespace}.${m.key}`).join(', ')}`
     logChange(
       caller?.name ?? 'Unknown',
       caller?.role ?? '',
       'Collection Metafields Updated',
-      `"${body.collectionTitle ?? body.collectionId}" — ${body.metafields.length} field(s): ${body.metafields.map(m => `${m.namespace}.${m.key}`).join(', ')}`,
+      details,
+      { imageUrls: body.imageUrls },
     )
 
     return NextResponse.json({ ok: true })

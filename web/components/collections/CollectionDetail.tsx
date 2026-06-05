@@ -3,7 +3,7 @@
 import { useState, useEffect, useCallback, useMemo } from 'react'
 import type { CollectionDetail as CollectionDetailData, CollectionMetafieldValue } from '@/lib/shopify-client'
 import type { CollectionMetafieldDef } from '@/lib/collection-metafields'
-import { parseMetafieldValue, serializeMetafieldValue, filterEditableDefs } from '@/lib/collection-metafields'
+import { parseMetafieldValue, serializeMetafieldValue, filterEditableDefs, editorForType } from '@/lib/collection-metafields'
 import { convertToWebP, fileToBase64 } from '@/lib/image-webp'
 import MetafieldEditor, { type FieldState } from './MetafieldEditor'
 
@@ -90,10 +90,31 @@ export default function CollectionDetail({ id, title, onBack }: Props) {
         type: x.f.def.type,
         value: x.value,
       }))
+      // Preview URLs of changed image metafields (for the notification email).
+      const imageUrls: string[] = []
+      for (const x of changed) {
+        const kind = editorForType(x.f.def.type)
+        if (kind === 'image' && typeof x.f.value === 'string' && previews[x.f.value]) imageUrls.push(previews[x.f.value])
+        if (kind === 'multi_image' && Array.isArray(x.f.value)) for (const g of x.f.value) if (previews[g]) imageUrls.push(previews[g])
+      }
+      // Human-readable per-field summary for the changelog / email.
+      const changeDetails = changed.map(x => {
+        const kind = editorForType(x.f.def.type)
+        let v: string
+        if (kind === 'image') v = typeof x.f.value === 'string' && previews[x.f.value] ? previews[x.f.value] : '(image set)'
+        else if (kind === 'multi_image') v = Array.isArray(x.f.value) ? `${x.f.value.length} image(s): ${x.f.value.map(g => previews[g] ?? g).join(', ')}` : ''
+        else if (kind === 'page_ref' || kind === 'metaobject_ref' || kind === 'metaobject_ref_list' || kind === 'product_ref' || kind === 'product_ref_list') {
+          const ids = Array.isArray(x.f.value) ? x.f.value : x.f.value ? [x.f.value as string] : []
+          v = ids.map(g => refLabels[g] ?? g).join(', ')
+        } else {
+          v = String(x.f.value).slice(0, 100)
+        }
+        return `${x.f.def.name}: ${v}`
+      }).join('  |  ')
       const res = await fetch('/api/shopify/collections/metafields', {
         method: 'POST',
         headers: { 'Content-Type': 'application/json' },
-        body: JSON.stringify({ collectionId: id, collectionTitle: collection?.title ?? title, metafields }),
+        body: JSON.stringify({ collectionId: id, collectionTitle: collection?.title ?? title, metafields, imageUrls, changeDetails }),
       })
       const json = await res.json()
       if (!res.ok) throw new Error(json.error || 'Save failed')

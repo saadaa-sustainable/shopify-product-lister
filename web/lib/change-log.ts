@@ -53,7 +53,7 @@ export async function logChange(
   role: string,
   action: string,
   details: string,
-  opts?: { imageUrl?: string },
+  opts?: { imageUrl?: string; imageUrls?: string[] },
 ): Promise<void> {
   const creds   = await loadCredentials()
   const sheetId = process.env.GOOGLE_SHEET_ID
@@ -73,8 +73,9 @@ export async function logChange(
     if (/collection|metaobject/i.test(action)) {
       await appendRow(sheets, sheetId, COLLECTION_TAB, row)
       try {
-        const preview = opts?.imageUrl
-          ? `<div style="margin-top:14px;text-align:center"><img src="${opts.imageUrl}" alt="" style="max-width:260px;max-height:260px;border-radius:10px;border:1px solid #eee;object-fit:contain" /></div>`
+        const urls = [opts?.imageUrl, ...(opts?.imageUrls ?? [])].filter((u): u is string => !!u)
+        const preview = urls.length
+          ? `<div style="margin-top:14px;text-align:center">${urls.map(u => `<img src="${u}" alt="" style="max-width:200px;max-height:240px;border-radius:10px;border:1px solid #eee;object-fit:contain;margin:4px" />`).join('')}</div>`
           : undefined
         await sendEmail(
           `${action} — ${details.slice(0, 70)}`,

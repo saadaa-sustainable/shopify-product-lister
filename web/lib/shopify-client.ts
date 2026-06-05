@@ -528,7 +528,7 @@ export class ShopifyClient {
       `mutation FileCreate($files: [FileCreateInput!]!) {
         fileCreate(files: $files) { files { id } userErrors { message } }
       }`,
-      { files: [{ originalSource: target.resourceUrl, contentType: 'IMAGE' }] },
+      { files: [{ originalSource: target.resourceUrl, contentType: 'IMAGE', filename: opts.filename, duplicateResolutionMode: 'REPLACE' }] },
     )
     const fileId = created.fileCreate.files[0]?.id
     if (!fileId) throw new Error('fileCreate failed: ' + JSON.stringify(created.fileCreate.userErrors))

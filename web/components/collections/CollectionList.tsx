@@ -2,6 +2,16 @@
 
 import { useState, useEffect, useCallback } from 'react'
 import type { CollectionSummary } from '@/lib/shopify-client'
+import HelpTips from '@/components/ui/HelpTips'
+
+const HELP_TIPS = [
+  { icon: '🔍', text: 'Search collections by name; filter by Smart or Manual type.' },
+  { icon: '🆕', text: 'New collection (admins): create a Smart collection with rules or a Manual one with hand-picked products.' },
+  { icon: '🖼️', text: 'Open a collection to edit its banners, FAQ and "why you\'ll love this" images. Drag image files from your computer to upload; drag thumbnails to reorder; click to enlarge.' },
+  { icon: '🧩', text: 'FAQ2 / metaobjects: click a chip to edit its content, or "Create new" to add one inline.' },
+  { icon: '☑️', text: 'Select (admins) → tick collections → Edit selected to bulk-edit titles, descriptions, template and SEO; expand any row for its metafields.' },
+  { icon: '✅', text: 'Saving asks for confirmation before writing to Shopify. Removing an image has a 10-second undo. Every change is logged + emailed.' },
+]
 
 interface Props {
   onOpen: (c: { id: string; title: string }) => void
@@ -118,6 +128,8 @@ export default function CollectionList({ onOpen, onCreate, onBulkEdit, canCreate
           {loading ? 'Searching…' : 'Search'}
         </button>
       </div>
+
+      <HelpTips tips={HELP_TIPS} />
 
       {/* Section label */}
       <div className="flex items-center justify-between">
