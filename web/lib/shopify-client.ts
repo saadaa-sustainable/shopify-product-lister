@@ -35,6 +35,8 @@ export interface CollectionDetail extends CollectionSummary {
   ruleSet: CollectionRuleSet | null
   metafields: CollectionMetafieldValue[]
   products: CollectionProduct[]
+  previews: Record<string, string>  // MediaImage GID -> image url (for image-metafield thumbnails)
+  refLabels: Record<string, string> // reference GID -> human label (for ref chips)
 }
 
 export interface MetafieldDef {
@@ -355,13 +357,22 @@ export class ShopifyClient {
 
   async getCollection(id: string): Promise<CollectionDetail | null> {
     type RawProduct = { id: string; title: string; status: string; featuredImage: { url: string } | null }
+    type RefNode = { __typename: string; id?: string; image?: { url: string } | null; displayName?: string; title?: string }
+    type RawMf = CollectionMetafieldValue & { reference: RefNode | null; references: { nodes: RefNode[] } | null }
     type Raw = {
       id: string; title: string; handle: string; descriptionHtml: string | null; updatedAt: string
       image: { url: string } | null; productsCount: { count: number } | null
       ruleSet: CollectionRuleSet | null
-      metafields: { edges: { node: CollectionMetafieldValue }[] }
+      metafields: { edges: { node: RawMf }[] }
       products: { edges: { node: RawProduct }[] }
     }
+    const refFragments = `
+      __typename
+      ... on MediaImage { id image { url } }
+      ... on Metaobject { id displayName }
+      ... on Product { id title }
+      ... on Collection { id title }
+    `
     const data = await this.graphql<{ collection: Raw | null }>(
       `query Col($id: ID!) {
         collection(id: $id) {
@@ -369,7 +380,13 @@ export class ShopifyClient {
           image { url }
           productsCount { count }
           ruleSet { appliedDisjunctively rules { column relation condition } }
-          metafields(first: 100) { edges { node { namespace key type value } } }
+          metafields(first: 100) {
+            edges { node {
+              namespace key type value
+              reference { ${refFragments} }
+              references(first: 30) { nodes { ${refFragments} } }
+            } }
+          }
           products(first: 50, sortKey: COLLECTION_DEFAULT) {
             edges { node { id title status featuredImage { url } } }
           }
@@ -379,6 +396,20 @@ export class ShopifyClient {
     )
     const c = data.collection
     if (!c) return null
+
+    const previews: Record<string, string> = {}
+    const refLabels: Record<string, string> = {}
+    const addNode = (n: RefNode | null | undefined) => {
+      if (!n || !n.id) return
+      if (n.image?.url) previews[n.id] = n.image.url
+      const label = n.displayName ?? n.title
+      if (label) refLabels[n.id] = label
+    }
+    for (const e of c.metafields.edges) {
+      addNode(e.node.reference)
+      for (const n of e.node.references?.nodes ?? []) addNode(n)
+    }
+
     return {
       id: c.id,
       title: c.title,
@@ -389,13 +420,15 @@ export class ShopifyClient {
       productsCount: c.productsCount?.count ?? 0,
       isSmart: c.ruleSet != null,
       ruleSet: c.ruleSet,
-      metafields: c.metafields.edges.map(e => e.node),
+      metafields: c.metafields.edges.map(e => ({ namespace: e.node.namespace, key: e.node.key, type: e.node.type, value: e.node.value })),
       products: (c.products?.edges ?? []).map(e => ({
         id: e.node.id,
         title: e.node.title,
         image: e.node.featuredImage?.url ?? null,
         status: e.node.status,
       })),
+      previews,
+      refLabels,
     }
   }
 

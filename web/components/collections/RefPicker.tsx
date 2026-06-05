@@ -7,6 +7,7 @@ interface Props {
   kind: EditorKind
   def: CollectionMetafieldDef
   value: string | string[]
+  initialLabels?: Record<string, string>
   onChange: (value: string | string[]) => void
 }
 
@@ -31,7 +32,7 @@ async function searchProducts(q: string): Promise<Option[]> {
   return (data.products ?? []).map((p: { id: string; title: string }) => ({ id: `gid://shopify/Product/${p.id}`, label: p.title }))
 }
 
-export default function RefPicker({ kind, def, value, onChange }: Props) {
+export default function RefPicker({ kind, def, value, initialLabels, onChange }: Props) {
   const [q, setQ] = useState('')
   const [options, setOptions] = useState<Option[]>([])
   const [labels, setLabels] = useState<Record<string, string>>({})
@@ -99,7 +100,7 @@ export default function RefPicker({ kind, def, value, onChange }: Props) {
         <div className="flex flex-wrap gap-1.5">
           {selected.map(id => (
             <span key={id} className="inline-flex items-center gap-1.5 pl-2.5 pr-1.5 py-1 rounded-lg text-xs font-medium" style={{ background: 'var(--accent-warm-tint)', color: 'var(--text)' }}>
-              {labels[id] ?? id}
+              {labels[id] ?? initialLabels?.[id] ?? id}
               <button type="button" onClick={() => unpick(id)} aria-label="Remove" className="hover:opacity-70" style={{ color: 'var(--text2)' }}>
                 <svg width="11" height="11" viewBox="0 0 24 24" fill="none" stroke="currentColor" strokeWidth="2.6" strokeLinecap="round" strokeLinejoin="round"><path d="M18 6 6 18M6 6l12 12" /></svg>
               </button>

@@ -12,6 +12,7 @@ export interface FieldState {
 interface Props {
   fields: FieldState[]
   previews: Record<string, string>
+  refLabels?: Record<string, string>
   onFieldChange: (key: string, value: string | string[]) => void
   onPreviews: (p: Record<string, string>) => void
 }
@@ -29,7 +30,7 @@ function spanClass(kind: EditorKind): string {
   return kind === 'textarea' || kind === 'multi_image' || kind === 'raw' ? 'sm:col-span-2' : ''
 }
 
-export default function MetafieldEditor({ fields, previews, onFieldChange, onPreviews }: Props) {
+export default function MetafieldEditor({ fields, previews, refLabels, onFieldChange, onPreviews }: Props) {
   const groups = { media: [] as FieldState[], content: [] as FieldState[], linked: [] as FieldState[] }
   for (const f of fields) groups[groupOf(editorForType(f.def.type))].push(f)
 
@@ -67,7 +68,7 @@ export default function MetafieldEditor({ fields, previews, onFieldChange, onPre
         )}
 
         {(kind === 'page_ref' || kind === 'metaobject_ref' || kind === 'metaobject_ref_list' || kind === 'product_ref' || kind === 'product_ref_list') && (
-          <RefPicker kind={kind} def={f.def} value={f.value} onChange={v => onFieldChange(fullKey, v)} />
+          <RefPicker kind={kind} def={f.def} value={f.value} initialLabels={refLabels} onChange={v => onFieldChange(fullKey, v)} />
         )}
 
         {kind === 'raw' && (

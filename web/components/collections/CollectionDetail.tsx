@@ -37,6 +37,7 @@ export default function CollectionDetail({ id, title, onBack }: Props) {
   const [fields, setFields] = useState<FieldState[]>([])
   const [initial, setInitial] = useState<Record<string, string>>({})
   const [previews, setPreviews] = useState<Record<string, string>>({})
+  const [refLabels, setRefLabels] = useState<Record<string, string>>({})
   const [loading, setLoading] = useState(true)
   const [saving, setSaving] = useState(false)
   const [error, setError] = useState<string | null>(null)
@@ -57,6 +58,8 @@ export default function CollectionDetail({ id, title, onBack }: Props) {
         .filter(d => KEY_ORDER.has(`${d.namespace}.${d.key}`))
         .sort((a, b) => KEY_ORDER.get(`${a.namespace}.${a.key}`)! - KEY_ORDER.get(`${b.namespace}.${b.key}`)!)
       setCollection(col)
+      setPreviews(col.previews ?? {})
+      setRefLabels(col.refLabels ?? {})
 
       const existing = new Map(col.metafields.map(m => [`${m.namespace}.${m.key}`, m]))
       const initialFields: FieldState[] = defs.map(def => {
@@ -268,7 +271,7 @@ export default function CollectionDetail({ id, title, onBack }: Props) {
                 </span>
               )}
             </div>
-            <MetafieldEditor fields={fields} previews={previews} onFieldChange={onFieldChange} onPreviews={setPreviews} />
+            <MetafieldEditor fields={fields} previews={previews} refLabels={refLabels} onFieldChange={onFieldChange} onPreviews={setPreviews} />
           </div>
         </>
       )}
