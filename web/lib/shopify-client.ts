@@ -717,6 +717,26 @@ export class ShopifyClient {
     const r = data.metaobjectUpdate
     return { displayName: r.metaobject?.displayName ?? '', userErrors: r.userErrors.map(u => `${u.field}: ${u.message}`) }
   }
+
+  // Rename all of a product's images to <sku>_1 … <sku>_N (in current media order).
+  async renameProductImagesBySku(productGid: string, sku: string): Promise<{ renamed: number; userErrors: string[] }> {
+    const data = await this.graphql<{ product: { media: { edges: { node: { id?: string } }[] } } | null }>(
+      `query ProductMedia($id: ID!) {
+        product(id: $id) { media(first: 50) { edges { node { ... on MediaImage { id } } } } }
+      }`,
+      { id: productGid },
+    )
+    const gids = (data.product?.media?.edges ?? []).map(e => e.node.id).filter((x): x is string => !!x)
+    if (!gids.length) return { renamed: 0, userErrors: [] }
+    const files = gids.map((id, i) => ({ id, filename: `${sku}_${i + 1}.webp` }))
+    const res = await this.graphql<{ fileUpdate: { userErrors: { field: string; message: string }[] } }>(
+      `mutation Rename($files: [FileUpdateInput!]!) {
+        fileUpdate(files: $files) { userErrors { field message } }
+      }`,
+      { files },
+    )
+    return { renamed: gids.length, userErrors: res.fileUpdate.userErrors.map(u => `${u.field}: ${u.message}`) }
+  }
 }
 
 export function clientFromEnv(): ShopifyClient {

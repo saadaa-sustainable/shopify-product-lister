@@ -90,6 +90,9 @@ export default function GraphicUploader() {
   const [undoToasts, setUndoToasts] = useState<UndoToast[]>([])
   const [bulkMode, setBulkMode] = useState<Record<string, boolean>>({})
   const [selectedIds, setSelectedIds] = useState<Record<string, Set<string>>>({})
+  const [renameConfirm, setRenameConfirm] = useState<{ productId: string; sku: string; count: number; title: string } | null>(null)
+  const [renaming, setRenaming] = useState<Record<string, boolean>>({})
+  const [renameResult, setRenameResult] = useState<Record<string, 'ok' | string>>({})
   const dragFrom = useRef<{ productId: string; index: number } | null>(null)
   const undoToastsRef = useRef(undoToasts)
   undoToastsRef.current = undoToasts
@@ -229,6 +232,31 @@ export default function GraphicUploader() {
     const files = Array.from(e.dataTransfer.files)
     const product = products.find(p => p.id === productId)
     handleFiles(productId, files, product?.sku, productImages[productId]?.length ?? 0)
+  }
+
+  function requestRename(p: Product) {
+    const count = productImages[p.id]?.length ?? 0
+    if (!p.sku || !count) return
+    setRenameConfirm({ productId: p.id, sku: p.sku, count, title: p.title })
+  }
+  async function confirmRename() {
+    if (!renameConfirm) return
+    const { productId, sku, title } = renameConfirm
+    setRenameConfirm(null)
+    setRenaming(s => ({ ...s, [productId]: true }))
+    try {
+      const res = await fetch('/api/shopify/rename-product-images', {
+        method: 'POST',
+        headers: { 'Content-Type': 'application/json' },
+        body: JSON.stringify({ productId, sku, productTitle: title }),
+      })
+      const json = await res.json()
+      setRenameResult(r => ({ ...r, [productId]: res.ok ? 'ok' : (json.error || 'Failed') }))
+    } catch (e) {
+      setRenameResult(r => ({ ...r, [productId]: e instanceof Error ? e.message : 'Failed' }))
+    } finally {
+      setRenaming(s => ({ ...s, [productId]: false }))
+    }
   }
 
   function onDragStartImage(productId: string, index: number) {
@@ -428,6 +456,43 @@ export default function GraphicUploader() {
         </div>
       )}
 
+      {/* Rename-to-SKU confirmation */}
+      {renameConfirm && (
+        <div
+          className="fixed inset-0 z-50 flex items-center justify-center p-3 sm:p-4"
+          style={{ background: 'rgba(0,0,0,0.6)' }}
+          onClick={() => setRenameConfirm(null)}
+        >
+          <div
+            className="rounded-xl sm:rounded-2xl border p-4 sm:p-6 w-full max-w-xs sm:max-w-sm"
+            style={{ background: 'var(--surface)', borderColor: 'var(--border)', boxShadow: '0 8px 40px rgba(0,0,0,0.35)' }}
+            onClick={e => e.stopPropagation()}
+          >
+            <h3 className="text-center font-bold text-sm sm:text-base mb-1" style={{ color: 'var(--text)' }}>Rename {renameConfirm.count} image{renameConfirm.count !== 1 ? 's' : ''}?</h3>
+            <p className="text-center text-[10px] sm:text-xs mb-1 truncate px-2" style={{ color: 'var(--text2)' }}>{renameConfirm.title}</p>
+            <p className="text-center text-[11px] sm:text-xs mb-4 sm:mb-5" style={{ color: 'var(--text3)' }}>
+              Renames to <span className="font-semibold" style={{ color: 'var(--text2)' }}>{renameConfirm.sku}_1 … {renameConfirm.sku}_{renameConfirm.count}</span> in their current order. Writes to Shopify.
+            </p>
+            <div className="flex gap-2 sm:gap-3">
+              <button
+                onClick={() => setRenameConfirm(null)}
+                className="flex-1 py-2 sm:py-2.5 rounded-lg sm:rounded-xl text-xs sm:text-sm font-semibold border transition hover:opacity-80"
+                style={{ borderColor: 'var(--border2)', color: 'var(--text2)', background: 'var(--surface2)' }}
+              >
+                Cancel
+              </button>
+              <button
+                onClick={confirmRename}
+                className="flex-1 py-2 sm:py-2.5 rounded-lg sm:rounded-xl text-xs sm:text-sm font-semibold transition hover:opacity-90"
+                style={{ background: 'var(--accent)', color: '#fff' }}
+              >
+                Rename
+              </button>
+            </div>
+          </div>
+        </div>
+      )}
+
       {/* Lightbox */}
       {lightbox && (
         <div
@@ -613,6 +678,10 @@ export default function GraphicUploader() {
                 onToggleBulkMode={() => toggleBulkMode(p.id)}
                 onToggleSelect={imgId => toggleSelect(p.id, imgId)}
                 onBulkDelete={() => requestBulkDelete(p.id)}
+                onRename={() => requestRename(p)}
+                canRename={!!p.sku && (productImages[p.id]?.length ?? 0) > 0}
+                renameBusy={renaming[p.id] ?? false}
+                renameStatus={renameResult[p.id]}
               />
             ))}
           </div>
@@ -635,6 +704,7 @@ function ProductImageCard({
   onDropZone, onFilePick, onImageClick,
   onDragStartImage, onDragEndImage, onDropImage, onDeleteImage,
   onToggleBulkMode, onToggleSelect, onBulkDelete,
+  onRename, canRename, renameBusy, renameStatus,
 }: {
   product: Product
   state?: UploadState
@@ -653,6 +723,10 @@ function ProductImageCard({
   onToggleBulkMode: () => void
   onToggleSelect: (imgId: string) => void
   onBulkDelete: () => void
+  onRename: () => void
+  canRename: boolean
+  renameBusy: boolean
+  renameStatus?: 'ok' | string
 }) {
   const inputId = `file-${product.id}`
   const isDone = state?.status === 'done'
@@ -767,6 +841,20 @@ function ProductImageCard({
           <p className="text-xs sm:text-sm font-semibold truncate" style={{ color: 'var(--text)' }}>{product.title}</p>
           <p className="text-[10px] sm:text-xs truncate" style={{ color: 'var(--text3)' }}>{product.handle}</p>
         </div>
+        {canRename && !bulkMode && (
+          <button
+            onClick={onRename}
+            disabled={renameBusy}
+            title={`Rename all images to ${product.sku}_1…`}
+            className="flex-shrink-0 text-[10px] sm:text-xs font-medium px-1.5 sm:px-2.5 py-0.5 sm:py-1 rounded-lg border transition hover:opacity-80 disabled:opacity-50"
+            style={renameStatus === 'ok'
+              ? { background: 'rgba(5,150,105,0.12)', color: '#059669', borderColor: 'rgba(5,150,105,0.3)' }
+              : { background: 'var(--surface2)', color: 'var(--text3)', borderColor: 'var(--border2)' }
+            }
+          >
+            {renameBusy ? 'Renaming…' : renameStatus === 'ok' ? '✓ Renamed' : 'Rename → SKU'}
+          </button>
+        )}
         {existingImages.length > 0 && (
           <button
             onClick={onToggleBulkMode}
