@@ -39,6 +39,7 @@ export default function RefPicker({ kind, def, value, initialLabels, onChange }:
   const [loading, setLoading] = useState(false)
   const [open, setOpen] = useState(false)
   const [creating, setCreating] = useState(false)
+  const [editingId, setEditingId] = useState<string | null>(null)
 
   const selected: string[] = isList(kind)
     ? (Array.isArray(value) ? value : [])
@@ -100,7 +101,14 @@ export default function RefPicker({ kind, def, value, initialLabels, onChange }:
         <div className="flex flex-wrap gap-1.5">
           {selected.map(id => (
             <span key={id} className="inline-flex items-center gap-1.5 pl-2.5 pr-1.5 py-1 rounded-lg text-xs font-medium" style={{ background: 'var(--accent-warm-tint)', color: 'var(--text)' }}>
-              {labels[id] ?? initialLabels?.[id] ?? id}
+              {isMetaobject(kind) ? (
+                <button type="button" onClick={() => setEditingId(id)} title="Edit this entry" className="inline-flex items-center gap-1 hover:underline">
+                  {labels[id] ?? initialLabels?.[id] ?? id}
+                  <svg width="11" height="11" viewBox="0 0 24 24" fill="none" stroke="currentColor" strokeWidth="2" strokeLinecap="round" strokeLinejoin="round" style={{ opacity: 0.6 }}><path d="M12 20h9" /><path d="M16.5 3.5a2.1 2.1 0 0 1 3 3L7 19l-4 1 1-4Z" /></svg>
+                </button>
+              ) : (
+                <span>{labels[id] ?? initialLabels?.[id] ?? id}</span>
+              )}
               <button type="button" onClick={() => unpick(id)} aria-label="Remove" className="hover:opacity-70" style={{ color: 'var(--text2)' }}>
                 <svg width="11" height="11" viewBox="0 0 24 24" fill="none" stroke="currentColor" strokeWidth="2.6" strokeLinecap="round" strokeLinejoin="round"><path d="M18 6 6 18M6 6l12 12" /></svg>
               </button>
@@ -109,7 +117,13 @@ export default function RefPicker({ kind, def, value, initialLabels, onChange }:
         </div>
       )}
 
-      {!open ? (
+      {editingId ? (
+        <MetaobjectEditForm
+          id={editingId}
+          onCancel={() => setEditingId(null)}
+          onSaved={(name) => { setLabels(prev => (editingId ? { ...prev, [editingId]: name } : prev)); setEditingId(null) }}
+        />
+      ) : !open ? (
         <button type="button" onClick={() => setOpen(true)} className="inline-flex items-center gap-1.5 px-3 py-2 rounded-lg border text-sm font-medium transition-colors hover:border-solid" style={{ borderColor: 'var(--border-mid)', color: 'var(--text2)' }}>
           <svg width="14" height="14" viewBox="0 0 24 24" fill="none" stroke="currentColor" strokeWidth="2" strokeLinecap="round" strokeLinejoin="round"><circle cx="11" cy="11" r="8" /><path d="m21 21-4.3-4.3" /></svg>
           {selected.length ? 'Edit selection' : 'Select…'}
@@ -302,6 +316,99 @@ function MoProductField({ value, label, onChange }: {
           ))}
         </div>
       )}
+    </div>
+  )
+}
+
+// ── Inline metaobject edit form (opens when a metaobject chip is clicked) ───
+
+function MetaobjectEditForm({ id, onCancel, onSaved }: {
+  id: string
+  onCancel: () => void
+  onSaved: (displayName: string) => void
+}) {
+  const [fields, setFields] = useState<(MoField & { value: string; refLabel?: string })[]>([])
+  const [values, setValues] = useState<Record<string, string>>({})
+  const [productLabels, setProductLabels] = useState<Record<string, string>>({})
+  const [loading, setLoading] = useState(true)
+  const [busy, setBusy] = useState(false)
+  const [error, setError] = useState<string | null>(null)
+
+  useEffect(() => {
+    let active = true
+    ;(async () => {
+      try {
+        const res = await fetch(`/api/shopify/collections/metaobject?id=${encodeURIComponent(id)}`)
+        const data = await res.json()
+        if (!res.ok) throw new Error(data.error || 'Load failed')
+        if (!active) return
+        const fs = (data.fields ?? []) as (MoField & { value: string; refLabel?: string })[]
+        setFields(fs)
+        setValues(Object.fromEntries(fs.map(f => [f.key, f.value ?? ''])))
+        setProductLabels(Object.fromEntries(fs.filter(f => f.refLabel).map(f => [f.key, f.refLabel as string])))
+      } catch (e) {
+        if (active) setError(e instanceof Error ? e.message : 'Load failed')
+      } finally {
+        if (active) setLoading(false)
+      }
+    })()
+    return () => { active = false }
+  }, [id])
+
+  function set(key: string, v: string) { setValues(prev => ({ ...prev, [key]: v })) }
+
+  async function submit() {
+    setBusy(true)
+    setError(null)
+    try {
+      const payload = fields.map(f => ({ key: f.key, value: values[f.key] ?? '' }))
+      const res = await fetch('/api/shopify/collections/metaobject-update', {
+        method: 'POST',
+        headers: { 'Content-Type': 'application/json' },
+        body: JSON.stringify({ id, fields: payload }),
+      })
+      const json = await res.json()
+      if (!res.ok) throw new Error(json.error || 'Update failed')
+      onSaved(json.displayName || 'Entry')
+    } catch (e) {
+      setError(e instanceof Error ? e.message : 'Update failed')
+    } finally {
+      setBusy(false)
+    }
+  }
+
+  const inputStyle = { background: 'var(--bg-white)', borderColor: 'var(--border)', color: 'var(--text)', ['--tw-ring-color' as string]: 'var(--accent-soft)' }
+
+  return (
+    <div className="rounded-xl border p-3 space-y-3" style={{ borderColor: 'var(--accent-sand)', background: 'var(--bg-white)' }}>
+      <div className="flex items-center justify-between">
+        <h5 className="text-sm font-bold" style={{ color: 'var(--text)' }}>Edit entry</h5>
+        <button type="button" onClick={onCancel} className="text-xs font-medium" style={{ color: 'var(--text3)' }}>Back</button>
+      </div>
+      {loading && <p className="text-xs" style={{ color: 'var(--text3)' }}>Loading…</p>}
+      {!loading && (
+        <div className="space-y-2.5 max-h-80 overflow-auto pr-1">
+          {fields.map(f => (
+            <div key={f.key}>
+              <label className="block text-xs font-medium mb-1" style={{ color: 'var(--text2)' }}>{humanize(f.name)}</label>
+              {f.type === 'multi_line_text_field' ? (
+                <textarea rows={2} value={values[f.key] ?? ''} onChange={e => set(f.key, e.target.value)} className="w-full px-2.5 py-1.5 rounded-lg border text-sm resize-y focus:outline-none focus:ring-2" style={inputStyle} />
+              ) : f.type === 'product_reference' ? (
+                <MoProductField value={values[f.key] ?? ''} label={productLabels[f.key]} onChange={(gid, lbl) => { set(f.key, gid); setProductLabels(p => ({ ...p, [f.key]: lbl })) }} />
+              ) : (
+                <input value={values[f.key] ?? ''} onChange={e => set(f.key, e.target.value)} className="w-full px-2.5 py-1.5 rounded-lg border text-sm focus:outline-none focus:ring-2" style={inputStyle} />
+              )}
+            </div>
+          ))}
+        </div>
+      )}
+      {error && <p className="text-xs" style={{ color: 'var(--error-text)' }}>{error}</p>}
+      <div className="flex gap-2">
+        <button type="button" onClick={onCancel} className="flex-1 py-2 rounded-lg text-sm font-semibold border" style={{ borderColor: 'var(--border-mid)', color: 'var(--text2)' }}>Cancel</button>
+        <button type="button" onClick={submit} disabled={busy || loading} className="flex-1 py-2 rounded-lg text-sm font-semibold transition-all active:scale-[0.98] disabled:opacity-50" style={{ background: 'var(--accent)', color: 'var(--text-primary)' }}>
+          {busy ? 'Saving…' : 'Save entry'}
+        </button>
+      </div>
     </div>
   )
 }

@@ -623,6 +623,51 @@ export class ShopifyClient {
     }
     return { id: r.metaobject?.id ?? '', displayName: r.metaobject?.displayName ?? '', userErrors: r.userErrors.map(u => `${u.field}: ${u.message}`) }
   }
+
+  // Fetch an existing metaobject's fields + current values (for inline editing).
+  async getMetaobject(id: string): Promise<{ id: string; displayName: string; fields: { key: string; name: string; type: string; value: string; refLabel?: string }[] } | null> {
+    type RawField = { key: string; value: string | null; definition: { name: string; type: { name: string } }; reference: { __typename: string; title?: string; displayName?: string } | null }
+    const data = await this.graphql<{ metaobject: { id: string; displayName: string; fields: RawField[] } | null }>(
+      `query Mo($id: ID!) {
+        metaobject(id: $id) {
+          id displayName
+          fields {
+            key value
+            definition { name type { name } }
+            reference { __typename ... on Product { title } ... on Metaobject { displayName } }
+          }
+        }
+      }`,
+      { id },
+    )
+    const m = data.metaobject
+    if (!m) return null
+    return {
+      id: m.id,
+      displayName: m.displayName,
+      fields: m.fields.map(f => ({
+        key: f.key,
+        name: f.definition.name,
+        type: f.definition.type.name,
+        value: f.value ?? '',
+        refLabel: f.reference?.title ?? f.reference?.displayName,
+      })),
+    }
+  }
+
+  async updateMetaobject(id: string, fields: { key: string; value: string }[]): Promise<{ displayName: string; userErrors: string[] }> {
+    const data = await this.graphql<{ metaobjectUpdate: { metaobject: { displayName: string } | null; userErrors: { field: string; message: string }[] } }>(
+      `mutation MoUpd($id: ID!, $metaobject: MetaobjectUpdateInput!) {
+        metaobjectUpdate(id: $id, metaobject: $metaobject) {
+          metaobject { displayName }
+          userErrors { field message }
+        }
+      }`,
+      { id, metaobject: { fields } },
+    )
+    const r = data.metaobjectUpdate
+    return { displayName: r.metaobject?.displayName ?? '', userErrors: r.userErrors.map(u => `${u.field}: ${u.message}`) }
+  }
 }
 
 export function clientFromEnv(): ShopifyClient {

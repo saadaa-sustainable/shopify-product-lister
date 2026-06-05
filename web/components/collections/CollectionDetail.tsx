@@ -18,13 +18,10 @@ const ADMIN_STORE = 'saadaa-design'
 
 // Only these collection metafields are editable in the tool, in this order.
 const EDITABLE_KEYS = [
-  'custom.collection_banner',                // banner desktop
-  'custom.collection_banner_mobile',         // banner mobile
-  'custom.specification_image',              // why you will love this
-  'custom.build_your_own_bundle_collection', // build your own bundle
-  'custom.pair_it_with',
-  'custom.more_like_this',
-  'custom.faq2',
+  'custom.collection_banner',          // banner desktop
+  'custom.collection_banner_mobile',   // banner mobile
+  'custom.specification_image',        // why you will love this
+  'custom.faq2',                       // FAQ (metaobject)
 ]
 const KEY_ORDER = new Map(EDITABLE_KEYS.map((k, i) => [k, i]))
 
@@ -172,10 +169,10 @@ export default function CollectionDetail({ id, title, onBack }: Props) {
       {!loading && collection && (
         <>
           {/* Bento: summary + products */}
-          <div className="grid gap-4 lg:grid-cols-3">
+          <div className="grid gap-4 lg:grid-cols-3 items-start">
             {/* Summary tile */}
             <div className="lg:col-span-1 rounded-2xl border overflow-hidden flex flex-col" style={{ background: 'var(--surface)', borderColor: 'var(--border)', boxShadow: 'var(--shadow-sm)' }}>
-              <label className="group/img aspect-[4/5] relative flex items-center justify-center cursor-pointer" style={{ background: 'var(--bg-muted)' }}>
+              <label className="group/img aspect-square relative flex items-center justify-center cursor-pointer" style={{ background: 'var(--bg-muted)' }}>
                 {collection.image ? (
                   // eslint-disable-next-line @next/next/no-img-element
                   <img src={collection.image} alt="" className="w-full h-full object-contain" />
