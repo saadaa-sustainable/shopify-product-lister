@@ -570,6 +570,55 @@ export class ShopifyClient {
     return list
   }
 
+  // Bulk-fetch core fields for the spreadsheet bulk editor.
+  async getCollectionsCore(ids: string[]): Promise<{ id: string; title: string; handle: string; descriptionHtml: string; templateSuffix: string | null; seoTitle: string; seoDescription: string; image: string | null; isSmart: boolean }[]> {
+    if (!ids.length) return []
+    type Node = { __typename: string; id: string; title: string; handle: string; descriptionHtml: string | null; templateSuffix: string | null; seo: { title: string | null; description: string | null } | null; image: { url: string } | null; ruleSet: { appliedDisjunctively: boolean } | null }
+    const data = await this.graphql<{ nodes: (Node | null)[] }>(
+      `query Cores($ids: [ID!]!) {
+        nodes(ids: $ids) {
+          __typename
+          ... on Collection {
+            id title handle descriptionHtml templateSuffix
+            seo { title description }
+            image { url }
+            ruleSet { appliedDisjunctively }
+          }
+        }
+      }`,
+      { ids },
+    )
+    return (data.nodes ?? [])
+      .filter((n): n is Node => n != null && n.__typename === 'Collection')
+      .map(n => ({
+        id: n.id,
+        title: n.title,
+        handle: n.handle,
+        descriptionHtml: n.descriptionHtml ?? '',
+        templateSuffix: n.templateSuffix,
+        seoTitle: n.seo?.title ?? '',
+        seoDescription: n.seo?.description ?? '',
+        image: n.image?.url ?? null,
+        isSmart: n.ruleSet != null,
+      }))
+  }
+
+  // Update a collection's core fields (title/description/template/SEO).
+  async updateCollectionCore(id: string, input: { title?: string; descriptionHtml?: string; templateSuffix?: string | null; seoTitle?: string; seoDescription?: string }): Promise<string[]> {
+    const ci: Record<string, unknown> = { id }
+    if (input.title != null) ci.title = input.title
+    if (input.descriptionHtml != null) ci.descriptionHtml = input.descriptionHtml
+    if (input.templateSuffix !== undefined) ci.templateSuffix = input.templateSuffix
+    if (input.seoTitle != null || input.seoDescription != null) ci.seo = { title: input.seoTitle ?? null, description: input.seoDescription ?? null }
+    const data = await this.graphql<{ collectionUpdate: { userErrors: { field: string; message: string }[] } }>(
+      `mutation UpdCore($input: CollectionInput!) {
+        collectionUpdate(input: $input) { userErrors { field message } }
+      }`,
+      { input: ci },
+    )
+    return data.collectionUpdate.userErrors.map(u => `${u.field}: ${u.message}`)
+  }
+
   // Set the collection's own image (distinct from metafield images).
   async setCollectionImage(collectionId: string, src: string): Promise<string[]> {
     const data = await this.graphql<{ collectionUpdate: { userErrors: { field: string; message: string }[] } }>(

@@ -1,6 +1,10 @@
-// Append a row to the change_log Google Sheet tab (non-blocking, fire-and-forget).
-// Creates the tab + headers on first call if missing.
-const TAB    = 'change_log'
+import { sendEmail } from '@/lib/email'
+
+// Append change rows to Google Sheet tabs (non-blocking, fire-and-forget).
+// Every call writes to the main `change_log` tab. Collection/metaobject actions
+// are also mirrored to a dedicated `collection_changes` tab and emailed.
+const MAIN_TAB = 'change_log'
+const COLLECTION_TAB = 'collection_changes'
 const HEADER = ['timestamp', 'user', 'role', 'action', 'details']
 
 async function loadCredentials(): Promise<Record<string, unknown> | null> {
@@ -18,6 +22,32 @@ async function loadCredentials(): Promise<Record<string, unknown> | null> {
   return null
 }
 
+// eslint-disable-next-line @typescript-eslint/no-explicit-any
+async function appendRow(sheets: any, sheetId: string, tab: string, values: string[]): Promise<void> {
+  // eslint-disable-next-line @typescript-eslint/no-explicit-any
+  const meta: any = await sheets.spreadsheets.get({ spreadsheetId: sheetId, fields: 'sheets.properties' })
+  // eslint-disable-next-line @typescript-eslint/no-explicit-any
+  const exists = (meta.data.sheets ?? []).some((s: any) => s.properties?.title === tab)
+  if (!exists) {
+    await sheets.spreadsheets.batchUpdate({
+      spreadsheetId: sheetId,
+      requestBody: { requests: [{ addSheet: { properties: { title: tab } } }] },
+    })
+    await sheets.spreadsheets.values.update({
+      spreadsheetId: sheetId,
+      range: `${tab}!A1:E1`,
+      valueInputOption: 'USER_ENTERED',
+      requestBody: { values: [HEADER] },
+    })
+  }
+  await sheets.spreadsheets.values.append({
+    spreadsheetId: sheetId,
+    range: `${tab}!A:E`,
+    valueInputOption: 'USER_ENTERED',
+    requestBody: { values: [values] },
+  })
+}
+
 export async function logChange(
   userName: string,
   role: string,
@@ -33,30 +63,26 @@ export async function logChange(
     const auth   = new google.auth.GoogleAuth({ credentials: creds, scopes: ['https://www.googleapis.com/auth/spreadsheets'] })
     const sheets = google.sheets({ version: 'v4', auth })
 
-    // Create tab + headers if missing
-    // eslint-disable-next-line @typescript-eslint/no-explicit-any
-    const meta: any = await sheets.spreadsheets.get({ spreadsheetId: sheetId, fields: 'sheets.properties' })
-    // eslint-disable-next-line @typescript-eslint/no-explicit-any
-    const exists = (meta.data.sheets ?? []).some((s: any) => s.properties?.title === TAB)
-    if (!exists) {
-      await sheets.spreadsheets.batchUpdate({
-        spreadsheetId: sheetId,
-        requestBody: { requests: [{ addSheet: { properties: { title: TAB } } }] },
-      })
-      await sheets.spreadsheets.values.update({
-        spreadsheetId: sheetId,
-        range: `${TAB}!A1:E1`,
-        valueInputOption: 'USER_ENTERED',
-        requestBody: { values: [HEADER] },
-      })
-    }
-
     const ts = new Date().toLocaleString('en-IN', { timeZone: 'Asia/Kolkata' })
-    await sheets.spreadsheets.values.append({
-      spreadsheetId: sheetId,
-      range: `${TAB}!A:E`,
-      valueInputOption: 'USER_ENTERED',
-      requestBody: { values: [[ts, userName, role, action, details]] },
-    })
+    const row = [ts, userName, role, action, details]
+
+    await appendRow(sheets, sheetId, MAIN_TAB, row)
+
+    // Mirror collection-related changes to the dedicated tab + send an email.
+    if (/collection|metaobject/i.test(action)) {
+      await appendRow(sheets, sheetId, COLLECTION_TAB, row)
+      try {
+        await sendEmail(
+          `${action} — ${details.slice(0, 70)}`,
+          action,
+          [
+            { label: 'Action', value: action },
+            { label: 'Details', value: details },
+            { label: 'By', value: `${userName}${role ? ` (${role})` : ''}` },
+            { label: 'Time', value: ts },
+          ],
+        )
+      } catch { /* email is best-effort */ }
+    }
   } catch { /* non-blocking — never let this crash a request */ }
 }

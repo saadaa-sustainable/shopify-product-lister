@@ -6,6 +6,7 @@ import type { CollectionSummary } from '@/lib/shopify-client'
 interface Props {
   onOpen: (c: { id: string; title: string }) => void
   onCreate: () => void
+  onBulkEdit?: (ids: string[]) => void
   canCreate?: boolean
 }
 
@@ -17,13 +18,22 @@ function GridIcon({ size = 22 }: { size?: number }) {
   )
 }
 
-export default function CollectionList({ onOpen, onCreate, canCreate = false }: Props) {
+export default function CollectionList({ onOpen, onCreate, onBulkEdit, canCreate = false }: Props) {
   const [q, setQ] = useState('')
   const [type, setType] = useState<'' | 'smart' | 'custom'>('')
   const [items, setItems] = useState<CollectionSummary[]>([])
   const [loading, setLoading] = useState(false)
   const [error, setError] = useState<string | null>(null)
   const [searched, setSearched] = useState(false)
+  const [selectMode, setSelectMode] = useState(false)
+  const [selected, setSelected] = useState<Set<string>>(new Set())
+
+  const canBulk = canCreate && !!onBulkEdit
+
+  function toggleSel(id: string) {
+    setSelected(s => { const n = new Set(s); if (n.has(id)) n.delete(id); else n.add(id); return n })
+  }
+  function exitSelect() { setSelectMode(false); setSelected(new Set()) }
 
   const load = useCallback(async (searchQ: string, searchType: string) => {
     setLoading(true)
@@ -57,16 +67,28 @@ export default function CollectionList({ onOpen, onCreate, canCreate = false }: 
           <h1 className="text-2xl font-bold tracking-tight" style={{ color: 'var(--text)' }}>Collections</h1>
           <p className="text-sm mt-0.5" style={{ color: 'var(--text3)' }}>Create, find, and update collection metafields.</p>
         </div>
-        {canCreate && (
-          <button
-            onClick={onCreate}
-            className="inline-flex items-center gap-2 px-4 py-2.5 rounded-xl text-sm font-semibold transition-all active:scale-[0.98] hover:brightness-105 self-start sm:self-auto"
-            style={{ background: 'var(--accent)', color: 'var(--text-primary)' }}
-          >
-            <svg width="16" height="16" viewBox="0 0 24 24" fill="none" stroke="currentColor" strokeWidth="2.4" strokeLinecap="round" strokeLinejoin="round"><path d="M12 5v14M5 12h14" /></svg>
-            New collection
-          </button>
-        )}
+        <div className="flex items-center gap-2 self-start sm:self-auto">
+          {canBulk && (
+            <button
+              onClick={() => (selectMode ? exitSelect() : setSelectMode(true))}
+              className="inline-flex items-center gap-2 px-4 py-2.5 rounded-xl text-sm font-semibold border transition-colors hover:opacity-80"
+              style={selectMode ? { background: 'var(--text)', color: 'var(--bg-base)', borderColor: 'var(--text)' } : { borderColor: 'var(--border-mid)', color: 'var(--text2)' }}
+            >
+              <svg width="16" height="16" viewBox="0 0 24 24" fill="none" stroke="currentColor" strokeWidth="2" strokeLinecap="round" strokeLinejoin="round"><path d="M9 11l3 3L22 4" /><path d="M21 12v7a2 2 0 0 1-2 2H5a2 2 0 0 1-2-2V5a2 2 0 0 1 2-2h11" /></svg>
+              {selectMode ? 'Cancel' : 'Select'}
+            </button>
+          )}
+          {canCreate && (
+            <button
+              onClick={onCreate}
+              className="inline-flex items-center gap-2 px-4 py-2.5 rounded-xl text-sm font-semibold transition-all active:scale-[0.98] hover:brightness-105"
+              style={{ background: 'var(--accent)', color: 'var(--text-primary)' }}
+            >
+              <svg width="16" height="16" viewBox="0 0 24 24" fill="none" stroke="currentColor" strokeWidth="2.4" strokeLinecap="round" strokeLinejoin="round"><path d="M12 5v14M5 12h14" /></svg>
+              New collection
+            </button>
+          )}
+        </div>
       </div>
 
       {/* Search row */}
@@ -128,12 +150,13 @@ export default function CollectionList({ onOpen, onCreate, canCreate = false }: 
           {items.map((c, i) => {
             // First tile is a wide feature in the newest view to give the grid bento rhythm.
             const feature = !searched && i === 0
+            const isSel = selected.has(c.id)
             return (
               <button
                 key={c.id}
-                onClick={() => onOpen({ id: c.id, title: c.title })}
+                onClick={() => (selectMode ? toggleSel(c.id) : onOpen({ id: c.id, title: c.title }))}
                 className={`group text-left rounded-2xl border overflow-hidden flex flex-col transition-all duration-300 hover:-translate-y-0.5 ${feature ? 'col-span-2 lg:row-span-2' : ''}`}
-                style={{ background: 'var(--surface)', borderColor: 'var(--border)', boxShadow: 'var(--shadow-sm)' }}
+                style={{ background: 'var(--surface)', borderColor: isSel ? 'var(--accent)' : 'var(--border)', boxShadow: 'var(--shadow-sm)', outline: isSel ? '2px solid var(--accent)' : 'none' }}
               >
                 <div className={`relative overflow-hidden ${feature ? 'aspect-[16/10] lg:aspect-auto lg:flex-1' : 'aspect-[4/3]'}`} style={{ background: 'var(--bg-muted)' }}>
                   {c.image ? (
@@ -145,6 +168,11 @@ export default function CollectionList({ onOpen, onCreate, canCreate = false }: 
                   <span className="absolute top-2.5 left-2.5 text-[10px] font-semibold px-2 py-0.5 rounded-full" style={{ background: 'var(--accent-warm-tint)', color: 'var(--text)' }}>
                     {c.isSmart ? 'Smart' : 'Manual'}
                   </span>
+                  {selectMode && (
+                    <span className="absolute top-2.5 right-2.5 w-6 h-6 rounded-full border-2 flex items-center justify-center" style={{ borderColor: isSel ? 'var(--accent)' : 'rgba(255,255,255,0.9)', background: isSel ? 'var(--accent)' : 'rgba(0,0,0,0.25)' }}>
+                      {isSel && <svg width="13" height="13" viewBox="0 0 24 24" fill="none" stroke="var(--text-primary)" strokeWidth="3" strokeLinecap="round" strokeLinejoin="round"><path d="M20 6 9 17l-5-5" /></svg>}
+                    </span>
+                  )}
                 </div>
                 <div className="p-3 flex items-center justify-between gap-2">
                   <div className="min-w-0">
@@ -157,6 +185,27 @@ export default function CollectionList({ onOpen, onCreate, canCreate = false }: 
             )
           })}
         </div>
+      )}
+
+      {/* Sticky bulk-action bar */}
+      {selectMode && (
+        <>
+          <div className="h-16" />
+          <div className="fixed bottom-0 left-0 right-0 z-30 border-t backdrop-blur" style={{ background: 'color-mix(in srgb, var(--bg-base) 88%, transparent)', borderColor: 'var(--border)' }}>
+            <div className="max-w-6xl mx-auto px-4 py-3 flex items-center gap-3">
+              <span className="text-sm font-medium" style={{ color: 'var(--text2)' }}>{selected.size} selected</span>
+              <button onClick={exitSelect} className="ml-auto px-4 py-2.5 rounded-xl text-sm font-semibold border transition-colors hover:opacity-80" style={{ borderColor: 'var(--border-mid)', color: 'var(--text2)' }}>Cancel</button>
+              <button
+                onClick={() => { if (selected.size && onBulkEdit) { onBulkEdit([...selected]); exitSelect() } }}
+                disabled={selected.size === 0}
+                className="px-5 py-2.5 rounded-xl text-sm font-semibold transition-all active:scale-[0.98] disabled:opacity-40 disabled:cursor-not-allowed"
+                style={{ background: 'var(--accent)', color: 'var(--text-primary)' }}
+              >
+                Edit {selected.size || ''} selected
+              </button>
+            </div>
+          </div>
+        </>
       )}
     </div>
   )
