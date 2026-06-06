@@ -71,8 +71,8 @@ export default function ColorRepository() {
     <div className="space-y-5">
       {/* Header */}
       <div>
-        <h1 className="text-2xl font-bold tracking-tight" style={{ color: 'var(--text)' }}>Color repository</h1>
-        <p className="text-sm mt-0.5" style={{ color: 'var(--text3)' }}>
+        <h1 className="text-lg sm:text-2xl font-bold tracking-tight" style={{ color: 'var(--text)' }}>Color repository</h1>
+        <p className="text-xs sm:text-sm mt-0.5" style={{ color: 'var(--text3)' }}>
           {loading ? 'Loading swatches…' : `${colors.length} colors · tap a name or hex to copy, tap a swatch to see its products`}
         </p>
       </div>
@@ -84,7 +84,7 @@ export default function ColorRepository() {
           value={q}
           onChange={e => setQ(e.target.value)}
           placeholder="Search by name or hex…"
-          className="w-full pl-9 pr-3 py-3 rounded-xl border text-base focus:outline-none focus:ring-2"
+          className="w-full pl-9 pr-3 py-2.5 rounded-xl border text-base focus:outline-none focus:ring-2"
           style={{ background: 'var(--bg-white)', borderColor: 'var(--border)', color: 'var(--text)', ['--tw-ring-color' as string]: 'var(--accent-soft)' }}
         />
       </div>
@@ -93,15 +93,15 @@ export default function ColorRepository() {
 
       {/* Grid */}
       {loading ? (
-        <div className="grid grid-cols-2 sm:grid-cols-3 lg:grid-cols-4 xl:grid-cols-5 gap-3">
+        <div className="grid grid-cols-2 sm:grid-cols-3 lg:grid-cols-4 xl:grid-cols-5 gap-2 sm:gap-3">
           {Array.from({ length: 10 }).map((_, i) => (
-            <div key={i} className="rounded-2xl border animate-pulse" style={{ background: 'var(--surface)', borderColor: 'var(--border)', height: 180 }} />
+            <div key={i} className="rounded-2xl border animate-pulse" style={{ background: 'var(--surface)', borderColor: 'var(--border)', height: 130 }} />
           ))}
         </div>
       ) : filtered.length === 0 ? (
         <div className="rounded-2xl border py-16 text-center text-sm" style={{ background: 'var(--surface)', borderColor: 'var(--border)', color: 'var(--text3)' }}>No colors found.</div>
       ) : (
-        <div className="grid grid-cols-2 sm:grid-cols-3 lg:grid-cols-4 xl:grid-cols-5 gap-3">
+        <div className="grid grid-cols-2 sm:grid-cols-3 lg:grid-cols-4 xl:grid-cols-5 gap-2 sm:gap-3">
           {filtered.map(c => {
             const hex = c.hex ?? c.rgb
             return (
@@ -110,7 +110,7 @@ export default function ColorRepository() {
                 <button
                   type="button"
                   onClick={() => setActive(c)}
-                  className="relative w-full h-24 sm:h-28 group"
+                  className="relative w-full h-16 sm:h-28 group"
                   style={{ background: c.rgb }}
                   aria-label={`${c.name} — view ${c.products.length} products`}
                 >
@@ -125,7 +125,7 @@ export default function ColorRepository() {
                   <button
                     type="button"
                     onClick={() => copy(c.name, `${c.name}:n`, 'name')}
-                    className="w-full flex items-center justify-between gap-2 px-2.5 py-2.5 rounded-lg text-sm font-semibold transition-colors active:scale-[0.98]"
+                    className="w-full flex items-center justify-between gap-2 px-2 py-2 rounded-lg text-xs sm:text-sm font-semibold transition-colors active:scale-[0.98]"
                     style={{ color: 'var(--text)', background: copied === `${c.name}:n` ? 'var(--accent-soft)' : 'transparent' }}
                   >
                     <span className="truncate text-left">{c.name}</span>
@@ -134,7 +134,7 @@ export default function ColorRepository() {
                   <button
                     type="button"
                     onClick={() => copy(hex, `${c.name}:h`, hex)}
-                    className="w-full flex items-center justify-between gap-2 px-2.5 py-2.5 rounded-lg text-xs font-mono transition-colors active:scale-[0.98]"
+                    className="w-full flex items-center justify-between gap-2 px-2 py-2 rounded-lg text-[11px] sm:text-xs font-mono transition-colors active:scale-[0.98]"
                     style={{ color: 'var(--text2)', background: copied === `${c.name}:h` ? 'var(--accent-soft)' : 'var(--bg-muted)' }}
                   >
                     <span className="truncate text-left">{hex}</span>

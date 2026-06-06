@@ -74,8 +74,8 @@ export default function CollectionList({ onOpen, onCreate, onBulkEdit, canCreate
       {/* Header */}
       <div className="flex flex-col sm:flex-row sm:items-end justify-between gap-4">
         <div>
-          <h1 className="text-2xl font-bold tracking-tight" style={{ color: 'var(--text)' }}>Collections</h1>
-          <p className="text-sm mt-0.5" style={{ color: 'var(--text3)' }}>Create, find, and update collection metafields.</p>
+          <h1 className="text-lg sm:text-2xl font-bold tracking-tight" style={{ color: 'var(--text)' }}>Collections</h1>
+          <p className="text-xs sm:text-sm mt-0.5" style={{ color: 'var(--text3)' }}>Create, find, and update collection metafields.</p>
         </div>
         <div className="flex items-center gap-2 self-start sm:self-auto">
           {canBulk && (
@@ -158,19 +158,19 @@ export default function CollectionList({ onOpen, onCreate, onBulkEdit, canCreate
           <p className="text-sm" style={{ color: 'var(--text2)' }}>No collections found.</p>
         </div>
       ) : (
-        <div className="grid grid-cols-2 lg:grid-cols-4 gap-3 sm:gap-4">
+        <div className="grid grid-cols-2 lg:grid-cols-4 gap-2.5 sm:gap-4">
           {items.map((c, i) => {
-            // First tile is a wide feature in the newest view to give the grid bento rhythm.
+            // First tile is a wide feature on desktop only, for bento rhythm.
             const feature = !searched && i === 0
             const isSel = selected.has(c.id)
             return (
               <button
                 key={c.id}
                 onClick={() => (selectMode ? toggleSel(c.id) : onOpen({ id: c.id, title: c.title }))}
-                className={`group text-left rounded-2xl border overflow-hidden flex flex-col transition-all duration-300 hover:-translate-y-0.5 ${feature ? 'col-span-2 lg:row-span-2' : ''}`}
+                className={`group text-left rounded-xl sm:rounded-2xl border overflow-hidden flex flex-col transition-all duration-300 hover:-translate-y-0.5 ${feature ? 'lg:col-span-2 lg:row-span-2' : ''}`}
                 style={{ background: 'var(--surface)', borderColor: isSel ? 'var(--accent)' : 'var(--border)', boxShadow: 'var(--shadow-sm)', outline: isSel ? '2px solid var(--accent)' : 'none' }}
               >
-                <div className={`relative overflow-hidden ${feature ? 'aspect-[16/10] lg:aspect-auto lg:flex-1' : 'aspect-[4/3]'}`} style={{ background: 'var(--bg-muted)' }}>
+                <div className={`relative overflow-hidden aspect-[4/3] ${feature ? 'lg:aspect-auto lg:flex-1' : ''}`} style={{ background: 'var(--bg-muted)' }}>
                   {c.image ? (
                     // eslint-disable-next-line @next/next/no-img-element
                     <img src={c.image} alt="" className="w-full h-full object-contain transition-transform duration-500 group-hover:scale-105" />
@@ -186,10 +186,10 @@ export default function CollectionList({ onOpen, onCreate, onBulkEdit, canCreate
                     </span>
                   )}
                 </div>
-                <div className="p-3 flex items-center justify-between gap-2">
+                <div className="p-2.5 sm:p-3 flex items-center justify-between gap-2">
                   <div className="min-w-0">
-                    <p className={`font-semibold truncate ${feature ? 'text-base' : 'text-sm'}`} style={{ color: 'var(--text)' }}>{c.title}</p>
-                    <p className="text-[11px] tabular-nums" style={{ color: 'var(--text3)' }}>{c.productsCount} products</p>
+                    <p className={`font-semibold truncate text-xs sm:text-sm ${feature ? 'lg:text-base' : ''}`} style={{ color: 'var(--text)' }}>{c.title}</p>
+                    <p className="text-[10px] sm:text-[11px] tabular-nums" style={{ color: 'var(--text3)' }}>{c.productsCount} products</p>
                   </div>
                   <svg className="shrink-0 opacity-0 -translate-x-1 transition-all duration-200 group-hover:opacity-100 group-hover:translate-x-0" width="16" height="16" viewBox="0 0 24 24" fill="none" stroke="currentColor" strokeWidth="2.2" strokeLinecap="round" strokeLinejoin="round" style={{ color: 'var(--text2)' }}><path d="M5 12h14M12 5l7 7-7 7" /></svg>
                 </div>
