@@ -2,6 +2,7 @@
 
 import { useState, useEffect, useMemo } from 'react'
 import type { ColorSwatch } from '@/lib/shopify-client'
+import { extractDominantColor, colorDistance, parseColor, rgbToHex, MATCH_THRESHOLD, type RGB } from '@/lib/image-color'
 
 const ADMIN_STORE = 'saadaa-design'
 const numericId = (gid: string) => gid.split('/').pop() ?? gid
@@ -23,6 +24,12 @@ export default function ColorRepository() {
   const [toast, setToast] = useState<string | null>(null)
   const [active, setActive] = useState<ColorSwatch | null>(null)
 
+  // Image-analysis state
+  const [swatchImg, setSwatchImg] = useState<Record<string, RGB | null>>({}) // color name -> dominant image colour
+  const [analyzing, setAnalyzing] = useState(false)
+  const [analyzed, setAnalyzed] = useState(false)
+  const [ovImg, setOvImg] = useState<Record<string, RGB | null>>({}) // productId -> dominant image colour (active overlay)
+
   useEffect(() => {
     let on = true
     ;(async () => {
@@ -40,13 +47,38 @@ export default function ColorRepository() {
     return () => { on = false }
   }, [])
 
-  // Esc closes the overlay
   useEffect(() => {
     if (!active) return
     const h = (e: KeyboardEvent) => { if (e.key === 'Escape') setActive(null) }
     window.addEventListener('keydown', h)
     return () => window.removeEventListener('keydown', h)
   }, [active])
+
+  // Analyse each product image of the opened swatch.
+  useEffect(() => {
+    if (!active) { setOvImg({}); return }
+    let on = true
+    ;(async () => {
+      const entries = await Promise.all(
+        active.products.map(async p => [p.id, p.image ? await extractDominantColor(p.image) : null] as const),
+      )
+      if (on) setOvImg(Object.fromEntries(entries))
+    })()
+    return () => { on = false }
+  }, [active])
+
+  async function runAnalysis() {
+    setAnalyzing(true)
+    const entries = await Promise.all(
+      colors.map(async c => {
+        const withImg = c.products.find(p => p.image)
+        return [c.name, withImg?.image ? await extractDominantColor(withImg.image) : null] as const
+      }),
+    )
+    setSwatchImg(Object.fromEntries(entries))
+    setAnalyzed(true)
+    setAnalyzing(false)
+  }
 
   async function copy(text: string, key: string, label: string) {
     try {
@@ -67,15 +99,46 @@ export default function ColorRepository() {
     return colors.filter(c => c.name.toLowerCase().includes(s) || (c.hex ?? '').toLowerCase().includes(s) || c.rgb.toLowerCase().includes(s))
   }, [colors, q])
 
+  // Match status for a stored swatch vs an extracted image colour.
+  function status(stored: string, img: RGB | null | undefined): 'match' | 'off' | 'unknown' {
+    const s = parseColor(stored)
+    if (!s || !img) return 'unknown'
+    return colorDistance(s, img) <= MATCH_THRESHOLD ? 'match' : 'off'
+  }
+
+  const mismatchCount = analyzed ? filtered.filter(c => status(c.rgb, swatchImg[c.name]) === 'off').length : 0
+
   return (
     <div className="space-y-5">
       {/* Header */}
-      <div>
-        <h1 className="text-lg sm:text-2xl font-bold tracking-tight" style={{ color: 'var(--text)' }}>Color repository</h1>
-        <p className="text-xs sm:text-sm mt-0.5" style={{ color: 'var(--text3)' }}>
-          {loading ? 'Loading swatches…' : `${colors.length} colors · tap a name or hex to copy, tap a swatch to see its products`}
-        </p>
+      <div className="flex items-start justify-between gap-3">
+        <div>
+          <h1 className="text-lg sm:text-2xl font-bold tracking-tight" style={{ color: 'var(--text)' }}>Color repository</h1>
+          <p className="text-xs sm:text-sm mt-0.5" style={{ color: 'var(--text3)' }}>
+            {loading ? 'Loading swatches…' : `${colors.length} colors · tap name/hex to copy, tap a swatch for products`}
+          </p>
+        </div>
+        {!loading && colors.length > 0 && (
+          <button
+            onClick={runAnalysis}
+            disabled={analyzing}
+            className="shrink-0 inline-flex items-center gap-1.5 px-3 py-2 rounded-xl text-xs sm:text-sm font-semibold border transition-colors disabled:opacity-60"
+            style={{ borderColor: 'var(--border-mid)', color: 'var(--text2)' }}
+            title="Compare each swatch to its product image colour"
+          >
+            <svg width="15" height="15" viewBox="0 0 24 24" fill="none" stroke="currentColor" strokeWidth="2" strokeLinecap="round" strokeLinejoin="round"><path d="M12 3a9 9 0 1 0 9 9" /><path d="M12 7v5l3 2" /></svg>
+            {analyzing ? 'Analyzing…' : analyzed ? 'Re-analyze' : 'Analyze vs images'}
+          </button>
+        )}
       </div>
+
+      {analyzed && (
+        <div className="px-3 py-2 rounded-xl text-xs sm:text-sm" style={{ background: mismatchCount ? 'var(--accent-warm-tint)' : 'var(--bg-muted)', color: 'var(--text2)' }}>
+          {mismatchCount > 0
+            ? `⚠ ${mismatchCount} swatch${mismatchCount === 1 ? '' : 'es'} differ from their product image — flagged below with the image colour to copy.`
+            : 'All swatches roughly match their product images.'}
+        </div>
+      )}
 
       {/* Search */}
       <div className="relative">
@@ -104,9 +167,11 @@ export default function ColorRepository() {
         <div className="grid grid-cols-2 sm:grid-cols-3 lg:grid-cols-4 xl:grid-cols-5 gap-2 sm:gap-3">
           {filtered.map(c => {
             const hex = c.hex ?? c.rgb
+            const img = swatchImg[c.name]
+            const st = analyzed ? status(c.rgb, img) : 'unknown'
+            const imgHex = img ? rgbToHex(img) : null
             return (
-              <div key={c.name} className="rounded-2xl border overflow-hidden flex flex-col transition-transform duration-200 hover:-translate-y-0.5" style={{ background: 'var(--surface)', borderColor: 'var(--border)', boxShadow: 'var(--shadow-sm)' }}>
-                {/* Swatch — tap to open products */}
+              <div key={c.name} className="rounded-xl sm:rounded-2xl border overflow-hidden flex flex-col transition-transform duration-200 hover:-translate-y-0.5" style={{ background: 'var(--surface)', borderColor: st === 'off' ? 'var(--accent-sand)' : 'var(--border)', boxShadow: 'var(--shadow-sm)' }}>
                 <button
                   type="button"
                   onClick={() => setActive(c)}
@@ -114,32 +179,36 @@ export default function ColorRepository() {
                   style={{ background: c.rgb }}
                   aria-label={`${c.name} — view ${c.products.length} products`}
                 >
+                  {analyzed && st !== 'unknown' && (
+                    <span className="absolute top-1.5 right-1.5 w-5 h-5 rounded-full flex items-center justify-center text-white" style={{ background: st === 'match' ? '#16a34a' : '#d97706' }} title={st === 'match' ? 'Matches image' : 'Differs from image'}>
+                      {st === 'match'
+                        ? <svg width="11" height="11" viewBox="0 0 24 24" fill="none" stroke="currentColor" strokeWidth="3" strokeLinecap="round" strokeLinejoin="round"><path d="M20 6 9 17l-5-5" /></svg>
+                        : <svg width="11" height="11" viewBox="0 0 24 24" fill="none" stroke="currentColor" strokeWidth="3" strokeLinecap="round" strokeLinejoin="round"><path d="M12 9v4M12 17h.01" /></svg>}
+                    </span>
+                  )}
                   <span className="absolute inset-x-0 bottom-0 flex items-center justify-between px-2.5 py-1.5 text-[11px] font-semibold text-white" style={{ background: 'linear-gradient(to top, rgba(0,0,0,0.45), transparent)' }}>
                     {c.products.length} product{c.products.length === 1 ? '' : 's'}
                     <svg width="14" height="14" viewBox="0 0 24 24" fill="none" stroke="currentColor" strokeWidth="2.2" strokeLinecap="round" strokeLinejoin="round" className="opacity-90"><path d="M5 12h14M12 5l7 7-7 7" /></svg>
                   </span>
                 </button>
 
-                {/* Copy rows */}
                 <div className="p-2 space-y-1">
-                  <button
-                    type="button"
-                    onClick={() => copy(c.name, `${c.name}:n`, 'name')}
-                    className="w-full flex items-center justify-between gap-2 px-2 py-2 rounded-lg text-xs sm:text-sm font-semibold transition-colors active:scale-[0.98]"
-                    style={{ color: 'var(--text)', background: copied === `${c.name}:n` ? 'var(--accent-soft)' : 'transparent' }}
-                  >
+                  <button type="button" onClick={() => copy(c.name, `${c.name}:n`, 'name')} className="w-full flex items-center justify-between gap-2 px-2 py-2 rounded-lg text-xs sm:text-sm font-semibold transition-colors active:scale-[0.98]" style={{ color: 'var(--text)', background: copied === `${c.name}:n` ? 'var(--accent-soft)' : 'transparent' }}>
                     <span className="truncate text-left">{c.name}</span>
                     <span className="shrink-0" style={{ color: copied === `${c.name}:n` ? '#16a34a' : 'var(--text3)' }}><CopyIcon done={copied === `${c.name}:n`} /></span>
                   </button>
-                  <button
-                    type="button"
-                    onClick={() => copy(hex, `${c.name}:h`, hex)}
-                    className="w-full flex items-center justify-between gap-2 px-2 py-2 rounded-lg text-[11px] sm:text-xs font-mono transition-colors active:scale-[0.98]"
-                    style={{ color: 'var(--text2)', background: copied === `${c.name}:h` ? 'var(--accent-soft)' : 'var(--bg-muted)' }}
-                  >
+                  <button type="button" onClick={() => copy(hex, `${c.name}:h`, hex)} className="w-full flex items-center justify-between gap-2 px-2 py-2 rounded-lg text-[11px] sm:text-xs font-mono transition-colors active:scale-[0.98]" style={{ color: 'var(--text2)', background: copied === `${c.name}:h` ? 'var(--accent-soft)' : 'var(--bg-muted)' }}>
                     <span className="truncate text-left">{hex}</span>
                     <span className="shrink-0" style={{ color: copied === `${c.name}:h` ? '#16a34a' : 'var(--text3)' }}><CopyIcon done={copied === `${c.name}:h`} /></span>
                   </button>
+                  {/* Suggested colour from the product image when it differs from the stored swatch */}
+                  {st === 'off' && imgHex && (
+                    <button type="button" onClick={() => copy(imgHex, `${c.name}:i`, `image ${imgHex}`)} className="w-full flex items-center gap-2 px-2 py-2 rounded-lg text-[11px] sm:text-xs font-mono transition-colors active:scale-[0.98]" style={{ background: 'var(--accent-warm-tint)', color: 'var(--text)' }} title="Colour sampled from the product image">
+                      <span className="w-3.5 h-3.5 rounded shrink-0 border" style={{ background: imgHex, borderColor: 'var(--border)' }} />
+                      <span className="truncate text-left">image {imgHex}</span>
+                      <span className="ml-auto shrink-0" style={{ color: copied === `${c.name}:i` ? '#16a34a' : 'var(--text3)' }}><CopyIcon done={copied === `${c.name}:i`} /></span>
+                    </button>
+                  )}
                 </div>
               </div>
             )
@@ -149,31 +218,20 @@ export default function ColorRepository() {
 
       {/* Toast */}
       {toast && (
-        <div className="fixed bottom-5 left-1/2 -translate-x-1/2 z-[60] px-4 py-2.5 rounded-xl text-sm font-medium shadow-lg" style={{ background: 'var(--text)', color: 'var(--bg-base)' }} role="status" aria-live="polite">
-          {toast}
-        </div>
+        <div className="fixed bottom-5 left-1/2 -translate-x-1/2 z-[60] px-4 py-2.5 rounded-xl text-sm font-medium shadow-lg" style={{ background: 'var(--text)', color: 'var(--bg-base)' }} role="status" aria-live="polite">{toast}</div>
       )}
 
       {/* Products overlay */}
       {active && (
         <div className="fixed inset-0 z-50 flex items-end sm:items-center justify-center p-0 sm:p-4" style={{ background: 'rgba(0,0,0,0.5)' }} onClick={() => setActive(null)}>
-          <div
-            className="w-full sm:max-w-2xl bg-[--surface] rounded-t-2xl sm:rounded-2xl border max-h-[88vh] flex flex-col"
-            style={{ background: 'var(--surface)', borderColor: 'var(--border)', boxShadow: 'var(--shadow-xl)' }}
-            onClick={e => e.stopPropagation()}
-          >
-            {/* Overlay header */}
+          <div className="w-full sm:max-w-2xl rounded-t-2xl sm:rounded-2xl border max-h-[88vh] flex flex-col" style={{ background: 'var(--surface)', borderColor: 'var(--border)', boxShadow: 'var(--shadow-xl)' }} onClick={e => e.stopPropagation()}>
             <div className="flex items-center gap-3 p-4 border-b" style={{ borderColor: 'var(--border)' }}>
               <span className="w-12 h-12 rounded-xl border shrink-0" style={{ background: active.rgb, borderColor: 'var(--border)' }} />
               <div className="min-w-0 flex-1">
                 <h3 className="font-bold text-base truncate" style={{ color: 'var(--text)' }}>{active.name}</h3>
-                <div className="flex items-center gap-2 mt-0.5">
-                  <button type="button" onClick={() => copy(active.hex ?? active.rgb, `m:h`, active.hex ?? active.rgb)} className="text-xs font-mono inline-flex items-center gap-1 px-2 py-1 rounded-lg" style={{ background: 'var(--bg-muted)', color: 'var(--text2)' }}>
-                    {active.hex ?? active.rgb} <CopyIcon done={copied === 'm:h'} />
-                  </button>
-                  <button type="button" onClick={() => copy(active.rgb, `m:r`, active.rgb)} className="text-xs font-mono inline-flex items-center gap-1 px-2 py-1 rounded-lg" style={{ background: 'var(--bg-muted)', color: 'var(--text2)' }}>
-                    {active.rgb} <CopyIcon done={copied === 'm:r'} />
-                  </button>
+                <div className="flex flex-wrap items-center gap-1.5 mt-0.5">
+                  <button type="button" onClick={() => copy(active.hex ?? active.rgb, 'm:h', active.hex ?? active.rgb)} className="text-xs font-mono inline-flex items-center gap-1 px-2 py-1 rounded-lg" style={{ background: 'var(--bg-muted)', color: 'var(--text2)' }}>{active.hex ?? active.rgb} <CopyIcon done={copied === 'm:h'} /></button>
+                  <button type="button" onClick={() => copy(active.rgb, 'm:r', active.rgb)} className="text-xs font-mono inline-flex items-center gap-1 px-2 py-1 rounded-lg" style={{ background: 'var(--bg-muted)', color: 'var(--text2)' }}>{active.rgb} <CopyIcon done={copied === 'm:r'} /></button>
                 </div>
               </div>
               <button onClick={() => setActive(null)} aria-label="Close" className="w-9 h-9 rounded-full flex items-center justify-center shrink-0" style={{ background: 'var(--bg-muted)', color: 'var(--text2)' }}>
@@ -181,30 +239,44 @@ export default function ColorRepository() {
               </button>
             </div>
 
-            {/* Products */}
             <div className="p-4 overflow-y-auto">
-              <p className="text-xs font-bold uppercase tracking-wider mb-3" style={{ color: 'var(--text2)' }}>Used in {active.products.length} product{active.products.length === 1 ? '' : 's'}</p>
+              <p className="text-xs font-bold uppercase tracking-wider mb-3" style={{ color: 'var(--text2)' }}>Used in {active.products.length} product{active.products.length === 1 ? '' : 's'} · swatch vs image colour</p>
               <div className="grid grid-cols-2 sm:grid-cols-3 gap-3">
-                {active.products.map(p => (
-                  <a
-                    key={p.id}
-                    href={`https://admin.shopify.com/store/${ADMIN_STORE}/products/${numericId(p.id)}`}
-                    target="_blank"
-                    rel="noreferrer"
-                    className="group block rounded-xl border overflow-hidden transition-transform hover:-translate-y-0.5"
-                    style={{ background: 'var(--bg-white)', borderColor: 'var(--border)' }}
-                  >
-                    <div className="aspect-[3/4]" style={{ background: 'var(--bg-muted)' }}>
-                      {p.image ? (
-                        // eslint-disable-next-line @next/next/no-img-element
-                        <img src={p.image} alt={p.title} className="w-full h-full object-contain transition-transform duration-300 group-hover:scale-[1.03]" />
-                      ) : (
-                        <div className="w-full h-full flex items-center justify-center text-[10px]" style={{ color: 'var(--text3)' }}>no image</div>
-                      )}
+                {active.products.map(p => {
+                  const img = ovImg[p.id]
+                  const st = status(active.rgb, img)
+                  const imgHex = img ? rgbToHex(img) : null
+                  return (
+                    <div key={p.id} className="rounded-xl border overflow-hidden" style={{ background: 'var(--bg-white)', borderColor: st === 'off' ? 'var(--accent-sand)' : 'var(--border)' }}>
+                      <a href={`https://admin.shopify.com/store/${ADMIN_STORE}/products/${numericId(p.id)}`} target="_blank" rel="noreferrer" className="group block">
+                        <div className="aspect-[3/4]" style={{ background: 'var(--bg-muted)' }}>
+                          {p.image ? (
+                            // eslint-disable-next-line @next/next/no-img-element
+                            <img src={p.image} alt={p.title} className="w-full h-full object-contain transition-transform duration-300 group-hover:scale-[1.03]" />
+                          ) : (
+                            <div className="w-full h-full flex items-center justify-center text-[10px]" style={{ color: 'var(--text3)' }}>no image</div>
+                          )}
+                        </div>
+                        <p className="text-[11px] leading-tight px-2 pt-2 line-clamp-2" style={{ color: 'var(--text2)' }}>{p.title}</p>
+                      </a>
+                      {/* swatch vs image dots */}
+                      <div className="flex items-center gap-1.5 px-2 pb-2 pt-1.5">
+                        <span className="w-4 h-4 rounded border shrink-0" style={{ background: active.rgb, borderColor: 'var(--border)' }} title="Stored swatch" />
+                        <span className="text-[10px]" style={{ color: 'var(--text3)' }}>vs</span>
+                        {imgHex ? (
+                          <button type="button" onClick={() => copy(imgHex, `ov:${p.id}`, `image ${imgHex}`)} className="inline-flex items-center gap-1 text-[10px] font-mono px-1.5 py-0.5 rounded" style={{ background: 'var(--bg-muted)', color: 'var(--text2)' }} title="Image colour (tap to copy)">
+                            <span className="w-3.5 h-3.5 rounded border" style={{ background: imgHex, borderColor: 'var(--border)' }} />{imgHex}
+                          </button>
+                        ) : (
+                          <span className="text-[10px]" style={{ color: 'var(--text3)' }}>analysing…</span>
+                        )}
+                        {st !== 'unknown' && (
+                          <span className="ml-auto text-[10px] font-semibold" style={{ color: st === 'match' ? '#16a34a' : '#d97706' }}>{st === 'match' ? '✓ ok' : '⚠ off'}</span>
+                        )}
+                      </div>
                     </div>
-                    <p className="text-[11px] leading-tight p-2 line-clamp-2" style={{ color: 'var(--text2)' }}>{p.title}</p>
-                  </a>
-                ))}
+                  )
+                })}
               </div>
             </div>
           </div>
