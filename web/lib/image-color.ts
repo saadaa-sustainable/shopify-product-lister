@@ -26,54 +26,55 @@ export function colorDistance(a: RGB, b: RGB): number {
 // Below this distance the stored swatch is considered a good match for the image.
 export const MATCH_THRESHOLD = 70
 
-// Extract the dominant garment colour from a product image. Samples the lower-centre
-// "torso" band (below the model's face), drops near-white background and near-black
-// shadow/hair, then picks the densest colour bucket. Small image + timeout for speed.
-export function extractDominantColor(url: string): Promise<RGB | null> {
+// Extract the top colour clusters present in a product image's central figure
+// (drops near-white background). Returns up to 5 clusters sorted by prevalence, so
+// callers can check whether the swatch colour appears in ANY of them — robust to
+// multi-garment shots (e.g. beige top + black pants). Small image + timeout for speed.
+export function extractPalette(url: string): Promise<RGB[]> {
   return new Promise(resolve => {
     const img = new Image()
     img.crossOrigin = 'anonymous'
     let settled = false
-    const done = (v: RGB | null) => { if (!settled) { settled = true; resolve(v) } }
-    const timer = setTimeout(() => done(null), 5000)
+    const done = (v: RGB[]) => { if (!settled) { settled = true; resolve(v) } }
+    const timer = setTimeout(() => done([]), 5000)
     img.onload = () => {
       clearTimeout(timer)
       try {
-        const S = 64
+        const S = 72
         const canvas = document.createElement('canvas')
         canvas.width = S
         canvas.height = S
         const ctx = canvas.getContext('2d')
-        if (!ctx) return done(null)
+        if (!ctx) return done([])
         ctx.drawImage(img, 0, 0, S, S)
         const { data } = ctx.getImageData(0, 0, S, S)
         const buckets = new Map<string, { n: number; r: number; g: number; b: number }>()
-        // Lower-centre torso band — avoids the face/hair (upper) and edges (background).
-        const x0 = Math.floor(S * 0.28), x1 = Math.ceil(S * 0.72)
-        const y0 = Math.floor(S * 0.45), y1 = Math.ceil(S * 0.86)
+        // Central figure (drops edge background); keep face/garments/pants as clusters.
+        const x0 = Math.floor(S * 0.2), x1 = Math.ceil(S * 0.8)
+        const y0 = Math.floor(S * 0.2), y1 = Math.ceil(S * 0.9)
         for (let y = y0; y < y1; y++) {
           for (let x = x0; x < x1; x++) {
             const i = (y * S + x) * 4
             const r = data[i], g = data[i + 1], b = data[i + 2], a = data[i + 3]
             if (a < 200) continue
             const max = Math.max(r, g, b), min = Math.min(r, g, b)
-            if (max > 232 && min > 216) continue // near-white background
-            if (max < 26) continue               // near-black shadow / hair
+            if (max > 234 && min > 218) continue // near-white background
             const key = `${r >> 4}-${g >> 4}-${b >> 4}`
             const bk = buckets.get(key) ?? { n: 0, r: 0, g: 0, b: 0 }
             bk.n++; bk.r += r; bk.g += g; bk.b += b
             buckets.set(key, bk)
           }
         }
-        let best: { n: number; r: number; g: number; b: number } | null = null
-        for (const v of buckets.values()) if (!best || v.n > best.n) best = v
-        if (!best) return done(null)
-        done({ r: Math.round(best.r / best.n), g: Math.round(best.g / best.n), b: Math.round(best.b / best.n) })
+        const arr = [...buckets.values()]
+          .sort((a, b) => b.n - a.n)
+          .slice(0, 5)
+          .map(v => ({ r: Math.round(v.r / v.n), g: Math.round(v.g / v.n), b: Math.round(v.b / v.n) }))
+        done(arr)
       } catch {
-        done(null) // tainted canvas / CORS
+        done([]) // tainted canvas / CORS
       }
     }
-    img.onerror = () => { clearTimeout(timer); done(null) }
+    img.onerror = () => { clearTimeout(timer); done([]) }
     img.src = url.includes('?') ? `${url}&width=100` : `${url}?width=100`
   })
 }

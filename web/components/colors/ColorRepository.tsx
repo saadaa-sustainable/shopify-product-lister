@@ -2,7 +2,7 @@
 
 import { useState, useEffect, useMemo } from 'react'
 import type { ColorSwatch } from '@/lib/shopify-client'
-import { extractDominantColor, colorDistance, parseColor, rgbToHex, MATCH_THRESHOLD, type RGB } from '@/lib/image-color'
+import { extractPalette, colorDistance, parseColor, rgbToHex, MATCH_THRESHOLD, type RGB } from '@/lib/image-color'
 
 const ADMIN_STORE = 'saadaa-design'
 const numericId = (gid: string) => gid.split('/').pop() ?? gid
@@ -24,12 +24,12 @@ export default function ColorRepository() {
   const [toast, setToast] = useState<string | null>(null)
   const [active, setActive] = useState<ColorSwatch | null>(null)
 
-  // Image-analysis state
-  const [swatchImg, setSwatchImg] = useState<Record<string, RGB | null>>({}) // color name -> dominant image colour
+  // Image-analysis state (palette = top colour clusters per image)
+  const [swatchImg, setSwatchImg] = useState<Record<string, RGB[]>>({}) // color name -> palette of first product image
   const [analyzing, setAnalyzing] = useState(false)
   const [analyzed, setAnalyzed] = useState(false)
   const [progress, setProgress] = useState(0)
-  const [ovImg, setOvImg] = useState<Record<string, RGB | null>>({}) // productId -> dominant image colour (active overlay)
+  const [ovImg, setOvImg] = useState<Record<string, RGB[]>>({}) // productId -> palette (active overlay)
 
   useEffect(() => {
     let on = true
@@ -61,7 +61,7 @@ export default function ColorRepository() {
     let on = true
     ;(async () => {
       const entries = await Promise.all(
-        active.products.map(async p => [p.id, p.image ? await extractDominantColor(p.image) : null] as const),
+        active.products.map(async p => [p.id, p.image ? await extractPalette(p.image) : []] as const),
       )
       if (on) setOvImg(Object.fromEntries(entries))
     })()
@@ -72,14 +72,14 @@ export default function ColorRepository() {
     setAnalyzing(true)
     setProgress(0)
     const items = colors.map(c => ({ name: c.name, url: c.products.find(p => p.image)?.image ?? null }))
-    const result: Record<string, RGB | null> = {}
+    const result: Record<string, RGB[]> = {}
     let idx = 0
     let done = 0
     const LIMIT = 10
     async function worker() {
       while (idx < items.length) {
         const it = items[idx++]
-        result[it.name] = it.url ? await extractDominantColor(it.url) : null
+        result[it.name] = it.url ? await extractPalette(it.url) : []
         done++
         setProgress(done)
       }
@@ -109,14 +109,20 @@ export default function ColorRepository() {
     return colors.filter(c => c.name.toLowerCase().includes(s) || (c.hex ?? '').toLowerCase().includes(s) || c.rgb.toLowerCase().includes(s))
   }, [colors, q])
 
-  // Match status for a stored swatch vs an extracted image colour.
-  function status(stored: string, img: RGB | null | undefined): 'match' | 'off' | 'unknown' {
+  // Compare a stored swatch against an image's colour palette.
+  // Match if the swatch is close to ANY prominent cluster (robust to multi-garment shots).
+  function analyze(stored: string, palette: RGB[] | undefined): { st: 'match' | 'off' | 'unknown'; imgHex: string | null } {
     const s = parseColor(stored)
-    if (!s || !img) return 'unknown'
-    return colorDistance(s, img) <= MATCH_THRESHOLD ? 'match' : 'off'
+    if (!s || !palette || !palette.length) return { st: 'unknown', imgHex: null }
+    let nearest = palette[0]
+    let nd = Infinity
+    for (const c of palette) { const d = colorDistance(s, c); if (d < nd) { nd = d; nearest = c } }
+    const st = nd <= MATCH_THRESHOLD ? 'match' : 'off'
+    // When matched, show the matched garment colour (≈ swatch); when off, the image's dominant colour.
+    return { st, imgHex: rgbToHex(st === 'match' ? nearest : palette[0]) }
   }
 
-  const mismatchCount = analyzed ? filtered.filter(c => status(c.rgb, swatchImg[c.name]) === 'off').length : 0
+  const mismatchCount = analyzed ? filtered.filter(c => analyze(c.rgb, swatchImg[c.name]).st === 'off').length : 0
 
   return (
     <div className="space-y-5">
@@ -177,9 +183,7 @@ export default function ColorRepository() {
         <div className="grid grid-cols-2 sm:grid-cols-3 lg:grid-cols-4 xl:grid-cols-5 gap-2 sm:gap-3">
           {filtered.map(c => {
             const hex = c.hex ?? c.rgb
-            const img = swatchImg[c.name]
-            const st = analyzed ? status(c.rgb, img) : 'unknown'
-            const imgHex = img ? rgbToHex(img) : null
+            const { st, imgHex } = analyzed ? analyze(c.rgb, swatchImg[c.name]) : { st: 'unknown' as const, imgHex: null }
             return (
               <div key={c.name} className="rounded-xl sm:rounded-2xl border overflow-hidden flex flex-col transition-transform duration-200 hover:-translate-y-0.5" style={{ background: 'var(--surface)', borderColor: st === 'off' ? 'var(--accent-sand)' : 'var(--border)', boxShadow: 'var(--shadow-sm)' }}>
                 <button
@@ -253,9 +257,7 @@ export default function ColorRepository() {
               <p className="text-xs font-bold uppercase tracking-wider mb-3" style={{ color: 'var(--text2)' }}>Used in {active.products.length} product{active.products.length === 1 ? '' : 's'} · swatch vs image colour</p>
               <div className="grid grid-cols-2 sm:grid-cols-3 gap-3">
                 {active.products.map(p => {
-                  const img = ovImg[p.id]
-                  const st = status(active.rgb, img)
-                  const imgHex = img ? rgbToHex(img) : null
+                  const { st, imgHex } = analyze(active.rgb, ovImg[p.id])
                   return (
                     <div key={p.id} className="rounded-xl border overflow-hidden" style={{ background: 'var(--bg-white)', borderColor: st === 'off' ? 'var(--accent-sand)' : 'var(--border)' }}>
                       <a href={`https://admin.shopify.com/store/${ADMIN_STORE}/products/${numericId(p.id)}`} target="_blank" rel="noreferrer" className="group block">
