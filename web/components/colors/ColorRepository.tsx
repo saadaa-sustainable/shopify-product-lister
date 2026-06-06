@@ -28,6 +28,7 @@ export default function ColorRepository() {
   const [swatchImg, setSwatchImg] = useState<Record<string, RGB | null>>({}) // color name -> dominant image colour
   const [analyzing, setAnalyzing] = useState(false)
   const [analyzed, setAnalyzed] = useState(false)
+  const [progress, setProgress] = useState(0)
   const [ovImg, setOvImg] = useState<Record<string, RGB | null>>({}) // productId -> dominant image colour (active overlay)
 
   useEffect(() => {
@@ -69,13 +70,22 @@ export default function ColorRepository() {
 
   async function runAnalysis() {
     setAnalyzing(true)
-    const entries = await Promise.all(
-      colors.map(async c => {
-        const withImg = c.products.find(p => p.image)
-        return [c.name, withImg?.image ? await extractDominantColor(withImg.image) : null] as const
-      }),
-    )
-    setSwatchImg(Object.fromEntries(entries))
+    setProgress(0)
+    const items = colors.map(c => ({ name: c.name, url: c.products.find(p => p.image)?.image ?? null }))
+    const result: Record<string, RGB | null> = {}
+    let idx = 0
+    let done = 0
+    const LIMIT = 10
+    async function worker() {
+      while (idx < items.length) {
+        const it = items[idx++]
+        result[it.name] = it.url ? await extractDominantColor(it.url) : null
+        done++
+        setProgress(done)
+      }
+    }
+    await Promise.all(Array.from({ length: Math.min(LIMIT, items.length) }, worker))
+    setSwatchImg(result)
     setAnalyzed(true)
     setAnalyzing(false)
   }
@@ -127,7 +137,7 @@ export default function ColorRepository() {
             title="Compare each swatch to its product image colour"
           >
             <svg width="15" height="15" viewBox="0 0 24 24" fill="none" stroke="currentColor" strokeWidth="2" strokeLinecap="round" strokeLinejoin="round"><path d="M12 3a9 9 0 1 0 9 9" /><path d="M12 7v5l3 2" /></svg>
-            {analyzing ? 'Analyzing…' : analyzed ? 'Re-analyze' : 'Analyze vs images'}
+            {analyzing ? `Analyzing ${progress}/${colors.length}…` : analyzed ? 'Re-analyze' : 'Analyze vs images'}
           </button>
         )}
       </div>
