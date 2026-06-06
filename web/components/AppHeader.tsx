@@ -9,7 +9,7 @@ interface Props {
   title: string
   subtitle: string
   user: { name: string; role: string }
-  current: 'dashboard' | 'graphic' | 'admin' | 'duplicate' | 'customer-tagger' | 'collections'
+  current: 'dashboard' | 'graphic' | 'admin' | 'duplicate' | 'customer-tagger' | 'collections' | 'colors'
 }
 
 export default function AppHeader({ title, subtitle, user, current }: Props) {

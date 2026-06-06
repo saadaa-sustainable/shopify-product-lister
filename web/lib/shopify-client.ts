@@ -1,5 +1,6 @@
 import type { CollectionMetafieldDef } from '@/lib/collection-metafields'
 import type { RuleInput } from '@/lib/collection-rules'
+import { rgbToHex } from '@/lib/color'
 
 export interface CollectionSummary {
   id: string
@@ -737,6 +738,59 @@ export class ShopifyClient {
     )
     return { renamed: gids.length, userErrors: res.fileUpdate.userErrors.map(u => `${u.field}: ${u.message}`) }
   }
+
+  // Aggregate the distinct colour swatches across products (variant name + value metafields),
+  // collecting the products (title + image + id) that use each colour.
+  async listColorSwatches(): Promise<ColorSwatch[]> {
+    const map = new Map<string, ColorSwatch>()
+    const seen = new Map<string, Set<string>>() // key -> product ids already added
+    let cursor: string | null = null
+    const query = `
+      query Colors($cursor: String) {
+        products(first: 250, after: $cursor) {
+          edges {
+            node {
+              id
+              title
+              featuredImage { url }
+              nameMf: metafield(namespace: "custom", key: "product_variant_name") { value }
+              valMf: metafield(namespace: "custom", key: "product_variant_value") { value }
+            }
+          }
+          pageInfo { hasNextPage endCursor }
+        }
+      }`
+    for (let page = 0; page < 8; page++) {
+      type Node = { id: string; title: string; featuredImage: { url: string } | null; nameMf: { value: string } | null; valMf: { value: string } | null }
+      type Page = { products: { edges: { node: Node }[]; pageInfo: { hasNextPage: boolean; endCursor: string } } }
+      const data: Page = await this.graphql<Page>(query, { cursor })
+      for (const { node } of data.products.edges) {
+        const name = node.nameMf?.value?.trim()
+        const rgb = node.valMf?.value?.trim()
+        if (!name || !rgb) continue
+        const key = name.toLowerCase()
+        const product = { id: node.id, title: node.title, image: node.featuredImage?.url ?? null }
+        if (!map.has(key)) {
+          map.set(key, { name, rgb, hex: rgbToHex(rgb), products: [] })
+          seen.set(key, new Set())
+        }
+        const ids = seen.get(key)!
+        if (!ids.has(node.id)) { ids.add(node.id); map.get(key)!.products.push(product) }
+      }
+      if (!data.products.pageInfo.hasNextPage) break
+      cursor = data.products.pageInfo.endCursor
+    }
+    return [...map.values()]
+      .map(c => ({ ...c, products: c.products.sort((a, b) => a.title.localeCompare(b.title)) }))
+      .sort((a, b) => a.name.localeCompare(b.name))
+  }
+}
+
+export interface ColorSwatch {
+  name: string
+  rgb: string
+  hex: string | null
+  products: { id: string; title: string; image: string | null }[]
 }
 
 export function clientFromEnv(): ShopifyClient {

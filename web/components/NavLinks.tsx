@@ -7,7 +7,7 @@ import { motion, AnimatePresence } from 'framer-motion'
 
 interface Props {
   role: string
-  current: 'dashboard' | 'graphic' | 'admin' | 'duplicate' | 'customer-tagger' | 'collections'
+  current: 'dashboard' | 'graphic' | 'admin' | 'duplicate' | 'customer-tagger' | 'collections' | 'colors'
 }
 
 export default function NavLinks({ role, current }: Props) {
@@ -21,6 +21,7 @@ export default function NavLinks({ role, current }: Props) {
     { href: '/dashboard',        label: 'Upload',            id: 'dashboard',        roles: ['admin', 'uploader'] },
     { href: '/duplicate',        label: 'Product Duplicator', id: 'duplicate',        roles: ['admin', 'uploader'] },
     { href: '/collections',      label: 'Collections',        id: 'collections',      roles: ['admin', 'uploader'] },
+    { href: '/colors',           label: 'Colors',             id: 'colors',           roles: ['admin', 'uploader', 'graphic'] },
     { href: '/customer-tagger',  label: 'Customer Tagger',   id: 'customer-tagger',  roles: ['admin'] },
     { href: '/graphic',          label: 'Images',            id: 'graphic',          roles: ['admin', 'graphic']  },
     { href: '/admin',            label: 'Admin',             id: 'admin',            roles: ['admin']             },
