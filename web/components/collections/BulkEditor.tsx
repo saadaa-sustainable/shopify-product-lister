@@ -2,6 +2,8 @@
 
 import { useState, useEffect, useMemo, Fragment } from 'react'
 import MetafieldEditor, { type FieldState } from './MetafieldEditor'
+import BulkEditorField from './BulkEditorField'
+import { Button, Modal, Spinner } from '@/components/ui'
 import { parseMetafieldValue, serializeMetafieldValue, filterEditableDefs, type CollectionMetafieldDef } from '@/lib/collection-metafields'
 import type { CollectionMetafieldValue } from '@/lib/shopify-client'
 
@@ -188,16 +190,19 @@ export default function BulkEditor({ ids, onBack, onOpenDetail }: Props) {
     })
   }
 
-  const inputStyle = { background: 'var(--bg-white)', borderColor: 'var(--border)', color: 'var(--text)', ['--tw-ring-color' as string]: 'var(--accent-soft)' }
   const colSpan = COLUMNS.length + 2
 
   return (
     <div className="space-y-5 pb-24">
       <div className="flex items-center justify-between gap-3">
-        <button onClick={onBack} className="inline-flex items-center gap-1.5 text-sm font-medium hover:opacity-70" style={{ color: 'var(--text2)' }}>
-          <svg width="15" height="15" viewBox="0 0 24 24" fill="none" stroke="currentColor" strokeWidth="2.2" strokeLinecap="round" strokeLinejoin="round"><path d="M19 12H5M12 19l-7-7 7-7" /></svg>
+        <Button
+          variant="ghost"
+          size="sm"
+          onClick={onBack}
+          icon={<svg width="15" height="15" viewBox="0 0 24 24" fill="none" stroke="currentColor" strokeWidth="2.2" strokeLinecap="round" strokeLinejoin="round"><path d="M19 12H5M12 19l-7-7 7-7" /></svg>}
+        >
           All collections
-        </button>
+        </Button>
         <div>
           <h1 className="text-xl font-bold text-right" style={{ color: 'var(--text)' }}>Bulk edit</h1>
           <p className="text-xs text-right" style={{ color: 'var(--text3)' }}>{ids.length} collection{ids.length === 1 ? '' : 's'}</p>
@@ -242,11 +247,13 @@ export default function BulkEditor({ ids, onBack, onOpenDetail }: Props) {
                       </td>
                       {COLUMNS.map(col => (
                         <td key={col.field} className="px-3 py-2.5 align-top">
-                          {col.kind === 'area' ? (
-                            <textarea rows={2} value={val(row, col.field)} onChange={e => setVal(row.id, col.field, e.target.value)} className={`w-full px-2.5 py-1.5 rounded-lg border text-sm resize-y focus:outline-none focus:ring-2 ${col.width}`} style={inputStyle} />
-                          ) : (
-                            <input value={val(row, col.field)} onChange={e => setVal(row.id, col.field, e.target.value)} className={`w-full px-2.5 py-1.5 rounded-lg border text-sm focus:outline-none focus:ring-2 ${col.width}`} style={inputStyle} />
-                          )}
+                          <BulkEditorField
+                            kind={col.kind}
+                            value={val(row, col.field)}
+                            widthClass={col.width}
+                            aria-label={`${col.label} — ${row.title}`}
+                            onChange={v => setVal(row.id, col.field, v)}
+                          />
                         </td>
                       ))}
                       <td className="px-3 py-2.5 align-top whitespace-nowrap">
@@ -255,7 +262,7 @@ export default function BulkEditor({ ids, onBack, onOpenDetail }: Props) {
                           <svg width="12" height="12" viewBox="0 0 24 24" fill="none" stroke="currentColor" strokeWidth="2.4" strokeLinecap="round" strokeLinejoin="round" style={{ transform: isOpen ? 'rotate(180deg)' : 'none', transition: 'transform 0.2s' }}><path d="m6 9 6 6 6-6" /></svg>
                         </button>
                         <button onClick={() => onOpenDetail({ id: row.id, title: row.title })} className="block text-[11px] mt-1 hover:opacity-70" style={{ color: 'var(--text3)' }}>Open full ↗</button>
-                        {status === 'ok' && <span className="block text-[11px] mt-1" style={{ color: '#16a34a' }}>✓ saved</span>}
+                        {status === 'ok' && <span className="block text-[11px] mt-1" style={{ color: 'var(--success-text)' }}>✓ saved</span>}
                         {status && status !== 'ok' && <span className="block text-[11px] mt-1" style={{ color: 'var(--error-text)' }}>{status}</span>}
                       </td>
                     </tr>
@@ -263,7 +270,7 @@ export default function BulkEditor({ ids, onBack, onOpenDetail }: Props) {
                       <tr style={{ borderBottom: '1px solid var(--border-soft)' }}>
                         <td colSpan={colSpan} className="px-4 py-4" style={{ background: 'var(--bg-page-alt)' }}>
                           {mf[row.id]?.loading ? (
-                            <p className="text-sm" style={{ color: 'var(--text3)' }}>Loading metafields…</p>
+                            <p className="flex items-center gap-2 text-sm" style={{ color: 'var(--text3)' }}><Spinner size={14} /> Loading metafields…</p>
                           ) : mf[row.id] ? (
                             <MetafieldEditor
                               fields={mf[row.id].fields}
@@ -292,41 +299,36 @@ export default function BulkEditor({ ids, onBack, onOpenDetail }: Props) {
             <span className="text-xs" style={{ color: 'var(--text3)' }}>
               {changes.length > 0 ? `${changes.length} collection${changes.length === 1 ? '' : 's'} changed` : 'No changes'}
             </span>
-            <button
+            <Button
+              className="ml-auto"
               onClick={() => setConfirmOpen(true)}
-              disabled={saving || changes.length === 0}
-              className="ml-auto px-5 py-2.5 rounded-xl text-sm font-semibold transition-all disabled:opacity-40 disabled:cursor-not-allowed enabled:hover:brightness-105 active:scale-[0.98]"
-              style={{ background: 'var(--accent)', color: 'var(--text-primary)' }}
+              loading={saving}
+              disabled={changes.length === 0}
             >
-              {saving ? 'Saving…' : 'Save changes'}
-            </button>
+              Save changes
+            </Button>
           </div>
         </div>
       )}
 
       {/* Confirmation dialog */}
-      {confirmOpen && (
-        <div className="fixed inset-0 z-50 flex items-end sm:items-center justify-center p-3 sm:p-4" style={{ background: 'rgba(0,0,0,0.5)' }} onClick={() => setConfirmOpen(false)}>
-          <div className="w-full max-w-lg rounded-2xl border p-5 sm:p-6" style={{ background: 'var(--bg-white)', borderColor: 'var(--border)', boxShadow: 'var(--shadow-xl)' }} onClick={e => e.stopPropagation()}>
-            <h3 className="font-bold text-base" style={{ color: 'var(--text)' }}>Write to Shopify?</h3>
-            <p className="text-sm mt-1" style={{ color: 'var(--text2)' }}>Updating {changes.length} collection{changes.length === 1 ? '' : 's'} in the live store.</p>
-            <ul className="mt-3 max-h-60 overflow-auto rounded-xl border" style={{ borderColor: 'var(--border)' }}>
-              {changes.map(({ row, coreFields, mfChanged }) => (
-                <li key={row.id} className="px-3 py-2 text-sm border-b last:border-b-0" style={{ borderColor: 'var(--border-soft)' }}>
-                  <span className="font-semibold" style={{ color: 'var(--text)' }}>{row.title}</span>
-                  <span className="ml-2 text-xs" style={{ color: 'var(--text3)' }}>
-                    {[...coreFields, ...(mfChanged.length ? [`${mfChanged.length} metafield${mfChanged.length === 1 ? '' : 's'}`] : [])].join(', ')}
-                  </span>
-                </li>
-              ))}
-            </ul>
-            <div className="flex gap-2.5 mt-5">
-              <button onClick={() => setConfirmOpen(false)} className="flex-1 py-2.5 rounded-xl text-sm font-semibold border hover:opacity-80" style={{ borderColor: 'var(--border-mid)', color: 'var(--text2)' }}>Cancel</button>
-              <button onClick={confirmSave} className="flex-1 py-2.5 rounded-xl text-sm font-semibold transition-all active:scale-[0.98] hover:brightness-105" style={{ background: 'var(--accent)', color: 'var(--text-primary)' }}>Confirm &amp; write</button>
-            </div>
-          </div>
+      <Modal open={confirmOpen} onClose={() => setConfirmOpen(false)} title="Write to Shopify?" width={560}>
+        <p className="text-sm" style={{ color: 'var(--text2)' }}>Updating {changes.length} collection{changes.length === 1 ? '' : 's'} in the live store.</p>
+        <ul className="mt-3 max-h-60 overflow-auto rounded-xl border" style={{ borderColor: 'var(--border)' }}>
+          {changes.map(({ row, coreFields, mfChanged }) => (
+            <li key={row.id} className="px-3 py-2 text-sm border-b last:border-b-0" style={{ borderColor: 'var(--border-soft)' }}>
+              <span className="font-semibold" style={{ color: 'var(--text)' }}>{row.title}</span>
+              <span className="ml-2 text-xs" style={{ color: 'var(--text3)' }}>
+                {[...coreFields, ...(mfChanged.length ? [`${mfChanged.length} metafield${mfChanged.length === 1 ? '' : 's'}`] : [])].join(', ')}
+              </span>
+            </li>
+          ))}
+        </ul>
+        <div className="flex gap-2.5 mt-5">
+          <Button variant="secondary" onClick={() => setConfirmOpen(false)} className="flex-1">Cancel</Button>
+          <Button onClick={confirmSave} className="flex-1">Confirm &amp; write</Button>
         </div>
-      )}
+      </Modal>
     </div>
   )
 }
