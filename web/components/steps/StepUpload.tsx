@@ -8,6 +8,7 @@ import HelpTips from '@/components/ui/HelpTips';
 import Skeleton from '@/components/ui/Skeleton';
 import FileDropZone from '@/components/ui/FileDropZone';
 import FileInfo from '@/components/ui/FileInfoDisplay';
+import { Badge, StatusPill } from '@/components/ui';
 import { motion, AnimatePresence } from 'framer-motion';
 
 const UPLOAD_TIPS = [
@@ -37,11 +38,9 @@ export default function StepUpload() {
     } finally { setLoading(false); }
   }, [dispatch]);
 
-  const onDrop = useCallback((e: React.DragEvent) => {
-    e.preventDefault(); 
+  const onDropFile = useCallback((file: File) => {
     setDragging(false);
-    const file = e.dataTransfer.files[0];
-    if (file) processFile(file);
+    processFile(file);
   }, [processFile]);
 
   const onClick = useCallback(() => {
@@ -52,15 +51,9 @@ export default function StepUpload() {
     }
   }, []);
 
-  const onInput = (e: React.ChangeEvent<HTMLInputElement>) => {
-    const file = e.target.files?.[0];
-    if (file) processFile(file);
-    e.target.value = '';
-  };
-
   return (
     <Card icon="📄" title="Step 1 · Upload Excel" subtitle="Drop your products spreadsheet to get started">
-      <div className="mb-3 sm:mb-4">
+      <div className="mb-4 sm:mb-6">
         <HelpTips tips={UPLOAD_TIPS} label="How does this work?" />
       </div>
 
@@ -70,7 +63,8 @@ export default function StepUpload() {
         download
         whileHover={{ scale: 1.01 }}
         whileTap={{ scale: 0.99 }}
-        className="flex items-center gap-2 sm:gap-3 w-full mb-3 sm:mb-5 px-3 sm:px-4 py-2.5 sm:py-3 rounded-lg sm:rounded-xl border text-xs sm:text-sm font-medium"
+        transition={{ duration: 0.15, ease: [0.22, 1, 0.36, 1] }}
+        className="flex items-center gap-3 w-full mb-6 px-4 py-3 rounded-xl border text-sm font-medium"
         style={{
           background: 'var(--bg-muted)',
           borderColor: 'var(--border-mid)',
@@ -79,16 +73,17 @@ export default function StepUpload() {
         }}
       >
         <div
-          className="w-7 h-7 sm:w-8 sm:h-8 rounded-lg flex items-center justify-center text-sm sm:text-base flex-shrink-0"
+          className="w-8 h-8 rounded-lg flex items-center justify-center text-base flex-shrink-0"
           style={{ background: 'var(--success-bg)', border: '1px solid rgba(79, 175, 125, 0.25)' }}
+          aria-hidden="true"
         >
           📥
         </div>
         <div className="flex-1 min-w-0">
-          <p className="font-semibold text-xs sm:text-sm" style={{ color: 'var(--text-primary)' }}>Download template</p>
-          <p className="text-[10px] sm:text-xs" style={{ color: 'var(--text-tertiary)' }}>Fill & upload below</p>
+          <p className="font-semibold text-sm" style={{ color: 'var(--text-primary)' }}>Download template</p>
+          <p className="text-xs" style={{ color: 'var(--text-tertiary)' }}>Fill & upload below</p>
         </div>
-        <span className="text-[10px] sm:text-xs font-medium px-1.5 sm:px-2 py-0.5 sm:py-1 rounded-lg" style={{ background: 'var(--bg-ecru)', color: 'var(--text-tertiary)' }}>.xlsx</span>
+        <Badge>.xlsx</Badge>
       </motion.a>
 
       {/* File info or drop zone */}
@@ -96,50 +91,37 @@ export default function StepUpload() {
         {state.filename ? (
           <FileInfo filename={state.filename} rowCount={state.rows.length} />
         ) : (
-          <motion.label
+          <div
             onDragOver={(e) => { e.preventDefault(); setDragging(true); }}
             onDragLeave={() => setDragging(false)}
-            onDrop={onDrop}
-            onClick={onClick}
-            className="flex flex-col items-center justify-center text-center cursor-pointer rounded-xl sm:rounded-2xl border-2 border-dashed px-4 sm:px-6 py-8 sm:py-12 transition-all duration-200"
-            style={{
-              borderColor: dragging ? 'var(--accent-yellow)' : 'var(--border-mid)',
-              background: dragging ? 'var(--accent-warm-tint)' : 'transparent',
-            }}
           >
-            <input type="file" accept=".xlsx" onChange={onInput} className="sr-only" />
-            <motion.div
-              animate={{ scale: dragging ? 1.15 : 1 }}
-              className="text-2xl sm:text-4xl mb-2 mb-2"
-            >
-              {loading ? '⏳' : dragging ? '✨' : '📂'}
-            </motion.div>
-            <p className="text-sm sm:text-base font-semibold mb-1" style={{ color: 'var(--text-primary)' }}>
-              {loading ? 'Reading file…' : dragging ? 'Release to upload' : 'Drop Excel here'}
-            </p>
-            <p className="text-[10px] sm:text-xs mb-3 mb-3" style={{ color: 'var(--text-tertiary)' }}>
-              {loading ? 'Parsing…' : '.xlsx only'}
-            </p>
-            {!loading && (
-              <span className="btn-primary px-4 px-4 sm:px-5 py-2 sm:py-2.5 text-xs sm:text-sm">
-                Browse file
-              </span>
-            )}
-          </motion.label>
+            <FileDropZone
+              onDrop={onDropFile}
+              onClick={onClick}
+              dragging={dragging}
+              loading={loading}
+              accept=".xlsx"
+            />
+          </div>
         )}
       </AnimatePresence>
 
       <AnimatePresence>
         {error && (
-          <motion.p
+          <motion.div
             initial={{ opacity: 0, y: -8 }}
             animate={{ opacity: 1, y: 0 }}
             exit={{ opacity: 0, y: -8 }}
+            transition={{ duration: 0.2, ease: [0.22, 1, 0.36, 1] }}
+            role="alert"
             className="mt-4 text-sm rounded-xl px-4 py-3 flex items-center gap-2"
             style={{ background: 'var(--error-bg)', color: 'var(--error-text)' }}
           >
-            <span>⚠️</span> {error}
-          </motion.p>
+            <svg viewBox="0 0 24 24" fill="none" stroke="currentColor" strokeWidth={2} strokeLinecap="round" strokeLinejoin="round" className="w-4 h-4 flex-shrink-0" aria-hidden="true">
+              <circle cx="12" cy="12" r="10" /><line x1="12" y1="8" x2="12" y2="12" /><line x1="12" y1="16" x2="12.01" y2="16" />
+            </svg>
+            <span>{error}</span>
+          </motion.div>
         )}
       </AnimatePresence>
 
@@ -147,14 +129,15 @@ export default function StepUpload() {
       <AnimatePresence>
         {state.rows.length > 0 ? (
           <motion.div
-            initial={{ opacity: 0, y: 10 }}
+            initial={{ opacity: 0, y: 8 }}
             animate={{ opacity: 1, y: 0 }}
             exit={{ opacity: 0 }}
-            className="mt-5"
+            transition={{ duration: 0.25, ease: [0.22, 1, 0.36, 1] }}
+            className="mt-6"
           >
             <div className="flex items-center justify-between mb-2">
-              <p className="text-xs font-semibold" style={{ color: 'var(--text-secondary)' }}>Preview</p>
-              <p className="text-xs" style={{ color: 'var(--text-tertiary)' }}>{state.rows.length} rows · scroll →</p>
+              <p className="text-xs font-semibold uppercase tracking-wide" style={{ color: 'var(--text-secondary)' }}>Preview</p>
+              <p className="text-xs tabular-nums" style={{ color: 'var(--text-tertiary)' }}>{state.rows.length} rows · scroll →</p>
             </div>
             <div className="overflow-x-auto rounded-xl border" style={{ borderColor: 'var(--border-primary)', maxHeight: '360px' }}>
               <table className="text-xs" style={{ minWidth: 'max-content' }}>
@@ -179,18 +162,19 @@ export default function StepUpload() {
           </motion.div>
         ) : (
           <motion.div
-            initial={{ opacity: 0, y: 10 }}
+            initial={{ opacity: 0, y: 8 }}
             animate={{ opacity: 1, y: 0 }}
             exit={{ opacity: 0 }}
-            className="mt-5"
+            transition={{ duration: 0.25, ease: [0.22, 1, 0.36, 1] }}
+            className="mt-6"
           >
             <div className="flex items-center justify-between mb-2">
-              <p className="text-xs font-semibold" style={{ color: 'var(--text-secondary)' }}>Preview</p>
-              <p className="text-xs" style={{ color: 'var(--text-tertiary)' }}>No data yet</p>
+              <p className="text-xs font-semibold uppercase tracking-wide" style={{ color: 'var(--text-secondary)' }}>Preview</p>
+              <StatusPill status="info" label="No data yet" />
             </div>
-            <div className="overflow-x-auto rounded-xl border" style={{ borderColor: 'var(--border-primary)', maxHeight: '360px' }}>
-              <Skeleton width="100%" height="16px" className="mb-1" />
-              <Skeleton width="80%" height="16px" className="mb-1" />
+            <div className="overflow-x-auto rounded-xl border p-3" style={{ borderColor: 'var(--border-primary)', maxHeight: '360px' }}>
+              <Skeleton width="100%" height="16px" className="mb-2" />
+              <Skeleton width="80%" height="16px" className="mb-2" />
               <Skeleton width="60%" height="16px" />
             </div>
           </motion.div>
