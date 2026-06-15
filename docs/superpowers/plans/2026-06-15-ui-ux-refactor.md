@@ -896,9 +896,15 @@ git commit -m "chore(repo): remove junk files + ignore build artifacts"
 
 **Files:** Modify `web/app/layout.tsx` (or a client shell wrapper) to provide `LazyMotion`.
 
-- [ ] **Step 1:** Read framer-motion `LazyMotion`/`domAnimation` usage. Wrap the app's
-  client tree with `<LazyMotion features={domAnimation} strict>`; replace `motion.*` with
-  `m.*` where `strict` requires it (or drop `strict`). Verify all animations still run.
+- [ ] **Step 1:** Read framer-motion `LazyMotion` docs. CRITICAL: `domAnimation` does NOT
+  include layout animations — the app uses `layoutId` (e.g. `Tabs`) and possibly `layout`,
+  which require `domMax`. Audit first: `grep -rn "layout\b\|layoutId" web/components web/app`.
+  If layout animations exist, use `features={domMax}`. `MotionProvider` already exists in
+  `web/lib/motion.tsx` (currently `strict`). To mount app-wide you must EITHER convert
+  EVERY `motion.*` → `m.*` across the whole app (then keep `strict`), OR drop `strict` and
+  accept mixed `m`/`motion` (less bundle win). Recommended: convert all to `m.*` + `domMax`
+  + `strict`, mount `<MotionProvider>` in `layout.tsx`. Verify EVERY animation still runs
+  (shell entrance, modals, toasts, stepper, Tabs layoutId, page transitions, any drag).
 - [ ] **Step 2: Verification gate** + visual check of header/modals/lists.
 - [ ] **Step 3:** `npm run build` → compare bundle vs baseline; record delta.
 - [ ] **Step 4: Commit** `git commit -m "perf(ui): LazyMotion to shrink framer bundle"`
