@@ -171,6 +171,8 @@ export default function ImageMetafield({ multi, value, previews, filenameBase, o
               <img
                 src={previews[gid]}
                 alt=""
+                loading="lazy"
+                decoding="async"
                 onClick={() => setLightbox(previews[gid])}
                 className={`w-24 h-32 rounded-xl object-contain border cursor-zoom-in transition-transform ${reorderable ? 'cursor-grab active:cursor-grabbing' : ''}`}
                 style={{ borderColor: dragOver === i ? 'var(--accent)' : 'var(--border)', background: 'var(--bg-muted)', outline: dragOver === i ? '2px solid var(--accent)' : 'none' }}

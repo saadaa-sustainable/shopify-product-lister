@@ -237,7 +237,7 @@ export default function CollectionList({ onOpen, onCreate, onBulkEdit, canCreate
                 >
                   {c.image ? (
                     // eslint-disable-next-line @next/next/no-img-element
-                    <img src={c.image} alt="" className="w-full h-full object-contain transition-transform duration-500 group-hover:scale-105" />
+                    <img src={c.image} alt="" loading="lazy" decoding="async" className="w-full h-full object-contain transition-transform duration-500 group-hover:scale-105" />
                   ) : (
                     <div className="w-full h-full flex items-center justify-center" style={{ color: 'var(--text3)' }}>
                       <GridIcon size={feature ? 40 : 26} />

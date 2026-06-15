@@ -187,7 +187,10 @@ export default function ColorRepository() {
     return { st, imgHex: rgbToHex(st === 'match' ? nearest : palette[0]) }
   }
 
-  const mismatchCount = analyzed ? filtered.filter(c => analyze(c.rgb, swatchImg[c.name]).st === 'off').length : 0
+  const mismatchCount = useMemo(
+    () => (analyzed ? filtered.filter(c => analyze(c.rgb, swatchImg[c.name]).st === 'off').length : 0),
+    [analyzed, filtered, swatchImg], // eslint-disable-line react-hooks/exhaustive-deps
+  )
 
   // ── Render ─────────────────────────────────────────────────────────────────
 

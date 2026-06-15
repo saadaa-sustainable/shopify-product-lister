@@ -141,7 +141,7 @@ export default function ImageCard({
       <div className="px-2 sm:px-4 py-2 sm:py-3 border-b flex items-center gap-2 sm:gap-3" style={{ borderColor: 'var(--border)' }}>
         {product.image ? (
           // eslint-disable-next-line @next/next/no-img-element
-          <img src={product.image} alt={product.title} className="w-8 h-8 sm:w-10 sm:h-10 rounded-lg object-cover flex-shrink-0" />
+          <img src={product.image} alt={product.title} loading="lazy" decoding="async" className="w-8 h-8 sm:w-10 sm:h-10 rounded-lg object-cover flex-shrink-0" />
         ) : (
           <div className="w-8 h-8 sm:w-10 sm:h-10 rounded-lg flex items-center justify-center flex-shrink-0" style={{ background: 'var(--surface2)', color: 'var(--text3)' }} aria-hidden="true">
             <svg viewBox="0 0 24 24" fill="none" stroke="currentColor" strokeWidth={1.75} strokeLinecap="round" strokeLinejoin="round" className="w-4 h-4 sm:w-5 sm:h-5">
@@ -251,6 +251,8 @@ export default function ImageCard({
                     <img
                       src={img.url}
                       alt=""
+                      loading="lazy"
+                      decoding="async"
                       className="w-16 h-16 sm:w-28 sm:h-28 rounded-md sm:rounded-lg object-contain select-none cursor-pointer"
                       onClick={e => { if (bulkMode) return; e.stopPropagation(); onImageClick(img.url) }}
                       onContextMenu={e => e.preventDefault()}

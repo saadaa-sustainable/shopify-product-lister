@@ -235,7 +235,7 @@ export default function BulkEditor({ ids, onBack, onOpenDetail }: Props) {
                         <div className="flex items-center gap-2 min-w-[12rem]">
                           {row.image ? (
                             // eslint-disable-next-line @next/next/no-img-element
-                            <img src={row.image} alt="" className="w-9 h-9 rounded-lg object-contain flex-shrink-0" style={{ background: 'var(--bg-muted)' }} />
+                            <img src={row.image} alt="" loading="lazy" decoding="async" className="w-9 h-9 rounded-lg object-contain flex-shrink-0" style={{ background: 'var(--bg-muted)' }} />
                           ) : (
                             <div className="w-9 h-9 rounded-lg flex-shrink-0" style={{ background: 'var(--bg-muted)' }} />
                           )}

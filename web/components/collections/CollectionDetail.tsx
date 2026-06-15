@@ -254,7 +254,7 @@ export default function CollectionDetail({ id, title, onBack }: Props) {
               >
                 {collection.image ? (
                   // eslint-disable-next-line @next/next/no-img-element
-                  <img src={collection.image} alt="" className="w-full h-full object-contain" />
+                  <img src={collection.image} alt="" loading="lazy" decoding="async" className="w-full h-full object-contain" />
                 ) : (
                   <div className="flex flex-col items-center gap-1.5" style={{ color: 'var(--text3)' }}>
                     <ImagePlaceholderIcon />
@@ -331,7 +331,7 @@ export default function CollectionDetail({ id, title, onBack }: Props) {
                       <div className="aspect-[3/4] rounded-lg overflow-hidden relative" style={{ background: 'var(--bg-muted)' }}>
                         {p.image ? (
                           // eslint-disable-next-line @next/next/no-img-element
-                          <img src={p.image} alt={p.title} className="w-full h-full object-contain transition-transform duration-300 group-hover:scale-[1.03]" />
+                          <img src={p.image} alt={p.title} loading="lazy" decoding="async" className="w-full h-full object-contain transition-transform duration-300 group-hover:scale-[1.03]" />
                         ) : (
                           <div className="w-full h-full flex items-center justify-center text-[10px]" style={{ color: 'var(--text3)' }}>no image</div>
                         )}

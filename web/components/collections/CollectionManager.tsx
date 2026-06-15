@@ -1,10 +1,22 @@
 'use client'
 
 import { useState, useCallback } from 'react'
+import dynamic from 'next/dynamic'
 import CollectionList from './CollectionList'
-import CreateCollectionForm from './CreateCollectionForm'
-import CollectionDetail from './CollectionDetail'
-import BulkEditor from './BulkEditor'
+import { Spinner } from '@/components/ui'
+
+const CreateCollectionForm = dynamic(() => import('./CreateCollectionForm'), {
+  loading: () => <Spinner />,
+  ssr: false,
+})
+const CollectionDetail = dynamic(() => import('./CollectionDetail'), {
+  loading: () => <Spinner />,
+  ssr: false,
+})
+const BulkEditor = dynamic(() => import('./BulkEditor'), {
+  loading: () => <Spinner />,
+  ssr: false,
+})
 
 export type Mode =
   | { name: 'list' }

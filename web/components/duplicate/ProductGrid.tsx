@@ -46,7 +46,7 @@ export function ProductGrid({ products, activeSelected, onToggle }: Props) {
               </span>
               {p.image ? (
                 // eslint-disable-next-line @next/next/no-img-element
-                <img src={p.image} alt="" className="w-10 h-10 sm:w-12 sm:h-12 rounded-lg object-cover flex-shrink-0" style={{ background: 'var(--border-soft)' }} />
+                <img src={p.image} alt="" loading="lazy" decoding="async" className="w-10 h-10 sm:w-12 sm:h-12 rounded-lg object-cover flex-shrink-0" style={{ background: 'var(--border-soft)' }} />
               ) : (
                 <div className="w-10 h-10 sm:w-12 sm:h-12 rounded-lg flex items-center justify-center text-[10px] flex-shrink-0" style={{ background: 'var(--border-soft)', color: 'var(--text-tertiary)' }}>No img</div>
               )}
