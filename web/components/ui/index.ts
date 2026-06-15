@@ -13,6 +13,11 @@ export { StatusPill } from './StatusPill';
 // Overlay
 export { Modal } from './Modal';
 export { ToastProvider, useToast } from './Toast';
+// Utility
+export { Spinner } from './Spinner';
+export { EmptyState } from './EmptyState';
+export { Tooltip } from './Tooltip';
+export { Tabs } from './Tabs';
 // Existing (default exports re-exported as named)
 export { default as Card } from './Card';
 export { default as FileDropZone } from './FileDropZone';
