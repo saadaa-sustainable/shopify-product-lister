@@ -1,6 +1,7 @@
 'use client'
 
 import { useState } from 'react'
+import { Button, Input } from '@/components/ui'
 
 export interface PickedProduct { id: string; title: string }
 
@@ -52,27 +53,26 @@ export default function ProductPicker({ selected, onChange }: Props) {
   return (
     <div className="space-y-2">
       <div className="flex gap-2">
-        <input
+        <Input
           value={q}
           onChange={e => setQ(e.target.value)}
           onKeyDown={e => { if (e.key === 'Enter') { e.preventDefault(); search() } }}
           placeholder="Search products by title…"
-          className="flex-1 px-3 py-2 rounded-lg border text-sm"
-          style={{ background: 'var(--surface)', borderColor: 'var(--border)', color: 'var(--text)' }}
+          aria-label="Search products by title"
         />
-        <button type="button" onClick={search} disabled={loading} className="px-3 py-2 rounded-lg text-white text-sm font-semibold" style={{ background: 'var(--accent)', opacity: loading ? 0.6 : 1 }}>
-          {loading ? '…' : 'Search'}
-        </button>
+        <Button type="button" onClick={search} loading={loading} className="shrink-0">
+          Search
+        </Button>
       </div>
 
       {error && (
-        <p className="text-xs" style={{ color: 'var(--error)' }}>{error}</p>
+        <p className="text-xs" style={{ color: 'var(--error-text)' }} role="alert">{error}</p>
       )}
 
       {results.length > 0 && (
         <div className="rounded-lg border max-h-48 overflow-auto" style={{ borderColor: 'var(--border)' }}>
           {results.map(p => (
-            <button key={p.id} type="button" onClick={() => add(p)} className="block w-full text-left px-3 py-2 text-sm hover:opacity-80 border-b" style={{ color: 'var(--text)', borderColor: 'var(--border)' }}>
+            <button key={p.id} type="button" onClick={() => add(p)} className="block w-full text-left px-3 py-2 text-sm transition-colors hover:opacity-80 border-b last:border-b-0" style={{ color: 'var(--text)', borderColor: 'var(--border)' }}>
               + {p.title}
             </button>
           ))}
@@ -84,7 +84,7 @@ export default function ProductPicker({ selected, onChange }: Props) {
           {selected.map(p => (
             <span key={p.id} className="inline-flex items-center gap-1 px-2 py-1 rounded-lg text-xs" style={{ background: 'var(--surface2)', color: 'var(--text2)' }}>
               {p.title}
-              <button type="button" onClick={() => remove(p.id)} style={{ color: 'var(--error)' }}>×</button>
+              <button type="button" onClick={() => remove(p.id)} aria-label={`Remove ${p.title}`} className="transition-opacity hover:opacity-70" style={{ color: 'var(--error-text)' }}>×</button>
             </span>
           ))}
         </div>
