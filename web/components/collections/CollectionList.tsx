@@ -145,15 +145,17 @@ export default function CollectionList({ onOpen, onCreate, onBulkEdit, canCreate
             aria-label="Search collections"
           />
         </div>
-        <Select
-          value={type}
-          onChange={e => { const t = e.target.value as '' | 'smart' | 'custom'; setType(t); load(q, t) }}
-          aria-label="Filter by collection type"
-        >
-          <option value="">All types</option>
-          <option value="smart">Smart</option>
-          <option value="custom">Manual</option>
-        </Select>
+        <div className="sm:w-48 shrink-0">
+          <Select
+            value={type}
+            onChange={e => { const t = e.target.value as '' | 'smart' | 'custom'; setType(t); load(q, t) }}
+            aria-label="Filter by collection type"
+          >
+            <option value="">All types</option>
+            <option value="smart">Smart</option>
+            <option value="custom">Manual</option>
+          </Select>
+        </div>
         <Button
           variant="secondary"
           size="sm"
