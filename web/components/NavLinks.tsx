@@ -3,8 +3,7 @@
 import Link from 'next/link'
 import { useState, useEffect, useRef } from 'react'
 import { createPortal } from 'react-dom'
-import { AnimatePresence } from 'framer-motion'
-import { m } from '@/lib/motion'
+import { AnimatePresence, motion } from 'framer-motion'
 
 interface Props {
   role: string
@@ -66,29 +65,29 @@ export default function NavLinks({ role, current }: Props) {
 
       {/* Mobile hamburger */}
       <div className="md:hidden" style={{ order: -1 }}>
-        <m.button
+        <motion.button
           onClick={() => setMobileOpen(o => !o)}
           aria-label="Navigation menu"
           whileTap={{ scale: 0.95 }}
           className="w-8 h-8 flex flex-col items-center justify-center gap-[5px] rounded-lg transition"
           style={{ background: mobileOpen ? 'var(--accent-warm-tint)' : 'transparent' }}
         >
-          <m.span
+          <motion.span
             animate={{ rotate: mobileOpen ? 45 : 0, y: mobileOpen ? 6 : 0 }}
             className="w-4 h-0.5 rounded-full block"
             style={{ background: mobileOpen ? 'var(--accent-sand)' : 'var(--text-secondary)' }}
           />
-          <m.span
+          <motion.span
             animate={{ opacity: mobileOpen ? 0 : 1 }}
             className="w-4 h-0.5 rounded-full block"
             style={{ background: mobileOpen ? 'var(--accent-sand)' : 'var(--text-secondary)' }}
           />
-          <m.span
+          <motion.span
             animate={{ rotate: mobileOpen ? -45 : 0, y: mobileOpen ? -6 : 0 }}
             className="w-4 h-0.5 rounded-full block"
             style={{ background: mobileOpen ? 'var(--accent-sand)' : 'var(--text-secondary)' }}
           />
-        </m.button>
+        </motion.button>
       </div>
 
       {/* Mobile slide-in sidebar - portal to body */}
@@ -97,7 +96,7 @@ export default function NavLinks({ role, current }: Props) {
           {mobileOpen && (
             <>
               {/* Backdrop */}
-              <m.div
+              <motion.div
                 initial={{ opacity: 0 }}
                 animate={{ opacity: 1 }}
                 exit={{ opacity: 0 }}
@@ -107,7 +106,7 @@ export default function NavLinks({ role, current }: Props) {
                 onClick={() => setMobileOpen(false)}
               />
               {/* Sidebar */}
-              <m.nav
+              <motion.nav
                 ref={menuRef}
                 initial={{ x: '-100%' }}
                 animate={{ x: 0 }}
@@ -139,7 +138,7 @@ export default function NavLinks({ role, current }: Props) {
                     </Link>
                   ))}
                 </div>
-              </m.nav>
+              </motion.nav>
             </>
           )}
         </AnimatePresence>,

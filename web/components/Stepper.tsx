@@ -1,7 +1,7 @@
 'use client'
 
 import { useWizard, currentStep } from '@/context/wizard'
-import { m } from '@/lib/motion'
+import { motion } from 'framer-motion'
 
 const STEPS = [
   { n: 1, label: 'Upload',   icon: '📄' },
@@ -24,7 +24,7 @@ export default function Stepper() {
         {STEPS.map((s, i) => (
           <div key={s.n} className="flex items-center flex-1 last:flex-none">
             <div className="flex items-center gap-2">
-              <m.div
+              <motion.div
                 initial={false}
                 animate={{
                   scale: s.n === cur ? 1.05 : 1,
@@ -44,7 +44,7 @@ export default function Stepper() {
                 }
               >
                 {s.n < cur ? '✓' : s.n}
-              </m.div>
+              </motion.div>
               <span
                 className="text-sm font-medium"
                 style={{
@@ -56,7 +56,7 @@ export default function Stepper() {
               </span>
             </div>
             {i < STEPS.length - 1 && (
-              <m.div
+              <motion.div
                 initial={false}
                 animate={{ scaleX: s.n < cur ? 1 : 0.3, opacity: s.n < cur ? 1 : 0.5 }}
                 transition={{ duration: 0.25, ease: [0.22, 1, 0.36, 1] }}
@@ -70,7 +70,7 @@ export default function Stepper() {
 
       {/* Mobile: fixed bottom pill */}
       <div className="md:hidden fixed bottom-0 left-0 right-0 z-50 px-4 pb-safe pb-4">
-        <m.div
+        <motion.div
           initial={{ y: 20, opacity: 0 }}
           animate={{ y: 0, opacity: 1 }}
           transition={{ duration: 0.25, ease: [0.22, 1, 0.36, 1], delay: 0.2 }}
@@ -81,7 +81,7 @@ export default function Stepper() {
           </span>
           <div className="flex items-center gap-1.5">
             {STEPS.map(s => (
-              <m.div
+              <motion.div
                 key={s.n}
                 initial={false}
                 animate={{
@@ -102,7 +102,7 @@ export default function Stepper() {
           <span className="text-sm font-semibold" style={{ color: 'var(--text-primary)' }}>
             {STEPS.find(s => s.n === cur)?.label}
           </span>
-        </m.div>
+        </motion.div>
       </div>
     </>
   )
