@@ -1,5 +1,5 @@
 'use client';
-import { createContext, useCallback, useContext, useRef, useState } from 'react';
+import { createContext, useCallback, useContext, useEffect, useRef, useState } from 'react';
 import type { ReactNode } from 'react';
 import { AnimatePresence, motion } from 'framer-motion';
 import { listRow } from '@/lib/motion';
@@ -40,13 +40,22 @@ const toneColor: Record<Tone, { bg: string; accent: string }> = {
 export function ToastProvider({ children }: { children: ReactNode }) {
   const [toasts, setToasts] = useState<ToastItem[]>([]);
   const seq = useRef(0);
+  const timers = useRef(new Map<number, ReturnType<typeof setTimeout>>());
+
+  useEffect(() => () => { timers.current.forEach(clearTimeout); }, []);
+
+  const dismiss = useCallback((id: number) => {
+    clearTimeout(timers.current.get(id));
+    timers.current.delete(id);
+    setToasts((prev) => prev.filter((x) => x.id !== id));
+  }, []);
 
   const show = useCallback<ToastCtxValue['show']>((message, opts) => {
     const id = ++seq.current;
     setToasts((prev) => [...prev, { id, message, tone: opts?.tone ?? 'info', action: opts?.action }]);
     const ms = opts?.duration ?? 4000;
-    setTimeout(() => setToasts((prev) => prev.filter((x) => x.id !== id)), ms);
-  }, []);
+    timers.current.set(id, setTimeout(() => dismiss(id), ms));
+  }, [dismiss]);
 
   return (
     <ToastCtx.Provider value={{ show }}>
@@ -79,13 +88,14 @@ export function ToastProvider({ children }: { children: ReactNode }) {
                 animate="visible"
                 exit="exit"
                 layout
-                className="glass-card"
+                className="card"
                 style={{
                   padding: 'var(--space-3) var(--space-4)',
                   display: 'flex',
                   alignItems: 'center',
                   gap: 'var(--space-3)',
                   pointerEvents: 'auto',
+                  boxShadow: 'var(--shadow-lg)',
                 }}
               >
                 <span
@@ -115,7 +125,7 @@ export function ToastProvider({ children }: { children: ReactNode }) {
                     style={{ minHeight: 'auto', padding: '4px 8px', fontSize: 'var(--text-xs)', fontWeight: 600 }}
                     onClick={() => {
                       t.action!.onClick();
-                      setToasts((prev) => prev.filter((y) => y.id !== t.id));
+                      dismiss(t.id);
                     }}
                   >
                     {t.action.label}

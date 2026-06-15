@@ -1,5 +1,5 @@
 'use client';
-import { useEffect, useRef } from 'react';
+import { useEffect, useId, useRef } from 'react';
 import type { ReactNode } from 'react';
 import { AnimatePresence, motion } from 'framer-motion';
 import { modalVariants, backdrop } from '@/lib/motion';
@@ -14,11 +14,15 @@ interface ModalProps {
 
 export function Modal({ open, onClose, title, children, width = 520 }: ModalProps) {
   const dialogRef = useRef<HTMLDivElement>(null);
+  const onCloseRef = useRef(onClose);
+  const titleId = useId();
+
+  useEffect(() => { onCloseRef.current = onClose; });
 
   useEffect(() => {
     if (!open) return;
     const onKey = (e: KeyboardEvent) => {
-      if (e.key === 'Escape') onClose();
+      if (e.key === 'Escape') onCloseRef.current();
     };
     document.addEventListener('keydown', onKey);
     const prevOverflow = document.body.style.overflow;
@@ -28,7 +32,7 @@ export function Modal({ open, onClose, title, children, width = 520 }: ModalProp
       document.removeEventListener('keydown', onKey);
       document.body.style.overflow = prevOverflow;
     };
-  }, [open, onClose]);
+  }, [open]);
 
   return (
     <AnimatePresence>
@@ -38,7 +42,7 @@ export function Modal({ open, onClose, title, children, width = 520 }: ModalProp
           initial="hidden"
           animate="visible"
           exit="exit"
-          onClick={onClose}
+          onClick={() => onCloseRef.current()}
           style={{
             position: 'fixed',
             inset: 0,
@@ -57,6 +61,7 @@ export function Modal({ open, onClose, title, children, width = 520 }: ModalProp
             tabIndex={-1}
             role="dialog"
             aria-modal="true"
+            aria-labelledby={title ? titleId : undefined}
             variants={modalVariants}
             initial="hidden"
             animate="visible"
@@ -73,7 +78,7 @@ export function Modal({ open, onClose, title, children, width = 520 }: ModalProp
             }}
           >
             {title && (
-              <h2 style={{ fontSize: 'var(--text-xl)', fontWeight: 700, marginBottom: 'var(--space-4)' }}>
+              <h2 id={titleId} style={{ fontSize: 'var(--text-xl)', fontWeight: 700, marginBottom: 'var(--space-4)' }}>
                 {title}
               </h2>
             )}

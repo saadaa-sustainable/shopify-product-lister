@@ -9,12 +9,14 @@ interface ToggleProps {
 
 export function Toggle({ checked, onChange, label, disabled }: ToggleProps) {
   return (
-    <label style={{ display: 'inline-flex', alignItems: 'center', gap: 'var(--space-2)', cursor: disabled ? 'not-allowed' : 'pointer', opacity: disabled ? 0.5 : 1, minHeight: 44 }}>
+    <label
+      onClick={() => !disabled && onChange(!checked)}
+      style={{ display: 'inline-flex', alignItems: 'center', gap: 'var(--space-2)', cursor: disabled ? 'not-allowed' : 'pointer', opacity: disabled ? 0.5 : 1, minHeight: 44 }}
+    >
       <span
         role="switch"
         aria-checked={checked}
         tabIndex={disabled ? -1 : 0}
-        onClick={() => !disabled && onChange(!checked)}
         onKeyDown={(e) => {
           if (!disabled && (e.key === 'Enter' || e.key === ' ')) {
             e.preventDefault();

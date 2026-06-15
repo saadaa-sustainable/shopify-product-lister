@@ -1,4 +1,5 @@
 'use client';
+import { forwardRef } from 'react';
 import type { ButtonHTMLAttributes, ReactNode } from 'react';
 
 type Variant = 'primary' | 'secondary' | 'ghost' | 'danger';
@@ -14,7 +15,7 @@ interface ButtonProps extends ButtonHTMLAttributes<HTMLButtonElement> {
 
 const base =
   'inline-flex items-center justify-center gap-2 font-semibold rounded-xl ' +
-  'transition-all disabled:opacity-50 disabled:cursor-not-allowed focus-visible:outline-none';
+  'transition-all disabled:opacity-50 disabled:cursor-not-allowed';
 
 const variantClass: Record<Variant, string> = {
   primary: 'btn-primary',
@@ -29,7 +30,7 @@ const sizes: Record<Size, string> = {
   lg: 'text-base px-6 min-h-[48px]',
 };
 
-export function Button({
+export const Button = forwardRef<HTMLButtonElement, ButtonProps>(function Button({
   variant = 'primary',
   size = 'md',
   loading,
@@ -39,13 +40,14 @@ export function Button({
   disabled,
   style,
   ...rest
-}: ButtonProps) {
+}, ref) {
   const dangerStyle =
     variant === 'danger'
       ? { background: 'var(--error-bg)', color: 'var(--error-text)', border: '1px solid transparent' }
       : undefined;
   return (
     <button
+      ref={ref}
       className={`${base} ${variantClass[variant]} ${sizes[size]} ${className}`}
       disabled={disabled || loading}
       style={{ ...dangerStyle, ...style }}
@@ -62,4 +64,4 @@ export function Button({
       {children}
     </button>
   );
-}
+});

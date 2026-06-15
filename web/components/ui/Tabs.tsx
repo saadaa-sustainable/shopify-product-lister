@@ -1,4 +1,5 @@
 'use client';
+import { useId } from 'react';
 import { motion } from 'framer-motion';
 
 interface Tab<T extends string> {
@@ -13,6 +14,7 @@ interface TabsProps<T extends string> {
 }
 
 export function Tabs<T extends string>({ tabs, active, onChange }: TabsProps<T>) {
+  const uid = useId();
   return (
     <div
       role="tablist"
@@ -46,7 +48,7 @@ export function Tabs<T extends string>({ tabs, active, onChange }: TabsProps<T>)
         >
           {active === t.id && (
             <motion.span
-              layoutId="tab-bg"
+              layoutId={`tab-bg-${uid}`}
               style={{
                 position: 'absolute',
                 inset: 0,
