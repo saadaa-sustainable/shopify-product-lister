@@ -49,3 +49,6 @@ tmp/
 # Build/typecheck artifacts
 tsconfig.tsbuildinfo
 *build_output*.txt
+
+# Vendored skill copies (active skills live in ~/.claude + plugin cache)
+.claude/skills/
