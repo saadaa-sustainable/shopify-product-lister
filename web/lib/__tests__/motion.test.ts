@@ -1,6 +1,10 @@
-import { fadeInUp, stagger, modalVariants, listRow, pageTransition } from '../motion';
+import { fadeIn, fadeInUp, stagger, modalVariants, listRow, backdrop, pageTransition, hoverLift } from '../motion';
 
 describe('motion variants', () => {
+  it('fadeIn has hidden + visible states', () => {
+    expect(fadeIn.hidden).toBeDefined();
+    expect(fadeIn.visible).toBeDefined();
+  });
   it('fadeInUp has hidden + visible states', () => {
     expect(fadeInUp.hidden).toBeDefined();
     expect(fadeInUp.visible).toBeDefined();
@@ -16,5 +20,14 @@ describe('motion variants', () => {
   it('listRow and pageTransition are exported', () => {
     expect(listRow.hidden).toBeDefined();
     expect(pageTransition.initial).toBeDefined();
+  });
+  it('backdrop has hidden/visible/exit', () => {
+    expect(backdrop.hidden).toBeDefined();
+    expect(backdrop.visible).toBeDefined();
+    expect(backdrop.exit).toBeDefined();
+  });
+  it('hoverLift exposes whileHover + whileTap (subtle, no overshoot)', () => {
+    expect((hoverLift as any).whileHover.y).toBe(-2);
+    expect((hoverLift as any).whileTap.scale).toBeGreaterThan(0.9);
   });
 });

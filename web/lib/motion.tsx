@@ -19,7 +19,6 @@ export { m };
 // All curves are pure ease-out — NO bounce/overshoot per DESIGN.md
 const DUR = { fast: 0.15, base: 0.25, slow: 0.4 };
 const EASE_OUT: [number, number, number, number] = [0.22, 1, 0.36, 1];   // easeOutQuint
-// const EASE_EMPHASIS: [number, number, number, number] = [0.16, 1, 0.3, 1]; // easeOutExpo
 
 // ── Variants ──────────────────────────────────────────────────
 
