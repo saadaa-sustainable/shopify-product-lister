@@ -1,6 +1,12 @@
 'use client'
 
 import { useState } from 'react'
+import { motion, AnimatePresence } from 'framer-motion'
+import { Button } from '@/components/ui/Button'
+import { Input } from '@/components/ui/Input'
+import { Badge } from '@/components/ui/Badge'
+import { useToast } from '@/components/ui/Toast'
+import { stagger } from '@/lib/motion'
 
 interface UserRecord {
   email: string
@@ -9,19 +15,39 @@ interface UserRecord {
   password: string
 }
 
-const ROLE_LABELS: Record<string, { label: string; color: string; bg: string }> = {
-  admin:    { label: 'Admin',    color: '#7c3aed', bg: 'rgba(124,58,237,0.12)' },
-  uploader: { label: 'Uploader', color: '#0369a1', bg: 'rgba(3,105,161,0.12)'  },
-  graphic:  { label: 'Graphic',  color: '#b45309', bg: 'rgba(180,83,9,0.12)'   },
+type BadgeTone = 'default' | 'info' | 'warning' | 'success' | 'error'
+
+const ROLE_META: Record<string, { label: string; tone: BadgeTone }> = {
+  admin:    { label: 'Admin',    tone: 'warning' },
+  uploader: { label: 'Uploader', tone: 'info'    },
+  graphic:  { label: 'Graphic',  tone: 'default' },
+}
+
+// SVG eye icons — accessible, no emoji
+function EyeIcon({ open }: { open: boolean }) {
+  if (open) {
+    return (
+      <svg width="16" height="16" viewBox="0 0 24 24" fill="none" stroke="currentColor" strokeWidth="2" strokeLinecap="round" strokeLinejoin="round" aria-hidden="true">
+        <path d="M17.94 17.94A10.07 10.07 0 0 1 12 20c-7 0-11-8-11-8a18.45 18.45 0 0 1 5.06-5.94" />
+        <path d="M9.9 4.24A9.12 9.12 0 0 1 12 4c7 0 11 8 11 8a18.5 18.5 0 0 1-2.16 3.19" />
+        <line x1="1" y1="1" x2="23" y2="23" />
+      </svg>
+    )
+  }
+  return (
+    <svg width="16" height="16" viewBox="0 0 24 24" fill="none" stroke="currentColor" strokeWidth="2" strokeLinecap="round" strokeLinejoin="round" aria-hidden="true">
+      <path d="M1 12s4-8 11-8 11 8 11 8-4 8-11 8-11-8-11-8z" />
+      <circle cx="12" cy="12" r="3" />
+    </svg>
+  )
 }
 
 export default function AdminCredentials({ users }: { users: UserRecord[] }) {
-  const [showPw, setShowPw]       = useState<Record<string, boolean>>({})
-  const [editing, setEditing]     = useState<Record<string, string>>({})
-  const [saving, setSaving]       = useState<string | null>(null)
-  const [saved, setSaved]         = useState<string | null>(null)
-  const [error, setError]         = useState<Record<string, string>>({})
-  // Track saved passwords locally so the eye icon reflects the new value immediately
+  const { show } = useToast()
+  const [showPw, setShowPw]     = useState<Record<string, boolean>>({})
+  const [editing, setEditing]   = useState<Record<string, string>>({})
+  const [saving, setSaving]     = useState<string | null>(null)
+  const [error, setError]       = useState<Record<string, string>>({})
   const [pwOverrides, setPwOverrides] = useState<Record<string, string>>({})
 
   function toggleShow(email: string) {
@@ -32,7 +58,6 @@ export default function AdminCredentials({ users }: { users: UserRecord[] }) {
     const current = pwOverrides[email] ?? users.find(u => u.email === email)?.password ?? ''
     setEditing(e => ({ ...e, [email]: current }))
     setError(er => ({ ...er, [email]: '' }))
-    setSaved(null)
   }
 
   function cancelEdit(email: string) {
@@ -56,18 +81,18 @@ export default function AdminCredentials({ users }: { users: UserRecord[] }) {
       const data = await res.json()
       if (!res.ok) {
         setError(er => ({ ...er, [email]: data.error ?? 'Failed' }))
+        show(data.error ?? 'Failed to update password', { tone: 'error' })
       } else {
         setPwOverrides(p => ({ ...p, [email]: newPassword }))
         cancelEdit(email)
-        setSaved(email)
-        setTimeout(() => setSaved(s => s === email ? null : s), 3000)
+        show('Password updated', { tone: 'success' })
       }
     } finally {
       setSaving(null)
     }
   }
 
-  const r = (role: string) => ROLE_LABELS[role] ?? ROLE_LABELS.uploader
+  const roleMeta = (role: string) => ROLE_META[role] ?? ROLE_META.uploader
 
   return (
     <div className="space-y-2">
@@ -81,13 +106,13 @@ export default function AdminCredentials({ users }: { users: UserRecord[] }) {
               ))}
             </tr>
           </thead>
-          <tbody>
+          <motion.tbody variants={stagger.container} initial="hidden" animate="visible">
             {users.map(u => {
-              const rl = r(u.role)
+              const rm = roleMeta(u.role)
               const isEditing = u.email in editing
               const isSaving  = saving === u.email
               return (
-                <tr key={u.email} className="border-t" style={{ borderColor: 'var(--border)' }}>
+                <motion.tr key={u.email} variants={stagger.item} className="border-t" style={{ borderColor: 'var(--border)' }}>
                   <td className="px-3 py-2.5 font-semibold text-xs whitespace-nowrap" style={{ color: 'var(--text)' }}>{u.name}</td>
                   <td className="px-3 py-2.5 text-xs" style={{ color: 'var(--text2)' }}>{u.email}</td>
                   <td className="px-3 py-2.5 min-w-[160px]">
@@ -96,7 +121,6 @@ export default function AdminCredentials({ users }: { users: UserRecord[] }) {
                       password={pwOverrides[u.email] ?? u.password}
                       editing={isEditing ? editing[u.email] : undefined}
                       error={error[u.email]}
-                      saved={saved === u.email}
                       onToggleShow={() => toggleShow(u.email)}
                       onChange={v => setEditing(e => ({ ...e, [u.email]: v }))}
                       onEnter={() => savePassword(u.email)}
@@ -104,47 +128,45 @@ export default function AdminCredentials({ users }: { users: UserRecord[] }) {
                     />
                   </td>
                   <td className="px-3 py-2.5">
-                    <span className="text-xs font-semibold px-2 py-0.5 rounded-full" style={{ color: rl.color, background: rl.bg }}>{rl.label}</span>
+                    <Badge tone={rm.tone}>{rm.label}</Badge>
                   </td>
                   <td className="px-3 py-2.5 whitespace-nowrap">
                     <ActionButtons
                       isEditing={isEditing}
                       isSaving={isSaving}
-                      saved={saved === u.email}
                       onEdit={() => startEdit(u.email)}
                       onSave={() => savePassword(u.email)}
                       onCancel={() => cancelEdit(u.email)}
                     />
                   </td>
-                </tr>
+                </motion.tr>
               )
             })}
-          </tbody>
+          </motion.tbody>
         </table>
       </div>
 
       {/* Mobile cards */}
-      <div className="sm:hidden space-y-2">
+      <motion.div className="sm:hidden space-y-2" variants={stagger.container} initial="hidden" animate="visible">
         {users.map(u => {
-          const rl = r(u.role)
+          const rm = roleMeta(u.role)
           const isEditing = u.email in editing
           const isSaving  = saving === u.email
           return (
-            <div key={u.email} className="rounded-xl border p-3 space-y-2" style={{ background: 'var(--surface)', borderColor: 'var(--border)' }}>
+            <motion.div key={u.email} variants={stagger.item} className="rounded-xl border p-3 space-y-2" style={{ background: 'var(--surface)', borderColor: 'var(--border)' }}>
               <div className="flex items-start justify-between gap-2">
                 <div className="min-w-0">
                   <p className="font-semibold text-sm truncate" style={{ color: 'var(--text)' }}>{u.name}</p>
                   <p className="text-xs truncate" style={{ color: 'var(--text3)' }}>{u.email}</p>
                 </div>
-                <span className="text-xs font-semibold px-2 py-0.5 rounded-full flex-shrink-0" style={{ color: rl.color, background: rl.bg }}>{rl.label}</span>
+                <Badge tone={rm.tone}>{rm.label}</Badge>
               </div>
               <div className="space-y-1">
                 <PasswordCell
                   show={!!showPw[u.email]}
-                  password={u.password}
+                  password={pwOverrides[u.email] ?? u.password}
                   editing={isEditing ? editing[u.email] : undefined}
                   error={error[u.email]}
-                  saved={saved === u.email}
                   onToggleShow={() => toggleShow(u.email)}
                   onChange={v => setEditing(e => ({ ...e, [u.email]: v }))}
                   onEnter={() => savePassword(u.email)}
@@ -154,30 +176,28 @@ export default function AdminCredentials({ users }: { users: UserRecord[] }) {
                   <ActionButtons
                     isEditing={isEditing}
                     isSaving={isSaving}
-                    saved={saved === u.email}
                     onEdit={() => startEdit(u.email)}
                     onSave={() => savePassword(u.email)}
                     onCancel={() => cancelEdit(u.email)}
                   />
                 </div>
               </div>
-            </div>
+            </motion.div>
           )
         })}
-      </div>
+      </motion.div>
     </div>
   )
 }
 
 function PasswordCell({
-  show, password, editing, error, saved,
+  show, password, editing, error,
   onToggleShow, onChange, onEnter, onEsc,
 }: {
   show: boolean
   password: string
   editing?: string
   error?: string
-  saved?: boolean
   onToggleShow: () => void
   onChange: (v: string) => void
   onEnter: () => void
@@ -186,73 +206,84 @@ function PasswordCell({
   if (editing !== undefined) {
     return (
       <div className="space-y-1">
-        <input
+        <Input
           type="text"
           value={editing}
           onChange={e => onChange(e.target.value)}
           onKeyDown={e => { if (e.key === 'Enter') onEnter(); if (e.key === 'Escape') onEsc() }}
-          className="w-full px-2 py-1 rounded-lg border text-xs font-mono"
-          style={{ background: 'var(--surface2)', borderColor: 'var(--accent)', color: 'var(--text)', outline: 'none' }}
+          invalid={!!error}
+          className="text-xs font-mono"
+          style={{ paddingTop: 4, paddingBottom: 4 }}
           autoFocus
         />
-        {error && <p className="text-[10px]" style={{ color: '#dc2626' }}>{error}</p>}
+        <AnimatePresence>
+          {error && (
+            <motion.p
+              initial={{ opacity: 0, y: -4 }}
+              animate={{ opacity: 1, y: 0 }}
+              exit={{ opacity: 0 }}
+              className="text-[11px]"
+              style={{ color: 'var(--error-text)' }}
+              role="alert"
+            >
+              {error}
+            </motion.p>
+          )}
+        </AnimatePresence>
       </div>
     )
-  }
-  if (saved) {
-    return <p className="text-xs font-medium" style={{ color: '#059669' }}>✓ Password updated</p>
   }
   return (
     <div className="flex items-center gap-1.5">
       <span className="font-mono text-xs" style={{ color: 'var(--text2)' }}>
         {show ? password : '•'.repeat(Math.min(password.length, 12))}
       </span>
-      <button onClick={onToggleShow} className="text-sm opacity-50 hover:opacity-100 transition-opacity" tabIndex={-1}>
-        {show ? '🙈' : '👁'}
+      <button
+        onClick={onToggleShow}
+        aria-label={show ? 'Hide password' : 'Reveal password'}
+        className="opacity-50 hover:opacity-100 transition-opacity focus-visible:outline-2 focus-visible:outline-offset-2 rounded"
+        style={{ outline: 'none', color: 'var(--text2)', lineHeight: 0 }}
+      >
+        <EyeIcon open={show} />
       </button>
     </div>
   )
 }
 
 function ActionButtons({
-  isEditing, isSaving, saved, onEdit, onSave, onCancel,
+  isEditing, isSaving, onEdit, onSave, onCancel,
 }: {
   isEditing: boolean
   isSaving: boolean
-  saved: boolean
   onEdit: () => void
   onSave: () => void
   onCancel: () => void
 }) {
-  if (saved) return null
   if (isEditing) {
     return (
       <div className="flex gap-1">
-        <button
+        <Button
+          size="sm"
+          variant="primary"
+          loading={isSaving}
           onClick={onSave}
-          disabled={isSaving}
-          className="px-2.5 py-1 rounded-lg text-xs font-semibold transition hover:opacity-80 disabled:opacity-50"
-          style={{ background: 'var(--accent)', color: '#fff' }}
         >
-          {isSaving ? '…' : 'Save'}
-        </button>
-        <button
+          Save
+        </Button>
+        <Button
+          size="sm"
+          variant="secondary"
           onClick={onCancel}
-          className="px-2.5 py-1 rounded-lg text-xs font-semibold border transition hover:opacity-70"
-          style={{ borderColor: 'var(--border2)', color: 'var(--text3)' }}
+          disabled={isSaving}
         >
           Cancel
-        </button>
+        </Button>
       </div>
     )
   }
   return (
-    <button
-      onClick={onEdit}
-      className="px-2.5 py-1 rounded-lg text-xs font-semibold border transition hover:opacity-70"
-      style={{ borderColor: 'var(--border2)', color: 'var(--text3)' }}
-    >
+    <Button size="sm" variant="secondary" onClick={onEdit}>
       Change
-    </button>
+    </Button>
   )
 }

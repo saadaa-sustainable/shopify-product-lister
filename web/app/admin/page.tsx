@@ -14,6 +14,14 @@ const ADMIN_TIPS = [
 const SHEET_URL = `https://docs.google.com/spreadsheets/d/${process.env.GOOGLE_SHEET_ID ?? ''}/edit`
 const SHOPIFY_URL = `https://${process.env.SHOPIFY_STORE ?? 'admin.shopify.com'}/admin/products`
 
+const quickLinks = [
+  { href: SHOPIFY_URL, label: 'Shopify', icon: '🛍️', external: true },
+  { href: '/dashboard', label: 'Upload', icon: '📦', external: false },
+  { href: '/duplicate', label: 'Duplicator', icon: '📋', external: false },
+  { href: '/customer-tagger', label: 'Tagger', icon: '🏷️', external: false },
+  { href: '/graphic', label: 'Images', icon: '🖼️', external: false },
+]
+
 export default async function AdminPage() {
   const user = await getSessionUser()
   const currentEmail = user?.email ?? ''
@@ -21,6 +29,14 @@ export default async function AdminPage() {
   // getUsers() for credentials — uses env var USERS as fallback for password display
   const { getUsers } = await import('@/lib/auth')
   const users = getUsers()
+
+  const sheetLink = process.env.GOOGLE_SHEET_ID
+    ? { href: SHEET_URL, label: 'Sheet', icon: '📊', external: true }
+    : null
+
+  const allLinks = sheetLink
+    ? [quickLinks[0], sheetLink, ...quickLinks.slice(1)]
+    : quickLinks
 
   return (
     <div className="max-w-4xl mx-auto space-y-3 sm:space-y-4">
@@ -31,7 +47,7 @@ export default async function AdminPage() {
       </Card>
 
       {/* Passwords reference */}
-      <Card icon="🔑" title="Credentials" subtitle="Click 👁 to reveal">
+      <Card icon="🔑" title="Credentials" subtitle="Click eye to reveal">
         <HelpTips tips={ADMIN_TIPS} label="How to change password" />
         <div className="mt-3 sm:mt-4">
           <AdminCredentials users={users} />
@@ -41,54 +57,19 @@ export default async function AdminPage() {
       {/* Quick links */}
       <Card icon="🔗" title="Quick Links">
         <div className="grid grid-cols-2 sm:flex sm:flex-wrap gap-2 sm:gap-3">
-          <a
-            href={SHOPIFY_URL}
-            target="_blank"
-            rel="noopener noreferrer"
-            className="flex items-center gap-1.5 sm:gap-2 px-2.5 sm:px-4 py-2 sm:py-2.5 rounded-lg sm:rounded-xl text-xs sm:text-sm font-medium border transition hover:opacity-80"
-            style={{ background: 'var(--bg-muted)', borderColor: 'var(--border-mid)', color: 'var(--text-secondary)' }}
-          >
-            🛍️ <span className="truncate">Shopify</span>
-          </a>
-          {process.env.GOOGLE_SHEET_ID && (
+          {allLinks.map(link => (
             <a
-              href={SHEET_URL}
-              target="_blank"
-              rel="noopener noreferrer"
-              className="flex items-center gap-1.5 sm:gap-2 px-2.5 sm:px-4 py-2 sm:py-2.5 rounded-lg sm:rounded-xl text-xs sm:text-sm font-medium border transition hover:opacity-80"
+              key={link.href}
+              href={link.href}
+              target={link.external ? '_blank' : undefined}
+              rel={link.external ? 'noopener noreferrer' : undefined}
+              className="flex items-center gap-1.5 sm:gap-2 px-2.5 sm:px-4 py-2 sm:py-2.5 rounded-lg sm:rounded-xl text-xs sm:text-sm font-medium border transition hover:opacity-80 focus-visible:outline-2 focus-visible:outline-offset-2"
               style={{ background: 'var(--bg-muted)', borderColor: 'var(--border-mid)', color: 'var(--text-secondary)' }}
             >
-              📊 <span className="truncate">Sheet</span>
+              <span aria-hidden="true">{link.icon}</span>
+              <span className="truncate">{link.label}</span>
             </a>
-          )}
-          <a
-            href="/dashboard"
-            className="flex items-center gap-1.5 sm:gap-2 px-2.5 sm:px-4 py-2 sm:py-2.5 rounded-lg sm:rounded-xl text-xs sm:text-sm font-medium border transition hover:opacity-80"
-            style={{ background: 'var(--bg-muted)', borderColor: 'var(--border-mid)', color: 'var(--text-secondary)' }}
-          >
-            📦 <span className="truncate">Upload</span>
-          </a>
-          <a
-            href="/duplicate"
-            className="flex items-center gap-1.5 sm:gap-2 px-2.5 sm:px-4 py-2 sm:py-2.5 rounded-lg sm:rounded-xl text-xs sm:text-sm font-medium border transition hover:opacity-80"
-            style={{ background: 'var(--bg-muted)', borderColor: 'var(--border-mid)', color: 'var(--text-secondary)' }}
-          >
-            📋 <span className="truncate">Duplicator</span>
-          </a>
-          <a
-            href="/customer-tagger"
-            className="flex items-center gap-1.5 sm:gap-2 px-2.5 sm:px-4 py-2 sm:py-2.5 rounded-lg sm:rounded-xl text-xs sm:text-sm font-medium border transition hover:opacity-80"
-            style={{ background: 'var(--bg-muted)', borderColor: 'var(--border-mid)', color: 'var(--text-secondary)' }}
-          >
-            🏷️ <span className="truncate">Tagger</span>
-          </a>
-          <a
-            href="/graphic"
-            className="flex items-center gap-1.5 sm:gap-2 px-2.5 sm:px-4 py-2 sm:py-2.5 rounded-lg sm:rounded-xl text-xs sm:text-sm font-medium border transition hover:opacity-80"
-            style={{ background: 'var(--bg-muted)', borderColor: 'var(--border-mid)', color: 'var(--text-secondary)' }}
-          >
-            🖼️ <span className="truncate">Images</span>
-          </a>
+          ))}
         </div>
       </Card>
 
