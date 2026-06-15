@@ -1,5 +1,11 @@
 // Button
 export { Button } from './Button';
+// Form controls
+export { Input } from './Input';
+export { Textarea } from './Textarea';
+export { Select } from './Select';
+export { Checkbox } from './Checkbox';
+export { Toggle } from './Toggle';
 // Existing (default exports re-exported as named)
 export { default as Card } from './Card';
 export { default as FileDropZone } from './FileDropZone';
