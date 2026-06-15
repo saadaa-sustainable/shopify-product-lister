@@ -12,6 +12,7 @@ export { Tag } from './Tag';
 export { StatusPill } from './StatusPill';
 // Overlay
 export { Modal } from './Modal';
+export { ToastProvider, useToast } from './Toast';
 // Existing (default exports re-exported as named)
 export { default as Card } from './Card';
 export { default as FileDropZone } from './FileDropZone';
