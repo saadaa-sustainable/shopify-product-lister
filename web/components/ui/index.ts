@@ -10,6 +10,8 @@ export { Toggle } from './Toggle';
 export { Badge } from './Badge';
 export { Tag } from './Tag';
 export { StatusPill } from './StatusPill';
+// Overlay
+export { Modal } from './Modal';
 // Existing (default exports re-exported as named)
 export { default as Card } from './Card';
 export { default as FileDropZone } from './FileDropZone';
