@@ -1,6 +1,7 @@
 'use client'
 
 import { editorForType, type EditorKind, type CollectionMetafieldDef } from '@/lib/collection-metafields'
+import { Input, Textarea } from '@/components/ui'
 import ImageMetafield from './ImageMetafield'
 import RefPicker from './RefPicker'
 
@@ -24,8 +25,6 @@ const IMAGE_NAME_SUFFIX: Record<string, string> = {
   'custom.collection_banner_mobile': 'mobile',
   'custom.specification_image': 'why you love this',
 }
-
-const inputStyle = { background: 'var(--bg-white)', borderColor: 'var(--border)', color: 'var(--text)' }
 
 function groupOf(kind: EditorKind): 'media' | 'content' | 'linked' {
   if (kind === 'image' || kind === 'multi_image') return 'media'
@@ -59,11 +58,11 @@ export default function MetafieldEditor({ fields, previews, refLabels, collectio
         </div>
 
         {kind === 'text' && (
-          <input value={f.value as string} onChange={e => onFieldChange(fullKey, e.target.value)} className="w-full px-3 py-2 rounded-lg border text-sm focus:outline-none focus:ring-2" style={{ ...inputStyle, ['--tw-ring-color' as string]: 'var(--accent-soft)' }} />
+          <Input value={f.value as string} onChange={e => onFieldChange(fullKey, e.target.value)} />
         )}
 
         {kind === 'textarea' && (
-          <textarea value={f.value as string} rows={3} onChange={e => onFieldChange(fullKey, e.target.value)} className="w-full px-3 py-2 rounded-lg border text-sm resize-y focus:outline-none focus:ring-2" style={{ ...inputStyle, ['--tw-ring-color' as string]: 'var(--accent-soft)' }} />
+          <Textarea value={f.value as string} rows={3} onChange={e => onFieldChange(fullKey, e.target.value)} />
         )}
 
         {(kind === 'image' || kind === 'multi_image') && (
@@ -81,7 +80,7 @@ export default function MetafieldEditor({ fields, previews, refLabels, collectio
         )}
 
         {kind === 'raw' && (
-          <textarea value={typeof f.value === 'string' ? f.value : JSON.stringify(f.value)} rows={2} onChange={e => onFieldChange(fullKey, e.target.value)} className="w-full px-3 py-2 rounded-lg border text-sm font-mono focus:outline-none focus:ring-2" style={{ ...inputStyle, ['--tw-ring-color' as string]: 'var(--accent-soft)' }} />
+          <Textarea value={typeof f.value === 'string' ? f.value : JSON.stringify(f.value)} rows={2} onChange={e => onFieldChange(fullKey, e.target.value)} className="font-mono" />
         )}
       </div>
     )
