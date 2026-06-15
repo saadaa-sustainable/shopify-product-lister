@@ -3,6 +3,10 @@
 import { useState } from 'react'
 import { convertToWebP, fileToBase64 } from '@/lib/image-webp'
 import { type RuleInput } from '@/lib/collection-rules'
+import { Button } from '@/components/ui/Button'
+import { Input } from '@/components/ui/Input'
+import { Textarea } from '@/components/ui/Textarea'
+import { useToast } from '@/components/ui/Toast'
 import SmartRuleBuilder from './SmartRuleBuilder'
 import ProductPicker, { type PickedProduct } from './ProductPicker'
 
@@ -12,6 +16,7 @@ interface Props {
 }
 
 export default function CreateCollectionForm({ onBack, onCreated }: Props) {
+  const toast = useToast()
   const [title, setTitle] = useState('')
   const [description, setDescription] = useState('')
   const [imageSrc, setImageSrc] = useState<string | null>(null)
@@ -75,71 +80,135 @@ export default function CreateCollectionForm({ onBack, onCreated }: Props) {
       })
       const json = await res.json()
       if (!res.ok) throw new Error(json.error || 'Create failed')
+      toast.show('Collection created', { tone: 'success' })
       onCreated({ id: json.id, title: title.trim() })
     } catch (err) {
-      setError(err instanceof Error ? err.message : 'Create failed')
+      const msg = err instanceof Error ? err.message : 'Create failed'
+      setError(msg)
+      toast.show(msg, { tone: 'error' })
     } finally {
       setSaving(false)
     }
   }
 
-  const field = { background: 'var(--surface)', borderColor: 'var(--border)', color: 'var(--text)' }
-
   return (
-    <div className="rounded-xl sm:rounded-2xl border p-4 sm:p-6 space-y-4" style={{ background: 'var(--surface)', borderColor: 'var(--border)', boxShadow: 'var(--shadow-sm)' }}>
+    <div
+      className="rounded-xl sm:rounded-2xl border p-4 sm:p-6 space-y-5"
+      style={{ background: 'var(--surface)', borderColor: 'var(--border)', boxShadow: 'var(--shadow-sm)' }}
+    >
+      {/* Header */}
       <div className="flex items-center justify-between">
         <h2 className="font-bold text-base" style={{ color: 'var(--text)' }}>New collection</h2>
-        <button onClick={onBack} className="text-sm font-medium" style={{ color: 'var(--text3)' }}>← Back</button>
+        <button
+          onClick={onBack}
+          className="text-sm font-medium transition-colors hover:opacity-70"
+          style={{ color: 'var(--text3)' }}
+          aria-label="Back to collection list"
+        >
+          ← Back
+        </button>
       </div>
 
+      {/* Title */}
       <div>
-        <label className="block text-xs font-semibold mb-1" style={{ color: 'var(--text2)' }}>Title</label>
-        <input value={title} onChange={e => setTitle(e.target.value)} className="w-full px-3 py-2.5 rounded-lg border text-sm" style={field} />
+        <label className="block text-xs font-semibold mb-1.5" style={{ color: 'var(--text2)' }} htmlFor="col-title">
+          Title
+        </label>
+        <Input
+          id="col-title"
+          value={title}
+          onChange={e => setTitle(e.target.value)}
+          placeholder="e.g. Summer Dresses"
+          invalid={!!error && !title.trim()}
+          autoFocus
+        />
       </div>
 
+      {/* Description */}
       <div>
-        <label className="block text-xs font-semibold mb-1" style={{ color: 'var(--text2)' }}>Description</label>
-        <textarea value={description} onChange={e => setDescription(e.target.value)} rows={3} className="w-full px-3 py-2.5 rounded-lg border text-sm" style={field} />
+        <label className="block text-xs font-semibold mb-1.5" style={{ color: 'var(--text2)' }} htmlFor="col-desc">
+          Description
+        </label>
+        <Textarea
+          id="col-desc"
+          value={description}
+          onChange={e => setDescription(e.target.value)}
+          rows={3}
+          placeholder="Optional collection description…"
+        />
       </div>
 
+      {/* Image upload */}
       <div>
-        <label className="block text-xs font-semibold mb-1" style={{ color: 'var(--text2)' }}>Collection image (auto-converted to WebP)</label>
+        <label className="block text-xs font-semibold mb-1.5" style={{ color: 'var(--text2)' }}>
+          Collection image <span style={{ color: 'var(--text3)', fontWeight: 400 }}>(auto-converted to WebP)</span>
+        </label>
         <div className="flex items-center gap-3">
           {imageSrc && (
             // eslint-disable-next-line @next/next/no-img-element
             <img src={imageSrc} alt="" className="w-14 h-14 rounded-lg object-cover" />
           )}
-          <label className="px-3 py-2 rounded-lg border text-sm cursor-pointer" style={{ borderColor: 'var(--border2)', color: 'var(--text2)' }}>
+          <label
+            className="inline-flex items-center gap-2 px-3 py-2 rounded-lg border text-sm font-medium cursor-pointer transition-colors hover:opacity-80"
+            style={{ borderColor: 'var(--border-mid)', color: 'var(--text2)', opacity: imageUploading ? 0.6 : 1 }}
+          >
             {imageUploading ? 'Uploading…' : imageSrc ? 'Replace image' : 'Upload image'}
             <input type="file" accept="image/*" className="hidden" onChange={handleImage} disabled={imageUploading} />
           </label>
         </div>
       </div>
 
-      {/* Smart / manual toggle */}
-      <div className="flex gap-2">
-        {(['manual', 'smart'] as const).map(m => (
-          <button key={m} type="button" onClick={() => setMode(m)} className="flex-1 py-2 rounded-lg text-sm font-semibold border transition"
-            style={mode === m ? { background: 'var(--accent)', color: '#fff', borderColor: 'var(--accent)' } : { background: 'var(--surface2)', color: 'var(--text2)', borderColor: 'var(--border2)' }}>
-            {m === 'manual' ? 'Manual' : 'Smart'}
-          </button>
-        ))}
+      {/* Smart / manual mode toggle */}
+      <div>
+        <p className="text-xs font-semibold mb-1.5" style={{ color: 'var(--text2)' }}>Collection type</p>
+        <div className="flex gap-2">
+          {(['manual', 'smart'] as const).map(m => (
+            <button
+              key={m}
+              type="button"
+              onClick={() => setMode(m)}
+              className="flex-1 py-2 rounded-lg text-sm font-semibold border transition-all"
+              style={
+                mode === m
+                  ? { background: 'var(--accent)', color: '#fff', borderColor: 'var(--accent)' }
+                  : { background: 'var(--surface2)', color: 'var(--text2)', borderColor: 'var(--border2)' }
+              }
+              aria-pressed={mode === m}
+            >
+              {m === 'manual' ? 'Manual' : 'Smart'}
+            </button>
+          ))}
+        </div>
       </div>
 
+      {/* Mode-specific content */}
       {mode === 'smart' ? (
         <SmartRuleBuilder matchAny={matchAny} rules={rules} onMatchAnyChange={setMatchAny} onRulesChange={setRules} />
       ) : (
         <div>
-          <label className="block text-xs font-semibold mb-1" style={{ color: 'var(--text2)' }}>Products</label>
+          <p className="text-xs font-semibold mb-1.5" style={{ color: 'var(--text2)' }}>Products</p>
           <ProductPicker selected={products} onChange={setProducts} />
         </div>
       )}
 
-      {error && <div className="px-3 py-2 rounded-lg text-sm" style={{ background: 'rgba(239,68,68,0.1)', color: 'var(--error)' }}>{error}</div>}
+      {/* Error */}
+      {error && (
+        <div className="px-3 py-2 rounded-lg text-sm" style={{ background: 'var(--error-bg)', color: 'var(--error-text)' }} role="alert">
+          {error}
+        </div>
+      )}
 
-      <button onClick={submit} disabled={saving || imageUploading} className="w-full py-2.5 rounded-lg text-white text-sm font-semibold" style={{ background: 'var(--accent)', opacity: saving || imageUploading ? 0.6 : 1 }}>
+      {/* Submit — primary, full-width, spatially separated */}
+      <Button
+        variant="primary"
+        size="md"
+        className="w-full"
+        onClick={submit}
+        disabled={saving || imageUploading}
+        loading={saving}
+      >
         {saving ? 'Creating…' : 'Create collection'}
-      </button>
+      </Button>
     </div>
   )
 }

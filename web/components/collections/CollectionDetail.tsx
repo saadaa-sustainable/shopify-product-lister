@@ -1,10 +1,16 @@
 'use client'
 
 import { useState, useEffect, useCallback, useMemo } from 'react'
+import { motion, AnimatePresence } from 'framer-motion'
 import type { CollectionDetail as CollectionDetailData, CollectionMetafieldValue } from '@/lib/shopify-client'
 import type { CollectionMetafieldDef } from '@/lib/collection-metafields'
 import { parseMetafieldValue, serializeMetafieldValue, filterEditableDefs, editorForType } from '@/lib/collection-metafields'
 import { convertToWebP, fileToBase64 } from '@/lib/image-webp'
+import { Button } from '@/components/ui/Button'
+import { Badge } from '@/components/ui/Badge'
+import { Spinner } from '@/components/ui/Spinner'
+import { useToast } from '@/components/ui/Toast'
+import { fadeInUp } from '@/lib/motion'
 import MetafieldEditor, { type FieldState } from './MetafieldEditor'
 
 interface Props {
@@ -20,7 +26,32 @@ function numericId(gid: string): string {
   return gid.split('/').pop() ?? gid
 }
 
+function BackIcon() {
+  return (
+    <svg width="15" height="15" viewBox="0 0 24 24" fill="none" stroke="currentColor" strokeWidth="2.2" strokeLinecap="round" strokeLinejoin="round" aria-hidden="true">
+      <path d="M19 12H5M12 19l-7-7 7-7" />
+    </svg>
+  )
+}
+
+function CheckIcon() {
+  return (
+    <svg width="14" height="14" viewBox="0 0 24 24" fill="none" stroke="currentColor" strokeWidth="2.5" strokeLinecap="round" strokeLinejoin="round" aria-hidden="true">
+      <path d="M20 6 9 17l-5-5" />
+    </svg>
+  )
+}
+
+function ImagePlaceholderIcon() {
+  return (
+    <svg width="28" height="28" viewBox="0 0 24 24" fill="none" stroke="currentColor" strokeWidth="1.5" strokeLinecap="round" strokeLinejoin="round" aria-hidden="true">
+      <rect x="3" y="3" width="18" height="18" rx="2" /><circle cx="9" cy="9" r="2" /><path d="m21 15-3.1-3.1a2 2 0 0 0-2.8 0L6 21" />
+    </svg>
+  )
+}
+
 export default function CollectionDetail({ id, title, onBack }: Props) {
+  const toast = useToast()
   const [collection, setCollection] = useState<CollectionDetailData | null>(null)
   const [fields, setFields] = useState<FieldState[]>([])
   const [initial, setInitial] = useState<Record<string, string>>({})
@@ -121,8 +152,11 @@ export default function CollectionDetail({ id, title, onBack }: Props) {
       setSaved(true)
       // Re-baseline so the same edit isn't re-offered.
       setInitial(prev => { const next = { ...prev }; for (const x of changed) next[x.key] = x.value; return next })
+      toast.show(`Saved ${changed.length} metafield${changed.length === 1 ? '' : 's'}`, { tone: 'success' })
     } catch (e) {
-      setError(e instanceof Error ? e.message : 'Save failed')
+      const msg = e instanceof Error ? e.message : 'Save failed'
+      setError(msg)
+      toast.show(msg, { tone: 'error' })
     } finally {
       setSaving(false)
     }
@@ -150,8 +184,11 @@ export default function CollectionDetail({ id, title, onBack }: Props) {
       const rj = await r.json()
       if (!r.ok) throw new Error(rj.error || 'Update failed')
       setCollection(c => (c ? { ...c, image: upj.url } : c))
+      toast.show('Collection image updated', { tone: 'success' })
     } catch (err) {
-      setImgErr(err instanceof Error ? err.message : 'Image update failed')
+      const msg = err instanceof Error ? err.message : 'Image update failed'
+      setImgErr(msg)
+      toast.show(msg, { tone: 'error' })
     } finally {
       setImgBusy(false)
     }
@@ -174,70 +211,106 @@ export default function CollectionDetail({ id, title, onBack }: Props) {
 
   return (
     <div className="space-y-5 pb-24">
-      {/* Top bar */}
-      <button onClick={onBack} className="inline-flex items-center gap-1.5 text-sm font-medium transition-colors hover:opacity-70" style={{ color: 'var(--text2)' }}>
-        <svg width="15" height="15" viewBox="0 0 24 24" fill="none" stroke="currentColor" strokeWidth="2.2" strokeLinecap="round" strokeLinejoin="round"><path d="M19 12H5M12 19l-7-7 7-7" /></svg>
+      {/* Back link */}
+      <button
+        onClick={onBack}
+        className="inline-flex items-center gap-1.5 text-sm font-medium transition-colors hover:opacity-70"
+        style={{ color: 'var(--text2)' }}
+        aria-label="Back to all collections"
+      >
+        <BackIcon />
         All collections
       </button>
 
       {loading && (
-        <div className="rounded-2xl border p-8 text-sm animate-pulse" style={{ background: 'var(--surface)', borderColor: 'var(--border)', color: 'var(--text3)' }}>Loading collection…</div>
+        <div className="flex items-center gap-3 px-4 py-8" style={{ color: 'var(--text3)' }}>
+          <Spinner size={20} label="Loading collection" />
+          <span className="text-sm">Loading collection…</span>
+        </div>
       )}
+
       {error && !saving && (
-        <div className="px-4 py-3 rounded-xl text-sm" style={{ background: 'var(--error-bg)', color: 'var(--error-text)' }}>{error}</div>
+        <div className="px-4 py-3 rounded-xl text-sm" style={{ background: 'var(--error-bg)', color: 'var(--error-text)' }} role="alert">
+          {error}
+        </div>
       )}
 
       {!loading && collection && (
-        <>
-          {/* Bento: summary + products */}
+        <motion.div variants={fadeInUp} initial="hidden" animate="visible" className="space-y-4">
+          {/* Summary + products grid */}
           <div className="grid gap-4 lg:grid-cols-3 items-start">
             {/* Summary tile */}
-            <div className="lg:col-span-1 rounded-2xl border overflow-hidden flex flex-col" style={{ background: 'var(--surface)', borderColor: 'var(--border)', boxShadow: 'var(--shadow-sm)' }}>
+            <div
+              className="lg:col-span-1 rounded-2xl border overflow-hidden flex flex-col"
+              style={{ background: 'var(--surface)', borderColor: 'var(--border)', boxShadow: 'var(--shadow-sm)' }}
+            >
               <label
                 onDragOver={e => { e.preventDefault(); setImgDrop(true) }}
                 onDragLeave={() => setImgDrop(false)}
                 onDrop={onImageDrop}
                 className="group/img aspect-square relative flex items-center justify-center cursor-pointer transition-colors"
                 style={{ background: 'var(--bg-muted)', outline: imgDrop ? '2px dashed var(--accent)' : 'none', outlineOffset: '-4px' }}
+                aria-label={imgBusy ? 'Uploading image…' : collection.image ? 'Change collection image' : 'Add collection image'}
               >
                 {collection.image ? (
                   // eslint-disable-next-line @next/next/no-img-element
                   <img src={collection.image} alt="" className="w-full h-full object-contain" />
                 ) : (
                   <div className="flex flex-col items-center gap-1.5" style={{ color: 'var(--text3)' }}>
-                    <svg width="28" height="28" viewBox="0 0 24 24" fill="none" stroke="currentColor" strokeWidth="1.5" strokeLinecap="round" strokeLinejoin="round"><rect x="3" y="3" width="18" height="18" rx="2" /><circle cx="9" cy="9" r="2" /><path d="m21 15-3.1-3.1a2 2 0 0 0-2.8 0L6 21" /></svg>
+                    <ImagePlaceholderIcon />
                     <span className="text-xs font-medium">{imgDrop ? 'Drop to upload' : 'Add image — click or drop'}</span>
                   </div>
                 )}
-                {/* Hover overlay change-image affordance */}
+                {/* Hover overlay */}
                 <div className="absolute inset-0 flex items-center justify-center opacity-0 transition-opacity duration-200 group-hover/img:opacity-100" style={{ background: 'rgba(0,0,0,0.35)' }}>
                   <span className="inline-flex items-center gap-1.5 text-xs font-semibold px-3 py-1.5 rounded-lg" style={{ background: 'var(--bg-white)', color: 'var(--text)' }}>
                     {imgBusy ? (
-                      <svg className="animate-spin" width="13" height="13" viewBox="0 0 24 24" fill="none" stroke="currentColor" strokeWidth="2.4" strokeLinecap="round"><path d="M21 12a9 9 0 1 1-6.2-8.5" /></svg>
+                      <Spinner size={13} label="Uploading" />
                     ) : (
-                      <svg width="13" height="13" viewBox="0 0 24 24" fill="none" stroke="currentColor" strokeWidth="2.2" strokeLinecap="round" strokeLinejoin="round"><path d="M12 5v14M5 12h14" /></svg>
+                      <svg width="13" height="13" viewBox="0 0 24 24" fill="none" stroke="currentColor" strokeWidth="2.2" strokeLinecap="round" strokeLinejoin="round" aria-hidden="true"><path d="M12 5v14M5 12h14" /></svg>
                     )}
                     {imgBusy ? 'Uploading…' : imgDrop ? 'Drop to upload' : collection.image ? 'Change image' : 'Add image'}
                   </span>
                 </div>
-                <span className="absolute top-3 left-3 text-[11px] font-semibold px-2 py-1 rounded-full" style={{ background: 'var(--accent-warm-tint)', color: 'var(--text)' }}>
-                  {collection.isSmart ? 'Smart' : 'Manual'}
+                <span className="absolute top-3 left-3">
+                  <Badge>{collection.isSmart ? 'Smart' : 'Manual'}</Badge>
                 </span>
                 <input type="file" accept="image/*" className="hidden" onChange={onImagePick} disabled={imgBusy} />
               </label>
+
               {imgErr && <p className="px-4 pt-2 text-xs" style={{ color: 'var(--error-text)' }}>{imgErr}</p>}
+
               <div className="p-4 flex-1 flex flex-col">
                 <h2 className="font-bold text-lg leading-tight" style={{ color: 'var(--text)' }}>{collection.title}</h2>
-                <p className="text-xs mt-1" style={{ color: 'var(--text3)' }}>{collection.productsCount} products · /{collection.handle}</p>
+                <p className="text-xs mt-1 tabular-nums" style={{ color: 'var(--text3)' }}>{collection.productsCount} products · /{collection.handle}</p>
                 <div className="flex gap-2 mt-auto pt-4">
-                  <a href={liveUrl} target="_blank" rel="noreferrer" className="flex-1 text-center text-xs font-semibold py-2 rounded-lg border transition-colors hover:opacity-80" style={{ borderColor: 'var(--border-mid)', color: 'var(--text2)' }}>View on store</a>
-                  <a href={adminUrl} target="_blank" rel="noreferrer" className="flex-1 text-center text-xs font-semibold py-2 rounded-lg transition-colors hover:opacity-90" style={{ background: 'var(--accent-soft)', color: 'var(--text)' }}>Edit in Shopify</a>
+                  <a
+                    href={liveUrl}
+                    target="_blank"
+                    rel="noreferrer"
+                    className="flex-1 text-center text-xs font-semibold py-2 rounded-lg border transition-colors hover:opacity-80"
+                    style={{ borderColor: 'var(--border-mid)', color: 'var(--text2)' }}
+                  >
+                    View on store
+                  </a>
+                  <a
+                    href={adminUrl}
+                    target="_blank"
+                    rel="noreferrer"
+                    className="flex-1 text-center text-xs font-semibold py-2 rounded-lg transition-colors hover:opacity-90"
+                    style={{ background: 'var(--accent-soft)', color: 'var(--text)' }}
+                  >
+                    Edit in Shopify
+                  </a>
                 </div>
               </div>
             </div>
 
             {/* Products tile */}
-            <div className="lg:col-span-2 rounded-2xl border p-4 sm:p-5" style={{ background: 'var(--surface)', borderColor: 'var(--border)', boxShadow: 'var(--shadow-sm)' }}>
+            <div
+              className="lg:col-span-2 rounded-2xl border p-4 sm:p-5"
+              style={{ background: 'var(--surface)', borderColor: 'var(--border)', boxShadow: 'var(--shadow-sm)' }}
+            >
               <div className="flex items-baseline justify-between mb-3">
                 <h3 className="text-xs font-bold uppercase tracking-wider" style={{ color: 'var(--text2)' }}>Products in this collection</h3>
                 <span className="text-[11px] tabular-nums" style={{ color: 'var(--text3)' }}>{collection.productsCount} total</span>
@@ -263,20 +336,20 @@ export default function CollectionDetail({ id, title, onBack }: Props) {
                           <div className="w-full h-full flex items-center justify-center text-[10px]" style={{ color: 'var(--text3)' }}>no image</div>
                         )}
                         <span
-                          className="absolute top-1.5 right-1.5 w-2 h-2 rounded-full ring-2"
+                          className="absolute top-1.5 right-1.5 w-2 h-2 rounded-full"
                           style={{
                             background: p.status === 'ACTIVE' ? '#16a34a' : p.status === 'DRAFT' ? 'var(--accent-sand)' : 'var(--text3)',
-                            ['--tw-ring-color' as string]: 'var(--surface)',
                             boxShadow: '0 0 0 2px var(--surface)',
                           }}
                           title={p.status}
+                          aria-label={`Status: ${p.status}`}
                         />
                       </div>
                       <p className="text-[11px] mt-1 leading-tight line-clamp-2 transition-colors group-hover:opacity-100" style={{ color: 'var(--text2)' }}>{p.title}</p>
                     </a>
                   ))}
                   {collection.productsCount > collection.products.length && (
-                    <div className="aspect-[3/4] rounded-lg flex items-center justify-center text-xs font-semibold" style={{ background: 'var(--bg-muted)', color: 'var(--text3)' }}>
+                    <div className="aspect-[3/4] rounded-lg flex items-center justify-center text-xs font-semibold tabular-nums" style={{ background: 'var(--bg-muted)', color: 'var(--text3)' }}>
                       +{collection.productsCount - collection.products.length}
                     </div>
                   )}
@@ -286,80 +359,111 @@ export default function CollectionDetail({ id, title, onBack }: Props) {
           </div>
 
           {/* Metafields panel */}
-          <div className="rounded-2xl border p-4 sm:p-6" style={{ background: 'var(--surface)', borderColor: 'var(--border)', boxShadow: 'var(--shadow-sm)' }}>
+          <div
+            className="rounded-2xl border p-4 sm:p-6"
+            style={{ background: 'var(--surface)', borderColor: 'var(--border)', boxShadow: 'var(--shadow-sm)' }}
+          >
             <div className="flex items-baseline justify-between mb-5">
               <h3 className="font-bold text-base" style={{ color: 'var(--text)' }}>Metafields</h3>
               {changed.length > 0 && (
-                <span className="text-xs font-medium px-2 py-1 rounded-full" style={{ background: 'var(--accent-warm-tint)', color: 'var(--text)' }}>
-                  {changed.length} unsaved
-                </span>
+                <Badge>{changed.length} unsaved</Badge>
               )}
             </div>
             <MetafieldEditor fields={fields} previews={previews} refLabels={refLabels} collectionTitle={collection.title} onFieldChange={onFieldChange} onPreviews={setPreviews} />
           </div>
-        </>
+        </motion.div>
       )}
 
       {/* Sticky save bar */}
       {!loading && collection && (
-        <div className="fixed bottom-0 left-0 right-0 z-30 border-t backdrop-blur" style={{ background: 'color-mix(in srgb, var(--bg-base) 88%, transparent)', borderColor: 'var(--border)' }}>
+        <div
+          className="fixed bottom-0 left-0 right-0 z-30 border-t backdrop-blur"
+          style={{ background: 'color-mix(in srgb, var(--bg-base) 88%, transparent)', borderColor: 'var(--border)' }}
+        >
           <div className="max-w-6xl mx-auto px-4 py-3 flex items-center gap-3">
             <span className="text-xs" style={{ color: 'var(--text3)' }}>
               {changed.length > 0 ? `${changed.length} field${changed.length === 1 ? '' : 's'} ready to write` : saved ? 'All changes saved' : 'No changes'}
             </span>
             {saved && changed.length === 0 && (
               <span className="inline-flex items-center gap-1 text-xs font-medium" style={{ color: '#16a34a' }}>
-                <svg width="14" height="14" viewBox="0 0 24 24" fill="none" stroke="currentColor" strokeWidth="2.5" strokeLinecap="round" strokeLinejoin="round"><path d="M20 6 9 17l-5-5" /></svg>
+                <CheckIcon />
                 Saved
               </span>
             )}
             <div className="ml-auto flex items-center gap-2">
               {changed.length > 0 && (
-                <button
+                <Button
+                  variant="secondary"
+                  size="sm"
                   onClick={load}
                   disabled={saving}
-                  className="px-4 py-2.5 rounded-xl text-sm font-semibold border transition-colors hover:opacity-80 disabled:opacity-50"
-                  style={{ borderColor: 'var(--border-mid)', color: 'var(--text2)' }}
                 >
                   Clear changes
-                </button>
+                </Button>
               )}
-              <button
+              <Button
+                variant="primary"
+                size="sm"
                 onClick={() => setConfirmOpen(true)}
                 disabled={saving || changed.length === 0}
-                className="px-5 py-2.5 rounded-xl text-sm font-semibold transition-all disabled:opacity-40 disabled:cursor-not-allowed enabled:hover:brightness-105 active:scale-[0.98]"
-                style={{ background: 'var(--accent)', color: 'var(--text-primary)' }}
+                loading={saving}
               >
                 {saving ? 'Saving…' : 'Save metafields'}
-              </button>
+              </Button>
             </div>
           </div>
         </div>
       )}
 
       {/* Confirmation modal — writes to Shopify only after explicit confirm */}
-      {confirmOpen && (
-        <div className="fixed inset-0 z-50 flex items-end sm:items-center justify-center p-3 sm:p-4" style={{ background: 'rgba(0,0,0,0.5)' }} onClick={() => setConfirmOpen(false)}>
-          <div className="w-full max-w-md rounded-2xl border p-5 sm:p-6" style={{ background: 'var(--bg-white)', borderColor: 'var(--border)', boxShadow: 'var(--shadow-xl)' }} onClick={e => e.stopPropagation()}>
-            <h3 className="font-bold text-base" style={{ color: 'var(--text)' }}>Write to Shopify?</h3>
-            <p className="text-sm mt-1" style={{ color: 'var(--text2)' }}>
-              This updates {changed.length} metafield{changed.length === 1 ? '' : 's'} on <span className="font-semibold" style={{ color: 'var(--text)' }}>{collection?.title}</span> in the live store.
-            </p>
-            <ul className="mt-3 max-h-44 overflow-auto rounded-xl border" style={{ borderColor: 'var(--border)' }}>
-              {changed.map(x => (
-                <li key={x.key} className="px-3 py-2 text-sm flex items-center justify-between gap-2 border-b last:border-b-0" style={{ borderColor: 'var(--border-soft)' }}>
-                  <span style={{ color: 'var(--text)' }}>{x.f.def.name}</span>
-                  <span className="text-[10px] font-mono px-1.5 py-0.5 rounded shrink-0" style={{ background: 'var(--accent-soft)', color: 'var(--text2)' }}>{x.f.def.type.replace('_field', '').replace('list.', '[]')}</span>
-                </li>
-              ))}
-            </ul>
-            <div className="flex gap-2.5 mt-5">
-              <button onClick={() => setConfirmOpen(false)} className="flex-1 py-2.5 rounded-xl text-sm font-semibold border transition-colors hover:opacity-80" style={{ borderColor: 'var(--border-mid)', color: 'var(--text2)' }}>Cancel</button>
-              <button onClick={confirmSave} className="flex-1 py-2.5 rounded-xl text-sm font-semibold transition-all active:scale-[0.98] hover:brightness-105" style={{ background: 'var(--accent)', color: 'var(--text-primary)' }}>Confirm &amp; write</button>
-            </div>
-          </div>
-        </div>
-      )}
+      <AnimatePresence>
+        {confirmOpen && (
+          <motion.div
+            initial={{ opacity: 0 }}
+            animate={{ opacity: 1, transition: { duration: 0.15 } }}
+            exit={{ opacity: 0, transition: { duration: 0.1 } }}
+            className="fixed inset-0 z-50 flex items-end sm:items-center justify-center p-3 sm:p-4"
+            style={{ background: 'rgba(0,0,0,0.5)' }}
+            onClick={() => setConfirmOpen(false)}
+            role="dialog"
+            aria-modal="true"
+            aria-label="Confirm Shopify write"
+          >
+            <motion.div
+              initial={{ opacity: 0, y: 12, scale: 0.97 }}
+              animate={{ opacity: 1, y: 0, scale: 1, transition: { duration: 0.2, ease: [0.22, 1, 0.36, 1] } }}
+              exit={{ opacity: 0, y: 8, scale: 0.97, transition: { duration: 0.12 } }}
+              className="w-full max-w-md rounded-2xl border p-5 sm:p-6"
+              style={{ background: 'var(--bg-white)', borderColor: 'var(--border)', boxShadow: 'var(--shadow-xl)' }}
+              onClick={e => e.stopPropagation()}
+            >
+              <h3 className="font-bold text-base" style={{ color: 'var(--text)' }}>Write to Shopify?</h3>
+              <p className="text-sm mt-1" style={{ color: 'var(--text2)' }}>
+                This updates {changed.length} metafield{changed.length === 1 ? '' : 's'} on{' '}
+                <span className="font-semibold" style={{ color: 'var(--text)' }}>{collection?.title}</span> in the live store.
+              </p>
+              <ul className="mt-3 max-h-44 overflow-auto rounded-xl border" style={{ borderColor: 'var(--border)' }}>
+                {changed.map(x => (
+                  <li key={x.key} className="px-3 py-2 text-sm flex items-center justify-between gap-2 border-b last:border-b-0" style={{ borderColor: 'var(--border-soft)' }}>
+                    <span style={{ color: 'var(--text)' }}>{x.f.def.name}</span>
+                    <span className="text-[10px] font-mono px-1.5 py-0.5 rounded shrink-0" style={{ background: 'var(--accent-soft)', color: 'var(--text2)' }}>
+                      {x.f.def.type.replace('_field', '').replace('list.', '[]')}
+                    </span>
+                  </li>
+                ))}
+              </ul>
+              <div className="flex gap-2.5 mt-5">
+                <Button variant="secondary" size="sm" className="flex-1" onClick={() => setConfirmOpen(false)}>
+                  Cancel
+                </Button>
+                <Button variant="primary" size="sm" className="flex-1" onClick={confirmSave}>
+                  Confirm &amp; write
+                </Button>
+              </div>
+            </motion.div>
+          </motion.div>
+        )}
+      </AnimatePresence>
     </div>
   )
 }

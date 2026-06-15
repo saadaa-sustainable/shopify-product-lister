@@ -8,12 +8,23 @@ import {
   type RuleInput,
   type RuleColumn,
 } from '@/lib/collection-rules'
+import { Select } from '@/components/ui/Select'
+import { Input } from '@/components/ui/Input'
+import { Button } from '@/components/ui/Button'
 
 interface Props {
   matchAny: boolean
   rules: RuleInput[]
   onMatchAnyChange: (v: boolean) => void
   onRulesChange: (rules: RuleInput[]) => void
+}
+
+function RemoveIcon() {
+  return (
+    <svg width="14" height="14" viewBox="0 0 24 24" fill="none" stroke="currentColor" strokeWidth="2.2" strokeLinecap="round" strokeLinejoin="round" aria-hidden="true">
+      <path d="M18 6 6 18M6 6l12 12" />
+    </svg>
+  )
 }
 
 export default function SmartRuleBuilder({ matchAny, rules, onMatchAnyChange, onRulesChange }: Props) {
@@ -38,43 +49,66 @@ export default function SmartRuleBuilder({ matchAny, rules, onMatchAnyChange, on
 
   return (
     <div className="space-y-3">
-      <div className="flex items-center gap-3 text-sm" style={{ color: 'var(--text2)' }}>
-        <span>Products must match</span>
-        <select
+      {/* Match mode selector */}
+      <div className="flex items-center gap-2 text-sm flex-wrap" style={{ color: 'var(--text2)' }}>
+        <label htmlFor="smart-match-mode">Products must match</label>
+        <Select
+          id="smart-match-mode"
           value={matchAny ? 'any' : 'all'}
           onChange={e => onMatchAnyChange(e.target.value === 'any')}
-          className="px-2 py-1.5 rounded-lg border text-sm"
-          style={{ background: 'var(--surface)', borderColor: 'var(--border)', color: 'var(--text)' }}
+          className="w-auto"
         >
           <option value="all">all conditions</option>
           <option value="any">any condition</option>
-        </select>
+        </Select>
       </div>
 
+      {/* Condition rows */}
       {rules.map((r, i) => {
         const relations = RELATIONS_FOR_COLUMN[r.column as RuleColumn]
         return (
           <div key={i} className="flex flex-col sm:flex-row gap-2 items-stretch sm:items-center">
-            <select value={r.column} onChange={e => update(i, { column: e.target.value as RuleColumn })} className="px-2 py-2 rounded-lg border text-sm" style={{ background: 'var(--surface)', borderColor: 'var(--border)', color: 'var(--text)' }}>
+            <Select
+              value={r.column}
+              onChange={e => update(i, { column: e.target.value as RuleColumn })}
+              aria-label={`Rule ${i + 1} column`}
+              className="sm:w-40 shrink-0"
+            >
               {RULE_COLUMNS.map(c => <option key={c.value} value={c.value}>{c.label}</option>)}
-            </select>
-            <select value={r.relation} onChange={e => update(i, { relation: e.target.value as RuleInput['relation'] })} className="px-2 py-2 rounded-lg border text-sm" style={{ background: 'var(--surface)', borderColor: 'var(--border)', color: 'var(--text)' }}>
+            </Select>
+            <Select
+              value={r.relation}
+              onChange={e => update(i, { relation: e.target.value as RuleInput['relation'] })}
+              aria-label={`Rule ${i + 1} relation`}
+              className="sm:w-40 shrink-0"
+            >
               {relations.map(rel => <option key={rel} value={rel}>{RELATION_LABELS[rel]}</option>)}
-            </select>
-            <input
+            </Select>
+            <Input
               value={r.condition}
               onChange={e => update(i, { condition: e.target.value })}
               disabled={!relationNeedsValue(r.relation)}
               placeholder={relationNeedsValue(r.relation) ? 'Value…' : '—'}
-              className="flex-1 px-3 py-2 rounded-lg border text-sm"
-              style={{ background: 'var(--surface)', borderColor: 'var(--border)', color: 'var(--text)', opacity: relationNeedsValue(r.relation) ? 1 : 0.5 }}
+              aria-label={`Rule ${i + 1} value`}
+              className="flex-1"
+              style={!relationNeedsValue(r.relation) ? { opacity: 0.5 } : undefined}
             />
-            <button type="button" onClick={() => remove(i)} className="px-2 py-2 rounded-lg" style={{ color: 'var(--error)' }} title="Remove">×</button>
+            <Button
+              type="button"
+              variant="ghost"
+              size="sm"
+              icon={<RemoveIcon />}
+              onClick={() => remove(i)}
+              aria-label={`Remove rule ${i + 1}`}
+              style={{ color: 'var(--error-text)', minWidth: 36 }}
+            />
           </div>
         )
       })}
 
-      <button type="button" onClick={add} className="text-sm font-medium" style={{ color: 'var(--accent)' }}>+ Add condition</button>
+      <Button type="button" variant="ghost" size="sm" onClick={add} style={{ color: 'var(--accent)' }}>
+        + Add condition
+      </Button>
     </div>
   )
 }

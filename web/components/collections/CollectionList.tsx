@@ -1,8 +1,16 @@
 'use client'
 
 import { useState, useEffect, useCallback } from 'react'
+import { motion, AnimatePresence } from 'framer-motion'
 import type { CollectionSummary } from '@/lib/shopify-client'
+import { Button } from '@/components/ui/Button'
+import { Input } from '@/components/ui/Input'
+import { Select } from '@/components/ui/Select'
+import { Badge } from '@/components/ui/Badge'
+import { Spinner } from '@/components/ui/Spinner'
+import { EmptyState } from '@/components/ui/EmptyState'
 import HelpTips from '@/components/ui/HelpTips'
+import { stagger } from '@/lib/motion'
 
 const HELP_TIPS = [
   { icon: '🔍', text: 'Search collections by name; filter by Smart or Manual type.' },
@@ -22,8 +30,32 @@ interface Props {
 
 function GridIcon({ size = 22 }: { size?: number }) {
   return (
-    <svg width={size} height={size} viewBox="0 0 24 24" fill="none" stroke="currentColor" strokeWidth="1.4" strokeLinecap="round" strokeLinejoin="round">
+    <svg width={size} height={size} viewBox="0 0 24 24" fill="none" stroke="currentColor" strokeWidth="1.4" strokeLinecap="round" strokeLinejoin="round" aria-hidden="true">
       <rect x="3" y="3" width="7" height="7" rx="1" /><rect x="14" y="3" width="7" height="7" rx="1" /><rect x="14" y="14" width="7" height="7" rx="1" /><rect x="3" y="14" width="7" height="7" rx="1" />
+    </svg>
+  )
+}
+
+function PlusIcon() {
+  return (
+    <svg width="16" height="16" viewBox="0 0 24 24" fill="none" stroke="currentColor" strokeWidth="2.4" strokeLinecap="round" strokeLinejoin="round" aria-hidden="true">
+      <path d="M12 5v14M5 12h14" />
+    </svg>
+  )
+}
+
+function CheckboxIcon() {
+  return (
+    <svg width="16" height="16" viewBox="0 0 24 24" fill="none" stroke="currentColor" strokeWidth="2" strokeLinecap="round" strokeLinejoin="round" aria-hidden="true">
+      <path d="M9 11l3 3L22 4" /><path d="M21 12v7a2 2 0 0 1-2 2H5a2 2 0 0 1-2-2V5a2 2 0 0 1 2-2h11" />
+    </svg>
+  )
+}
+
+function ArrowRightIcon() {
+  return (
+    <svg width="16" height="16" viewBox="0 0 24 24" fill="none" stroke="currentColor" strokeWidth="2.2" strokeLinecap="round" strokeLinejoin="round" aria-hidden="true">
+      <path d="M5 12h14M12 5l7 7-7 7" />
     </svg>
   )
 }
@@ -67,8 +99,6 @@ export default function CollectionList({ onOpen, onCreate, onBulkEdit, canCreate
 
   useEffect(() => { load('', '') }, [load])
 
-  const inputStyle = { background: 'var(--bg-white)', borderColor: 'var(--border)', color: 'var(--text)' }
-
   return (
     <div className="space-y-6">
       {/* Header */}
@@ -79,24 +109,25 @@ export default function CollectionList({ onOpen, onCreate, onBulkEdit, canCreate
         </div>
         <div className="flex items-center gap-2 self-start sm:self-auto">
           {canBulk && (
-            <button
+            <Button
+              variant={selectMode ? 'primary' : 'secondary'}
+              size="sm"
+              icon={<CheckboxIcon />}
               onClick={() => (selectMode ? exitSelect() : setSelectMode(true))}
-              className="inline-flex items-center gap-2 px-4 py-2.5 rounded-xl text-sm font-semibold border transition-colors hover:opacity-80"
-              style={selectMode ? { background: 'var(--text)', color: 'var(--bg-base)', borderColor: 'var(--text)' } : { borderColor: 'var(--border-mid)', color: 'var(--text2)' }}
+              aria-pressed={selectMode}
             >
-              <svg width="16" height="16" viewBox="0 0 24 24" fill="none" stroke="currentColor" strokeWidth="2" strokeLinecap="round" strokeLinejoin="round"><path d="M9 11l3 3L22 4" /><path d="M21 12v7a2 2 0 0 1-2 2H5a2 2 0 0 1-2-2V5a2 2 0 0 1 2-2h11" /></svg>
               {selectMode ? 'Cancel' : 'Select'}
-            </button>
+            </Button>
           )}
           {canCreate && (
-            <button
+            <Button
+              variant="primary"
+              size="sm"
+              icon={<PlusIcon />}
               onClick={onCreate}
-              className="inline-flex items-center gap-2 px-4 py-2.5 rounded-xl text-sm font-semibold transition-all active:scale-[0.98] hover:brightness-105"
-              style={{ background: 'var(--accent)', color: 'var(--text-primary)' }}
             >
-              <svg width="16" height="16" viewBox="0 0 24 24" fill="none" stroke="currentColor" strokeWidth="2.4" strokeLinecap="round" strokeLinejoin="round"><path d="M12 5v14M5 12h14" /></svg>
               New collection
-            </button>
+            </Button>
           )}
         </div>
       </div>
@@ -104,29 +135,34 @@ export default function CollectionList({ onOpen, onCreate, onBulkEdit, canCreate
       {/* Search row */}
       <div className="flex flex-col sm:flex-row gap-2.5">
         <div className="relative flex-1">
-          <svg className="absolute left-3 top-1/2 -translate-y-1/2 pointer-events-none" width="16" height="16" viewBox="0 0 24 24" fill="none" stroke="currentColor" strokeWidth="2" strokeLinecap="round" strokeLinejoin="round" style={{ color: 'var(--text3)' }}><circle cx="11" cy="11" r="8" /><path d="m21 21-4.3-4.3" /></svg>
-          <input
+          <svg className="absolute left-3 top-1/2 -translate-y-1/2 pointer-events-none" width="16" height="16" viewBox="0 0 24 24" fill="none" stroke="currentColor" strokeWidth="2" strokeLinecap="round" strokeLinejoin="round" style={{ color: 'var(--text3)' }} aria-hidden="true"><circle cx="11" cy="11" r="8" /><path d="m21 21-4.3-4.3" /></svg>
+          <Input
             value={q}
             onChange={e => setQ(e.target.value)}
             onKeyDown={e => { if (e.key === 'Enter') load(q, type) }}
             placeholder="Search collections by name…"
-            className="w-full pl-9 pr-3 py-2.5 rounded-xl border text-sm focus:outline-none focus:ring-2"
-            style={{ ...inputStyle, ['--tw-ring-color' as string]: 'var(--accent-soft)' }}
+            className="pl-9"
+            aria-label="Search collections"
           />
         </div>
-        <select
+        <Select
           value={type}
           onChange={e => { const t = e.target.value as '' | 'smart' | 'custom'; setType(t); load(q, t) }}
-          className="px-3 py-2.5 rounded-xl border text-sm focus:outline-none focus:ring-2"
-          style={{ ...inputStyle, ['--tw-ring-color' as string]: 'var(--accent-soft)' }}
+          aria-label="Filter by collection type"
         >
           <option value="">All types</option>
           <option value="smart">Smart</option>
           <option value="custom">Manual</option>
-        </select>
-        <button onClick={() => load(q, type)} disabled={loading} className="px-5 py-2.5 rounded-xl text-sm font-semibold transition-all active:scale-[0.98] disabled:opacity-50" style={{ background: 'var(--text)', color: 'var(--bg-base)' }}>
+        </Select>
+        <Button
+          variant="secondary"
+          size="sm"
+          onClick={() => load(q, type)}
+          disabled={loading}
+          loading={loading}
+        >
           {loading ? 'Searching…' : 'Search'}
-        </button>
+        </Button>
       </div>
 
       <HelpTips tips={HELP_TIPS} />
@@ -137,52 +173,91 @@ export default function CollectionList({ onOpen, onCreate, onBulkEdit, canCreate
           {searched ? 'Results' : 'Newest collections'}
         </h2>
         {searched && (
-          <button onClick={() => { setQ(''); setType(''); load('', '') }} className="text-xs font-medium transition-colors hover:opacity-70" style={{ color: 'var(--text-link)' }}>Clear filters</button>
+          <button
+            onClick={() => { setQ(''); setType(''); load('', '') }}
+            className="text-xs font-medium transition-colors hover:opacity-70"
+            style={{ color: 'var(--text-link)' }}
+          >
+            Clear filters
+          </button>
         )}
       </div>
 
       {error && (
-        <div className="px-4 py-3 rounded-xl text-sm" style={{ background: 'var(--error-bg)', color: 'var(--error-text)' }}>{error}</div>
+        <div className="px-4 py-3 rounded-xl text-sm" style={{ background: 'var(--error-bg)', color: 'var(--error-text)' }} role="alert">{error}</div>
       )}
 
-      {/* Bento grid */}
+      {/* Grid */}
       {loading ? (
-        <div className="grid grid-cols-2 lg:grid-cols-4 gap-3">
-          {Array.from({ length: 8 }).map((_, i) => (
-            <div key={i} className="aspect-[4/5] rounded-2xl border animate-pulse" style={{ background: 'var(--surface)', borderColor: 'var(--border)' }} />
-          ))}
+        <div className="flex items-center justify-center py-16 gap-3" style={{ color: 'var(--text3)' }}>
+          <Spinner size={22} label="Loading collections" />
+          <span className="text-sm">Loading…</span>
         </div>
       ) : items.length === 0 ? (
-        <div className="rounded-2xl border py-16 text-center" style={{ background: 'var(--surface)', borderColor: 'var(--border)' }}>
-          <div className="inline-flex mb-3" style={{ color: 'var(--text3)' }}><GridIcon size={32} /></div>
-          <p className="text-sm" style={{ color: 'var(--text2)' }}>No collections found.</p>
+        <div className="rounded-2xl border" style={{ background: 'var(--surface)', borderColor: 'var(--border)' }}>
+          <EmptyState
+            icon={<GridIcon size={32} />}
+            title={searched ? 'No collections match your search' : 'No collections found'}
+            hint={searched ? 'Try a different name or clear the filters.' : undefined}
+            action={searched ? (
+              <Button variant="secondary" size="sm" onClick={() => { setQ(''); setType(''); load('', '') }}>
+                Clear filters
+              </Button>
+            ) : undefined}
+          />
         </div>
       ) : (
-        <div className="grid grid-cols-2 lg:grid-cols-4 gap-2.5 sm:gap-4">
+        <motion.div
+          className="grid grid-cols-2 lg:grid-cols-4 gap-2.5 sm:gap-4"
+          variants={stagger.container}
+          initial="hidden"
+          animate="visible"
+        >
           {items.map((c, i) => {
-            // First tile is a wide feature on desktop only, for bento rhythm.
             const feature = !searched && i === 0
             const isSel = selected.has(c.id)
             return (
-              <button
+              <motion.button
                 key={c.id}
+                variants={stagger.item}
                 onClick={() => (selectMode ? toggleSel(c.id) : onOpen({ id: c.id, title: c.title }))}
-                className={`group text-left rounded-xl sm:rounded-2xl border overflow-hidden flex flex-col transition-all duration-300 hover:-translate-y-0.5 ${feature ? 'lg:col-span-2 lg:row-span-2' : ''}`}
-                style={{ background: 'var(--surface)', borderColor: isSel ? 'var(--accent)' : 'var(--border)', boxShadow: 'var(--shadow-sm)', outline: isSel ? '2px solid var(--accent)' : 'none' }}
+                className={`group text-left rounded-xl sm:rounded-2xl border overflow-hidden flex flex-col transition-all duration-200 hover:-translate-y-0.5 ${feature ? 'lg:col-span-2 lg:row-span-2' : ''}`}
+                style={{
+                  background: 'var(--surface)',
+                  borderColor: isSel ? 'var(--accent)' : 'var(--border)',
+                  boxShadow: 'var(--shadow-sm)',
+                  outline: isSel ? '2px solid var(--accent)' : 'none',
+                }}
+                aria-pressed={selectMode ? isSel : undefined}
+                aria-label={selectMode ? `${isSel ? 'Deselect' : 'Select'} ${c.title}` : `Open ${c.title}`}
               >
-                <div className={`relative overflow-hidden aspect-[4/3] ${feature ? 'lg:aspect-auto lg:flex-1' : ''}`} style={{ background: 'var(--bg-muted)' }}>
+                <div
+                  className={`relative overflow-hidden aspect-[4/3] ${feature ? 'lg:aspect-auto lg:flex-1' : ''}`}
+                  style={{ background: 'var(--bg-muted)' }}
+                >
                   {c.image ? (
                     // eslint-disable-next-line @next/next/no-img-element
                     <img src={c.image} alt="" className="w-full h-full object-contain transition-transform duration-500 group-hover:scale-105" />
                   ) : (
-                    <div className="w-full h-full flex items-center justify-center" style={{ color: 'var(--text3)' }}><GridIcon size={feature ? 40 : 26} /></div>
+                    <div className="w-full h-full flex items-center justify-center" style={{ color: 'var(--text3)' }}>
+                      <GridIcon size={feature ? 40 : 26} />
+                    </div>
                   )}
-                  <span className="absolute top-2.5 left-2.5 text-[10px] font-semibold px-2 py-0.5 rounded-full" style={{ background: 'var(--accent-warm-tint)', color: 'var(--text)' }}>
-                    {c.isSmart ? 'Smart' : 'Manual'}
+                  <span className="absolute top-2.5 left-2.5">
+                    <Badge>{c.isSmart ? 'Smart' : 'Manual'}</Badge>
                   </span>
                   {selectMode && (
-                    <span className="absolute top-2.5 right-2.5 w-6 h-6 rounded-full border-2 flex items-center justify-center" style={{ borderColor: isSel ? 'var(--accent)' : 'rgba(255,255,255,0.9)', background: isSel ? 'var(--accent)' : 'rgba(0,0,0,0.25)' }}>
-                      {isSel && <svg width="13" height="13" viewBox="0 0 24 24" fill="none" stroke="var(--text-primary)" strokeWidth="3" strokeLinecap="round" strokeLinejoin="round"><path d="M20 6 9 17l-5-5" /></svg>}
+                    <span
+                      className="absolute top-2.5 right-2.5 w-6 h-6 rounded-full border-2 flex items-center justify-center"
+                      style={{
+                        borderColor: isSel ? 'var(--accent)' : 'rgba(255,255,255,0.9)',
+                        background: isSel ? 'var(--accent)' : 'rgba(0,0,0,0.25)',
+                      }}
+                      aria-hidden="true"
+                    >
+                      {isSel && (
+                        <svg width="13" height="13" viewBox="0 0 24 24" fill="none" stroke="var(--text-primary)" strokeWidth="3" strokeLinecap="round" strokeLinejoin="round"><path d="M20 6 9 17l-5-5" /></svg>
+                      )}
                     </span>
                   )}
                 </div>
@@ -191,34 +266,46 @@ export default function CollectionList({ onOpen, onCreate, onBulkEdit, canCreate
                     <p className={`font-semibold truncate text-xs sm:text-sm ${feature ? 'lg:text-base' : ''}`} style={{ color: 'var(--text)' }}>{c.title}</p>
                     <p className="text-[10px] sm:text-[11px] tabular-nums" style={{ color: 'var(--text3)' }}>{c.productsCount} products</p>
                   </div>
-                  <svg className="shrink-0 opacity-0 -translate-x-1 transition-all duration-200 group-hover:opacity-100 group-hover:translate-x-0" width="16" height="16" viewBox="0 0 24 24" fill="none" stroke="currentColor" strokeWidth="2.2" strokeLinecap="round" strokeLinejoin="round" style={{ color: 'var(--text2)' }}><path d="M5 12h14M12 5l7 7-7 7" /></svg>
+                  <span className="shrink-0 opacity-0 -translate-x-1 transition-all duration-200 group-hover:opacity-100 group-hover:translate-x-0" style={{ color: 'var(--text2)' }}>
+                    <ArrowRightIcon />
+                  </span>
                 </div>
-              </button>
+              </motion.button>
             )
           })}
-        </div>
+        </motion.div>
       )}
 
       {/* Sticky bulk-action bar */}
-      {selectMode && (
-        <>
-          <div className="h-16" />
-          <div className="fixed bottom-0 left-0 right-0 z-30 border-t backdrop-blur" style={{ background: 'color-mix(in srgb, var(--bg-base) 88%, transparent)', borderColor: 'var(--border)' }}>
-            <div className="max-w-6xl mx-auto px-4 py-3 flex items-center gap-3">
-              <span className="text-sm font-medium" style={{ color: 'var(--text2)' }}>{selected.size} selected</span>
-              <button onClick={exitSelect} className="ml-auto px-4 py-2.5 rounded-xl text-sm font-semibold border transition-colors hover:opacity-80" style={{ borderColor: 'var(--border-mid)', color: 'var(--text2)' }}>Cancel</button>
-              <button
-                onClick={() => { if (selected.size && onBulkEdit) { onBulkEdit([...selected]); exitSelect() } }}
-                disabled={selected.size === 0}
-                className="px-5 py-2.5 rounded-xl text-sm font-semibold transition-all active:scale-[0.98] disabled:opacity-40 disabled:cursor-not-allowed"
-                style={{ background: 'var(--accent)', color: 'var(--text-primary)' }}
-              >
-                Edit {selected.size || ''} selected
-              </button>
-            </div>
-          </div>
-        </>
-      )}
+      <AnimatePresence>
+        {selectMode && (
+          <>
+            <div className="h-16" />
+            <motion.div
+              initial={{ y: 80, opacity: 0 }}
+              animate={{ y: 0, opacity: 1, transition: { duration: 0.2, ease: [0.22, 1, 0.36, 1] } }}
+              exit={{ y: 80, opacity: 0, transition: { duration: 0.15 } }}
+              className="fixed bottom-0 left-0 right-0 z-30 border-t backdrop-blur"
+              style={{ background: 'color-mix(in srgb, var(--bg-base) 88%, transparent)', borderColor: 'var(--border)' }}
+            >
+              <div className="max-w-6xl mx-auto px-4 py-3 flex items-center gap-3">
+                <span className="text-sm font-medium tabular-nums" style={{ color: 'var(--text2)' }}>{selected.size} selected</span>
+                <Button variant="secondary" size="sm" className="ml-auto" onClick={exitSelect}>
+                  Cancel
+                </Button>
+                <Button
+                  variant="primary"
+                  size="sm"
+                  onClick={() => { if (selected.size && onBulkEdit) { onBulkEdit([...selected]); exitSelect() } }}
+                  disabled={selected.size === 0}
+                >
+                  Edit {selected.size || ''} selected
+                </Button>
+              </div>
+            </motion.div>
+          </>
+        )}
+      </AnimatePresence>
     </div>
   )
 }
