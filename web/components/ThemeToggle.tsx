@@ -1,7 +1,7 @@
 'use client'
 
 import { useEffect, useState } from 'react'
-import { motion } from 'framer-motion'
+import { m } from '@/lib/motion'
 
 export default function ThemeToggle() {
   const [dark, setDark] = useState(false)
@@ -26,7 +26,7 @@ export default function ThemeToggle() {
   }
 
   return (
-    <motion.button
+    <m.button
       onClick={toggle}
       whileHover={{ scale: 1.02 }}
       whileTap={{ scale: 0.95 }}
@@ -39,15 +39,15 @@ export default function ThemeToggle() {
         visibility: mounted ? 'visible' : 'hidden',
       }}
     >
-      <motion.span
+      <m.span
         initial={false}
         animate={{ rotate: dark ? 0 : 360 }}
         transition={{ duration: 0.3 }}
         className="text-base leading-none"
       >
         {dark ? '🌙' : '☀️'}
-      </motion.span>
+      </m.span>
       <span className="hidden sm:block">{dark ? 'Dark' : 'Light'}</span>
-    </motion.button>
+    </m.button>
   )
 }

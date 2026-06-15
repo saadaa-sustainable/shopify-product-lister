@@ -1,6 +1,6 @@
 'use client'
 
-import { motion } from 'framer-motion'
+import { m } from '@/lib/motion'
 import LogoutButton from '@/components/LogoutButton'
 import ThemeToggle from '@/components/ThemeToggle'
 import NavLinks from '@/components/NavLinks'
@@ -14,17 +14,18 @@ interface Props {
 
 export default function AppHeader({ title, subtitle, user, current }: Props) {
   return (
-    <motion.div
-      initial={{ opacity: 0, y: -10 }}
+    <m.div
+      initial={{ opacity: 0, y: -8 }}
       animate={{ opacity: 1, y: 0 }}
-      transition={{ duration: 0.3, ease: 'easeOut' }}
+      transition={{ duration: 0.25, ease: [0.22, 1, 0.36, 1] }}
       className="header"
     >
       <div className="flex items-center justify-between px-4 md:px-6 py-3">
         <div className="flex items-center gap-4">
           {/* Logo */}
-          <motion.div
+          <m.div
             whileHover={{ scale: 1.02 }}
+            transition={{ duration: 0.15 }}
             className="flex items-center gap-2"
           >
             <div
@@ -41,7 +42,7 @@ export default function AppHeader({ title, subtitle, user, current }: Props) {
                 {subtitle}
               </p>
             </div>
-          </motion.div>
+          </m.div>
 
           {/* Nav */}
           <NavLinks role={user.role} current={current} />
@@ -60,7 +61,7 @@ export default function AppHeader({ title, subtitle, user, current }: Props) {
           <LogoutButton />
         </div>
       </div>
-    </motion.div>
+    </m.div>
   )
 }
 
