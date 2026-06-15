@@ -53,6 +53,9 @@ maximalism. Not a marketing surface — do not chase "bold/unforgettable"; chase
 - One primary CTA per screen; secondary actions visually subordinate.
 - Mobile-first; min-h-dvh not 100vh; no horizontal scroll; touch targets ≥ 44px with
   ≥ 8px spacing (already the project default — keep it).
+- **Touch-target exception:** a compact `sm` control size (min-height 36px) is permitted
+  ONLY for dense, desktop-context secondary actions (e.g. inline row actions, toolbar
+  buttons). Primary actions, and any control that must work on mobile, use `md`+ (≥ 44px).
 
 ## Motion
 
