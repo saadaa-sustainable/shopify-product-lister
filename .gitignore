@@ -45,3 +45,7 @@ tmp/
 ~$*.xls
 # Added by code-review-graph
 .code-review-graph/
+
+# Build/typecheck artifacts
+tsconfig.tsbuildinfo
+*build_output*.txt
