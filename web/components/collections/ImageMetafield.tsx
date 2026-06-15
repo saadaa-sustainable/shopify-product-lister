@@ -1,6 +1,7 @@
 'use client'
 
 import { useState, useRef, useEffect } from 'react'
+import { Spinner } from '@/components/ui'
 import { convertToWebP, fileToBase64 } from '@/lib/image-webp'
 
 interface Props {
@@ -200,7 +201,7 @@ export default function ImageMetafield({ multi, value, previews, filenameBase, o
           style={{ borderColor: dropping ? 'var(--accent)' : 'var(--border-mid)', background: dropping ? 'var(--accent-soft)' : 'transparent', color: dropping ? 'var(--text)' : 'var(--text3)' }}
         >
           {uploading ? (
-            <svg className="animate-spin" width="22" height="22" viewBox="0 0 24 24" fill="none" stroke="currentColor" strokeWidth="2" strokeLinecap="round"><path d="M21 12a9 9 0 1 1-6.2-8.5" /></svg>
+            <Spinner size={22} label="Uploading image" />
           ) : (
             <>
               <svg width="22" height="22" viewBox="0 0 24 24" fill="none" stroke="currentColor" strokeWidth="2" strokeLinecap="round" strokeLinejoin="round"><path d="M12 5v14M5 12h14" /></svg>
