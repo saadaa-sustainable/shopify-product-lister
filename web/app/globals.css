@@ -597,3 +597,46 @@ button, a, label, [role="button"], input, select, textarea {
 @supports (height: 100dvh) {
   .min-h-screen { min-height: 100dvh; }
 }
+
+/* ══════════════════════════════════════════════════════════════
+   MOBILE DENSITY (≤640px) — tighter type, spacing, and control
+   heights so the UI doesn't feel oversized on phones. Components
+   consume these tokens, so shrinking them here scales everything.
+   ══════════════════════════════════════════════════════════════ */
+
+@media (max-width: 640px) {
+  :root, html.dark {
+    /* Type — ~12% smaller across the scale */
+    --text-xs: 11px; --text-sm: 13px; --text-base: 15px; --text-lg: 16px;
+    --text-xl: 19px; --text-2xl: 22px; --text-3xl: 27px;
+
+    /* Spacing — tighten the larger steps (keeps fine steps for icon gaps) */
+    --space-3: 10px; --space-4: 13px; --space-5: 16px; --space-6: 18px;
+    --space-8: 24px; --space-10: 30px; --space-12: 36px; --space-16: 44px;
+
+    /* Slightly tighter corners */
+    --radius-lg: 14px; --radius-xl: 16px;
+  }
+
+  /* Shorter form controls (field TEXT stays 16px above to avoid iOS zoom;
+     height shrinks via min-height + vertical padding) */
+  .input,
+  .glass-input,
+  input:not([type="checkbox"]):not([type="radio"]),
+  select,
+  textarea {
+    min-height: 38px;
+    padding-top: 7px;
+    padding-bottom: 7px;
+  }
+  textarea { min-height: 76px; }
+
+  /* Shorter buttons + smaller label */
+  .btn-primary, .btn-secondary, .glass-button { min-height: 38px; padding: 9px 16px; font-size: var(--text-sm); }
+  .btn-ghost { min-height: 34px; padding: 6px 12px; font-size: var(--text-sm); }
+
+  /* Tighter card padding */
+  .card { padding: 14px; }
+  .card-muted { padding: 12px; }
+  .glass-card { border-radius: 14px; }
+}
