@@ -46,22 +46,26 @@ export function ProductFilter({
         {filters.map(rule => (
           <div key={rule.id} className="flex flex-col sm:flex-row gap-1.5 sm:gap-2">
             <div className="flex gap-1.5 sm:gap-2">
-              <Select
-                value={rule.field}
-                onChange={e => onUpdateRule(rule.id, { field: e.target.value as FilterField })}
-                className="flex-1 sm:flex-none text-xs sm:text-sm"
-                aria-label="Filter field"
-              >
-                {FIELDS.map(f => <option key={f.value} value={f.value}>{f.label}</option>)}
-              </Select>
-              <Select
-                value={rule.operator}
-                onChange={e => onUpdateRule(rule.id, { operator: e.target.value as FilterOperator })}
-                className="flex-1 sm:flex-none text-xs sm:text-sm"
-                aria-label="Filter operator"
-              >
-                {OPERATORS.map(o => <option key={o.value} value={o.value}>{o.label}</option>)}
-              </Select>
+              <div className="flex-1 sm:flex-none sm:w-40">
+                <Select
+                  value={rule.field}
+                  onChange={e => onUpdateRule(rule.id, { field: e.target.value as FilterField })}
+                  className="text-xs sm:text-sm"
+                  aria-label="Filter field"
+                >
+                  {FIELDS.map(f => <option key={f.value} value={f.value}>{f.label}</option>)}
+                </Select>
+              </div>
+              <div className="flex-1 sm:flex-none sm:w-36">
+                <Select
+                  value={rule.operator}
+                  onChange={e => onUpdateRule(rule.id, { operator: e.target.value as FilterOperator })}
+                  className="text-xs sm:text-sm"
+                  aria-label="Filter operator"
+                >
+                  {OPERATORS.map(o => <option key={o.value} value={o.value}>{o.label}</option>)}
+                </Select>
+              </div>
               {filters.length > 1 && (
                 <Button
                   variant="danger"

@@ -304,27 +304,31 @@ export default function CustomerTaggerPage() {
           {filters.map((rule) => (
             <div key={rule.id} className="flex flex-col sm:flex-row gap-1.5 sm:gap-2">
               <div className="flex gap-1.5 sm:gap-2">
-                <Select
-                  value={rule.field}
-                  onChange={e => updateRule(rule.id, { field: e.target.value as CustomerFilterField })}
-                  className="flex-1 sm:flex-none text-xs sm:text-sm"
-                  aria-label="Filter field"
-                >
-                  {FIELDS.map(f => (
-                    <option key={f.value} value={f.value}>{f.label}</option>
-                  ))}
-                </Select>
+                <div className="flex-1 sm:flex-none sm:w-40">
+                  <Select
+                    value={rule.field}
+                    onChange={e => updateRule(rule.id, { field: e.target.value as CustomerFilterField })}
+                    className="text-xs sm:text-sm"
+                    aria-label="Filter field"
+                  >
+                    {FIELDS.map(f => (
+                      <option key={f.value} value={f.value}>{f.label}</option>
+                    ))}
+                  </Select>
+                </div>
 
-                <Select
-                  value={rule.operator}
-                  onChange={e => updateRule(rule.id, { operator: e.target.value as CustomerFilterOperator })}
-                  className="flex-1 sm:flex-none text-xs sm:text-sm"
-                  aria-label="Filter operator"
-                >
-                  {OPERATORS.map(o => (
-                    <option key={o.value} value={o.value}>{o.label}</option>
-                  ))}
-                </Select>
+                <div className="flex-1 sm:flex-none sm:w-44">
+                  <Select
+                    value={rule.operator}
+                    onChange={e => updateRule(rule.id, { operator: e.target.value as CustomerFilterOperator })}
+                    className="text-xs sm:text-sm"
+                    aria-label="Filter operator"
+                  >
+                    {OPERATORS.map(o => (
+                      <option key={o.value} value={o.value}>{o.label}</option>
+                    ))}
+                  </Select>
+                </div>
 
                 {filters.length > 1 && (
                   <Button

@@ -78,27 +78,29 @@ export default function ImageSearchBar({
         {filters.map((rule) => (
           <div key={rule.id} className="flex flex-col sm:flex-row gap-1.5 sm:gap-2">
             <div className="flex gap-1.5 sm:gap-2">
-              <Select
-                aria-label="Filter field"
-                value={rule.field}
-                onChange={e => onUpdateRule(rule.id, { field: e.target.value as FilterField })}
-                className="flex-1 sm:flex-none"
-              >
-                {FIELDS.map(f => (
-                  <option key={f.value} value={f.value}>{f.label}</option>
-                ))}
-              </Select>
+              <div className="flex-1 sm:flex-none sm:w-36">
+                <Select
+                  aria-label="Filter field"
+                  value={rule.field}
+                  onChange={e => onUpdateRule(rule.id, { field: e.target.value as FilterField })}
+                >
+                  {FIELDS.map(f => (
+                    <option key={f.value} value={f.value}>{f.label}</option>
+                  ))}
+                </Select>
+              </div>
 
-              <Select
-                aria-label="Filter operator"
-                value={rule.operator}
-                onChange={e => onUpdateRule(rule.id, { operator: e.target.value as FilterOperator })}
-                className="flex-1 sm:flex-none"
-              >
-                {OPERATORS.map(o => (
-                  <option key={o.value} value={o.value}>{o.label}</option>
-                ))}
-              </Select>
+              <div className="flex-1 sm:flex-none sm:w-44">
+                <Select
+                  aria-label="Filter operator"
+                  value={rule.operator}
+                  onChange={e => onUpdateRule(rule.id, { operator: e.target.value as FilterOperator })}
+                >
+                  {OPERATORS.map(o => (
+                    <option key={o.value} value={o.value}>{o.label}</option>
+                  ))}
+                </Select>
+              </div>
 
               {filters.length > 1 && (
                 <button
