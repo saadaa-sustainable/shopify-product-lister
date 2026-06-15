@@ -2,6 +2,9 @@
 
 import { useState, useEffect, useCallback } from 'react'
 import type { EditorKind, CollectionMetafieldDef } from '@/lib/collection-metafields'
+import { Button, Input, Textarea } from '@/components/ui'
+import RefSearchInput from './RefSearchInput'
+import RefResultsList from './RefResultsList'
 
 interface Props {
   kind: EditorKind
@@ -124,10 +127,15 @@ export default function RefPicker({ kind, def, value, initialLabels, onChange }:
           onSaved={(name) => { setLabels(prev => (editingId ? { ...prev, [editingId]: name } : prev)); setEditingId(null) }}
         />
       ) : !open ? (
-        <button type="button" onClick={() => setOpen(true)} className="inline-flex items-center gap-1.5 px-3 py-2 rounded-lg border text-sm font-medium transition-colors hover:border-solid" style={{ borderColor: 'var(--border-mid)', color: 'var(--text2)' }}>
-          <svg width="14" height="14" viewBox="0 0 24 24" fill="none" stroke="currentColor" strokeWidth="2" strokeLinecap="round" strokeLinejoin="round"><circle cx="11" cy="11" r="8" /><path d="m21 21-4.3-4.3" /></svg>
+        <Button
+          type="button"
+          size="sm"
+          variant="secondary"
+          onClick={() => setOpen(true)}
+          icon={<svg width="14" height="14" viewBox="0 0 24 24" fill="none" stroke="currentColor" strokeWidth="2" strokeLinecap="round" strokeLinejoin="round"><circle cx="11" cy="11" r="8" /><path d="m21 21-4.3-4.3" /></svg>}
+        >
           {selected.length ? 'Edit selection' : 'Select…'}
-        </button>
+        </Button>
       ) : creating && def.metaobjectDefinitionId ? (
         <MetaobjectCreateForm
           definitionId={def.metaobjectDefinitionId}
@@ -137,28 +145,13 @@ export default function RefPicker({ kind, def, value, initialLabels, onChange }:
         />
       ) : (
         <div className="rounded-xl border p-2.5 space-y-2.5" style={{ borderColor: 'var(--border)', background: 'var(--bg-white)' }}>
-          <div className="flex gap-2">
-            <input
-              value={q}
-              onChange={e => setQ(e.target.value)}
-              onKeyDown={e => { if (e.key === 'Enter') { e.preventDefault(); fetchOptions(q) } }}
-              placeholder="Search…"
-              className="flex-1 px-2.5 py-1.5 rounded-lg border text-sm focus:outline-none focus:ring-2"
-              style={{ background: 'var(--bg-white)', borderColor: 'var(--border)', color: 'var(--text)', ['--tw-ring-color' as string]: 'var(--accent-soft)' }}
-            />
-            <button type="button" onClick={() => fetchOptions(q)} className="px-3 py-1.5 rounded-lg text-xs font-semibold" style={{ background: 'var(--accent)', color: 'var(--text-primary)' }}>Go</button>
-            <button type="button" onClick={() => { setOpen(false); setOptions([]) }} className="px-2.5 py-1.5 rounded-lg text-xs font-medium border" style={{ borderColor: 'var(--border-mid)', color: 'var(--text3)' }}>Close</button>
-          </div>
-          <div className="max-h-48 overflow-auto rounded-lg border" style={{ borderColor: 'var(--border)' }}>
-            {loading && <p className="px-3 py-2 text-xs" style={{ color: 'var(--text3)' }}>Loading…</p>}
-            {!loading && options.length === 0 && <p className="px-3 py-2 text-xs" style={{ color: 'var(--text3)' }}>No results.</p>}
-            {options.map(o => (
-              <button key={o.id} type="button" onClick={() => pick(o.id)} className="block w-full text-left px-3 py-2 text-sm border-b last:border-b-0 transition-colors hover:opacity-80"
-                style={{ color: 'var(--text)', borderColor: 'var(--border-soft)', background: selected.includes(o.id) ? 'var(--accent-soft)' : 'transparent' }}>
-                {selected.includes(o.id) ? '✓ ' : '+ '}{o.label}
-              </button>
-            ))}
-          </div>
+          <RefSearchInput
+            value={q}
+            onChange={setQ}
+            onSearch={() => fetchOptions(q)}
+            onClose={() => { setOpen(false); setOptions([]) }}
+          />
+          <RefResultsList loading={loading} options={options} selected={selected} onPick={pick} />
           {isMetaobject(kind) && def.metaobjectDefinitionId && (
             <button type="button" onClick={() => setCreating(true)} className="inline-flex items-center gap-1.5 text-sm font-semibold transition-opacity hover:opacity-70" style={{ color: 'var(--text-link)' }}>
               <svg width="14" height="14" viewBox="0 0 24 24" fill="none" stroke="currentColor" strokeWidth="2.4" strokeLinecap="round" strokeLinejoin="round"><path d="M12 5v14M5 12h14" /></svg>
@@ -228,7 +221,7 @@ function MetaobjectCreateForm({ definitionId, typeName, onCancel, onCreated }: {
     }
   }
 
-  const inputStyle = { background: 'var(--bg-white)', borderColor: 'var(--border)', color: 'var(--text)', ['--tw-ring-color' as string]: 'var(--accent-soft)' }
+  const compact = 'min-h-[36px] px-2.5 py-1.5 text-sm'
 
   return (
     <div className="rounded-xl border p-3 space-y-3" style={{ borderColor: 'var(--accent-sand)', background: 'var(--bg-white)' }}>
@@ -245,7 +238,7 @@ function MetaobjectCreateForm({ definitionId, typeName, onCancel, onCreated }: {
             <div key={f.key}>
               <label className="block text-xs font-medium mb-1" style={{ color: 'var(--text2)' }}>{humanize(f.name)}</label>
               {f.type === 'multi_line_text_field' ? (
-                <textarea rows={2} value={values[f.key] ?? ''} onChange={e => set(f.key, e.target.value)} className="w-full px-2.5 py-1.5 rounded-lg border text-sm resize-y focus:outline-none focus:ring-2" style={inputStyle} />
+                <Textarea rows={2} value={values[f.key] ?? ''} onChange={e => set(f.key, e.target.value)} className={compact} style={{ minHeight: undefined }} />
               ) : f.type === 'product_reference' ? (
                 <MoProductField
                   value={values[f.key] ?? ''}
@@ -253,7 +246,7 @@ function MetaobjectCreateForm({ definitionId, typeName, onCancel, onCreated }: {
                   onChange={(gid, lbl) => { set(f.key, gid); setProductLabels(p => ({ ...p, [f.key]: lbl })) }}
                 />
               ) : (
-                <input value={values[f.key] ?? ''} onChange={e => set(f.key, e.target.value)} className="w-full px-2.5 py-1.5 rounded-lg border text-sm focus:outline-none focus:ring-2" style={inputStyle} />
+                <Input value={values[f.key] ?? ''} onChange={e => set(f.key, e.target.value)} className={compact} />
               )}
             </div>
           ))}
@@ -263,10 +256,10 @@ function MetaobjectCreateForm({ definitionId, typeName, onCancel, onCreated }: {
       {error && <p className="text-xs" style={{ color: 'var(--error-text)' }}>{error}</p>}
 
       <div className="flex gap-2">
-        <button type="button" onClick={onCancel} className="flex-1 py-2 rounded-lg text-sm font-semibold border" style={{ borderColor: 'var(--border-mid)', color: 'var(--text2)' }}>Cancel</button>
-        <button type="button" onClick={submit} disabled={busy || loading} className="flex-1 py-2 rounded-lg text-sm font-semibold transition-all active:scale-[0.98] disabled:opacity-50" style={{ background: 'var(--accent)', color: 'var(--text-primary)' }}>
-          {busy ? 'Creating…' : `Create ${typeName}`}
-        </button>
+        <Button type="button" variant="secondary" onClick={onCancel} className="flex-1">Cancel</Button>
+        <Button type="button" onClick={submit} loading={busy} disabled={loading} className="flex-1">
+          {`Create ${typeName}`}
+        </Button>
       </div>
     </div>
   )
@@ -306,8 +299,8 @@ function MoProductField({ value, label, onChange }: {
   return (
     <div className="space-y-1.5">
       <div className="flex gap-2">
-        <input value={q} onChange={e => setQ(e.target.value)} onKeyDown={e => { if (e.key === 'Enter') { e.preventDefault(); run() } }} placeholder="Search product…" className="flex-1 px-2.5 py-1.5 rounded-lg border text-sm focus:outline-none focus:ring-2" style={{ background: 'var(--bg-white)', borderColor: 'var(--border)', color: 'var(--text)', ['--tw-ring-color' as string]: 'var(--accent-soft)' }} />
-        <button type="button" onClick={run} className="px-2.5 py-1.5 rounded-lg text-xs font-semibold" style={{ background: 'var(--accent-soft)', color: 'var(--text)' }}>{loading ? '…' : 'Find'}</button>
+        <Input value={q} onChange={e => setQ(e.target.value)} onKeyDown={e => { if (e.key === 'Enter') { e.preventDefault(); run() } }} placeholder="Search product…" aria-label="Search product" className="min-h-[36px] px-2.5 py-1.5 text-sm" />
+        <Button type="button" size="sm" variant="secondary" onClick={run} loading={loading} className="shrink-0">Find</Button>
       </div>
       {openList && results.length > 0 && (
         <div className="max-h-32 overflow-auto rounded-lg border" style={{ borderColor: 'var(--border)' }}>
@@ -377,7 +370,7 @@ function MetaobjectEditForm({ id, onCancel, onSaved }: {
     }
   }
 
-  const inputStyle = { background: 'var(--bg-white)', borderColor: 'var(--border)', color: 'var(--text)', ['--tw-ring-color' as string]: 'var(--accent-soft)' }
+  const compact = 'min-h-[36px] px-2.5 py-1.5 text-sm'
 
   return (
     <div className="rounded-xl border p-3 space-y-3" style={{ borderColor: 'var(--accent-sand)', background: 'var(--bg-white)' }}>
@@ -392,11 +385,11 @@ function MetaobjectEditForm({ id, onCancel, onSaved }: {
             <div key={f.key}>
               <label className="block text-xs font-medium mb-1" style={{ color: 'var(--text2)' }}>{humanize(f.name)}</label>
               {f.type === 'multi_line_text_field' ? (
-                <textarea rows={2} value={values[f.key] ?? ''} onChange={e => set(f.key, e.target.value)} className="w-full px-2.5 py-1.5 rounded-lg border text-sm resize-y focus:outline-none focus:ring-2" style={inputStyle} />
+                <Textarea rows={2} value={values[f.key] ?? ''} onChange={e => set(f.key, e.target.value)} className={compact} style={{ minHeight: undefined }} />
               ) : f.type === 'product_reference' ? (
                 <MoProductField value={values[f.key] ?? ''} label={productLabels[f.key]} onChange={(gid, lbl) => { set(f.key, gid); setProductLabels(p => ({ ...p, [f.key]: lbl })) }} />
               ) : (
-                <input value={values[f.key] ?? ''} onChange={e => set(f.key, e.target.value)} className="w-full px-2.5 py-1.5 rounded-lg border text-sm focus:outline-none focus:ring-2" style={inputStyle} />
+                <Input value={values[f.key] ?? ''} onChange={e => set(f.key, e.target.value)} className={compact} />
               )}
             </div>
           ))}
@@ -404,10 +397,8 @@ function MetaobjectEditForm({ id, onCancel, onSaved }: {
       )}
       {error && <p className="text-xs" style={{ color: 'var(--error-text)' }}>{error}</p>}
       <div className="flex gap-2">
-        <button type="button" onClick={onCancel} className="flex-1 py-2 rounded-lg text-sm font-semibold border" style={{ borderColor: 'var(--border-mid)', color: 'var(--text2)' }}>Cancel</button>
-        <button type="button" onClick={submit} disabled={busy || loading} className="flex-1 py-2 rounded-lg text-sm font-semibold transition-all active:scale-[0.98] disabled:opacity-50" style={{ background: 'var(--accent)', color: 'var(--text-primary)' }}>
-          {busy ? 'Saving…' : 'Save entry'}
-        </button>
+        <Button type="button" variant="secondary" onClick={onCancel} className="flex-1">Cancel</Button>
+        <Button type="button" onClick={submit} loading={busy} disabled={loading} className="flex-1">Save entry</Button>
       </div>
     </div>
   )
