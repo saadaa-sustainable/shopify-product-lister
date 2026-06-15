@@ -4,24 +4,21 @@ import { useEffect, useRef } from 'react'
 import { useWizard } from '@/context/wizard'
 import type { UploadOutcome } from '@/context/wizard'
 import Card from '@/components/ui/Card'
+import { Button, StatusPill } from '@/components/ui'
 import { motion } from 'framer-motion'
 
-function StatusBadge({ status }: { status: UploadOutcome['status'] }) {
-  const config: Record<UploadOutcome['status'], { label: string; color: string; bg: string; border: string }> = {
-    success: { label: 'Success', color: 'var(--success-text)', bg: 'var(--success-bg)',   border: 'rgba(79, 175, 125, 0.3)'  },
-    partial:  { label: 'Partial', color: 'var(--warning-text)', bg: 'var(--warning-bg)',  border: 'var(--warning-border)'  },
-    error:    { label: 'Failed',  color: 'var(--error-text)', bg: 'var(--error-bg)',  border: 'rgba(192, 57, 43, 0.3)'  },
-    skipped:  { label: 'Skipped', color: 'var(--text-tertiary)', bg: 'var(--bg-muted)', border: 'var(--border-mid)'         },
-  }
-  const { label, color, bg, border } = config[status]
-  return (
-    <span
-      className="text-xs font-semibold px-2.5 py-1 rounded-full border whitespace-nowrap"
-      style={{ color, background: bg, borderColor: border }}
-    >
-      {label}
-    </span>
-  )
+const EASE_OUT: [number, number, number, number] = [0.22, 1, 0.36, 1]
+
+const STATUS_MAP: Record<UploadOutcome['status'], { status: 'success' | 'warning' | 'error' | 'info'; label: string }> = {
+  success: { status: 'success', label: 'Success' },
+  partial: { status: 'warning', label: 'Partial' },
+  error:   { status: 'error',   label: 'Failed' },
+  skipped: { status: 'info',    label: 'Skipped' },
+}
+
+function OutcomePill({ status }: { status: UploadOutcome['status'] }) {
+  const { status: pillStatus, label } = STATUS_MAP[status]
+  return <StatusPill status={pillStatus} label={label} />
 }
 
 const SHOPIFY_STORE = process.env.NEXT_PUBLIC_SHOPIFY_STORE ?? ''
@@ -105,7 +102,7 @@ export default function StepResults() {
     <Card icon="📊" title="Step 4 · Results" subtitle="Per-product upload outcomes">
 
       {/* Stats grid */}
-      <div className="grid grid-cols-4 gap-3 mb-5">
+      <div className="grid grid-cols-4 gap-3 mb-6">
         {[
           { label: 'Created', value: s, color: 'var(--success-text)', bg: 'var(--success-bg)',  border: 'rgba(79, 175, 125, 0.2)' },
           { label: 'Partial', value: p, color: 'var(--warning-text)', bg: 'var(--warning-bg)',  border: 'var(--warning-border)' },
@@ -114,13 +111,13 @@ export default function StepResults() {
         ].map(({ label, value, color, bg, border }, idx) => (
           <motion.div
             key={label}
-            initial={{ opacity: 0, y: 10 }}
+            initial={{ opacity: 0, y: 8 }}
             animate={{ opacity: 1, y: 0 }}
-            transition={{ delay: idx * 0.08 }}
+            transition={{ delay: idx * 0.04, duration: 0.2, ease: EASE_OUT }}
             className="rounded-xl p-3 text-center border"
             style={{ background: bg, borderColor: border }}
           >
-            <div className="text-2xl font-bold" style={{ color }}>{value}</div>
+            <div className="text-2xl font-bold tabular-nums" style={{ color }}>{value}</div>
             <div className="text-xs mt-0.5 font-medium" style={{ color: 'var(--text-tertiary)' }}>{label}</div>
           </motion.div>
         ))}
@@ -131,14 +128,15 @@ export default function StepResults() {
         <motion.div
           initial={{ opacity: 0, y: -8 }}
           animate={{ opacity: 1, y: 0 }}
-          className="mb-5 flex items-center gap-2 text-sm rounded-xl px-4 py-3 border"
+          transition={{ duration: 0.2, ease: EASE_OUT }}
+          className="mb-6 flex items-center gap-2 text-sm rounded-xl px-4 py-3 border"
           style={
             sheetLog.kind === 'ok'    ? { background: 'var(--success-bg)', borderColor: 'rgba(79, 175, 125, 0.3)', color: 'var(--success-text)' } :
             sheetLog.kind === 'error' ? { background: 'var(--error-bg)', borderColor: 'rgba(192, 57, 43, 0.3)', color: 'var(--error-text)' } :
             { background: 'var(--bg-muted)', borderColor: 'var(--border-mid)', color: 'var(--text-tertiary)' }
           }
         >
-          <span>📊</span>
+          <span aria-hidden="true">📊</span>
           <span>Google Sheet: {sheetLog.msg}</span>
         </motion.div>
       )}
@@ -148,23 +146,23 @@ export default function StepResults() {
         {outcomes.map((o, idx) => (
           <motion.div
             key={o.rowIndex}
-            initial={{ opacity: 0, y: 8 }}
+            initial={{ opacity: 0, y: 6 }}
             animate={{ opacity: 1, y: 0 }}
-            transition={{ delay: idx * 0.03 }}
+            transition={{ delay: Math.min(idx * 0.03, 0.3), duration: 0.15, ease: EASE_OUT }}
             className="rounded-xl px-4 py-3 border"
             style={{ background: 'var(--bg-muted)', borderColor: 'var(--border-primary)' }}
           >
             <div className="flex items-start justify-between gap-2 mb-1.5">
               <div className="min-w-0">
                 <p className="text-sm font-semibold truncate" style={{ color: 'var(--text-primary)' }}>{o.productName}</p>
-                <p className="text-xs mt-0.5" style={{ color: 'var(--text-tertiary)' }}>
+                <p className="text-xs mt-0.5 tabular-nums" style={{ color: 'var(--text-tertiary)' }}>
                   {o.handle ? `@${o.handle}` : `Row ${o.rowIndex}`}
                   {o.categorySet && ` · ${o.categorySet}`}
                 </p>
               </div>
-              <StatusBadge status={o.status} />
+              <OutcomePill status={o.status} />
             </div>
-            <div className="flex items-center gap-3 text-xs" style={{ color: 'var(--text-tertiary)' }}>
+            <div className="flex items-center gap-3 text-xs tabular-nums" style={{ color: 'var(--text-tertiary)' }}>
               {o.metafields.length > 0 && (
                 <span>Metafields: {o.metafields.filter(m => m.status === 'ok').length}/{o.metafields.length}</span>
               )}
@@ -179,7 +177,7 @@ export default function StepResults() {
             )}
             {o.productError && (
               <p className="text-xs mt-1.5 flex items-start gap-1" style={{ color: 'var(--error-text)' }}>
-                <span>·</span> {o.productError}
+                <span aria-hidden="true">·</span> {o.productError}
               </p>
             )}
           </motion.div>
@@ -202,19 +200,19 @@ export default function StepResults() {
               const mfOk = o.metafields.filter(m => m.status === 'ok').length
               return (
                 <tr key={o.rowIndex} className="border-t transition-colors hover:bg-[var(--bg-muted)]" style={{ borderColor: 'var(--border-soft)' }}>
-                  <td className="px-4 py-3 font-mono text-xs" style={{ color: 'var(--text-tertiary)' }}>{o.rowIndex}</td>
+                  <td className="px-4 py-3 font-mono text-xs tabular-nums" style={{ color: 'var(--text-tertiary)' }}>{o.rowIndex}</td>
                   <td className="px-4 py-3 max-w-[200px]">
                     <p className="font-semibold truncate text-sm" style={{ color: 'var(--text-primary)' }}>{o.productName}</p>
                     {o.productError && (
                       <p className="text-xs truncate mt-0.5" style={{ color: 'var(--error-text)' }} title={o.productError}>{o.productError}</p>
                     )}
                   </td>
-                  <td className="px-4 py-3"><StatusBadge status={o.status} /></td>
-                  <td className="px-4 py-3 font-mono text-xs" style={{ color: 'var(--text-tertiary)' }}>{o.shopifyId ?? '—'}</td>
+                  <td className="px-4 py-3"><OutcomePill status={o.status} /></td>
+                  <td className="px-4 py-3 font-mono text-xs tabular-nums" style={{ color: 'var(--text-tertiary)' }}>{o.shopifyId ?? '—'}</td>
                   <td className="px-4 py-3 text-xs" style={{ color: 'var(--text-secondary)' }}>{o.handle ?? '—'}</td>
                   <td className="px-4 py-3 text-xs" style={{ color: 'var(--text-secondary)' }}>{o.categorySet ?? '—'}</td>
-                  <td className="px-4 py-3 text-xs" style={{ color: 'var(--text-secondary)' }}>{o.metafields.length ? `${mfOk}/${o.metafields.length}` : '—'}</td>
-                  <td className="px-4 py-3 text-xs" style={{ color: 'var(--text-secondary)' }}>{o.channelsPublished}</td>
+                  <td className="px-4 py-3 text-xs tabular-nums" style={{ color: 'var(--text-secondary)' }}>{o.metafields.length ? `${mfOk}/${o.metafields.length}` : '—'}</td>
+                  <td className="px-4 py-3 text-xs tabular-nums" style={{ color: 'var(--text-secondary)' }}>{o.channelsPublished}</td>
                   <td className="px-4 py-3">
                     {adminLink(o.shopifyId) && (
                       <a href={adminLink(o.shopifyId)!} target="_blank" rel="noopener noreferrer"
@@ -232,44 +230,40 @@ export default function StepResults() {
       </div>
 
       {/* Actions */}
-      <div className="flex flex-col sm:flex-row gap-3 mt-5">
-        <motion.button
+      <div className="flex flex-col sm:flex-row gap-3 mt-6">
+        <Button
+          variant="secondary"
+          className="flex-1 sm:flex-none"
           onClick={downloadCsv}
-          whileHover={{ scale: 1.02 }}
-          whileTap={{ scale: 0.98 }}
-          className="flex items-center justify-center gap-2 flex-1 sm:flex-none px-5 py-2.5 rounded-xl text-sm font-semibold border transition"
-          style={{ borderColor: 'var(--success-text)', color: 'var(--success-text)', background: 'transparent' }}
+          icon={<span aria-hidden="true">📥</span>}
         >
-          📥 CSV
-        </motion.button>
-        <motion.button
+          CSV
+        </Button>
+        <Button
+          variant="secondary"
+          className="flex-1 sm:flex-none"
           onClick={downloadExcel}
-          whileHover={{ scale: 1.02 }}
-          whileTap={{ scale: 0.98 }}
-          className="flex items-center justify-center gap-2 flex-1 sm:flex-none px-5 py-2.5 rounded-xl text-white text-sm font-semibold transition"
-          style={{ background: 'var(--success-alt)', boxShadow: '0 2px 10px rgba(79, 175, 125, 0.35)' }}
+          icon={<span aria-hidden="true">📊</span>}
         >
-          📊 Excel
-        </motion.button>
+          Excel
+        </Button>
         {e > 0 && (
-          <motion.button
+          <Button
+            variant="danger"
+            className="flex-1 sm:flex-none"
             onClick={() => dispatch({ type: 'RETRY_FAILED' })}
-            whileHover={{ scale: 1.02 }}
-            whileTap={{ scale: 0.98 }}
-            className="flex items-center justify-center gap-2 flex-1 sm:flex-none px-5 py-2.5 rounded-xl text-white text-sm font-semibold transition"
-            style={{ background: 'var(--error-dark)', boxShadow: '0 2px 10px rgba(160, 58, 44, 0.35)' }}
           >
             Retry {e} failed row{e !== 1 ? 's' : ''}
-          </motion.button>
+          </Button>
         )}
-        <motion.button
+        <Button
+          variant="secondary"
+          className="flex-1 sm:flex-none"
           onClick={() => dispatch({ type: 'RESET' })}
-          whileHover={{ scale: 1.02 }}
-          whileTap={{ scale: 0.98 }}
-          className="btn-secondary flex items-center justify-center gap-2 flex-1 sm:flex-none px-5 py-2.5"
+          icon={<span aria-hidden="true">↩</span>}
         >
-          ↩ Upload another file
-        </motion.button>
+          Upload another file
+        </Button>
       </div>
     </Card>
     </div>
