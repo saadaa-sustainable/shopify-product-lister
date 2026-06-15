@@ -12,6 +12,12 @@
 
 ## Working Agreements (read once before starting)
 
+- **Craft contract:** every UI task MUST follow `DESIGN.md` at the repo root — the
+  synthesized rules from the `impeccable`, `ui-ux-pro-max`, and `frontend-design` skills.
+  Key bans to internalize: no gradient text, no decorative glassmorphism (glass only on
+  header + true overlays), no bounce/elastic motion, no nested cards, no side-stripe
+  accent borders. Motion 150–250ms ease-out (exit faster), stagger 30–50ms, contrast
+  ≥ 4.5:1 both themes, touch ≥ 44px, reduced-motion respected.
 - **Branch:** all work lands on `refactor/ui-ux-modernization` (already created).
 - **Next 16 is not the Next.js in training data.** Before writing any Next-specific
   feature (`template.tsx`, `loading.tsx`, `next/image`, `dynamic`), read the matching
@@ -92,10 +98,10 @@ Insert these tokens into the existing `:root` (do NOT remove any existing token)
   --z-base: 1; --z-dropdown: 30; --z-header: 40; --z-overlay: 50;
   --z-modal: 60; --z-toast: 70;
 
-  /* ── Motion tokens ───────────────────────────────────────── */
+  /* ── Motion tokens (ease-out only — NO bounce/overshoot per DESIGN.md) ── */
   --dur-fast: 150ms; --dur-base: 250ms; --dur-slow: 400ms;
-  --ease-out: cubic-bezier(0.22, 1, 0.36, 1);
-  --ease-spring: cubic-bezier(0.34, 1.56, 0.64, 1);
+  --ease-out: cubic-bezier(0.22, 1, 0.36, 1);        /* easeOutQuint */
+  --ease-emphasis: cubic-bezier(0.16, 1, 0.3, 1);    /* easeOutExpo — strong, no overshoot */
 ```
 
 - [ ] **Step 2: Verify build + no regressions**
@@ -775,7 +781,11 @@ For page `P` with components `[C1..Cn]`:
   spinners→`Spinner`, empty states→`EmptyState`. Markup only.
 - [ ] **Step 4: Apply motion** — wrap lists in `stagger` container/item, rows in `listRow`,
   modals already animated via `Modal`. Subtle only.
-- [ ] **Step 5: Tighten layout** — spacing/radius/type tokens, hierarchy, depth.
+- [ ] **Step 5: Tighten layout + craft cleanup** — spacing/radius/type tokens, hierarchy,
+  depth. Apply `DESIGN.md`: replace any `.text-gradient`/`.gradient-text` usage with a
+  solid color + weight/size hierarchy; demote decorative `.glass-card` to solid
+  `.card`/`--bg-white` surfaces (keep glass only on header + overlays); remove any
+  side-stripe accent borders; ensure no nested cards; tabular-nums on numeric columns.
 - [ ] **Step 6: Decompose** any oversized file per the maps below — parent keeps state,
   children take props.
 - [ ] **Step 7: Verification gate** — `npm run build` + `npm test` green; `git diff`
