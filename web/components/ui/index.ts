@@ -6,6 +6,10 @@ export { Textarea } from './Textarea';
 export { Select } from './Select';
 export { Checkbox } from './Checkbox';
 export { Toggle } from './Toggle';
+// Display primitives
+export { Badge } from './Badge';
+export { Tag } from './Tag';
+export { StatusPill } from './StatusPill';
 // Existing (default exports re-exported as named)
 export { default as Card } from './Card';
 export { default as FileDropZone } from './FileDropZone';
