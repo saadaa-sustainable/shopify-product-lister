@@ -3,6 +3,7 @@ import Card from '@/components/ui/Card'
 import AdminCredentials from '@/components/admin/AdminCredentials'
 import AdminUserManager from '@/components/admin/AdminUserManager'
 import HelpTips from '@/components/ui/HelpTips'
+import { Users, KeyRound, Link as LinkIcon, ShoppingBag, Package, ClipboardList, Tag, ImageIcon, BarChart3 } from 'lucide-react'
 
 const ADMIN_TIPS = [
   { icon: '👁', text: 'Click the eye icon to reveal a team member\'s password.' },
@@ -15,11 +16,11 @@ const SHEET_URL = `https://docs.google.com/spreadsheets/d/${process.env.GOOGLE_S
 const SHOPIFY_URL = `https://${process.env.SHOPIFY_STORE ?? 'admin.shopify.com'}/admin/products`
 
 const quickLinks = [
-  { href: SHOPIFY_URL, label: 'Shopify', icon: '🛍️', external: true },
-  { href: '/dashboard', label: 'Upload', icon: '📦', external: false },
-  { href: '/duplicate', label: 'Duplicator', icon: '📋', external: false },
-  { href: '/customer-tagger', label: 'Tagger', icon: '🏷️', external: false },
-  { href: '/graphic', label: 'Images', icon: '🖼️', external: false },
+  { href: SHOPIFY_URL, label: 'Shopify', icon: <ShoppingBag className="w-4 h-4" />, external: true },
+  { href: '/dashboard', label: 'Upload', icon: <Package className="w-4 h-4" />, external: false },
+  { href: '/duplicate', label: 'Duplicator', icon: <ClipboardList className="w-4 h-4" />, external: false },
+  { href: '/customer-tagger', label: 'Tagger', icon: <Tag className="w-4 h-4" />, external: false },
+  { href: '/graphic', label: 'Images', icon: <ImageIcon className="w-4 h-4" />, external: false },
 ]
 
 export default async function AdminPage() {
@@ -31,7 +32,7 @@ export default async function AdminPage() {
   const users = getUsers()
 
   const sheetLink = process.env.GOOGLE_SHEET_ID
-    ? { href: SHEET_URL, label: 'Sheet', icon: '📊', external: true }
+    ? { href: SHEET_URL, label: 'Sheet', icon: <BarChart3 className="w-4 h-4" />, external: true }
     : null
 
   const allLinks = sheetLink
@@ -42,12 +43,12 @@ export default async function AdminPage() {
     <div className="max-w-4xl mx-auto space-y-3 sm:space-y-4">
 
       {/* Team members — dynamic from Google Sheets */}
-      <Card icon="👥" title="Team" subtitle="Manage roles">
+      <Card icon={<Users className="w-5 h-5" />} title="Team" subtitle="Manage roles">
         <AdminUserManager currentUserEmail={currentEmail} />
       </Card>
 
       {/* Passwords reference */}
-      <Card icon="🔑" title="Credentials" subtitle="Click eye to reveal">
+      <Card icon={<KeyRound className="w-5 h-5" />} title="Credentials" subtitle="Click eye to reveal">
         <HelpTips tips={ADMIN_TIPS} label="How to change password" />
         <div className="mt-3 sm:mt-4">
           <AdminCredentials users={users} />
@@ -55,7 +56,7 @@ export default async function AdminPage() {
       </Card>
 
       {/* Quick links */}
-      <Card icon="🔗" title="Quick Links">
+      <Card icon={<LinkIcon className="w-5 h-5" />} title="Quick Links">
         <div className="grid grid-cols-2 sm:flex sm:flex-wrap gap-2 sm:gap-3">
           {allLinks.map(link => (
             <a

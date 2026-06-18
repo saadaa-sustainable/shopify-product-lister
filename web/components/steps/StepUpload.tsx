@@ -10,6 +10,7 @@ import FileDropZone from '@/components/ui/FileDropZone';
 import FileInfo from '@/components/ui/FileInfoDisplay';
 import { Badge, StatusPill } from '@/components/ui';
 import { motion, AnimatePresence } from 'framer-motion';
+import { FileText, Download } from 'lucide-react';
 
 const UPLOAD_TIPS = [
   { icon: '📥', text: 'Download the sample template above and fill in your product details.' },
@@ -52,7 +53,7 @@ export default function StepUpload() {
   }, []);
 
   return (
-    <Card icon="📄" title="Step 1 · Upload Excel" subtitle="Drop your products spreadsheet to get started">
+    <Card icon={<FileText className="w-5 h-5" aria-hidden="true" />} title="Step 1 · Upload Excel" subtitle="Drop your products spreadsheet to get started">
       <div className="mb-4 sm:mb-6">
         <HelpTips tips={UPLOAD_TIPS} label="How does this work?" />
       </div>
@@ -77,7 +78,7 @@ export default function StepUpload() {
           style={{ background: 'var(--success-bg)', border: '1px solid rgba(79, 175, 125, 0.25)' }}
           aria-hidden="true"
         >
-          📥
+          <Download className="w-4 h-4" aria-hidden="true" />
         </div>
         <div className="flex-1 min-w-0">
           <p className="font-semibold text-sm" style={{ color: 'var(--text-primary)' }}>Download template</p>

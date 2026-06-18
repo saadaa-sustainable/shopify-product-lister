@@ -7,19 +7,20 @@ import { Button } from '@/components/ui/Button'
 import { Input } from '@/components/ui/Input'
 import { Select } from '@/components/ui/Select'
 import { Badge } from '@/components/ui/Badge'
-import { Spinner } from '@/components/ui/Spinner'
 import { EmptyState } from '@/components/ui/EmptyState'
+import { Skeleton } from '@/components/ui'
 import HelpTips from '@/components/ui/HelpTips'
 import { stagger, gridContainer } from '@/lib/motion'
 import { cdnImg } from '@/lib/cdn'
+import { Search, Sparkles, ImageIcon, Puzzle, CheckSquare, CheckCircle2 } from 'lucide-react'
 
 const HELP_TIPS = [
-  { icon: '🔍', text: 'Search collections by name; filter by Smart or Manual type.' },
-  { icon: '🆕', text: 'New collection (admins): create a Smart collection with rules or a Manual one with hand-picked products.' },
-  { icon: '🖼️', text: 'Open a collection to edit its banners, FAQ and "why you\'ll love this" images. Drag image files from your computer to upload; drag thumbnails to reorder; click to enlarge.' },
-  { icon: '🧩', text: 'FAQ2 / metaobjects: click a chip to edit its content, or "Create new" to add one inline.' },
-  { icon: '☑️', text: 'Select (admins) → tick collections → Edit selected to bulk-edit titles, descriptions, template and SEO; expand any row for its metafields.' },
-  { icon: '✅', text: 'Saving asks for confirmation before writing to Shopify. Removing an image has a 10-second undo. Every change is logged + emailed.' },
+  { icon: <Search className="w-4 h-4" />, text: 'Search collections by name; filter by Smart or Manual type.' },
+  { icon: <Sparkles className="w-4 h-4" />, text: 'New collection (admins): create a Smart collection with rules or a Manual one with hand-picked products.' },
+  { icon: <ImageIcon className="w-4 h-4" />, text: 'Open a collection to edit its banners, FAQ and "why you\'ll love this" images. Drag image files from your computer to upload; drag thumbnails to reorder; click to enlarge.' },
+  { icon: <Puzzle className="w-4 h-4" />, text: 'FAQ2 / metaobjects: click a chip to edit its content, or "Create new" to add one inline.' },
+  { icon: <CheckSquare className="w-4 h-4" />, text: 'Select (admins) → tick collections → Edit selected to bulk-edit titles, descriptions, template and SEO; expand any row for its metafields.' },
+  { icon: <CheckCircle2 className="w-4 h-4" />, text: 'Saving asks for confirmation before writing to Shopify. Removing an image has a 10-second undo. Every change is logged + emailed.' },
 ]
 
 interface Props {
@@ -192,9 +193,23 @@ export default function CollectionList({ onOpen, onCreate, onBulkEdit, canCreate
 
       {/* Grid */}
       {loading ? (
-        <div className="flex items-center justify-center py-16 gap-3" style={{ color: 'var(--text3)' }}>
-          <Spinner size={22} label="Loading collections" />
-          <span className="text-sm">Loading…</span>
+        <div
+          className="grid grid-cols-2 lg:grid-cols-4 gap-2.5 sm:gap-4"
+          aria-hidden="true"
+        >
+          {Array.from({ length: 8 }).map((_, i) => (
+            <div
+              key={i}
+              className="rounded-xl sm:rounded-2xl border overflow-hidden flex flex-col"
+              style={{ background: 'var(--surface)', borderColor: 'var(--border)' }}
+            >
+              <Skeleton width="100%" height="auto" borderRadius="0" className="aspect-[4/3]" />
+              <div className="p-2.5 sm:p-3 space-y-1.5">
+                <Skeleton width="70%" height="12px" />
+                <Skeleton width="40%" height="10px" />
+              </div>
+            </div>
+          ))}
         </div>
       ) : items.length === 0 ? (
         <div className="rounded-2xl border" style={{ background: 'var(--surface)', borderColor: 'var(--border)' }}>

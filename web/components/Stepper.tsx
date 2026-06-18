@@ -2,12 +2,13 @@
 
 import { useWizard, currentStep } from '@/context/wizard'
 import { motion } from 'framer-motion'
+import { Check } from 'lucide-react'
 
 const STEPS = [
-  { n: 1, label: 'Upload',   icon: '📄' },
-  { n: 2, label: 'Validate', icon: '🔍' },
-  { n: 3, label: 'Publish',  icon: '🚀' },
-  { n: 4, label: 'Results',  icon: '📊' },
+  { n: 1, label: 'Upload' },
+  { n: 2, label: 'Validate' },
+  { n: 3, label: 'Publish' },
+  { n: 4, label: 'Results' },
 ]
 
 export default function Stepper() {
@@ -43,7 +44,7 @@ export default function Stepper() {
                     : { background: 'var(--bg-muted)', color: 'var(--text-tertiary)', border: '1px solid var(--border-mid)' }
                 }
               >
-                {s.n < cur ? '✓' : s.n}
+                {s.n < cur ? <Check className="w-4 h-4" aria-hidden="true" /> : s.n}
               </motion.div>
               <span
                 className="text-sm font-medium"

@@ -1,5 +1,6 @@
 'use client'
 
+import type { ReactNode } from 'react'
 import HelpTips from '@/components/ui/HelpTips'
 import { Button, Input, Select } from '@/components/ui'
 
@@ -33,7 +34,7 @@ interface ImageSearchBarProps {
   searching: boolean
   searchError: string | null
   hasResults: boolean
-  helpTips: { icon: string; text: string }[]
+  helpTips: { icon: ReactNode; text: string }[]
   onAddRule: () => void
   onRemoveRule: (id: string) => void
   onUpdateRule: (id: string, updates: Partial<FilterRule>) => void

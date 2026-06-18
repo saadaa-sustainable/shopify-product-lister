@@ -4,6 +4,7 @@ import Link from 'next/link'
 import { useState, useEffect, useRef } from 'react'
 import { createPortal } from 'react-dom'
 import { AnimatePresence, motion } from 'framer-motion'
+import { X } from 'lucide-react'
 
 interface Props {
   role: string
@@ -119,10 +120,11 @@ export default function NavLinks({ role, current }: Props) {
                   <span className="font-bold text-lg" style={{ color: 'var(--text-primary)' }}>Menu</span>
                   <button
                     onClick={() => setMobileOpen(false)}
+                    aria-label="Close menu"
                     className="w-8 h-8 flex items-center justify-center rounded-lg"
                     style={{ color: 'var(--text-tertiary)' }}
                   >
-                    ✕
+                    <X className="w-4 h-4" />
                   </button>
                 </div>
                 <div className="space-y-1">

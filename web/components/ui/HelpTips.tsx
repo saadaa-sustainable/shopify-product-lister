@@ -1,10 +1,10 @@
 'use client'
 
-import { useState } from 'react'
+import { useState, type ReactNode } from 'react'
 import { motion, AnimatePresence } from 'framer-motion'
 
 interface Tip {
-  icon: string
+  icon: ReactNode
   text: string
 }
 

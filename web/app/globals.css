@@ -229,6 +229,16 @@ body {
   box-shadow: var(--shadow-md);
 }
 
+/* Solid card surface (no blur). DESIGN.md: glass is for overlays/header only;
+   content cards use a solid surface. Box matches glass-card but no padding —
+   the Card component supplies its own header/body padding. */
+.solid-card {
+  background: var(--bg-white);
+  border: 1px solid var(--border-primary);
+  border-radius: 16px;
+  box-shadow: var(--shadow-md);
+}
+
 .glass-card-hover {
   transition: transform 0.2s ease, box-shadow 0.2s ease;
 }
@@ -261,7 +271,7 @@ body {
 }
 
 .btn-primary:active:not(:disabled) {
-  transform: translateY(0);
+  transform: scale(0.98);
 }
 
 .btn-primary:disabled {
@@ -286,6 +296,10 @@ body {
   border-color: var(--border-mid);
 }
 
+.btn-secondary:active:not(:disabled) {
+  transform: scale(0.98);
+}
+
 .btn-ghost {
   background: transparent;
   color: var(--text-secondary);
@@ -301,6 +315,10 @@ body {
 .btn-ghost:hover {
   background: var(--bg-muted);
   color: var(--text-primary);
+}
+
+.btn-ghost:active:not(:disabled) {
+  transform: scale(0.98);
 }
 
 /* ══════════════════════════════════════════════════════════════
@@ -641,6 +659,7 @@ button, a, label, [role="button"], input, select, textarea {
   .card { padding: 14px; }
   .card-muted { padding: 12px; }
   .glass-card { border-radius: 14px; }
+  .solid-card { border-radius: 14px; }
 }
 
 /* ══════════════════════════════════════════════════════════════

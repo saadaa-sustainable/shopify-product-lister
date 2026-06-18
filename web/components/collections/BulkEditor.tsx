@@ -1,6 +1,7 @@
 'use client'
 
 import { useState, useEffect, useMemo, Fragment } from 'react'
+import { Check, ExternalLink } from 'lucide-react'
 import MetafieldEditor, { type FieldState } from './MetafieldEditor'
 import BulkEditorField from './BulkEditorField'
 import { Button, Modal, Spinner } from '@/components/ui'
@@ -214,7 +215,7 @@ export default function BulkEditor({ ids, onBack, onOpenDetail }: Props) {
       {error && <div className="px-4 py-3 rounded-xl text-sm" style={{ background: 'var(--error-bg)', color: 'var(--error-text)' }}>{error}</div>}
 
       {!loading && rows.length > 0 && (
-        <div className="rounded-2xl border overflow-x-auto" style={{ background: 'var(--surface)', borderColor: 'var(--border)', boxShadow: 'var(--shadow-sm)' }}>
+        <div className="hidden md:block rounded-2xl border overflow-x-auto" style={{ background: 'var(--surface)', borderColor: 'var(--border)', boxShadow: 'var(--shadow-sm)' }}>
           <table className="w-full text-sm border-collapse">
             <thead>
               <tr style={{ borderBottom: '1px solid var(--border)' }}>
@@ -262,8 +263,8 @@ export default function BulkEditor({ ids, onBack, onOpenDetail }: Props) {
                           Metafields
                           <svg width="12" height="12" viewBox="0 0 24 24" fill="none" stroke="currentColor" strokeWidth="2.4" strokeLinecap="round" strokeLinejoin="round" style={{ transform: isOpen ? 'rotate(180deg)' : 'none', transition: 'transform 0.2s' }}><path d="m6 9 6 6 6-6" /></svg>
                         </button>
-                        <button onClick={() => onOpenDetail({ id: row.id, title: row.title })} className="block text-[11px] mt-1 hover:opacity-70" style={{ color: 'var(--text3)' }}>Open full ↗</button>
-                        {status === 'ok' && <span className="block text-[11px] mt-1" style={{ color: 'var(--success-text)' }}>✓ saved</span>}
+                        <button onClick={() => onOpenDetail({ id: row.id, title: row.title })} className="inline-flex items-center gap-1 text-[11px] mt-1 hover:opacity-70" style={{ color: 'var(--text3)' }}>Open full <ExternalLink className="w-3 h-3" /></button>
+                        {status === 'ok' && <span className="flex items-center gap-1 text-[11px] mt-1" style={{ color: 'var(--success-text)' }}><Check className="w-3 h-3" /> saved</span>}
                         {status && status !== 'ok' && <span className="block text-[11px] mt-1" style={{ color: 'var(--error-text)' }}>{status}</span>}
                       </td>
                     </tr>
@@ -290,6 +291,78 @@ export default function BulkEditor({ ids, onBack, onOpenDetail }: Props) {
               })}
             </tbody>
           </table>
+        </div>
+      )}
+
+      {/* Mobile stacked cards */}
+      {!loading && rows.length > 0 && (
+        <div className="md:hidden space-y-3">
+          {rows.map(row => {
+            const status = results[row.id]
+            const isOpen = expanded.has(row.id)
+            return (
+              <div key={row.id} className="rounded-2xl border p-3 space-y-3" style={{ background: 'var(--surface)', borderColor: 'var(--border)', boxShadow: 'var(--shadow-sm)' }}>
+                {/* Header */}
+                <div className="flex items-center gap-2">
+                  {row.image ? (
+                    // eslint-disable-next-line @next/next/no-img-element
+                    <img src={cdnImg(row.image, 36)} width={36} height={36} alt="" loading="lazy" decoding="async" className="w-9 h-9 rounded-lg object-contain flex-shrink-0" style={{ background: 'var(--bg-muted)' }} />
+                  ) : (
+                    <div className="w-9 h-9 rounded-lg flex-shrink-0" style={{ background: 'var(--bg-muted)' }} />
+                  )}
+                  <div className="min-w-0">
+                    <p className="font-semibold truncate text-sm" style={{ color: 'var(--text)' }}>{row.title}</p>
+                    <p className="text-[11px]" style={{ color: 'var(--text3)' }}>{row.isSmart ? 'Smart' : 'Manual'}</p>
+                  </div>
+                </div>
+
+                {/* Labeled fields */}
+                <div className="space-y-2.5">
+                  {COLUMNS.map(col => (
+                    <div key={col.field}>
+                      <label className="block text-[11px] font-bold uppercase tracking-wider mb-1" style={{ color: 'var(--text2)' }}>{col.label}</label>
+                      <BulkEditorField
+                        kind={col.kind}
+                        value={val(row, col.field)}
+                        widthClass="w-full"
+                        aria-label={`${col.label} — ${row.title}`}
+                        onChange={v => setVal(row.id, col.field, v)}
+                      />
+                    </div>
+                  ))}
+                </div>
+
+                {/* Actions */}
+                <div className="flex items-center gap-3 flex-wrap pt-1" style={{ borderTop: '1px solid var(--border-soft)' }}>
+                  <button onClick={() => toggleExpand(row.id)} className="inline-flex items-center gap-1 text-xs font-semibold transition-opacity hover:opacity-70 pt-2" style={{ color: 'var(--text-link)' }}>
+                    Metafields
+                    <svg width="12" height="12" viewBox="0 0 24 24" fill="none" stroke="currentColor" strokeWidth="2.4" strokeLinecap="round" strokeLinejoin="round" style={{ transform: isOpen ? 'rotate(180deg)' : 'none', transition: 'transform 0.2s' }}><path d="m6 9 6 6 6-6" /></svg>
+                  </button>
+                  <button onClick={() => onOpenDetail({ id: row.id, title: row.title })} className="inline-flex items-center gap-1 text-xs pt-2 hover:opacity-70" style={{ color: 'var(--text3)' }}>Open full <ExternalLink className="w-3 h-3" /></button>
+                  {status === 'ok' && <span className="inline-flex items-center gap-1 text-[11px] pt-2" style={{ color: 'var(--success-text)' }}><Check className="w-3 h-3" /> saved</span>}
+                  {status && status !== 'ok' && <span className="inline-flex items-center text-[11px] pt-2" style={{ color: 'var(--error-text)' }}>{status}</span>}
+                </div>
+
+                {/* Metafields (expanded) */}
+                {isOpen && (
+                  <div className="rounded-xl p-3" style={{ background: 'var(--bg-page-alt)' }}>
+                    {mf[row.id]?.loading ? (
+                      <p className="flex items-center gap-2 text-sm" style={{ color: 'var(--text3)' }}><Spinner size={14} /> Loading metafields…</p>
+                    ) : mf[row.id] ? (
+                      <MetafieldEditor
+                        fields={mf[row.id].fields}
+                        previews={mf[row.id].previews}
+                        refLabels={mf[row.id].refLabels}
+                        collectionTitle={row.title}
+                        onFieldChange={(k, v) => mfFieldChange(row.id, k, v)}
+                        onPreviews={p => mfSetPreviews(row.id, p)}
+                      />
+                    ) : null}
+                  </div>
+                )}
+              </div>
+            )
+          })}
         </div>
       )}
 

@@ -1,8 +1,9 @@
 'use client'
 
-import { useState } from 'react'
+import { useState, type ReactNode } from 'react'
 import { motion, AnimatePresence } from 'framer-motion'
 import { stagger } from '@/lib/motion'
+import { ClipboardList, ChevronDown, X, Search, Fingerprint, MapPin, BarChart3, Target, ShoppingBag, Ruler, CreditCard, Pin } from 'lucide-react'
 import HelpTips from '@/components/ui/HelpTips'
 import { Button } from '@/components/ui/Button'
 import { Input } from '@/components/ui/Input'
@@ -79,14 +80,14 @@ interface TagPreview {
   existingTags: string[]
 }
 
-const groupIcons: Record<string, string> = {
-  'IDENTITY': '🆔',
-  'DEMOGRAPHICS': '📍',
-  'ORDER METRICS': '📊',
-  'SEGMENTS': '🎯',
-  'PURCHASE PREFERENCES': '🛍️',
-  'SIZE & FIT': '📐',
-  'PAYMENT BEHAVIOR': '💳',
+const groupIcons: Record<string, ReactNode> = {
+  'IDENTITY': <Fingerprint className="w-4 h-4 sm:w-[18px] sm:h-[18px]" />,
+  'DEMOGRAPHICS': <MapPin className="w-4 h-4 sm:w-[18px] sm:h-[18px]" />,
+  'ORDER METRICS': <BarChart3 className="w-4 h-4 sm:w-[18px] sm:h-[18px]" />,
+  'SEGMENTS': <Target className="w-4 h-4 sm:w-[18px] sm:h-[18px]" />,
+  'PURCHASE PREFERENCES': <ShoppingBag className="w-4 h-4 sm:w-[18px] sm:h-[18px]" />,
+  'SIZE & FIT': <Ruler className="w-4 h-4 sm:w-[18px] sm:h-[18px]" />,
+  'PAYMENT BEHAVIOR': <CreditCard className="w-4 h-4 sm:w-[18px] sm:h-[18px]" />,
 }
 
 export default function CustomerTaggerPage() {
@@ -218,7 +219,7 @@ export default function CustomerTaggerPage() {
           style={{ minHeight: 44 }}
         >
           <div className="flex items-center gap-2 sm:gap-3">
-            <span className="text-base" aria-hidden="true">📋</span>
+            <ClipboardList className="w-4 h-4 sm:w-[18px] sm:h-[18px] flex-shrink-0" aria-hidden="true" style={{ color: 'var(--text-secondary)' }} />
             <div>
               <p className="font-semibold text-xs sm:text-sm" style={{ color: 'var(--text-primary)' }}>
                 How Tagging Works
@@ -231,11 +232,11 @@ export default function CustomerTaggerPage() {
           <motion.span
             animate={{ rotate: showLogic ? 180 : 0 }}
             transition={{ duration: 0.2, ease: 'easeOut' }}
-            className="text-xs"
+            className="flex items-center"
             aria-hidden="true"
             style={{ color: 'var(--text-tertiary)' }}
           >
-            ▼
+            <ChevronDown className="w-4 h-4" />
           </motion.span>
         </button>
 
@@ -338,7 +339,7 @@ export default function CustomerTaggerPage() {
                     className="sm:hidden"
                     aria-label="Remove rule"
                   >
-                    ✕
+                    <X className="w-4 h-4" />
                   </Button>
                 )}
               </div>
@@ -363,7 +364,7 @@ export default function CustomerTaggerPage() {
                     aria-label="Remove rule"
                     style={{ color: 'var(--error-text)' }}
                   >
-                    ✕
+                    <X className="w-4 h-4" />
                   </Button>
                 )}
               </div>
@@ -450,7 +451,7 @@ export default function CustomerTaggerPage() {
             className="card"
           >
             <EmptyState
-              icon={<span style={{ fontSize: 28 }}>🔍</span>}
+              icon={<Search className="w-7 h-7 mx-auto" />}
               title="No customers found"
               hint="Try a different filter or broaden your search."
             />
@@ -538,7 +539,7 @@ export default function CustomerTaggerPage() {
                 className="card overflow-hidden"
               >
                 <div className="px-4 sm:px-5 py-2 sm:py-3 border-b flex items-center gap-1.5 sm:gap-2" style={{ borderColor: 'var(--border-soft)' }}>
-                  <span className="text-sm sm:text-base" aria-hidden="true">{groupIcons[group] || '📌'}</span>
+                  <span className="flex items-center" aria-hidden="true" style={{ color: 'var(--text-secondary)' }}>{groupIcons[group] || <Pin className="w-4 h-4 sm:w-[18px] sm:h-[18px]" />}</span>
                   <p className="font-semibold text-xs sm:text-sm" style={{ color: 'var(--text-primary)' }}>{group}</p>
                   <span
                     className="ml-auto badge-yellow text-[10px] sm:text-xs"

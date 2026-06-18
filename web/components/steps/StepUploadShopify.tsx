@@ -6,10 +6,12 @@ import type { UploadOutcome } from '@/context/wizard'
 import { suggestTags } from '@/lib/enrichment'
 import Card from '@/components/ui/Card'
 import { Button } from '@/components/ui'
+import { Modal } from '@/components/ui/Modal'
 import PublishProgress from './PublishProgress'
 import VariantRow from './VariantRow'
 import { parseSkuMap } from '@/lib/product-payload'
 import { motion, AnimatePresence } from 'framer-motion'
+import { Rocket, AlertTriangle } from 'lucide-react'
 
 const EASE_OUT: [number, number, number, number] = [0.22, 1, 0.36, 1]
 
@@ -184,7 +186,7 @@ export default function StepUploadShopify() {
   }
 
   return (
-    <Card icon="🚀" title="Step 3 · Publish to Shopify" subtitle="Creates products via REST + GraphQL. Confirmation required.">
+    <Card icon={<Rocket className="w-5 h-5" aria-hidden="true" />} title="Step 3 · Publish to Shopify" subtitle="Creates products via REST + GraphQL. Confirmation required.">
 
       {!allOk && (
         <motion.div
@@ -272,55 +274,45 @@ export default function StepUploadShopify() {
       )}
 
       {/* Confirm dialog */}
-      <AnimatePresence>
-        {showConfirm && (
-          <motion.div
-            initial={{ opacity: 0, scale: 0.97, y: 8 }}
-            animate={{ opacity: 1, scale: 1, y: 0 }}
-            exit={{ opacity: 0, scale: 0.97, y: 8 }}
-            transition={{ duration: 0.25, ease: EASE_OUT }}
-            role="alertdialog"
-            aria-label="Confirm upload"
-            className="glass-card p-5"
-            style={{ borderColor: 'var(--warning-border)' }}
-          >
-            <div className="flex items-center gap-2 mb-3">
-              <svg viewBox="0 0 24 24" fill="none" stroke="var(--warning-mid)" strokeWidth={2} strokeLinecap="round" strokeLinejoin="round" className="w-5 h-5 flex-shrink-0" aria-hidden="true">
-                <path d="M10.29 3.86L1.82 18a2 2 0 0 0 1.71 3h16.94a2 2 0 0 0 1.71-3L13.71 3.86a2 2 0 0 0-3.42 0z" /><line x1="12" y1="9" x2="12" y2="13" /><line x1="12" y1="17" x2="12.01" y2="17" />
-              </svg>
-              <p className="font-bold text-base" style={{ color: 'var(--text-primary)' }}>Confirm upload</p>
-            </div>
-            <p className="text-sm mb-3" style={{ color: 'var(--text-secondary)' }}>
-              This will create{' '}
-              <strong style={{ color: 'var(--text-primary)' }}>{total} product{total !== 1 ? 's' : ''}</strong>{' '}
-              as <strong style={{ color: 'var(--text-primary)' }}>drafts</strong> in Shopify. This cannot be undone automatically.
+      <Modal
+        open={showConfirm}
+        onClose={() => setShowConfirm(false)}
+        title={
+          <span className="flex items-center gap-2">
+            <AlertTriangle className="w-5 h-5 flex-shrink-0" style={{ color: 'var(--warning-mid)' }} aria-hidden="true" />
+            Confirm upload
+          </span>
+        }
+      >
+        <p className="text-sm mb-3" style={{ color: 'var(--text-secondary)' }}>
+          This will create{' '}
+          <strong style={{ color: 'var(--text-primary)' }}>{total} product{total !== 1 ? 's' : ''}</strong>{' '}
+          as <strong style={{ color: 'var(--text-primary)' }}>drafts</strong> in Shopify. This cannot be undone automatically.
+        </p>
+        <div className="rounded-xl px-4 py-3 mb-4 space-y-1.5" style={{ background: 'var(--bg-muted)' }}>
+          {state.rows.slice(0, 3).map((r, i) => (
+            <p key={i} className="text-xs flex items-center gap-2" style={{ color: 'var(--text-secondary)' }}>
+              <span style={{ color: 'var(--text-tertiary)' }} aria-hidden="true">·</span> {r.product_name}
             </p>
-            <div className="rounded-xl px-4 py-3 mb-4 space-y-1.5" style={{ background: 'var(--bg-muted)' }}>
-              {state.rows.slice(0, 3).map((r, i) => (
-                <p key={i} className="text-xs flex items-center gap-2" style={{ color: 'var(--text-secondary)' }}>
-                  <span style={{ color: 'var(--text-tertiary)' }} aria-hidden="true">·</span> {r.product_name}
-                </p>
-              ))}
-              {total > 3 && <p className="text-xs tabular-nums" style={{ color: 'var(--text-tertiary)' }}>… and {total - 3} more</p>}
-            </div>
-            <div className="flex gap-3">
-              <Button
-                variant="secondary"
-                className="flex-1"
-                onClick={() => setShowConfirm(false)}
-              >
-                Cancel
-              </Button>
-              <Button
-                className="flex-1"
-                onClick={runUpload}
-              >
-                Yes, upload now
-              </Button>
-            </div>
-          </motion.div>
-        )}
-      </AnimatePresence>
+          ))}
+          {total > 3 && <p className="text-xs tabular-nums" style={{ color: 'var(--text-tertiary)' }}>… and {total - 3} more</p>}
+        </div>
+        <div className="flex gap-3">
+          <Button
+            variant="secondary"
+            className="flex-1"
+            onClick={() => setShowConfirm(false)}
+          >
+            Cancel
+          </Button>
+          <Button
+            className="flex-1"
+            onClick={runUpload}
+          >
+            Yes, upload now
+          </Button>
+        </div>
+      </Modal>
 
       {/* Live progress */}
       <AnimatePresence>
