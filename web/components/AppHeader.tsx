@@ -47,7 +47,7 @@ export default function AppHeader({ title, subtitle, user, current }: Props) {
           </motion.div>
 
           {/* Nav */}
-          <NavLinks role={user.role} current={current} />
+          <NavLinks role={user.role} userName={user.name} current={current} />
         </div>
 
         <div className="flex items-center gap-3">
