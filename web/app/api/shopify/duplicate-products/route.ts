@@ -226,24 +226,29 @@ export async function POST(req: NextRequest) {
         const errors: string[] = []
         const duplicated: DuplicatedProduct[] = []
         const total = productIds.length
+        let completed = 0
+        const DUP_CONCURRENCY = 3
 
-        for (let i = 0; i < productIds.length; i++) {
-          const gid = productIds[i]
-
+        // Process up to DUP_CONCURRENCY products concurrently. Per-product steps
+        // stay sequential (each depends on the previous). The client's
+        // 429/THROTTLED backoff absorbs the added concurrency. PAUSE-tag and all
+        // write payloads are unchanged; `continue` → `return` so each product is
+        // counted once on completion regardless of which branch it exits.
+        const processOne = async (gid: string) => {
           try {
-            send(controller, 'progress', { current: i + 1, total, phase: 1, message: 'Fetching source…', productName: 'Loading…' })
+            send(controller, 'progress', { current: completed, total, phase: 1, message: 'Fetching source…', productName: 'Loading…' })
 
             const productData = await client.graphql<ProductResult>(getProductQuery, { id: gid })
             if (!productData.product) {
               errors.push(`Product ${gid} not found`)
               failed++
-              continue
+              return
             }
 
             const original = productData.product
             const originalHandle = original.handle
 
-            send(controller, 'progress', { current: i + 1, total, phase: 1, message: 'Fetching source…', productName: original.title })
+            send(controller, 'progress', { current: completed, total, phase: 1, message: 'Fetching source…', productName: original.title })
 
             if (transform?.urlSuffix) {
               const targetHandle = `${originalHandle}${transform.urlSuffix}`
@@ -251,11 +256,11 @@ export async function POST(req: NextRequest) {
               if (handleCheck.productByHandle) {
                 errors.push(`${original.title}: Handle "${targetHandle}" already exists. Skipped.`)
                 failed++
-                continue
+                return
               }
             }
 
-            send(controller, 'progress', { current: i + 1, total, phase: 2, message: 'Duplicating…', productName: original.title })
+            send(controller, 'progress', { current: completed, total, phase: 2, message: 'Duplicating…', productName: original.title })
 
             const newTitle = transform?.titleSuffix
               ? `${original.title}${transform.titleSuffix}`
@@ -270,19 +275,19 @@ export async function POST(req: NextRequest) {
             if (result.productDuplicate.userErrors.length > 0) {
               errors.push(`Duplicate ${original.title}: ${result.productDuplicate.userErrors.map(e => e.message).join(', ')}`)
               failed++
-              continue
+              return
             }
 
             const newProduct = result.productDuplicate.newProduct
             if (!newProduct) {
               errors.push(`${original.title}: No product returned`)
               failed++
-              continue
+              return
             }
 
             let finalHandle = newProduct.handle
 
-            send(controller, 'progress', { current: i + 1, total, phase: 3, message: 'Updating metadata…', productName: original.title })
+            send(controller, 'progress', { current: completed, total, phase: 3, message: 'Updating metadata…', productName: original.title })
 
             if (transform) {
               const updateInput: Record<string, unknown> = { id: newProduct.id }
@@ -322,7 +327,7 @@ export async function POST(req: NextRequest) {
                 }
               }
 
-              send(controller, 'progress', { current: i + 1, total, phase: 4, message: 'Updating prices…', productName: original.title })
+              send(controller, 'progress', { current: completed, total, phase: 4, message: 'Updating prices…', productName: original.title })
 
               try {
                 const newVariantsData = await client.graphql<NewVariantsResult>(newVariantsQuery, { id: newProduct.id })
@@ -378,6 +383,17 @@ export async function POST(req: NextRequest) {
             failed++
           }
         }
+
+        let nextIdx = 0
+        const dupWorker = async () => {
+          while (nextIdx < productIds.length) {
+            const idx = nextIdx++
+            await processOne(productIds[idx])
+            completed++
+            send(controller, 'progress', { current: completed, total, phase: 4, message: `Duplicated ${completed}/${total}`, productName: '' })
+          }
+        }
+        await Promise.all(Array.from({ length: Math.min(DUP_CONCURRENCY, productIds.length) }, () => dupWorker()))
 
         const tagForVariantsMetafield = transform?.tagSuffix?.trim()
         if (tagForVariantsMetafield && duplicated.length > 0) {
