@@ -2,6 +2,15 @@ import type { CollectionMetafieldDef } from '@/lib/collection-metafields'
 import type { RuleInput } from '@/lib/collection-rules'
 import { rgbToHex } from '@/lib/color'
 
+const MAX_RETRIES = 5
+const sleep = (ms: number) => new Promise(r => setTimeout(r, ms))
+// Exponential backoff with jitter; honor Retry-After when present.
+function backoffMs(attempt: number, retryAfterHeader?: string | null): number {
+  const ra = Number(retryAfterHeader)
+  if (ra > 0) return ra * 1000
+  return Math.min(500 * 2 ** attempt, 8000) + Math.floor(Math.random() * 250)
+}
+
 export interface CollectionSummary {
   id: string
   title: string
@@ -77,23 +86,49 @@ export class ShopifyClient {
   }
 
   async graphql<T = Record<string, unknown>>(query: string, variables?: object): Promise<T> {
-    const res = await fetch(this.graphqlUrl, {
-      method: 'POST',
-      headers: this.headers,
-      body: JSON.stringify({ query, variables: variables ?? {} }),
-    })
-    if (!res.ok) throw new Error(`GraphQL HTTP ${res.status}: ${await res.text()}`)
-    const json = await res.json()
-    if (json.errors) throw new Error(`GraphQL errors: ${JSON.stringify(json.errors)}`)
-    return json.data as T
+    // Retry on transient throttling so parallel callers degrade gracefully
+    // instead of throwing. Safe: a 429/THROTTLED means the op was NOT applied.
+    for (let attempt = 0; ; attempt++) {
+      const res = await fetch(this.graphqlUrl, {
+        method: 'POST',
+        headers: this.headers,
+        body: JSON.stringify({ query, variables: variables ?? {} }),
+      })
+      if (res.status === 429 && attempt < MAX_RETRIES) {
+        await sleep(backoffMs(attempt, res.headers.get('Retry-After')))
+        continue
+      }
+      if (!res.ok) throw new Error(`GraphQL HTTP ${res.status}: ${await res.text()}`)
+      const json = await res.json()
+      if (json.errors) {
+        const throttled = Array.isArray(json.errors)
+          && json.errors.some((e: { extensions?: { code?: string } }) => e?.extensions?.code === 'THROTTLED')
+        if (throttled && attempt < MAX_RETRIES) {
+          await sleep(backoffMs(attempt))
+          continue
+        }
+        throw new Error(`GraphQL errors: ${JSON.stringify(json.errors)}`)
+      }
+      return json.data as T
+    }
   }
 
   async restPost(path: string, body: object): Promise<Response> {
-    return fetch(`https://${this.store}/admin/api/${this.version}${path}`, {
-      method: 'POST',
-      headers: this.headers,
-      body: JSON.stringify(body),
-    })
+    // Retry ONLY on 429 (rate-limited → request was rejected, not processed).
+    // Never auto-retry on 5xx/timeout for POSTs: the create may have succeeded
+    // and a blind retry would duplicate the product.
+    for (let attempt = 0; ; attempt++) {
+      const res = await fetch(`https://${this.store}/admin/api/${this.version}${path}`, {
+        method: 'POST',
+        headers: this.headers,
+        body: JSON.stringify(body),
+      })
+      if (res.status === 429 && attempt < MAX_RETRIES) {
+        await sleep(backoffMs(attempt, res.headers.get('Retry-After')))
+        continue
+      }
+      return res
+    }
   }
 
   // ── Metafield definitions ────────────────────────────────────────────────
