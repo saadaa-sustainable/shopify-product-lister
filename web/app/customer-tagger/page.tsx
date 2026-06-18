@@ -3,11 +3,9 @@
 import { useState, type ReactNode } from 'react'
 import { motion, AnimatePresence } from 'framer-motion'
 import { stagger } from '@/lib/motion'
-import { ClipboardList, ChevronDown, X, Search, Fingerprint, MapPin, BarChart3, Target, ShoppingBag, Ruler, CreditCard, Pin, User, Tag as TagIcon, CheckCircle2 } from 'lucide-react'
-import HelpTips from '@/components/ui/HelpTips'
+import { ClipboardList, ChevronDown, Search, Fingerprint, MapPin, BarChart3, Target, ShoppingBag, Ruler, CreditCard, Pin, User, Tag as TagIcon, CheckCircle2 } from 'lucide-react'
 import { Button } from '@/components/ui/Button'
-import { Input } from '@/components/ui/Input'
-import { Select } from '@/components/ui/Select'
+import { FilterBar } from '@/components/ui/FilterBar'
 import { Tag } from '@/components/ui/Tag'
 import { Spinner } from '@/components/ui/Spinner'
 import { EmptyState } from '@/components/ui/EmptyState'
@@ -292,104 +290,22 @@ export default function CustomerTaggerPage() {
         initial={{ opacity: 0, y: 10 }}
         animate={{ opacity: 1, y: 0 }}
         transition={{ duration: 0.25, ease: [0.22, 1, 0.36, 1], delay: 0.06 }}
-        className="card p-4 sm:p-5"
       >
-        <h2 className="font-semibold text-xs sm:text-base mb-2" style={{ color: 'var(--text-primary)' }}>
-          Search Customers
-        </h2>
-        <div className="mb-3 sm:mb-4">
-          <HelpTips tips={TAGGER_TIPS} label="How does this work?" />
-        </div>
-
-        <div className="space-y-2 sm:space-y-3" role="group" aria-label="Filter rules">
-          {filters.map((rule) => (
-            <div key={rule.id} className="flex flex-col sm:flex-row gap-1.5 sm:gap-2">
-              <div className="flex gap-1.5 sm:gap-2">
-                <div className="flex-1 sm:flex-none sm:w-40">
-                  <Select
-                    value={rule.field}
-                    onChange={e => updateRule(rule.id, { field: e.target.value as CustomerFilterField })}
-                    className="text-xs sm:text-sm"
-                    aria-label="Filter field"
-                  >
-                    {FIELDS.map(f => (
-                      <option key={f.value} value={f.value}>{f.label}</option>
-                    ))}
-                  </Select>
-                </div>
-
-                <div className="flex-1 sm:flex-none sm:w-44">
-                  <Select
-                    value={rule.operator}
-                    onChange={e => updateRule(rule.id, { operator: e.target.value as CustomerFilterOperator })}
-                    className="text-xs sm:text-sm"
-                    aria-label="Filter operator"
-                  >
-                    {OPERATORS.map(o => (
-                      <option key={o.value} value={o.value}>{o.label}</option>
-                    ))}
-                  </Select>
-                </div>
-
-                {filters.length > 1 && (
-                  <Button
-                    variant="danger"
-                    size="sm"
-                    onClick={() => removeRule(rule.id)}
-                    className="sm:hidden"
-                    aria-label="Remove rule"
-                  >
-                    <X className="w-4 h-4" />
-                  </Button>
-                )}
-              </div>
-
-              <div className="flex gap-1.5 sm:gap-2 flex-1">
-                <Input
-                  type="text"
-                  value={rule.value}
-                  onChange={e => updateRule(rule.id, { value: e.target.value })}
-                  placeholder="Search..."
-                  className="flex-1 text-xs sm:text-sm"
-                  aria-label="Filter value"
-                  onKeyDown={e => { if (e.key === 'Enter') searchCustomers() }}
-                />
-
-                {filters.length > 1 && (
-                  <Button
-                    variant="ghost"
-                    size="sm"
-                    onClick={() => removeRule(rule.id)}
-                    className="hidden sm:flex"
-                    aria-label="Remove rule"
-                    style={{ color: 'var(--error-text)' }}
-                  >
-                    <X className="w-4 h-4" />
-                  </Button>
-                )}
-              </div>
-            </div>
-          ))}
-        </div>
-
-        <div className="flex flex-col-reverse sm:flex-row sm:items-center gap-2 sm:gap-3 mt-3 sm:mt-4">
-          <button
-            onClick={addRule}
-            className="text-xs sm:text-sm font-semibold text-center sm:text-left"
-            style={{ color: 'var(--accent-yellow)', minHeight: 36 }}
-          >
-            + Add Rule
-          </button>
-          <Button
-            variant="primary"
-            size="md"
-            onClick={searchCustomers}
-            loading={loading}
-            className="w-full sm:w-auto"
-          >
-            {loading ? 'Searching…' : 'Search'}
-          </Button>
-        </div>
+        <FilterBar
+          filters={filters}
+          fields={FIELDS}
+          operators={OPERATORS}
+          loading={loading}
+          tips={TAGGER_TIPS}
+          onUpdateRule={updateRule as (id: string, updates: { field?: string; operator?: string; value?: string }) => void}
+          onAddRule={addRule}
+          onRemoveRule={removeRule}
+          onSearch={searchCustomers}
+          title="Filter customers"
+          subtitle="Search by ID, email, name, city…"
+          valuePlaceholder="Search..."
+          helpLabel="How does this work?"
+        />
       </motion.div>
 
       {/* Customer List — staggered entrance */}
