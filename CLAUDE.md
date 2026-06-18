@@ -19,8 +19,8 @@ Output Mode: CAVEMAN — ultra-concise, no filler, straight to findings.
 Next.js bulk Shopify product uploader. Excel → validate → multi-phase write (products + metafields + channel publishing + AI tags). Google Sheet logging. Single-store.
 
 **Primary UI:** `cd web && npm run dev` → `localhost:3000`
-**Regen template:** `python create_template.py`
-**Refresh metafields:** `python fetch_metafields.py`
+**Regen template:** `python tools/create_template.py`
+**Refresh metafields:** `python tools/fetch_metafields.py`
 
 ## Config
 `.env`: `SHOPIFY_STORE`, `SHOPIFY_ACCESS_TOKEN`, `SHOPIFY_API_VERSION` (default `2024-10`). Optional: `GOOGLE_SHEETS_CREDENTIALS_PATH`, `GOOGLE_SHEET_ID`, `ANTHROPIC_API_KEY`.

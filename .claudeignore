@@ -11,11 +11,8 @@ __pycache__/
 *.pyc
 *.pyo
 
-# Legacy dead code
-legacy/
-
 # Large data / cache files
-metafield_definitions.json
+tools/metafield_definitions.json
 .code-review-graph/
 
 # Secrets / credentials

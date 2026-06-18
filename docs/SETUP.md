@@ -6,7 +6,7 @@ Do these once. After this, daily use is just `run_ui.bat`.
 
 ```
 py -m venv .venv
-.venv\Scripts\python.exe -m pip install -r requirements.txt
+.venv\Scripts\python.exe -m pip install -r tools/requirements.txt
 ```
 
 ## 2. Shopify custom app
@@ -52,10 +52,10 @@ ANTHROPIC_API_KEY=
 ## 5. Prime the metafield definitions cache
 
 ```
-.venv\Scripts\python.exe fetch_metafields.py
+.venv\Scripts\python.exe tools/fetch_metafields.py
 ```
 
-Writes `metafield_definitions.json` — one-time, refresh by deleting the file.
+Writes `tools/metafield_definitions.json` — one-time, refresh by deleting the file.
 
 ## 6. Launch
 

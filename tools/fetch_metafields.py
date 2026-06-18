@@ -13,6 +13,9 @@ from dotenv import load_dotenv
 
 load_dotenv()
 
+# Anchor output to this script's directory so it lands in tools/ regardless of cwd.
+OUTPUT_FILE = os.path.join(os.path.dirname(os.path.abspath(__file__)), "metafield_definitions.json")
+
 STORE   = os.getenv("SHOPIFY_STORE", "").strip()
 TOKEN   = os.getenv("SHOPIFY_ACCESS_TOKEN", "").strip()
 VERSION = os.getenv("SHOPIFY_API_VERSION", "2024-10").strip()
@@ -91,9 +94,9 @@ def main():
         print(f"{i:>3}  {name:<28} {ns:<14} {key:<28} {t:<32}")
 
     # Also dump raw JSON for reference
-    with open("metafield_definitions.json", "w", encoding="utf-8") as f:
+    with open(OUTPUT_FILE, "w", encoding="utf-8") as f:
         json.dump(defs, f, indent=2)
-    print("\nRaw JSON saved to: metafield_definitions.json")
+    print(f"\nRaw JSON saved to: {OUTPUT_FILE}")
 
 
 if __name__ == "__main__":

@@ -1,13 +1,16 @@
 """
 Generates a pre-formatted Excel template for the Shopify Product Lister.
-Run:  python create_template.py
+Run:  python tools/create_template.py
 """
+
+import os
 
 import openpyxl
 from openpyxl.styles import Font, PatternFill, Alignment, Border, Side
 from openpyxl.utils import get_column_letter
 
-OUTPUT_FILE = "products_template.xlsx"
+# Anchor output to this script's directory so it lands in tools/ regardless of cwd.
+OUTPUT_FILE = os.path.join(os.path.dirname(os.path.abspath(__file__)), "products_template.xlsx")
 
 COLUMNS = [
     # (header, width, note)

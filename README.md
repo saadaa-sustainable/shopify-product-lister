@@ -1,18 +1,36 @@
 # Shopify Product Lister
 
-Bulk-upload products to **saadaa-design.myshopify.com** from an Excel file. Validates every reference against your live store before writing, creates products with typed metafields, publishes to all 13 sales channels, sets the Shopify Standard Taxonomy category, and logs each upload to a Google Sheet.
+Bulk-upload products to **saadaa-design.myshopify.com** from an Excel file. A private **Next.js** web app: validates every reference against your live store before writing, creates products with typed metafields, publishes to all sales channels, sets the Shopify Standard Taxonomy category, and logs each upload to a Google Sheet.
+
+It also bundles tools for image management, product duplication, collections, a color repository, and customer tagging.
 
 ## Quick start
 
-Double-click `run_ui.bat`. Browser opens at **http://localhost:8501**.
+```bash
+cd web
+npm install
+npm run dev
+```
 
-Workflow in the UI:
+Open **http://localhost:3000** and log in. First-time machine? See [`docs/SETUP.md`](docs/SETUP.md).
 
-1. **Download template** (sidebar button) → open in Excel → fill the **Products** sheet starting at row 2 → save.
-2. **Upload** the file in Step 1.
-3. **Run pre-flight checks** (Step 2) — resolves every product handle and metaobject handle against your store. Fix any issues in Excel and re-validate.
-4. **Upload to Shopify** (Step 3) — confirm in the modal. Products are created as **Draft**, published to all sales channels, with category and metafields set.
-5. **Results** (Step 4) — table of outcomes, downloadable `upload_results.xlsx`, Google Sheet logged.
+### Roles
+
+Each person logs in with their own password and sees only what they need.
+
+| Role | Sees | Can do |
+|---|---|---|
+| **Admin** | Dashboard + Image Manager + Admin panel | Upload products, manage images, manage team members & passwords |
+| **Uploader** | Dashboard | Upload products via Excel |
+| **Graphic** | Image Manager | Upload, reorder, delete product images |
+
+### Upload workflow
+
+1. **Download template** (sidebar) → open in Excel → fill the **Products** sheet from row 2 → save.
+2. **Upload** the file (Step 1) — parsed in-browser instantly.
+3. **Validate** (Step 2) — resolves every product handle and metaobject handle against your store. Fix issues in Excel and re-validate.
+4. **Upload to Shopify** (Step 3) — confirm in the modal. Each product is created as **Draft**, gets metafields, category, and is published to all sales channels.
+5. **Results** (Step 4) — per-product status, Shopify admin links, downloadable `upload_results.xlsx`, Google Sheet logged.
 
 ## Excel column reference
 
@@ -48,17 +66,22 @@ Workflow in the UI:
 
 To add more metafields later: add a column named `metafield_<namespace>.<key>`. The tool auto-detects it, looks up its type from the store's definitions, and serializes correctly.
 
-## First-time setup
+## Python tooling (`tools/`)
 
-If you're on a fresh machine, see `SETUP.md` (next section).
+Maintenance scripts, run from the repo root:
+
+```bash
+python tools/create_template.py     # regenerate products_template.xlsx
+python tools/fetch_metafields.py    # refresh metafield_definitions.json from the store
+```
+
+Deps: `pip install -r tools/requirements.txt`.
 
 ## Troubleshooting
 
 **"Could not list sales channels"** → The Shopify app is missing `read_publications` / `write_publications` scopes. Shopify admin → Settings → Apps and sales channels → Develop apps → [your app] → Configure Admin API scopes → tick both → Save → Install app (generates a new token) → update `SHOPIFY_ACCESS_TOKEN` in `.env`.
 
-**Metafield definitions out of date** → Delete `metafield_definitions.json` or run `python fetch_metafields.py`.
-
-**UI shows stale class errors after I edited code** → Restart the Streamlit server (`@st.cache_resource` holds onto old class instances across hot-reloads). `run_ui.bat` restarts it fresh.
+**Metafield definitions out of date** → Delete `tools/metafield_definitions.json` or run `python tools/fetch_metafields.py`.
 
 **Google Sheet not logging** → Confirm the sheet is shared with the service account email (from `service_account.json`'s `client_email` field) as Editor.
 
@@ -66,8 +89,11 @@ If you're on a fresh machine, see `SETUP.md` (next section).
 
 ## What's not in scope
 
-The CLI (`python main.py file.xlsx`) exists but is **legacy** — predates the multi-phase architecture. It won't publish to channels, set categories, or do AI tag enrichment. Always use the UI for real uploads.
+Product **updates** (modifying existing products) are not part of the bulk Excel flow — only **create**. To tweak an uploaded product, edit it in Shopify admin or use the in-app Duplicate / Collections tools.
 
-Product **updates** (modifying existing products) are not supported. Only **create** is implemented. If you need to tweak an uploaded product, do it in Shopify admin.
+## More docs
 
-Image upload is not supported — add images manually in Shopify admin after creation.
+- [`docs/SETUP.md`](docs/SETUP.md) — fresh-machine setup
+- [`docs/PROJECT_DOCS.md`](docs/PROJECT_DOCS.md) — full project documentation
+- [`docs/architecture.md`](docs/architecture.md) — architecture reference
+- [`CLAUDE.md`](CLAUDE.md) — conventions & rules for AI agents

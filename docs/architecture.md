@@ -74,4 +74,4 @@ Stepper is `position: fixed` (not sticky — Streamlit iframe breaks sticky). `_
 | `sheet_logger.py` | Sheets audit log |
 | `main.py` | Validation, payload builder, parsers, CLI (legacy) |
 | `app.py` | Streamlit UI, CSS, confetti |
-| `create_template.py` | Column schema, sample data |
+| `tools/create_template.py` | Column schema, sample data |

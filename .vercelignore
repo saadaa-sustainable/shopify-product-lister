@@ -3,9 +3,9 @@
 .venv/
 __pycache__/
 *.pyc
-requirements.txt
+tools/requirements.txt
 run_ui.bat
-metafield_definitions.json
+tools/metafield_definitions.json
 upload_results.xlsx
 service_account.json
 .env

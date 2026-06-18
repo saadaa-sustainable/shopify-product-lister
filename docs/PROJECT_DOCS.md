@@ -168,8 +168,11 @@ shopify-product-lister/
 │   └── tsconfig.json
 ├── scripts/
 │   └── send-email.gs             ← Google Apps Script source (deploy separately)
-├── (legacy Python files)         ← Original Streamlit tool, kept for reference
-└── PROJECT_DOCS.md               ← This file
+└── docs/
+    ├── PROJECT_DOCS.md           ← This file
+    ├── architecture.md
+    ├── SETUP.md
+    └── SKILLS.md
 ```
 
 ---

@@ -4,7 +4,7 @@ $dest = "D:\Claude Code\shopify-product-lister-code-v2.zip"
 if (Test-Path $dest) { Remove-Item $dest }
 
 $excludeDirs  = @('.venv','.git','node_modules','.next','__pycache__','.claude','.kiro')
-$excludeFiles = @('.env','.env.local','service_account.json','tmp_b64.txt','metafield_definitions.json','make-zip.ps1')
+$excludeFiles = @('.env','.env.local','service_account.json','tmp_b64.txt','tools/metafield_definitions.json','make-zip.ps1')
 $excludeExt   = @('.pyc')
 
 Add-Type -Assembly "System.IO.Compression.FileSystem"

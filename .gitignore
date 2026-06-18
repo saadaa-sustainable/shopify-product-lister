@@ -35,7 +35,7 @@ desktop.ini
 
 # Generated output / cache
 upload_results.xlsx
-metafield_definitions.json
+tools/metafield_definitions.json
 *.log
 output/
 tmp/
