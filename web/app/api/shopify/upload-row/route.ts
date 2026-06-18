@@ -69,28 +69,37 @@ export async function POST(req: NextRequest) {
         const handle = created.handle ?? ''
         const ownerGid = `gid://shopify/Product/${shopifyId}`
 
-        // Phase 2 — metafields
-        send('progress', { phase: 2, message: 'Setting metafields…' })
+        // Phases 2–4 each depend only on the product GID from Phase 1, NOT on
+        // each other, so run them concurrently: time becomes max(2,3,4) instead
+        // of 2+3+4. Create (Phase 1) stays strictly first. Throttling is handled
+        // by ShopifyClient's 429/THROTTLED backoff.
+        send('progress', { phase: 2, message: 'Setting metafields, category & channels…' })
+
         const mfOutcomes: MetafieldOutcome[] = []
-        const typedInputs: { namespace: string; key: string; type: string; value: string; ownerId: string }[] = []
-        const inputToOutcomeIdx: number[] = []
+        let categorySet: string | undefined
+        const categoryErrors: string[] = []
+        let channelsPublished = 0
+        let channelsErrors: string[] = []
 
-        for (const { col, ns, key, raw } of metafieldColumns(row)) {
-          const def = client.getMetafieldDef(ns, key)
-          if (!def) { mfOutcomes.push({ namespace: ns, key, status: 'error', detail: 'definition not found' }); continue }
-          try {
-            const result = await buildMetafieldValue(def, raw, client)
-            if (!result) { mfOutcomes.push({ namespace: ns, key, status: 'skipped', detail: 'empty' }); continue }
-            inputToOutcomeIdx.push(mfOutcomes.length)
-            mfOutcomes.push({ namespace: ns, key, status: 'pending', detail: '' })
-            typedInputs.push({ namespace: ns, key, type: result.typeName, value: result.value, ownerId: ownerGid })
-          } catch (e) {
-            const msg = e instanceof MetafieldValueError || e instanceof UnsupportedMetafieldType ? e.message : String(e)
-            mfOutcomes.push({ namespace: ns, key, status: 'error', detail: msg })
+        // Phase 2 — metafields
+        const runMetafields = async () => {
+          const typedInputs: { namespace: string; key: string; type: string; value: string; ownerId: string }[] = []
+          const inputToOutcomeIdx: number[] = []
+          for (const { ns, key, raw } of metafieldColumns(row)) {
+            const def = client.getMetafieldDef(ns, key)
+            if (!def) { mfOutcomes.push({ namespace: ns, key, status: 'error', detail: 'definition not found' }); continue }
+            try {
+              const result = await buildMetafieldValue(def, raw, client)
+              if (!result) { mfOutcomes.push({ namespace: ns, key, status: 'skipped', detail: 'empty' }); continue }
+              inputToOutcomeIdx.push(mfOutcomes.length)
+              mfOutcomes.push({ namespace: ns, key, status: 'pending', detail: '' })
+              typedInputs.push({ namespace: ns, key, type: result.typeName, value: result.value, ownerId: ownerGid })
+            } catch (e) {
+              const msg = e instanceof MetafieldValueError || e instanceof UnsupportedMetafieldType ? e.message : String(e)
+              mfOutcomes.push({ namespace: ns, key, status: 'error', detail: msg })
+            }
           }
-        }
-
-        if (typedInputs.length > 0) {
+          if (typedInputs.length === 0) return
           try {
             const gqlRes = await client.graphql<{ metafieldsSet: { metafields: { namespace: string; key: string }[]; userErrors: { field: string; message: string }[] } }>(
               `mutation Set($metafields: [MetafieldsSetInput!]!) { metafieldsSet(metafields: $metafields) { metafields { namespace key } userErrors { field message } } }`,
@@ -117,10 +126,8 @@ export async function POST(req: NextRequest) {
         }
 
         // Phase 3 — taxonomy category
-        send('progress', { phase: 3, message: 'Setting category…' })
-        let categorySet: string | undefined
-        const categoryErrors: string[] = []
-        if (suggested) {
+        const runCategory = async () => {
+          if (!suggested) return
           try {
             const catGid = await client.findTaxonomyCategoryId(suggested)
             if (catGid) {
@@ -134,8 +141,13 @@ export async function POST(req: NextRequest) {
         }
 
         // Phase 4 — publish channels
-        send('progress', { phase: 4, message: 'Publishing to channels…' })
-        const { published: channelsPublished, errors: channelsErrors } = await client.publishToAllChannels(ownerGid)
+        const runPublish = async () => {
+          const { published, errors } = await client.publishToAllChannels(ownerGid)
+          channelsPublished = published
+          channelsErrors = errors
+        }
+
+        await Promise.all([runMetafields(), runCategory(), runPublish()])
 
         const anyMfError   = mfOutcomes.some(m => m.status === 'error')
         const anyChanError = channelsErrors.length > 0
