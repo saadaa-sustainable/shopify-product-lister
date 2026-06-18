@@ -1,5 +1,4 @@
-import AppHeader from '@/components/AppHeader'
-import { AnimatedMain } from '@/components/AnimatedLayout'
+import AppShell from '@/components/AppShell'
 import { getSessionUser } from '@/lib/auth'
 import { redirect } from 'next/navigation'
 
@@ -10,14 +9,13 @@ export default async function ColorsLayout({ children }: { children: React.React
   }
 
   return (
-    <div className="min-h-screen flex flex-col" style={{ background: 'var(--bg-base)' }}>
-      <AppHeader
-        title="Colors"
-        subtitle="Swatch library · tap to copy"
-        user={user}
-        current="colors"
-      />
-      <AnimatedMain>{children}</AnimatedMain>
-    </div>
+    <AppShell
+      title="Colors"
+      subtitle="Swatch library · tap to copy"
+      user={user}
+      current="colors"
+    >
+      {children}
+    </AppShell>
   )
 }

@@ -9,6 +9,7 @@ import { X, Upload, Copy, Library, Palette, ImageIcon, Users, Settings, type Luc
 interface Props {
   role: string
   userName?: string
+  mobileOnly?: boolean
   current: 'home' | 'dashboard' | 'graphic' | 'admin' | 'duplicate' | 'customer-tagger' | 'collections' | 'colors'
 }
 
@@ -27,7 +28,7 @@ const NAV_ICONS: Record<string, LucideIcon> = {
   admin: Settings,
 }
 
-export default function NavLinks({ role, userName, current }: Props) {
+export default function NavLinks({ role, userName, mobileOnly, current }: Props) {
   const [mobileOpen, setMobileOpen] = useState(false)
   const [mounted, setMounted] = useState(false)
   const menuRef = useRef<HTMLDivElement>(null)
@@ -66,19 +67,21 @@ export default function NavLinks({ role, userName, current }: Props) {
 
   return (
     <>
-      {/* Desktop nav */}
-      <nav className="hidden md:flex items-center gap-1">
-        {visible.map(l => (
-          <Link
-            key={l.href}
-            href={l.href}
-            className="px-3 py-1.5 rounded-lg text-xs font-semibold transition-all border"
-            style={linkStyle(l.id)}
-          >
-            {l.label}
-          </Link>
-        ))}
-      </nav>
+      {/* Desktop nav — hidden when the app sidebar owns desktop navigation */}
+      {!mobileOnly && (
+        <nav className="hidden md:flex items-center gap-1">
+          {visible.map(l => (
+            <Link
+              key={l.href}
+              href={l.href}
+              className="px-3 py-1.5 rounded-lg text-xs font-semibold transition-all border"
+              style={linkStyle(l.id)}
+            >
+              {l.label}
+            </Link>
+          ))}
+        </nav>
+      )}
 
       {/* Mobile hamburger */}
       <div className="md:hidden" style={{ order: -1 }}>

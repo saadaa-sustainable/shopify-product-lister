@@ -1,0 +1,32 @@
+import { Upload, Copy, Library, Palette, ImageIcon, Users, Settings, type LucideIcon } from 'lucide-react'
+
+export type NavId =
+  | 'home' | 'dashboard' | 'duplicate' | 'collections'
+  | 'colors' | 'graphic' | 'customer-tagger' | 'admin'
+
+export const NAV_GROUPS = ['Create', 'Catalog', 'Customers', 'Settings'] as const
+export type NavGroup = (typeof NAV_GROUPS)[number]
+
+export interface NavItem {
+  href: string
+  label: string
+  id: NavId
+  roles: string[]
+  group: NavGroup
+  icon: LucideIcon
+}
+
+// Single source of truth for primary navigation (sidebar + mobile drawer + home launcher).
+export const NAV_ITEMS: NavItem[] = [
+  { href: '/dashboard',       label: 'Upload',        id: 'dashboard',       roles: ['admin', 'uploader'],            group: 'Create',    icon: Upload },
+  { href: '/duplicate',       label: 'Duplicate',     id: 'duplicate',       roles: ['admin', 'uploader'],            group: 'Create',    icon: Copy },
+  { href: '/collections',     label: 'Collections',   id: 'collections',     roles: ['admin', 'uploader'],            group: 'Catalog',   icon: Library },
+  { href: '/colors',          label: 'Colors',        id: 'colors',          roles: ['admin', 'uploader', 'graphic'], group: 'Catalog',   icon: Palette },
+  { href: '/graphic',         label: 'Images',        id: 'graphic',         roles: ['admin', 'graphic'],             group: 'Catalog',   icon: ImageIcon },
+  { href: '/customer-tagger', label: 'Tag Customers', id: 'customer-tagger', roles: ['admin'],                        group: 'Customers', icon: Users },
+  { href: '/admin',           label: 'Admin',         id: 'admin',           roles: ['admin'],                        group: 'Settings',  icon: Settings },
+]
+
+export function navItemsForRole(role: string): NavItem[] {
+  return NAV_ITEMS.filter(i => i.roles.includes(role))
+}

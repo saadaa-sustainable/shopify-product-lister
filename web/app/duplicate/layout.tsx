@@ -1,5 +1,4 @@
-import AppHeader from '@/components/AppHeader'
-import { AnimatedMain } from '@/components/AnimatedLayout'
+import AppShell from '@/components/AppShell'
 import { getSessionUser } from '@/lib/auth'
 import { redirect } from 'next/navigation'
 
@@ -10,17 +9,13 @@ export default async function DuplicateLayout({ children }: { children: React.Re
   }
 
   return (
-    <div className="min-h-screen flex flex-col" style={{ background: 'var(--bg-base)' }}>
-      <AppHeader
-        title="Duplicate"
-        subtitle="Search · transform · duplicate products"
-        user={user}
-        current="duplicate"
-      />
-
-      <AnimatedMain>
-        {children}
-      </AnimatedMain>
-    </div>
+    <AppShell
+      title="Duplicate"
+      subtitle="Search · transform · duplicate products"
+      user={user}
+      current="duplicate"
+    >
+      {children}
+    </AppShell>
   )
 }

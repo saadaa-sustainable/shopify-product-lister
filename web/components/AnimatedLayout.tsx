@@ -36,7 +36,7 @@ export function AnimatedStepper({ children }: { children: ReactNode }) {
       variants={fadeIn}
       initial="hidden"
       animate="visible"
-      className="sticky top-[52px] z-30"
+      className="sticky top-[57px] z-30"
       style={{ background: 'var(--glass-bg)', backdropFilter: 'blur(var(--glass-blur))' }}
     >
       {children}

@@ -82,6 +82,8 @@
   --shadow-md: 0 4px 16px rgba(22, 21, 19, 0.08);
   --shadow-lg: 0 8px 32px rgba(22, 21, 19, 0.10);
   --shadow-xl: 0 16px 48px rgba(22, 21, 19, 0.12);
+  --shadow-card: 0 1px 2px rgba(22, 21, 19, 0.05), 0 14px 30px -14px rgba(22, 21, 19, 0.18);
+  --dot-grid: rgba(22, 21, 19, 0.035);
 
   /* ── Spacing scale ───────────────────────────────────────── */
   --space-1: 4px;   --space-2: 8px;   --space-3: 12px;  --space-4: 16px;
@@ -183,6 +185,8 @@ html.dark {
   --shadow-md: 0 4px 16px rgba(0, 0, 0, 0.4);
   --shadow-lg: 0 8px 32px rgba(0, 0, 0, 0.5);
   --shadow-xl: 0 16px 48px rgba(0, 0, 0, 0.6);
+  --shadow-card: 0 1px 2px rgba(0, 0, 0, 0.35), 0 14px 30px -14px rgba(0, 0, 0, 0.6);
+  --dot-grid: rgba(255, 255, 255, 0.022);
 
   /* ── Legacy variable mappings ────────────────────────────── */
   --bg:      var(--bg-base);
@@ -235,8 +239,17 @@ body {
 .solid-card {
   background: var(--bg-white);
   border: 1px solid var(--border-primary);
-  border-radius: 16px;
-  box-shadow: var(--shadow-md);
+  border-radius: 18px;
+  box-shadow: var(--shadow-card);
+}
+
+/* Textured app canvas — faint warm dot-grid behind content for depth.
+   Cards sit on top as solid surfaces; the grid shows in the gutters. */
+.app-canvas {
+  background-color: var(--bg-base);
+  background-image: radial-gradient(var(--dot-grid) 1px, transparent 1.5px);
+  background-size: 22px 22px;
+  background-attachment: fixed;
 }
 
 .glass-card-hover {
