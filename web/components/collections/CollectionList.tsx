@@ -194,7 +194,7 @@ export default function CollectionList({ onOpen, onCreate, onBulkEdit, canCreate
       {/* Grid */}
       {loading ? (
         <div
-          className="grid grid-cols-2 lg:grid-cols-4 gap-2.5 sm:gap-4"
+          className="grid grid-cols-2 sm:grid-cols-3 lg:grid-cols-4 gap-3 sm:gap-4"
           aria-hidden="true"
         >
           {Array.from({ length: 8 }).map((_, i) => (
@@ -226,39 +226,36 @@ export default function CollectionList({ onOpen, onCreate, onBulkEdit, canCreate
         </div>
       ) : (
         <motion.div
-          className="grid grid-cols-2 lg:grid-cols-4 gap-2.5 sm:gap-4"
+          className="grid grid-cols-2 sm:grid-cols-3 lg:grid-cols-4 gap-3 sm:gap-4"
           variants={gridContainer(items.length)}
           initial="hidden"
           animate="visible"
         >
-          {items.map((c, i) => {
-            const feature = !searched && i === 0
+          {items.map((c) => {
             const isSel = selected.has(c.id)
             return (
               <motion.button
                 key={c.id}
                 variants={stagger.item}
                 onClick={() => (selectMode ? toggleSel(c.id) : onOpen({ id: c.id, title: c.title }))}
-                className={`group text-left rounded-xl sm:rounded-2xl border overflow-hidden flex flex-col transition-all duration-200 hover:-translate-y-0.5 active:scale-[0.98] ${feature ? 'lg:col-span-2 lg:row-span-2' : ''}`}
+                className="group solid-card text-left overflow-hidden flex flex-col transition-transform duration-200 hover:-translate-y-1 active:scale-[0.98]"
                 style={{
-                  background: 'var(--surface)',
-                  borderColor: isSel ? 'var(--accent)' : 'var(--border)',
-                  boxShadow: 'var(--shadow-sm)',
+                  borderColor: isSel ? 'var(--accent)' : undefined,
                   outline: isSel ? '2px solid var(--accent)' : 'none',
                 }}
                 aria-pressed={selectMode ? isSel : undefined}
                 aria-label={selectMode ? `${isSel ? 'Deselect' : 'Select'} ${c.title}` : `Open ${c.title}`}
               >
-                <div
-                  className={`relative overflow-hidden aspect-[4/3] ${feature ? 'lg:aspect-auto lg:flex-1' : ''}`}
-                  style={{ background: 'var(--bg-muted)' }}
-                >
+                <div className="relative aspect-[4/3] overflow-hidden" style={{ background: 'var(--bg-muted)' }}>
                   {c.image ? (
                     // eslint-disable-next-line @next/next/no-img-element
-                    <img src={cdnImg(c.image, 200)} width={200} height={150} alt="" loading="lazy" decoding="async" className="w-full h-full object-contain transition-transform duration-500 group-hover:scale-105" />
+                    <img src={cdnImg(c.image, 280)} width={280} height={210} alt="" loading="lazy" decoding="async" className="w-full h-full object-cover transition-transform duration-500 group-hover:scale-105" />
                   ) : (
-                    <div className="w-full h-full flex items-center justify-center" style={{ color: 'var(--text3)' }}>
-                      <GridIcon size={feature ? 40 : 26} />
+                    <div
+                      className="absolute inset-0 flex items-center justify-center"
+                      style={{ color: 'var(--text-tertiary)', background: 'radial-gradient(circle at 50% 38%, var(--accent-warm-tint), transparent 72%)' }}
+                    >
+                      <GridIcon size={28} />
                     </div>
                   )}
                   <span className="absolute top-2.5 left-2.5">
@@ -279,12 +276,12 @@ export default function CollectionList({ onOpen, onCreate, onBulkEdit, canCreate
                     </span>
                   )}
                 </div>
-                <div className="p-2.5 sm:p-3 flex items-center justify-between gap-2">
+                <div className="p-3 flex items-center justify-between gap-2" style={{ borderTop: '1px solid var(--border-soft)' }}>
                   <div className="min-w-0">
-                    <p className={`font-semibold truncate text-xs sm:text-sm ${feature ? 'lg:text-base' : ''}`} style={{ color: 'var(--text)' }}>{c.title}</p>
-                    <p className="text-[10px] sm:text-[11px] tabular-nums" style={{ color: 'var(--text3)' }}>{c.productsCount} products</p>
+                    <p className="font-semibold truncate text-sm" style={{ color: 'var(--text-primary)' }}>{c.title}</p>
+                    <p className="text-[11px] tabular-nums mt-0.5" style={{ color: 'var(--text-tertiary)' }}>{c.productsCount} products</p>
                   </div>
-                  <span className="shrink-0 opacity-0 -translate-x-1 transition-all duration-200 group-hover:opacity-100 group-hover:translate-x-0" style={{ color: 'var(--text2)' }}>
+                  <span className="shrink-0 opacity-0 -translate-x-1 transition-all duration-200 group-hover:opacity-100 group-hover:translate-x-0" style={{ color: 'var(--text-secondary)' }}>
                     <ArrowRightIcon />
                   </span>
                 </div>
