@@ -40,6 +40,20 @@ export const stagger = {
   item: fadeInUp,
 };
 
+// Result-grid container that scales gracefully with item count. Above ~24
+// items, per-child stagger (0.05s) becomes a multi-second cascade that dribbles
+// in data already in hand — so fade the whole grid in once instead. Children
+// keep `stagger.item`; with no staggerChildren they animate together.
+export function gridContainer(count: number): Variants {
+  if (count > 24) {
+    return {
+      hidden:  { opacity: 0 },
+      visible: { opacity: 1, transition: { duration: DUR.base, ease: EASE_OUT } },
+    };
+  }
+  return stagger.container;
+}
+
 export const listRow: Variants = {
   hidden:  { opacity: 0, y: 6 },
   visible: { opacity: 1, y: 0, transition: { duration: DUR.fast, ease: EASE_OUT } },

@@ -2,6 +2,7 @@
 
 import { useState } from 'react'
 import { convertToWebP, fileToBase64 } from '@/lib/image-webp'
+import { cdnImg } from '@/lib/cdn'
 import { type RuleInput } from '@/lib/collection-rules'
 import { Button } from '@/components/ui/Button'
 import { Input } from '@/components/ui/Input'
@@ -146,7 +147,7 @@ export default function CreateCollectionForm({ onBack, onCreated }: Props) {
         <div className="flex items-center gap-3">
           {imageSrc && (
             // eslint-disable-next-line @next/next/no-img-element
-            <img src={imageSrc} alt="" loading="lazy" decoding="async" className="w-14 h-14 rounded-lg object-cover" />
+            <img src={cdnImg(imageSrc, 56)} width={56} height={56} alt="" loading="lazy" decoding="async" className="w-14 h-14 rounded-lg object-cover" />
           )}
           <label
             className="inline-flex items-center gap-2 px-3 py-2 rounded-lg border text-sm font-medium cursor-pointer transition-colors hover:opacity-80"

@@ -10,7 +10,8 @@ import { Badge } from '@/components/ui/Badge'
 import { Spinner } from '@/components/ui/Spinner'
 import { EmptyState } from '@/components/ui/EmptyState'
 import HelpTips from '@/components/ui/HelpTips'
-import { stagger } from '@/lib/motion'
+import { stagger, gridContainer } from '@/lib/motion'
+import { cdnImg } from '@/lib/cdn'
 
 const HELP_TIPS = [
   { icon: '🔍', text: 'Search collections by name; filter by Smart or Manual type.' },
@@ -211,7 +212,7 @@ export default function CollectionList({ onOpen, onCreate, onBulkEdit, canCreate
       ) : (
         <motion.div
           className="grid grid-cols-2 lg:grid-cols-4 gap-2.5 sm:gap-4"
-          variants={stagger.container}
+          variants={gridContainer(items.length)}
           initial="hidden"
           animate="visible"
         >
@@ -239,7 +240,7 @@ export default function CollectionList({ onOpen, onCreate, onBulkEdit, canCreate
                 >
                   {c.image ? (
                     // eslint-disable-next-line @next/next/no-img-element
-                    <img src={c.image} alt="" loading="lazy" decoding="async" className="w-full h-full object-contain transition-transform duration-500 group-hover:scale-105" />
+                    <img src={cdnImg(c.image, 200)} width={200} height={150} alt="" loading="lazy" decoding="async" className="w-full h-full object-contain transition-transform duration-500 group-hover:scale-105" />
                   ) : (
                     <div className="w-full h-full flex items-center justify-center" style={{ color: 'var(--text3)' }}>
                       <GridIcon size={feature ? 40 : 26} />

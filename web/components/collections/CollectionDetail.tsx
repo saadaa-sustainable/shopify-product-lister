@@ -11,6 +11,7 @@ import { Badge } from '@/components/ui/Badge'
 import { Spinner } from '@/components/ui/Spinner'
 import { useToast } from '@/components/ui/Toast'
 import { fadeInUp } from '@/lib/motion'
+import { cdnImg } from '@/lib/cdn'
 import MetafieldEditor, { type FieldState } from './MetafieldEditor'
 
 interface Props {
@@ -254,7 +255,7 @@ export default function CollectionDetail({ id, title, onBack }: Props) {
               >
                 {collection.image ? (
                   // eslint-disable-next-line @next/next/no-img-element
-                  <img src={collection.image} alt="" loading="lazy" decoding="async" className="w-full h-full object-contain" />
+                  <img src={cdnImg(collection.image, 400)} width={400} height={400} alt="" loading="lazy" decoding="async" className="w-full h-full object-contain" />
                 ) : (
                   <div className="flex flex-col items-center gap-1.5" style={{ color: 'var(--text3)' }}>
                     <ImagePlaceholderIcon />
@@ -331,7 +332,7 @@ export default function CollectionDetail({ id, title, onBack }: Props) {
                       <div className="aspect-[3/4] rounded-lg overflow-hidden relative" style={{ background: 'var(--bg-muted)' }}>
                         {p.image ? (
                           // eslint-disable-next-line @next/next/no-img-element
-                          <img src={p.image} alt={p.title} loading="lazy" decoding="async" className="w-full h-full object-contain transition-transform duration-300 group-hover:scale-[1.03]" />
+                          <img src={cdnImg(p.image, 160)} width={160} height={213} alt={p.title} loading="lazy" decoding="async" className="w-full h-full object-contain transition-transform duration-300 group-hover:scale-[1.03]" />
                         ) : (
                           <div className="w-full h-full flex items-center justify-center text-[10px]" style={{ color: 'var(--text3)' }}>no image</div>
                         )}

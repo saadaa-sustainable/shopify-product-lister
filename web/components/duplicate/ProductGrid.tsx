@@ -1,7 +1,8 @@
 'use client'
 
 import { motion } from 'framer-motion'
-import { stagger } from '@/lib/motion'
+import { stagger, gridContainer } from '@/lib/motion'
+import { cdnImg } from '@/lib/cdn'
 import { Checkbox } from '@/components/ui/Checkbox'
 import { Tag } from '@/components/ui/Tag'
 import type { Product } from './types'
@@ -16,7 +17,7 @@ interface Props {
 export function ProductGrid({ products, activeSelected, onToggle }: Props) {
   return (
     <motion.div
-      variants={stagger.container}
+      variants={gridContainer(products.length)}
       initial="hidden"
       animate="visible"
       className="grid grid-cols-2 md:grid-cols-3 lg:grid-cols-4 gap-2 sm:gap-3"
@@ -46,7 +47,7 @@ export function ProductGrid({ products, activeSelected, onToggle }: Props) {
               </span>
               {p.image ? (
                 // eslint-disable-next-line @next/next/no-img-element
-                <img src={p.image} alt="" loading="lazy" decoding="async" className="w-10 h-10 sm:w-12 sm:h-12 rounded-lg object-cover flex-shrink-0" style={{ background: 'var(--border-soft)' }} />
+                <img src={cdnImg(p.image, 48)} alt="" width={48} height={48} loading="lazy" decoding="async" className="w-10 h-10 sm:w-12 sm:h-12 rounded-lg object-cover flex-shrink-0" style={{ background: 'var(--border-soft)' }} />
               ) : (
                 <div className="w-10 h-10 sm:w-12 sm:h-12 rounded-lg flex items-center justify-center text-[10px] flex-shrink-0" style={{ background: 'var(--border-soft)', color: 'var(--text-tertiary)' }}>No img</div>
               )}

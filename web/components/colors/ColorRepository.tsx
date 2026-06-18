@@ -5,7 +5,9 @@ import { motion, AnimatePresence } from 'framer-motion'
 import type { ColorSwatch } from '@/lib/shopify-client'
 import { extractPalette, colorDistance, parseColor, rgbToHex, MATCH_THRESHOLD, type RGB } from '@/lib/image-color'
 import { Button, Input, Tag, EmptyState, Spinner, useToast } from '@/components/ui'
-import { stagger, modalVariants, backdrop } from '@/lib/motion'
+import { stagger, gridContainer, modalVariants, backdrop } from '@/lib/motion'
+import { cdnImg } from '@/lib/cdn'
+import { useDebounced } from '@/lib/useDebounced'
 
 const ADMIN_STORE = 'saadaa-design'
 const numericId = (gid: string) => gid.split('/').pop() ?? gid
@@ -168,11 +170,12 @@ export default function ColorRepository() {
     }
   }
 
+  const dq = useDebounced(q, 300)
   const filtered = useMemo(() => {
-    const s = q.trim().toLowerCase()
+    const s = dq.trim().toLowerCase()
     if (!s) return colors
     return colors.filter(c => c.name.toLowerCase().includes(s) || (c.hex ?? '').toLowerCase().includes(s) || c.rgb.toLowerCase().includes(s))
-  }, [colors, q])
+  }, [colors, dq])
 
   // Compare a stored swatch against an image's colour palette.
   // Match if the swatch is close to ANY prominent cluster (robust to multi-garment shots).
@@ -298,7 +301,7 @@ export default function ColorRepository() {
       ) : (
         <motion.div
           className="grid grid-cols-2 sm:grid-cols-3 lg:grid-cols-4 xl:grid-cols-5 gap-2 sm:gap-3"
-          variants={stagger.container}
+          variants={gridContainer(filtered.length)}
           initial="hidden"
           animate="visible"
         >
@@ -510,8 +513,12 @@ export default function ColorRepository() {
                             {p.image ? (
                               // eslint-disable-next-line @next/next/no-img-element
                               <img
-                                src={p.image}
+                                src={cdnImg(p.image, 200)}
                                 alt={p.title}
+                                width={200}
+                                height={267}
+                                loading="lazy"
+                                decoding="async"
                                 className="w-full h-full object-contain transition-transform duration-300 group-hover:scale-[1.03]"
                               />
                             ) : (

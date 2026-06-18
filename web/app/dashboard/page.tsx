@@ -1,10 +1,14 @@
 'use client'
 
+import dynamic from 'next/dynamic'
 import { useWizard, currentStep } from '@/context/wizard'
 import StepUpload from '@/components/steps/StepUpload'
-import StepValidate from '@/components/steps/StepValidate'
-import StepUploadShopify from '@/components/steps/StepUploadShopify'
-import StepResults from '@/components/steps/StepResults'
+
+// Steps 2–4 are gated behind progress; only Step 1 paints first. Defer their
+// trees off the initial dashboard chunk.
+const StepValidate = dynamic(() => import('@/components/steps/StepValidate'))
+const StepUploadShopify = dynamic(() => import('@/components/steps/StepUploadShopify'))
+const StepResults = dynamic(() => import('@/components/steps/StepResults'))
 
 export default function DashboardPage() {
   const { state } = useWizard()

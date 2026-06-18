@@ -6,6 +6,7 @@ import BulkEditorField from './BulkEditorField'
 import { Button, Modal, Spinner } from '@/components/ui'
 import { parseMetafieldValue, serializeMetafieldValue, filterEditableDefs, type CollectionMetafieldDef } from '@/lib/collection-metafields'
 import type { CollectionMetafieldValue } from '@/lib/shopify-client'
+import { cdnImg } from '@/lib/cdn'
 
 interface Core {
   id: string
@@ -235,7 +236,7 @@ export default function BulkEditor({ ids, onBack, onOpenDetail }: Props) {
                         <div className="flex items-center gap-2 min-w-[12rem]">
                           {row.image ? (
                             // eslint-disable-next-line @next/next/no-img-element
-                            <img src={row.image} alt="" loading="lazy" decoding="async" className="w-9 h-9 rounded-lg object-contain flex-shrink-0" style={{ background: 'var(--bg-muted)' }} />
+                            <img src={cdnImg(row.image, 36)} width={36} height={36} alt="" loading="lazy" decoding="async" className="w-9 h-9 rounded-lg object-contain flex-shrink-0" style={{ background: 'var(--bg-muted)' }} />
                           ) : (
                             <div className="w-9 h-9 rounded-lg flex-shrink-0" style={{ background: 'var(--bg-muted)' }} />
                           )}

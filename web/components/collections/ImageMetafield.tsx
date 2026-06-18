@@ -3,6 +3,7 @@
 import { useState, useRef, useEffect } from 'react'
 import { Spinner } from '@/components/ui'
 import { convertToWebP, fileToBase64 } from '@/lib/image-webp'
+import { cdnImg } from '@/lib/cdn'
 
 interface Props {
   multi: boolean
@@ -169,7 +170,9 @@ export default function ImageMetafield({ multi, value, previews, filenameBase, o
             {previews[gid] ? (
               // eslint-disable-next-line @next/next/no-img-element
               <img
-                src={previews[gid]}
+                src={cdnImg(previews[gid], 96)}
+                width={96}
+                height={128}
                 alt=""
                 loading="lazy"
                 decoding="async"
