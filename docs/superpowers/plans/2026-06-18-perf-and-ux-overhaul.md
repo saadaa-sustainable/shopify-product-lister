@@ -27,7 +27,8 @@ Driver: user wants (1) latency solved, (2) UI/UX simpler + premium + **mobile-fi
 - [x] **Phase 4c — duplicate-products pool (3 in flight).** `c51c096`. new-color-launch left serial (nondeterministic post-loop family-link; niche; unverifiable live).
 - [x] **Phase 5 — Premium polish:** lucide icons everywhere (zero structural emoji), solid Card + optional icon, press-feedback, `<Modal>` confirm, skeletons, BulkEditor mobile cards. `43e51c5`, `188d373`.
 - [x] **Phase 6 (core) — IA:** grouped mobile-drawer nav (Create/Catalog/Customers/Settings) = launcher; verb-led labels = page titles ("Duplicate", "Tag Customers").
-- [~] **Phase 6 (deferred, subjective/risky):** split Duplicate's 2 modes into separate routes (URL/muscle-memory change); dedicated home route; shared `<FilterBar>` extraction; deep plain-language copy rewrite. Best done iteratively with user viewing.
+- [x] **Phase 6 (deeper) — IA:** `/home` launcher (role-filtered tool grid, reached via header logo); Duplicate modes deep-linkable (`?mode=color-launch`) + surfaced as separate launcher cards (got the "separate routes" benefit without splitting the 678-line shared-state component); shared `<FilterBar>` used by product + customer filters. Commits `47e1b93`, `140e3d1`, `a0da0ab`.
+- [~] **Not done (deliberate):** physically splitting Duplicate into 2 route files (high refactor risk, shared state — deep-link covers the need); deep plain-language copy rewrite (polish, low risk to leave).
 - [ ] **Phase 7 (not done, high-risk):** single-verify JWT in proxy.ts. Skipped — security surface, needs cross-role manual test.
 
 ## ⚠️ Live-store dry-run required (RULE #1)
