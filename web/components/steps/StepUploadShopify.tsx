@@ -16,7 +16,9 @@ import { Rocket, AlertTriangle } from 'lucide-react'
 const EASE_OUT: [number, number, number, number] = [0.22, 1, 0.36, 1]
 
 const PHASE_LABELS = ['', 'Creating product…', 'Setting metafields…', 'Setting category…', 'Publishing to channels…', 'Done']
-const TOTAL_PHASES = 5
+// Upload several products concurrently. Bounded low so we don't slam Shopify's
+// GraphQL cost bucket; the client's 429/THROTTLED backoff absorbs the rest.
+const UPLOAD_CONCURRENCY = 4
 
 export default function StepUploadShopify() {
   const { state, dispatch } = useWizard()
@@ -36,9 +38,7 @@ export default function StepUploadShopify() {
   const allOk = val?.every(r => r.issues.length === 0) ?? false
 
   const total = state.rows.length
-  const pct = total
-    ? Math.min(100, Math.round(((doneRows * TOTAL_PHASES + currentPhase) / (total * TOTAL_PHASES)) * 100))
-    : 0
+  const pct = total ? Math.min(100, Math.round((doneRows / total) * 100)) : 0
 
   async function runDuplicateCheck() {
     setChecking(true)
@@ -87,13 +87,21 @@ export default function StepUploadShopify() {
     setError('')
     const outcomes: UploadOutcome[] = []
     abortRef.current = new AbortController()
+    const signal = abortRef.current.signal
 
-    try {
-      for (let i = 0; i < state.rows.length; i++) {
+    // Bounded worker pool: up to UPLOAD_CONCURRENCY rows in flight at once.
+    // Each worker pulls the next index, enriches, then uploads. Order is
+    // preserved downstream by sorting on rowIndex. setDoneRows uses a functional
+    // update so concurrent completions count correctly.
+    let nextIndex = 0
+    async function worker() {
+      while (true) {
+        if (signal.aborted) return
+        const i = nextIndex++
+        if (i >= state.rows.length) return
         const row = state.rows[i]
         const name = row.product_name?.trim() || `Row ${i + 2}`
         setCurrentProduct(name)
-        setCurrentPhase(0)
 
         let suggestedCategory = ''
         let enrichedTags: string[] = []
@@ -102,25 +110,30 @@ export default function StepUploadShopify() {
             method: 'POST',
             headers: { 'Content-Type': 'application/json' },
             body: JSON.stringify({ title: row.product_name }),
-            signal: abortRef.current.signal,
+            signal,
           })
           const enriched = await enrichRes.json()
           suggestedCategory = enriched.category ?? ''
           enrichedTags = suggestTags(row.product_name ?? '', row.tags ?? '', enriched)
         } catch {
+          if (signal.aborted) return
           enrichedTags = suggestTags(row.product_name ?? '', row.tags ?? '')
         }
 
         const outcome = await uploadRowSSE(
           row, i + 2, suggestedCategory, enrichedTags,
           state.generatedSkus[i] ?? {},
-          abortRef.current.signal,
+          signal,
           (phase, message) => { setCurrentPhase(phase); setPhaseMessage(message) },
         )
         outcomes.push(outcome)
-        setCurrentPhase(4)
-        setDoneRows(i + 1)
+        setDoneRows(d => d + 1)
       }
+    }
+
+    try {
+      const poolSize = Math.min(UPLOAD_CONCURRENCY, state.rows.length)
+      await Promise.all(Array.from({ length: poolSize }, () => worker()))
     } catch (err: unknown) {
       if (err instanceof Error && err.name === 'AbortError') {
         setUploading(false)
@@ -388,7 +401,7 @@ async function uploadRowSSE(
         onProgress(data.phase, data.message)
       } else if (eventLine?.includes('outcome')) {
         outcome = data
-        onProgress(TOTAL_PHASES, 'Done')
+        onProgress(5, 'Done') // phase index past PHASE_LABELS' last → "Done"
       }
     }
   }
