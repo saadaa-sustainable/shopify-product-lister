@@ -1,5 +1,7 @@
 'use client'
 
+import { AlertTriangle } from 'lucide-react'
+
 export type VariantRowReason = 'sku_and_title' | 'title_only'
 
 interface VariantRowProps {
@@ -18,7 +20,7 @@ interface VariantRowProps {
 export default function VariantRow({ title, conflictingSku, reason }: VariantRowProps) {
   return (
     <div className="text-xs flex items-center gap-2 flex-wrap" style={{ color: 'var(--text-secondary)' }}>
-      <span className="flex-shrink-0" style={{ color: 'var(--error-text)' }} aria-hidden="true">·</span>
+      <AlertTriangle className="w-3.5 h-3.5 flex-shrink-0" style={{ color: 'var(--error-text)' }} aria-hidden="true" />
       <span className="font-medium">{title}</span>
       {reason === 'sku_and_title' && conflictingSku ? (
         <>

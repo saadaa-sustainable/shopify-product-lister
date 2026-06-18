@@ -102,11 +102,14 @@ export default function CreateCollectionForm({ onBack, onCreated }: Props) {
         <h2 className="font-bold text-base" style={{ color: 'var(--text)' }}>New collection</h2>
         <button
           onClick={onBack}
-          className="text-sm font-medium transition-colors hover:opacity-70"
+          className="inline-flex items-center gap-1.5 text-sm font-medium transition-colors hover:opacity-70"
           style={{ color: 'var(--text3)' }}
           aria-label="Back to collection list"
         >
-          ← Back
+          <svg width="15" height="15" viewBox="0 0 24 24" fill="none" stroke="currentColor" strokeWidth="2.2" strokeLinecap="round" strokeLinejoin="round" aria-hidden="true">
+            <path d="M19 12H5M12 19l-7-7 7-7" />
+          </svg>
+          Back
         </button>
       </div>
 
@@ -171,7 +174,7 @@ export default function CreateCollectionForm({ onBack, onCreated }: Props) {
               className="flex-1 py-2 rounded-lg text-sm font-semibold border transition-all"
               style={
                 mode === m
-                  ? { background: 'var(--accent)', color: '#fff', borderColor: 'var(--accent)' }
+                  ? { background: 'var(--accent)', color: '#161513', borderColor: 'var(--accent)' }
                   : { background: 'var(--surface2)', color: 'var(--text2)', borderColor: 'var(--border2)' }
               }
               aria-pressed={mode === m}

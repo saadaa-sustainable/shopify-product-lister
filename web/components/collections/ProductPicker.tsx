@@ -84,7 +84,9 @@ export default function ProductPicker({ selected, onChange }: Props) {
           {selected.map(p => (
             <span key={p.id} className="inline-flex items-center gap-1 px-2 py-1 rounded-lg text-xs" style={{ background: 'var(--surface2)', color: 'var(--text2)' }}>
               {p.title}
-              <button type="button" onClick={() => remove(p.id)} aria-label={`Remove ${p.title}`} className="transition-opacity hover:opacity-70" style={{ color: 'var(--error-text)' }}>×</button>
+              <button type="button" onClick={() => remove(p.id)} aria-label={`Remove ${p.title}`} className="transition-opacity hover:opacity-70" style={{ color: 'var(--error-text)' }}>
+                <svg width="11" height="11" viewBox="0 0 24 24" fill="none" stroke="currentColor" strokeWidth="2.6" strokeLinecap="round" strokeLinejoin="round" aria-hidden="true"><path d="M18 6 6 18M6 6l12 12" /></svg>
+              </button>
             </span>
           ))}
         </div>

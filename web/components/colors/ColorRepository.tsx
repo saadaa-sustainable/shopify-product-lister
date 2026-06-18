@@ -205,7 +205,7 @@ export default function ColorRepository() {
           <h1 className="text-lg sm:text-2xl font-bold tracking-tight" style={{ color: 'var(--text)' }}>
             Color repository
           </h1>
-          <p className="text-xs sm:text-sm mt-0.5" style={{ color: 'var(--text3)' }}>
+          <p className="text-xs sm:text-sm mt-0.5 tabular-nums" style={{ color: 'var(--text3)' }}>
             {loading
               ? 'Loading swatches…'
               : `${colors.length} colors · tap name/hex to copy, tap a swatch for products`}
@@ -323,7 +323,7 @@ export default function ColorRepository() {
                 <button
                   type="button"
                   onClick={() => setActive(c)}
-                  className="relative w-full h-16 sm:h-28 group transition-transform duration-200 hover:-translate-y-0.5"
+                  className="relative w-full h-16 sm:h-28 group transition-transform duration-200 hover:-translate-y-0.5 active:scale-[0.98]"
                   style={{ background: c.rgb }}
                   aria-label={`${c.name} — view ${c.products.length} product${c.products.length === 1 ? '' : 's'}`}
                 >
@@ -331,7 +331,7 @@ export default function ColorRepository() {
                   {analyzed && st !== 'unknown' && (
                     <span
                       className="absolute top-1.5 right-1.5 w-5 h-5 rounded-full flex items-center justify-center text-white"
-                      style={{ background: st === 'match' ? '#16a34a' : '#d97706' }}
+                      style={{ background: st === 'match' ? 'var(--success-mid)' : 'var(--warning-mid)' }}
                       title={st === 'match' ? 'Matches product image' : 'Differs from product image'}
                       aria-label={st === 'match' ? 'Color matches product image' : 'Color differs from product image'}
                     >
@@ -362,7 +362,7 @@ export default function ColorRepository() {
                     aria-label={`Copy color name: ${c.name}`}
                   >
                     <span className="truncate text-left">{c.name}</span>
-                    <span className="shrink-0" style={{ color: copied === `${c.name}:n` ? '#16a34a' : 'var(--text3)' }}>
+                    <span className="shrink-0" style={{ color: copied === `${c.name}:n` ? 'var(--success-mid)' : 'var(--text3)' }}>
                       <CopyIcon done={copied === `${c.name}:n`} />
                     </span>
                   </button>
@@ -379,7 +379,7 @@ export default function ColorRepository() {
                     aria-label={`Copy hex value: ${hex}`}
                   >
                     <span className="truncate text-left">{hex}</span>
-                    <span className="shrink-0" style={{ color: copied === `${c.name}:h` ? '#16a34a' : 'var(--text3)' }}>
+                    <span className="shrink-0" style={{ color: copied === `${c.name}:h` ? 'var(--success-mid)' : 'var(--text3)' }}>
                       <CopyIcon done={copied === `${c.name}:h`} />
                     </span>
                   </button>
@@ -404,7 +404,7 @@ export default function ColorRepository() {
                         aria-hidden="true"
                       />
                       <span className="truncate text-left">image {imgHex}</span>
-                      <span className="ml-auto shrink-0" style={{ color: copied === `${c.name}:i` ? '#16a34a' : 'var(--text3)' }}>
+                      <span className="ml-auto shrink-0" style={{ color: copied === `${c.name}:i` ? 'var(--success-mid)' : 'var(--text3)' }}>
                         <CopyIcon done={copied === `${c.name}:i`} />
                       </span>
                     </button>
@@ -428,14 +428,15 @@ export default function ColorRepository() {
             style={{ background: 'rgba(0,0,0,0.5)' }}
             onClick={() => setActive(null)}
             aria-label="Color detail overlay"
-            role="dialog"
-            aria-modal="true"
           >
             <motion.div
               className="w-full sm:max-w-2xl rounded-t-2xl sm:rounded-2xl border max-h-[88vh] flex flex-col"
               variants={modalVariants}
               style={{ background: 'var(--surface)', borderColor: 'var(--border)', boxShadow: 'var(--shadow-xl)' }}
               onClick={e => e.stopPropagation()}
+              role="dialog"
+              aria-modal="true"
+              aria-labelledby="color-detail-heading"
             >
               {/* Modal header */}
               <div className="flex items-center gap-3 p-4 border-b" style={{ borderColor: 'var(--border)' }}>
@@ -445,7 +446,7 @@ export default function ColorRepository() {
                   aria-hidden="true"
                 />
                 <div className="min-w-0 flex-1">
-                  <h3 className="font-bold text-base truncate" style={{ color: 'var(--text)' }}>{active.name}</h3>
+                  <h2 id="color-detail-heading" className="font-bold text-base truncate" style={{ color: 'var(--text)' }}>{active.name}</h2>
                   <div className="flex flex-wrap items-center gap-1.5 mt-0.5">
                     <button
                       type="button"
@@ -478,7 +479,7 @@ export default function ColorRepository() {
                 <button
                   onClick={() => setActive(null)}
                   aria-label="Close color detail"
-                  className="w-9 h-9 rounded-full flex items-center justify-center shrink-0"
+                  className="w-11 h-11 rounded-full flex items-center justify-center shrink-0"
                   style={{ background: 'var(--bg-muted)', color: 'var(--text2)' }}
                 >
                   <CloseIcon />
@@ -571,7 +572,7 @@ export default function ColorRepository() {
                           {st !== 'unknown' && (
                             <span
                               className="ml-auto text-[10px] font-semibold inline-flex items-center gap-0.5"
-                              style={{ color: st === 'match' ? '#16a34a' : '#d97706' }}
+                              style={{ color: st === 'match' ? 'var(--success-mid)' : 'var(--warning-mid)' }}
                               aria-label={st === 'match' ? 'Color matches' : 'Color mismatch'}
                             >
                               {st === 'match' ? <MatchIcon /> : <WarnIcon />}

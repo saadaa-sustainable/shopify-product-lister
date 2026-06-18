@@ -73,7 +73,7 @@ export default function PublishProgress({
           animate={{ width: `${pct}%` }}
           transition={{ duration: 0.3, ease: EASE_OUT }}
           className="h-full rounded-full"
-          style={{ background: 'linear-gradient(90deg, var(--accent-yellow), var(--accent-sand))' }}
+          style={{ background: 'var(--accent-yellow)' }}
         />
       </div>
 

@@ -339,7 +339,7 @@ export default function CollectionDetail({ id, title, onBack }: Props) {
                         <span
                           className="absolute top-1.5 right-1.5 w-2 h-2 rounded-full"
                           style={{
-                            background: p.status === 'ACTIVE' ? '#16a34a' : p.status === 'DRAFT' ? 'var(--accent-sand)' : 'var(--text3)',
+                            background: p.status === 'ACTIVE' ? 'var(--success-mid)' : p.status === 'DRAFT' ? 'var(--accent-sand)' : 'var(--text3)',
                             boxShadow: '0 0 0 2px var(--surface)',
                           }}
                           title={p.status}
@@ -386,7 +386,7 @@ export default function CollectionDetail({ id, title, onBack }: Props) {
               {changed.length > 0 ? `${changed.length} field${changed.length === 1 ? '' : 's'} ready to write` : saved ? 'All changes saved' : 'No changes'}
             </span>
             {saved && changed.length === 0 && (
-              <span className="inline-flex items-center gap-1 text-xs font-medium" style={{ color: '#16a34a' }}>
+              <span className="inline-flex items-center gap-1 text-xs font-medium" style={{ color: 'var(--success-text)' }}>
                 <CheckIcon />
                 Saved
               </span>

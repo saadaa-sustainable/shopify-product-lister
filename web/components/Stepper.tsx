@@ -75,7 +75,7 @@ export default function Stepper() {
           initial={{ y: 20, opacity: 0 }}
           animate={{ y: 0, opacity: 1 }}
           transition={{ duration: 0.25, ease: [0.22, 1, 0.36, 1], delay: 0.2 }}
-          className="glass-card px-5 py-3 flex items-center justify-between"
+          className="solid-card px-5 py-3 flex items-center justify-between"
         >
           <span className="text-xs font-medium" style={{ color: 'var(--text-tertiary)' }}>
             Step {cur} of {STEPS.length}
@@ -86,11 +86,12 @@ export default function Stepper() {
                 key={s.n}
                 initial={false}
                 animate={{
-                  width: s.n === cur ? 24 : 8,
+                  scaleX: s.n === cur ? 1 : 0.33,
                 }}
                 transition={{ duration: 0.2, ease: [0.22, 1, 0.36, 1] }}
-                className="rounded-full h-2"
+                className="rounded-full h-2 w-6"
                 style={{
+                  transformOrigin: 'left',
                   background: s.n === cur
                     ? 'var(--accent-yellow)'
                     : s.n < cur

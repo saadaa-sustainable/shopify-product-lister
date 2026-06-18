@@ -2,7 +2,7 @@
 
 import { useState, useCallback, useRef, useEffect } from 'react'
 import { convertToWebP, fileToBase64 } from '@/lib/image-webp'
-import { EmptyState } from '@/components/ui'
+import { EmptyState, Skeleton } from '@/components/ui'
 import ImageSearchBar, { type FilterRule } from './ImageSearchBar'
 import ImageGrid from './ImageGrid'
 import RenameDialog from './RenameDialog'
@@ -372,7 +372,7 @@ export default function GraphicUploader() {
               <span className="text-xs sm:text-sm flex-1" style={{ color: 'var(--text)' }}>Image deleted</span>
               <button
                 onClick={() => undoDelete(toast.id)}
-                className="text-xs sm:text-sm font-bold transition hover:opacity-70 flex-shrink-0"
+                className="text-xs sm:text-sm font-bold transition hover:opacity-70 active:scale-[0.97] flex-shrink-0"
                 style={{ color: 'var(--text-link)' }}
               >
                 Undo
@@ -425,6 +425,15 @@ export default function GraphicUploader() {
             onRename={requestRename}
             canRename={canRename}
           />
+        )}
+
+        {/* Searching, no results yet — skeleton grid (presentational) */}
+        {searching && !hasResults && (
+          <div className="grid grid-cols-2 lg:grid-cols-3 gap-2 sm:gap-4" aria-hidden="true">
+            {Array.from({ length: 6 }).map((_, i) => (
+              <Skeleton key={i} height="10rem" borderRadius="0.75rem" className="w-full" />
+            ))}
+          </div>
         )}
 
         {!hasResults && !searching && filters.some(f => f.value.trim()) && (

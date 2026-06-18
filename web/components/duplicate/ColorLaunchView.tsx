@@ -1,7 +1,7 @@
 'use client'
 
 import { motion, AnimatePresence } from 'framer-motion'
-import { X, Check, Palette, ChevronUp, ChevronDown } from 'lucide-react'
+import { X, Check, Palette, ChevronUp, ChevronDown, Pencil } from 'lucide-react'
 import { Button } from '@/components/ui/Button'
 import { Checkbox } from '@/components/ui/Checkbox'
 import { Input } from '@/components/ui/Input'
@@ -255,9 +255,7 @@ export function ColorLaunchView({
                                 aria-label="Remove color"
                                 style={{ color: 'var(--error-text)', background: 'var(--error-bg)' }}
                               >
-                                <svg viewBox="0 0 16 16" fill="currentColor" className="w-3 h-3" aria-hidden="true">
-                                  <path d="M3.72 3.72a.75.75 0 0 1 1.06 0L8 6.94l3.22-3.22a.749.749 0 0 1 1.275.326.749.749 0 0 1-.215.734L9.06 8l3.22 3.22a.749.749 0 0 1-.326 1.275.749.749 0 0 1-.734-.215L8 9.06l-3.22 3.22a.751.751 0 0 1-1.042-.018.751.751 0 0 1-.018-1.042L6.94 8 3.72 4.78a.75.75 0 0 1 0-1.06Z"/>
-                                </svg>
+                                <X className="w-3 h-3" aria-hidden="true" />
                               </button>
                             )}
                           </div>
@@ -306,9 +304,7 @@ export function ColorLaunchView({
                                         aria-label={`Edit SKU for size ${size}`}
                                         style={{ color: 'var(--text-tertiary)' }}
                                       >
-                                        <svg viewBox="0 0 16 16" fill="currentColor" className="w-3 h-3" aria-hidden="true">
-                                          <path d="M11.013 1.427a1.75 1.75 0 0 1 2.474 0l1.086 1.086a1.75 1.75 0 0 1 0 2.474l-8.61 8.61c-.21.21-.47.364-.756.445l-3.251.93a.75.75 0 0 1-.927-.928l.929-3.25c.081-.286.235-.547.445-.758l8.61-8.61Zm1.414 1.06a.25.25 0 0 0-.354 0L10.811 3.75l1.439 1.44 1.263-1.263a.25.25 0 0 0 0-.354l-1.086-1.086ZM11.189 6.25 9.75 4.81 3.44 11.12a.558.558 0 0 0-.107.181l-.652 2.281 2.28-.651a.558.558 0 0 0 .182-.107L11.19 6.25Z"/>
-                                        </svg>
+                                        <Pencil className="w-3 h-3" aria-hidden="true" />
                                       </button>
                                     </div>
                                   )

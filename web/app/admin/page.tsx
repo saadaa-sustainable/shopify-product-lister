@@ -64,7 +64,7 @@ export default async function AdminPage() {
               href={link.href}
               target={link.external ? '_blank' : undefined}
               rel={link.external ? 'noopener noreferrer' : undefined}
-              className="flex items-center gap-1.5 sm:gap-2 px-2.5 sm:px-4 py-2 sm:py-2.5 rounded-lg sm:rounded-xl text-xs sm:text-sm font-medium border transition hover:opacity-80 focus-visible:outline-2 focus-visible:outline-offset-2"
+              className="flex items-center gap-1.5 sm:gap-2 px-2.5 sm:px-4 py-2 sm:py-2.5 rounded-lg sm:rounded-xl text-xs sm:text-sm font-medium border transition-transform hover:opacity-80 active:scale-[0.98] focus-visible:outline-2 focus-visible:outline-offset-2"
               style={{ background: 'var(--bg-muted)', borderColor: 'var(--border-mid)', color: 'var(--text-secondary)' }}
             >
               <span aria-hidden="true">{link.icon}</span>

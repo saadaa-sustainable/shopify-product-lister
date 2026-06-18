@@ -206,9 +206,9 @@ export default function StepValidate() {
                       <AnimatePresence>
                         {!collapsed && (
                           <motion.div
-                            initial={{ opacity: 0, height: 0 }}
-                            animate={{ opacity: 1, height: 'auto' }}
-                            exit={{ opacity: 0, height: 0 }}
+                            initial={{ opacity: 0 }}
+                            animate={{ opacity: 1 }}
+                            exit={{ opacity: 0 }}
                             transition={{ duration: 0.15, ease: EASE_OUT }}
                             className="mt-2 rounded-lg overflow-hidden border"
                             style={{ borderColor: 'var(--border-primary)' }}

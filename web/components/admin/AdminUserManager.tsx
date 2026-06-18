@@ -292,53 +292,55 @@ function AddUserForm({ onSuccess, onCancel }: { onSuccess: () => void; onCancel:
 
       <div className="grid grid-cols-1 sm:grid-cols-2 gap-2">
         <div>
-          <label className="sr-only" htmlFor="add-name">Full name</label>
-          <Input id="add-name" placeholder="Full name" value={form.name} onChange={set('name')} required />
+          <label className="block text-xs font-medium mb-1" htmlFor="add-name" style={{ color: 'var(--text-secondary)' }}>Full name</label>
+          <Input id="add-name" placeholder="Jane Doe" value={form.name} onChange={set('name')} required />
         </div>
         <div>
-          <label className="sr-only" htmlFor="add-email">Email</label>
-          <Input id="add-email" placeholder="Email" type="email" value={form.email} onChange={set('email')} required />
+          <label className="block text-xs font-medium mb-1" htmlFor="add-email" style={{ color: 'var(--text-secondary)' }}>Email</label>
+          <Input id="add-email" placeholder="jane@saadaa.in" type="email" value={form.email} onChange={set('email')} required />
         </div>
       </div>
 
       <div className="grid grid-cols-1 sm:grid-cols-2 gap-2">
         <div>
-          <label className="sr-only" htmlFor="add-role">Role</label>
+          <label className="block text-xs font-medium mb-1" htmlFor="add-role" style={{ color: 'var(--text-secondary)' }}>Role</label>
           <Select id="add-role" value={form.role} onChange={set('role')}>
             {ROLES.map(r => <option key={r} value={r}>{ROLE_META[r].label}</option>)}
           </Select>
         </div>
-        <div className="relative">
-          <label className="sr-only" htmlFor="add-password">Password</label>
-          <Input
-            id="add-password"
-            placeholder="Password (min 6 chars)"
-            type={showPw ? 'text' : 'password'}
-            value={form.password}
-            onChange={set('password')}
-            className="pr-9"
-            required
-          />
-          <button
-            type="button"
-            aria-label={showPw ? 'Hide password' : 'Show password'}
-            onClick={() => setShowPw(v => !v)}
-            className="absolute right-3 top-1/2 -translate-y-1/2 opacity-50 hover:opacity-100 transition-opacity focus-visible:outline-none"
-            style={{ color: 'var(--text2)', lineHeight: 0 }}
-          >
-            {showPw ? (
-              <svg width="16" height="16" viewBox="0 0 24 24" fill="none" stroke="currentColor" strokeWidth="2" strokeLinecap="round" strokeLinejoin="round" aria-hidden="true">
-                <path d="M17.94 17.94A10.07 10.07 0 0 1 12 20c-7 0-11-8-11-8a18.45 18.45 0 0 1 5.06-5.94" />
-                <path d="M9.9 4.24A9.12 9.12 0 0 1 12 4c7 0 11 8 11 8a18.5 18.5 0 0 1-2.16 3.19" />
-                <line x1="1" y1="1" x2="23" y2="23" />
-              </svg>
-            ) : (
-              <svg width="16" height="16" viewBox="0 0 24 24" fill="none" stroke="currentColor" strokeWidth="2" strokeLinecap="round" strokeLinejoin="round" aria-hidden="true">
-                <path d="M1 12s4-8 11-8 11 8 11 8-4 8-11 8-11-8-11-8z" />
-                <circle cx="12" cy="12" r="3" />
-              </svg>
-            )}
-          </button>
+        <div>
+          <label className="block text-xs font-medium mb-1" htmlFor="add-password" style={{ color: 'var(--text-secondary)' }}>Password</label>
+          <div className="relative">
+            <Input
+              id="add-password"
+              placeholder="Min 6 characters"
+              type={showPw ? 'text' : 'password'}
+              value={form.password}
+              onChange={set('password')}
+              className="pr-9"
+              required
+            />
+            <button
+              type="button"
+              aria-label={showPw ? 'Hide password' : 'Show password'}
+              onClick={() => setShowPw(v => !v)}
+              className="absolute right-3 top-1/2 -translate-y-1/2 opacity-50 hover:opacity-100 transition-opacity focus-visible:outline-none"
+              style={{ color: 'var(--text2)', lineHeight: 0 }}
+            >
+              {showPw ? (
+                <svg width="16" height="16" viewBox="0 0 24 24" fill="none" stroke="currentColor" strokeWidth="2" strokeLinecap="round" strokeLinejoin="round" aria-hidden="true">
+                  <path d="M17.94 17.94A10.07 10.07 0 0 1 12 20c-7 0-11-8-11-8a18.45 18.45 0 0 1 5.06-5.94" />
+                  <path d="M9.9 4.24A9.12 9.12 0 0 1 12 4c7 0 11 8 11 8a18.5 18.5 0 0 1-2.16 3.19" />
+                  <line x1="1" y1="1" x2="23" y2="23" />
+                </svg>
+              ) : (
+                <svg width="16" height="16" viewBox="0 0 24 24" fill="none" stroke="currentColor" strokeWidth="2" strokeLinecap="round" strokeLinejoin="round" aria-hidden="true">
+                  <path d="M1 12s4-8 11-8 11 8 11 8-4 8-11 8-11-8-11-8z" />
+                  <circle cx="12" cy="12" r="3" />
+                </svg>
+              )}
+            </button>
+          </div>
         </div>
       </div>
 

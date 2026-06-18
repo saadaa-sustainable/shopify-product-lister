@@ -239,7 +239,7 @@ export default function CollectionList({ onOpen, onCreate, onBulkEdit, canCreate
                 key={c.id}
                 variants={stagger.item}
                 onClick={() => (selectMode ? toggleSel(c.id) : onOpen({ id: c.id, title: c.title }))}
-                className={`group text-left rounded-xl sm:rounded-2xl border overflow-hidden flex flex-col transition-all duration-200 hover:-translate-y-0.5 ${feature ? 'lg:col-span-2 lg:row-span-2' : ''}`}
+                className={`group text-left rounded-xl sm:rounded-2xl border overflow-hidden flex flex-col transition-all duration-200 hover:-translate-y-0.5 active:scale-[0.98] ${feature ? 'lg:col-span-2 lg:row-span-2' : ''}`}
                 style={{
                   background: 'var(--surface)',
                   borderColor: isSel ? 'var(--accent)' : 'var(--border)',
@@ -274,7 +274,7 @@ export default function CollectionList({ onOpen, onCreate, onBulkEdit, canCreate
                       aria-hidden="true"
                     >
                       {isSel && (
-                        <svg width="13" height="13" viewBox="0 0 24 24" fill="none" stroke="var(--text-primary)" strokeWidth="3" strokeLinecap="round" strokeLinejoin="round"><path d="M20 6 9 17l-5-5" /></svg>
+                        <svg width="13" height="13" viewBox="0 0 24 24" fill="none" stroke="#161513" strokeWidth="3" strokeLinecap="round" strokeLinejoin="round"><path d="M20 6 9 17l-5-5" /></svg>
                       )}
                     </span>
                   )}

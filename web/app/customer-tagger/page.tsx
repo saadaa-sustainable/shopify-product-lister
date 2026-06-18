@@ -3,7 +3,7 @@
 import { useState, type ReactNode } from 'react'
 import { motion, AnimatePresence } from 'framer-motion'
 import { stagger } from '@/lib/motion'
-import { ClipboardList, ChevronDown, Search, Fingerprint, MapPin, BarChart3, Target, ShoppingBag, Ruler, CreditCard, Pin, User, Tag as TagIcon, CheckCircle2 } from 'lucide-react'
+import { ClipboardList, ChevronDown, Search, Fingerprint, MapPin, BarChart3, Target, ShoppingBag, Ruler, CreditCard, Pin, User, Tag as TagIcon, CheckCircle2, ArrowLeft, ArrowRight } from 'lucide-react'
 import { Button } from '@/components/ui/Button'
 import { FilterBar } from '@/components/ui/FilterBar'
 import { Tag } from '@/components/ui/Tag'
@@ -222,7 +222,7 @@ export default function CustomerTaggerPage() {
               <p className="font-semibold text-xs sm:text-sm" style={{ color: 'var(--text-primary)' }}>
                 How Tagging Works
               </p>
-              <p className="text-[10px] sm:text-xs" style={{ color: 'var(--text-tertiary)' }}>
+              <p className="text-xs sm:text-xs" style={{ color: 'var(--text-tertiary)' }}>
                 Logic &amp; format
               </p>
             </div>
@@ -250,27 +250,27 @@ export default function CustomerTaggerPage() {
               <div className="px-4 sm:px-5 pb-4 sm:pb-5 border-t" style={{ borderColor: 'var(--border-soft)' }}>
                 <div className="grid grid-cols-2 gap-2 sm:gap-4 mt-3 sm:mt-4">
                   <div style={{ background: 'var(--bg-surface)', borderRadius: 'var(--radius-md)', padding: 'var(--space-3)' }}>
-                    <h4 className="font-semibold text-[10px] sm:text-sm mb-1 sm:mb-2 flex items-center gap-1.5" style={{ color: 'var(--text-primary)' }}>
+                    <h4 className="font-semibold text-xs sm:text-sm mb-1 sm:mb-2 flex items-center gap-1.5" style={{ color: 'var(--text-primary)' }}>
                       <span className="w-1.5 h-1.5 sm:w-2 sm:h-2 rounded-full flex-shrink-0" style={{ background: 'var(--text-tertiary)' }} aria-hidden="true" />
                       Static
                     </h4>
-                    <p className="text-[10px] sm:text-xs" style={{ color: 'var(--text-secondary)' }}>
+                    <p className="text-xs sm:text-xs" style={{ color: 'var(--text-secondary)' }}>
                       customer_id, city, zone
                     </p>
                   </div>
 
                   <div style={{ background: 'var(--bg-surface)', borderRadius: 'var(--radius-md)', padding: 'var(--space-3)' }}>
-                    <h4 className="font-semibold text-[10px] sm:text-sm mb-1 sm:mb-2 flex items-center gap-1.5" style={{ color: 'var(--text-primary)' }}>
+                    <h4 className="font-semibold text-xs sm:text-sm mb-1 sm:mb-2 flex items-center gap-1.5" style={{ color: 'var(--text-primary)' }}>
                       <span className="w-1.5 h-1.5 sm:w-2 sm:h-2 rounded-full flex-shrink-0" style={{ background: 'var(--accent-yellow)' }} aria-hidden="true" />
                       Dynamic
                     </h4>
-                    <p className="text-[10px] sm:text-xs" style={{ color: 'var(--text-secondary)' }}>
+                    <p className="text-xs sm:text-xs" style={{ color: 'var(--text-secondary)' }}>
                       orders, spend, dormancy
                     </p>
                   </div>
 
                   <div className="col-span-2" style={{ background: 'var(--bg-surface)', borderRadius: 'var(--radius-md)', padding: 'var(--space-3)' }}>
-                    <h4 className="font-semibold text-[10px] sm:text-sm mb-1 sm:mb-2" style={{ color: 'var(--text-primary)' }}>
+                    <h4 className="font-semibold text-xs sm:text-sm mb-1 sm:mb-2" style={{ color: 'var(--text-primary)' }}>
                       Format
                     </h4>
                     <div className="flex flex-wrap gap-1 sm:gap-2">
@@ -332,22 +332,22 @@ export default function CustomerTaggerPage() {
                   className="px-4 sm:px-5 py-3 sm:py-4 flex justify-between items-center text-left border-b sm:border-r sm:last:border-r-0 last:border-b-0 transition-colors"
                   style={{ borderColor: 'var(--border-soft)', minHeight: 44 }}
                   whileHover={{ backgroundColor: 'var(--bg-ecru)' }}
-                  whileTap={{ scale: 0.995 }}
+                  whileTap={{ scale: 0.98 }}
                 >
                   <div className="min-w-0 flex-1">
                     <p className="font-medium text-xs sm:text-sm truncate" style={{ color: 'var(--text-primary)' }}>
                       {c.firstName} {c.lastName}
                     </p>
-                    <p className="text-[10px] sm:text-xs truncate" style={{ color: 'var(--text-tertiary)' }}>
+                    <p className="text-xs sm:text-xs truncate" style={{ color: 'var(--text-tertiary)' }}>
                       {c.email}
                     </p>
-                    <p className="text-[10px] sm:text-xs mt-0.5 sm:mt-1 truncate" style={{ color: 'var(--text-tertiary)', fontVariantNumeric: 'tabular-nums' }}>
+                    <p className="text-xs sm:text-xs mt-0.5 sm:mt-1 truncate" style={{ color: 'var(--text-tertiary)', fontVariantNumeric: 'tabular-nums' }}>
                       {c.ordersCount} orders · ₹{Math.round(parseFloat(c.totalSpent)).toLocaleString()}
                       {c.defaultAddress && ` · ${c.defaultAddress.city}`}
                     </p>
                   </div>
-                  <Tag tone="default" className="text-[10px] sm:text-xs flex-shrink-0 ml-3">
-                    Compute →
+                  <Tag tone="default" className="text-xs sm:text-xs flex-shrink-0 ml-3 inline-flex items-center gap-1">
+                    Compute <ArrowRight className="w-3 h-3" aria-hidden="true" />
                   </Tag>
                 </motion.button>
               ))}
@@ -422,23 +422,23 @@ export default function CustomerTaggerPage() {
                   variant="ghost"
                   size="sm"
                   onClick={() => { setSelectedCustomer(null); setTagPreview(null) }}
-                  className="flex-shrink-0 ml-2"
+                  className="flex-shrink-0 ml-2 inline-flex items-center gap-1"
                 >
-                  ← Back
+                  <ArrowLeft className="w-3.5 h-3.5" aria-hidden="true" /> Back
                 </Button>
               </div>
 
               {tagPreview.existingTags.length > 0 && (
                 <div>
-                  <p className="text-[10px] sm:text-xs font-medium mb-1.5 sm:mb-2" style={{ color: 'var(--text-tertiary)', fontVariantNumeric: 'tabular-nums' }}>
+                  <p className="text-xs sm:text-xs font-medium mb-1.5 sm:mb-2" style={{ color: 'var(--text-tertiary)', fontVariantNumeric: 'tabular-nums' }}>
                     Existing Tags ({tagPreview.existingTags.length})
                   </p>
                   <div className="flex flex-wrap gap-1 sm:gap-1.5">
                     {tagPreview.existingTags.slice(0, 10).map((tag) => (
-                      <Tag key={tag} tone="default" className="text-[10px] sm:text-xs">{tag}</Tag>
+                      <Tag key={tag} tone="default" className="text-xs sm:text-xs">{tag}</Tag>
                     ))}
                     {tagPreview.existingTags.length > 10 && (
-                      <span className="text-[10px] sm:text-xs" style={{ color: 'var(--text-tertiary)', fontVariantNumeric: 'tabular-nums' }}>
+                      <span className="text-xs sm:text-xs" style={{ color: 'var(--text-tertiary)', fontVariantNumeric: 'tabular-nums' }}>
                         +{tagPreview.existingTags.length - 10} more
                       </span>
                     )}
@@ -458,7 +458,7 @@ export default function CustomerTaggerPage() {
                   <span className="flex items-center" aria-hidden="true" style={{ color: 'var(--text-secondary)' }}>{groupIcons[group] || <Pin className="w-4 h-4 sm:w-[18px] sm:h-[18px]" />}</span>
                   <p className="font-semibold text-xs sm:text-sm" style={{ color: 'var(--text-primary)' }}>{group}</p>
                   <span
-                    className="ml-auto badge-yellow text-[10px] sm:text-xs"
+                    className="ml-auto badge-yellow text-xs sm:text-xs"
                     style={{ fontVariantNumeric: 'tabular-nums' }}
                   >
                     {props.length}
@@ -473,9 +473,9 @@ export default function CustomerTaggerPage() {
                     >
                       <div className="min-w-0 flex-1">
                         <p className="font-medium text-xs sm:text-sm truncate" style={{ color: 'var(--text-primary)' }}>{prop.name}</p>
-                        <p className="text-[10px] sm:text-xs truncate" style={{ color: 'var(--text-tertiary)' }}>{prop.source}</p>
+                        <p className="text-xs sm:text-xs truncate" style={{ color: 'var(--text-tertiary)' }}>{prop.source}</p>
                       </div>
-                      <Tag tone="success" className="text-[10px] sm:text-xs font-mono flex-shrink-0 ml-2">{prop.tag}</Tag>
+                      <Tag tone="success" className="text-xs sm:text-xs font-mono flex-shrink-0 ml-2">{prop.tag}</Tag>
                     </div>
                   ))}
                 </div>
@@ -489,7 +489,7 @@ export default function CustomerTaggerPage() {
                   <p className="font-semibold text-xs sm:text-sm" style={{ color: 'var(--text-primary)' }}>
                     New Tags
                   </p>
-                  <p className="text-[10px] sm:text-xs" style={{ color: 'var(--text-tertiary)', fontVariantNumeric: 'tabular-nums' }}>
+                  <p className="text-xs sm:text-xs" style={{ color: 'var(--text-tertiary)', fontVariantNumeric: 'tabular-nums' }}>
                     {tagPreview.newTags.length} to add
                   </p>
                 </div>
@@ -515,7 +515,7 @@ export default function CustomerTaggerPage() {
                       animate={{ opacity: 1, scale: 1 }}
                       transition={{ duration: 0.15, ease: 'easeOut' }}
                     >
-                      <Tag tone="success" className="text-[10px] sm:text-xs font-mono">{tag}</Tag>
+                      <Tag tone="success" className="text-xs sm:text-xs font-mono">{tag}</Tag>
                     </motion.span>
                   ))}
                 </div>

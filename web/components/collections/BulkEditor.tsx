@@ -4,7 +4,7 @@ import { useState, useEffect, useMemo, Fragment } from 'react'
 import { Check, ExternalLink } from 'lucide-react'
 import MetafieldEditor, { type FieldState } from './MetafieldEditor'
 import BulkEditorField from './BulkEditorField'
-import { Button, Modal, Spinner } from '@/components/ui'
+import { Button, Modal, Spinner, Skeleton } from '@/components/ui'
 import { parseMetafieldValue, serializeMetafieldValue, filterEditableDefs, type CollectionMetafieldDef } from '@/lib/collection-metafields'
 import type { CollectionMetafieldValue } from '@/lib/shopify-client'
 import { cdnImg } from '@/lib/cdn'
@@ -211,7 +211,13 @@ export default function BulkEditor({ ids, onBack, onOpenDetail }: Props) {
         </div>
       </div>
 
-      {loading && <div className="rounded-2xl border p-8 text-sm animate-pulse" style={{ background: 'var(--surface)', borderColor: 'var(--border)', color: 'var(--text3)' }}>Loading collections…</div>}
+      {loading && (
+        <div className="rounded-2xl border p-4 space-y-3" style={{ background: 'var(--surface)', borderColor: 'var(--border)' }} aria-hidden="true">
+          {Array.from({ length: 5 }).map((_, i) => (
+            <Skeleton key={i} width="100%" height="56px" borderRadius="12px" />
+          ))}
+        </div>
+      )}
       {error && <div className="px-4 py-3 rounded-xl text-sm" style={{ background: 'var(--error-bg)', color: 'var(--error-text)' }}>{error}</div>}
 
       {!loading && rows.length > 0 && (

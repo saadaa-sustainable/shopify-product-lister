@@ -114,7 +114,7 @@ export default function AdminCredentials({ users }: { users: UserRecord[] }) {
               return (
                 <motion.tr key={u.email} variants={stagger.item} className="border-t" style={{ borderColor: 'var(--border)' }}>
                   <td className="px-3 py-2.5 font-semibold text-xs whitespace-nowrap" style={{ color: 'var(--text)' }}>{u.name}</td>
-                  <td className="px-3 py-2.5 text-xs" style={{ color: 'var(--text2)' }}>{u.email}</td>
+                  <td className="px-3 py-2.5 text-xs tabular-nums" style={{ color: 'var(--text2)' }}>{u.email}</td>
                   <td className="px-3 py-2.5 min-w-[160px]">
                     <PasswordCell
                       show={!!showPw[u.email]}
@@ -157,7 +157,7 @@ export default function AdminCredentials({ users }: { users: UserRecord[] }) {
               <div className="flex items-start justify-between gap-2">
                 <div className="min-w-0">
                   <p className="font-semibold text-sm truncate" style={{ color: 'var(--text)' }}>{u.name}</p>
-                  <p className="text-xs truncate" style={{ color: 'var(--text3)' }}>{u.email}</p>
+                  <p className="text-xs truncate tabular-nums" style={{ color: 'var(--text3)' }}>{u.email}</p>
                 </div>
                 <Badge tone={rm.tone}>{rm.label}</Badge>
               </div>
@@ -235,7 +235,7 @@ function PasswordCell({
   }
   return (
     <div className="flex items-center gap-1.5">
-      <span className="font-mono text-xs" style={{ color: 'var(--text2)' }}>
+      <span className="font-mono text-xs tabular-nums" style={{ color: 'var(--text2)' }}>
         {show ? password : '•'.repeat(Math.min(password.length, 12))}
       </span>
       <button

@@ -162,15 +162,15 @@ export function DuplicatorView({
               <button
                 key={i}
                 onClick={() => onOpenBatch(b)}
-                className="text-left p-2 sm:p-3 rounded-xl border cursor-pointer transition-colors"
+                className="text-left p-2 sm:p-3 rounded-xl border cursor-pointer transition-transform hover:-translate-y-0.5 active:scale-[0.98]"
                 style={{ borderColor: 'var(--border-soft)', background: 'var(--bg-white)' }}
               >
                 <div className="flex items-center gap-1.5 mb-1">
                   <FileText className="w-4 h-4 flex-shrink-0" aria-hidden="true" />
                   <p className="text-xs sm:text-sm font-semibold truncate" style={{ color: 'var(--text-primary)' }}>{b.tabName}</p>
                 </div>
-                <p className="text-[10px] sm:text-xs" style={{ color: 'var(--text-tertiary)', fontVariantNumeric: 'tabular-nums' }}>{b.count} products</p>
-                <p className="text-[10px] sm:text-xs mt-0.5" style={{ color: 'var(--accent-yellow)', fontVariantNumeric: 'tabular-nums' }}>₹{b.originalPrice} → ₹{b.newPrice}</p>
+                <p className="text-xs sm:text-sm" style={{ color: 'var(--text-tertiary)', fontVariantNumeric: 'tabular-nums' }}>{b.count} products</p>
+                <p className="text-xs sm:text-sm mt-0.5" style={{ color: 'var(--accent-yellow)', fontVariantNumeric: 'tabular-nums' }}>₹{b.originalPrice} → ₹{b.newPrice}</p>
               </button>
             ))}
           </div>

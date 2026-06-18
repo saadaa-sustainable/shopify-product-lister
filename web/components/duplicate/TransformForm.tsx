@@ -77,7 +77,9 @@ export function TransformForm({
             onChange={e => onChange({ sheetTabName: e.target.value })}
             placeholder="e.g. SDRST"
             className="w-full text-xs sm:text-sm"
+            aria-required
           />
+          <p className="text-xs mt-0.5 sm:mt-1" style={{ color: 'var(--text-tertiary)' }}>Required</p>
         </div>
       </div>
 

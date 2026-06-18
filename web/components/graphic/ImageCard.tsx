@@ -268,7 +268,7 @@ export default function ImageCard({
                     {!bulkMode && (
                       <span
                         className="absolute top-0.5 left-0.5 sm:top-1 sm:left-1 text-[8px] sm:text-[10px] font-bold w-4 h-4 sm:w-5 sm:h-5 flex items-center justify-center rounded-full pointer-events-none tabular-nums"
-                        style={{ background: 'rgba(0,0,0,0.55)', color: '#fff' }}
+                        style={{ background: 'rgba(28,25,23,0.55)', color: '#fff' }}
                       >
                         {i + 1}
                       </span>
@@ -278,7 +278,7 @@ export default function ImageCard({
                     {bulkMode && (
                       <div
                         className="absolute inset-0 rounded-md sm:rounded-lg flex items-center justify-center transition-colors pointer-events-none"
-                        style={{ background: isSelected ? 'rgba(99,102,241,0.45)' : 'rgba(0,0,0,0.18)' }}
+                        style={{ background: isSelected ? 'rgba(240,198,30,0.40)' : 'rgba(28,25,23,0.18)' }}
                       >
                         <div
                           className="w-5 h-5 sm:w-6 sm:h-6 rounded-full border-2 flex items-center justify-center transition-all"
@@ -303,7 +303,7 @@ export default function ImageCard({
                         disabled={isDeleting}
                         aria-label="Delete image"
                         className="absolute top-0.5 right-0.5 sm:top-1 sm:right-1 z-10 w-5 h-5 sm:w-7 sm:h-7 flex items-center justify-center rounded-full transition hover:scale-110 active:scale-95"
-                        style={{ background: '#ef4444', color: '#fff', boxShadow: '0 1px 4px rgba(0,0,0,0.3)' }}
+                        style={{ background: 'var(--error-text)', color: '#fff', boxShadow: '0 1px 4px rgba(0,0,0,0.3)' }}
                         title="Delete image"
                       >
                         <svg viewBox="0 0 24 24" fill="none" stroke="currentColor" strokeWidth={2.5} strokeLinecap="round" strokeLinejoin="round" className="w-2.5 h-2.5 sm:w-3.5 sm:h-3.5" aria-hidden="true">

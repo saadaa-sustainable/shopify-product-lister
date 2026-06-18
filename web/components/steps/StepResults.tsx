@@ -252,7 +252,7 @@ export default function StepResults() {
         </Button>
         {e > 0 && (
           <Button
-            variant="danger"
+            variant="primary"
             className="flex-1 sm:flex-none"
             onClick={() => dispatch({ type: 'RETRY_FAILED' })}
           >
@@ -260,7 +260,7 @@ export default function StepResults() {
           </Button>
         )}
         <Button
-          variant="secondary"
+          variant={e > 0 ? 'secondary' : 'primary'}
           className="flex-1 sm:flex-none"
           onClick={() => dispatch({ type: 'RESET' })}
           icon={<Undo2 className="w-4 h-4" aria-hidden="true" />}
