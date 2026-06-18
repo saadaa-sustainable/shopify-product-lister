@@ -203,7 +203,7 @@ html.dark {
    ══════════════════════════════════════════════════════════════ */
 
 html {
-  font-family: 'Inter', -apple-system, BlinkMacSystemFont, 'Segoe UI', sans-serif;
+  font-family: var(--font-inter), 'Inter', -apple-system, BlinkMacSystemFont, 'Segoe UI', sans-serif;
   background: var(--bg-base);
   color: var(--text-primary);
   -webkit-font-smoothing: antialiased;
@@ -625,18 +625,29 @@ button, a, label, [role="button"], input, select, textarea {
   input:not([type="checkbox"]):not([type="radio"]),
   select,
   textarea {
-    min-height: 38px;
-    padding-top: 7px;
-    padding-bottom: 7px;
+    /* 44px min touch target per DESIGN.md (mobile). Field text stays 16px
+       above to block iOS zoom; density comes from padding, not height. */
+    min-height: 44px;
+    padding-top: 9px;
+    padding-bottom: 9px;
   }
-  textarea { min-height: 76px; }
+  textarea { min-height: 88px; }
 
-  /* Shorter buttons + smaller label */
-  .btn-primary, .btn-secondary, .glass-button { min-height: 38px; padding: 9px 16px; font-size: var(--text-sm); }
-  .btn-ghost { min-height: 34px; padding: 6px 12px; font-size: var(--text-sm); }
+  /* 44px touch targets — DESIGN.md mandate; the 36px exception is desktop-only */
+  .btn-primary, .btn-secondary, .glass-button { min-height: 44px; padding: 11px 16px; font-size: var(--text-sm); }
+  .btn-ghost { min-height: 44px; padding: 10px 12px; font-size: var(--text-sm); }
 
   /* Tighter card padding */
   .card { padding: 14px; }
   .card-muted { padding: 12px; }
   .glass-card { border-radius: 14px; }
 }
+
+/* ══════════════════════════════════════════════════════════════
+   SAFE-AREA UTILITIES (iOS notch / home indicator)
+   Requires viewportFit:'cover' (set in app/layout.tsx viewport export).
+   ══════════════════════════════════════════════════════════════ */
+.pb-safe { padding-bottom: max(1rem, env(safe-area-inset-bottom)); }
+.pt-safe { padding-top: max(1rem, env(safe-area-inset-top)); }
+.pl-safe { padding-left: max(1rem, env(safe-area-inset-left)); }
+.pr-safe { padding-right: max(1rem, env(safe-area-inset-right)); }

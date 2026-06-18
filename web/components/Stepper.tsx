@@ -69,7 +69,7 @@ export default function Stepper() {
       </div>
 
       {/* Mobile: fixed bottom pill */}
-      <div className="md:hidden fixed bottom-0 left-0 right-0 z-50 px-4 pb-safe pb-4">
+      <div className="md:hidden fixed bottom-0 left-0 right-0 z-50 px-4 pb-safe">
         <motion.div
           initial={{ y: 20, opacity: 0 }}
           animate={{ y: 0, opacity: 1 }}
