@@ -2,6 +2,7 @@
 import { createContext, useCallback, useContext, useEffect, useRef, useState } from 'react';
 import type { ReactNode } from 'react';
 import { AnimatePresence, motion } from 'framer-motion';
+import { CheckCircle2, XCircle, Info } from 'lucide-react';
 import { listRow } from '@/lib/motion';
 
 type Tone = 'success' | 'error' | 'info';
@@ -25,10 +26,10 @@ export function useToast(): ToastCtxValue {
   return c;
 }
 
-const toneIcon: Record<Tone, string> = {
-  success: '✓',
-  error: '✕',
-  info: 'i',
+const toneIcon: Record<Tone, ReactNode> = {
+  success: <CheckCircle2 className="w-4 h-4" />,
+  error: <XCircle className="w-4 h-4" />,
+  info: <Info className="w-4 h-4" />,
 };
 
 const toneColor: Record<Tone, { bg: string; accent: string }> = {

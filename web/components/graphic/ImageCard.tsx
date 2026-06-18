@@ -1,6 +1,7 @@
 'use client'
 
 import { useState, useRef, useEffect, useLayoutEffect, Fragment } from 'react'
+import { Check } from 'lucide-react'
 import { cdnImg } from '@/lib/cdn'
 import BulkActionBar from './BulkActionBar'
 import type { Product, ProductImage, UploadState } from './types'
@@ -160,13 +161,13 @@ export default function ImageCard({
             disabled={renameBusy}
             aria-label={`Rename all images to ${product.sku}_1 and up`}
             title={`Rename all images to ${product.sku}_1…`}
-            className="flex-shrink-0 text-[10px] sm:text-xs font-medium px-1.5 sm:px-2.5 py-0.5 sm:py-1 rounded-lg border transition hover:opacity-80 active:scale-[0.98] disabled:opacity-50"
+            className="flex-shrink-0 inline-flex items-center gap-1 text-[10px] sm:text-xs font-medium px-1.5 sm:px-2.5 py-0.5 sm:py-1 rounded-lg border transition hover:opacity-80 active:scale-[0.98] disabled:opacity-50"
             style={renameStatus === 'ok'
               ? { background: 'var(--success-bg)', color: 'var(--success-text)', borderColor: 'var(--success-text)' }
               : { background: 'var(--surface2)', color: 'var(--text3)', borderColor: 'var(--border2)' }
             }
           >
-            {renameBusy ? 'Renaming…' : renameStatus === 'ok' ? '✓ Renamed' : 'Rename → SKU'}
+            {renameBusy ? 'Renaming…' : renameStatus === 'ok' ? <><Check className="w-3.5 h-3.5" aria-hidden="true" />Renamed</> : 'Rename → SKU'}
           </button>
         )}
         {existingImages.length > 0 && (

@@ -1,6 +1,7 @@
 'use client'
 
 import { motion, AnimatePresence } from 'framer-motion'
+import { X, Check, Palette, ChevronUp, ChevronDown } from 'lucide-react'
 import { Button } from '@/components/ui/Button'
 import { Checkbox } from '@/components/ui/Checkbox'
 import { Input } from '@/components/ui/Input'
@@ -88,7 +89,7 @@ export function ColorLaunchView({
     <>
       {ncError && (
         <div className="px-4 py-3 rounded-lg text-sm flex items-center gap-2" role="alert" style={{ background: 'var(--error-bg)', color: 'var(--error-text)' }}>
-          <span aria-hidden="true">✕</span>
+          <X className="w-4 h-4 flex-shrink-0" aria-hidden="true" />
           <span>{ncError}</span>
         </div>
       )}
@@ -96,7 +97,7 @@ export function ColorLaunchView({
       {ncResult && (
         <div className="space-y-2">
           <div className="px-4 py-3 rounded-lg text-sm flex items-start gap-2" style={{ background: 'var(--success-bg)', color: 'var(--success-text)', fontVariantNumeric: 'tabular-nums' }}>
-            <span aria-hidden="true">✓</span>
+            <Check className="w-4 h-4 flex-shrink-0 mt-0.5" aria-hidden="true" />
             <span>
               Created {ncResult.success} product(s) as draft.
               {ncResult.failed > 0 && ` ${ncResult.failed} failed.`}
@@ -235,12 +236,14 @@ export function ColorLaunchView({
                             {skuCount > 0 && (
                               <button
                                 onClick={() => onToggleSkuRow(row.id)}
-                                className="text-[10px] px-2 py-1 rounded-md flex-shrink-0 transition font-medium"
+                                className="text-[10px] px-2 py-1 rounded-md flex-shrink-0 transition font-medium inline-flex items-center gap-1"
                                 aria-expanded={isExpanded}
                                 aria-label={`${isExpanded ? 'Hide' : 'Show'} SKUs`}
                                 style={{ background: isExpanded ? 'var(--accent-soft)' : 'var(--bg-muted)', color: isExpanded ? 'var(--accent-yellow)' : 'var(--text-tertiary)' }}
                               >
-                                {isExpanded ? '▲ SKUs' : `▼ ${skuCount}`}
+                                {isExpanded
+                                  ? <><ChevronUp className="w-3 h-3" aria-hidden="true" /> SKUs</>
+                                  : <><ChevronDown className="w-3 h-3" aria-hidden="true" /> {skuCount}</>}
                               </button>
                             )}
 
@@ -367,7 +370,7 @@ export function ColorLaunchView({
       {products.length === 0 && (
         <div className="card p-4 sm:p-5">
           <EmptyState
-            icon={<span style={{ fontSize: 28 }}>🎨</span>}
+            icon={<Palette className="w-7 h-7" aria-hidden="true" />}
             title="No products yet"
             hint="Search by tag to find a product family, then add colors to launch."
           />

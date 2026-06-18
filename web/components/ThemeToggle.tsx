@@ -2,6 +2,7 @@
 
 import { useEffect, useState } from 'react'
 import { motion } from 'framer-motion'
+import { Moon, Sun } from 'lucide-react'
 
 export default function ThemeToggle() {
   const [dark, setDark] = useState(false)
@@ -43,9 +44,10 @@ export default function ThemeToggle() {
         initial={false}
         animate={{ rotate: dark ? 0 : 360 }}
         transition={{ duration: 0.3 }}
-        className="text-base leading-none"
+        className="flex items-center leading-none"
+        aria-hidden="true"
       >
-        {dark ? '🌙' : '☀️'}
+        {dark ? <Moon className="w-4 h-4" /> : <Sun className="w-4 h-4" />}
       </motion.span>
       <span className="hidden sm:block">{dark ? 'Dark' : 'Light'}</span>
     </motion.button>

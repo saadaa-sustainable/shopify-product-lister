@@ -6,6 +6,7 @@ import type { UploadOutcome } from '@/context/wizard'
 import Card from '@/components/ui/Card'
 import { Button, StatusPill } from '@/components/ui'
 import { motion } from 'framer-motion'
+import { FileSpreadsheet, Download, Undo2, ExternalLink } from 'lucide-react'
 
 const EASE_OUT: [number, number, number, number] = [0.22, 1, 0.36, 1]
 
@@ -99,7 +100,7 @@ export default function StepResults() {
 
   return (
     <div ref={cardRef}>
-    <Card icon="📊" title="Step 4 · Results" subtitle="Per-product upload outcomes">
+    <Card icon={<FileSpreadsheet className="w-5 h-5" aria-hidden="true" />} title="Step 4 · Results" subtitle="Per-product upload outcomes">
 
       {/* Stats grid */}
       <div className="grid grid-cols-4 gap-3 mb-6">
@@ -136,7 +137,7 @@ export default function StepResults() {
             { background: 'var(--bg-muted)', borderColor: 'var(--border-mid)', color: 'var(--text-tertiary)' }
           }
         >
-          <span aria-hidden="true">📊</span>
+          <FileSpreadsheet className="w-4 h-4 flex-shrink-0" aria-hidden="true" />
           <span>Google Sheet: {sheetLog.msg}</span>
         </motion.div>
       )}
@@ -170,9 +171,10 @@ export default function StepResults() {
             </div>
             {adminLink(o.shopifyId) && (
               <a href={adminLink(o.shopifyId)!} target="_blank" rel="noopener noreferrer"
-                className="inline-block text-xs font-medium mt-2 transition hover:opacity-70"
+                className="inline-flex items-center gap-1 text-xs font-medium mt-2 transition hover:opacity-70"
                 style={{ color: 'var(--accent-yellow)' }}>
-                View in Shopify admin ↗
+                View in Shopify admin
+                <ExternalLink className="w-3 h-3" aria-hidden="true" />
               </a>
             )}
             {o.productError && (
@@ -216,9 +218,10 @@ export default function StepResults() {
                   <td className="px-4 py-3">
                     {adminLink(o.shopifyId) && (
                       <a href={adminLink(o.shopifyId)!} target="_blank" rel="noopener noreferrer"
-                        className="text-xs font-medium whitespace-nowrap transition hover:opacity-70"
+                        className="inline-flex items-center gap-1 text-xs font-medium whitespace-nowrap transition hover:opacity-70"
                         style={{ color: 'var(--accent-yellow)' }}>
-                        View ↗
+                        View
+                        <ExternalLink className="w-3 h-3" aria-hidden="true" />
                       </a>
                     )}
                   </td>
@@ -235,7 +238,7 @@ export default function StepResults() {
           variant="secondary"
           className="flex-1 sm:flex-none"
           onClick={downloadCsv}
-          icon={<span aria-hidden="true">📥</span>}
+          icon={<Download className="w-4 h-4" aria-hidden="true" />}
         >
           CSV
         </Button>
@@ -243,7 +246,7 @@ export default function StepResults() {
           variant="secondary"
           className="flex-1 sm:flex-none"
           onClick={downloadExcel}
-          icon={<span aria-hidden="true">📊</span>}
+          icon={<FileSpreadsheet className="w-4 h-4" aria-hidden="true" />}
         >
           Excel
         </Button>
@@ -260,7 +263,7 @@ export default function StepResults() {
           variant="secondary"
           className="flex-1 sm:flex-none"
           onClick={() => dispatch({ type: 'RESET' })}
-          icon={<span aria-hidden="true">↩</span>}
+          icon={<Undo2 className="w-4 h-4" aria-hidden="true" />}
         >
           Upload another file
         </Button>

@@ -1,5 +1,7 @@
 'use client'
 
+import type { ReactNode } from 'react'
+import { X } from 'lucide-react'
 import HelpTips from '@/components/ui/HelpTips'
 import { Button } from '@/components/ui/Button'
 import { Input } from '@/components/ui/Input'
@@ -10,7 +12,7 @@ import type { FilterRule, FilterField, FilterOperator } from './types'
 interface Props {
   filters: FilterRule[]
   loading: boolean
-  tips: { icon: string; text: string }[]
+  tips: { icon: ReactNode; text: string }[]
   onUpdateRule: (id: string, updates: Partial<FilterRule>) => void
   onAddRule: () => void
   onRemoveRule: (id: string) => void
@@ -74,7 +76,7 @@ export function ProductFilter({
                   className="sm:hidden"
                   aria-label="Remove rule"
                 >
-                  ✕
+                  <X className="w-4 h-4" aria-hidden="true" />
                 </Button>
               )}
             </div>
@@ -97,7 +99,7 @@ export function ProductFilter({
                   aria-label="Remove rule"
                   style={{ color: 'var(--error-text)' }}
                 >
-                  ✕
+                  <X className="w-4 h-4" aria-hidden="true" />
                 </Button>
               )}
             </div>

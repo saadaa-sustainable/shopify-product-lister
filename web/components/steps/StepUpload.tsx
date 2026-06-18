@@ -10,15 +10,17 @@ import FileDropZone from '@/components/ui/FileDropZone';
 import FileInfo from '@/components/ui/FileInfoDisplay';
 import { Badge, StatusPill } from '@/components/ui';
 import { motion, AnimatePresence } from 'framer-motion';
-import { FileText, Download } from 'lucide-react';
+import { FileText, Download, ClipboardList, Search, Bot, CheckCircle2, FileSpreadsheet } from 'lucide-react';
+
+const TIP_ICON = 'w-4 h-4 flex-shrink-0';
 
 const UPLOAD_TIPS = [
-  { icon: '📥', text: 'Download the sample template above and fill in your product details.' },
-  { icon: '📋', text: 'Each row = one product. Required columns: title, handle, base_price, sku.' },
-  { icon: '🔍', text: 'After uploading, Step 2 validates all handles and metafields against Shopify.' },
-  { icon: '🤖', text: 'Step 3 uses AI to suggest categories and tags before sending to Shopify.' },
-  { icon: '✅', text: 'Products are always created as DRAFT — review and publish in Shopify Admin.' },
-  { icon: '📊', text: 'Every upload is logged to the Google Sheet for audit tracking.' },
+  { icon: <Download className={TIP_ICON} aria-hidden="true" />, text: 'Download the sample template above and fill in your product details.' },
+  { icon: <ClipboardList className={TIP_ICON} aria-hidden="true" />, text: 'Each row = one product. Required columns: title, handle, base_price, sku.' },
+  { icon: <Search className={TIP_ICON} aria-hidden="true" />, text: 'After uploading, Step 2 validates all handles and metafields against Shopify.' },
+  { icon: <Bot className={TIP_ICON} aria-hidden="true" />, text: 'Step 3 uses AI to suggest categories and tags before sending to Shopify.' },
+  { icon: <CheckCircle2 className={TIP_ICON} aria-hidden="true" />, text: 'Products are always created as DRAFT — review and publish in Shopify Admin.' },
+  { icon: <FileSpreadsheet className={TIP_ICON} aria-hidden="true" />, text: 'Every upload is logged to the Google Sheet for audit tracking.' },
 ];
 
 export default function StepUpload() {

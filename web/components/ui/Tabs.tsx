@@ -1,10 +1,10 @@
 'use client';
-import { useId } from 'react';
+import { useId, type ReactNode } from 'react';
 import { motion } from 'framer-motion';
 
 interface Tab<T extends string> {
   id: T;
-  label: string;
+  label: ReactNode;
 }
 
 interface TabsProps<T extends string> {

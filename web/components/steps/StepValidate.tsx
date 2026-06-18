@@ -6,6 +6,7 @@ import type { ValidationResult } from '@/context/wizard'
 import Card from '@/components/ui/Card'
 import { Button, Input, StatusPill, EmptyState } from '@/components/ui'
 import { motion, AnimatePresence } from 'framer-motion'
+import { Search, Inbox, Pencil } from 'lucide-react'
 
 const EASE_OUT: [number, number, number, number] = [0.22, 1, 0.36, 1]
 
@@ -64,7 +65,7 @@ export default function StepValidate() {
   const errCount = val ? val.length - okCount : 0
 
   return (
-    <Card icon="🔍" title="Step 2 · Validate" subtitle="Read-only checks against your live Shopify store — no writes">
+    <Card icon={<Search className="w-5 h-5" aria-hidden="true" />} title="Step 2 · Validate" subtitle="Read-only checks against your live Shopify store — no writes">
 
       <div className="mb-6">
         <Button
@@ -109,7 +110,7 @@ export default function StepValidate() {
 
       {val && val.length === 0 && (
         <EmptyState
-          icon={<span className="text-3xl" aria-hidden="true">📭</span>}
+          icon={<Inbox className="w-8 h-8" aria-hidden="true" />}
           title="No products to validate"
           hint="Upload a spreadsheet with product rows in Step 1."
         />
@@ -241,7 +242,7 @@ export default function StepValidate() {
                                       </td>
                                       <td className="px-3 py-1.5 text-right">
                                         {!isEditing && (
-                                          <button onClick={() => startEdit(i, size, sku)} className="text-xs" style={{ color: 'var(--text-tertiary)' }} title="Edit SKU" aria-label={`Edit SKU for size ${size}`}>✏️</button>
+                                          <button onClick={() => startEdit(i, size, sku)} className="text-xs" style={{ color: 'var(--text-tertiary)' }} title="Edit SKU" aria-label={`Edit SKU for size ${size}`}><Pencil className="w-3.5 h-3.5" aria-hidden="true" /></button>
                                         )}
                                       </td>
                                     </tr>
@@ -343,7 +344,7 @@ export default function StepValidate() {
                                             style={{ color: 'var(--text-tertiary)' }}
                                             title="Edit SKU"
                                             aria-label={`Edit SKU for size ${size}`}
-                                          >✏️</button>
+                                          ><Pencil className="w-3.5 h-3.5" aria-hidden="true" /></button>
                                         </>
                                       )}
                                     </span>

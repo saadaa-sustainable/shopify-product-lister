@@ -3,7 +3,7 @@
 import { useState, type ReactNode } from 'react'
 import { motion, AnimatePresence } from 'framer-motion'
 import { stagger } from '@/lib/motion'
-import { ClipboardList, ChevronDown, X, Search, Fingerprint, MapPin, BarChart3, Target, ShoppingBag, Ruler, CreditCard, Pin } from 'lucide-react'
+import { ClipboardList, ChevronDown, X, Search, Fingerprint, MapPin, BarChart3, Target, ShoppingBag, Ruler, CreditCard, Pin, User, Tag as TagIcon, CheckCircle2 } from 'lucide-react'
 import HelpTips from '@/components/ui/HelpTips'
 import { Button } from '@/components/ui/Button'
 import { Input } from '@/components/ui/Input'
@@ -15,10 +15,10 @@ import { Modal } from '@/components/ui/Modal'
 import { useToast } from '@/components/ui/Toast'
 
 const TAGGER_TIPS = [
-  { icon: '🔍', text: 'Search customers by ID, email, name, tag, city, or state.' },
-  { icon: '👤', text: 'Click a customer to view computed tags based on their order history.' },
-  { icon: '🏷️', text: 'Static tags (ID, city) are set once. Dynamic tags (orders, spend) update with activity.' },
-  { icon: '✅', text: 'Review tags before applying — only new tags are added to Shopify.' },
+  { icon: <Search className="w-4 h-4" />, text: 'Search customers by ID, email, name, tag, city, or state.' },
+  { icon: <User className="w-4 h-4" />, text: 'Click a customer to view computed tags based on their order history.' },
+  { icon: <TagIcon className="w-4 h-4" />, text: 'Static tags (ID, city) are set once. Dynamic tags (orders, spend) update with activity.' },
+  { icon: <CheckCircle2 className="w-4 h-4" />, text: 'Review tags before applying — only new tags are added to Shopify.' },
 ]
 
 type CustomerFilterField = 'customer_id' | 'email' | 'name' | 'tag' | 'city' | 'state'

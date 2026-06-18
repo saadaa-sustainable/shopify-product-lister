@@ -1,5 +1,6 @@
 import { useCallback } from 'react';
 import { motion } from 'framer-motion';
+import { Loader2, Sparkles, FolderOpen } from 'lucide-react';
 
 interface FileDropZoneProps {
   onDrop: (file: File) => void;
@@ -57,9 +58,15 @@ export default function FileDropZone({
       />
       <motion.div
         animate={{ scale: dragging ? 1.15 : 1 }}
-        className="text-2xl sm:text-4xl mb-2 sm:mb-4"
+        className="mb-2 sm:mb-4"
       >
-        {loading ? '⏳' : dragging ? '✨' : '📂'}
+        {loading ? (
+          <Loader2 className="w-8 h-8 sm:w-10 sm:h-10 animate-spin" aria-hidden="true" />
+        ) : dragging ? (
+          <Sparkles className="w-8 h-8 sm:w-10 sm:h-10" aria-hidden="true" />
+        ) : (
+          <FolderOpen className="w-8 h-8 sm:w-10 sm:h-10" aria-hidden="true" />
+        )}
       </motion.div>
       <p className="text-sm sm:text-base font-semibold mb-1" style={{ color: 'var(--text-primary)' }}>
         {loading ? 'Reading file…' : dragging ? 'Release to upload' : 'Drop Excel here'}

@@ -1,6 +1,7 @@
 'use client'
 
 import { useState, useCallback, useEffect, useMemo } from 'react'
+import { Search, Check, FileText, Wallet, FileSpreadsheet, CheckCircle2, Palette, Tag, Droplet, Bookmark, Rocket, Copy } from 'lucide-react'
 import { Tabs } from '@/components/ui/Tabs'
 import { Modal } from '@/components/ui/Modal'
 import { Button } from '@/components/ui/Button'
@@ -21,22 +22,24 @@ import type {
 
 // ─── Constants ──────────────────────────────────────────────────────────────
 
+const ICON_CLASS = 'w-4 h-4'
+
 const DUPLICATE_TIPS = [
-  { icon: '🔍', text: 'Use filters to search products by tag, title, status, vendor, or product type.' },
-  { icon: '✓', text: 'Select products to duplicate, then configure transformation settings.' },
-  { icon: '📝', text: 'Add suffixes to title, product type, tags, or URL to differentiate copies.' },
-  { icon: '💰', text: 'Set a new price for all duplicated products (optional).' },
-  { icon: '📊', text: 'Duplicates are logged to Google Sheets for tracking.' },
-  { icon: '✅', text: 'All duplicated products are created as DRAFT status.' },
+  { icon: <Search className={ICON_CLASS} aria-hidden="true" />, text: 'Use filters to search products by tag, title, status, vendor, or product type.' },
+  { icon: <Check className={ICON_CLASS} aria-hidden="true" />, text: 'Select products to duplicate, then configure transformation settings.' },
+  { icon: <FileText className={ICON_CLASS} aria-hidden="true" />, text: 'Add suffixes to title, product type, tags, or URL to differentiate copies.' },
+  { icon: <Wallet className={ICON_CLASS} aria-hidden="true" />, text: 'Set a new price for all duplicated products (optional).' },
+  { icon: <FileSpreadsheet className={ICON_CLASS} aria-hidden="true" />, text: 'Duplicates are logged to Google Sheets for tracking.' },
+  { icon: <CheckCircle2 className={ICON_CLASS} aria-hidden="true" />, text: 'All duplicated products are created as DRAFT status.' },
 ]
 
 const NEW_COLOR_TIPS = [
-  { icon: '🎨', text: 'Search products by tag (e.g. SDCP) to find the product family.' },
-  { icon: '✓', text: 'Select all products you want to launch new colors for.' },
-  { icon: '🏷️', text: 'Add one or more colors — each gets its own name, value, and SKU map.' },
-  { icon: '🔵', text: 'Enter RGB value (e.g. rgb(255,182,193)) — updates custom.product_variant_value.' },
-  { icon: '🔖', text: 'SKU suffix is auto-generated from each color name (e.g. "Blush Pink" → BP).' },
-  { icon: '🚀', text: 'Launch all colors at once — creates N colors × M products duplicates in one run.' },
+  { icon: <Palette className={ICON_CLASS} aria-hidden="true" />, text: 'Search products by tag (e.g. SDCP) to find the product family.' },
+  { icon: <Check className={ICON_CLASS} aria-hidden="true" />, text: 'Select all products you want to launch new colors for.' },
+  { icon: <Tag className={ICON_CLASS} aria-hidden="true" />, text: 'Add one or more colors — each gets its own name, value, and SKU map.' },
+  { icon: <Droplet className={ICON_CLASS} aria-hidden="true" />, text: 'Enter RGB value (e.g. rgb(255,182,193)) — updates custom.product_variant_value.' },
+  { icon: <Bookmark className={ICON_CLASS} aria-hidden="true" />, text: 'SKU suffix is auto-generated from each color name (e.g. "Blush Pink" → BP).' },
+  { icon: <Rocket className={ICON_CLASS} aria-hidden="true" />, text: 'Launch all colors at once — creates N colors × M products duplicates in one run.' },
 ]
 
 const DUPE_PHASE_LABELS = ['', 'Fetch source', 'Duplicating', 'Update metadata', 'Update prices']
@@ -464,8 +467,8 @@ export default function DuplicatePage() {
       {/* ── Mode tabs ── */}
       <Tabs
         tabs={[
-          { id: 'duplicator', label: '⧉ Duplicator' },
-          { id: 'new-color', label: '🎨 New Color Launch' },
+          { id: 'duplicator', label: <span className="inline-flex items-center gap-1.5"><Copy className="w-4 h-4" aria-hidden="true" /> Duplicator</span> },
+          { id: 'new-color', label: <span className="inline-flex items-center gap-1.5"><Palette className="w-4 h-4" aria-hidden="true" /> New Color Launch</span> },
         ]}
         active={view}
         onChange={switchView}

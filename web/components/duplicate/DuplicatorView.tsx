@@ -1,6 +1,7 @@
 'use client'
 
 import { motion, AnimatePresence } from 'framer-motion'
+import { X, Check, FileText } from 'lucide-react'
 import { Button } from '@/components/ui/Button'
 import { Checkbox } from '@/components/ui/Checkbox'
 import { Tag } from '@/components/ui/Tag'
@@ -66,7 +67,7 @@ export function DuplicatorView({
     <>
       {error && (
         <div className="px-4 py-3 rounded-lg text-sm flex items-center gap-2" role="alert" style={{ background: 'var(--error-bg)', color: 'var(--error-text)' }}>
-          <span aria-hidden="true">✕</span>
+          <X className="w-4 h-4 flex-shrink-0" aria-hidden="true" />
           <span>{error}</span>
         </div>
       )}
@@ -74,7 +75,7 @@ export function DuplicatorView({
       {duplicateResult && (
         <div className="space-y-2">
           <div className="px-4 py-3 rounded-lg text-sm flex items-start gap-2" style={{ background: 'var(--success-bg)', color: 'var(--success-text)', fontVariantNumeric: 'tabular-nums' }}>
-            <span aria-hidden="true">✓</span>
+            <Check className="w-4 h-4 flex-shrink-0 mt-0.5" aria-hidden="true" />
             <span>
               Duplicated {duplicateResult.success} product(s) as draft.
               {duplicateResult.failed > 0 && ` ${duplicateResult.failed} failed.`}
@@ -165,7 +166,7 @@ export function DuplicatorView({
                 style={{ borderColor: 'var(--border-soft)', background: 'var(--bg-white)' }}
               >
                 <div className="flex items-center gap-1.5 mb-1">
-                  <span className="text-sm sm:text-base" aria-hidden="true">📄</span>
+                  <FileText className="w-4 h-4 flex-shrink-0" aria-hidden="true" />
                   <p className="text-xs sm:text-sm font-semibold truncate" style={{ color: 'var(--text-primary)' }}>{b.tabName}</p>
                 </div>
                 <p className="text-[10px] sm:text-xs" style={{ color: 'var(--text-tertiary)', fontVariantNumeric: 'tabular-nums' }}>{b.count} products</p>

@@ -1,5 +1,6 @@
 import { useEffect } from 'react';
 import { motion } from 'framer-motion';
+import { FileSpreadsheet } from 'lucide-react';
 
 interface FileInfoProps {
   filename: string;
@@ -17,10 +18,10 @@ export default function FileInfo({ filename, rowCount }: FileInfoProps) {
     >
       <div className="flex items-center gap-2 sm:gap-3 min-w-0">
         <div
-          className="w-8 h-8 sm:w-10 sm:h-10 rounded-lg sm:rounded-xl flex items-center justify-center text-base sm:text-xl flex-shrink-0"
+          className="w-8 h-8 sm:w-10 sm:h-10 rounded-lg sm:rounded-xl flex items-center justify-center flex-shrink-0"
           style={{ background: 'rgba(240, 198, 30, 0.2)', border: '1px solid rgba(240, 198, 30, 0.35)' }}
         >
-          📊
+          <FileSpreadsheet className="w-4 h-4 sm:w-5 sm:h-5" aria-hidden="true" />
         </div>
         <div className="min-w-0">
           <p className="text-xs sm:text-sm font-semibold truncate" style={{ color: 'var(--text-primary)' }}>{filename}</p>

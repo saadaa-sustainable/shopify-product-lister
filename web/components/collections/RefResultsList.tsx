@@ -1,6 +1,7 @@
 'use client'
 
 import { Spinner } from '@/components/ui'
+import { Check, Plus } from 'lucide-react'
 
 interface Option { id: string; label: string }
 
@@ -30,10 +31,10 @@ export default function RefResultsList({ loading, options, selected, onPick }: P
           type="button"
           onClick={() => onPick(o.id)}
           aria-pressed={selected.includes(o.id)}
-          className="block w-full text-left px-3 py-2 text-sm border-b last:border-b-0 transition-colors hover:opacity-80"
+          className="flex items-center gap-1.5 w-full text-left px-3 py-2 text-sm border-b last:border-b-0 transition-colors hover:opacity-80"
           style={{ color: 'var(--text)', borderColor: 'var(--border-soft)', background: selected.includes(o.id) ? 'var(--accent-soft)' : 'transparent' }}
         >
-          {selected.includes(o.id) ? '✓ ' : '+ '}{o.label}
+          {selected.includes(o.id) ? <Check className="w-4 h-4 shrink-0" aria-hidden="true" /> : <Plus className="w-4 h-4 shrink-0" aria-hidden="true" />}{o.label}
         </button>
       ))}
     </div>

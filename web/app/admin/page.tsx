@@ -3,13 +3,13 @@ import Card from '@/components/ui/Card'
 import AdminCredentials from '@/components/admin/AdminCredentials'
 import AdminUserManager from '@/components/admin/AdminUserManager'
 import HelpTips from '@/components/ui/HelpTips'
-import { Users, KeyRound, Link as LinkIcon, ShoppingBag, Package, ClipboardList, Tag, ImageIcon, BarChart3 } from 'lucide-react'
+import { Users, KeyRound, Link as LinkIcon, ShoppingBag, Package, ClipboardList, Tag, ImageIcon, BarChart3, Eye, Pencil, CheckCircle2 } from 'lucide-react'
 
 const ADMIN_TIPS = [
-  { icon: '👁', text: 'Click the eye icon to reveal a team member\'s password.' },
-  { icon: '✏️', text: 'Click "Change", type the new password, then press Enter or click Save.' },
-  { icon: '✅', text: 'Passwords save instantly to Google Sheets — the new password works on the next login.' },
-  { icon: '🔗', text: 'Use Quick Links below to jump to Shopify Admin or the upload log.' },
+  { icon: <Eye className="w-4 h-4" />, text: 'Click the eye icon to reveal a team member\'s password.' },
+  { icon: <Pencil className="w-4 h-4" />, text: 'Click "Change", type the new password, then press Enter or click Save.' },
+  { icon: <CheckCircle2 className="w-4 h-4" />, text: 'Passwords save instantly to Google Sheets — the new password works on the next login.' },
+  { icon: <LinkIcon className="w-4 h-4" />, text: 'Use Quick Links below to jump to Shopify Admin or the upload log.' },
 ]
 
 const SHEET_URL = `https://docs.google.com/spreadsheets/d/${process.env.GOOGLE_SHEET_ID ?? ''}/edit`
