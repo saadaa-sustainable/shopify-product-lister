@@ -41,7 +41,7 @@ export default function Card({ icon, title, subtitle, children, accent }: Props)
             {title}
           </h2>
           {subtitle && (
-            <p className="text-[10px] sm:text-xs mt-0.5 truncate" style={{ color: 'var(--text-tertiary)' }}>
+            <p className="text-xs mt-0.5 truncate" style={{ color: 'var(--text-tertiary)' }}>
               {subtitle}
             </p>
           )}

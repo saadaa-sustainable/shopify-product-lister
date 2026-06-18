@@ -93,7 +93,7 @@
   --radius-full: 9999px;
 
   /* ── Typography scale ────────────────────────────────────── */
-  --text-xs: 12px; --text-sm: 14px; --text-base: 16px; --text-lg: 18px;
+  --text-xs: 12px; --text-sm: 14px; --text-base: 16px; --text-lg: 20px;
   --text-xl: 22px; --text-2xl: 28px; --text-3xl: 36px;
   --leading-tight: 1.2; --leading-normal: 1.5; --leading-relaxed: 1.65;
 
@@ -287,7 +287,7 @@ body {
   border-radius: 12px;
   padding: 12px 24px;
   cursor: pointer;
-  transition: background 0.15s ease, border-color 0.15s ease;
+  transition: background 0.15s ease, border-color 0.15s ease, transform 0.15s ease;
   min-height: 44px;
 }
 
@@ -308,7 +308,7 @@ body {
   border-radius: 8px;
   padding: 8px 16px;
   cursor: pointer;
-  transition: background 0.15s ease, color 0.15s ease;
+  transition: background 0.15s ease, color 0.15s ease, transform 0.15s ease;
   min-height: 40px;
 }
 
@@ -345,6 +345,17 @@ body {
   outline: none;
   border-color: var(--accent-yellow);
   box-shadow: 0 0 0 3px rgba(240, 198, 30, 0.15);
+}
+
+/* Custom dropdown chevron (Select reuses .input). Replaces the inconsistent
+   native OS chevron with one warm-neutral glyph; padding clears it. */
+select.input {
+  appearance: none;
+  -webkit-appearance: none;
+  background-image: url("data:image/svg+xml,%3Csvg xmlns='http://www.w3.org/2000/svg' width='16' height='16' viewBox='0 0 24 24' fill='none' stroke='%23999086' stroke-width='2' stroke-linecap='round' stroke-linejoin='round'%3E%3Cpolyline points='6 9 12 15 18 9'/%3E%3C/svg%3E");
+  background-repeat: no-repeat;
+  background-position: right 14px center;
+  padding-right: 40px;
 }
 
 .input:disabled {
@@ -459,6 +470,10 @@ body {
 /* ══════════════════════════════════════════════════════════════
    UTILITIES
    ══════════════════════════════════════════════════════════════ */
+
+/* Tabular figures for numbers/prices/counts/timers — prevents layout shift
+   as digits change (DESIGN.md). Centralizes the inline usage scattered today. */
+.tabular-nums { font-variant-numeric: tabular-nums; }
 
 .text-gradient {
   background: linear-gradient(135deg, var(--accent-yellow) 0%, var(--accent-sand) 100%);
