@@ -11,6 +11,10 @@ interface Props {
   current: 'dashboard' | 'graphic' | 'admin' | 'duplicate' | 'customer-tagger' | 'collections' | 'colors'
 }
 
+// Sections for the mobile drawer — turns a flat 7-item list into a scannable
+// launcher. Order here is the display order.
+const NAV_GROUPS = ['Create', 'Catalog', 'Customers', 'Settings'] as const
+
 export default function NavLinks({ role, current }: Props) {
   const [mobileOpen, setMobileOpen] = useState(false)
   const [mounted, setMounted] = useState(false)
@@ -18,14 +22,14 @@ export default function NavLinks({ role, current }: Props) {
 
   useEffect(() => { setMounted(true) }, [])
 
-  const links: { href: string; label: string; id: typeof current; roles: string[] }[] = [
-    { href: '/dashboard',        label: 'Upload',            id: 'dashboard',        roles: ['admin', 'uploader'] },
-    { href: '/duplicate',        label: 'Product Duplicator', id: 'duplicate',        roles: ['admin', 'uploader'] },
-    { href: '/collections',      label: 'Collections',        id: 'collections',      roles: ['admin', 'uploader'] },
-    { href: '/colors',           label: 'Colors',             id: 'colors',           roles: ['admin', 'uploader', 'graphic'] },
-    { href: '/customer-tagger',  label: 'Customer Tagger',   id: 'customer-tagger',  roles: ['admin'] },
-    { href: '/graphic',          label: 'Images',            id: 'graphic',          roles: ['admin', 'graphic']  },
-    { href: '/admin',            label: 'Admin',             id: 'admin',            roles: ['admin']             },
+  const links: { href: string; label: string; id: typeof current; roles: string[]; group: typeof NAV_GROUPS[number] }[] = [
+    { href: '/dashboard',        label: 'Upload',         id: 'dashboard',        roles: ['admin', 'uploader'],            group: 'Create' },
+    { href: '/duplicate',        label: 'Duplicate',      id: 'duplicate',        roles: ['admin', 'uploader'],            group: 'Create' },
+    { href: '/collections',      label: 'Collections',    id: 'collections',      roles: ['admin', 'uploader'],            group: 'Catalog' },
+    { href: '/colors',           label: 'Colors',         id: 'colors',           roles: ['admin', 'uploader', 'graphic'], group: 'Catalog' },
+    { href: '/graphic',          label: 'Images',         id: 'graphic',          roles: ['admin', 'graphic'],             group: 'Catalog' },
+    { href: '/customer-tagger',  label: 'Tag Customers',  id: 'customer-tagger',  roles: ['admin'],                        group: 'Customers' },
+    { href: '/admin',            label: 'Admin',          id: 'admin',            roles: ['admin'],                        group: 'Settings' },
   ]
 
   const visible = links.filter(l => l.roles.includes(role))
@@ -127,18 +131,31 @@ export default function NavLinks({ role, current }: Props) {
                     <X className="w-4 h-4" />
                   </button>
                 </div>
-                <div className="space-y-1">
-                  {visible.map(l => (
-                    <Link
-                      key={l.href}
-                      href={l.href}
-                      onClick={() => setMobileOpen(false)}
-                      className="block px-4 py-3 rounded-xl text-sm font-semibold transition-all"
-                      style={linkStyle(l.id)}
-                    >
-                      {l.label}
-                    </Link>
-                  ))}
+                <div className="space-y-5">
+                  {NAV_GROUPS.map(group => {
+                    const items = visible.filter(l => l.group === group)
+                    if (items.length === 0) return null
+                    return (
+                      <div key={group}>
+                        <p className="px-4 mb-1.5 text-[11px] font-semibold uppercase tracking-wider" style={{ color: 'var(--text-tertiary)' }}>
+                          {group}
+                        </p>
+                        <div className="space-y-1">
+                          {items.map(l => (
+                            <Link
+                              key={l.href}
+                              href={l.href}
+                              onClick={() => setMobileOpen(false)}
+                              className="block px-4 py-3 rounded-xl text-sm font-semibold transition-all"
+                              style={linkStyle(l.id)}
+                            >
+                              {l.label}
+                            </Link>
+                          ))}
+                        </div>
+                      </div>
+                    )
+                  })}
                 </div>
               </motion.nav>
             </>

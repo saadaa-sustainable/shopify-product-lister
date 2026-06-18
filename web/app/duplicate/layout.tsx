@@ -12,8 +12,8 @@ export default async function DuplicateLayout({ children }: { children: React.Re
   return (
     <div className="min-h-screen flex flex-col" style={{ background: 'var(--bg-base)' }}>
       <AppHeader
-        title="Product Duplicator"
-        subtitle="Search · Transform · Duplicate"
+        title="Duplicate"
+        subtitle="Search · transform · duplicate products"
         user={user}
         current="duplicate"
       />

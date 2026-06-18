@@ -17,15 +17,21 @@ Driver: user wants (1) latency solved, (2) UI/UX simpler + premium + **mobile-fi
 **Mobile was literally broken:** no viewport meta (Next 16) → phones at 980px; pb-safe undefined; Inter never loaded; emoji icons; 613 inline styles.
 
 ## Phases & status
-- [x] **Phase 0 — Baseline:** build clean + 48/48 tests. (green floor)
-- [x] **Phase 1a — Mobile foundation:** viewport export, Inter via next/font, 44px touch targets, safe-area utils, optimizePackageImports. Commit `613d424`. ✅ verified.
-- [ ] **Phase 1b — Perf/render quick wins (no live writes):** cdnImg(url,w) on all thumbnails + width/height; cap result-grid stagger (>24 → fade once); lazy-load wizard steps 2–4; debounce searches.
-- [ ] **Phase 2 — Caching reads:** shared getClient() singleton; unstable_cache / Cache-Control on colors/collections/duplicate-batches (short TTL + tag invalidation; never cache dup-conflict check).
-- [ ] **Phase 3 — Bundle deep:** adopt LazyMotion for real (mount MotionProvider, migrate 33 `motion`→`m` imports), confirm chunk shrinks; move xlsx parse to worker/server.
-- [ ] **Phase 4 — Write-path speedup (GATED, live store):** (a) throttle/retry backoff in ShopifyClient.graphql()/restPost() — behavior-neutral, land first; (b) parallelize upload-row phases (create first, then metafields/taxonomy/publish via Promise.all); (c) bounded-concurrency pool (3–5) across rows; (d) same for duplicate-products + new-color-launch; (e) fire-and-forget logChange/email via after()/waitUntil (must still run — MEMORY rules). Each (b)–(d) dry-run 1–2 products with user confirm.
-- [ ] **Phase 5 — UX premium polish:** emoji→lucide SVG; Card primitive solid/optional-icon, reduce stacked glass blur on mobile; result-area skeletons; press-feedback (active:scale); standardize confirm modals via <Modal>; BulkEditor mobile card fallback; readable mobile type (≥12px); inline-style → primitives.
-- [ ] **Phase 6 — IA restructure:** home/launcher above Step 1; grouped mobile-drawer nav with verb-led labels = page titles; shared <FilterBar> across search tools; split Duplicate's two modes into routes; plain-language copy (hide handles/metaobjects/namespaces behind disclosure).
-- [ ] **Phase 7 (optional, isolated, high-risk):** single-verify JWT in proxy.ts behind flag, cross-role manual test.
+- [x] **Phase 0 — Baseline:** build clean + 48/48 tests.
+- [x] **Phase 1a — Mobile foundation:** viewport export, Inter, 44px targets, safe-area, optimizePackageImports. `613d424`.
+- [x] **Phase 1b — Render quick wins:** cdnImg thumbnails+dims, stagger cap, debounce, lazy wizard steps. `e1ffefb`.
+- [x] **Phase 2 — Throttle/retry backoff + colors cache (60s).** `0a3493b`. (Kept per-request clients — no global singleton — so handle caches never mask new products.)
+- [~] **Phase 3 — DEFERRED w/ rationale:** xlsx already lazy (`await import`); optimizePackageImports tree-shakes framer barrel; full LazyMotion migration needs domMax (layout/drag) → marginal gain, 33-file risk on live store. Not worth it.
+- [x] **Phase 4a — upload-row phases 2–4 concurrent.** `61c482e`.
+- [x] **Phase 4b — bulk-upload client concurrency pool (4 in flight).** `8d98407`.
+- [x] **Phase 4c — duplicate-products pool (3 in flight).** `c51c096`. new-color-launch left serial (nondeterministic post-loop family-link; niche; unverifiable live).
+- [x] **Phase 5 — Premium polish:** lucide icons everywhere (zero structural emoji), solid Card + optional icon, press-feedback, `<Modal>` confirm, skeletons, BulkEditor mobile cards. `43e51c5`, `188d373`.
+- [x] **Phase 6 (core) — IA:** grouped mobile-drawer nav (Create/Catalog/Customers/Settings) = launcher; verb-led labels = page titles ("Duplicate", "Tag Customers").
+- [~] **Phase 6 (deferred, subjective/risky):** split Duplicate's 2 modes into separate routes (URL/muscle-memory change); dedicated home route; shared `<FilterBar>` extraction; deep plain-language copy rewrite. Best done iteratively with user viewing.
+- [ ] **Phase 7 (not done, high-risk):** single-verify JWT in proxy.ts. Skipped — security surface, needs cross-role manual test.
+
+## ⚠️ Live-store dry-run required (RULE #1)
+Phase 4 changed how/when Shopify writes fire (concurrency), NOT what. Before any bulk run on Vercel: upload/duplicate 1–2 products, confirm in Shopify admin (draft, metafields, category, channels, PAUSE tag, changelog row), THEN scale up.
 
 ## Guardrails (every phase)
 - `npm run build` clean + 48/48 tests before commit.

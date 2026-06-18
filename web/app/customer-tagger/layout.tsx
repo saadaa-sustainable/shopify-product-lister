@@ -12,8 +12,8 @@ export default async function CustomerTaggerLayout({ children }: { children: Rea
   return (
     <div className="min-h-screen flex flex-col" style={{ background: 'var(--bg-base)' }}>
       <AppHeader
-        title="Customer Tagger"
-        subtitle="Property-based tagging"
+        title="Tag Customers"
+        subtitle="Tag customers by their order history"
         user={user}
         current="customer-tagger"
       />
