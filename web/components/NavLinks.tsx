@@ -8,7 +8,7 @@ import { X } from 'lucide-react'
 
 interface Props {
   role: string
-  current: 'dashboard' | 'graphic' | 'admin' | 'duplicate' | 'customer-tagger' | 'collections' | 'colors'
+  current: 'home' | 'dashboard' | 'graphic' | 'admin' | 'duplicate' | 'customer-tagger' | 'collections' | 'colors'
 }
 
 // Sections for the mobile drawer — turns a flat 7-item list into a scannable

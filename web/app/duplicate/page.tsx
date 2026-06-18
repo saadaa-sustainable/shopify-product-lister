@@ -84,6 +84,14 @@ export default function DuplicatePage() {
   const toast = useToast()
   const [view, setView] = useState<ViewMode>('duplicator')
 
+  // Deep link: /duplicate?mode=color-launch opens the New Color Launch tab.
+  // Read on mount (no useSearchParams → no Suspense boundary needed).
+  useEffect(() => {
+    if (new URLSearchParams(window.location.search).get('mode') === 'color-launch') {
+      setView('new-color')
+    }
+  }, [])
+
   // ── Shared: filters + search ──
   const [filters, setFilters] = useState<FilterRule[]>([
     { id: genId(), field: 'tag', operator: 'contains_all', value: '' },

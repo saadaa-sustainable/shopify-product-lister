@@ -1,5 +1,6 @@
 'use client'
 
+import Link from 'next/link'
 import { motion } from 'framer-motion'
 import LogoutButton from '@/components/LogoutButton'
 import ThemeToggle from '@/components/ThemeToggle'
@@ -9,7 +10,7 @@ interface Props {
   title: string
   subtitle: string
   user: { name: string; role: string }
-  current: 'dashboard' | 'graphic' | 'admin' | 'duplicate' | 'customer-tagger' | 'collections' | 'colors'
+  current: 'home' | 'dashboard' | 'graphic' | 'admin' | 'duplicate' | 'customer-tagger' | 'collections' | 'colors'
 }
 
 export default function AppHeader({ title, subtitle, user, current }: Props) {
@@ -22,26 +23,27 @@ export default function AppHeader({ title, subtitle, user, current }: Props) {
     >
       <div className="flex items-center justify-between px-4 md:px-6 py-3">
         <div className="flex items-center gap-4">
-          {/* Logo */}
+          {/* Logo → home launcher */}
           <motion.div
             whileHover={{ scale: 1.02 }}
             transition={{ duration: 0.15 }}
-            className="flex items-center gap-2"
           >
-            <div
-              className="w-9 h-9 rounded-xl flex items-center justify-center font-bold text-sm"
-              style={{ background: 'var(--accent-yellow)', color: 'var(--text-primary)' }}
-            >
-              S
-            </div>
-            <div className="hidden sm:block">
-              <p className="font-semibold text-sm" style={{ color: 'var(--text-primary)' }}>
-                {title}
-              </p>
-              <p className="text-xs" style={{ color: 'var(--text-tertiary)' }}>
-                {subtitle}
-              </p>
-            </div>
+            <Link href="/home" className="flex items-center gap-2" aria-label="Home">
+              <div
+                className="w-9 h-9 rounded-xl flex items-center justify-center font-bold text-sm"
+                style={{ background: 'var(--accent-yellow)', color: 'var(--text-primary)' }}
+              >
+                S
+              </div>
+              <div className="hidden sm:block">
+                <p className="font-semibold text-sm" style={{ color: 'var(--text-primary)' }}>
+                  {title}
+                </p>
+                <p className="text-xs" style={{ color: 'var(--text-tertiary)' }}>
+                  {subtitle}
+                </p>
+              </div>
+            </Link>
           </motion.div>
 
           {/* Nav */}
