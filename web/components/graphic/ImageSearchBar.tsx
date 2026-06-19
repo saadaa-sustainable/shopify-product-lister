@@ -77,7 +77,7 @@ export default function ImageSearchBar({
 
       <div className="space-y-2 sm:space-y-3">
         {filters.map((rule) => (
-          <div key={rule.id} className="flex flex-col sm:flex-row gap-1.5 sm:gap-2">
+          <div key={rule.id} className="flex flex-col sm:flex-row sm:flex-wrap gap-1.5 sm:gap-2">
             <div className="flex gap-1.5 sm:gap-2">
               <div className="flex-1 sm:flex-none sm:w-36">
                 <Select
@@ -118,7 +118,7 @@ export default function ImageSearchBar({
               )}
             </div>
 
-            <div className="flex gap-1.5 sm:gap-2 flex-1">
+            <div className="flex gap-1.5 sm:gap-2 flex-1 sm:min-w-[12rem]">
               <Input
                 type="text"
                 value={rule.value}
