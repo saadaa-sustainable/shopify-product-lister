@@ -40,52 +40,40 @@ export default async function AdminPage() {
     : quickLinks
 
   return (
-    <div className="max-w-5xl mx-auto">
+    <div className="max-w-4xl mx-auto space-y-3 sm:space-y-4">
 
-      {/* Bento dashboard — varied-size tiles on lg+, single-column stack on mobile.
-          Each grid cell wraps an existing <Card> (itself a .solid-card) and adds
-          the shared hover-lift; inner card markup + all handlers are untouched. */}
-      <div className="grid grid-cols-1 lg:grid-cols-3 gap-3 sm:gap-4 [grid-auto-flow:dense] items-start">
+      {/* Team members — dynamic from Google Sheets */}
+      <Card icon={<Users className="w-5 h-5" />} title="Team" subtitle="Manage roles">
+        <AdminUserManager currentUserEmail={currentEmail} />
+      </Card>
 
-        {/* Quick links — thin wide tile across the top row */}
-        <div className="lg:col-span-3 transition-transform duration-200 hover:-translate-y-1 active:scale-[0.99]">
-          <Card icon={<LinkIcon className="w-5 h-5" />} title="Quick Links">
-            <div className="grid grid-cols-2 sm:flex sm:flex-wrap gap-2 sm:gap-3">
-              {allLinks.map(link => (
-                <a
-                  key={link.href}
-                  href={link.href}
-                  target={link.external ? '_blank' : undefined}
-                  rel={link.external ? 'noopener noreferrer' : undefined}
-                  className="flex items-center gap-1.5 sm:gap-2 px-2.5 sm:px-4 py-2 sm:py-2.5 rounded-lg sm:rounded-xl text-xs sm:text-sm font-medium border transition-transform hover:opacity-80 active:scale-[0.98] focus-visible:outline-2 focus-visible:outline-offset-2"
-                  style={{ background: 'var(--bg-muted)', borderColor: 'var(--border-mid)', color: 'var(--text-secondary)' }}
-                >
-                  <span aria-hidden="true">{link.icon}</span>
-                  <span className="truncate">{link.label}</span>
-                </a>
-              ))}
-            </div>
-          </Card>
+      {/* Passwords reference */}
+      <Card icon={<KeyRound className="w-5 h-5" />} title="Credentials" subtitle="Click eye to reveal">
+        <HelpTips tips={ADMIN_TIPS} label="How to change password" />
+        <div className="mt-3 sm:mt-4">
+          <AdminCredentials users={users} />
         </div>
+      </Card>
 
-        {/* Team members — wide hero tile (2 of 3 cols) */}
-        <div className="lg:col-span-2 transition-transform duration-200 hover:-translate-y-1 active:scale-[0.99]">
-          <Card icon={<Users className="w-5 h-5" />} title="Team" subtitle="Manage roles">
-            <AdminUserManager currentUserEmail={currentEmail} />
-          </Card>
+      {/* Quick links */}
+      <Card icon={<LinkIcon className="w-5 h-5" />} title="Quick Links">
+        <div className="grid grid-cols-2 sm:flex sm:flex-wrap gap-2 sm:gap-3">
+          {allLinks.map(link => (
+            <a
+              key={link.href}
+              href={link.href}
+              target={link.external ? '_blank' : undefined}
+              rel={link.external ? 'noopener noreferrer' : undefined}
+              className="flex items-center gap-1.5 sm:gap-2 px-2.5 sm:px-4 py-2 sm:py-2.5 rounded-lg sm:rounded-xl text-xs sm:text-sm font-medium border transition-transform hover:opacity-80 active:scale-[0.98] focus-visible:outline-2 focus-visible:outline-offset-2"
+              style={{ background: 'var(--bg-muted)', borderColor: 'var(--border-mid)', color: 'var(--text-secondary)' }}
+            >
+              <span aria-hidden="true">{link.icon}</span>
+              <span className="truncate">{link.label}</span>
+            </a>
+          ))}
         </div>
+      </Card>
 
-        {/* Passwords reference — side tile (1 of 3 cols) */}
-        <div className="lg:col-span-1 transition-transform duration-200 hover:-translate-y-1 active:scale-[0.99]">
-          <Card icon={<KeyRound className="w-5 h-5" />} title="Credentials" subtitle="Click eye to reveal">
-            <HelpTips tips={ADMIN_TIPS} label="How to change password" />
-            <div className="mt-3 sm:mt-4">
-              <AdminCredentials users={users} />
-            </div>
-          </Card>
-        </div>
-
-      </div>
     </div>
   )
 }

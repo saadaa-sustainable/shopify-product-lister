@@ -198,9 +198,7 @@ export default function ColorRepository() {
   // ── Render ─────────────────────────────────────────────────────────────────
 
   return (
-    <div className="grid grid-cols-1 lg:grid-cols-3 gap-3 sm:gap-4 lg:items-start">
-      {/* Controls tile — header + analysis + search (left rail on desktop) */}
-      <div className="solid-card p-4 sm:p-5 space-y-4 lg:col-span-1 lg:sticky lg:top-4">
+    <div className="space-y-5">
       {/* Header */}
       <div className="flex items-start justify-between gap-3">
         <div>
@@ -270,10 +268,7 @@ export default function ColorRepository() {
           aria-label="Search colors by name or hex value"
         />
       </div>
-      </div>
 
-      {/* Swatch grid tile — main area (spans 2 cols on desktop) */}
-      <div className="solid-card p-4 sm:p-5 space-y-4 lg:col-span-2">
       {/* Error */}
       {error && (
         <div
@@ -317,7 +312,7 @@ export default function ColorRepository() {
               <motion.div
                 key={c.name}
                 variants={stagger.item}
-                className="group rounded-xl sm:rounded-2xl border overflow-hidden flex flex-col transition-transform duration-200 hover:-translate-y-1 active:scale-[0.99]"
+                className="rounded-xl sm:rounded-2xl border overflow-hidden flex flex-col"
                 style={{
                   background: 'var(--surface)',
                   borderColor: st === 'off' ? 'var(--accent-sand)' : 'var(--border)',
@@ -328,7 +323,7 @@ export default function ColorRepository() {
                 <button
                   type="button"
                   onClick={() => setActive(c)}
-                  className="relative w-full h-16 sm:h-28 transition-transform duration-200 active:scale-[0.98]"
+                  className="relative w-full h-16 sm:h-28 group transition-transform duration-200 hover:-translate-y-0.5 active:scale-[0.98]"
                   style={{ background: c.rgb }}
                   aria-label={`${c.name} — view ${c.products.length} product${c.products.length === 1 ? '' : 's'}`}
                 >
@@ -420,7 +415,6 @@ export default function ColorRepository() {
           })}
         </motion.div>
       )}
-      </div>
 
       {/* Products overlay */}
       <AnimatePresence>

@@ -386,106 +386,67 @@ export default function GraphicUploader() {
         </div>
       )}
 
-      {/* Bento — search/filter rail + results main area. Desktop: a 3-col grid
-          with search as a tall side rail and results as the wide main panel;
-          stacks to single column on mobile. Behavior unchanged — sections are
-          only rearranged into tiles. */}
-      <div className="grid grid-cols-1 lg:grid-cols-3 gap-3 sm:gap-4 items-start">
-        {/* Search/filter tile — side rail on desktop. ImageSearchBar already
-            renders its own card surface, so we hand it the bento cell directly
-            and add the shared hover-lift. */}
-        <div className="lg:col-span-1 lg:sticky lg:top-4 transition-transform duration-200 hover:-translate-y-1">
-          {/* Multi-Filter Search */}
-          <ImageSearchBar
-            filters={filters}
-            searching={searching}
-            searchError={searchError}
-            hasResults={hasResults}
-            helpTips={HELP_TIPS}
-            onAddRule={addRule}
-            onRemoveRule={removeRule}
-            onUpdateRule={updateRule}
-            onSearch={search}
-            onLoadRecent={loadRecentProducts}
+      <div className="space-y-5">
+        {/* Multi-Filter Search */}
+        <ImageSearchBar
+          filters={filters}
+          searching={searching}
+          searchError={searchError}
+          hasResults={hasResults}
+          helpTips={HELP_TIPS}
+          onAddRule={addRule}
+          onRemoveRule={removeRule}
+          onUpdateRule={updateRule}
+          onSearch={search}
+          onLoadRecent={loadRecentProducts}
+        />
+
+        {/* Product grid */}
+        {hasResults && (
+          <ImageGrid
+            products={products}
+            uploadStates={uploadStates}
+            productImages={productImages}
+            deleting={deleting}
+            bulkMode={bulkMode}
+            selectedIds={selectedIds}
+            renaming={renaming}
+            renameResult={renameResult}
+            onDropZone={onDropZone}
+            onFilePick={onFilePick}
+            onImageClick={url => setLightbox(url)}
+            onDragStartImage={onDragStartImage}
+            onDragEndImage={onDragEndImage}
+            onDropImage={onDropImage}
+            onDeleteImage={(p, imgId) => setDeleteConfirm({ productId: p.id, imgId, productTitle: p.title })}
+            onToggleBulkMode={toggleBulkMode}
+            onToggleSelect={toggleSelect}
+            onBulkDelete={requestBulkDelete}
+            onRename={requestRename}
+            canRename={canRename}
           />
-        </div>
+        )}
 
-        {/* Results main area — wide tile spanning the remaining columns. */}
-        <div className="lg:col-span-2 min-w-0 space-y-5">
-          {/* Product grid */}
-          {hasResults && (
-            <ImageGrid
-              products={products}
-              uploadStates={uploadStates}
-              productImages={productImages}
-              deleting={deleting}
-              bulkMode={bulkMode}
-              selectedIds={selectedIds}
-              renaming={renaming}
-              renameResult={renameResult}
-              onDropZone={onDropZone}
-              onFilePick={onFilePick}
-              onImageClick={url => setLightbox(url)}
-              onDragStartImage={onDragStartImage}
-              onDragEndImage={onDragEndImage}
-              onDropImage={onDropImage}
-              onDeleteImage={(p, imgId) => setDeleteConfirm({ productId: p.id, imgId, productTitle: p.title })}
-              onToggleBulkMode={toggleBulkMode}
-              onToggleSelect={toggleSelect}
-              onBulkDelete={requestBulkDelete}
-              onRename={requestRename}
-              canRename={canRename}
-            />
-          )}
+        {/* Searching, no results yet — skeleton grid (presentational) */}
+        {searching && !hasResults && (
+          <div className="grid grid-cols-2 lg:grid-cols-3 gap-2 sm:gap-4" aria-hidden="true">
+            {Array.from({ length: 6 }).map((_, i) => (
+              <Skeleton key={i} height="10rem" borderRadius="0.75rem" className="w-full" />
+            ))}
+          </div>
+        )}
 
-          {/* Searching, no results yet — skeleton grid (presentational) */}
-          {searching && !hasResults && (
-            <div className="grid grid-cols-2 lg:grid-cols-3 gap-2 sm:gap-4" aria-hidden="true">
-              {Array.from({ length: 6 }).map((_, i) => (
-                <Skeleton key={i} height="10rem" borderRadius="0.75rem" className="w-full" />
-              ))}
-            </div>
-          )}
-
-          {!hasResults && !searching && filters.some(f => f.value.trim()) && (
-            <div className="solid-card p-6 sm:p-8">
-              <EmptyState
-                icon={
-                  <svg viewBox="0 0 24 24" fill="none" stroke="currentColor" strokeWidth={1.75} strokeLinecap="round" strokeLinejoin="round" className="w-10 h-10 mx-auto" style={{ color: 'var(--text3)' }} aria-hidden="true">
-                    <circle cx="11" cy="11" r="8" /><line x1="21" y1="21" x2="16.65" y2="16.65" />
-                  </svg>
-                }
-                title="No products found"
-                hint="No products match your filters"
-              />
-            </div>
-          )}
-
-          {/* Idle main-area placeholder — gives the bento a balanced second
-              column before any search runs. Presentational only. */}
-          {!hasResults && !searching && !filters.some(f => f.value.trim()) && (
-            <div
-              className="solid-card hidden lg:flex flex-col items-center justify-center text-center p-8 min-h-[280px]"
-              aria-hidden="true"
-            >
-              <div
-                className="w-14 h-14 rounded-2xl flex items-center justify-center mb-4"
-                style={{ background: 'var(--accent-warm-tint)', border: '1px solid var(--border-warm)' }}
-              >
-                <ImageIcon className="w-7 h-7" style={{ color: 'var(--text-primary)' }} />
-              </div>
-              <p className="font-bold text-base" style={{ color: 'var(--text-primary)' }}>Your images appear here</p>
-              <p className="text-xs mt-1 max-w-[36ch]" style={{ color: 'var(--text-tertiary)' }}>
-                Search by tag, title, or status to load products, then drop images to upload, reorder, and rename them.
-              </p>
-              <div className="grid grid-cols-3 gap-1.5 mt-5 w-28">
-                {Array.from({ length: 9 }).map((_, i) => (
-                  <span key={i} className="aspect-square rounded-md" style={{ background: 'var(--bg-muted)' }} />
-                ))}
-              </div>
-            </div>
-          )}
-        </div>
+        {!hasResults && !searching && filters.some(f => f.value.trim()) && (
+          <EmptyState
+            icon={
+              <svg viewBox="0 0 24 24" fill="none" stroke="currentColor" strokeWidth={1.75} strokeLinecap="round" strokeLinejoin="round" className="w-10 h-10 mx-auto" style={{ color: 'var(--text3)' }} aria-hidden="true">
+                <circle cx="11" cy="11" r="8" /><line x1="21" y1="21" x2="16.65" y2="16.65" />
+              </svg>
+            }
+            title="No products found"
+            hint="No products match your filters"
+          />
+        )}
       </div>
     </>
   )
