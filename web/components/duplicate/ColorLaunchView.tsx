@@ -115,7 +115,7 @@ export function ColorLaunchView({
       )}
 
       {products.length > 0 && (
-        <div className="card p-4 sm:p-5">
+        <div className="solid-card p-4 sm:p-5 transition-transform duration-200 hover:-translate-y-0.5">
           <div className="space-y-4">
             <div className="flex items-center justify-between flex-wrap gap-2">
               <div className="flex items-center gap-3">
@@ -364,7 +364,7 @@ export function ColorLaunchView({
       )}
 
       {products.length === 0 && (
-        <div className="card p-4 sm:p-5">
+        <div className="solid-card p-4 sm:p-5">
           <EmptyState
             icon={<Palette className="w-7 h-7" aria-hidden="true" />}
             title="No products yet"

@@ -482,16 +482,18 @@ export default function DuplicatePage() {
         onChange={switchView}
       />
 
-      {/* ── Shared filter / search ── */}
-      <ProductFilter
-        filters={filters}
-        loading={loading}
-        tips={view === 'duplicator' ? DUPLICATE_TIPS : NEW_COLOR_TIPS}
-        onUpdateRule={updateRule}
-        onAddRule={addRule}
-        onRemoveRule={removeRule}
-        onSearch={search}
-      />
+      {/* ── Shared filter / search (bento tile) ── */}
+      <div className="solid-card p-4 sm:p-5 transition-transform duration-200 hover:-translate-y-0.5">
+        <ProductFilter
+          filters={filters}
+          loading={loading}
+          tips={view === 'duplicator' ? DUPLICATE_TIPS : NEW_COLOR_TIPS}
+          onUpdateRule={updateRule}
+          onAddRule={addRule}
+          onRemoveRule={removeRule}
+          onSearch={search}
+        />
+      </div>
 
       {/* ── Mode views ── */}
       {view === 'duplicator' && (

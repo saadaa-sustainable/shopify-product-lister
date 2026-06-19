@@ -93,8 +93,9 @@ export function DuplicatorView({
         </div>
       )}
 
+      <div className="grid grid-cols-1 lg:grid-cols-3 gap-3 sm:gap-4 items-start">
       {products.length > 0 && (
-        <div className="card p-4 sm:p-5">
+        <div className="lg:col-span-2 solid-card p-4 sm:p-5 transition-transform duration-200 hover:-translate-y-0.5">
           <div className="space-y-4">
             <div className="flex items-center justify-between flex-wrap gap-2">
               <div className="flex items-center gap-3">
@@ -148,8 +149,8 @@ export function DuplicatorView({
         </div>
       )}
 
-      {/* Batches */}
-      <div className="card p-4 sm:p-5">
+      {/* Batches (side tile) */}
+      <div className={`solid-card p-4 sm:p-5 transition-transform duration-200 hover:-translate-y-0.5 ${products.length > 0 ? 'lg:col-span-1' : 'lg:col-span-3'}`}>
         <h2 className="font-semibold text-xs sm:text-base mb-0.5" style={{ color: 'var(--text-primary)' }}>Duplicate Batches</h2>
         <p className="text-[10px] sm:text-xs mb-3" style={{ color: 'var(--text-tertiary)' }}>Click to view sheet content</p>
         {loadingBatches ? (
@@ -157,7 +158,7 @@ export function DuplicatorView({
         ) : batches.length === 0 ? (
           <EmptyState title="No duplicate batches yet" hint="Duplicated batches will appear here once you run a duplicate." />
         ) : (
-          <div className="grid grid-cols-2 sm:grid-cols-2 lg:grid-cols-3 gap-2 sm:gap-3">
+          <div className="grid grid-cols-2 sm:grid-cols-2 lg:grid-cols-1 gap-2 sm:gap-3">
             {batches.map((b, i) => (
               <button
                 key={i}
@@ -175,6 +176,7 @@ export function DuplicatorView({
             ))}
           </div>
         )}
+      </div>
       </div>
     </>
   )

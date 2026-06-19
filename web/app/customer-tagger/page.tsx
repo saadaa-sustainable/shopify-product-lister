@@ -201,14 +201,17 @@ export default function CustomerTaggerPage() {
   }, {} as Record<string, ComputedProperty[]>) || {}
 
   return (
-    <div className="space-y-5">
+    <div className="grid grid-cols-1 lg:grid-cols-3 gap-3 sm:gap-4 [grid-auto-flow:dense]">
+
+      {/* Left rail tile: How it Works + Filter (stacked) */}
+      <div className="lg:col-span-1 lg:row-span-2 flex flex-col gap-3 sm:gap-4">
 
       {/* How it Works — accordion */}
       <motion.div
         initial={{ opacity: 0, y: 10 }}
         animate={{ opacity: 1, y: 0 }}
         transition={{ duration: 0.25, ease: [0.22, 1, 0.36, 1] }}
-        className="card overflow-hidden"
+        className="card overflow-hidden transition-transform duration-200 hover:-translate-y-0.5"
       >
         <button
           onClick={() => setShowLogic(!showLogic)}
@@ -307,6 +310,11 @@ export default function CustomerTaggerPage() {
           helpLabel="How does this work?"
         />
       </motion.div>
+
+      </div>{/* /Left rail tile */}
+
+      {/* Main results / detail tile — wide hero, spans 2 cols on desktop */}
+      <div className="lg:col-span-2 flex flex-col gap-3 sm:gap-4 min-w-0">
 
       {/* Customer List — staggered entrance */}
       <AnimatePresence>
@@ -539,7 +547,10 @@ export default function CustomerTaggerPage() {
         )}
       </AnimatePresence>
 
-      {/* Apply Confirm Modal */}
+      </div>{/* /Main results+detail tile */}
+
+      {/* Apply Confirm Modal — overlay; contents wrapper so it never claims a grid cell */}
+      <div className="contents">
       <Modal
         open={confirmOpen}
         onClose={() => setConfirmOpen(false)}
@@ -575,6 +586,7 @@ export default function CustomerTaggerPage() {
           </Button>
         </div>
       </Modal>
+      </div>{/* /Modal contents wrapper */}
 
     </div>
   )
