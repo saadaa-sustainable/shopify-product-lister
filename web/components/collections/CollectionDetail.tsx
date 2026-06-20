@@ -104,11 +104,19 @@ export default function CollectionDetail({ id, title, onBack }: Props) {
     setFields(prev => prev.map(f => `${f.def.namespace}.${f.def.key}` === key ? { ...f, value } : f))
   }
 
-  // Fields whose serialized value differs from the loaded snapshot AND are non-empty.
+  // Fields whose serialized value differs from the loaded snapshot. Includes
+  // CLEARED fields (a set value emptied = a deletion); only skips the no-op case
+  // where the field was empty and is still empty.
   const changed = useMemo(() => {
+    const isEmpty = (v: string) => v === '' || v === '[]'
     return fields
       .map(f => ({ f, value: serializeMetafieldValue(f.def.type, f.value), key: `${f.def.namespace}.${f.def.key}` }))
-      .filter(x => x.value !== (initial[x.key] ?? '') && x.value !== '' && x.value !== '[]')
+      .filter(x => {
+        const init = initial[x.key] ?? ''
+        if (x.value === init) return false
+        if (isEmpty(x.value) && isEmpty(init)) return false
+        return true
+      })
   }, [fields, initial])
 
   async function confirmSave() {
@@ -133,7 +141,8 @@ export default function CollectionDetail({ id, title, onBack }: Props) {
       const changeDetails = changed.map(x => {
         const kind = editorForType(x.f.def.type)
         let v: string
-        if (kind === 'image') v = typeof x.f.value === 'string' && previews[x.f.value] ? previews[x.f.value] : '(image set)'
+        if (x.value === '' || x.value === '[]') v = '(removed)'
+        else if (kind === 'image') v = typeof x.f.value === 'string' && previews[x.f.value] ? previews[x.f.value] : '(image set)'
         else if (kind === 'multi_image') v = Array.isArray(x.f.value) ? `${x.f.value.length} image(s): ${x.f.value.map(g => previews[g] ?? g).join(', ')}` : ''
         else if (kind === 'page_ref' || kind === 'metaobject_ref' || kind === 'metaobject_ref_list' || kind === 'product_ref' || kind === 'product_ref_list') {
           const ids = Array.isArray(x.f.value) ? x.f.value : x.f.value ? [x.f.value as string] : []

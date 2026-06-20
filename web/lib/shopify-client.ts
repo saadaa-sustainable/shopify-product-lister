@@ -538,6 +538,19 @@ export class ShopifyClient {
     return (data.metafieldsSet?.userErrors ?? []).map(u => `${u.field}: ${u.message}`)
   }
 
+  // Delete (clear) collection metafields. Used when a field is emptied — Shopify
+  // can't "set" an empty file_reference, so removal must go through metafieldsDelete.
+  async deleteCollectionMetafields(ownerId: string, fields: { namespace: string; key: string }[]): Promise<string[]> {
+    if (!fields.length) return []
+    const data = await this.graphql<{ metafieldsDelete: { userErrors: { field: string; message: string }[] } }>(
+      `mutation Del($metafields: [MetafieldIdentifierInput!]!) {
+        metafieldsDelete(metafields: $metafields) { userErrors { field message } }
+      }`,
+      { metafields: fields.map(f => ({ ownerId, namespace: f.namespace, key: f.key })) },
+    )
+    return (data.metafieldsDelete?.userErrors ?? []).map(u => `${u.field}: ${u.message}`)
+  }
+
   async uploadFileWebp(opts: { filename: string; mimeType: string; bytes: Uint8Array }): Promise<{ gid: string; url: string }> {
     const staged = await this.graphql<{ stagedUploadsCreate: { stagedTargets: { url: string; resourceUrl: string; parameters: { name: string; value: string }[] }[]; userErrors: { message: string }[] } }>(
       `mutation Staged($input: [StagedUploadInput!]!) {

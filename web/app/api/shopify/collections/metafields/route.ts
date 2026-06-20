@@ -21,7 +21,15 @@ export async function POST(req: NextRequest) {
     }
 
     const client = clientFromEnv()
-    const errors = await client.setCollectionMetafields(body.collectionId, body.metafields)
+    // Empty values mean "remove this metafield" — route them to delete, since
+    // metafieldsSet can't set an empty file_reference/list.
+    const isEmpty = (v: string) => v === '' || v === '[]'
+    const toSet = body.metafields.filter(m => !isEmpty(m.value))
+    const toDelete = body.metafields.filter(m => isEmpty(m.value))
+    const errors = [
+      ...(await client.setCollectionMetafields(body.collectionId, toSet)),
+      ...(await client.deleteCollectionMetafields(body.collectionId, toDelete.map(m => ({ namespace: m.namespace, key: m.key })))),
+    ]
     if (errors.length) {
       return NextResponse.json({ error: errors.join('; ') }, { status: 400 })
     }
