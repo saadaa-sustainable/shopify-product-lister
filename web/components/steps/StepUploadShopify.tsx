@@ -3,25 +3,23 @@
 import { useState, useRef } from 'react'
 import { useWizard } from '@/context/wizard'
 import type { UploadOutcome } from '@/context/wizard'
+import { useBrand } from '@/context/brand'
 import { suggestTags } from '@/lib/enrichment'
 import Card from '@/components/ui/Card'
-import { Button } from '@/components/ui'
-import { Modal } from '@/components/ui/Modal'
-import PublishProgress from './PublishProgress'
-import VariantRow from './VariantRow'
+import ConfirmDialog from '@/components/ui/ConfirmDialog'
+import ProgressOverlay from '@/components/ui/ProgressOverlay'
+import type { ProgressItem } from '@/components/ui/ProgressOverlay'
+import { IconRocket, IconAlert, IconCheck, IconSearch, IconLoader, IconRefresh } from '@/components/ui/icons'
 import { parseSkuMap } from '@/lib/product-payload'
 import { motion, AnimatePresence } from 'framer-motion'
-import { Rocket, AlertTriangle } from 'lucide-react'
-
-const EASE_OUT: [number, number, number, number] = [0.22, 1, 0.36, 1]
+import { spring, fadeUp } from '@/lib/motion'
 
 const PHASE_LABELS = ['', 'Creating product…', 'Setting metafields…', 'Setting category…', 'Publishing to channels…', 'Done']
-// Upload several products concurrently. Bounded low so we don't slam Shopify's
-// GraphQL cost bucket; the client's 429/THROTTLED backoff absorbs the rest.
-const UPLOAD_CONCURRENCY = 4
+const TOTAL_PHASES = 5
 
 export default function StepUploadShopify() {
   const { state, dispatch } = useWizard()
+  const brand = useBrand()
   const [showConfirm, setShowConfirm] = useState(false)
   const [uploading, setUploading] = useState(false)
   const [doneRows, setDoneRows] = useState(0)
@@ -32,13 +30,14 @@ export default function StepUploadShopify() {
   const [checking, setChecking] = useState(false)
   const [checkDone, setCheckDone] = useState(false)
   const [conflicts, setConflicts] = useState<Array<{ title: string; conflictingSku: string; reason: 'sku_and_title' | 'title_only' }>>([])
+  const [progressItems, setProgressItems] = useState<ProgressItem[]>([])
+  const [startedAt, setStartedAt] = useState(0)
   const abortRef = useRef<AbortController | null>(null)
 
   const val = state.validation
   const allOk = val?.every(r => r.issues.length === 0) ?? false
 
   const total = state.rows.length
-  const pct = total ? Math.min(100, Math.round((doneRows / total) * 100)) : 0
 
   async function runDuplicateCheck() {
     setChecking(true)
@@ -85,23 +84,18 @@ export default function StepUploadShopify() {
     setCurrentPhase(0)
     setPhaseMessage('')
     setError('')
+    setProgressItems([])
+    setStartedAt(Date.now())
     const outcomes: UploadOutcome[] = []
     abortRef.current = new AbortController()
-    const signal = abortRef.current.signal
 
-    // Bounded worker pool: up to UPLOAD_CONCURRENCY rows in flight at once.
-    // Each worker pulls the next index, enriches, then uploads. Order is
-    // preserved downstream by sorting on rowIndex. setDoneRows uses a functional
-    // update so concurrent completions count correctly.
-    let nextIndex = 0
-    async function worker() {
-      while (true) {
-        if (signal.aborted) return
-        const i = nextIndex++
-        if (i >= state.rows.length) return
+    try {
+      for (let i = 0; i < state.rows.length; i++) {
         const row = state.rows[i]
         const name = row.product_name?.trim() || `Row ${i + 2}`
         setCurrentProduct(name)
+        setCurrentPhase(0)
+        setProgressItems(prev => [...prev, { label: name, status: 'active' }])
 
         let suggestedCategory = ''
         let enrichedTags: string[] = []
@@ -110,30 +104,30 @@ export default function StepUploadShopify() {
             method: 'POST',
             headers: { 'Content-Type': 'application/json' },
             body: JSON.stringify({ title: row.product_name }),
-            signal,
+            signal: abortRef.current.signal,
           })
           const enriched = await enrichRes.json()
           suggestedCategory = enriched.category ?? ''
           enrichedTags = suggestTags(row.product_name ?? '', row.tags ?? '', enriched)
         } catch {
-          if (signal.aborted) return
           enrichedTags = suggestTags(row.product_name ?? '', row.tags ?? '')
         }
 
         const outcome = await uploadRowSSE(
           row, i + 2, suggestedCategory, enrichedTags,
           state.generatedSkus[i] ?? {},
-          signal,
+          abortRef.current.signal,
           (phase, message) => { setCurrentPhase(phase); setPhaseMessage(message) },
         )
         outcomes.push(outcome)
-        setDoneRows(d => d + 1)
+        setProgressItems(prev => prev.map((p, idx) =>
+          idx === prev.length - 1
+            ? { label: name, status: outcome.status === 'error' ? 'error' : 'done' }
+            : p
+        ))
+        setCurrentPhase(4)
+        setDoneRows(i + 1)
       }
-    }
-
-    try {
-      const poolSize = Math.min(UPLOAD_CONCURRENCY, state.rows.length)
-      await Promise.all(Array.from({ length: poolSize }, () => worker()))
     } catch (err: unknown) {
       if (err instanceof Error && err.name === 'AbortError') {
         setUploading(false)
@@ -198,149 +192,146 @@ export default function StepUploadShopify() {
     }
   }
 
+  const plural = total !== 1 ? 's' : ''
+
   return (
-    <Card icon={<Rocket className="w-5 h-5" aria-hidden="true" />} title="Step 3 · Publish to Shopify" subtitle="Creates products via REST + GraphQL. Confirmation required.">
+    <Card icon={<IconRocket size={18} />} title="Step 3 · Publish to Shopify" subtitle="Creates products via REST + GraphQL. Confirmation required.">
 
       {!allOk && (
         <motion.div
-          initial={{ opacity: 0, y: -8 }}
-          animate={{ opacity: 1, y: 0 }}
-          transition={{ duration: 0.2, ease: EASE_OUT }}
-          role="alert"
-          className="flex items-start gap-3 text-sm rounded-xl px-4 py-3 mb-6"
+          variants={fadeUp}
+          initial="hidden"
+          animate="visible"
+          className="flex items-start gap-3 text-sm rounded-xl border px-4 py-3 mb-5"
           style={{ background: 'var(--warning-bg)', borderColor: 'var(--warning-border)', color: 'var(--warning-text)' }}
         >
-          <svg viewBox="0 0 24 24" fill="none" stroke="currentColor" strokeWidth={2} strokeLinecap="round" strokeLinejoin="round" className="w-4 h-4 mt-0.5 flex-shrink-0" aria-hidden="true">
-            <path d="M10.29 3.86L1.82 18a2 2 0 0 0 1.71 3h16.94a2 2 0 0 0 1.71-3L13.71 3.86a2 2 0 0 0-3.42 0z" /><line x1="12" y1="9" x2="12" y2="13" /><line x1="12" y1="17" x2="12.01" y2="17" />
-          </svg>
+          <span className="flex-shrink-0 mt-0.5"><IconAlert size={16} /></span>
           <p>Fix all validation issues in Step 2 before uploading.</p>
         </motion.div>
       )}
 
-      {allOk && !uploading && !showConfirm && (
+      {allOk && !uploading && (
         <>
           {!checkDone && (
-            <Button
+            <motion.button
               onClick={runDuplicateCheck}
-              loading={checking}
               disabled={checking}
+              whileHover={checking ? undefined : { y: -2 }}
+              whileTap={checking ? undefined : { scale: 0.97 }}
+              transition={spring}
+              className="btn-primary inline-flex items-center gap-2"
             >
-              {checking ? 'Checking for duplicates…' : 'Check for duplicates'}
-            </Button>
+              {checking ? (
+                <>
+                  <span className="spin inline-flex"><IconLoader size={16} /></span>
+                  Checking for duplicates…
+                </>
+              ) : (
+                <>
+                  <IconSearch size={16} />
+                  Check for duplicates
+                </>
+              )}
+            </motion.button>
           )}
 
           <AnimatePresence mode="wait">
             {checkDone && conflicts.length > 0 && (
               <motion.div
-                initial={{ opacity: 0, y: 8 }}
-                animate={{ opacity: 1, y: 0 }}
-                exit={{ opacity: 0, y: -8 }}
-                transition={{ duration: 0.2, ease: EASE_OUT }}
-                role="alert"
+                variants={fadeUp}
+                initial="hidden"
+                animate="visible"
+                exit={{ opacity: 0, y: -10 }}
                 className="rounded-xl border p-4"
-                style={{ borderColor: 'rgba(192, 57, 43, 0.3)', background: 'var(--error-bg)' }}
+                style={{ borderColor: 'var(--error-mid)', background: 'var(--error-bg)' }}
               >
+                <p className="microlabel mb-1" style={{ color: 'var(--error-text)' }}>Upload blocked</p>
                 <p className="text-sm font-semibold mb-2" style={{ color: 'var(--error-text)' }}>
-                  Upload blocked — {conflicts.length} duplicate{conflicts.length > 1 ? 's' : ''} found
+                  <span className="mono-num">{conflicts.length}</span> duplicate{conflicts.length > 1 ? 's' : ''} found
                 </p>
                 <p className="text-xs mb-3" style={{ color: 'var(--text-tertiary)' }}>These products already exist in Shopify:</p>
                 <div className="space-y-1.5">
                   {conflicts.map((c, i) => (
-                    <VariantRow key={i} title={c.title} conflictingSku={c.conflictingSku} reason={c.reason} />
+                    <div key={i} className="text-xs flex items-center gap-2 flex-wrap" style={{ color: 'var(--text-secondary)' }}>
+                      <span className="flex-shrink-0" style={{ color: 'var(--error-text)' }}>·</span>
+                      <span className="font-medium">{c.title}</span>
+                      {c.reason === 'sku_and_title' && c.conflictingSku ? (
+                        <>
+                          <span style={{ color: 'var(--text-tertiary)' }}>·</span>
+                          <span className="mono-num" style={{ color: 'var(--text-tertiary)' }}>{c.conflictingSku}</span>
+                        </>
+                      ) : (
+                        <span className="tag tag-error">title match</span>
+                      )}
+                    </div>
                   ))}
                 </div>
-                <Button
-                  variant="secondary"
-                  size="sm"
-                  className="mt-3"
+                <button
                   onClick={() => { setCheckDone(false); setConflicts([]) }}
+                  className="btn-secondary mt-3 text-xs px-3 py-1.5 inline-flex items-center gap-1.5"
                 >
+                  <IconRefresh size={12} />
                   Re-check
-                </Button>
+                </button>
               </motion.div>
             )}
 
             {checkDone && conflicts.length === 0 && (
               <motion.div
-                initial={{ opacity: 0, y: 8 }}
-                animate={{ opacity: 1, y: 0 }}
-                exit={{ opacity: 0, y: -8 }}
-                transition={{ duration: 0.2, ease: EASE_OUT }}
+                variants={fadeUp}
+                initial="hidden"
+                animate="visible"
+                exit={{ opacity: 0, y: -10 }}
                 className="flex flex-col gap-3"
               >
                 <div className="flex items-center gap-2 text-sm" style={{ color: 'var(--success-text)' }}>
-                  <svg viewBox="0 0 24 24" fill="none" stroke="currentColor" strokeWidth={2.5} strokeLinecap="round" strokeLinejoin="round" className="w-4 h-4" aria-hidden="true">
-                    <path d="M20 6L9 17l-5-5" />
-                  </svg>
+                  <IconCheck size={16} />
                   No duplicates found — safe to upload.
                 </div>
-                <Button
+                <motion.button
                   onClick={() => setShowConfirm(true)}
-                  className="self-start"
+                  whileHover={{ y: -2 }}
+                  whileTap={{ scale: 0.97 }}
+                  transition={spring}
+                  className="btn-primary self-start inline-flex items-center gap-2"
                 >
-                  Upload {total} product{total !== 1 ? 's' : ''} to Shopify
-                </Button>
+                  <IconRocket size={16} />
+                  Upload <span className="mono-num">{total}</span> product{plural} to Shopify
+                </motion.button>
               </motion.div>
             )}
           </AnimatePresence>
         </>
       )}
 
-      {/* Confirm dialog */}
-      <Modal
+      {/* Confirmation gate (spec §7.1) */}
+      <ConfirmDialog
         open={showConfirm}
-        onClose={() => setShowConfirm(false)}
-        title={
-          <span className="flex items-center gap-2">
-            <AlertTriangle className="w-5 h-5 flex-shrink-0" style={{ color: 'var(--warning-mid)' }} aria-hidden="true" />
-            Confirm upload
-          </span>
-        }
-      >
-        <p className="text-sm mb-3" style={{ color: 'var(--text-secondary)' }}>
-          This will create{' '}
-          <strong style={{ color: 'var(--text-primary)' }}>{total} product{total !== 1 ? 's' : ''}</strong>{' '}
-          as <strong style={{ color: 'var(--text-primary)' }}>drafts</strong> in Shopify. This cannot be undone automatically.
-        </p>
-        <div className="rounded-xl px-4 py-3 mb-4 space-y-1.5" style={{ background: 'var(--bg-muted)' }}>
-          {state.rows.slice(0, 3).map((r, i) => (
-            <p key={i} className="text-xs flex items-center gap-2" style={{ color: 'var(--text-secondary)' }}>
-              <span style={{ color: 'var(--text-tertiary)' }} aria-hidden="true">·</span> {r.product_name}
-            </p>
-          ))}
-          {total > 3 && <p className="text-xs tabular-nums" style={{ color: 'var(--text-tertiary)' }}>… and {total - 3} more</p>}
-        </div>
-        <div className="flex gap-3">
-          <Button
-            variant="secondary"
-            className="flex-1"
-            onClick={() => setShowConfirm(false)}
-          >
-            Cancel
-          </Button>
-          <Button
-            className="flex-1"
-            onClick={runUpload}
-          >
-            Yes, upload now
-          </Button>
-        </div>
-      </Modal>
+        title={`Publish ${total} product${plural} to Shopify?`}
+        message={`This writes to the LIVE ${brand.label} store. Products are created as drafts — this cannot be undone automatically.`}
+        details={[
+          `${total} product${plural} (as drafts)`,
+          `Store: ${brand.storeDomain}`,
+          ...state.rows.slice(0, 3).map(r => r.product_name?.trim() || 'Untitled'),
+          ...(total > 3 ? [`… and ${total - 3} more`] : []),
+        ]}
+        confirmLabel={`Publish ${total} product${plural}`}
+        danger={false}
+        onConfirm={runUpload}
+        onCancel={() => setShowConfirm(false)}
+      />
 
-      {/* Live progress */}
-      <AnimatePresence>
-        {uploading && (
-          <PublishProgress
-            currentProduct={currentProduct}
-            phaseMessage={phaseMessage}
-            doneRows={doneRows}
-            total={total}
-            pct={pct}
-            currentPhase={currentPhase}
-            phaseLabels={PHASE_LABELS}
-          />
-        )}
-      </AnimatePresence>
+      {/* Live progress (spec §7.2) */}
+      <ProgressOverlay
+        open={uploading}
+        title="Publishing to Shopify"
+        current={doneRows}
+        total={total}
+        phase={`${phaseMessage || PHASE_LABELS[currentPhase] || 'Starting…'}${currentProduct ? ` · ${currentProduct}` : ''}`}
+        items={progressItems}
+        startedAt={startedAt || undefined}
+        onCancel={() => abortRef.current?.abort()}
+      />
 
       <AnimatePresence>
         {error && (
@@ -348,14 +339,9 @@ export default function StepUploadShopify() {
             initial={{ opacity: 0, y: -8 }}
             animate={{ opacity: 1, y: 0 }}
             exit={{ opacity: 0, y: -8 }}
-            transition={{ duration: 0.2, ease: EASE_OUT }}
-            role="alert"
-            className="mt-4 flex items-start gap-2.5 text-sm rounded-xl px-4 py-3"
-            style={{ background: 'var(--error-bg)', color: 'var(--error-text)' }}
+            className="tag-error mt-4 flex items-start gap-2.5 text-sm rounded-xl px-4 py-3"
           >
-            <svg viewBox="0 0 24 24" fill="none" stroke="currentColor" strokeWidth={2} strokeLinecap="round" strokeLinejoin="round" className="w-4 h-4 mt-0.5 flex-shrink-0" aria-hidden="true">
-              <circle cx="12" cy="12" r="10" /><line x1="12" y1="8" x2="12" y2="12" /><line x1="12" y1="16" x2="12.01" y2="16" />
-            </svg>
+            <span className="mt-0.5 flex-shrink-0"><IconAlert size={16} /></span>
             <span>{error}</span>
           </motion.div>
         )}
@@ -401,7 +387,7 @@ async function uploadRowSSE(
         onProgress(data.phase, data.message)
       } else if (eventLine?.includes('outcome')) {
         outcome = data
-        onProgress(5, 'Done') // phase index past PHASE_LABELS' last → "Done"
+        onProgress(TOTAL_PHASES, 'Done')
       }
     }
   }

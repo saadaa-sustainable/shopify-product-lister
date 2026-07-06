@@ -3,34 +3,37 @@
 import { useEffect, useRef } from 'react'
 import { useWizard } from '@/context/wizard'
 import type { UploadOutcome } from '@/context/wizard'
+import { useBrand } from '@/context/brand'
 import Card from '@/components/ui/Card'
-import { Button, StatusPill } from '@/components/ui'
+import AnimatedNumber from '@/components/ui/AnimatedNumber'
 import { motion } from 'framer-motion'
-import { FileSpreadsheet, Download, Undo2, ExternalLink } from 'lucide-react'
+import { stagger, listItem, spring } from '@/lib/motion'
+import { IconChart, IconFile, IconRefresh, IconUpload, IconInfo } from '@/components/ui/icons'
 
-const EASE_OUT: [number, number, number, number] = [0.22, 1, 0.36, 1]
-
-const STATUS_MAP: Record<UploadOutcome['status'], { status: 'success' | 'warning' | 'error' | 'info'; label: string }> = {
-  success: { status: 'success', label: 'Success' },
-  partial: { status: 'warning', label: 'Partial' },
-  error:   { status: 'error',   label: 'Failed' },
-  skipped: { status: 'info',    label: 'Skipped' },
-}
-
-function OutcomePill({ status }: { status: UploadOutcome['status'] }) {
-  const { status: pillStatus, label } = STATUS_MAP[status]
-  return <StatusPill status={pillStatus} label={label} />
-}
-
-const SHOPIFY_STORE = process.env.NEXT_PUBLIC_SHOPIFY_STORE ?? ''
-
-function adminLink(shopifyId?: string) {
-  if (!shopifyId || !SHOPIFY_STORE) return null
-  return `https://${SHOPIFY_STORE}/admin/products/${shopifyId}`
+function StatusBadge({ status }: { status: UploadOutcome['status'] }) {
+  const config: Record<UploadOutcome['status'], { label: string; cls: string }> = {
+    success: { label: 'Success', cls: 'tag-success' },
+    partial: { label: 'Partial', cls: 'tag-warning' },
+    error:   { label: 'Failed',  cls: 'tag-error' },
+    skipped: { label: 'Skipped', cls: '' },
+  }
+  const { label, cls } = config[status]
+  return (
+    <span className={`tag ${cls} whitespace-nowrap`}>
+      {label}
+    </span>
+  )
 }
 
 export default function StepResults() {
   const { state, dispatch } = useWizard()
+  const brand = useBrand()
+
+  function adminLink(shopifyId?: string) {
+    if (!shopifyId || !brand.storeDomain) return null
+    return `https://${brand.storeDomain}/admin/products/${shopifyId}`
+  }
+
   const outcomes = state.uploadResults ?? []
   const cardRef = useRef<HTMLDivElement>(null)
   const notifiedRef = useRef(false)
@@ -100,91 +103,96 @@ export default function StepResults() {
 
   return (
     <div ref={cardRef}>
-    <Card icon={<FileSpreadsheet className="w-5 h-5" aria-hidden="true" />} title="Step 4 · Results" subtitle="Per-product upload outcomes">
+    <Card icon={<IconChart size={18} />} title="Step 4 · Results" subtitle="Per-product upload outcomes">
 
       {/* Stats grid */}
-      <div className="grid grid-cols-4 gap-3 mb-6">
+      <motion.div variants={stagger(0.08)} initial="hidden" animate="visible" className="grid grid-cols-4 gap-3 mb-5">
         {[
-          { label: 'Created', value: s, color: 'var(--success-text)', bg: 'var(--success-bg)',  border: 'rgba(79, 175, 125, 0.2)' },
-          { label: 'Partial', value: p, color: 'var(--warning-text)', bg: 'var(--warning-bg)',  border: 'var(--warning-border)' },
-          { label: 'Failed',  value: e, color: 'var(--error-text)', bg: 'var(--error-bg)', border: 'rgba(192, 57, 43, 0.2)' },
-          { label: 'Total',   value: outcomes.length, color: 'var(--text-primary)', bg: 'var(--bg-muted)', border: 'var(--border-primary)' },
-        ].map(({ label, value, color, bg, border }, idx) => (
+          { label: 'Created', value: s, color: 'var(--success-text)', bg: 'var(--success-bg)' },
+          { label: 'Partial', value: p, color: 'var(--warning-text)', bg: 'var(--warning-bg)' },
+          { label: 'Failed',  value: e, color: 'var(--error-text)', bg: 'var(--error-bg)' },
+          { label: 'Total',   value: outcomes.length, color: 'var(--text-primary)', bg: 'var(--bg-muted)' },
+        ].map(({ label, value, color, bg }) => (
           <motion.div
             key={label}
-            initial={{ opacity: 0, y: 8 }}
-            animate={{ opacity: 1, y: 0 }}
-            transition={{ delay: idx * 0.04, duration: 0.2, ease: EASE_OUT }}
+            variants={listItem}
             className="rounded-xl p-3 text-center border"
-            style={{ background: bg, borderColor: border }}
+            style={{ background: bg, borderColor: 'var(--border-soft)' }}
           >
-            <div className="text-2xl font-bold tabular-nums" style={{ color }}>{value}</div>
-            <div className="text-xs mt-0.5 font-medium" style={{ color: 'var(--text-tertiary)' }}>{label}</div>
+            <div className="text-2xl font-bold" style={{ color }}>
+              <AnimatedNumber value={value} />
+            </div>
+            <div className="microlabel mt-0.5">{label}</div>
           </motion.div>
         ))}
-      </div>
+      </motion.div>
 
       {/* Google Sheets chip */}
       {sheetLog && (
         <motion.div
           initial={{ opacity: 0, y: -8 }}
           animate={{ opacity: 1, y: 0 }}
-          transition={{ duration: 0.2, ease: EASE_OUT }}
-          className="mb-6 flex items-center gap-2 text-sm rounded-xl px-4 py-3 border"
+          className="mb-5 flex items-center gap-2 text-sm rounded-xl px-4 py-3 border"
           style={
-            sheetLog.kind === 'ok'    ? { background: 'var(--success-bg)', borderColor: 'rgba(79, 175, 125, 0.3)', color: 'var(--success-text)' } :
-            sheetLog.kind === 'error' ? { background: 'var(--error-bg)', borderColor: 'rgba(192, 57, 43, 0.3)', color: 'var(--error-text)' } :
+            sheetLog.kind === 'ok'    ? { background: 'var(--success-bg)', borderColor: 'var(--border-soft)', color: 'var(--success-text)' } :
+            sheetLog.kind === 'error' ? { background: 'var(--error-bg)', borderColor: 'var(--border-soft)', color: 'var(--error-text)' } :
             { background: 'var(--bg-muted)', borderColor: 'var(--border-mid)', color: 'var(--text-tertiary)' }
           }
         >
-          <FileSpreadsheet className="w-4 h-4 flex-shrink-0" aria-hidden="true" />
+          <IconChart size={16} className="flex-shrink-0" />
           <span>Google Sheet: {sheetLog.msg}</span>
         </motion.div>
       )}
 
+      {outcomes.length === 0 ? (
+        /* Empty state — no outcomes to show */
+        <div className="rounded-xl border flex flex-col items-center justify-center gap-1.5 px-4 py-12 text-center" style={{ borderColor: 'var(--border-primary)' }}>
+          <span style={{ color: 'var(--text-tertiary)' }}><IconInfo size={22} /></span>
+          <p className="microlabel">No results yet</p>
+          <p className="text-xs" style={{ color: 'var(--text-tertiary)' }}>Per-product outcomes appear here after an upload run.</p>
+        </div>
+      ) : (
+      <>
       {/* Mobile: card list */}
-      <div className="space-y-2 md:hidden">
-        {outcomes.map((o, idx) => (
+      <motion.div variants={stagger(0.03)} initial="hidden" animate="visible" className="space-y-2 md:hidden">
+        {outcomes.map(o => (
           <motion.div
             key={o.rowIndex}
-            initial={{ opacity: 0, y: 6 }}
-            animate={{ opacity: 1, y: 0 }}
-            transition={{ delay: Math.min(idx * 0.03, 0.3), duration: 0.15, ease: EASE_OUT }}
+            variants={listItem}
             className="rounded-xl px-4 py-3 border"
             style={{ background: 'var(--bg-muted)', borderColor: 'var(--border-primary)' }}
           >
             <div className="flex items-start justify-between gap-2 mb-1.5">
               <div className="min-w-0">
                 <p className="text-sm font-semibold truncate" style={{ color: 'var(--text-primary)' }}>{o.productName}</p>
-                <p className="text-xs mt-0.5 tabular-nums" style={{ color: 'var(--text-tertiary)' }}>
+                <p className="text-xs mt-0.5 mono-num" style={{ color: 'var(--text-tertiary)' }}>
                   {o.handle ? `@${o.handle}` : `Row ${o.rowIndex}`}
                   {o.categorySet && ` · ${o.categorySet}`}
                 </p>
               </div>
-              <OutcomePill status={o.status} />
+              <StatusBadge status={o.status} />
             </div>
-            <div className="flex items-center gap-3 text-xs tabular-nums" style={{ color: 'var(--text-tertiary)' }}>
+            <div className="flex items-center gap-3 text-xs" style={{ color: 'var(--text-tertiary)' }}>
               {o.metafields.length > 0 && (
-                <span>Metafields: {o.metafields.filter(m => m.status === 'ok').length}/{o.metafields.length}</span>
+                <span>Metafields: <span className="mono-num">{o.metafields.filter(m => m.status === 'ok').length}/{o.metafields.length}</span></span>
               )}
-              <span>Channels: {o.channelsPublished}</span>
+              <span>Channels: <span className="mono-num">{o.channelsPublished}</span></span>
             </div>
             {adminLink(o.shopifyId) && (
               <a href={adminLink(o.shopifyId)!} target="_blank" rel="noopener noreferrer"
-                className="inline-flex items-center gap-1 text-xs font-medium mt-2 transition hover:opacity-70"
-                style={{ color: 'var(--accent-yellow)' }}>
-                View in Shopify admin
-                <ExternalLink className="w-3 h-3" aria-hidden="true" />
+                className="inline-block text-xs font-medium mt-2 transition hover:opacity-70"
+                style={{ color: 'var(--accent-text)' }}>
+                View in Shopify admin ↗
               </a>
             )}
             {o.productError && (
-              <p className="text-xs mt-1.5 flex items-start gap-1" style={{ color: 'var(--error-text)' }}>
-                <span aria-hidden="true">·</span> {o.productError}
+              <p className="text-xs mt-1.5" style={{ color: 'var(--error-text)' }}>
+                {o.productError}
               </p>
             )}
           </motion.div>
         ))}
-      </div>
+      </motion.div>
 
       {/* Desktop: table */}
       <div className="hidden md:block overflow-x-auto rounded-xl border" style={{ borderColor: 'var(--border-primary)' }}>
@@ -192,81 +200,87 @@ export default function StepResults() {
           <thead>
             <tr style={{ background: 'var(--bg-muted)' }}>
               {['Row', 'Product', 'Status', 'ID', 'Handle', 'Category', 'Metafields', 'Channels', ''].map(h => (
-                <th key={h} className="px-4 py-3 text-left font-semibold text-xs uppercase tracking-wide whitespace-nowrap"
-                  style={{ color: 'var(--text-tertiary)' }}>{h}</th>
+                <th key={h} className="microlabel px-4 py-3 text-left whitespace-nowrap">{h}</th>
               ))}
             </tr>
           </thead>
-          <tbody>
+          <motion.tbody variants={stagger(0.02)} initial="hidden" animate="visible">
             {outcomes.map(o => {
               const mfOk = o.metafields.filter(m => m.status === 'ok').length
               return (
-                <tr key={o.rowIndex} className="border-t transition-colors hover:bg-[var(--bg-muted)]" style={{ borderColor: 'var(--border-soft)' }}>
-                  <td className="px-4 py-3 font-mono text-xs tabular-nums" style={{ color: 'var(--text-tertiary)' }}>{o.rowIndex}</td>
+                <motion.tr key={o.rowIndex} variants={listItem} className="border-t transition-colors hover:bg-[var(--bg-muted)]" style={{ borderColor: 'var(--border-soft)' }}>
+                  <td className="px-4 py-3 mono-num text-xs" style={{ color: 'var(--text-tertiary)' }}>{o.rowIndex}</td>
                   <td className="px-4 py-3 max-w-[200px]">
                     <p className="font-semibold truncate text-sm" style={{ color: 'var(--text-primary)' }}>{o.productName}</p>
                     {o.productError && (
                       <p className="text-xs truncate mt-0.5" style={{ color: 'var(--error-text)' }} title={o.productError}>{o.productError}</p>
                     )}
                   </td>
-                  <td className="px-4 py-3"><OutcomePill status={o.status} /></td>
-                  <td className="px-4 py-3 font-mono text-xs tabular-nums" style={{ color: 'var(--text-tertiary)' }}>{o.shopifyId ?? '—'}</td>
-                  <td className="px-4 py-3 text-xs" style={{ color: 'var(--text-secondary)' }}>{o.handle ?? '—'}</td>
+                  <td className="px-4 py-3"><StatusBadge status={o.status} /></td>
+                  <td className="px-4 py-3 mono-num text-xs" style={{ color: 'var(--text-tertiary)' }}>{o.shopifyId ?? '—'}</td>
+                  <td className="px-4 py-3 mono-num text-xs" style={{ color: 'var(--text-secondary)' }}>{o.handle ?? '—'}</td>
                   <td className="px-4 py-3 text-xs" style={{ color: 'var(--text-secondary)' }}>{o.categorySet ?? '—'}</td>
-                  <td className="px-4 py-3 text-xs tabular-nums" style={{ color: 'var(--text-secondary)' }}>{o.metafields.length ? `${mfOk}/${o.metafields.length}` : '—'}</td>
-                  <td className="px-4 py-3 text-xs tabular-nums" style={{ color: 'var(--text-secondary)' }}>{o.channelsPublished}</td>
+                  <td className="px-4 py-3 mono-num text-xs" style={{ color: 'var(--text-secondary)' }}>{o.metafields.length ? `${mfOk}/${o.metafields.length}` : '—'}</td>
+                  <td className="px-4 py-3 mono-num text-xs" style={{ color: 'var(--text-secondary)' }}>{o.channelsPublished}</td>
                   <td className="px-4 py-3">
                     {adminLink(o.shopifyId) && (
                       <a href={adminLink(o.shopifyId)!} target="_blank" rel="noopener noreferrer"
-                        className="inline-flex items-center gap-1 text-xs font-medium whitespace-nowrap transition hover:opacity-70"
-                        style={{ color: 'var(--accent-yellow)' }}>
-                        View
-                        <ExternalLink className="w-3 h-3" aria-hidden="true" />
+                        className="text-xs font-medium whitespace-nowrap transition hover:opacity-70"
+                        style={{ color: 'var(--accent-text)' }}>
+                        View ↗
                       </a>
                     )}
                   </td>
-                </tr>
+                </motion.tr>
               )
             })}
-          </tbody>
+          </motion.tbody>
         </table>
       </div>
+      </>
+      )}
 
       {/* Actions */}
-      <div className="flex flex-col sm:flex-row gap-3 mt-6">
-        <Button
-          variant="secondary"
-          className="flex-1 sm:flex-none"
+      <div className="flex flex-col sm:flex-row gap-3 mt-5">
+        <motion.button
           onClick={downloadCsv}
-          icon={<Download className="w-4 h-4" aria-hidden="true" />}
+          whileHover={{ y: -2 }}
+          whileTap={{ scale: 0.97 }}
+          transition={spring}
+          className="btn-secondary flex items-center justify-center gap-2 flex-1 sm:flex-none px-5 py-2.5 text-sm"
         >
-          CSV
-        </Button>
-        <Button
-          variant="secondary"
-          className="flex-1 sm:flex-none"
+          <IconFile size={16} /> CSV
+        </motion.button>
+        <motion.button
           onClick={downloadExcel}
-          icon={<FileSpreadsheet className="w-4 h-4" aria-hidden="true" />}
+          whileHover={{ y: -2 }}
+          whileTap={{ scale: 0.97 }}
+          transition={spring}
+          className="btn-primary flex items-center justify-center gap-2 flex-1 sm:flex-none px-5 py-2.5 text-sm"
         >
-          Excel
-        </Button>
+          <IconChart size={16} /> Excel
+        </motion.button>
         {e > 0 && (
-          <Button
-            variant="primary"
-            className="flex-1 sm:flex-none"
+          <motion.button
             onClick={() => dispatch({ type: 'RETRY_FAILED' })}
+            whileHover={{ y: -2 }}
+            whileTap={{ scale: 0.97 }}
+            transition={spring}
+            className="btn-secondary flex items-center justify-center gap-2 flex-1 sm:flex-none px-5 py-2.5 text-sm"
+            style={{ color: 'var(--error-text)' }}
           >
-            Retry {e} failed row{e !== 1 ? 's' : ''}
-          </Button>
+            <IconRefresh size={16} /> Retry <span className="mono-num">{e}</span> failed row{e !== 1 ? 's' : ''}
+          </motion.button>
         )}
-        <Button
-          variant={e > 0 ? 'secondary' : 'primary'}
-          className="flex-1 sm:flex-none"
+        <motion.button
           onClick={() => dispatch({ type: 'RESET' })}
-          icon={<Undo2 className="w-4 h-4" aria-hidden="true" />}
+          whileHover={{ y: -2 }}
+          whileTap={{ scale: 0.97 }}
+          transition={spring}
+          className="btn-ghost flex items-center justify-center gap-2 flex-1 sm:flex-none px-5 py-2.5 text-sm"
         >
-          Upload another file
-        </Button>
+          <IconUpload size={16} /> Upload another file
+        </motion.button>
       </div>
     </Card>
     </div>

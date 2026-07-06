@@ -1,29 +1,40 @@
 import { WizardProvider } from '@/context/wizard'
 import Stepper from '@/components/Stepper'
-import AppShell from '@/components/AppShell'
+import AppHeader from '@/components/AppHeader'
 import { AnimatedMain, AnimatedStepper } from '@/components/AnimatedLayout'
 import { getSessionUser } from '@/lib/auth'
+import { getActiveBrand } from '@/lib/brands/server'
+import { publicBrand, listBrands } from '@/lib/brands'
+import { BrandProvider } from '@/context/brand'
 
 export default async function DashboardLayout({ children }: { children: React.ReactNode }) {
   const user = await getSessionUser()
+  const brand = await getActiveBrand()
+  const allowed = user?.role === 'admin'
+    ? listBrands().filter(b => !user.brands || user.brands.includes(b.id)).map(b => ({ id: b.id, label: b.label }))
+    : []
+
   return (
-    <WizardProvider>
-      {user ? (
-        <AppShell
-          title="Shopify Product Lister"
-          subtitle="Bulk upload · AI enrichment"
-          user={user}
-          current="dashboard"
-          belowHeader={<AnimatedStepper><Stepper /></AnimatedStepper>}
-        >
-          {children}
-        </AppShell>
-      ) : (
-        <div className="min-h-screen flex flex-col app-canvas">
-          <AnimatedStepper><Stepper /></AnimatedStepper>
-          <AnimatedMain>{children}</AnimatedMain>
+    <BrandProvider value={publicBrand(brand)}>
+      <WizardProvider>
+        <div className="min-h-dvh flex flex-col">
+          {user && (
+            <AppHeader
+              user={user}
+              current="dashboard"
+              allowedBrands={allowed}
+            />
+          )}
+
+          <AnimatedStepper>
+            <Stepper />
+          </AnimatedStepper>
+
+          <AnimatedMain>
+            {children}
+          </AnimatedMain>
         </div>
-      )}
-    </WizardProvider>
+      </WizardProvider>
+    </BrandProvider>
   )
 }

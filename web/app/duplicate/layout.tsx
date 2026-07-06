@@ -1,6 +1,10 @@
-import AppShell from '@/components/AppShell'
+import AppHeader from '@/components/AppHeader'
+import { AnimatedMain } from '@/components/AnimatedLayout'
 import { getSessionUser } from '@/lib/auth'
 import { redirect } from 'next/navigation'
+import { getActiveBrand } from '@/lib/brands/server'
+import { publicBrand, listBrands } from '@/lib/brands'
+import { BrandProvider } from '@/context/brand'
 
 export default async function DuplicateLayout({ children }: { children: React.ReactNode }) {
   const user = await getSessionUser()
@@ -8,14 +12,26 @@ export default async function DuplicateLayout({ children }: { children: React.Re
     redirect('/login')
   }
 
+  const brand = await getActiveBrand()
+  if (!brand.features.duplicate) redirect('/dashboard')
+
+  const allowed = user.role === 'admin'
+    ? listBrands().filter(b => !user.brands || user.brands.includes(b.id)).map(b => ({ id: b.id, label: b.label }))
+    : []
+
   return (
-    <AppShell
-      title="Duplicate"
-      subtitle="Search · transform · duplicate products"
-      user={user}
-      current="duplicate"
-    >
-      {children}
-    </AppShell>
+    <BrandProvider value={publicBrand(brand)}>
+      <div className="min-h-dvh flex flex-col">
+        <AppHeader
+          user={user}
+          current="duplicate"
+          allowedBrands={allowed}
+        />
+
+        <AnimatedMain>
+          {children}
+        </AnimatedMain>
+      </div>
+    </BrandProvider>
   )
 }

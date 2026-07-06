@@ -4,11 +4,9 @@ import React, { useState } from 'react'
 import { useWizard } from '@/context/wizard'
 import type { ValidationResult } from '@/context/wizard'
 import Card from '@/components/ui/Card'
-import { Button, Input, StatusPill, EmptyState } from '@/components/ui'
+import { IconSearch, IconLoader, IconAlert, IconCheck, IconChevronRight, IconShield } from '@/components/ui/icons'
 import { motion, AnimatePresence } from 'framer-motion'
-import { Search, Inbox, Pencil } from 'lucide-react'
-
-const EASE_OUT: [number, number, number, number] = [0.22, 1, 0.36, 1]
+import { spring, fadeUp, listItem, stagger } from '@/lib/motion'
 
 export default function StepValidate() {
   const { state, dispatch } = useWizard()
@@ -65,27 +63,42 @@ export default function StepValidate() {
   const errCount = val ? val.length - okCount : 0
 
   return (
-    <Card icon={<Search className="w-5 h-5" aria-hidden="true" />} title="Step 2 · Validate" subtitle="Read-only checks against your live Shopify store — no writes">
+    <Card icon={<IconSearch size={18} />} title="Step 2 · Validate" subtitle="Read-only checks against your live Shopify store — no writes">
 
-      <div className="mb-6">
-        <Button
-          onClick={runValidation}
-          loading={loading}
-          disabled={loading}
-        >
-          {loading ? 'Validating…' : (val ? 'Re-run checks' : 'Run pre-flight checks')}
-        </Button>
-      </div>
+      <motion.button
+        onClick={runValidation}
+        disabled={loading}
+        whileHover={loading ? undefined : { y: -2 }}
+        whileTap={loading ? undefined : { scale: 0.97 }}
+        transition={spring}
+        className="btn-primary inline-flex items-center gap-2 mb-5"
+      >
+        {loading ? (
+          <>
+            <span className="spin inline-flex"><IconLoader size={16} /></span>
+            Validating…
+          </>
+        ) : (
+          <>
+            <IconSearch size={16} />
+            {val ? 'Re-run checks' : 'Run pre-flight checks'}
+          </>
+        )}
+      </motion.button>
 
-      {loading && (
-        <div className="w-full h-1.5 rounded-full overflow-hidden mb-6" style={{ background: 'var(--bg-muted)' }} role="status" aria-label="Validating products">
-          <motion.div
-            initial={{ width: '10%' }}
-            animate={{ width: '90%' }}
-            transition={{ duration: 2, ease: 'easeInOut' }}
-            className="h-full rounded-full"
-            style={{ background: 'var(--accent-yellow)' }}
-          />
+      {/* Skeleton shaped like the results layout while first validation runs */}
+      {loading && !val && (
+        <div className="mb-5" aria-hidden>
+          <div className="grid grid-cols-3 gap-3 mb-5">
+            {[0, 1, 2].map(i => (
+              <div key={i} className="skeleton h-[74px] rounded-xl" />
+            ))}
+          </div>
+          <div className="space-y-2">
+            {[0, 1, 2, 3].map(i => (
+              <div key={i} className="skeleton h-11 rounded-lg" />
+            ))}
+          </div>
         </div>
       )}
 
@@ -95,65 +108,58 @@ export default function StepValidate() {
             initial={{ opacity: 0, y: -8 }}
             animate={{ opacity: 1, y: 0 }}
             exit={{ opacity: 0, y: -8 }}
-            transition={{ duration: 0.2, ease: EASE_OUT }}
-            role="alert"
-            className="mb-6 flex items-start gap-2.5 text-sm rounded-xl px-4 py-3"
-            style={{ background: 'var(--error-bg)', color: 'var(--error-text)' }}
+            className="tag-error mb-5 flex items-start gap-2.5 text-sm rounded-xl px-4 py-3"
           >
-            <svg viewBox="0 0 24 24" fill="none" stroke="currentColor" strokeWidth={2} strokeLinecap="round" strokeLinejoin="round" className="w-4 h-4 mt-0.5 flex-shrink-0" aria-hidden="true">
-              <circle cx="12" cy="12" r="10" /><line x1="12" y1="8" x2="12" y2="12" /><line x1="12" y1="16" x2="12.01" y2="16" />
-            </svg>
+            <span className="mt-0.5 flex-shrink-0"><IconAlert size={16} /></span>
             <span>{error}</span>
           </motion.div>
         )}
       </AnimatePresence>
 
-      {val && val.length === 0 && (
-        <EmptyState
-          icon={<Inbox className="w-8 h-8" aria-hidden="true" />}
-          title="No products to validate"
-          hint="Upload a spreadsheet with product rows in Step 1."
-        />
+      {/* Empty state — nothing checked yet */}
+      {!val && !loading && !error && (
+        <div
+          className="flex flex-col items-center gap-1.5 py-10 text-center rounded-xl border border-dashed"
+          style={{ borderColor: 'var(--border-mid)' }}
+        >
+          <span style={{ color: 'var(--text-tertiary)' }}><IconShield size={24} /></span>
+          <p className="microlabel">No checks run yet</p>
+          <p className="text-xs" style={{ color: 'var(--text-tertiary)' }}>
+            Runs read-only lookups against your store — nothing is written.
+          </p>
+        </div>
       )}
 
-      {val && val.length > 0 && (
-        <motion.div
-          initial={{ opacity: 0, y: 8 }}
-          animate={{ opacity: 1, y: 0 }}
-          transition={{ duration: 0.25, ease: EASE_OUT }}
-        >
+      {val && (
+        <motion.div variants={stagger()} initial="hidden" animate="visible">
           {errCount === 0 && (
             <motion.div
-              initial={{ opacity: 0, scale: 0.97 }}
-              animate={{ opacity: 1, scale: 1 }}
-              transition={{ duration: 0.2, ease: EASE_OUT }}
-              className="flex items-center gap-2.5 px-4 py-3 rounded-xl border mb-6 text-sm"
-              style={{ background: 'var(--success-bg)', borderColor: 'rgba(79, 175, 125, 0.3)', color: 'var(--success-text)' }}
+              variants={fadeUp}
+              className="flex items-center gap-2.5 px-4 py-3 rounded-xl border mb-5 text-sm"
+              style={{ background: 'var(--success-bg)', borderColor: 'var(--success-mid)', color: 'var(--success-text)' }}
             >
-              <svg viewBox="0 0 24 24" fill="none" stroke="currentColor" strokeWidth={2.5} strokeLinecap="round" strokeLinejoin="round" className="w-4 h-4 flex-shrink-0" aria-hidden="true">
-                <path d="M20 6L9 17l-5-5" />
-              </svg>
-              All {val.length} product{val.length !== 1 ? 's' : ''} passed — ready for Step 3.
+              <IconCheck size={16} />
+              <span>
+                All <span className="mono-num">{val.length}</span> product{val.length !== 1 ? 's' : ''} passed — ready for Step 3.
+              </span>
             </motion.div>
           )}
 
           {/* Stats */}
-          <div className="grid grid-cols-3 gap-3 mb-6">
+          <div className="grid grid-cols-3 gap-3 mb-5">
             {[
-              { label: 'Valid',  value: okCount,    color: 'var(--success-text)', bg: 'var(--success-bg)', border: 'rgba(79, 175, 125, 0.2)' },
-              { label: 'Issues', value: errCount,   color: 'var(--error-text)', bg: 'var(--error-bg)', border: 'rgba(192, 57, 43, 0.2)' },
-              { label: 'Total',  value: val.length, color: 'var(--text-primary)', bg: 'var(--bg-muted)', border: 'var(--border-primary)' },
-            ].map(({ label, value, color, bg, border }, idx) => (
+              { label: 'Valid',  value: okCount,    color: 'var(--success-text)', bg: 'var(--success-bg)' },
+              { label: 'Issues', value: errCount,   color: 'var(--error-text)',   bg: 'var(--error-bg)' },
+              { label: 'Total',  value: val.length, color: 'var(--text-primary)', bg: 'var(--bg-muted)' },
+            ].map(({ label, value, color, bg }) => (
               <motion.div
                 key={label}
-                initial={{ opacity: 0, y: 8 }}
-                animate={{ opacity: 1, y: 0 }}
-                transition={{ delay: idx * 0.04, duration: 0.2, ease: EASE_OUT }}
+                variants={listItem}
                 className="rounded-xl p-3 text-center border"
-                style={{ background: bg, borderColor: border }}
+                style={{ background: bg, borderColor: 'var(--border-soft)' }}
               >
-                <div className="text-2xl font-bold tabular-nums" style={{ color }}>{value}</div>
-                <div className="text-xs mt-0.5 font-medium" style={{ color: 'var(--text-tertiary)' }}>{label}</div>
+                <div className="text-2xl font-bold mono-num" style={{ color }}>{value}</div>
+                <div className="microlabel mt-1">{label}</div>
               </motion.div>
             ))}
           </div>
@@ -166,27 +172,26 @@ export default function StepValidate() {
               return (
                 <motion.div
                   key={r.row}
-                  initial={{ opacity: 0, y: 6 }}
-                  animate={{ opacity: 1, y: 0 }}
-                  transition={{ delay: Math.min(i * 0.03, 0.3), duration: 0.15, ease: EASE_OUT }}
+                  variants={listItem}
                   className="rounded-xl border px-4 py-3"
                   style={{
-                    borderColor: r.issues.length ? 'rgba(192, 57, 43, 0.3)' : 'rgba(79, 175, 125, 0.3)',
-                    background:  r.issues.length ? 'var(--error-bg)' : 'var(--success-bg)',
+                    borderColor: r.issues.length ? 'var(--error-mid)' : 'var(--border-soft)',
+                    background:  r.issues.length ? 'var(--error-bg)' : 'var(--bg-muted)',
                   }}
                 >
                   <div className="flex items-start justify-between gap-2">
                     <div>
                       <p className="text-sm font-semibold" style={{ color: 'var(--text-primary)' }}>{r.product}</p>
-                      <p className="text-xs mt-0.5 tabular-nums" style={{ color: 'var(--text-tertiary)' }}>Row {r.row}</p>
+                      <p className="microlabel mt-0.5">Row <span className="mono-num">{r.row}</span></p>
                     </div>
-                    {r.issues.length
-                      ? <StatusPill status="error" label={`${r.issues.length} issue${r.issues.length > 1 ? 's' : ''}`} />
-                      : <StatusPill status="success" label="OK" />}
+                    <span className={`tag ${r.issues.length ? 'tag-error' : 'tag-success'} inline-flex items-center gap-1 flex-shrink-0`}>
+                      {r.issues.length ? <IconAlert size={11} /> : <IconCheck size={11} />}
+                      {r.issues.length ? `${r.issues.length} issue${r.issues.length > 1 ? 's' : ''}` : 'OK'}
+                    </span>
                   </div>
                   {r.issues.map((issue, j) => (
                     <p key={j} className="text-xs mt-1.5 flex items-start gap-1" style={{ color: 'var(--error-text)' }}>
-                      <span className="flex-shrink-0" aria-hidden="true">·</span> {issue}
+                      <span className="flex-shrink-0">·</span> {issue}
                     </p>
                   ))}
                   {skus && (
@@ -195,29 +200,24 @@ export default function StepValidate() {
                         onClick={() => toggleRow(i)}
                         className="mt-2 text-xs flex items-center gap-1"
                         style={{ color: 'var(--text-tertiary)' }}
-                        aria-expanded={!collapsed}
                       >
-                        <svg viewBox="0 0 24 24" fill="none" stroke="currentColor" strokeWidth={2} strokeLinecap="round" strokeLinejoin="round"
-                          className={`w-3 h-3 transition-transform ${collapsed ? '' : 'rotate-90'}`} aria-hidden="true">
-                          <path d="M9 18l6-6-6-6" />
-                        </svg>
-                        {collapsed ? 'Show' : 'Hide'} SKUs ({Object.keys(skus).length})
+                        <IconChevronRight size={12} className={`transition-transform ${collapsed ? '' : 'rotate-90'}`} />
+                        {collapsed ? 'Show' : 'Hide'} SKUs (<span className="mono-num">{Object.keys(skus).length}</span>)
                       </button>
                       <AnimatePresence>
                         {!collapsed && (
                           <motion.div
-                            initial={{ opacity: 0 }}
-                            animate={{ opacity: 1 }}
-                            exit={{ opacity: 0 }}
-                            transition={{ duration: 0.15, ease: EASE_OUT }}
+                            initial={{ opacity: 0, height: 0 }}
+                            animate={{ opacity: 1, height: 'auto' }}
+                            exit={{ opacity: 0, height: 0 }}
                             className="mt-2 rounded-lg overflow-hidden border"
                             style={{ borderColor: 'var(--border-primary)' }}
                           >
                             <table className="w-full text-xs">
                               <thead>
                                 <tr style={{ background: 'var(--bg-muted)' }}>
-                                  <th className="px-3 py-1.5 text-left font-semibold" style={{ color: 'var(--text-tertiary)' }}>Size</th>
-                                  <th className="px-3 py-1.5 text-left font-semibold font-mono" style={{ color: 'var(--text-tertiary)' }}>SKU</th>
+                                  <th className="microlabel px-3 py-1.5 text-left">Size</th>
+                                  <th className="microlabel px-3 py-1.5 text-left">SKU</th>
                                   <th className="px-3 py-1.5" />
                                 </tr>
                               </thead>
@@ -227,12 +227,11 @@ export default function StepValidate() {
                                   return (
                                     <tr key={size} className="border-t" style={{ borderColor: 'var(--border-soft)' }}>
                                       <td className="px-3 py-1.5" style={{ color: 'var(--text-secondary)' }}>{size}</td>
-                                      <td className="px-3 py-1.5 font-mono" style={{ color: 'var(--text-primary)' }}>
+                                      <td className="mono-num px-3 py-1.5" style={{ color: 'var(--text-primary)' }}>
                                         {isEditing ? (
-                                          <Input
+                                          <input
                                             autoFocus
-                                            aria-label={`SKU for size ${size}`}
-                                            className="w-full py-0.5 text-xs font-mono"
+                                            className="input mono-num w-full py-0.5 text-xs"
                                             value={editValue}
                                             onChange={e => setEditValue(e.target.value)}
                                             onKeyDown={e => { if (e.key === 'Enter') commitEdit(); if (e.key === 'Escape') cancelEdit() }}
@@ -242,7 +241,7 @@ export default function StepValidate() {
                                       </td>
                                       <td className="px-3 py-1.5 text-right">
                                         {!isEditing && (
-                                          <button onClick={() => startEdit(i, size, sku)} className="text-xs" style={{ color: 'var(--text-tertiary)' }} title="Edit SKU" aria-label={`Edit SKU for size ${size}`}><Pencil className="w-3.5 h-3.5" aria-hidden="true" /></button>
+                                          <button onClick={() => startEdit(i, size, sku)} className="microlabel" title="Edit SKU">edit</button>
                                         )}
                                       </td>
                                     </tr>
@@ -261,12 +260,12 @@ export default function StepValidate() {
           </div>
 
           {/* Desktop table */}
-          <div className="hidden md:block overflow-x-auto rounded-xl border" style={{ borderColor: 'var(--border-primary)' }}>
+          <motion.div variants={fadeUp} className="hidden md:block overflow-x-auto rounded-xl border" style={{ borderColor: 'var(--border-primary)' }}>
             <table className="w-full text-sm">
               <thead>
                 <tr style={{ background: 'var(--bg-muted)' }}>
                   {['Row', 'Product', 'Status', 'Issues', 'SKUs'].map(h => (
-                    <th key={h} className="px-4 py-3 text-left font-semibold text-xs uppercase tracking-wide" style={{ color: 'var(--text-tertiary)' }}>{h}</th>
+                    <th key={h} className="microlabel px-4 py-3 text-left">{h}</th>
                   ))}
                 </tr>
               </thead>
@@ -277,12 +276,13 @@ export default function StepValidate() {
                   return (
                     <React.Fragment key={r.row}>
                       <tr className="border-t transition-colors hover:bg-[var(--bg-muted)]" style={{ borderColor: 'var(--border-soft)' }}>
-                        <td className="px-4 py-3 font-mono text-xs tabular-nums" style={{ color: 'var(--text-tertiary)' }}>{r.row}</td>
+                        <td className="mono-num px-4 py-3 text-xs" style={{ color: 'var(--text-tertiary)' }}>{r.row}</td>
                         <td className="px-4 py-3 font-medium" style={{ color: 'var(--text-primary)' }}>{r.product}</td>
                         <td className="px-4 py-3">
-                          {r.issues.length
-                            ? <StatusPill status="error" label="Issues" />
-                            : <StatusPill status="success" label="OK" />}
+                          <span className={`tag ${r.issues.length ? 'tag-error' : 'tag-success'} inline-flex items-center gap-1`}>
+                            {r.issues.length ? <IconAlert size={11} /> : <IconCheck size={11} />}
+                            {r.issues.length ? 'Issues' : 'OK'}
+                          </span>
                         </td>
                         <td className="px-4 py-3 text-xs" style={{ color: 'var(--text-secondary)' }}>
                           {r.issues.join(' · ') || <span style={{ color: 'var(--text-tertiary)' }}>—</span>}
@@ -292,13 +292,9 @@ export default function StepValidate() {
                             <button
                               onClick={() => toggleRow(i)}
                               className="btn-ghost text-xs flex items-center gap-1 px-2.5 py-1"
-                              aria-expanded={!collapsed}
                             >
-                              <svg viewBox="0 0 24 24" fill="none" stroke="currentColor" strokeWidth={2} strokeLinecap="round" strokeLinejoin="round"
-                                className={`w-3 h-3 transition-transform ${collapsed ? '' : 'rotate-90'}`} aria-hidden="true">
-                                <path d="M9 18l6-6-6-6" />
-                              </svg>
-                              {collapsed ? 'Show' : 'Hide'} {Object.keys(skus).length} SKUs
+                              <IconChevronRight size={12} className={`transition-transform ${collapsed ? '' : 'rotate-90'}`} />
+                              {collapsed ? 'Show' : 'Hide'} <span className="mono-num">{Object.keys(skus).length}</span> SKUs
                             </button>
                           ) : (
                             <span className="text-xs" style={{ color: 'var(--text-tertiary)' }}>—</span>
@@ -312,7 +308,6 @@ export default function StepValidate() {
                             initial={{ opacity: 0 }}
                             animate={{ opacity: 1 }}
                             exit={{ opacity: 0 }}
-                            transition={{ duration: 0.15, ease: EASE_OUT }}
                             className="border-t"
                             style={{ borderColor: 'var(--border-soft)', background: 'var(--bg-muted)' }}
                           >
@@ -321,15 +316,14 @@ export default function StepValidate() {
                                 {Object.entries(skus).map(([size, sku]) => {
                                   const isEditing = editingCell?.rowIdx === i && editingCell?.size === size
                                   return (
-                                    <span key={size} className="inline-flex items-center gap-1.5 px-2.5 py-1 rounded-lg border text-xs font-mono"
+                                    <span key={size} className="mono-num inline-flex items-center gap-1.5 px-2.5 py-1 rounded-lg border text-xs"
                                       style={{ borderColor: 'var(--border-mid)', background: 'var(--bg-white)', color: 'var(--text-secondary)' }}>
                                       <span style={{ color: 'var(--text-tertiary)' }}>{size}</span>
-                                      <span aria-hidden="true">·</span>
+                                      <span>·</span>
                                       {isEditing ? (
-                                        <Input
+                                        <input
                                           autoFocus
-                                          aria-label={`SKU for size ${size}`}
-                                          className="rounded px-1 py-0 text-xs font-mono w-28"
+                                          className="input mono-num rounded px-1 py-0 text-xs w-28"
                                           value={editValue}
                                           onChange={e => setEditValue(e.target.value)}
                                           onKeyDown={e => { if (e.key === 'Enter') commitEdit(); if (e.key === 'Escape') cancelEdit() }}
@@ -340,11 +334,9 @@ export default function StepValidate() {
                                           <span style={{ color: 'var(--text-primary)' }}>{sku}</span>
                                           <button
                                             onClick={() => startEdit(i, size, sku)}
-                                            className="text-xs leading-none"
-                                            style={{ color: 'var(--text-tertiary)' }}
+                                            className="microlabel leading-none"
                                             title="Edit SKU"
-                                            aria-label={`Edit SKU for size ${size}`}
-                                          ><Pencil className="w-3.5 h-3.5" aria-hidden="true" /></button>
+                                          >edit</button>
                                         </>
                                       )}
                                     </span>
@@ -360,7 +352,7 @@ export default function StepValidate() {
                 })}
               </tbody>
             </table>
-          </div>
+          </motion.div>
         </motion.div>
       )}
     </Card>
