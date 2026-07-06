@@ -19,7 +19,7 @@ export default async function AdminLayout({ children }: { children: React.ReactN
 
   return (
     <BrandProvider value={publicBrand(brand)}>
-      <div className="min-h-screen flex flex-col" style={{ background: 'var(--bg-base)' }}>
+      <div className="min-h-dvh flex flex-col">
         <AppHeader
           user={user}
           current="admin"

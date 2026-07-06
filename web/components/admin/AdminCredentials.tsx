@@ -1,6 +1,9 @@
 'use client'
 
 import { useState } from 'react'
+import { m, stagger, listItem } from '@/lib/motion'
+import ConfirmDialog from '@/components/ui/ConfirmDialog'
+import { IconCheck, IconLoader } from '@/components/ui/icons'
 
 interface UserRecord {
   email: string
@@ -9,10 +12,10 @@ interface UserRecord {
   password: string
 }
 
-const ROLE_LABELS: Record<string, { label: string; color: string; bg: string }> = {
-  admin:    { label: 'Admin',    color: '#7c3aed', bg: 'rgba(124,58,237,0.12)' },
-  uploader: { label: 'Uploader', color: '#0369a1', bg: 'rgba(3,105,161,0.12)'  },
-  graphic:  { label: 'Graphic',  color: '#b45309', bg: 'rgba(180,83,9,0.12)'   },
+const ROLE_LABELS: Record<string, { label: string; fg: string; bg: string }> = {
+  admin:    { label: 'Admin',    fg: 'var(--accent-text)',  bg: 'var(--accent-soft)' },
+  uploader: { label: 'Uploader', fg: 'var(--info-text)',    bg: 'var(--info-bg)'     },
+  graphic:  { label: 'Graphic',  fg: 'var(--warning-text)', bg: 'var(--warning-bg)'  },
 }
 
 export default function AdminCredentials({ users }: { users: UserRecord[] }) {
@@ -21,7 +24,9 @@ export default function AdminCredentials({ users }: { users: UserRecord[] }) {
   const [saving, setSaving]       = useState<string | null>(null)
   const [saved, setSaved]         = useState<string | null>(null)
   const [error, setError]         = useState<Record<string, string>>({})
-  // Track saved passwords locally so the eye icon reflects the new value immediately
+  /** Email whose password change is awaiting explicit confirmation. */
+  const [confirming, setConfirming] = useState<string | null>(null)
+  // Track saved passwords locally so the reveal toggle reflects the new value immediately
   const [pwOverrides, setPwOverrides] = useState<Record<string, string>>({})
 
   function toggleShow(email: string) {
@@ -38,6 +43,16 @@ export default function AdminCredentials({ users }: { users: UserRecord[] }) {
   function cancelEdit(email: string) {
     setEditing(e => { const n = { ...e }; delete n[email]; return n })
     setError(er => { const n = { ...er }; delete n[email]; return n })
+  }
+
+  /** Validation identical to savePassword's guard; on pass, opens the confirm gate. */
+  function requestSave(email: string) {
+    const newPassword = editing[email]?.trim()
+    if (!newPassword || newPassword.length < 6) {
+      setError(er => ({ ...er, [email]: 'Min 6 characters' }))
+      return
+    }
+    setConfirming(email)
   }
 
   async function savePassword(email: string) {
@@ -69,27 +84,30 @@ export default function AdminCredentials({ users }: { users: UserRecord[] }) {
 
   const r = (role: string) => ROLE_LABELS[role] ?? ROLE_LABELS.uploader
 
+  const confirmingUser = confirming ? users.find(u => u.email === confirming) : undefined
+  const pendingPwLength = confirming ? (editing[confirming]?.trim().length ?? 0) : 0
+
   return (
     <div className="space-y-2">
       {/* Desktop table */}
-      <div className="hidden sm:block overflow-x-auto rounded-xl border" style={{ borderColor: 'var(--border)' }}>
+      <div className="hidden sm:block overflow-x-auto rounded-xl border" style={{ borderColor: 'var(--border-primary)' }}>
         <table className="w-full text-sm" style={{ minWidth: '520px' }}>
           <thead>
-            <tr style={{ background: 'var(--surface2)' }}>
-              {['Name', 'Email', 'Password', 'Role', ''].map(h => (
-                <th key={h} className="px-3 py-2.5 text-left text-xs font-semibold uppercase tracking-wide" style={{ color: 'var(--text3)' }}>{h}</th>
+            <tr style={{ background: 'var(--bg-muted)' }}>
+              {['Name', 'Email', 'Password', 'Role', ''].map((h, i) => (
+                <th key={i} className="microlabel px-3 py-2.5 text-left">{h}</th>
               ))}
             </tr>
           </thead>
-          <tbody>
+          <m.tbody variants={stagger(0.04)} initial="hidden" animate="visible">
             {users.map(u => {
               const rl = r(u.role)
               const isEditing = u.email in editing
               const isSaving  = saving === u.email
               return (
-                <tr key={u.email} className="border-t" style={{ borderColor: 'var(--border)' }}>
-                  <td className="px-3 py-2.5 font-semibold text-xs whitespace-nowrap" style={{ color: 'var(--text)' }}>{u.name}</td>
-                  <td className="px-3 py-2.5 text-xs" style={{ color: 'var(--text2)' }}>{u.email}</td>
+                <m.tr key={u.email} variants={listItem} className="border-t" style={{ borderColor: 'var(--border-soft)' }}>
+                  <td className="px-3 py-2.5 font-semibold text-xs whitespace-nowrap" style={{ color: 'var(--text-primary)' }}>{u.name}</td>
+                  <td className="mono-num px-3 py-2.5 text-xs" style={{ color: 'var(--text-secondary)' }}>{u.email}</td>
                   <td className="px-3 py-2.5 min-w-[160px]">
                     <PasswordCell
                       show={!!showPw[u.email]}
@@ -99,12 +117,12 @@ export default function AdminCredentials({ users }: { users: UserRecord[] }) {
                       saved={saved === u.email}
                       onToggleShow={() => toggleShow(u.email)}
                       onChange={v => setEditing(e => ({ ...e, [u.email]: v }))}
-                      onEnter={() => savePassword(u.email)}
+                      onEnter={() => requestSave(u.email)}
                       onEsc={() => cancelEdit(u.email)}
                     />
                   </td>
                   <td className="px-3 py-2.5">
-                    <span className="text-xs font-semibold px-2 py-0.5 rounded-full" style={{ color: rl.color, background: rl.bg }}>{rl.label}</span>
+                    <span className="tag" style={{ color: rl.fg, background: rl.bg, borderColor: 'transparent' }}>{rl.label}</span>
                   </td>
                   <td className="px-3 py-2.5 whitespace-nowrap">
                     <ActionButtons
@@ -112,31 +130,31 @@ export default function AdminCredentials({ users }: { users: UserRecord[] }) {
                       isSaving={isSaving}
                       saved={saved === u.email}
                       onEdit={() => startEdit(u.email)}
-                      onSave={() => savePassword(u.email)}
+                      onSave={() => requestSave(u.email)}
                       onCancel={() => cancelEdit(u.email)}
                     />
                   </td>
-                </tr>
+                </m.tr>
               )
             })}
-          </tbody>
+          </m.tbody>
         </table>
       </div>
 
       {/* Mobile cards */}
-      <div className="sm:hidden space-y-2">
+      <m.div className="sm:hidden space-y-2" variants={stagger(0.05)} initial="hidden" animate="visible">
         {users.map(u => {
           const rl = r(u.role)
           const isEditing = u.email in editing
           const isSaving  = saving === u.email
           return (
-            <div key={u.email} className="rounded-xl border p-3 space-y-2" style={{ background: 'var(--surface)', borderColor: 'var(--border)' }}>
+            <m.div key={u.email} variants={listItem} className="rounded-xl border p-3 space-y-2" style={{ background: 'var(--bg-white)', borderColor: 'var(--border-primary)' }}>
               <div className="flex items-start justify-between gap-2">
                 <div className="min-w-0">
-                  <p className="font-semibold text-sm truncate" style={{ color: 'var(--text)' }}>{u.name}</p>
-                  <p className="text-xs truncate" style={{ color: 'var(--text3)' }}>{u.email}</p>
+                  <p className="font-semibold text-sm truncate" style={{ color: 'var(--text-primary)' }}>{u.name}</p>
+                  <p className="mono-num text-xs truncate" style={{ color: 'var(--text-tertiary)' }}>{u.email}</p>
                 </div>
-                <span className="text-xs font-semibold px-2 py-0.5 rounded-full flex-shrink-0" style={{ color: rl.color, background: rl.bg }}>{rl.label}</span>
+                <span className="tag flex-shrink-0" style={{ color: rl.fg, background: rl.bg, borderColor: 'transparent' }}>{rl.label}</span>
               </div>
               <div className="space-y-1">
                 <PasswordCell
@@ -147,7 +165,7 @@ export default function AdminCredentials({ users }: { users: UserRecord[] }) {
                   saved={saved === u.email}
                   onToggleShow={() => toggleShow(u.email)}
                   onChange={v => setEditing(e => ({ ...e, [u.email]: v }))}
-                  onEnter={() => savePassword(u.email)}
+                  onEnter={() => requestSave(u.email)}
                   onEsc={() => cancelEdit(u.email)}
                 />
                 <div className="flex justify-end">
@@ -156,15 +174,35 @@ export default function AdminCredentials({ users }: { users: UserRecord[] }) {
                     isSaving={isSaving}
                     saved={saved === u.email}
                     onEdit={() => startEdit(u.email)}
-                    onSave={() => savePassword(u.email)}
+                    onSave={() => requestSave(u.email)}
                     onCancel={() => cancelEdit(u.email)}
                   />
                 </div>
               </div>
-            </div>
+            </m.div>
           )
         })}
-      </div>
+      </m.div>
+
+      {/* Confirm gate — password change writes to the team credential sheet */}
+      <ConfirmDialog
+        open={confirming !== null}
+        title={`Change password for ${confirmingUser?.name ?? confirming ?? ''}?`}
+        message="Updates this login credential in the team sheet. The new password applies from the next sign-in."
+        details={confirming ? [
+          confirming,
+          `Role: ${r(confirmingUser?.role ?? 'uploader').label}`,
+          `New password: ${pendingPwLength} characters`,
+        ] : []}
+        confirmLabel="Update password"
+        loading={confirming !== null && saving === confirming}
+        onConfirm={() => {
+          const email = confirming
+          if (!email) return
+          savePassword(email).finally(() => setConfirming(null))
+        }}
+        onCancel={() => setConfirming(null)}
+      />
     </div>
   )
 }
@@ -191,24 +229,32 @@ function PasswordCell({
           value={editing}
           onChange={e => onChange(e.target.value)}
           onKeyDown={e => { if (e.key === 'Enter') onEnter(); if (e.key === 'Escape') onEsc() }}
-          className="w-full px-2 py-1 rounded-lg border text-xs font-mono"
-          style={{ background: 'var(--surface2)', borderColor: 'var(--accent)', color: 'var(--text)', outline: 'none' }}
+          className="input mono-num w-full text-xs"
+          style={{ minHeight: '34px', padding: '6px 10px' }}
           autoFocus
         />
-        {error && <p className="text-[10px]" style={{ color: '#dc2626' }}>{error}</p>}
+        {error && <span className="tag tag-error">{error}</span>}
       </div>
     )
   }
   if (saved) {
-    return <p className="text-xs font-medium" style={{ color: '#059669' }}>✓ Password updated</p>
+    return (
+      <span className="tag tag-success">
+        <IconCheck size={11} /> Password updated
+      </span>
+    )
   }
   return (
-    <div className="flex items-center gap-1.5">
-      <span className="font-mono text-xs" style={{ color: 'var(--text2)' }}>
+    <div className="flex items-center gap-2">
+      <span className="mono-num text-xs" style={{ color: 'var(--text-secondary)' }}>
         {show ? password : '•'.repeat(Math.min(password.length, 12))}
       </span>
-      <button onClick={onToggleShow} className="text-sm opacity-50 hover:opacity-100 transition-opacity" tabIndex={-1}>
-        {show ? '🙈' : '👁'}
+      <button
+        onClick={onToggleShow}
+        className="microlabel opacity-60 hover:opacity-100 transition-opacity cursor-pointer"
+        tabIndex={-1}
+      >
+        {show ? 'Hide' : 'Show'}
       </button>
     </div>
   )
@@ -231,15 +277,16 @@ function ActionButtons({
         <button
           onClick={onSave}
           disabled={isSaving}
-          className="px-2.5 py-1 rounded-lg text-xs font-semibold transition hover:opacity-80 disabled:opacity-50"
+          className="inline-flex items-center gap-1.5 px-2.5 py-1 rounded-lg text-xs font-semibold transition hover:opacity-80 disabled:opacity-50"
           style={{ background: 'var(--accent)', color: 'var(--on-accent)' }}
         >
-          {isSaving ? '…' : 'Save'}
+          {isSaving && <span className="spin inline-flex"><IconLoader size={11} /></span>}
+          Save
         </button>
         <button
           onClick={onCancel}
           className="px-2.5 py-1 rounded-lg text-xs font-semibold border transition hover:opacity-70"
-          style={{ borderColor: 'var(--border2)', color: 'var(--text3)' }}
+          style={{ borderColor: 'var(--border-mid)', color: 'var(--text-tertiary)' }}
         >
           Cancel
         </button>
@@ -250,7 +297,7 @@ function ActionButtons({
     <button
       onClick={onEdit}
       className="px-2.5 py-1 rounded-lg text-xs font-semibold border transition hover:opacity-70"
-      style={{ borderColor: 'var(--border2)', color: 'var(--text3)' }}
+      style={{ borderColor: 'var(--border-mid)', color: 'var(--text-tertiary)' }}
     >
       Change
     </button>

@@ -3,16 +3,23 @@
 import { useState, useRef } from 'react'
 import { useWizard } from '@/context/wizard'
 import type { UploadOutcome } from '@/context/wizard'
+import { useBrand } from '@/context/brand'
 import { suggestTags } from '@/lib/enrichment'
 import Card from '@/components/ui/Card'
+import ConfirmDialog from '@/components/ui/ConfirmDialog'
+import ProgressOverlay from '@/components/ui/ProgressOverlay'
+import type { ProgressItem } from '@/components/ui/ProgressOverlay'
+import { IconRocket, IconAlert, IconCheck, IconSearch, IconLoader, IconRefresh } from '@/components/ui/icons'
 import { parseSkuMap } from '@/lib/product-payload'
 import { motion, AnimatePresence } from 'framer-motion'
+import { spring, fadeUp } from '@/lib/motion'
 
 const PHASE_LABELS = ['', 'Creating product…', 'Setting metafields…', 'Setting category…', 'Publishing to channels…', 'Done']
 const TOTAL_PHASES = 5
 
 export default function StepUploadShopify() {
   const { state, dispatch } = useWizard()
+  const brand = useBrand()
   const [showConfirm, setShowConfirm] = useState(false)
   const [uploading, setUploading] = useState(false)
   const [doneRows, setDoneRows] = useState(0)
@@ -23,15 +30,14 @@ export default function StepUploadShopify() {
   const [checking, setChecking] = useState(false)
   const [checkDone, setCheckDone] = useState(false)
   const [conflicts, setConflicts] = useState<Array<{ title: string; conflictingSku: string; reason: 'sku_and_title' | 'title_only' }>>([])
+  const [progressItems, setProgressItems] = useState<ProgressItem[]>([])
+  const [startedAt, setStartedAt] = useState(0)
   const abortRef = useRef<AbortController | null>(null)
 
   const val = state.validation
   const allOk = val?.every(r => r.issues.length === 0) ?? false
 
   const total = state.rows.length
-  const pct = total
-    ? Math.min(100, Math.round(((doneRows * TOTAL_PHASES + currentPhase) / (total * TOTAL_PHASES)) * 100))
-    : 0
 
   async function runDuplicateCheck() {
     setChecking(true)
@@ -78,6 +84,8 @@ export default function StepUploadShopify() {
     setCurrentPhase(0)
     setPhaseMessage('')
     setError('')
+    setProgressItems([])
+    setStartedAt(Date.now())
     const outcomes: UploadOutcome[] = []
     abortRef.current = new AbortController()
 
@@ -87,6 +95,7 @@ export default function StepUploadShopify() {
         const name = row.product_name?.trim() || `Row ${i + 2}`
         setCurrentProduct(name)
         setCurrentPhase(0)
+        setProgressItems(prev => [...prev, { label: name, status: 'active' }])
 
         let suggestedCategory = ''
         let enrichedTags: string[] = []
@@ -111,6 +120,11 @@ export default function StepUploadShopify() {
           (phase, message) => { setCurrentPhase(phase); setPhaseMessage(message) },
         )
         outcomes.push(outcome)
+        setProgressItems(prev => prev.map((p, idx) =>
+          idx === prev.length - 1
+            ? { label: name, status: outcome.status === 'error' ? 'error' : 'done' }
+            : p
+        ))
         setCurrentPhase(4)
         setDoneRows(i + 1)
       }
@@ -178,53 +192,62 @@ export default function StepUploadShopify() {
     }
   }
 
+  const plural = total !== 1 ? 's' : ''
+
   return (
-    <Card icon="🚀" title="Step 3 · Publish to Shopify" subtitle="Creates products via REST + GraphQL. Confirmation required.">
+    <Card icon={<IconRocket size={18} />} title="Step 3 · Publish to Shopify" subtitle="Creates products via REST + GraphQL. Confirmation required.">
 
       {!allOk && (
         <motion.div
-          initial={{ opacity: 0, y: -8 }}
-          animate={{ opacity: 1, y: 0 }}
-          className="flex items-start gap-3 text-sm rounded-xl px-4 py-3 mb-5"
+          variants={fadeUp}
+          initial="hidden"
+          animate="visible"
+          className="flex items-start gap-3 text-sm rounded-xl border px-4 py-3 mb-5"
           style={{ background: 'var(--warning-bg)', borderColor: 'var(--warning-border)', color: 'var(--warning-text)' }}
         >
-          <span className="flex-shrink-0 mt-0.5">⚠️</span>
+          <span className="flex-shrink-0 mt-0.5"><IconAlert size={16} /></span>
           <p>Fix all validation issues in Step 2 before uploading.</p>
         </motion.div>
       )}
 
-      {allOk && !uploading && !showConfirm && (
+      {allOk && !uploading && (
         <>
           {!checkDone && (
             <motion.button
               onClick={runDuplicateCheck}
               disabled={checking}
-              whileHover={{ scale: checking ? 1 : 1.02 }}
-              whileTap={{ scale: checking ? 1 : 0.98 }}
+              whileHover={checking ? undefined : { y: -2 }}
+              whileTap={checking ? undefined : { scale: 0.97 }}
+              transition={spring}
               className="btn-primary inline-flex items-center gap-2"
             >
               {checking ? (
                 <>
-                  <svg className="spin w-4 h-4" viewBox="0 0 24 24" fill="none" stroke="currentColor" strokeWidth={2.5} strokeLinecap="round">
-                    <path d="M21 12a9 9 0 1 1-6.219-8.56"/>
-                  </svg>
+                  <span className="spin inline-flex"><IconLoader size={16} /></span>
                   Checking for duplicates…
                 </>
-              ) : 'Check for duplicates'}
+              ) : (
+                <>
+                  <IconSearch size={16} />
+                  Check for duplicates
+                </>
+              )}
             </motion.button>
           )}
 
           <AnimatePresence mode="wait">
             {checkDone && conflicts.length > 0 && (
               <motion.div
-                initial={{ opacity: 0, y: 10 }}
-                animate={{ opacity: 1, y: 0 }}
+                variants={fadeUp}
+                initial="hidden"
+                animate="visible"
                 exit={{ opacity: 0, y: -10 }}
                 className="rounded-xl border p-4"
-                style={{ borderColor: 'rgba(192, 57, 43, 0.3)', background: 'var(--error-bg)' }}
+                style={{ borderColor: 'var(--error-mid)', background: 'var(--error-bg)' }}
               >
+                <p className="microlabel mb-1" style={{ color: 'var(--error-text)' }}>Upload blocked</p>
                 <p className="text-sm font-semibold mb-2" style={{ color: 'var(--error-text)' }}>
-                  Upload blocked — {conflicts.length} duplicate{conflicts.length > 1 ? 's' : ''} found
+                  <span className="mono-num">{conflicts.length}</span> duplicate{conflicts.length > 1 ? 's' : ''} found
                 </p>
                 <p className="text-xs mb-3" style={{ color: 'var(--text-tertiary)' }}>These products already exist in Shopify:</p>
                 <div className="space-y-1.5">
@@ -235,18 +258,19 @@ export default function StepUploadShopify() {
                       {c.reason === 'sku_and_title' && c.conflictingSku ? (
                         <>
                           <span style={{ color: 'var(--text-tertiary)' }}>·</span>
-                          <span className="font-mono" style={{ color: 'var(--text-tertiary)' }}>{c.conflictingSku}</span>
+                          <span className="mono-num" style={{ color: 'var(--text-tertiary)' }}>{c.conflictingSku}</span>
                         </>
                       ) : (
-                        <span className="px-1.5 py-0.5 rounded" style={{ background: 'rgba(192, 57, 43, 0.1)', color: 'var(--error-text)' }}>title match</span>
+                        <span className="tag tag-error">title match</span>
                       )}
                     </div>
                   ))}
                 </div>
                 <button
                   onClick={() => { setCheckDone(false); setConflicts([]) }}
-                  className="btn-secondary mt-3 text-xs px-3 py-1.5"
+                  className="btn-secondary mt-3 text-xs px-3 py-1.5 inline-flex items-center gap-1.5"
                 >
+                  <IconRefresh size={12} />
                   Re-check
                 </button>
               </motion.div>
@@ -254,24 +278,25 @@ export default function StepUploadShopify() {
 
             {checkDone && conflicts.length === 0 && (
               <motion.div
-                initial={{ opacity: 0, y: 10 }}
-                animate={{ opacity: 1, y: 0 }}
+                variants={fadeUp}
+                initial="hidden"
+                animate="visible"
                 exit={{ opacity: 0, y: -10 }}
                 className="flex flex-col gap-3"
               >
                 <div className="flex items-center gap-2 text-sm" style={{ color: 'var(--success-text)' }}>
-                  <svg viewBox="0 0 24 24" fill="none" stroke="currentColor" strokeWidth={2.5} strokeLinecap="round" strokeLinejoin="round" className="w-4 h-4">
-                    <path d="M20 6L9 17l-5-5"/>
-                  </svg>
+                  <IconCheck size={16} />
                   No duplicates found — safe to upload.
                 </div>
                 <motion.button
                   onClick={() => setShowConfirm(true)}
-                  whileHover={{ scale: 1.02 }}
-                  whileTap={{ scale: 0.98 }}
-                  className="btn-primary self-start"
+                  whileHover={{ y: -2 }}
+                  whileTap={{ scale: 0.97 }}
+                  transition={spring}
+                  className="btn-primary self-start inline-flex items-center gap-2"
                 >
-                  Upload {total} product{total !== 1 ? 's' : ''} to Shopify
+                  <IconRocket size={16} />
+                  Upload <span className="mono-num">{total}</span> product{plural} to Shopify
                 </motion.button>
               </motion.div>
             )}
@@ -279,112 +304,34 @@ export default function StepUploadShopify() {
         </>
       )}
 
-      {/* Confirm dialog */}
-      <AnimatePresence>
-        {showConfirm && (
-          <motion.div
-            initial={{ opacity: 0, scale: 0.95 }}
-            animate={{ opacity: 1, scale: 1 }}
-            exit={{ opacity: 0, scale: 0.95 }}
-            className="glass-card p-5"
-            style={{ borderColor: 'var(--warning-border)' }}
-          >
-            <div className="flex items-center gap-2 mb-3">
-              <svg viewBox="0 0 24 24" fill="none" stroke="var(--warning-mid)" strokeWidth={2} strokeLinecap="round" strokeLinejoin="round" className="w-5 h-5 flex-shrink-0">
-                <path d="M10.29 3.86L1.82 18a2 2 0 0 0 1.71 3h16.94a2 2 0 0 0 1.71-3L13.71 3.86a2 2 0 0 0-3.42 0z"/><line x1="12" y1="9" x2="12" y2="13"/><line x1="12" y1="17" x2="12.01" y2="17"/>
-              </svg>
-              <p className="font-bold text-base" style={{ color: 'var(--text-primary)' }}>Confirm upload</p>
-            </div>
-            <p className="text-sm mb-3" style={{ color: 'var(--text-secondary)' }}>
-              This will create{' '}
-              <strong style={{ color: 'var(--text-primary)' }}>{total} product{total !== 1 ? 's' : ''}</strong>{' '}
-              as <strong style={{ color: 'var(--text-primary)' }}>drafts</strong> in Shopify. This cannot be undone automatically.
-            </p>
-            <div className="rounded-xl px-4 py-3 mb-4 space-y-1.5" style={{ background: 'var(--bg-muted)' }}>
-              {state.rows.slice(0, 3).map((r, i) => (
-                <p key={i} className="text-xs flex items-center gap-2" style={{ color: 'var(--text-secondary)' }}>
-                  <span style={{ color: 'var(--text-tertiary)' }}>·</span> {r.product_name}
-                </p>
-              ))}
-              {total > 3 && <p className="text-xs" style={{ color: 'var(--text-tertiary)' }}>… and {total - 3} more</p>}
-            </div>
-            <div className="flex gap-3">
-              <button
-                onClick={() => setShowConfirm(false)}
-                className="btn-secondary flex-1 py-2.5"
-              >
-                Cancel
-              </button>
-              <motion.button
-                onClick={runUpload}
-                whileHover={{ scale: 1.02 }}
-                whileTap={{ scale: 0.98 }}
-                className="btn-primary flex-1 py-2.5"
-              >
-                Yes, upload now
-              </motion.button>
-            </div>
-          </motion.div>
-        )}
-      </AnimatePresence>
+      {/* Confirmation gate (spec §7.1) */}
+      <ConfirmDialog
+        open={showConfirm}
+        title={`Publish ${total} product${plural} to Shopify?`}
+        message={`This writes to the LIVE ${brand.label} store. Products are created as drafts — this cannot be undone automatically.`}
+        details={[
+          `${total} product${plural} (as drafts)`,
+          `Store: ${brand.storeDomain}`,
+          ...state.rows.slice(0, 3).map(r => r.product_name?.trim() || 'Untitled'),
+          ...(total > 3 ? [`… and ${total - 3} more`] : []),
+        ]}
+        confirmLabel={`Publish ${total} product${plural}`}
+        danger={false}
+        onConfirm={runUpload}
+        onCancel={() => setShowConfirm(false)}
+      />
 
-      {/* Live progress */}
-      <AnimatePresence>
-        {uploading && (
-          <motion.div
-            initial={{ opacity: 0, y: 10 }}
-            animate={{ opacity: 1, y: 0 }}
-            exit={{ opacity: 0, y: -10 }}
-            className="mt-4 rounded-xl border p-4 space-y-3"
-            style={{ background: 'var(--bg-muted)', borderColor: 'var(--border-primary)' }}
-          >
-            <div className="flex items-center justify-between">
-              <div>
-                <p className="text-sm font-semibold" style={{ color: 'var(--text-primary)' }}>
-                  {currentProduct}
-                </p>
-                <p className="text-xs mt-0.5" style={{ color: 'var(--text-tertiary)' }}>
-                  {phaseMessage || 'Starting…'} &nbsp;·&nbsp; Row {doneRows + 1} of {total}
-                </p>
-              </div>
-              <p className="text-lg font-bold tabular-nums" style={{ color: 'var(--accent-text)' }}>{pct}%</p>
-            </div>
-
-            <div className="h-2 rounded-full overflow-hidden" style={{ background: 'var(--border-mid)' }}>
-              <motion.div
-                initial={{ width: 0 }}
-                animate={{ width: `${pct}%` }}
-                transition={{ duration: 0.3 }}
-                className="h-full rounded-full"
-                style={{ background: 'linear-gradient(90deg, var(--accent-yellow), var(--accent-sand))' }}
-              />
-            </div>
-
-            <div className="flex items-center gap-2">
-              {PHASE_LABELS.slice(1, 5).map((label, i) => {
-                const phaseN = i + 1
-                const active = phaseN === currentPhase
-                const done   = phaseN < currentPhase
-                return (
-                  <div key={phaseN} className="flex items-center gap-1.5 flex-1 min-w-0">
-                    <motion.div
-                      animate={{ scale: active ? 1.2 : 1 }}
-                      className="w-2 h-2 rounded-full flex-shrink-0 transition-colors duration-300"
-                      style={{
-                        background: active ? 'var(--accent-yellow)' : done ? 'var(--success-alt)' : 'var(--border-mid)',
-                        boxShadow: active ? '0 0 6px rgba(240, 198, 30, 0.6)' : 'none',
-                      }}
-                    />
-                    <span className="text-xs truncate" style={{ color: active ? 'var(--text-secondary)' : 'var(--text-tertiary)' }}>
-                      {label.replace('…', '')}
-                    </span>
-                  </div>
-                )
-              })}
-            </div>
-          </motion.div>
-        )}
-      </AnimatePresence>
+      {/* Live progress (spec §7.2) */}
+      <ProgressOverlay
+        open={uploading}
+        title="Publishing to Shopify"
+        current={doneRows}
+        total={total}
+        phase={`${phaseMessage || PHASE_LABELS[currentPhase] || 'Starting…'}${currentProduct ? ` · ${currentProduct}` : ''}`}
+        items={progressItems}
+        startedAt={startedAt || undefined}
+        onCancel={() => abortRef.current?.abort()}
+      />
 
       <AnimatePresence>
         {error && (
@@ -392,12 +339,9 @@ export default function StepUploadShopify() {
             initial={{ opacity: 0, y: -8 }}
             animate={{ opacity: 1, y: 0 }}
             exit={{ opacity: 0, y: -8 }}
-            className="mt-4 flex items-start gap-2.5 text-sm rounded-xl px-4 py-3"
-            style={{ background: 'var(--error-bg)', color: 'var(--error-text)' }}
+            className="tag-error mt-4 flex items-start gap-2.5 text-sm rounded-xl px-4 py-3"
           >
-            <svg viewBox="0 0 24 24" fill="none" stroke="currentColor" strokeWidth={2} strokeLinecap="round" strokeLinejoin="round" className="w-4 h-4 mt-0.5 flex-shrink-0">
-              <circle cx="12" cy="12" r="10"/><line x1="12" y1="8" x2="12" y2="12"/><line x1="12" y1="16" x2="12.01" y2="16"/>
-            </svg>
+            <span className="mt-0.5 flex-shrink-0"><IconAlert size={16} /></span>
             <span>{error}</span>
           </motion.div>
         )}

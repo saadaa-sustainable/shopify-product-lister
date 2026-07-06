@@ -2,7 +2,9 @@
 
 import { useState, FormEvent } from 'react'
 import { useRouter } from 'next/navigation'
-import { motion } from 'framer-motion'
+import { motion, AnimatePresence } from 'framer-motion'
+import { fadeUp, stagger, springSnappy } from '@/lib/motion'
+import { IconLayers, IconAlert, IconLoader, IconArrowRight } from '@/components/ui/icons'
 
 export default function LoginPage() {
   const router = useRouter()
@@ -37,37 +39,27 @@ export default function LoginPage() {
   }
 
   return (
-    <div className="min-h-screen flex items-center justify-center px-4" style={{ background: 'var(--bg-base)' }}>
-      {/* Warm gradient background */}
-      <div
-        className="fixed inset-0 pointer-events-none"
-        style={{ background: 'radial-gradient(ellipse 60% 50% at 50% 40%, rgba(100,116,139,0.10) 0%, transparent 70%)' }}
-      />
-
+    <div className="min-h-dvh flex items-center justify-center px-4">
       <motion.div
-        initial={{ opacity: 0, y: 20 }}
-        animate={{ opacity: 1, y: 0 }}
-        transition={{ duration: 0.5, ease: 'easeOut' }}
+        variants={stagger(0.08)}
+        initial="hidden"
+        animate="visible"
         className="relative w-full max-w-sm"
       >
-        {/* Branding */}
-        <motion.div
-          initial={{ opacity: 0, scale: 0.9 }}
-          animate={{ opacity: 1, scale: 1 }}
-          transition={{ duration: 0.4, delay: 0.1 }}
-          className="text-center mb-8"
-        >
+        {/* Branding — brand-neutral graphite mark (multi-brand login) */}
+        <motion.div variants={fadeUp} className="text-center mb-8">
           <div
-            className="w-16 h-16 rounded-2xl flex items-center justify-center text-3xl mx-auto mb-4"
+            className="w-14 h-14 rounded-xl flex items-center justify-center mx-auto mb-4"
             style={{
-              background: '#1F2937',
-              color: '#FFFFFF',
-              boxShadow: '0 4px 24px rgba(31,41,55,0.25)',
+              background: 'var(--text-primary)',
+              color: 'var(--bg-base)',
+              boxShadow: 'var(--shadow-md)',
             }}
           >
-            📦
+            <IconLayers size={26} />
           </div>
-          <h1 className="text-2xl font-bold tracking-tight" style={{ color: 'var(--text-primary)' }}>
+          <p className="microlabel mb-1.5">Ops console</p>
+          <h1 className="text-2xl font-semibold" style={{ color: 'var(--text-primary)' }}>
             Product Lister
           </h1>
           <p className="text-sm mt-1.5" style={{ color: 'var(--text-tertiary)' }}>
@@ -76,17 +68,14 @@ export default function LoginPage() {
         </motion.div>
 
         {/* Login card */}
-        <motion.div
-          initial={{ opacity: 0, y: 10 }}
-          animate={{ opacity: 1, y: 0 }}
-          transition={{ duration: 0.4, delay: 0.2 }}
-          className="glass-card p-6"
-        >
-          <form onSubmit={handleSubmit} className="space-y-4">
-            <div>
-              <label className="block text-sm font-semibold mb-2" style={{ color: 'var(--text-secondary)' }}>
-                Email
-              </label>
+        <motion.div variants={fadeUp} className="panel panel-hud p-6">
+          <motion.form
+            variants={stagger(0.05)}
+            onSubmit={handleSubmit}
+            className="space-y-4"
+          >
+            <motion.div variants={fadeUp}>
+              <label className="microlabel block mb-2">Email</label>
               <input
                 type="email"
                 autoFocus
@@ -96,65 +85,77 @@ export default function LoginPage() {
                 className="input"
                 required
               />
-            </div>
+            </motion.div>
 
-            <div>
-              <label className="block text-sm font-semibold mb-2" style={{ color: 'var(--text-secondary)' }}>
-                Password
-              </label>
+            <motion.div variants={fadeUp}>
+              <label className="microlabel block mb-2">Password</label>
               <div className="relative">
                 <input
                   type={showPw ? 'text' : 'password'}
                   value={password}
                   onChange={e => setPassword(e.target.value)}
                   placeholder="Enter password"
-                  className="input pr-11"
+                  className="input pr-14"
                   required
                 />
                 <button
                   type="button"
                   onClick={() => setShowPw(v => !v)}
-                  className="absolute right-3 top-1/2 -translate-y-1/2 text-base transition-opacity hover:opacity-70"
+                  className="microlabel absolute right-3 top-1/2 -translate-y-1/2 transition-opacity hover:opacity-70 cursor-pointer"
                   tabIndex={-1}
                   aria-label={showPw ? 'Hide password' : 'Show password'}
-                  style={{ color: 'var(--text-tertiary)' }}
                 >
-                  {showPw ? '🙈' : '👁'}
+                  {showPw ? 'Hide' : 'Show'}
                 </button>
               </div>
-            </div>
+            </motion.div>
 
-            {error && (
-              <motion.div
-                initial={{ opacity: 0, x: -10 }}
-                animate={{ opacity: 1, x: 0 }}
-                className="flex items-center gap-2 text-sm rounded-xl px-4 py-3"
-                style={{ background: 'var(--error-bg)', color: 'var(--error-text)' }}
-              >
-                <span>⚠️</span> {error}
-              </motion.div>
-            )}
+            <AnimatePresence>
+              {error && (
+                <motion.div
+                  initial={{ opacity: 0, y: -6 }}
+                  animate={{ opacity: 1, y: 0 }}
+                  exit={{ opacity: 0, y: -6 }}
+                  transition={springSnappy}
+                  role="alert"
+                  className="tag tag-error w-full justify-start gap-2 px-3 py-2"
+                >
+                  <IconAlert size={14} className="shrink-0" />
+                  <span>{error}</span>
+                </motion.div>
+              )}
+            </AnimatePresence>
 
             <motion.button
+              variants={fadeUp}
               type="submit"
               disabled={loading || !email || !password}
-              whileHover={{ scale: loading ? 1 : 1.01 }}
-              whileTap={{ scale: loading ? 1 : 0.98 }}
-              className="btn-primary w-full"
-              style={{ background: '#1F2937', color: '#FFFFFF', boxShadow: '0 4px 12px rgba(31,41,55,0.25)' }}
+              whileHover={{ y: loading ? 0 : -2 }}
+              whileTap={{ scale: loading ? 1 : 0.97 }}
+              transition={springSnappy}
+              className="btn-primary w-full flex items-center justify-center gap-2"
+              style={{
+                background: 'var(--text-primary)',
+                color: 'var(--bg-base)',
+                boxShadow: 'var(--shadow-md)',
+              }}
             >
-              {loading ? 'Signing in…' : 'Sign in →'}
+              {loading ? (
+                <>
+                  <span className="spin inline-flex"><IconLoader size={16} /></span>
+                  Signing in…
+                </>
+              ) : (
+                <>
+                  Sign in
+                  <IconArrowRight size={16} />
+                </>
+              )}
             </motion.button>
-          </form>
+          </motion.form>
         </motion.div>
 
-        <motion.p
-          initial={{ opacity: 0 }}
-          animate={{ opacity: 1 }}
-          transition={{ delay: 0.4 }}
-          className="text-center text-xs mt-6"
-          style={{ color: 'var(--text-tertiary)' }}
-        >
+        <motion.p variants={fadeUp} className="microlabel text-center mt-6">
           Private access only
         </motion.p>
       </motion.div>

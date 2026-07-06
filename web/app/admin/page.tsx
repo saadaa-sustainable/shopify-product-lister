@@ -4,12 +4,16 @@ import Card from '@/components/ui/Card'
 import AdminCredentials from '@/components/admin/AdminCredentials'
 import AdminUserManager from '@/components/admin/AdminUserManager'
 import HelpTips from '@/components/ui/HelpTips'
+import {
+  IconUsers, IconShield, IconZap, IconRocket, IconChart,
+  IconUpload, IconCopy, IconTag, IconImage,
+} from '@/components/ui/icons'
 
 const ADMIN_TIPS = [
-  { icon: '👁', text: 'Click the eye icon to reveal a team member\'s password.' },
-  { icon: '✏️', text: 'Click "Change", type the new password, then press Enter or click Save.' },
-  { icon: '✅', text: 'Passwords save instantly to Google Sheets — the new password works on the next login.' },
-  { icon: '🔗', text: 'Use Quick Links below to jump to Shopify Admin or the upload log.' },
+  { icon: '1', text: 'Use the Show toggle to reveal a team member\'s password.' },
+  { icon: '2', text: 'Click "Change", type the new password, then press Enter or click Save.' },
+  { icon: '3', text: 'Passwords save instantly to Google Sheets — the new password works on the next login.' },
+  { icon: '4', text: 'Use Quick Links below to jump to Shopify Admin or the upload log.' },
 ]
 
 export default async function AdminPage() {
@@ -27,16 +31,29 @@ export default async function AdminPage() {
   const { getUsers } = await import('@/lib/auth')
   const users = getUsers()
 
+  const quickLinks = [
+    { href: SHOPIFY_URL, label: 'Shopify', icon: <IconRocket size={15} />, external: true },
+    ...(sheetId ? [{ href: SHEET_URL, label: 'Sheet', icon: <IconChart size={15} />, external: true }] : []),
+    { href: '/dashboard', label: 'Upload', icon: <IconUpload size={15} />, external: false },
+    ...(brand.features.duplicate
+      ? [{ href: '/duplicate', label: 'Duplicator', icon: <IconCopy size={15} />, external: false }]
+      : []),
+    ...(brand.features.customerTagger
+      ? [{ href: '/customer-tagger', label: 'Tagger', icon: <IconTag size={15} />, external: false }]
+      : []),
+    { href: '/graphic', label: 'Images', icon: <IconImage size={15} />, external: false },
+  ]
+
   return (
     <div className="max-w-4xl mx-auto space-y-3 sm:space-y-4">
 
       {/* Team members — dynamic from Google Sheets */}
-      <Card icon="👥" title="Team" subtitle="Manage roles">
+      <Card icon={<IconUsers size={16} />} title="Team" subtitle="Manage roles" accent>
         <AdminUserManager currentUserEmail={currentEmail} />
       </Card>
 
       {/* Passwords reference */}
-      <Card icon="🔑" title="Credentials" subtitle="Click 👁 to reveal">
+      <Card icon={<IconShield size={16} />} title="Credentials" subtitle="Login passwords per member">
         <HelpTips tips={ADMIN_TIPS} label="How to change password" />
         <div className="mt-3 sm:mt-4">
           <AdminCredentials users={users} />
@@ -44,60 +61,24 @@ export default async function AdminPage() {
       </Card>
 
       {/* Quick links */}
-      <Card icon="🔗" title="Quick Links">
+      <Card icon={<IconZap size={16} />} title="Quick Links" subtitle="Jump straight to your tools">
         <div className="grid grid-cols-2 sm:flex sm:flex-wrap gap-2 sm:gap-3">
-          <a
-            href={SHOPIFY_URL}
-            target="_blank"
-            rel="noopener noreferrer"
-            className="flex items-center gap-1.5 sm:gap-2 px-2.5 sm:px-4 py-2 sm:py-2.5 rounded-lg sm:rounded-xl text-xs sm:text-sm font-medium border transition hover:opacity-80"
-            style={{ background: 'var(--bg-muted)', borderColor: 'var(--border-mid)', color: 'var(--text-secondary)' }}
-          >
-            🛍️ <span className="truncate">Shopify</span>
-          </a>
-          {sheetId && (
+          {quickLinks.map(link => (
             <a
-              href={SHEET_URL}
-              target="_blank"
-              rel="noopener noreferrer"
-              className="flex items-center gap-1.5 sm:gap-2 px-2.5 sm:px-4 py-2 sm:py-2.5 rounded-lg sm:rounded-xl text-xs sm:text-sm font-medium border transition hover:opacity-80"
-              style={{ background: 'var(--bg-muted)', borderColor: 'var(--border-mid)', color: 'var(--text-secondary)' }}
+              key={link.label}
+              href={link.href}
+              {...(link.external ? { target: '_blank', rel: 'noopener noreferrer' } : {})}
+              className="spotlight glass-card-hover flex items-center gap-1.5 sm:gap-2 px-2.5 sm:px-4 py-2 sm:py-2.5 rounded-lg text-xs sm:text-sm font-medium border"
+              style={{
+                background: 'var(--bg-muted)',
+                borderColor: 'var(--border-mid)',
+                color: 'var(--text-secondary)',
+              }}
             >
-              📊 <span className="truncate">Sheet</span>
+              <span className="flex-shrink-0" style={{ color: 'var(--accent-text)' }}>{link.icon}</span>
+              <span className="truncate">{link.label}</span>
             </a>
-          )}
-          <a
-            href="/dashboard"
-            className="flex items-center gap-1.5 sm:gap-2 px-2.5 sm:px-4 py-2 sm:py-2.5 rounded-lg sm:rounded-xl text-xs sm:text-sm font-medium border transition hover:opacity-80"
-            style={{ background: 'var(--bg-muted)', borderColor: 'var(--border-mid)', color: 'var(--text-secondary)' }}
-          >
-            📦 <span className="truncate">Upload</span>
-          </a>
-          {brand.features.duplicate && (
-            <a
-              href="/duplicate"
-              className="flex items-center gap-1.5 sm:gap-2 px-2.5 sm:px-4 py-2 sm:py-2.5 rounded-lg sm:rounded-xl text-xs sm:text-sm font-medium border transition hover:opacity-80"
-              style={{ background: 'var(--bg-muted)', borderColor: 'var(--border-mid)', color: 'var(--text-secondary)' }}
-            >
-              📋 <span className="truncate">Duplicator</span>
-            </a>
-          )}
-          {brand.features.customerTagger && (
-            <a
-              href="/customer-tagger"
-              className="flex items-center gap-1.5 sm:gap-2 px-2.5 sm:px-4 py-2 sm:py-2.5 rounded-lg sm:rounded-xl text-xs sm:text-sm font-medium border transition hover:opacity-80"
-              style={{ background: 'var(--bg-muted)', borderColor: 'var(--border-mid)', color: 'var(--text-secondary)' }}
-            >
-              🏷️ <span className="truncate">Tagger</span>
-            </a>
-          )}
-          <a
-            href="/graphic"
-            className="flex items-center gap-1.5 sm:gap-2 px-2.5 sm:px-4 py-2 sm:py-2.5 rounded-lg sm:rounded-xl text-xs sm:text-sm font-medium border transition hover:opacity-80"
-            style={{ background: 'var(--bg-muted)', borderColor: 'var(--border-mid)', color: 'var(--text-secondary)' }}
-          >
-            🖼️ <span className="truncate">Images</span>
-          </a>
+          ))}
         </div>
       </Card>
 

@@ -17,7 +17,7 @@ export default async function DashboardLayout({ children }: { children: React.Re
   return (
     <BrandProvider value={publicBrand(brand)}>
       <WizardProvider>
-        <div className="min-h-screen flex flex-col" style={{ background: 'var(--bg-base)' }}>
+        <div className="min-h-dvh flex flex-col">
           {user && (
             <AppHeader
               user={user}

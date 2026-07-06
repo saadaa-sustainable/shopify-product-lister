@@ -19,7 +19,7 @@ export default async function GraphicLayout({ children }: { children: React.Reac
 
   return (
     <BrandProvider value={publicBrand(brand)}>
-      <div className="min-h-screen flex flex-col" style={{ background: 'var(--bg-base)' }}>
+      <div className="min-h-dvh flex flex-col">
         <AppHeader
           user={user}
           current="graphic"

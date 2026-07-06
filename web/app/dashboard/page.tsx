@@ -11,7 +11,7 @@ export default function DashboardPage() {
   const step = currentStep(state)
 
   return (
-    <div className="space-y-4 sm:space-y-6">
+    <div className="space-y-6 sm:space-y-8">
       <StepUpload />
       {step >= 2 && <StepValidate />}
       {step >= 3 && <StepUploadShopify />}

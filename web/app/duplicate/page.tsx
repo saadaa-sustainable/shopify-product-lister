@@ -3,7 +3,15 @@
 import { useState, useCallback, useEffect, useMemo } from 'react'
 import Card from '@/components/ui/Card'
 import HelpTips from '@/components/ui/HelpTips'
+import ConfirmDialog from '@/components/ui/ConfirmDialog'
+import ProgressOverlay from '@/components/ui/ProgressOverlay'
 import { motion, AnimatePresence } from 'framer-motion'
+import { spring, fadeUp, fadeScale, listItem, stagger } from '@/lib/motion'
+import {
+  IconSearch, IconCopy, IconTag, IconLayers, IconFile, IconX, IconPlus,
+  IconLoader, IconAlert, IconCheck, IconImage, IconChevronDown,
+} from '@/components/ui/icons'
+import { useBrand } from '@/context/brand'
 import { colorAbbr, extractTagPrefix } from '@/lib/sku-generator'
 
 // ─── Constants ──────────────────────────────────────────────────────────────
@@ -133,6 +141,7 @@ function parseRgbPreview(val: string): string | null {
 // ─── Component ───────────────────────────────────────────────────────────────
 
 export default function DuplicatePage() {
+  const brand = useBrand()
   const [view, setView] = useState<ViewMode>('duplicator')
 
   // ── Shared: filters + search ──
@@ -154,6 +163,7 @@ export default function DuplicatePage() {
   const [currentProductName, setCurrentProductName] = useState('')
   const [currentPhase, setCurrentPhase] = useState(0)
   const [phaseMessage, setPhaseMessage] = useState('')
+  const [dupeStartedAt, setDupeStartedAt] = useState(0)
   const [transform, setTransform] = useState<TransformSettings>({
     titleSuffix: '',
     productTypeSuffix: ' price test',
@@ -187,15 +197,7 @@ export default function DuplicatePage() {
   const [ncCurrentColor, setNcCurrentColor] = useState('')
   const [ncColorIndex, setNcColorIndex] = useState(0)
   const [ncColorTotal, setNcColorTotal] = useState(0)
-
-  // ── Progress pct ──
-  const dupePct = duplicatingTotal
-    ? Math.min(100, Math.round(((doneProducts * DUPE_TOTAL_PHASES + currentPhase) / (duplicatingTotal * DUPE_TOTAL_PHASES)) * 100))
-    : 0
-
-  const ncPct = ncTotal
-    ? Math.min(100, Math.round(((ncDoneProducts * COLOR_TOTAL_PHASES + ncPhase) / (ncTotal * COLOR_TOTAL_PHASES)) * 100))
-    : 0
+  const [ncStartedAt, setNcStartedAt] = useState(0)
 
   // ── New Color computed values ──
   const ncSelectedProducts = useMemo(
@@ -328,6 +330,7 @@ export default function DuplicatePage() {
   const runDuplicate = async () => {
     setShowConfirm(false)
     setDuplicating(true)
+    setDupeStartedAt(Date.now())
     setDoneProducts(0)
     setCurrentPhase(0)
     setPhaseMessage('')
@@ -417,6 +420,7 @@ export default function DuplicatePage() {
   const runNewColor = async () => {
     setNcShowConfirm(false)
     setNcDuplicating(true)
+    setNcStartedAt(Date.now())
     setNcDoneProducts(0)
     setNcPhase(0)
     setNcPhaseMsg('')
@@ -511,32 +515,40 @@ export default function DuplicatePage() {
   // ─────────────────────────────────────────────────────────────────────────
 
   return (
-    <div className="space-y-4 sm:space-y-6 overflow-x-hidden">
+    <motion.div
+      variants={stagger(0.08)}
+      initial="hidden"
+      animate="visible"
+      className="space-y-4 sm:space-y-6 overflow-x-hidden"
+    >
 
       {/* ── Tab Toggle ── */}
-      <div
+      <motion.div
+        variants={fadeUp}
         className="flex gap-1 p-1 rounded-xl w-full sm:w-auto sm:inline-flex"
-        style={{ background: 'var(--bg-muted)', border: '1px solid var(--border)' }}
+        style={{ background: 'var(--bg-muted)', border: '1px solid var(--border-primary)' }}
       >
         {(['duplicator', 'new-color'] as ViewMode[]).map(v => (
-          <button
+          <motion.button
             key={v}
             onClick={() => switchView(v)}
-            className="flex-1 sm:flex-none px-3 sm:px-4 py-2 rounded-lg text-xs sm:text-sm font-semibold transition"
+            whileTap={{ scale: 0.97 }}
+            className="flex-1 sm:flex-none px-3 sm:px-4 py-2 rounded-lg text-xs sm:text-sm font-semibold transition flex items-center justify-center gap-1.5"
             style={{
-              background: view === v ? 'var(--surface)' : 'transparent',
-              color: view === v ? 'var(--text)' : 'var(--text3)',
-              boxShadow: view === v ? '0 1px 3px rgba(0,0,0,0.08)' : 'none',
+              background: view === v ? 'var(--bg-surface)' : 'transparent',
+              color: view === v ? 'var(--text-primary)' : 'var(--text-tertiary)',
+              boxShadow: view === v ? 'var(--shadow-xs)' : 'none',
             }}
           >
-            {v === 'duplicator' ? '⧉ Duplicator' : '🎨 New Color Launch'}
-          </button>
+            {v === 'duplicator' ? <IconCopy size={14} /> : <IconTag size={14} />}
+            {v === 'duplicator' ? 'Duplicator' : 'New Color Launch'}
+          </motion.button>
         ))}
-      </div>
+      </motion.div>
 
       {/* ── Search Card ── */}
       <Card
-        icon="🔍"
+        icon={<IconSearch size={18} />}
         title="Multi-Filter"
         subtitle="Search by tag, title, status"
       >
@@ -554,21 +566,28 @@ export default function DuplicatePage() {
                   <select
                     value={rule.field}
                     onChange={e => updateRule(rule.id, { field: e.target.value as FilterField })}
-                    className="flex-1 sm:flex-none px-2 sm:px-3 py-2 sm:py-2.5 rounded-lg border text-xs sm:text-sm"
-                    style={{ background: 'var(--surface)', borderColor: 'var(--border)', color: 'var(--text)' }}
+                    className="flex-1 sm:flex-none px-2 sm:px-3 py-2 sm:py-2.5 rounded-[10px] border text-xs sm:text-sm"
+                    style={{ background: 'var(--bg-white)', borderColor: 'var(--border-primary)', color: 'var(--text-primary)' }}
                   >
                     {FIELDS.map(f => <option key={f.value} value={f.value}>{f.label}</option>)}
                   </select>
                   <select
                     value={rule.operator}
                     onChange={e => updateRule(rule.id, { operator: e.target.value as FilterOperator })}
-                    className="flex-1 sm:flex-none px-2 sm:px-3 py-2 sm:py-2.5 rounded-lg border text-xs sm:text-sm"
-                    style={{ background: 'var(--surface)', borderColor: 'var(--border)', color: 'var(--text)' }}
+                    className="flex-1 sm:flex-none px-2 sm:px-3 py-2 sm:py-2.5 rounded-[10px] border text-xs sm:text-sm"
+                    style={{ background: 'var(--bg-white)', borderColor: 'var(--border-primary)', color: 'var(--text-primary)' }}
                   >
                     {OPERATORS.map(o => <option key={o.value} value={o.value}>{o.label}</option>)}
                   </select>
                   {filters.length > 1 && (
-                    <button onClick={() => removeRule(rule.id)} className="sm:hidden p-2 rounded-lg hover:opacity-80 transition" style={{ color: 'var(--error)', background: 'rgba(239,68,68,0.1)' }}>✕</button>
+                    <button
+                      onClick={() => removeRule(rule.id)}
+                      className="sm:hidden p-2 rounded-lg transition hover:opacity-80 flex items-center justify-center"
+                      style={{ color: 'var(--error-text)', background: 'var(--error-bg)' }}
+                      aria-label="Remove rule"
+                    >
+                      <IconX size={14} />
+                    </button>
                   )}
                 </div>
                 <div className="flex gap-1.5 sm:gap-2 flex-1">
@@ -577,37 +596,66 @@ export default function DuplicatePage() {
                     value={rule.value}
                     onChange={e => updateRule(rule.id, { value: e.target.value })}
                     placeholder="Keywords..."
-                    className="flex-1 px-2 sm:px-3 py-2 sm:py-2.5 rounded-lg border text-xs sm:text-sm"
-                    style={{ background: 'var(--surface)', borderColor: 'var(--border)', color: 'var(--text)' }}
+                    className="input flex-1 text-xs sm:text-sm"
                     onKeyDown={e => { if (e.key === 'Enter') search() }}
                   />
                   {filters.length > 1 && (
-                    <button onClick={() => removeRule(rule.id)} className="hidden sm:flex p-2.5 rounded-lg hover:opacity-80 transition items-center justify-center" style={{ color: 'var(--error)' }}>✕</button>
+                    <button
+                      onClick={() => removeRule(rule.id)}
+                      className="hidden sm:flex p-2.5 rounded-lg transition hover:opacity-80 items-center justify-center"
+                      style={{ color: 'var(--error-text)' }}
+                      aria-label="Remove rule"
+                    >
+                      <IconX size={14} />
+                    </button>
                   )}
                 </div>
               </div>
             ))}
           </div>
           <div className="flex flex-col-reverse sm:flex-row sm:items-center gap-2 sm:gap-3">
-            <button onClick={addRule} className="text-xs sm:text-sm font-medium text-center sm:text-left" style={{ color: 'var(--accent)' }}>
-              + Add Rule
+            <button
+              onClick={addRule}
+              className="btn-ghost text-xs sm:text-sm flex items-center justify-center sm:justify-start gap-1.5"
+              style={{ color: 'var(--accent-text)' }}
+            >
+              <IconPlus size={14} /> Add Rule
             </button>
             <button
               onClick={search}
               disabled={loading}
-              className="w-full sm:w-auto px-3 sm:px-4 py-2.5 sm:py-2 rounded-lg text-xs sm:text-sm font-semibold transition"
-              style={{ background: 'var(--accent)', color: '#fff', opacity: loading ? 0.6 : 1 }}
+              className="btn-primary w-full sm:w-auto text-xs sm:text-sm flex items-center justify-center gap-2"
             >
-              {loading ? 'Searching...' : 'Search'}
+              {loading
+                ? <><span className="spin inline-flex"><IconLoader size={14} /></span> Searching…</>
+                : <><IconSearch size={14} /> Search</>}
             </button>
           </div>
         </div>
       </Card>
 
       {/* ── Search error ── */}
-      {searchError && (
-        <div className="px-4 py-3 rounded-lg text-sm" style={{ background: 'rgba(239,68,68,0.1)', color: 'var(--error)' }}>
-          {searchError}
+      <AnimatePresence>
+        {searchError && (
+          <motion.div
+            variants={fadeUp} initial="hidden" animate="visible" exit="hidden"
+            className="tag-error flex items-center gap-2 px-4 py-3 rounded-[10px] text-sm"
+          >
+            <IconAlert size={16} className="shrink-0" />
+            {searchError}
+          </motion.div>
+        )}
+      </AnimatePresence>
+
+      {/* ── Search skeleton (first search only) ── */}
+      {loading && products.length === 0 && (
+        <div className="panel p-3 sm:p-5 space-y-3">
+          <div className="skeleton h-4 w-40" />
+          <div className="grid grid-cols-2 md:grid-cols-3 lg:grid-cols-4 gap-2 sm:gap-3">
+            {Array.from({ length: 8 }).map((_, i) => (
+              <div key={i} className="skeleton h-28" />
+            ))}
+          </div>
         </div>
       )}
 
@@ -616,22 +664,31 @@ export default function DuplicatePage() {
       {/* ═══════════════════════════════════════════════════════════════════ */}
       {view === 'duplicator' && (
         <>
-          {error && (
-            <div className="px-4 py-3 rounded-lg text-sm" style={{ background: 'rgba(239,68,68,0.1)', color: 'var(--error)' }}>
-              {error}
-            </div>
-          )}
+          <AnimatePresence>
+            {error && (
+              <motion.div
+                variants={fadeUp} initial="hidden" animate="visible" exit="hidden"
+                className="tag-error flex items-center gap-2 px-4 py-3 rounded-[10px] text-sm"
+              >
+                <IconAlert size={16} className="shrink-0" />
+                {error}
+              </motion.div>
+            )}
+          </AnimatePresence>
 
           {duplicateResult && (
             <div className="space-y-2">
-              <div className="px-4 py-3 rounded-lg text-sm" style={{ background: 'rgba(34,197,94,0.1)', color: 'var(--success)' }}>
-                Duplicated {duplicateResult.success} product(s) as draft.
-                {duplicateResult.failed > 0 && ` ${duplicateResult.failed} failed.`}
-                {duplicateResult.sheetTab && ` Logged to sheet tab: ${duplicateResult.sheetTab}`}
+              <div className="flex items-start gap-2 px-4 py-3 rounded-[10px] text-sm" style={{ background: 'var(--success-bg)', color: 'var(--success-text)' }}>
+                <IconCheck size={16} className="shrink-0 mt-0.5" />
+                <span>
+                  Duplicated <strong className="mono-num">{duplicateResult.success}</strong> product(s) as draft.
+                  {duplicateResult.failed > 0 && <> <strong className="mono-num">{duplicateResult.failed}</strong> failed.</>}
+                  {duplicateResult.sheetTab && <> Logged to sheet tab: <span className="mono-num">{duplicateResult.sheetTab}</span></>}
+                </span>
               </div>
               {duplicateResult.errors && duplicateResult.errors.length > 0 && (
-                <div className="px-4 py-3 rounded-lg text-sm space-y-1" style={{ background: 'rgba(239,68,68,0.1)', color: 'var(--error)' }}>
-                  <p className="font-medium">Errors:</p>
+                <div className="tag-error px-4 py-3 rounded-[10px] text-sm space-y-1">
+                  <p className="microlabel" style={{ color: 'var(--error-text)' }}>Errors</p>
                   <ul className="list-disc list-inside text-xs">
                     {duplicateResult.errors.map((e, i) => <li key={i}>{e}</li>)}
                   </ul>
@@ -641,114 +698,84 @@ export default function DuplicatePage() {
           )}
 
           {products.length > 0 && (
-            <Card icon="📦" title="Results" subtitle={`${products.length} product(s) found`}>
+            <Card icon={<IconLayers size={18} />} title="Results" subtitle={`${products.length} product(s) found`} accent>
               <div className="space-y-4">
                 <div className="flex items-center justify-between flex-wrap gap-2">
                   <div className="flex items-center gap-3">
-                    <input type="checkbox" checked={selected.size === products.length && products.length > 0} onChange={toggleSelectAll} className="w-4 h-4 rounded" />
-                    <span className="text-sm font-medium" style={{ color: 'var(--text)' }}>
-                      {products.length} product(s){selected.size > 0 && ` · ${selected.size} selected`}
+                    <input
+                      type="checkbox"
+                      checked={selected.size === products.length && products.length > 0}
+                      onChange={toggleSelectAll}
+                      className="w-4 h-4 rounded"
+                      style={{ accentColor: 'var(--accent)' }}
+                    />
+                    <span className="text-sm font-medium" style={{ color: 'var(--text-primary)' }}>
+                      <span className="mono-num">{products.length}</span> product(s)
+                      {selected.size > 0 && <> · <span className="mono-num" style={{ color: 'var(--accent-text)' }}>{selected.size}</span> selected</>}
                     </span>
                   </div>
                   <button
                     onClick={() => setShowTransform(s => !s)}
                     disabled={!selected.size}
-                    className="px-4 py-2 rounded-lg text-sm font-semibold transition"
-                    style={{ background: selected.size ? 'var(--accent)' : 'var(--border)', color: selected.size ? '#fff' : 'var(--text3)' }}
+                    className="btn-primary text-sm"
                   >
-                    {showTransform ? 'Hide Settings' : `Configure Duplicate (${selected.size})`}
+                    {showTransform ? 'Hide Settings' : <>Configure Duplicate (<span className="mono-num">{selected.size}</span>)</>}
                   </button>
                 </div>
 
-                {showTransform && selected.size > 0 && (
-                  <div className="p-3 sm:p-4 rounded-lg sm:rounded-xl border space-y-3 sm:space-y-4" style={{ background: 'var(--bg)', borderColor: 'var(--border)' }}>
-                    <div>
-                      <h3 className="text-xs sm:text-sm font-semibold" style={{ color: 'var(--text)' }}>Transform Settings</h3>
-                      <p className="text-[10px] sm:text-xs" style={{ color: 'var(--text3)' }}>Applies to DUPLICATE only</p>
-                    </div>
-                    <div className="grid grid-cols-2 gap-2 sm:gap-4">
-                      {[
-                        { label: 'Type Suffix', key: 'productTypeSuffix', placeholder: 'price test' },
-                        { label: 'Add Tag', key: 'tagSuffix', placeholder: 'price-test' },
-                        { label: 'URL Suffix', key: 'urlSuffix', placeholder: '-2' },
-                        { label: 'New Price', key: 'newPrice', placeholder: '999' },
-                      ].map(({ label, key, placeholder }) => (
-                        <div key={key}>
-                          <label className="block text-[10px] sm:text-xs font-medium mb-0.5 sm:mb-1" style={{ color: 'var(--text2)' }}>{label}</label>
-                          <input
-                            type="text"
-                            value={transform[key as keyof TransformSettings]}
-                            onChange={e => setTransform(t => ({ ...t, [key]: e.target.value }))}
-                            placeholder={placeholder}
-                            className="w-full px-2 sm:px-3 py-1.5 sm:py-2 rounded-lg border text-xs sm:text-sm"
-                            style={{ background: 'var(--surface)', borderColor: 'var(--border)', color: 'var(--text)' }}
-                          />
-                        </div>
-                      ))}
-                      <div className="col-span-2">
-                        <label className="block text-[10px] sm:text-xs font-medium mb-0.5 sm:mb-1" style={{ color: 'var(--text2)' }}>Sheet Tab Name *</label>
-                        <input
-                          type="text"
-                          value={transform.sheetTabName}
-                          onChange={e => setTransform(t => ({ ...t, sheetTabName: e.target.value }))}
-                          placeholder="e.g. SDRST"
-                          className="w-full px-2 sm:px-3 py-1.5 sm:py-2 rounded-lg border text-xs sm:text-sm"
-                          style={{ background: 'var(--surface)', borderColor: 'var(--border)', color: 'var(--text)' }}
-                        />
+                <AnimatePresence>
+                  {showTransform && selected.size > 0 && (
+                    <motion.div
+                      variants={fadeUp} initial="hidden" animate="visible" exit="hidden"
+                      className="card-muted space-y-3 sm:space-y-4"
+                    >
+                      <div>
+                        <p className="microlabel">Transform settings</p>
+                        <p className="text-[10px] sm:text-xs mt-0.5" style={{ color: 'var(--text-tertiary)' }}>Applies to DUPLICATE only</p>
                       </div>
-                    </div>
-                    <div className="flex justify-end pt-1 sm:pt-2">
-                      <button
-                        onClick={openConfirm}
-                        disabled={duplicating || !transform.sheetTabName.trim()}
-                        className="w-full sm:w-auto px-4 sm:px-6 py-2 sm:py-2.5 rounded-lg text-xs sm:text-sm font-semibold transition"
-                        style={{
-                          background: transform.sheetTabName.trim() ? 'var(--accent)' : 'var(--border)',
-                          color: transform.sheetTabName.trim() ? '#fff' : 'var(--text3)',
-                          opacity: duplicating ? 0.6 : 1,
-                        }}
-                      >
-                        {duplicating ? 'Duplicating…' : `Duplicate ${selected.size}`}
-                      </button>
-                    </div>
-
-                    <AnimatePresence>
-                      {duplicating && (
-                        <motion.div
-                          initial={{ opacity: 0, y: 10 }} animate={{ opacity: 1, y: 0 }} exit={{ opacity: 0, y: -10 }}
-                          className="rounded-xl border p-4 space-y-3"
-                          style={{ background: 'var(--bg-muted)', borderColor: 'var(--border-primary)' }}
-                        >
-                          <div className="flex items-center justify-between">
-                            <div>
-                              <p className="text-sm font-semibold" style={{ color: 'var(--text-primary)' }}>{currentProductName || 'Starting…'}</p>
-                              <p className="text-xs mt-0.5" style={{ color: 'var(--text-tertiary)' }}>{phaseMessage || 'Preparing…'} · Product {doneProducts + 1} of {duplicatingTotal}</p>
-                            </div>
-                            <p className="text-lg font-bold tabular-nums" style={{ color: 'var(--accent-yellow)' }}>{dupePct}%</p>
-                          </div>
-                          <div className="h-2 rounded-full overflow-hidden" style={{ background: 'var(--border-mid)' }}>
-                            <motion.div
-                              initial={{ width: 0 }} animate={{ width: `${dupePct}%` }} transition={{ duration: 0.3 }}
-                              className="h-full rounded-full"
-                              style={{ background: 'linear-gradient(90deg, var(--accent-yellow), var(--accent-sand))' }}
+                      <div className="grid grid-cols-2 gap-2 sm:gap-4">
+                        {[
+                          { label: 'Type Suffix', key: 'productTypeSuffix', placeholder: 'price test' },
+                          { label: 'Add Tag', key: 'tagSuffix', placeholder: 'price-test' },
+                          { label: 'URL Suffix', key: 'urlSuffix', placeholder: '-2' },
+                          { label: 'New Price', key: 'newPrice', placeholder: '999' },
+                        ].map(({ label, key, placeholder }) => (
+                          <div key={key}>
+                            <label className="microlabel block mb-1">{label}</label>
+                            <input
+                              type="text"
+                              value={transform[key as keyof TransformSettings]}
+                              onChange={e => setTransform(t => ({ ...t, [key]: e.target.value }))}
+                              placeholder={placeholder}
+                              className="input text-xs sm:text-sm"
                             />
                           </div>
-                          <div className="flex items-center gap-2">
-                            {DUPE_PHASE_LABELS.slice(1).map((label, i) => {
-                              const pn = i + 1; const active = pn === currentPhase; const done = pn < currentPhase
-                              return (
-                                <div key={pn} className="flex items-center gap-1.5 flex-1 min-w-0">
-                                  <motion.div animate={{ scale: active ? 1.2 : 1 }} className="w-2 h-2 rounded-full flex-shrink-0 transition-colors duration-300" style={{ background: active ? 'var(--accent-yellow)' : done ? 'var(--success-alt)' : 'var(--border-mid)', boxShadow: active ? '0 0 6px rgba(240,198,30,0.6)' : 'none' }} />
-                                  <span className="text-xs truncate" style={{ color: active ? 'var(--text-secondary)' : 'var(--text-tertiary)' }}>{label}</span>
-                                </div>
-                              )
-                            })}
-                          </div>
-                        </motion.div>
-                      )}
-                    </AnimatePresence>
-                  </div>
-                )}
+                        ))}
+                        <div className="col-span-2">
+                          <label className="microlabel block mb-1">Sheet Tab Name *</label>
+                          <input
+                            type="text"
+                            value={transform.sheetTabName}
+                            onChange={e => setTransform(t => ({ ...t, sheetTabName: e.target.value }))}
+                            placeholder="e.g. SDRST"
+                            className="input text-xs sm:text-sm"
+                          />
+                        </div>
+                      </div>
+                      <div className="flex justify-end pt-1 sm:pt-2">
+                        <button
+                          onClick={openConfirm}
+                          disabled={duplicating || !transform.sheetTabName.trim()}
+                          className="btn-primary w-full sm:w-auto text-xs sm:text-sm flex items-center justify-center gap-2"
+                        >
+                          {duplicating
+                            ? <><span className="spin inline-flex"><IconLoader size={14} /></span> Duplicating…</>
+                            : <><IconCopy size={14} /> Duplicate <span className="mono-num">{selected.size}</span></>}
+                        </button>
+                      </div>
+                    </motion.div>
+                  )}
+                </AnimatePresence>
 
                 <ProductGrid products={products} activeSelected={activeSelected} onToggle={activeToggle} />
               </div>
@@ -756,24 +783,43 @@ export default function DuplicatePage() {
           )}
 
           {/* Batches */}
-          <Card icon="📋" title="Duplicate Batches" subtitle="Click to view sheet content">
+          <Card icon={<IconFile size={18} />} title="Duplicate Batches" subtitle="Click to view sheet content">
             {loadingBatches ? (
-              <p className="text-sm" style={{ color: 'var(--text3)' }}>Loading...</p>
-            ) : batches.length === 0 ? (
-              <p className="text-sm" style={{ color: 'var(--text3)' }}>No duplicate batches yet</p>
-            ) : (
               <div className="grid grid-cols-2 sm:grid-cols-2 lg:grid-cols-3 gap-2 sm:gap-3">
-                {batches.map((b, i) => (
-                  <div key={i} onClick={() => openBatchModal(b)} className="p-2 sm:p-3 rounded-lg border cursor-pointer transition hover:shadow-md" style={{ borderColor: 'var(--border)', background: 'var(--bg)' }}>
-                    <div className="flex items-center gap-1.5 mb-1">
-                      <span className="text-sm sm:text-base">📄</span>
-                      <p className="text-xs sm:text-sm font-semibold truncate" style={{ color: 'var(--text)' }}>{b.tabName}</p>
-                    </div>
-                    <p className="text-[10px] sm:text-xs" style={{ color: 'var(--text3)' }}>{b.count} products</p>
-                    <p className="text-[10px] sm:text-xs mt-0.5" style={{ color: 'var(--accent)' }}>₹{b.originalPrice} → ₹{b.newPrice}</p>
-                  </div>
+                {Array.from({ length: 3 }).map((_, i) => (
+                  <div key={i} className="skeleton h-20" />
                 ))}
               </div>
+            ) : batches.length === 0 ? (
+              <div className="flex flex-col items-center gap-2 py-8 text-center">
+                <span style={{ color: 'var(--text-tertiary)' }}><IconFile size={24} /></span>
+                <p className="microlabel">No batches yet</p>
+                <p className="text-xs" style={{ color: 'var(--text-tertiary)' }}>Run a duplicate to log the first batch here.</p>
+              </div>
+            ) : (
+              <motion.div
+                variants={stagger(0.04)} initial="hidden" animate="visible"
+                className="grid grid-cols-2 sm:grid-cols-2 lg:grid-cols-3 gap-2 sm:gap-3"
+              >
+                {batches.map((b, i) => (
+                  <motion.div
+                    key={i}
+                    variants={listItem}
+                    whileHover={{ y: -2 }}
+                    whileTap={{ scale: 0.97 }}
+                    transition={spring}
+                    onClick={() => openBatchModal(b)}
+                    className="panel spotlight p-2 sm:p-3 cursor-pointer"
+                  >
+                    <div className="flex items-center gap-1.5 mb-1">
+                      <span className="shrink-0" style={{ color: 'var(--accent-text)' }}><IconFile size={14} /></span>
+                      <p className="mono-num text-xs sm:text-sm font-semibold truncate" style={{ color: 'var(--text-primary)' }}>{b.tabName}</p>
+                    </div>
+                    <p className="microlabel">{b.count} products</p>
+                    <p className="mono-num text-[10px] sm:text-xs mt-0.5" style={{ color: 'var(--accent-text)' }}>₹{b.originalPrice} → ₹{b.newPrice}</p>
+                  </motion.div>
+                ))}
+              </motion.div>
             )}
           </Card>
         </>
@@ -784,21 +830,30 @@ export default function DuplicatePage() {
       {/* ═══════════════════════════════════════════════════════════════════ */}
       {view === 'new-color' && (
         <>
-          {ncError && (
-            <div className="px-4 py-3 rounded-lg text-sm" style={{ background: 'rgba(239,68,68,0.1)', color: 'var(--error)' }}>
-              {ncError}
-            </div>
-          )}
+          <AnimatePresence>
+            {ncError && (
+              <motion.div
+                variants={fadeUp} initial="hidden" animate="visible" exit="hidden"
+                className="tag-error flex items-center gap-2 px-4 py-3 rounded-[10px] text-sm"
+              >
+                <IconAlert size={16} className="shrink-0" />
+                {ncError}
+              </motion.div>
+            )}
+          </AnimatePresence>
 
           {ncResult && (
             <div className="space-y-2">
-              <div className="px-4 py-3 rounded-lg text-sm" style={{ background: 'rgba(34,197,94,0.1)', color: 'var(--success)' }}>
-                Created {ncResult.success} product(s) as draft.
-                {ncResult.failed > 0 && ` ${ncResult.failed} failed.`}
+              <div className="flex items-start gap-2 px-4 py-3 rounded-[10px] text-sm" style={{ background: 'var(--success-bg)', color: 'var(--success-text)' }}>
+                <IconCheck size={16} className="shrink-0 mt-0.5" />
+                <span>
+                  Created <strong className="mono-num">{ncResult.success}</strong> product(s) as draft.
+                  {ncResult.failed > 0 && <> <strong className="mono-num">{ncResult.failed}</strong> failed.</>}
+                </span>
               </div>
               {ncResult.errors && ncResult.errors.length > 0 && (
-                <div className="px-4 py-3 rounded-lg text-sm space-y-1" style={{ background: 'rgba(239,68,68,0.1)', color: 'var(--error)' }}>
-                  <p className="font-medium">Errors:</p>
+                <div className="tag-error px-4 py-3 rounded-[10px] text-sm space-y-1">
+                  <p className="microlabel" style={{ color: 'var(--error-text)' }}>Errors</p>
                   <ul className="list-disc list-inside text-xs">
                     {ncResult.errors.map((e, i) => <li key={i}>{e}</li>)}
                   </ul>
@@ -808,267 +863,236 @@ export default function DuplicatePage() {
           )}
 
           {products.length > 0 && (
-            <Card icon="🎨" title="New Color Launch" subtitle={`${products.length} product(s) found`}>
+            <Card icon={<IconTag size={18} />} title="New Color Launch" subtitle={`${products.length} product(s) found`} accent>
               <div className="space-y-4">
                 <div className="flex items-center justify-between flex-wrap gap-2">
                   <div className="flex items-center gap-3">
-                    <input type="checkbox" checked={ncSelected.size === products.length && products.length > 0} onChange={ncToggleSelectAll} className="w-4 h-4 rounded" />
-                    <span className="text-sm font-medium" style={{ color: 'var(--text)' }}>
-                      {products.length} product(s){ncSelected.size > 0 && ` · ${ncSelected.size} selected`}
+                    <input
+                      type="checkbox"
+                      checked={ncSelected.size === products.length && products.length > 0}
+                      onChange={ncToggleSelectAll}
+                      className="w-4 h-4 rounded"
+                      style={{ accentColor: 'var(--accent)' }}
+                    />
+                    <span className="text-sm font-medium" style={{ color: 'var(--text-primary)' }}>
+                      <span className="mono-num">{products.length}</span> product(s)
+                      {ncSelected.size > 0 && <> · <span className="mono-num" style={{ color: 'var(--accent-text)' }}>{ncSelected.size}</span> selected</>}
                     </span>
                   </div>
                   <button
                     onClick={() => setShowColorForm(s => !s)}
                     disabled={!ncSelected.size}
-                    className="px-4 py-2 rounded-lg text-sm font-semibold transition"
-                    style={{ background: ncSelected.size ? 'var(--accent)' : 'var(--border)', color: ncSelected.size ? '#fff' : 'var(--text3)' }}
+                    className="btn-primary text-sm"
                   >
-                    {showColorForm ? 'Hide Colors' : `Add Colors (${ncSelected.size} products)`}
+                    {showColorForm ? 'Hide Colors' : <>Add Colors (<span className="mono-num">{ncSelected.size}</span> products)</>}
                   </button>
                 </div>
 
                 {/* ── Color Form ── */}
-                {showColorForm && ncSelected.size > 0 && (
-                  <div className="p-3 sm:p-4 rounded-xl border space-y-3" style={{ background: 'var(--bg)', borderColor: 'var(--border)' }}>
-                    <div className="flex items-start justify-between gap-2">
-                      <div>
-                        <h3 className="text-xs sm:text-sm font-semibold" style={{ color: 'var(--text)' }}>Color List</h3>
-                        <p className="text-[10px] sm:text-xs mt-0.5" style={{ color: 'var(--text3)' }}>
-                          {colorRows.length} color(s) × {ncSelected.size} product(s) = <strong style={{ color: 'var(--accent)' }}>{colorRows.length * ncSelected.size} duplicates</strong>
-                          {tagPrefix && <span> · prefix: <span className="font-mono" style={{ color: 'var(--accent)' }}>{tagPrefix}</span></span>}
-                        </p>
-                      </div>
-                    </div>
-
-                    {/* Color rows */}
-                    <div className="space-y-2">
-                      {colorRows.map((row, rowIdx) => {
-                        const swatch = parseRgbPreview(row.colorValue)
-                        const finalSkus = getRowFinalSkus(row)
-                        const isExpanded = !collapsedSkuRows.has(row.id)
-                        const skuCount = Object.keys(finalSkus).length
-
-                        return (
-                          <div
-                            key={row.id}
-                            className="rounded-lg border overflow-hidden"
-                            style={{ borderColor: 'var(--border)', background: 'var(--surface)' }}
-                          >
-                            {/* Row header */}
-                            <div className="flex items-center gap-2 px-3 py-2">
-                              <span className="text-[10px] font-bold w-5 text-center flex-shrink-0" style={{ color: 'var(--text3)' }}>
-                                {rowIdx + 1}
-                              </span>
-
-                              {/* Swatch */}
-                              <div
-                                className="w-6 h-6 rounded-full border flex-shrink-0 transition-all duration-200"
-                                style={{
-                                  background: swatch ?? 'transparent',
-                                  borderColor: swatch ? 'var(--border-strong)' : 'var(--border)',
-                                  backgroundImage: swatch ? 'none' : 'repeating-linear-gradient(45deg, var(--border) 0, var(--border) 2px, transparent 2px, transparent 6px)',
-                                }}
-                              />
-
-                              {/* Color name */}
-                              <input
-                                type="text"
-                                value={row.colorName}
-                                onChange={e => {
-                                  const name = e.target.value
-                                  updateColorRow(row.id, {
-                                    colorName: name,
-                                    skuSuffix: name.trim() ? colorAbbr(name) : row.skuSuffix,
-                                    editedSkus: name.trim() !== row.colorName.trim() ? {} : row.editedSkus,
-                                  })
-                                }}
-                                placeholder="Color name…"
-                                className="flex-1 min-w-0 px-2 py-1 rounded-md border text-xs"
-                                style={{ background: 'var(--bg)', borderColor: 'var(--border)', color: 'var(--text)' }}
-                              />
-
-                              {/* RGB value */}
-                              <input
-                                type="text"
-                                value={row.colorValue}
-                                onChange={e => updateColorRow(row.id, { colorValue: e.target.value })}
-                                placeholder="rgb(R,G,B)"
-                                className="w-28 sm:w-36 px-2 py-1 rounded-md border text-xs font-mono"
-                                style={{ background: 'var(--bg)', borderColor: swatch ? 'var(--border)' : row.colorValue ? 'var(--warning-mid)' : 'var(--border)', color: 'var(--text)' }}
-                              />
-
-                              {/* SKU suffix */}
-                              <input
-                                type="text"
-                                value={row.skuSuffix}
-                                onChange={e => updateColorRow(row.id, {
-                                  skuSuffix: e.target.value.toUpperCase().replace(/[^A-Z]/g, ''),
-                                  editedSkus: {},
-                                })}
-                                placeholder="BP"
-                                maxLength={6}
-                                className="w-12 px-2 py-1 rounded-md border text-xs font-mono uppercase text-center"
-                                style={{ background: 'var(--bg)', borderColor: 'var(--border)', color: 'var(--text)' }}
-                              />
-
-                              {/* SKU toggle */}
-                              {skuCount > 0 && (
-                                <button
-                                  onClick={() => toggleSkuRow(row.id)}
-                                  className="text-[10px] px-2 py-1 rounded-md flex-shrink-0 transition font-medium"
-                                  style={{ background: isExpanded ? 'var(--accent-soft)' : 'var(--bg-muted)', color: isExpanded ? 'var(--accent)' : 'var(--text3)' }}
-                                >
-                                  {isExpanded ? '▲ SKUs' : `▼ ${skuCount}`}
-                                </button>
-                              )}
-
-                              {/* Remove */}
-                              {colorRows.length > 1 && (
-                                <button
-                                  onClick={() => removeColorRow(row.id)}
-                                  className="p-1 rounded-md flex-shrink-0 hover:opacity-80 transition"
-                                  style={{ color: 'var(--error)', background: 'rgba(239,68,68,0.1)' }}
-                                >
-                                  <svg viewBox="0 0 16 16" fill="currentColor" className="w-3 h-3">
-                                    <path d="M3.72 3.72a.75.75 0 0 1 1.06 0L8 6.94l3.22-3.22a.749.749 0 0 1 1.275.326.749.749 0 0 1-.215.734L9.06 8l3.22 3.22a.749.749 0 0 1-.326 1.275.749.749 0 0 1-.734-.215L8 9.06l-3.22 3.22a.751.751 0 0 1-1.042-.018.751.751 0 0 1-.018-1.042L6.94 8 3.72 4.78a.75.75 0 0 1 0-1.06Z"/>
-                                  </svg>
-                                </button>
-                              )}
-                            </div>
-
-                            {/* SKU table (expanded) */}
-                            {isExpanded && skuCount > 0 && (
-                              <div className="px-3 pb-3 pt-1 border-t" style={{ borderColor: 'var(--border)' }}>
-                                <div className="grid grid-cols-2 sm:grid-cols-3 gap-1.5">
-                                  {allSizes.map(size => {
-                                    const sku = finalSkus[size] ?? ''
-                                    const isEditing = editingSkuCell?.rowId === row.id && editingSkuCell?.size === size
-                                    return (
-                                      <div
-                                        key={size}
-                                        className="flex items-center gap-1.5 px-2 py-1.5 rounded-lg border"
-                                        style={{
-                                          borderColor: isEditing ? 'var(--accent)' : 'var(--border)',
-                                          background: isEditing ? 'var(--accent-soft)' : 'var(--bg)',
-                                        }}
-                                      >
-                                        <span className="text-[10px] font-bold w-6 text-center flex-shrink-0" style={{ color: 'var(--text3)' }}>{size}</span>
-                                        {isEditing ? (
-                                          <input
-                                            autoFocus
-                                            type="text"
-                                            value={row.editedSkus[size] ?? sku}
-                                            onChange={e => updateColorRow(row.id, { editedSkus: { ...row.editedSkus, [size]: e.target.value.toUpperCase() } })}
-                                            onBlur={() => setEditingSkuCell(null)}
-                                            onKeyDown={e => { if (e.key === 'Enter' || e.key === 'Escape') setEditingSkuCell(null) }}
-                                            className="flex-1 min-w-0 text-[10px] font-mono bg-transparent outline-none"
-                                            style={{ color: 'var(--text)' }}
-                                          />
-                                        ) : (
-                                          <button
-                                            onClick={() => setEditingSkuCell({ rowId: row.id, size })}
-                                            className="flex-1 min-w-0 text-left text-[10px] font-mono truncate hover:opacity-70 transition"
-                                            style={{ color: sku ? 'var(--text)' : 'var(--text3)' }}
-                                          >
-                                            {sku || '—'}
-                                          </button>
-                                        )}
-                                        <button
-                                          onClick={() => setEditingSkuCell({ rowId: row.id, size })}
-                                          className="flex-shrink-0 opacity-40 hover:opacity-100 transition"
-                                          style={{ color: 'var(--text3)' }}
-                                        >
-                                          <svg viewBox="0 0 16 16" fill="currentColor" className="w-3 h-3">
-                                            <path d="M11.013 1.427a1.75 1.75 0 0 1 2.474 0l1.086 1.086a1.75 1.75 0 0 1 0 2.474l-8.61 8.61c-.21.21-.47.364-.756.445l-3.251.93a.75.75 0 0 1-.927-.928l.929-3.25c.081-.286.235-.547.445-.758l8.61-8.61Zm1.414 1.06a.25.25 0 0 0-.354 0L10.811 3.75l1.439 1.44 1.263-1.263a.25.25 0 0 0 0-.354l-1.086-1.086ZM11.189 6.25 9.75 4.81 3.44 11.12a.558.558 0 0 0-.107.181l-.652 2.281 2.28-.651a.558.558 0 0 0 .182-.107L11.19 6.25Z"/>
-                                          </svg>
-                                        </button>
-                                      </div>
-                                    )
-                                  })}
-                                </div>
-                              </div>
-                            )}
-                          </div>
-                        )
-                      })}
-                    </div>
-
-                    {/* Add color button */}
-                    <button
-                      onClick={addColorRow}
-                      className="w-full py-2 rounded-lg border-dashed border text-xs font-medium transition hover:opacity-80"
-                      style={{ borderColor: 'var(--accent)', color: 'var(--accent)', background: 'transparent' }}
+                <AnimatePresence>
+                  {showColorForm && ncSelected.size > 0 && (
+                    <motion.div
+                      variants={fadeUp} initial="hidden" animate="visible" exit="hidden"
+                      className="card-muted space-y-3"
                     >
-                      + Add Another Color
-                    </button>
+                      <div className="flex items-start justify-between gap-2">
+                        <div>
+                          <p className="microlabel">Color list</p>
+                          <p className="text-[10px] sm:text-xs mt-0.5" style={{ color: 'var(--text-tertiary)' }}>
+                            <span className="mono-num">{colorRows.length}</span> color(s) × <span className="mono-num">{ncSelected.size}</span> product(s) ={' '}
+                            <strong className="mono-num" style={{ color: 'var(--accent-text)' }}>{colorRows.length * ncSelected.size} duplicates</strong>
+                            {tagPrefix && <span> · prefix: <span className="mono-num" style={{ color: 'var(--accent-text)' }}>{tagPrefix}</span></span>}
+                          </p>
+                        </div>
+                      </div>
 
-                    {/* Launch button */}
-                    <div className="flex justify-end pt-1">
-                      <button
-                        onClick={openNcConfirm}
-                        disabled={ncDuplicating}
-                        className="w-full sm:w-auto px-4 sm:px-6 py-2 sm:py-2.5 rounded-lg text-xs sm:text-sm font-semibold transition"
-                        style={{
-                          background: 'var(--accent)',
-                          color: '#fff',
-                          opacity: ncDuplicating ? 0.6 : 1,
-                        }}
-                      >
-                        {ncDuplicating
-                          ? `Launching… (${ncDoneProducts}/${ncTotal})`
-                          : `Launch ${colorRows.length} color(s) × ${ncSelected.size} product(s)`}
-                      </button>
-                    </div>
+                      {/* Color rows */}
+                      <div className="space-y-2">
+                        <AnimatePresence initial={false}>
+                          {colorRows.map((row, rowIdx) => {
+                            const swatch = parseRgbPreview(row.colorValue)
+                            const finalSkus = getRowFinalSkus(row)
+                            const isExpanded = !collapsedSkuRows.has(row.id)
+                            const skuCount = Object.keys(finalSkus).length
 
-                    {/* Progress bar */}
-                    <AnimatePresence>
-                      {ncDuplicating && (
-                        <motion.div
-                          initial={{ opacity: 0, y: 10 }} animate={{ opacity: 1, y: 0 }} exit={{ opacity: 0, y: -10 }}
-                          className="rounded-xl border p-4 space-y-3"
-                          style={{ background: 'var(--bg-muted)', borderColor: 'var(--border-primary)' }}
-                        >
-                          <div className="flex items-center justify-between">
-                            <div>
-                              <div className="flex items-center gap-2">
-                                <p className="text-sm font-semibold" style={{ color: 'var(--text-primary)' }}>{ncCurrentProduct || 'Starting…'}</p>
-                                {ncCurrentColor && (
-                                  <span className="text-[10px] px-1.5 py-0.5 rounded font-medium" style={{ background: 'var(--accent-soft)', color: 'var(--accent)' }}>
-                                    {ncCurrentColor}
+                            return (
+                              <motion.div
+                                key={row.id}
+                                variants={listItem}
+                                initial="hidden"
+                                animate="visible"
+                                exit={{ opacity: 0, y: -8 }}
+                                className="rounded-[10px] border overflow-hidden"
+                                style={{ borderColor: 'var(--border-primary)', background: 'var(--bg-white)' }}
+                              >
+                                {/* Row header */}
+                                <div className="flex items-center gap-2 px-3 py-2">
+                                  <span className="mono-num text-[10px] font-bold w-5 text-center flex-shrink-0" style={{ color: 'var(--text-tertiary)' }}>
+                                    {rowIdx + 1}
                                   </span>
-                                )}
-                              </div>
-                              <p className="text-xs mt-0.5" style={{ color: 'var(--text-tertiary)' }}>
-                                {ncPhaseMsg || 'Preparing…'}
-                                {ncColorTotal > 1 && ` · Color ${ncColorIndex}/${ncColorTotal}`}
-                                {` · ${ncDoneProducts + 1}/${ncTotal}`}
-                              </p>
-                            </div>
-                            <p className="text-lg font-bold tabular-nums" style={{ color: 'var(--accent-yellow)' }}>{ncPct}%</p>
-                          </div>
-                          <div className="h-2 rounded-full overflow-hidden" style={{ background: 'var(--border-mid)' }}>
-                            <motion.div
-                              initial={{ width: 0 }} animate={{ width: `${ncPct}%` }} transition={{ duration: 0.3 }}
-                              className="h-full rounded-full"
-                              style={{ background: 'linear-gradient(90deg, var(--accent-yellow), var(--accent-sand))' }}
-                            />
-                          </div>
-                          <div className="flex items-center gap-2">
-                            {COLOR_PHASE_LABELS.slice(1).map((label, i) => {
-                              const pn = i + 1; const active = pn === ncPhase; const done = pn < ncPhase
-                              return (
-                                <div key={pn} className="flex items-center gap-1.5 flex-1 min-w-0">
-                                  <motion.div animate={{ scale: active ? 1.2 : 1 }} className="w-2 h-2 rounded-full flex-shrink-0 transition-colors duration-300" style={{ background: active ? 'var(--accent-yellow)' : done ? 'var(--success-alt)' : 'var(--border-mid)', boxShadow: active ? '0 0 6px rgba(240,198,30,0.6)' : 'none' }} />
-                                  <span className="text-xs truncate" style={{ color: active ? 'var(--text-secondary)' : 'var(--text-tertiary)' }}>{label}</span>
+
+                                  {/* Swatch */}
+                                  <div
+                                    className="w-6 h-6 rounded-full border flex-shrink-0 transition-all duration-200"
+                                    style={{
+                                      background: swatch ?? 'transparent',
+                                      borderColor: swatch ? 'var(--border-strong)' : 'var(--border-primary)',
+                                      backgroundImage: swatch ? 'none' : 'repeating-linear-gradient(45deg, var(--border-primary) 0, var(--border-primary) 2px, transparent 2px, transparent 6px)',
+                                    }}
+                                  />
+
+                                  {/* Color name */}
+                                  <input
+                                    type="text"
+                                    value={row.colorName}
+                                    onChange={e => {
+                                      const name = e.target.value
+                                      updateColorRow(row.id, {
+                                        colorName: name,
+                                        skuSuffix: name.trim() ? colorAbbr(name) : row.skuSuffix,
+                                        editedSkus: name.trim() !== row.colorName.trim() ? {} : row.editedSkus,
+                                      })
+                                    }}
+                                    placeholder="Color name…"
+                                    className="flex-1 min-w-0 px-2 py-1 rounded-md border text-xs"
+                                    style={{ background: 'var(--bg-surface)', borderColor: 'var(--border-primary)', color: 'var(--text-primary)' }}
+                                  />
+
+                                  {/* RGB value */}
+                                  <input
+                                    type="text"
+                                    value={row.colorValue}
+                                    onChange={e => updateColorRow(row.id, { colorValue: e.target.value })}
+                                    placeholder="rgb(R,G,B)"
+                                    className="mono-num w-28 sm:w-36 px-2 py-1 rounded-md border text-xs"
+                                    style={{ background: 'var(--bg-surface)', borderColor: swatch ? 'var(--border-primary)' : row.colorValue ? 'var(--warning-mid)' : 'var(--border-primary)', color: 'var(--text-primary)' }}
+                                  />
+
+                                  {/* SKU suffix */}
+                                  <input
+                                    type="text"
+                                    value={row.skuSuffix}
+                                    onChange={e => updateColorRow(row.id, {
+                                      skuSuffix: e.target.value.toUpperCase().replace(/[^A-Z]/g, ''),
+                                      editedSkus: {},
+                                    })}
+                                    placeholder="BP"
+                                    maxLength={6}
+                                    className="mono-num w-12 px-2 py-1 rounded-md border text-xs uppercase text-center"
+                                    style={{ background: 'var(--bg-surface)', borderColor: 'var(--border-primary)', color: 'var(--text-primary)' }}
+                                  />
+
+                                  {/* SKU toggle */}
+                                  {skuCount > 0 && (
+                                    <button
+                                      onClick={() => toggleSkuRow(row.id)}
+                                      className="mono-num text-[10px] px-2 py-1 rounded-md flex-shrink-0 transition font-medium flex items-center gap-1"
+                                      style={{ background: isExpanded ? 'var(--accent-soft)' : 'var(--bg-muted)', color: isExpanded ? 'var(--accent-text)' : 'var(--text-tertiary)' }}
+                                    >
+                                      <IconChevronDown
+                                        size={10}
+                                        style={{ transform: isExpanded ? 'rotate(180deg)' : 'none', transition: 'transform var(--dur-fast) var(--ease-out)' }}
+                                      />
+                                      {isExpanded ? 'SKUs' : skuCount}
+                                    </button>
+                                  )}
+
+                                  {/* Remove */}
+                                  {colorRows.length > 1 && (
+                                    <button
+                                      onClick={() => removeColorRow(row.id)}
+                                      className="p-1 rounded-md flex-shrink-0 hover:opacity-80 transition"
+                                      style={{ color: 'var(--error-text)', background: 'var(--error-bg)' }}
+                                      aria-label="Remove color"
+                                    >
+                                      <IconX size={12} />
+                                    </button>
+                                  )}
                                 </div>
-                              )
-                            })}
-                          </div>
-                        </motion.div>
-                      )}
-                    </AnimatePresence>
-                  </div>
-                )}
+
+                                {/* SKU table (expanded) */}
+                                {isExpanded && skuCount > 0 && (
+                                  <div className="px-3 pb-3 pt-1 border-t" style={{ borderColor: 'var(--border-soft)' }}>
+                                    <div className="grid grid-cols-2 sm:grid-cols-3 gap-1.5">
+                                      {allSizes.map(size => {
+                                        const sku = finalSkus[size] ?? ''
+                                        const isEditing = editingSkuCell?.rowId === row.id && editingSkuCell?.size === size
+                                        return (
+                                          <div
+                                            key={size}
+                                            className="flex items-center gap-1.5 px-2 py-1.5 rounded-lg border"
+                                            style={{
+                                              borderColor: isEditing ? 'var(--accent)' : 'var(--border-primary)',
+                                              background: isEditing ? 'var(--accent-soft)' : 'var(--bg-surface)',
+                                            }}
+                                          >
+                                            <span className="microlabel w-6 text-center flex-shrink-0">{size}</span>
+                                            {isEditing ? (
+                                              <input
+                                                autoFocus
+                                                type="text"
+                                                value={row.editedSkus[size] ?? sku}
+                                                onChange={e => updateColorRow(row.id, { editedSkus: { ...row.editedSkus, [size]: e.target.value.toUpperCase() } })}
+                                                onBlur={() => setEditingSkuCell(null)}
+                                                onKeyDown={e => { if (e.key === 'Enter' || e.key === 'Escape') setEditingSkuCell(null) }}
+                                                className="mono-num flex-1 min-w-0 text-[10px] bg-transparent outline-none"
+                                                style={{ color: 'var(--text-primary)' }}
+                                              />
+                                            ) : (
+                                              <button
+                                                onClick={() => setEditingSkuCell({ rowId: row.id, size })}
+                                                className="mono-num flex-1 min-w-0 text-left text-[10px] truncate hover:opacity-70 transition"
+                                                style={{ color: sku ? 'var(--text-primary)' : 'var(--text-tertiary)' }}
+                                              >
+                                                {sku || '—'}
+                                              </button>
+                                            )}
+                                            <button
+                                              onClick={() => setEditingSkuCell({ rowId: row.id, size })}
+                                              className="flex-shrink-0 opacity-40 hover:opacity-100 transition"
+                                              style={{ color: 'var(--text-tertiary)' }}
+                                              aria-label={`Edit SKU for ${size}`}
+                                            >
+                                              <svg viewBox="0 0 16 16" fill="currentColor" className="w-3 h-3">
+                                                <path d="M11.013 1.427a1.75 1.75 0 0 1 2.474 0l1.086 1.086a1.75 1.75 0 0 1 0 2.474l-8.61 8.61c-.21.21-.47.364-.756.445l-3.251.93a.75.75 0 0 1-.927-.928l.929-3.25c.081-.286.235-.547.445-.758l8.61-8.61Zm1.414 1.06a.25.25 0 0 0-.354 0L10.811 3.75l1.439 1.44 1.263-1.263a.25.25 0 0 0 0-.354l-1.086-1.086ZM11.189 6.25 9.75 4.81 3.44 11.12a.558.558 0 0 0-.107.181l-.652 2.281 2.28-.651a.558.558 0 0 0 .182-.107L11.19 6.25Z"/>
+                                              </svg>
+                                            </button>
+                                          </div>
+                                        )
+                                      })}
+                                    </div>
+                                  </div>
+                                )}
+                              </motion.div>
+                            )
+                          })}
+                        </AnimatePresence>
+                      </div>
+
+                      {/* Add color button */}
+                      <button
+                        onClick={addColorRow}
+                        className="w-full py-2 rounded-[10px] text-xs font-medium transition hover:opacity-80 flex items-center justify-center gap-1.5"
+                        style={{ border: '1px dashed var(--accent)', color: 'var(--accent-text)', background: 'transparent' }}
+                      >
+                        <IconPlus size={14} /> Add Another Color
+                      </button>
+
+                      {/* Launch button */}
+                      <div className="flex justify-end pt-1">
+                        <button
+                          onClick={openNcConfirm}
+                          disabled={ncDuplicating}
+                          className="btn-primary w-full sm:w-auto text-xs sm:text-sm flex items-center justify-center gap-2"
+                        >
+                          {ncDuplicating
+                            ? <><span className="spin inline-flex"><IconLoader size={14} /></span> Launching… (<span className="mono-num">{ncDoneProducts}/{ncTotal}</span>)</>
+                            : <>Launch <span className="mono-num">{colorRows.length}</span> color(s) × <span className="mono-num">{ncSelected.size}</span> product(s)</>}
+                        </button>
+                      </div>
+                    </motion.div>
+                  )}
+                </AnimatePresence>
 
                 <ProductGrid products={products} activeSelected={activeSelected} onToggle={activeToggle} />
               </div>
@@ -1077,159 +1101,163 @@ export default function DuplicatePage() {
         </>
       )}
 
-      {/* ─── Duplicator confirm modal ─── */}
-      <AnimatePresence>
-        {showConfirm && (
-          <motion.div initial={{ opacity: 0 }} animate={{ opacity: 1 }} exit={{ opacity: 0 }} className="fixed inset-0 z-50 flex items-center justify-center p-4" style={{ background: 'rgba(0,0,0,0.5)' }} onClick={() => setShowConfirm(false)}>
-            <motion.div initial={{ opacity: 0, scale: 0.95 }} animate={{ opacity: 1, scale: 1 }} exit={{ opacity: 0, scale: 0.95 }} className="w-full max-w-lg rounded-2xl p-5 space-y-4" style={{ background: 'var(--surface)' }} onClick={e => e.stopPropagation()}>
-              <div className="flex items-center gap-2">
-                <svg viewBox="0 0 24 24" fill="none" stroke="var(--warning-mid)" strokeWidth={2} strokeLinecap="round" strokeLinejoin="round" className="w-5 h-5 flex-shrink-0">
-                  <path d="M10.29 3.86L1.82 18a2 2 0 0 0 1.71 3h16.94a2 2 0 0 0 1.71-3L13.71 3.86a2 2 0 0 0-3.42 0z"/><line x1="12" y1="9" x2="12" y2="13"/><line x1="12" y1="17" x2="12.01" y2="17"/>
-                </svg>
-                <p className="font-bold text-base" style={{ color: 'var(--text)' }}>Confirm Duplicate</p>
-              </div>
-              <p className="text-sm" style={{ color: 'var(--text2)' }}>
-                Creates <strong style={{ color: 'var(--text)' }}>{selected.size} product(s)</strong> as <strong style={{ color: 'var(--text)' }}>DRAFT</strong> in Shopify.
-              </p>
-              <div className="p-3 rounded-xl text-xs space-y-1.5" style={{ background: 'var(--bg)' }}>
-                {[
-                  ['Type suffix', transform.productTypeSuffix || '(none)'],
-                  ['Add tag', transform.tagSuffix || '(none)'],
-                  ['URL suffix', transform.urlSuffix],
-                  ['New price', transform.newPrice ? `₹${transform.newPrice}` : '(keep original)'],
-                  ['Compare-at', 'base price × 2'],
-                  ...(transform.tagSuffix ? [['product_variants', `all products tagged "${transform.tagSuffix}"`]] : []),
-                  ['Sheet tab', transform.sheetTabName],
-                ].map(([k, v]) => (
-                  <div key={k} className="flex gap-2">
-                    <span style={{ color: 'var(--text3)' }}>{k}:</span>
-                    <span style={{ color: k === 'Sheet tab' ? 'var(--accent)' : 'var(--text)' }}>{v}</span>
-                  </div>
-                ))}
-              </div>
-              <div className="space-y-1">
-                {selectedProducts.slice(0, 3).map((p, i) => (
-                  <p key={i} className="text-xs flex items-center gap-2" style={{ color: 'var(--text2)' }}>
-                    <span style={{ color: 'var(--text3)' }}>·</span>
-                    <span className="flex-1 truncate">{p.title}</span>
-                    {p.price && <span style={{ color: 'var(--text3)' }}>₹{p.price}</span>}
-                  </p>
-                ))}
-                {selected.size > 3 && <p className="text-xs" style={{ color: 'var(--text3)' }}>… and {selected.size - 3} more</p>}
-              </div>
-              <div className="flex gap-3">
-                <button onClick={() => setShowConfirm(false)} className="flex-1 px-4 py-2.5 rounded-lg text-sm font-semibold border transition hover:opacity-80" style={{ borderColor: 'var(--border)', color: 'var(--text2)', background: 'transparent' }}>Cancel</button>
-                <motion.button onClick={runDuplicate} whileHover={{ scale: 1.02 }} whileTap={{ scale: 0.98 }} className="flex-1 px-4 py-2.5 rounded-lg text-sm font-semibold transition" style={{ background: 'var(--accent)', color: '#fff' }}>Yes, duplicate now</motion.button>
-              </div>
-            </motion.div>
-          </motion.div>
-        )}
-      </AnimatePresence>
+      {/* ─── Duplicator confirm gate (spec §7.1) ─── */}
+      <ConfirmDialog
+        open={showConfirm}
+        title={`Duplicate ${selected.size} product(s) as DRAFT?`}
+        message={`This writes ${selected.size} duplicate(s) to the LIVE ${brand.label} store.`}
+        details={[
+          `${selected.size} product(s) → DRAFT`,
+          `Store: ${brand.storeDomain}`,
+          `Type suffix: ${transform.productTypeSuffix || '(none)'}`,
+          `Add tag: ${transform.tagSuffix || '(none)'}`,
+          `URL suffix: ${transform.urlSuffix}`,
+          `New price: ${transform.newPrice ? `₹${transform.newPrice}` : '(keep original)'}`,
+          'Compare-at: base price × 2',
+          ...(transform.tagSuffix ? [`product_variants: all products tagged "${transform.tagSuffix}"`] : []),
+          `Sheet tab: ${transform.sheetTabName}`,
+          ...selectedProducts.slice(0, 3).map(p => `${p.title}${p.price ? ` — ₹${p.price}` : ''}`),
+          ...(selected.size > 3 ? [`… and ${selected.size - 3} more`] : []),
+        ]}
+        confirmLabel={`Duplicate ${selected.size} product(s)`}
+        loading={duplicating}
+        onConfirm={runDuplicate}
+        onCancel={() => setShowConfirm(false)}
+      />
 
-      {/* ─── New Color confirm modal ─── */}
-      <AnimatePresence>
-        {ncShowConfirm && (
-          <motion.div initial={{ opacity: 0 }} animate={{ opacity: 1 }} exit={{ opacity: 0 }} className="fixed inset-0 z-50 flex items-center justify-center p-4" style={{ background: 'rgba(0,0,0,0.5)' }} onClick={() => setNcShowConfirm(false)}>
-            <motion.div initial={{ opacity: 0, scale: 0.95 }} animate={{ opacity: 1, scale: 1 }} exit={{ opacity: 0, scale: 0.95 }} className="w-full max-w-lg rounded-2xl p-5 space-y-4 max-h-[85vh] overflow-y-auto" style={{ background: 'var(--surface)' }} onClick={e => e.stopPropagation()}>
-              <div className="flex items-center gap-2">
-                <svg viewBox="0 0 24 24" fill="none" stroke="var(--warning-mid)" strokeWidth={2} strokeLinecap="round" strokeLinejoin="round" className="w-5 h-5 flex-shrink-0">
-                  <path d="M10.29 3.86L1.82 18a2 2 0 0 0 1.71 3h16.94a2 2 0 0 0 1.71-3L13.71 3.86a2 2 0 0 0-3.42 0z"/><line x1="12" y1="9" x2="12" y2="13"/><line x1="12" y1="17" x2="12.01" y2="17"/>
-                </svg>
-                <p className="font-bold text-base" style={{ color: 'var(--text)' }}>Confirm New Color Launch</p>
-              </div>
+      {/* ─── New Color confirm gate (spec §7.1) ─── */}
+      <ConfirmDialog
+        open={ncShowConfirm}
+        title={`Launch ${colorRows.length * ncSelected.size} color duplicate(s)?`}
+        message={`${colorRows.length} color(s) × ${ncSelected.size} product(s), created as DRAFT in the LIVE ${brand.label} store. Each duplicate swaps the color in the title, removes media, and sets metafields + SKUs + tags.`}
+        details={[
+          `${colorRows.length * ncSelected.size} duplicate(s) → DRAFT`,
+          `Store: ${brand.storeDomain}`,
+          ...colorRows.map((row, i) => {
+            const skus = Object.values(getRowFinalSkus(row))
+            return `#${i + 1} ${row.colorName} · ${row.colorValue} · ${skus.slice(0, 2).join(', ')}${skus.length > 2 ? ` +${skus.length - 2}` : ''}`
+          }),
+          ...ncSelectedProducts.slice(0, 3).map(p => `${p.title}${p.price ? ` — ₹${p.price}` : ''}`),
+          ...(ncSelected.size > 3 ? [`… and ${ncSelected.size - 3} more product(s)`] : []),
+        ]}
+        confirmLabel={`Launch ${colorRows.length * ncSelected.size}`}
+        loading={ncDuplicating}
+        onConfirm={runNewColor}
+        onCancel={() => setNcShowConfirm(false)}
+      />
 
-              <p className="text-sm" style={{ color: 'var(--text2)' }}>
-                Creates <strong style={{ color: 'var(--accent)' }}>{colorRows.length * ncSelected.size} duplicate(s)</strong> as DRAFT —{' '}
-                <strong>{colorRows.length}</strong> color(s) × <strong>{ncSelected.size}</strong> product(s).
-                Each duplicate: swaps color in title, removes media, sets metafields + SKUs + tags.
-              </p>
+      {/* ─── Duplicator progress (spec §7.2) ─── */}
+      <ProgressOverlay
+        open={duplicating}
+        title="Duplicating products"
+        current={doneProducts * DUPE_TOTAL_PHASES + currentPhase}
+        total={duplicatingTotal * DUPE_TOTAL_PHASES}
+        phase={
+          duplicatingTotal
+            ? `${currentProductName || 'Starting…'} · product ${Math.min(doneProducts + 1, duplicatingTotal)}/${duplicatingTotal} · ${phaseMessage || 'Preparing…'}`
+            : phaseMessage || 'Preparing…'
+        }
+        items={DUPE_PHASE_LABELS.slice(1, Math.max(currentPhase, 0) + 1).map((label, i) => ({
+          label,
+          status: i + 1 < currentPhase ? ('done' as const) : ('active' as const),
+        }))}
+        startedAt={dupeStartedAt || undefined}
+      />
 
-              {/* Color summary */}
-              <div className="space-y-2">
-                {colorRows.map((row, i) => {
-                  const swatch = parseRgbPreview(row.colorValue)
-                  const finalSkus = getRowFinalSkus(row)
-                  return (
-                    <div key={row.id} className="flex items-center gap-3 p-2.5 rounded-xl" style={{ background: 'var(--bg)' }}>
-                      <div className="w-8 h-8 rounded-full border-2 flex-shrink-0" style={{ background: swatch ?? 'var(--border)', borderColor: 'var(--border-strong)' }} />
-                      <div className="flex-1 min-w-0">
-                        <div className="flex items-center gap-2">
-                          <span className="text-[10px] font-bold" style={{ color: 'var(--text3)' }}>#{i + 1}</span>
-                          <p className="text-sm font-semibold truncate" style={{ color: 'var(--text)' }}>{row.colorName}</p>
-                        </div>
-                        <p className="text-xs font-mono truncate" style={{ color: 'var(--text3)' }}>{row.colorValue}</p>
-                      </div>
-                      <div className="flex flex-wrap gap-1 max-w-[140px] justify-end">
-                        {Object.values(finalSkus).slice(0, 3).map((sku, si) => (
-                          <span key={si} className="text-[9px] px-1.5 py-0.5 rounded font-mono" style={{ background: 'var(--accent-soft)', color: 'var(--accent)' }}>{sku}</span>
-                        ))}
-                        {Object.keys(finalSkus).length > 3 && (
-                          <span className="text-[9px] px-1.5 py-0.5 rounded font-mono" style={{ background: 'var(--bg-muted)', color: 'var(--text3)' }}>+{Object.keys(finalSkus).length - 3}</span>
-                        )}
-                      </div>
-                    </div>
-                  )
-                })}
-              </div>
-
-              {/* Products preview */}
-              <div className="space-y-1">
-                {ncSelectedProducts.slice(0, 3).map((p, i) => (
-                  <p key={i} className="text-xs flex items-center gap-2" style={{ color: 'var(--text2)' }}>
-                    <span style={{ color: 'var(--text3)' }}>·</span>
-                    <span className="flex-1 truncate">{p.title}</span>
-                    {p.price && <span style={{ color: 'var(--text3)' }}>₹{p.price}</span>}
-                  </p>
-                ))}
-                {ncSelected.size > 3 && <p className="text-xs" style={{ color: 'var(--text3)' }}>… and {ncSelected.size - 3} more</p>}
-              </div>
-
-              <div className="flex gap-3">
-                <button onClick={() => setNcShowConfirm(false)} className="flex-1 px-4 py-2.5 rounded-lg text-sm font-semibold border transition hover:opacity-80" style={{ borderColor: 'var(--border)', color: 'var(--text2)', background: 'transparent' }}>Cancel</button>
-                <motion.button onClick={runNewColor} whileHover={{ scale: 1.02 }} whileTap={{ scale: 0.98 }} className="flex-1 px-4 py-2.5 rounded-lg text-sm font-semibold transition" style={{ background: 'var(--accent)', color: '#fff' }}>
-                  Yes, launch {colorRows.length * ncSelected.size}
-                </motion.button>
-              </div>
-            </motion.div>
-          </motion.div>
-        )}
-      </AnimatePresence>
+      {/* ─── New Color progress (spec §7.2) ─── */}
+      <ProgressOverlay
+        open={ncDuplicating}
+        title="Launching new colors"
+        current={ncDoneProducts * COLOR_TOTAL_PHASES + ncPhase}
+        total={ncTotal * COLOR_TOTAL_PHASES}
+        phase={
+          ncTotal
+            ? `${ncCurrentProduct || 'Starting…'}${ncCurrentColor ? ` · ${ncCurrentColor}` : ''}${ncColorTotal > 1 ? ` · color ${ncColorIndex}/${ncColorTotal}` : ''} · ${Math.min(ncDoneProducts + 1, ncTotal)}/${ncTotal} · ${ncPhaseMsg || 'Preparing…'}`
+            : ncPhaseMsg || 'Preparing…'
+        }
+        items={COLOR_PHASE_LABELS.slice(1, Math.max(ncPhase, 0) + 1).map((label, i) => ({
+          label,
+          status: i + 1 < ncPhase ? ('done' as const) : ('active' as const),
+        }))}
+        startedAt={ncStartedAt || undefined}
+      />
 
       {/* ─── Batch content modal ─── */}
-      {selectedBatch && (
-        <div className="fixed inset-0 z-50 flex items-center justify-center p-4" style={{ background: 'rgba(0,0,0,0.5)' }} onClick={closeBatchModal}>
-          <div className="w-full max-w-3xl max-h-[80vh] rounded-2xl overflow-hidden flex flex-col" style={{ background: 'var(--surface)' }} onClick={e => e.stopPropagation()}>
-            <div className="flex items-center justify-between px-6 py-4 border-b" style={{ borderColor: 'var(--border)' }}>
-              <div>
-                <h2 className="text-lg font-bold" style={{ color: 'var(--text)' }}>{selectedBatch.tabName}</h2>
-                <p className="text-xs" style={{ color: 'var(--text3)' }}>{selectedBatch.count} products · ₹{selectedBatch.originalPrice} → ₹{selectedBatch.newPrice}</p>
-              </div>
-              <button onClick={closeBatchModal} className="p-2 rounded-lg hover:opacity-70" style={{ color: 'var(--text2)' }}>✕</button>
-            </div>
-            <div className="flex-1 overflow-auto p-6">
-              {loadingBatchContent ? (
-                <p className="text-sm" style={{ color: 'var(--text3)' }}>Loading sheet content...</p>
-              ) : batchContent ? (
-                <div className="space-y-2">
-                  <div className="grid grid-cols-2 gap-2 p-3 rounded-lg text-xs font-semibold" style={{ background: 'var(--accent-soft)', color: 'var(--accent)' }}>
-                    <span className="truncate">{batchContent.header[0] || 'Original URL'}</span>
-                    <span className="truncate">{batchContent.header[1] || 'New URL'}</span>
-                  </div>
-                  {batchContent.rows.map((row, i) => (
-                    <div key={i} className="grid grid-cols-2 gap-2 p-3 rounded-lg border text-xs" style={{ borderColor: 'var(--border)' }}>
-                      <a href={row[0]} target="_blank" rel="noopener noreferrer" className="truncate hover:underline" style={{ color: 'var(--accent)' }}>{row[0]?.replace('https://saadaa.in/products/', '') || '-'}</a>
-                      <a href={row[1]} target="_blank" rel="noopener noreferrer" className="truncate hover:underline" style={{ color: 'var(--accent)' }}>{row[1]?.replace('https://saadaa.in/products/', '') || '-'}</a>
-                    </div>
-                  ))}
+      <AnimatePresence>
+        {selectedBatch && (
+          <motion.div
+            initial={{ opacity: 0 }}
+            animate={{ opacity: 1 }}
+            exit={{ opacity: 0 }}
+            transition={{ duration: 0.18 }}
+            className="fixed inset-0 flex items-center justify-center p-4"
+            style={{
+              zIndex: 'var(--z-modal)' as unknown as number,
+              background: 'var(--glass-bg)',
+              backdropFilter: 'blur(8px)',
+              WebkitBackdropFilter: 'blur(8px)',
+            }}
+            onClick={closeBatchModal}
+          >
+            <motion.div
+              variants={fadeScale}
+              initial="hidden"
+              animate="visible"
+              exit="hidden"
+              className="panel panel-hud w-full max-w-3xl max-h-[80vh] overflow-hidden flex flex-col"
+              onClick={e => e.stopPropagation()}
+            >
+              <div className="flex items-center justify-between px-6 py-4 border-b" style={{ borderColor: 'var(--border-soft)' }}>
+                <div className="min-w-0">
+                  <p className="microlabel mb-0.5">Duplicate batch</p>
+                  <h2 className="mono-num text-lg font-bold truncate" style={{ color: 'var(--text-primary)' }}>{selectedBatch.tabName}</h2>
+                  <p className="mono-num text-xs" style={{ color: 'var(--text-tertiary)' }}>
+                    {selectedBatch.count} products · ₹{selectedBatch.originalPrice} → ₹{selectedBatch.newPrice}
+                  </p>
                 </div>
-              ) : (
-                <p className="text-sm" style={{ color: 'var(--text3)' }}>No content found</p>
-              )}
-            </div>
-          </div>
-        </div>
-      )}
-    </div>
+                <button onClick={closeBatchModal} className="btn-ghost p-2" aria-label="Close">
+                  <IconX size={16} />
+                </button>
+              </div>
+              <div className="flex-1 overflow-auto p-6">
+                {loadingBatchContent ? (
+                  <div className="space-y-2">
+                    <div className="skeleton h-9" />
+                    {Array.from({ length: 4 }).map((_, i) => (
+                      <div key={i} className="skeleton h-10" />
+                    ))}
+                  </div>
+                ) : batchContent ? (
+                  <motion.div variants={stagger(0.03)} initial="hidden" animate="visible" className="space-y-2">
+                    <div className="grid grid-cols-2 gap-2 p-3 rounded-lg" style={{ background: 'var(--accent-soft)' }}>
+                      <span className="microlabel truncate" style={{ color: 'var(--accent-text)' }}>{batchContent.header[0] || 'Original URL'}</span>
+                      <span className="microlabel truncate" style={{ color: 'var(--accent-text)' }}>{batchContent.header[1] || 'New URL'}</span>
+                    </div>
+                    {batchContent.rows.map((row, i) => (
+                      <motion.div
+                        key={i}
+                        variants={listItem}
+                        className="grid grid-cols-2 gap-2 p-3 rounded-lg border text-xs"
+                        style={{ borderColor: 'var(--border-primary)' }}
+                      >
+                        <a href={row[0]} target="_blank" rel="noopener noreferrer" className="mono-num truncate hover:underline" style={{ color: 'var(--accent-text)' }}>{row[0]?.replace('https://saadaa.in/products/', '') || '-'}</a>
+                        <a href={row[1]} target="_blank" rel="noopener noreferrer" className="mono-num truncate hover:underline" style={{ color: 'var(--accent-text)' }}>{row[1]?.replace('https://saadaa.in/products/', '') || '-'}</a>
+                      </motion.div>
+                    ))}
+                  </motion.div>
+                ) : (
+                  <div className="flex flex-col items-center gap-2 py-8 text-center">
+                    <span style={{ color: 'var(--text-tertiary)' }}><IconFile size={24} /></span>
+                    <p className="microlabel">No content found</p>
+                    <p className="text-xs" style={{ color: 'var(--text-tertiary)' }}>This sheet tab has no logged rows.</p>
+                  </div>
+                )}
+              </div>
+            </motion.div>
+          </motion.div>
+        )}
+      </AnimatePresence>
+    </motion.div>
   )
 }
 
@@ -1245,41 +1273,59 @@ function ProductGrid({
   onToggle: (gid: string) => void
 }) {
   return (
-    <div className="grid grid-cols-2 md:grid-cols-3 lg:grid-cols-4 gap-2 sm:gap-3">
-      {products.map(p => (
-        <div
-          key={p.gid}
-          onClick={() => onToggle(p.gid)}
-          className="flex flex-col p-2 sm:p-3 rounded-lg border cursor-pointer transition hover:border-[var(--accent)]"
-          style={{
-            borderColor: activeSelected.has(p.gid) ? 'var(--accent)' : 'var(--border)',
-            background: activeSelected.has(p.gid) ? 'var(--accent-soft)' : 'transparent',
-          }}
-        >
-          <div className="flex items-start gap-2 mb-2">
-            <input
-              type="checkbox"
-              checked={activeSelected.has(p.gid)}
-              onChange={() => onToggle(p.gid)}
-              onClick={e => e.stopPropagation()}
-              className="w-3.5 h-3.5 sm:w-4 sm:h-4 rounded mt-0.5"
-            />
-            {p.image ? (
-              <img src={p.image} alt="" className="w-10 h-10 sm:w-12 sm:h-12 rounded object-cover flex-shrink-0" style={{ background: 'var(--border)' }} />
-            ) : (
-              <div className="w-10 h-10 sm:w-12 sm:h-12 rounded flex items-center justify-center text-[10px] flex-shrink-0" style={{ background: 'var(--border)', color: 'var(--text3)' }}>No img</div>
-            )}
-          </div>
-          <p className="text-xs sm:text-sm font-medium line-clamp-2 mb-1" style={{ color: 'var(--text)' }}>{p.title}</p>
-          <p className="text-[10px] sm:text-xs truncate mb-1" style={{ color: 'var(--text3)' }}>{p.vendor || p.productType || `${p.variantCount}v`}</p>
-          <div className="flex items-center justify-between mt-auto pt-1">
-            <span className="text-[10px] sm:text-xs px-1.5 py-0.5 rounded font-medium" style={{ background: p.status === 'ACTIVE' ? 'rgba(34,197,94,0.15)' : 'rgba(156,163,175,0.15)', color: p.status === 'ACTIVE' ? 'var(--success)' : 'var(--text3)' }}>
-              {p.status === 'ACTIVE' ? '●' : '○'}
-            </span>
-            {p.price && <span className="text-[10px] sm:text-xs font-medium" style={{ color: 'var(--text2)' }}>₹{p.price}</span>}
-          </div>
-        </div>
-      ))}
-    </div>
+    <motion.div
+      variants={stagger(0.03)}
+      initial="hidden"
+      animate="visible"
+      className="grid grid-cols-2 md:grid-cols-3 lg:grid-cols-4 gap-2 sm:gap-3"
+    >
+      {products.map(p => {
+        const isSel = activeSelected.has(p.gid)
+        return (
+          <motion.div
+            key={p.gid}
+            variants={listItem}
+            whileHover={{ y: -2 }}
+            whileTap={{ scale: 0.97 }}
+            transition={spring}
+            onClick={() => onToggle(p.gid)}
+            className="panel spotlight flex flex-col p-2 sm:p-3 cursor-pointer"
+            style={{
+              borderColor: isSel ? 'var(--accent)' : 'var(--border-primary)',
+              background: isSel ? 'var(--accent-soft)' : 'var(--bg-surface)',
+            }}
+          >
+            <div className="flex items-start gap-2 mb-2">
+              <input
+                type="checkbox"
+                checked={isSel}
+                onChange={() => onToggle(p.gid)}
+                onClick={e => e.stopPropagation()}
+                className="w-3.5 h-3.5 sm:w-4 sm:h-4 rounded mt-0.5"
+                style={{ accentColor: 'var(--accent)' }}
+              />
+              {p.image ? (
+                <img src={p.image} alt="" className="w-10 h-10 sm:w-12 sm:h-12 rounded object-cover flex-shrink-0" style={{ background: 'var(--bg-muted)' }} />
+              ) : (
+                <div className="w-10 h-10 sm:w-12 sm:h-12 rounded flex items-center justify-center flex-shrink-0" style={{ background: 'var(--bg-muted)', color: 'var(--text-tertiary)' }}>
+                  <IconImage size={16} />
+                </div>
+              )}
+            </div>
+            <p className="text-xs sm:text-sm font-medium line-clamp-2 mb-1" style={{ color: 'var(--text-primary)' }}>{p.title}</p>
+            <p className="text-[10px] sm:text-xs truncate mb-1" style={{ color: 'var(--text-tertiary)' }}>{p.vendor || p.productType || `${p.variantCount}v`}</p>
+            <div className="flex items-center justify-between mt-auto pt-1">
+              <span
+                className={`tag ${p.status === 'ACTIVE' ? 'tag-success' : ''}`}
+                style={{ fontSize: '9px', padding: '1px 6px' }}
+              >
+                {p.status}
+              </span>
+              {p.price && <span className="mono-num text-[10px] sm:text-xs font-medium" style={{ color: 'var(--text-secondary)' }}>₹{p.price}</span>}
+            </div>
+          </motion.div>
+        )
+      })}
+    </motion.div>
   )
 }
