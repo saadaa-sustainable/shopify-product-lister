@@ -23,8 +23,14 @@ export default function BrandSwitcher({ allowed }: { allowed: { id: string; labe
       value={current.id}
       disabled={busy}
       onChange={e => switchTo(e.target.value)}
-      className="text-xs font-semibold rounded-lg px-2 py-1.5 border cursor-pointer"
-      style={{ background: 'var(--bg-surface)', color: 'var(--text-primary)', borderColor: 'var(--border-primary)' }}
+      className="mono-num text-xs font-semibold rounded-lg px-2 py-1.5 border cursor-pointer transition-colors"
+      style={{
+        background: 'var(--bg-muted)',
+        color: 'var(--text-primary)',
+        borderColor: 'var(--border-mid)',
+        minHeight: 36,
+        opacity: busy ? 0.6 : 1,
+      }}
     >
       {allowed.map(b => <option key={b.id} value={b.id}>{b.label}</option>)}
     </select>

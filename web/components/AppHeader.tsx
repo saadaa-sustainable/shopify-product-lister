@@ -18,31 +18,30 @@ export default function AppHeader({ user, current, allowedBrands }: Props) {
 
   return (
     <motion.div
-      initial={{ opacity: 0, y: -10 }}
+      initial={{ opacity: 0, y: -12 }}
       animate={{ opacity: 1, y: 0 }}
-      transition={{ duration: 0.3, ease: 'easeOut' }}
+      transition={{ type: 'spring', stiffness: 380, damping: 32 }}
       className="header"
     >
-      <div className="flex items-center justify-between px-4 md:px-6 py-3">
+      <div className="flex items-center justify-between px-4 md:px-6 py-3 max-w-[1280px] mx-auto">
         <div className="flex items-center gap-4">
-          {/* Logo */}
-          <motion.div
-            whileHover={{ scale: 1.02 }}
-            className="flex items-center gap-2"
-          >
+          {/* Logo — squircle brand mark */}
+          <motion.div whileHover={{ y: -1 }} className="flex items-center gap-2.5">
             <div
-              className="w-9 h-9 rounded-xl flex items-center justify-center font-bold text-sm"
-              style={{ background: 'var(--accent-yellow)', color: 'var(--on-accent)' }}
+              className="w-9 h-9 rounded-[10px] flex items-center justify-center font-display font-bold text-sm relative overflow-hidden"
+              style={{ background: 'var(--accent)', color: 'var(--on-accent)' }}
             >
-              {brand.logoLetter}
+              <span className="relative z-10">{brand.logoLetter}</span>
+              <span
+                className="absolute inset-0"
+                style={{ background: 'linear-gradient(135deg, rgba(255,255,255,0.25), transparent 55%)' }}
+              />
             </div>
             <div className="hidden sm:block">
-              <p className="font-semibold text-sm" style={{ color: 'var(--text-primary)' }}>
+              <p className="font-display font-semibold text-sm leading-tight" style={{ color: 'var(--text-primary)' }}>
                 {brand.label}
               </p>
-              <p className="text-xs" style={{ color: 'var(--text-tertiary)' }}>
-                {brand.subtitle}
-              </p>
+              <p className="microlabel">{brand.subtitle}</p>
             </div>
           </motion.div>
 
@@ -50,7 +49,7 @@ export default function AppHeader({ user, current, allowedBrands }: Props) {
           <NavLinks role={user.role} current={current} />
         </div>
 
-        <div className="flex items-center gap-3">
+        <div className="flex items-center gap-2.5">
           {/* User */}
           <div className="hidden sm:flex items-center gap-2">
             <span className="text-xs font-medium" style={{ color: 'var(--text-secondary)' }}>
@@ -69,19 +68,16 @@ export default function AppHeader({ user, current, allowedBrands }: Props) {
 }
 
 function RoleBadge({ role }: { role: string }) {
-  const styles: Record<string, { bg: string; color: string }> = {
-    admin:    { bg: 'var(--accent-yellow)', color: 'var(--on-accent)' },
-    uploader: { bg: 'var(--info-bg)', color: 'var(--info-text)' },
-    graphic:  { bg: 'var(--accent-warm-tint)', color: 'var(--warning-text)' },
+  const styles: Record<string, { bg: string; color: string; border: string }> = {
+    admin:    { bg: 'var(--accent-soft)', color: 'var(--accent-text)', border: 'var(--accent-ring)' },
+    uploader: { bg: 'var(--info-bg)', color: 'var(--info-text)', border: 'transparent' },
+    graphic:  { bg: 'var(--warning-bg)', color: 'var(--warning-text)', border: 'transparent' },
   }
-  const { bg, color } = styles[role] ?? styles.uploader
+  const { bg, color, border } = styles[role] ?? styles.uploader
 
   return (
-    <span
-      className="text-xs font-semibold px-2 py-0.5 rounded-full"
-      style={{ background: bg, color }}
-    >
-      {role.charAt(0).toUpperCase() + role.slice(1)}
+    <span className="badge" style={{ background: bg, color, border: `1px solid ${border}` }}>
+      {role}
     </span>
   )
 }

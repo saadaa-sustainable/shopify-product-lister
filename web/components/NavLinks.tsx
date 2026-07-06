@@ -5,6 +5,7 @@ import { useState, useEffect, useRef } from 'react'
 import { createPortal } from 'react-dom'
 import { motion, AnimatePresence } from 'framer-motion'
 import { useBrand } from '@/context/brand'
+import { IconX } from '@/components/ui/icons'
 
 interface Props {
   role: string
@@ -28,7 +29,6 @@ export default function NavLinks({ role, current }: Props) {
   ]
 
   const visible = links.filter(l => l.feat && l.roles.includes(role))
-  if (visible.length <= 1) return null
 
   useEffect(() => {
     if (!mobileOpen) return
@@ -41,26 +41,33 @@ export default function NavLinks({ role, current }: Props) {
     return () => document.removeEventListener('mousedown', handler)
   }, [mobileOpen])
 
-  const linkStyle = (id: typeof current) => ({
-    color: current === id ? 'var(--text-primary)' : 'var(--text-tertiary)',
-    background: current === id ? 'var(--accent-warm-tint)' : 'transparent',
-    borderColor: current === id ? 'var(--border-warm)' : 'transparent',
-  })
+  if (visible.length <= 1) return null
 
   return (
     <>
-      {/* Desktop nav */}
-      <nav className="hidden md:flex items-center gap-1">
-        {visible.map(l => (
-          <Link
-            key={l.href}
-            href={l.href}
-            className="px-3 py-1.5 rounded-lg text-xs font-semibold transition-all border"
-            style={linkStyle(l.id)}
-          >
-            {l.label}
-          </Link>
-        ))}
+      {/* Desktop nav — shared-layout active pill */}
+      <nav className="hidden md:flex items-center gap-0.5">
+        {visible.map(l => {
+          const active = current === l.id
+          return (
+            <Link
+              key={l.href}
+              href={l.href}
+              className="relative px-3 py-1.5 rounded-lg text-xs font-semibold transition-colors"
+              style={{ color: active ? 'var(--accent-text)' : 'var(--text-tertiary)' }}
+            >
+              {active && (
+                <motion.span
+                  layoutId="nav-active"
+                  transition={{ type: 'spring', stiffness: 500, damping: 38 }}
+                  className="absolute inset-0 rounded-lg"
+                  style={{ background: 'var(--accent-soft)', border: '1px solid var(--accent-ring)' }}
+                />
+              )}
+              <span className="relative z-10">{l.label}</span>
+            </Link>
+          )
+        })}
       </nav>
 
       {/* Mobile hamburger */}
@@ -68,76 +75,107 @@ export default function NavLinks({ role, current }: Props) {
         <motion.button
           onClick={() => setMobileOpen(o => !o)}
           aria-label="Navigation menu"
-          whileTap={{ scale: 0.95 }}
-          className="w-8 h-8 flex flex-col items-center justify-center gap-[5px] rounded-lg transition"
-          style={{ background: mobileOpen ? 'var(--accent-warm-tint)' : 'transparent' }}
+          aria-expanded={mobileOpen}
+          whileTap={{ scale: 0.94 }}
+          className="w-9 h-9 flex flex-col items-center justify-center gap-[5px] rounded-lg transition"
+          style={{ background: mobileOpen ? 'var(--accent-soft)' : 'transparent' }}
         >
           <motion.span
             animate={{ rotate: mobileOpen ? 45 : 0, y: mobileOpen ? 6 : 0 }}
+            transition={{ type: 'spring', stiffness: 500, damping: 34 }}
             className="w-4 h-0.5 rounded-full block"
-            style={{ background: mobileOpen ? 'var(--accent-sand)' : 'var(--text-secondary)' }}
+            style={{ background: mobileOpen ? 'var(--accent-text)' : 'var(--text-secondary)' }}
           />
           <motion.span
             animate={{ opacity: mobileOpen ? 0 : 1 }}
             className="w-4 h-0.5 rounded-full block"
-            style={{ background: mobileOpen ? 'var(--accent-sand)' : 'var(--text-secondary)' }}
+            style={{ background: mobileOpen ? 'var(--accent-text)' : 'var(--text-secondary)' }}
           />
           <motion.span
             animate={{ rotate: mobileOpen ? -45 : 0, y: mobileOpen ? -6 : 0 }}
+            transition={{ type: 'spring', stiffness: 500, damping: 34 }}
             className="w-4 h-0.5 rounded-full block"
-            style={{ background: mobileOpen ? 'var(--accent-sand)' : 'var(--text-secondary)' }}
+            style={{ background: mobileOpen ? 'var(--accent-text)' : 'var(--text-secondary)' }}
           />
         </motion.button>
       </div>
 
-      {/* Mobile slide-in sidebar - portal to body */}
+      {/* Mobile slide-in drawer — portal to body */}
       {mounted && createPortal(
         <AnimatePresence>
           {mobileOpen && (
             <>
-              {/* Backdrop */}
               <motion.div
                 initial={{ opacity: 0 }}
                 animate={{ opacity: 1 }}
                 exit={{ opacity: 0 }}
                 transition={{ duration: 0.2 }}
                 className="fixed inset-0 md:hidden"
-                style={{ background: 'rgba(0,0,0,0.5)', zIndex: 9998 }}
+                style={{
+                  background: 'rgba(6, 8, 12, 0.55)',
+                  backdropFilter: 'blur(4px)',
+                  WebkitBackdropFilter: 'blur(4px)',
+                  zIndex: 'calc(var(--z-modal) - 1)' as unknown as number,
+                }}
                 onClick={() => setMobileOpen(false)}
               />
-              {/* Sidebar */}
               <motion.nav
-                ref={menuRef}
+                ref={menuRef as React.RefObject<HTMLElement | null>}
                 initial={{ x: '-100%' }}
                 animate={{ x: 0 }}
                 exit={{ x: '-100%' }}
-                transition={{ type: 'spring', damping: 25, stiffness: 300 }}
-                className="fixed top-0 left-0 h-full w-64 p-5 md:hidden shadow-2xl"
-                style={{ backgroundColor: 'var(--bg-base)', borderRight: '1px solid var(--border-soft)', zIndex: 9999 }}
+                transition={{ type: 'spring', damping: 30, stiffness: 320 }}
+                className="fixed top-0 left-0 h-full w-64 p-5 md:hidden panel"
+                style={{
+                  background: 'var(--bg-surface)',
+                  borderRadius: 0,
+                  borderRight: '1px solid var(--border-primary)',
+                  zIndex: 'var(--z-modal)' as unknown as number,
+                }}
               >
                 <div className="flex items-center justify-between mb-6">
-                  <span className="font-bold text-lg" style={{ color: 'var(--text-primary)' }}>Menu</span>
+                  <span className="microlabel">Navigation</span>
                   <button
                     onClick={() => setMobileOpen(false)}
-                    className="w-8 h-8 flex items-center justify-center rounded-lg"
+                    aria-label="Close menu"
+                    className="w-8 h-8 flex items-center justify-center rounded-lg btn-ghost !p-0 !min-h-0"
                     style={{ color: 'var(--text-tertiary)' }}
                   >
-                    ✕
+                    <IconX size={16} />
                   </button>
                 </div>
-                <div className="space-y-1">
-                  {visible.map(l => (
-                    <Link
-                      key={l.href}
-                      href={l.href}
-                      onClick={() => setMobileOpen(false)}
-                      className="block px-4 py-3 rounded-xl text-sm font-semibold transition-all"
-                      style={linkStyle(l.id)}
-                    >
-                      {l.label}
-                    </Link>
-                  ))}
-                </div>
+                <motion.div
+                  className="space-y-1"
+                  initial="hidden"
+                  animate="visible"
+                  variants={{ hidden: {}, visible: { transition: { staggerChildren: 0.05, delayChildren: 0.08 } } }}
+                >
+                  {visible.map(l => {
+                    const active = current === l.id
+                    return (
+                      <motion.div
+                        key={l.href}
+                        variants={{
+                          hidden: { opacity: 0, x: -12 },
+                          visible: { opacity: 1, x: 0, transition: { type: 'spring', stiffness: 500, damping: 34 } },
+                        }}
+                      >
+                        <Link
+                          href={l.href}
+                          onClick={() => setMobileOpen(false)}
+                          className="block px-4 py-3 rounded-xl text-sm font-semibold transition-all"
+                          style={{
+                            color: active ? 'var(--accent-text)' : 'var(--text-secondary)',
+                            background: active ? 'var(--accent-soft)' : 'transparent',
+                            border: `1px solid ${active ? 'var(--accent-ring)' : 'transparent'}`,
+                          }}
+                        >
+                          {l.label}
+                        </Link>
+                      </motion.div>
+                    )
+                  })}
+                </motion.div>
               </motion.nav>
             </>
           )}
