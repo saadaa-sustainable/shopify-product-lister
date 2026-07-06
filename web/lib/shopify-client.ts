@@ -1,8 +1,6 @@
 import type { CollectionMetafieldDef } from '@/lib/collection-metafields'
 import type { RuleInput } from '@/lib/collection-rules'
 import { rgbToHex } from '@/lib/color'
-import type { BrandConfig } from './brands/types'
-import { getBrand, DEFAULT_BRAND_ID } from './brands'
 
 const MAX_RETRIES = 5
 const sleep = (ms: number) => new Promise(r => setTimeout(r, ms))
@@ -847,16 +845,6 @@ export function clientFromEnv(): ShopifyClient {
   const store   = process.env.SHOPIFY_STORE ?? ''
   const token   = process.env.SHOPIFY_ACCESS_TOKEN ?? ''
   const version = process.env.SHOPIFY_API_VERSION ?? '2024-10'
-  if (!store || !token) return clientForBrand(getBrand(DEFAULT_BRAND_ID))
-  return new ShopifyClient(store, token, version)
-}
-
-export function clientForBrand(brand: BrandConfig): ShopifyClient {
-  const store   = process.env[brand.shopify.storeEnvKey] ?? ''
-  const token   = process.env[brand.shopify.tokenEnvKey] ?? ''
-  const version = brand.shopify.apiVersion ?? process.env.SHOPIFY_API_VERSION ?? '2024-10'
-  if (!store || !token) {
-    throw new Error(`Missing Shopify credentials for brand "${brand.id}" (need ${brand.shopify.storeEnvKey} and ${brand.shopify.tokenEnvKey})`)
-  }
+  if (!store || !token) throw new Error('SHOPIFY_STORE and SHOPIFY_ACCESS_TOKEN must be set')
   return new ShopifyClient(store, token, version)
 }

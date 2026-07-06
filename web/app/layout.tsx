@@ -1,49 +1,47 @@
 import type { Metadata, Viewport } from 'next'
-import { Space_Grotesk, Manrope, JetBrains_Mono } from 'next/font/google'
+import { Inter } from 'next/font/google'
 import './globals.css'
-import { getActiveBrandId } from '@/lib/brands/server'
-import FXLayer from '@/components/ui/FXLayer'
 import { ToastProvider } from '@/components/ui/Toast'
 
-const display = Space_Grotesk({ subsets: ['latin'], variable: '--font-display', display: 'swap' })
-const body = Manrope({ subsets: ['latin'], variable: '--font-body', display: 'swap' })
-const mono = JetBrains_Mono({ subsets: ['latin'], variable: '--font-mono', display: 'swap' })
+const inter = Inter({
+  subsets: ['latin'],
+  variable: '--font-inter',
+  display: 'swap',
+})
 
 export const metadata: Metadata = {
-  title: 'Product Lister — Ops Console',
+  title: 'Shopify Product Lister',
   description: 'Bulk-upload products from Excel to Shopify',
 }
 
+// Next 16 injects NO default viewport — without this, phones render at ~980px
+// and every responsive breakpoint + mobile-density layer is defeated.
+// viewportFit:'cover' enables env(safe-area-inset-*) for notched devices.
 export const viewport: Viewport = {
   width: 'device-width',
   initialScale: 1,
   viewportFit: 'cover',
 }
 
-export default async function RootLayout({ children }: { children: React.ReactNode }) {
-  const brandId = await getActiveBrandId()
+export default function RootLayout({ children }: { children: React.ReactNode }) {
   return (
-    <html
-      lang="en"
-      className={`h-full antialiased ${display.variable} ${body.variable} ${mono.variable}`}
-      data-brand={brandId}
-    >
+    <html lang="en" className={`h-full antialiased ${inter.variable}`}>
       <head>
         {/* Prevents dark-mode flash: runs before first paint, reads saved preference */}
         <script dangerouslySetInnerHTML={{ __html: `
           (function(){
             try {
-              var root = document.documentElement;
-              var dark = localStorage.getItem('theme') === 'dark';
-              root.classList.toggle('dark', dark);
-              root.style.colorScheme = dark ? 'dark' : 'light';
+              if (localStorage.getItem('theme') === 'dark') {
+                document.documentElement.classList.add('dark');
+              }
             } catch(e) {}
           })();
         `}} />
       </head>
-      <body className="min-h-full flex flex-col">
-        <FXLayer />
-        <ToastProvider>{children}</ToastProvider>
+      <body className="min-h-full flex flex-col" style={{ background: 'var(--bg)', color: 'var(--text)' }}>
+        <ToastProvider>
+          {children}
+        </ToastProvider>
       </body>
     </html>
   )

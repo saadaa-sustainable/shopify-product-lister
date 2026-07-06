@@ -1,100 +1,83 @@
-'use client'
+'use client';
+import { LazyMotion, domAnimation, m } from 'framer-motion';
+import type { Variants } from 'framer-motion';
+import { ReactNode } from 'react';
 
-import { LazyMotion, domAnimation, m } from 'framer-motion'
-import type { TargetAndTransition, Variants, Transition } from 'framer-motion'
-import { ReactNode } from 'react'
-
+// ── Motion provider (preserved) ───────────────────────────────
 export function MotionProvider({ children }: { children: ReactNode }) {
   return (
     <LazyMotion features={domAnimation} strict>
       {children}
     </LazyMotion>
-  )
+  );
 }
 
-export { m }
+// Re-export m (preserved)
+export { m };
 
-/* ── Design v2 motion tokens ─────────────────────────────────
-   One physics vocabulary app-wide. Spec §6:
-   docs/redesign/2026-07-07-design-v2-obsidian-spec.md          */
+// ── Duration + easing constants ───────────────────────────────
+// All curves are pure ease-out — NO bounce/overshoot per DESIGN.md
+const DUR = { fast: 0.15, base: 0.25, slow: 0.4 };
+const EASE_OUT: [number, number, number, number] = [0.22, 1, 0.36, 1];   // easeOutQuint
 
-export const spring: Transition = { type: 'spring', stiffness: 420, damping: 32, mass: 0.9 }
-export const springSnappy: Transition = { type: 'spring', stiffness: 600, damping: 34 }
-export const springSoft: Transition = { type: 'spring', stiffness: 220, damping: 28 }
-export const easeOut = [0.22, 1, 0.36, 1] as const
-
-export const fadeUp: Variants = {
-  hidden: { opacity: 0, y: 14, filter: 'blur(4px)' },
-  visible: {
-    opacity: 1, y: 0, filter: 'blur(0px)',
-    transition: { duration: 0.45, ease: easeOut },
-  },
-}
-
-export const fadeScale: Variants = {
-  hidden: { opacity: 0, scale: 0.96 },
-  visible: { opacity: 1, scale: 1, transition: spring },
-}
-
-export const listItem: Variants = {
-  hidden: { opacity: 0, y: 8 },
-  visible: { opacity: 1, y: 0, transition: springSnappy },
-}
-
-const staggerFn = (delay = 0.06): Variants => ({
-  hidden: {},
-  visible: { transition: { staggerChildren: delay, delayChildren: 0.05 } },
-})
+// ── Variants ──────────────────────────────────────────────────
 
 export const fadeIn: Variants = {
-  hidden: { opacity: 0 },
-  visible: { opacity: 1, transition: { duration: 0.3, ease: easeOut } },
-}
+  hidden:  { opacity: 0 },
+  visible: { opacity: 1, transition: { duration: DUR.base, ease: EASE_OUT } },
+};
 
 export const fadeInUp: Variants = {
-  hidden: { opacity: 0, y: 16 },
-  visible: { opacity: 1, y: 0, transition: spring },
-}
+  hidden:  { opacity: 0, y: 8 },
+  visible: { opacity: 1, y: 0, transition: { duration: DUR.base, ease: EASE_OUT } },
+};
 
-export const gridContainer = (count = 0): Variants => ({
-  hidden: {},
-  visible: {
-    transition: {
-      staggerChildren: count > 18 ? 0.02 : 0.045,
-      delayChildren: 0.04,
-    },
-  },
-})
+export const stagger = {
+  container: {
+    hidden:  { opacity: 0 },
+    visible: { opacity: 1, transition: { staggerChildren: 0.05, delayChildren: 0.04 } },
+  } as Variants,
+  item: fadeInUp,
+};
+
+// Result-grid container that scales gracefully with item count. Above ~24
+// items, per-child stagger (0.05s) becomes a multi-second cascade that dribbles
+// in data already in hand — so fade the whole grid in once instead. Children
+// keep `stagger.item`; with no staggerChildren they animate together.
+export function gridContainer(count: number): Variants {
+  if (count > 24) {
+    return {
+      hidden:  { opacity: 0 },
+      visible: { opacity: 1, transition: { duration: DUR.base, ease: EASE_OUT } },
+    };
+  }
+  return stagger.container;
+}
 
 export const listRow: Variants = {
-  hidden: { opacity: 0, y: 8 },
-  visible: { opacity: 1, y: 0, transition: springSnappy },
-  exit: { opacity: 0, y: -6, transition: { duration: 0.18, ease: easeOut } },
-}
+  hidden:  { opacity: 0, y: 6 },
+  visible: { opacity: 1, y: 0, transition: { duration: DUR.fast, ease: EASE_OUT } },
+  exit:    { opacity: 0, y: -6, transition: { duration: DUR.fast } },
+};
 
 export const modalVariants: Variants = {
-  hidden: { opacity: 0, scale: 0.96, y: 8 },
-  visible: { opacity: 1, scale: 1, y: 0, transition: springSnappy },
-  exit: { opacity: 0, scale: 0.98, y: 4, transition: { duration: 0.16, ease: easeOut } },
-}
+  hidden:  { opacity: 0, scale: 0.97, y: 8 },
+  visible: { opacity: 1, scale: 1, y: 0, transition: { duration: DUR.base, ease: EASE_OUT } },
+  exit:    { opacity: 0, scale: 0.97, y: 8, transition: { duration: DUR.fast } },
+};
 
 export const backdrop: Variants = {
-  hidden: { opacity: 0 },
-  visible: { opacity: 1, transition: { duration: 0.18, ease: easeOut } },
-  exit: { opacity: 0, transition: { duration: 0.16, ease: easeOut } },
-}
+  hidden:  { opacity: 0 },
+  visible: { opacity: 1, transition: { duration: DUR.base } },
+  exit:    { opacity: 0, transition: { duration: DUR.fast } },
+};
 
 export const pageTransition = {
-  initial: { opacity: 0, y: 8 },
-  animate: { opacity: 1, y: 0, transition: { duration: 0.28, ease: easeOut } },
-} satisfies Record<string, TargetAndTransition>
+  initial: { opacity: 0, y: 6 },
+  animate: { opacity: 1, y: 0, transition: { duration: DUR.base, ease: EASE_OUT } },
+};
 
 export const hoverLift = {
-  whileHover: { y: -2, transition: springSnappy },
-  whileTap: { scale: 0.98, transition: springSnappy },
-}
-
-export const stagger = Object.assign(staggerFn, {
-  container: staggerFn(),
-  item: fadeInUp,
-})
+  whileHover: { y: -2 },
+  whileTap:   { y: 0, scale: 0.98 },
+};

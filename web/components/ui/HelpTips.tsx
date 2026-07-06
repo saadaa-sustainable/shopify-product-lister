@@ -2,11 +2,9 @@
 
 import { useState, type ReactNode } from 'react'
 import { motion, AnimatePresence } from 'framer-motion'
-import { springSnappy, stagger, listItem } from '@/lib/motion'
-import { IconInfo, IconChevronDown } from '@/components/ui/icons'
 
 interface Tip {
-  icon?: ReactNode
+  icon: ReactNode
   text: string
 }
 
@@ -22,60 +20,52 @@ export default function HelpTips({ tips, label = 'How to use' }: Props) {
     <div className="mt-3">
       <motion.button
         onClick={() => setOpen(o => !o)}
-        whileTap={{ scale: 0.97 }}
-        transition={springSnappy}
-        aria-expanded={open}
-        className="microlabel flex items-center gap-1.5 cursor-pointer transition hover:opacity-70"
-        style={{ color: 'var(--accent-text)' }}
+        whileHover={{ scale: 1.02 }}
+        whileTap={{ scale: 0.98 }}
+        className="flex items-center gap-1.5 text-xs font-medium transition hover:opacity-70"
+        style={{ color: 'var(--accent-sand)' }}
       >
-        <IconInfo size={13} className="flex-shrink-0" />
+        <span className="w-4 h-4 rounded-full border flex items-center justify-center text-[10px] font-bold flex-shrink-0"
+          style={{ borderColor: 'var(--accent-sand)', color: 'var(--accent-sand)' }}>
+          ?
+        </span>
         {label}
         <motion.span
           animate={{ rotate: open ? 180 : 0 }}
-          transition={springSnappy}
-          className="inline-flex"
+          transition={{ duration: 0.2 }}
+          className="text-[10px]"
         >
-          <IconChevronDown size={12} />
+          ▼
         </motion.span>
       </motion.button>
 
       <AnimatePresence>
         {open && (
           <motion.div
-            initial={{ opacity: 0, y: -6 }}
-            animate={{ opacity: 1, y: 0 }}
-            exit={{ opacity: 0, y: -6 }}
+            initial={{ opacity: 0, height: 0 }}
+            animate={{ opacity: 1, height: 'auto' }}
+            exit={{ opacity: 0, height: 0 }}
             transition={{ duration: 0.2 }}
+            className="overflow-hidden"
           >
-            <motion.div
-              variants={stagger(0.04)}
-              initial="hidden"
-              animate="visible"
-              className="mt-2 rounded-lg p-3 space-y-1.5"
-              style={{ background: 'var(--bg-muted)', border: '1px solid var(--border-soft)' }}
+            <div
+              className="mt-2 rounded-xl border p-3 space-y-1.5"
+              style={{ background: 'var(--accent-warm-tint)', borderColor: 'var(--border-warm)' }}
             >
               {tips.map((tip, i) => (
                 <motion.div
                   key={i}
-                  variants={listItem}
+                  initial={{ opacity: 0, x: -8 }}
+                  animate={{ opacity: 1, x: 0 }}
+                  transition={{ delay: i * 0.05 }}
                   className="flex items-start gap-2 text-xs"
                   style={{ color: 'var(--text-secondary)' }}
                 >
-                  {tip.icon ? (
-                    <span aria-hidden className="mt-0.5 flex h-4 w-4 flex-shrink-0 items-center justify-center" style={{ color: 'var(--accent-text)' }}>
-                      {tip.icon}
-                    </span>
-                  ) : (
-                    <span
-                      aria-hidden
-                      className="w-1 h-1 rounded-full flex-shrink-0 mt-1.5"
-                      style={{ background: 'var(--accent)' }}
-                    />
-                  )}
+                  <span className="flex-shrink-0">{tip.icon}</span>
                   <span>{tip.text}</span>
                 </motion.div>
               ))}
-            </motion.div>
+            </div>
           </motion.div>
         )}
       </AnimatePresence>
