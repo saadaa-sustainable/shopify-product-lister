@@ -485,6 +485,9 @@ export default function GraphicUploader() {
       <AnimatePresence>
         {lightbox && (
           <motion.div
+            role="dialog"
+            aria-modal="true"
+            aria-label="Image preview"
             initial={{ opacity: 0 }}
             animate={{ opacity: 1 }}
             exit={{ opacity: 0 }}
@@ -522,7 +525,7 @@ export default function GraphicUploader() {
             >
               <IconX size={16} />
             </button>
-            <p className="absolute bottom-5 microlabel">Press Esc to close</p>
+            <p className="absolute bottom-5 microlabel" aria-hidden="true">Press Esc to close</p>
           </motion.div>
         )}
       </AnimatePresence>

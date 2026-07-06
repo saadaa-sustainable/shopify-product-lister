@@ -20,6 +20,8 @@ export default function LogoutButton() {
     <motion.button
       onClick={logout}
       disabled={busy}
+      aria-label={busy ? 'Signing out' : 'Sign out'}
+      title={busy ? 'Signing out' : 'Sign out'}
       whileHover={{ y: -1 }}
       whileTap={{ scale: 0.94 }}
       className="flex items-center gap-1.5 px-3 py-1.5 rounded-lg border text-sm font-medium transition-colors"

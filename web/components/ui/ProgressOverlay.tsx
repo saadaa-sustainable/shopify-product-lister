@@ -7,6 +7,7 @@ import AnimatedNumber from '@/components/ui/AnimatedNumber'
 import { IconCheck, IconX, IconLoader } from '@/components/ui/icons'
 
 export interface ProgressItem {
+  id?: string
   label: string
   status: 'done' | 'error' | 'active'
 }
@@ -52,11 +53,18 @@ export default function ProgressOverlay({
   if (!mounted) return null
 
   const pct = total > 0 ? Math.min(1, current / total) : 0
+  const ariaMax = Math.max(total, 1)
+  const boundedCurrent = Math.min(Math.max(current, 0), ariaMax)
   const elapsed = startedAt ? now - startedAt : 0
   const eta = startedAt && current > 0 && current < total
     ? (elapsed / current) * (total - current)
     : null
-  const recent = (items ?? []).slice(-5)
+  const sourceItems = items ?? []
+  const recentStart = Math.max(0, sourceItems.length - 5)
+  const recent = sourceItems.slice(-5).map((item, offset) => ({
+    item,
+    key: item.id ?? `${item.label}-${recentStart + offset}`,
+  }))
 
   return createPortal(
     <AnimatePresence>
@@ -98,7 +106,15 @@ export default function ProgressOverlay({
             </div>
 
             {/* Bar */}
-            <div className="progress-track mt-5" aria-hidden>
+            <div
+              className="progress-track mt-5"
+              role="progressbar"
+              aria-label={title}
+              aria-valuemin={0}
+              aria-valuemax={ariaMax}
+              aria-valuenow={boundedCurrent}
+              aria-valuetext={`${Math.round(pct * 100)}%`}
+            >
               <motion.div
                 className="progress-fill w-full"
                 style={{ transformOrigin: 'left' }}
@@ -136,9 +152,9 @@ export default function ProgressOverlay({
                 style={{ background: 'var(--bg-muted)', border: '1px solid var(--border-soft)' }}
               >
                 <AnimatePresence initial={false} mode="popLayout">
-                  {recent.map((it, i) => (
+                  {recent.map(({ item: it, key }) => (
                     <motion.div
-                      key={`${it.label}-${i}`}
+                      key={key}
                       layout
                       initial={{ opacity: 0, y: 8 }}
                       animate={{ opacity: 1, y: 0 }}

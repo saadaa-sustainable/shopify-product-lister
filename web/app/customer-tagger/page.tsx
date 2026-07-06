@@ -227,6 +227,7 @@ export default function CustomerTaggerPage() {
   const customerName = selectedCustomer
     ? `${selectedCustomer.firstName} ${selectedCustomer.lastName}`.trim()
     : ''
+  const applyProgressTotal = Math.max(applyBatch.length, 1)
 
   return (
     <motion.div variants={stagger()} initial="hidden" animate="visible" className="space-y-5">
@@ -735,12 +736,12 @@ export default function CustomerTaggerPage() {
       <ProgressOverlay
         open={applying}
         title={`Applying ${applyBatch.length} ${plural(applyBatch.length, 'tag')}`}
-        current={0}
-        total={applyBatch.length}
+        current={applying ? applyProgressTotal : 0}
+        total={applyProgressTotal}
         phase={customerName
-          ? `Writing tags to ${customerName} — ${brand.storeDomain}`
-          : `Writing tags — ${brand.storeDomain}`}
-        items={applyBatch.map(t => ({ label: t, status: 'active' as const }))}
+          ? `Writing ${applyBatch.length} ${plural(applyBatch.length, 'tag')} to ${customerName} — ${brand.storeDomain}`
+          : `Writing ${applyBatch.length} ${plural(applyBatch.length, 'tag')} — ${brand.storeDomain}`}
+        items={applyBatch.map((t, i) => ({ id: `tag-${i}-${t}`, label: t, status: 'active' as const }))}
         startedAt={applyStartedAt ?? undefined}
       />
     </motion.div>

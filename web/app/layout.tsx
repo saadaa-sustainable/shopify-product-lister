@@ -26,9 +26,10 @@ export default async function RootLayout({ children }: { children: React.ReactNo
         <script dangerouslySetInnerHTML={{ __html: `
           (function(){
             try {
-              if (localStorage.getItem('theme') === 'dark') {
-                document.documentElement.classList.add('dark');
-              }
+              var root = document.documentElement;
+              var dark = localStorage.getItem('theme') === 'dark';
+              root.classList.toggle('dark', dark);
+              root.style.colorScheme = dark ? 'dark' : 'light';
             } catch(e) {}
           })();
         `}} />
