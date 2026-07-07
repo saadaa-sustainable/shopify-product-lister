@@ -379,7 +379,7 @@ export default function GraphicUploader() {
               </button>
               <span
                 className="cmf-countdown-bar absolute bottom-0 left-0 h-[2px] sm:h-[3px]"
-                style={{ background: 'var(--accent)' }}
+                style={{ background: 'var(--reef-cyan)' }}
               />
             </div>
           ))}

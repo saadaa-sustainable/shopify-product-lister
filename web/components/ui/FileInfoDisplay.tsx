@@ -1,4 +1,5 @@
-import { useEffect } from 'react';
+'use client';
+
 import { motion } from 'framer-motion';
 import { FileSpreadsheet } from 'lucide-react';
 
@@ -13,20 +14,16 @@ export default function FileInfo({ filename, rowCount }: FileInfoProps) {
       initial={{ opacity: 0, y: 10 }}
       animate={{ opacity: 1, y: 0 }}
       exit={{ opacity: 0, y: -10 }}
-      className="flex flex-col sm:flex-row items-start sm:items-center justify-between gap-2 sm:gap-3 rounded-lg sm:rounded-xl px-3 sm:px-4 py-3 sm:py-4 border"
-      style={{ background: 'var(--accent-warm-tint)', borderColor: 'rgba(240, 198, 30, 0.3)' }}
+      className="flex flex-col sm:flex-row items-start sm:items-center justify-between gap-2 sm:gap-3 rounded-lg sm:rounded-xl px-3 sm:px-4 py-3 sm:py-4 border border-[var(--glass-border)] bg-[var(--glass-bg)] backdrop-blur-lg shadow-[var(--shadow-sm)]"
     >
       <div className="flex items-center gap-2 sm:gap-3 min-w-0">
-        <div
-          className="w-8 h-8 sm:w-10 sm:h-10 rounded-lg sm:rounded-xl flex items-center justify-center flex-shrink-0"
-          style={{ background: 'rgba(240, 198, 30, 0.2)', border: '1px solid rgba(240, 198, 30, 0.35)' }}
-        >
-          <FileSpreadsheet className="w-4 h-4 sm:w-5 sm:h-5" aria-hidden="true" />
+        <div className="w-8 h-8 sm:w-10 sm:h-10 rounded-lg sm:rounded-xl flex items-center justify-center flex-shrink-0 brand-gradient-soft border border-[var(--glass-border)]">
+          <FileSpreadsheet className="w-4 h-4 sm:w-5 sm:h-5 text-[var(--reef-teal)]" aria-hidden="true" />
         </div>
         <div className="min-w-0">
-          <p className="text-xs sm:text-sm font-semibold truncate" style={{ color: 'var(--text-primary)' }}>{filename}</p>
-          <p className="text-[10px] sm:text-xs mt-0.5" style={{ color: 'var(--text-secondary)' }}>
-            {rowCount} product{rowCount !== 1 ? 's' : ''} ready
+          <p className="text-xs sm:text-sm font-semibold truncate text-[var(--text-primary)]">{filename}</p>
+          <p className="text-[10px] sm:text-xs mt-0.5 text-[var(--text-secondary)]">
+            <span className="font-mono tabular-nums">{rowCount}</span> product{rowCount !== 1 ? 's' : ''} ready
           </p>
         </div>
       </div>

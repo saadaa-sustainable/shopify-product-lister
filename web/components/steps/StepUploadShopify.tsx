@@ -175,10 +175,12 @@ export default function StepUploadShopify() {
 
   function fireConfetti() {
     import('canvas-confetti').then(({ default: confetti }) => {
+      // Reef Aurora burst palette — cyan → teal → emerald + violet/amber accents
+      const colors = ['#06B6D4', '#14B8A6', '#10B981', '#8B5CF6', '#F59E0B']
       const end = Date.now() + 900
       ;(function frame() {
-        confetti({ particleCount: 4, angle: 60, spread: 55, startVelocity: 45, scalar: 0.75, origin: { x: 0.02, y: 0.9 } })
-        confetti({ particleCount: 4, angle: 120, spread: 55, startVelocity: 45, scalar: 0.75, origin: { x: 0.98, y: 0.9 } })
+        confetti({ particleCount: 4, angle: 60, spread: 55, startVelocity: 45, scalar: 0.75, origin: { x: 0.02, y: 0.9 }, colors })
+        confetti({ particleCount: 4, angle: 120, spread: 55, startVelocity: 45, scalar: 0.75, origin: { x: 0.98, y: 0.9 }, colors })
         if (Date.now() < end) requestAnimationFrame(frame)
       })()
     }).catch(() => {})
@@ -207,7 +209,7 @@ export default function StepUploadShopify() {
           animate={{ opacity: 1, y: 0 }}
           transition={{ duration: 0.2, ease: EASE_OUT }}
           role="alert"
-          className="flex items-start gap-3 text-sm rounded-xl px-4 py-3 mb-6"
+          className="flex items-start gap-3 text-sm rounded-xl border px-4 py-3 mb-6"
           style={{ background: 'var(--warning-bg)', borderColor: 'var(--warning-border)', color: 'var(--warning-text)' }}
         >
           <svg viewBox="0 0 24 24" fill="none" stroke="currentColor" strokeWidth={2} strokeLinecap="round" strokeLinejoin="round" className="w-4 h-4 mt-0.5 flex-shrink-0" aria-hidden="true">
@@ -238,7 +240,7 @@ export default function StepUploadShopify() {
                 transition={{ duration: 0.2, ease: EASE_OUT }}
                 role="alert"
                 className="rounded-xl border p-4"
-                style={{ borderColor: 'rgba(192, 57, 43, 0.3)', background: 'var(--error-bg)' }}
+                style={{ borderColor: 'color-mix(in srgb, var(--error-mid) 35%, transparent)', background: 'var(--error-bg)' }}
               >
                 <p className="text-sm font-semibold mb-2" style={{ color: 'var(--error-text)' }}>
                   Upload blocked — {conflicts.length} duplicate{conflicts.length > 1 ? 's' : ''} found
@@ -299,7 +301,7 @@ export default function StepUploadShopify() {
       >
         <p className="text-sm mb-3" style={{ color: 'var(--text-secondary)' }}>
           This will create{' '}
-          <strong style={{ color: 'var(--text-primary)' }}>{total} product{total !== 1 ? 's' : ''}</strong>{' '}
+          <strong className="tabular-nums" style={{ color: 'var(--text-primary)' }}>{total} product{total !== 1 ? 's' : ''}</strong>{' '}
           as <strong style={{ color: 'var(--text-primary)' }}>drafts</strong> in Shopify. This cannot be undone automatically.
         </p>
         <div className="rounded-xl px-4 py-3 mb-4 space-y-1.5" style={{ background: 'var(--bg-muted)' }}>

@@ -2,26 +2,31 @@
 
 import { ReactNode } from 'react'
 import { motion } from 'framer-motion'
+import { cn } from '@/lib/utils'
+import { springSoft } from '@/lib/motion'
 
 interface Props {
   icon?: ReactNode
   title: string
   subtitle?: string
   children: ReactNode
+  /** Gradient-glow emphasis border (replaces the old yellow `accent`). */
   accent?: boolean
+  className?: string
 }
 
-export default function Card({ icon, title, subtitle, children, accent }: Props) {
+/**
+ * Glass card with optional gradient-emphasis border. Sits translucent over the
+ * Aurora field. Entrance uses the shared soft-spring variant.
+ */
+export default function Card({ icon, title, subtitle, children, accent, className }: Props) {
   return (
     <motion.div
-      initial={{ opacity: 0, y: 8 }}
+      initial={{ opacity: 0, y: 10 }}
       animate={{ opacity: 1, y: 0 }}
-      transition={{ duration: 0.3, ease: 'easeOut' }}
-      className="solid-card"
-      style={accent ? {
-        borderColor: 'rgba(240, 198, 30, 0.35)',
-        boxShadow: '0 0 0 1px rgba(240, 198, 30, 0.1), var(--shadow-md)',
-      } : undefined}
+      transition={springSoft}
+      className={cn('solid-card', accent && 'gradient-border', className)}
+      style={accent ? { boxShadow: 'var(--shadow-glow)' } : undefined}
     >
       {/* Card header */}
       <div
@@ -30,14 +35,14 @@ export default function Card({ icon, title, subtitle, children, accent }: Props)
       >
         {icon != null && (
           <div
-            className="w-7 h-7 sm:w-9 sm:h-9 rounded-lg sm:rounded-xl flex items-center justify-center text-sm sm:text-lg flex-shrink-0"
-            style={{ background: 'var(--accent-warm-tint)', border: '1px solid var(--border-warm)' }}
+            className="w-7 h-7 sm:w-9 sm:h-9 rounded-lg sm:rounded-xl flex items-center justify-center text-sm sm:text-lg flex-shrink-0 brand-gradient-soft"
+            aria-hidden="true"
           >
             {icon}
           </div>
         )}
         <div className="min-w-0">
-          <h2 className="font-bold text-xs sm:text-sm md:text-base leading-tight" style={{ color: 'var(--text-primary)' }}>
+          <h2 className="font-bold text-xs sm:text-sm md:text-base leading-tight font-display" style={{ color: 'var(--text-primary)' }}>
             {title}
           </h2>
           {subtitle && (

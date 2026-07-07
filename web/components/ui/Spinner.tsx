@@ -3,6 +3,7 @@ interface SpinnerProps {
   label?: string;
 }
 
+/** Reef-gradient spinner. */
 export function Spinner({ size = 18, label = 'Loading' }: SpinnerProps) {
   return (
     <span
@@ -14,7 +15,7 @@ export function Spinner({ size = 18, label = 'Loading' }: SpinnerProps) {
         height: size,
         display: 'inline-block',
         border: '2px solid var(--border-mid)',
-        borderTopColor: 'var(--accent-yellow)',
+        borderTopColor: 'var(--reef-teal)',
         borderRadius: '50%',
         flexShrink: 0,
       }}

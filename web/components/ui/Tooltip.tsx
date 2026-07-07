@@ -1,50 +1,50 @@
 'use client';
-import { useState, useId } from 'react';
 import type { ReactNode } from 'react';
+import * as TooltipPrimitive from '@radix-ui/react-tooltip';
+import { cn } from '@/lib/utils';
 
 interface TooltipProps {
   label: string;
   children: ReactNode;
+  /** side override (defaults to top) */
+  side?: 'top' | 'right' | 'bottom' | 'left';
 }
 
-export function Tooltip({ label, children }: TooltipProps) {
-  const [show, setShow] = useState(false);
-  const id = useId();
-
+/**
+ * Radix tooltip. Renders a glassy dark pill on hover/focus with proper
+ * positioning, escape, and aria-describedby wiring.
+ */
+export function Tooltip({ label, children, side = 'top' }: TooltipProps) {
   return (
-    <span
-      style={{ position: 'relative', display: 'inline-flex' }}
-      onMouseEnter={() => setShow(true)}
-      onMouseLeave={() => setShow(false)}
-      onFocus={() => setShow(true)}
-      onBlur={() => setShow(false)}
-    >
-      <span aria-describedby={show ? id : undefined}>
-        {children}
-      </span>
-      {show && (
-        <span
-          id={id}
-          role="tooltip"
-          style={{
-            position: 'absolute',
-            bottom: '100%',
-            left: '50%',
-            transform: 'translateX(-50%)',
-            marginBottom: 'var(--space-1)',
-            padding: '4px 8px',
-            borderRadius: 'var(--radius-sm)',
-            background: 'var(--text-primary)',
-            color: 'var(--bg-base)',
-            fontSize: 'var(--text-xs)',
-            whiteSpace: 'nowrap',
-            zIndex: 30,
-            pointerEvents: 'none',
-          }}
-        >
-          {label}
-        </span>
-      )}
-    </span>
+    <TooltipPrimitive.Provider delayDuration={200}>
+      <TooltipPrimitive.Root>
+        <TooltipPrimitive.Trigger asChild>
+          <span className="inline-flex">{children}</span>
+        </TooltipPrimitive.Trigger>
+        <TooltipPrimitive.Portal>
+          <TooltipPrimitive.Content
+            side={side}
+            sideOffset={6}
+            className={cn(
+              'z-[70] px-2.5 py-1 rounded-md text-xs font-medium select-none',
+              'animate-in fade-in zoom-in-95',
+            )}
+            style={{
+              background: 'var(--text-primary)',
+              color: 'var(--bg-base)',
+              boxShadow: 'var(--shadow-md)',
+              maxWidth: 240,
+            }}
+          >
+            {label}
+            <TooltipPrimitive.Arrow
+              style={{ fill: 'var(--text-primary)' }}
+              width={10}
+              height={6}
+            />
+          </TooltipPrimitive.Content>
+        </TooltipPrimitive.Portal>
+      </TooltipPrimitive.Root>
+    </TooltipPrimitive.Provider>
   );
 }

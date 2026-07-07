@@ -1,6 +1,8 @@
 'use client';
 import { useId, type ReactNode } from 'react';
+import * as TabsPrimitive from '@radix-ui/react-tabs';
 import { motion } from 'framer-motion';
+import { cn } from '@/lib/utils';
 
 interface Tab<T extends string> {
   id: T;
@@ -13,55 +15,49 @@ interface TabsProps<T extends string> {
   onChange: (id: T) => void;
 }
 
+/**
+ * Radix Tabs (single tablist) preserving the v1 `tabs/active/onChange` API.
+ * The active indicator is a brand-gradient pill animated via layoutId.
+ */
 export function Tabs<T extends string>({ tabs, active, onChange }: TabsProps<T>) {
   const uid = useId();
   return (
-    <div
-      role="tablist"
-      style={{
-        display: 'inline-flex',
-        gap: 'var(--space-1)',
-        background: 'var(--bg-muted)',
-        padding: 'var(--space-1)',
-        borderRadius: 'var(--radius-md)',
-      }}
-    >
-      {tabs.map((t) => (
-        <button
-          key={t.id}
-          role="tab"
-          aria-selected={active === t.id}
-          onClick={() => onChange(t.id)}
-          style={{
-            position: 'relative',
-            padding: 'var(--space-2) 14px',
-            borderRadius: 'var(--radius-sm)',
-            border: 'none',
-            background: 'transparent',
-            cursor: 'pointer',
-            fontSize: 'var(--text-sm)',
-            fontWeight: 600,
-            color: active === t.id ? 'var(--text-primary)' : 'var(--text-secondary)',
-            minHeight: 44,
-            transition: 'color var(--dur-fast) var(--ease-out)',
-          }}
-        >
-          {active === t.id && (
-            <motion.span
-              layoutId={`tab-bg-${uid}`}
-              style={{
-                position: 'absolute',
-                inset: 0,
-                background: 'var(--bg-white)',
-                borderRadius: 'var(--radius-sm)',
-                boxShadow: 'var(--shadow-xs)',
-                zIndex: -1,
-              }}
-            />
-          )}
-          {t.label}
-        </button>
-      ))}
-    </div>
+    <TabsPrimitive.Root value={active} onValueChange={(v) => onChange(v as T)} asChild>
+      <TabsPrimitive.List
+        className="inline-flex gap-1 p-1 rounded-xl"
+        style={{ background: 'var(--bg-muted)', border: '1px solid var(--border-soft)' }}
+        // Loop is handled by Radix; key activation default is automatic.
+      >
+        {tabs.map((t) => {
+          const isActive = active === t.id;
+          return (
+            <TabsPrimitive.Trigger key={t.id} value={t.id} asChild>
+              <button
+                className={cn(
+                  'relative px-3.5 py-2 rounded-lg text-sm font-semibold min-h-[44px]',
+                  'transition-colors focus-visible:outline-none focus-visible:ring-2 focus-visible:ring-[var(--ring)]',
+                )}
+                style={{
+                  color: isActive ? '#FFFFFF' : 'var(--text-secondary)',
+                }}
+              >
+                {isActive && (
+                  <motion.span
+                    layoutId={`tab-bg-${uid}`}
+                    className="absolute inset-0 rounded-lg -z-10"
+                    style={{
+                      background: 'linear-gradient(135deg, var(--reef-cyan), var(--reef-teal))',
+                      boxShadow: '0 2px 10px rgba(6,182,212,0.32)',
+                    }}
+                    transition={{ type: 'spring', stiffness: 420, damping: 30 }}
+                  />
+                )}
+                {t.label}
+              </button>
+            </TabsPrimitive.Trigger>
+          );
+        })}
+      </TabsPrimitive.List>
+    </TabsPrimitive.Root>
   );
 }

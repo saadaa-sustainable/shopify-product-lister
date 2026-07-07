@@ -176,7 +176,7 @@ export default function ImageCard({
             aria-pressed={bulkMode}
             className="flex-shrink-0 text-[10px] sm:text-xs font-medium px-1.5 sm:px-2.5 py-0.5 sm:py-1 rounded-lg border transition hover:opacity-80 active:scale-[0.98]"
             style={bulkMode
-              ? { background: 'var(--accent)', color: '#fff', borderColor: 'var(--accent)' }
+              ? { background: 'var(--reef-cyan)', color: 'var(--primary-foreground)', borderColor: 'var(--reef-cyan)' }
               : { background: 'var(--surface2)', color: 'var(--text3)', borderColor: 'var(--border2)' }
             }
           >
@@ -219,11 +219,11 @@ export default function ImageCard({
                   {showPlaceholder && (
                     <div
                       className="w-16 h-16 sm:w-28 sm:h-28 rounded-md sm:rounded-lg border-2 border-dashed flex-shrink-0 flex items-center justify-center"
-                      style={{ borderColor: 'var(--accent)', background: 'var(--accent-soft)' }}
+                      style={{ borderColor: 'var(--reef-cyan)', background: 'var(--accent-soft)' }}
                       onDragOver={e => e.preventDefault()}
                       onDrop={e => { e.preventDefault(); setDragOver(null); onDropImage(i) }}
                     >
-                      <span className="text-sm sm:text-xl font-bold pointer-events-none tabular-nums" style={{ color: 'var(--accent)' }}>
+                      <span className="text-sm sm:text-xl font-bold pointer-events-none tabular-nums" style={{ color: 'var(--reef-cyan)' }}>
                         {draggingFrom !== null ? (draggingFrom < i ? i : i + 1) : ''}
                       </span>
                     </div>
@@ -240,7 +240,7 @@ export default function ImageCard({
                     onContextMenu={e => e.preventDefault()}
                     className={`relative group ${bulkMode ? 'cursor-pointer' : 'cursor-grab active:cursor-grabbing'}`}
                     style={{
-                      outline: !bulkMode && dragOver === i && !isDragSource ? '2px solid var(--accent)' : '2px solid transparent',
+                      outline: !bulkMode && dragOver === i && !isDragSource ? '2px solid var(--reef-cyan)' : '2px solid transparent',
                       borderRadius: '8px',
                       transition: 'outline 0.1s, opacity 0.15s',
                       opacity: isDeleting ? 0.4 : isDragSource ? 0.35 : 1,
@@ -278,13 +278,13 @@ export default function ImageCard({
                     {bulkMode && (
                       <div
                         className="absolute inset-0 rounded-md sm:rounded-lg flex items-center justify-center transition-colors pointer-events-none"
-                        style={{ background: isSelected ? 'rgba(240,198,30,0.40)' : 'rgba(28,25,23,0.18)' }}
+                        style={{ background: isSelected ? 'color-mix(in srgb, var(--reef-cyan) 40%, transparent)' : 'rgba(28,25,23,0.18)' }}
                       >
                         <div
                           className="w-5 h-5 sm:w-6 sm:h-6 rounded-full border-2 flex items-center justify-center transition-all"
                           style={{
                             borderColor: '#fff',
-                            background: isSelected ? 'var(--accent)' : 'rgba(255,255,255,0.2)',
+                            background: isSelected ? 'var(--reef-cyan)' : 'rgba(255,255,255,0.2)',
                           }}
                         >
                           {isSelected && (
@@ -303,7 +303,7 @@ export default function ImageCard({
                         disabled={isDeleting}
                         aria-label="Delete image"
                         className="absolute top-0.5 right-0.5 sm:top-1 sm:right-1 z-10 w-5 h-5 sm:w-7 sm:h-7 flex items-center justify-center rounded-full transition hover:scale-110 active:scale-95"
-                        style={{ background: 'var(--error-text)', color: '#fff', boxShadow: '0 1px 4px rgba(0,0,0,0.3)' }}
+                        style={{ background: 'var(--error-mid)', color: '#fff', boxShadow: '0 1px 4px rgba(0,0,0,0.3)' }}
                         title="Delete image"
                       >
                         <svg viewBox="0 0 24 24" fill="none" stroke="currentColor" strokeWidth={2.5} strokeLinecap="round" strokeLinejoin="round" className="w-2.5 h-2.5 sm:w-3.5 sm:h-3.5" aria-hidden="true">

@@ -202,9 +202,14 @@ export default function ColorRepository() {
       {/* Header */}
       <div className="flex items-start justify-between gap-3">
         <div>
-          <h1 className="text-lg sm:text-2xl font-bold tracking-tight" style={{ color: 'var(--text)' }}>
+          <h1 className="text-lg sm:text-2xl font-bold tracking-tight font-display" style={{ color: 'var(--text)' }}>
             Color repository
           </h1>
+          <span
+            className="block mt-1 h-1 w-16 rounded-full"
+            style={{ background: 'linear-gradient(90deg, var(--accent-violet), var(--reef-cyan), var(--reef-emerald), var(--accent-amber), var(--accent-pink))' }}
+            aria-hidden="true"
+          />
           <p className="text-xs sm:text-sm mt-0.5 tabular-nums" style={{ color: 'var(--text3)' }}>
             {loading
               ? 'Loading swatches…'
@@ -315,7 +320,7 @@ export default function ColorRepository() {
                 className="rounded-xl sm:rounded-2xl border overflow-hidden flex flex-col"
                 style={{
                   background: 'var(--surface)',
-                  borderColor: st === 'off' ? 'var(--accent-sand)' : 'var(--border)',
+                  borderColor: st === 'off' ? 'var(--warning-mid)' : 'var(--border)',
                   boxShadow: 'var(--shadow-sm)',
                 }}
               >
@@ -500,7 +505,7 @@ export default function ColorRepository() {
                         className="rounded-xl border overflow-hidden"
                         style={{
                           background: 'var(--bg-white)',
-                          borderColor: st === 'off' ? 'var(--accent-sand)' : 'var(--border)',
+                          borderColor: st === 'off' ? 'var(--warning-mid)' : 'var(--border)',
                         }}
                       >
                         <a

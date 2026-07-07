@@ -5,7 +5,7 @@ import { useRouter } from 'next/navigation'
 import { motion } from 'framer-motion'
 import { Button } from '@/components/ui/Button'
 import { Input } from '@/components/ui/Input'
-import { stagger } from '@/lib/motion'
+import { stagger, springPop } from '@/lib/motion'
 
 export default function LoginPage() {
   const router = useRouter()
@@ -40,21 +40,8 @@ export default function LoginPage() {
   }
 
   return (
-    <div
-      className="min-h-dvh flex items-center justify-center px-4 py-12"
-      style={{ background: 'var(--bg-base)' }}
-    >
-      {/* Subtle warm radial glow — background only, non-interactive */}
-      <div
-        aria-hidden="true"
-        className="fixed inset-0 pointer-events-none"
-        style={{
-          background:
-            'radial-gradient(ellipse 60% 50% at 50% 40%, rgba(240,198,30,0.08) 0%, transparent 70%)',
-        }}
-      />
-
-      {/* Orchestrated entrance: one stagger container, children fade-in-up */}
+    <div className="min-h-dvh flex items-center justify-center px-4 py-12 app-canvas">
+      {/* Orchestrated entrance: one stagger container, children spring in */}
       <motion.div
         variants={stagger.container}
         initial="hidden"
@@ -63,37 +50,32 @@ export default function LoginPage() {
       >
         {/* ── Branding ── */}
         <motion.div variants={stagger.item} className="text-center mb-8">
-          <div
-            className="w-14 h-14 rounded-2xl flex items-center justify-center text-xl font-bold mx-auto mb-4"
-            style={{
-              background: 'var(--accent-yellow)',
-              color: 'var(--text-primary)',
-              boxShadow: '0 2px 16px rgba(240,198,30,0.22)',
-            }}
+          <motion.div
+            initial={{ opacity: 0, scale: 0.7, rotate: -8 }}
+            animate={{ opacity: 1, scale: 1, rotate: 0 }}
+            transition={springPop}
+            className="w-14 h-14 rounded-2xl brand-gradient-animated flex items-center justify-center text-xl font-bold font-display text-white mx-auto mb-4"
+            style={{ boxShadow: 'var(--shadow-glow)' }}
             aria-hidden="true"
           >
             S
-          </div>
+          </motion.div>
           <h1
-            className="text-2xl font-bold tracking-tight"
+            className="text-2xl font-bold tracking-tight font-display"
             style={{ color: 'var(--text-primary)' }}
           >
-            Saadaa Product Lister
+            Saadaa <span className="text-brand-gradient">Product Lister</span>
           </h1>
           <p className="text-sm mt-1.5" style={{ color: 'var(--text-tertiary)' }}>
             Sign in with your team account
           </p>
         </motion.div>
 
-        {/* ── Login card — solid surface (not glass) ── */}
+        {/* ── Login card — floating glass with gradient ring ── */}
         <motion.div
           variants={stagger.item}
-          className="rounded-2xl p-6 sm:p-8"
-          style={{
-            background: 'var(--bg-white)',
-            border: '1px solid var(--border-soft)',
-            boxShadow: 'var(--shadow-md)',
-          }}
+          className="glass-card gradient-border rounded-2xl p-6 sm:p-8"
+          style={{ boxShadow: 'var(--shadow-lg)' }}
         >
           <form onSubmit={handleSubmit} noValidate>
             <div className="space-y-5">
@@ -147,10 +129,9 @@ export default function LoginPage() {
                   <button
                     type="button"
                     onClick={() => setShowPw(v => !v)}
-                    className="absolute right-3 top-1/2 -translate-y-1/2 transition-opacity hover:opacity-70 focus-visible:outline focus-visible:outline-2 focus-visible:outline-offset-2 rounded"
+                    className="absolute right-3 top-1/2 -translate-y-1/2 transition-opacity hover:opacity-70 focus-visible:outline-none focus-visible:ring-2 focus-visible:ring-[var(--ring)] rounded"
                     style={{
                       color: 'var(--text-tertiary)',
-                      outlineColor: 'var(--accent-yellow)',
                       minWidth: 24,
                       minHeight: 24,
                     }}

@@ -3,6 +3,7 @@
 import { useRouter } from 'next/navigation'
 import { motion } from 'framer-motion'
 import { LogOut } from 'lucide-react'
+import { cn } from '@/lib/utils'
 
 export default function LogoutButton() {
   const router = useRouter()
@@ -16,15 +17,15 @@ export default function LogoutButton() {
   return (
     <motion.button
       onClick={logout}
-      whileHover={{ scale: 1.02 }}
-      whileTap={{ scale: 0.95 }}
+      whileTap={{ scale: 0.94 }}
       aria-label="Sign out"
-      className="flex items-center gap-1.5 px-3 py-1.5 rounded-lg border text-sm font-medium transition-colors"
-      style={{
-        color: 'var(--text-secondary)',
-        borderColor: 'var(--border-mid)',
-        background: 'var(--bg-muted)',
-      }}
+      className={cn(
+        'flex items-center justify-center gap-1.5 px-3 min-h-[44px] min-w-[44px] rounded-full text-sm font-medium',
+        'bg-[var(--glass-bg)] border border-[var(--glass-border)] backdrop-blur-[var(--glass-blur)]',
+        'text-[var(--text-secondary)] transition-colors',
+        'hover:text-[var(--error-text)] hover:border-[var(--error-mid)] hover:bg-[var(--error-bg)]',
+        'focus-visible:outline-none focus-visible:ring-2 focus-visible:ring-[var(--ring)]',
+      )}
     >
       <LogOut className="w-4 h-4" aria-hidden="true" />
       <span className="hidden sm:block">Sign out</span>

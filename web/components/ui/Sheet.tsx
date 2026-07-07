@@ -1,0 +1,59 @@
+'use client';
+
+import type { ReactNode } from 'react';
+import * as DialogPrimitive from '@radix-ui/react-dialog';
+import { motion } from 'framer-motion';
+import { backdrop } from '@/lib/motion';
+import { cn } from '@/lib/utils';
+
+interface SheetProps {
+  open: boolean;
+  onOpenChange: (open: boolean) => void;
+  children: ReactNode;
+  side?: 'left' | 'right';
+  width?: number;
+}
+
+/**
+ * Radix-backed slide-in sheet (used for the mobile nav drawer).
+ * Glass surface, spring slide, backdrop dim + blur.
+ */
+export function Sheet({ open, onOpenChange, children, side = 'left', width = 280 }: SheetProps) {
+  const isLeft = side === 'left';
+  return (
+    <DialogPrimitive.Root open={open} onOpenChange={onOpenChange}>
+      <DialogPrimitive.Portal>
+        <DialogPrimitive.Overlay asChild>
+          <motion.div
+            variants={backdrop}
+            initial="hidden"
+            animate="visible"
+            exit="exit"
+            className="fixed inset-0 z-[60]"
+            style={{ background: 'rgba(7, 41, 43, 0.4)', backdropFilter: 'blur(3px)', WebkitBackdropFilter: 'blur(3px)' }}
+          />
+        </DialogPrimitive.Overlay>
+        <DialogPrimitive.Content asChild>
+          <motion.div
+            initial={{ x: isLeft ? -width : width, opacity: 0.6 }}
+            animate={{ x: 0, opacity: 1 }}
+            exit={{ x: isLeft ? -width : width, opacity: 0.6 }}
+            transition={{ type: 'spring', stiffness: 360, damping: 34 }}
+            className={cn('glass-card fixed top-0 bottom-0 z-[60] p-0 outline-none')}
+            style={{
+              [isLeft ? 'left' : 'right']: 0,
+              width,
+              maxWidth: '85vw',
+              borderLeft: isLeft ? 'none' : '1px solid var(--glass-border)',
+              borderRight: isLeft ? '1px solid var(--glass-border)' : 'none',
+              borderRadius: isLeft ? '0 var(--radius-xl) var(--radius-xl) 0' : 'var(--radius-xl) 0 0 var(--radius-xl)',
+            }}
+          >
+            <DialogPrimitive.Description className="sr-only">Navigation drawer</DialogPrimitive.Description>
+            {children}
+          </motion.div>
+        </DialogPrimitive.Content>
+      </DialogPrimitive.Portal>
+    </DialogPrimitive.Root>
+  );
+}

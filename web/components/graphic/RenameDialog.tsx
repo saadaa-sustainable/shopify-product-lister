@@ -30,7 +30,7 @@ export default function RenameDialog({ open, sku, count, title, onCancel, onConf
         </p>
         <div className="flex gap-3 w-full">
           <Button variant="secondary" onClick={onCancel} className="flex-1">Cancel</Button>
-          <Button onClick={onConfirm} className="flex-1" style={{ background: 'var(--accent)', color: '#fff' }}>Rename</Button>
+          <Button onClick={onConfirm} className="flex-1" style={{ background: 'var(--reef-cyan)', color: 'var(--primary-foreground)' }}>Rename</Button>
         </div>
       </div>
     </Modal>

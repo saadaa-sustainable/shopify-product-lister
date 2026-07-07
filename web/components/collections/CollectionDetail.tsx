@@ -308,7 +308,7 @@ export default function CollectionDetail({ id, title, onBack }: Props) {
                     target="_blank"
                     rel="noreferrer"
                     className="flex-1 text-center text-xs font-semibold py-2 rounded-lg transition-colors hover:opacity-90"
-                    style={{ background: 'var(--accent-soft)', color: 'var(--text)' }}
+                    style={{ background: 'var(--warning-bg)', color: 'var(--warning-text)' }}
                   >
                     Edit in Shopify
                   </a>
@@ -348,7 +348,7 @@ export default function CollectionDetail({ id, title, onBack }: Props) {
                         <span
                           className="absolute top-1.5 right-1.5 w-2 h-2 rounded-full"
                           style={{
-                            background: p.status === 'ACTIVE' ? 'var(--success-mid)' : p.status === 'DRAFT' ? 'var(--accent-sand)' : 'var(--text3)',
+                            background: p.status === 'ACTIVE' ? 'var(--success-mid)' : p.status === 'DRAFT' ? 'var(--warning-mid)' : 'var(--text3)',
                             boxShadow: '0 0 0 2px var(--surface)',
                           }}
                           title={p.status}

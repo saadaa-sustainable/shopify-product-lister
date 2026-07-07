@@ -2,6 +2,7 @@
 
 import { useWizard, currentStep } from '@/context/wizard'
 import { motion } from 'framer-motion'
+import { springSoft, springSnappy } from '@/lib/motion'
 import { Check } from 'lucide-react'
 
 const STEPS = [
@@ -17,35 +18,61 @@ export default function Stepper() {
 
   return (
     <>
-      {/* Desktop: horizontal bar */}
+      {/* Desktop: horizontal bar — glass surface over the aurora field */}
       <div
         className="hidden md:flex items-center px-6 py-3 border-b gap-0"
-        style={{ background: 'var(--bg-surface)', borderColor: 'var(--border-soft)' }}
+        style={{
+          background: 'var(--glass-bg)',
+          borderColor: 'var(--glass-border)',
+          backdropFilter: 'blur(var(--glass-blur)) saturate(140%)',
+          WebkitBackdropFilter: 'blur(var(--glass-blur)) saturate(140%)',
+        }}
       >
         {STEPS.map((s, i) => (
           <div key={s.n} className="flex items-center flex-1 last:flex-none">
             <div className="flex items-center gap-2">
-              <motion.div
-                initial={false}
-                animate={{
-                  scale: s.n === cur ? 1.05 : 1,
-                }}
-                transition={{ duration: 0.2, ease: [0.22, 1, 0.36, 1] }}
-                className="w-8 h-8 rounded-full flex items-center justify-center text-xs font-bold flex-shrink-0"
-                style={
-                  s.n < cur
-                    ? { background: 'var(--success-alt)', color: '#fff' }
-                    : s.n === cur
-                    ? {
-                        background: 'var(--accent-yellow)',
-                        color: 'var(--text-primary)',
-                        boxShadow: '0 0 0 4px rgba(240, 198, 30, 0.15)',
-                      }
-                    : { background: 'var(--bg-muted)', color: 'var(--text-tertiary)', border: '1px solid var(--border-mid)' }
-                }
-              >
-                {s.n < cur ? <Check className="w-4 h-4" aria-hidden="true" /> : s.n}
-              </motion.div>
+              <div className="relative flex-shrink-0">
+                {/* Active ring — layoutId lets it glide between steps */}
+                {s.n === cur && (
+                  <motion.span
+                    layoutId="stepper-active-ring"
+                    transition={springSnappy}
+                    className="absolute -inset-1 rounded-full"
+                    style={{
+                      boxShadow:
+                        '0 0 0 2px var(--reef-cyan), 0 0 18px color-mix(in srgb, var(--reef-cyan) 50%, transparent)',
+                    }}
+                    aria-hidden="true"
+                  />
+                )}
+                <motion.div
+                  initial={false}
+                  animate={{ scale: s.n === cur ? 1.05 : 1 }}
+                  transition={springSoft}
+                  className="w-8 h-8 rounded-full flex items-center justify-center text-xs font-bold tabular-nums"
+                  style={
+                    s.n < cur
+                      ? {
+                          background: 'linear-gradient(135deg, var(--reef-teal), var(--reef-emerald))',
+                          color: '#fff',
+                        }
+                      : s.n === cur
+                      ? {
+                          background:
+                            'linear-gradient(135deg, var(--reef-cyan), var(--reef-teal), var(--reef-emerald))',
+                          color: '#fff',
+                          boxShadow: 'var(--shadow-glow)',
+                        }
+                      : {
+                          background: 'var(--bg-muted)',
+                          color: 'var(--text-tertiary)',
+                          border: '1px solid var(--border-mid)',
+                        }
+                  }
+                >
+                  {s.n < cur ? <Check className="w-4 h-4" aria-hidden="true" /> : s.n}
+                </motion.div>
+              </div>
               <span
                 className="text-sm font-medium"
                 style={{
@@ -57,13 +84,18 @@ export default function Stepper() {
               </span>
             </div>
             {i < STEPS.length - 1 && (
-              <motion.div
-                initial={false}
-                animate={{ scaleX: s.n < cur ? 1 : 0.3, opacity: s.n < cur ? 1 : 0.5 }}
-                transition={{ duration: 0.25, ease: [0.22, 1, 0.36, 1] }}
-                className="flex-1 mx-3 h-px origin-left"
-                style={{ background: s.n < cur ? 'var(--success-alt)' : 'var(--border-mid)' }}
-              />
+              <div
+                className="flex-1 mx-3 h-[3px] rounded-full overflow-hidden"
+                style={{ background: 'var(--border-mid)' }}
+              >
+                {/* Gradient progress fill — springs open as steps complete */}
+                <motion.div
+                  initial={false}
+                  animate={{ scaleX: s.n < cur ? 1 : 0 }}
+                  transition={springSoft}
+                  className="h-full w-full origin-left rounded-full brand-gradient"
+                />
+              </div>
             )}
           </div>
         ))}
@@ -74,10 +106,10 @@ export default function Stepper() {
         <motion.div
           initial={{ y: 20, opacity: 0 }}
           animate={{ y: 0, opacity: 1 }}
-          transition={{ duration: 0.25, ease: [0.22, 1, 0.36, 1], delay: 0.2 }}
-          className="solid-card px-5 py-3 flex items-center justify-between"
+          transition={{ ...springSoft, delay: 0.2 }}
+          className="glass-card px-5 py-3 flex items-center justify-between"
         >
-          <span className="text-xs font-medium" style={{ color: 'var(--text-tertiary)' }}>
+          <span className="text-xs font-medium tabular-nums" style={{ color: 'var(--text-tertiary)' }}>
             Step {cur} of {STEPS.length}
           </span>
           <div className="flex items-center gap-1.5">
@@ -85,23 +117,26 @@ export default function Stepper() {
               <motion.div
                 key={s.n}
                 initial={false}
-                animate={{
-                  scaleX: s.n === cur ? 1 : 0.33,
-                }}
-                transition={{ duration: 0.2, ease: [0.22, 1, 0.36, 1] }}
-                className="rounded-full h-2 w-6"
+                animate={{ scaleX: s.n === cur ? 1 : 0.33 }}
+                transition={springSoft}
+                className={`rounded-full h-2 w-6 ${s.n === cur ? 'brand-gradient' : ''}`}
                 style={{
                   transformOrigin: 'left',
-                  background: s.n === cur
-                    ? 'var(--accent-yellow)'
-                    : s.n < cur
-                    ? 'var(--success-alt)'
-                    : 'var(--border-mid)',
+                  background:
+                    s.n === cur
+                      ? undefined
+                      : s.n < cur
+                      ? 'var(--reef-emerald)'
+                      : 'var(--border-mid)',
+                  boxShadow:
+                    s.n === cur
+                      ? '0 0 8px color-mix(in srgb, var(--reef-cyan) 55%, transparent)'
+                      : 'none',
                 }}
               />
             ))}
           </div>
-          <span className="text-sm font-semibold" style={{ color: 'var(--text-primary)' }}>
+          <span className="text-sm font-semibold font-display" style={{ color: 'var(--text-primary)' }}>
             {STEPS.find(s => s.n === cur)?.label}
           </span>
         </motion.div>

@@ -1,5 +1,6 @@
 type Status = 'success' | 'warning' | 'error' | 'info';
 
+/* Reef Aurora status tints — soft -bg fills with -text foregrounds. */
 const statusMap: Record<Status, { bg: string; fg: string }> = {
   success: { bg: 'var(--success-bg)', fg: 'var(--success-text)' },
   warning: { bg: 'var(--warning-bg)', fg: 'var(--warning-text)' },
@@ -16,21 +17,16 @@ export function StatusPill({ status, label }: StatusPillProps) {
   const c = statusMap[status];
   return (
     <span
+      className="inline-flex items-center gap-1 rounded-full px-2.5 py-1 text-xs font-semibold"
       style={{
-        display: 'inline-flex',
-        alignItems: 'center',
-        gap: 'var(--space-1)',
-        padding: '4px 10px',
-        borderRadius: 'var(--radius-full)',
         background: c.bg,
         color: c.fg,
-        fontSize: 'var(--text-xs)',
-        fontWeight: 600,
+        boxShadow: 'inset 0 0 0 1px color-mix(in srgb, currentColor 18%, transparent)',
       }}
     >
       <span
         aria-hidden="true"
-        style={{ width: 6, height: 6, borderRadius: '50%', background: 'currentColor', flexShrink: 0 }}
+        className="h-1.5 w-1.5 shrink-0 rounded-full bg-current"
       />
       {label}
     </span>

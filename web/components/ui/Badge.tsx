@@ -1,4 +1,5 @@
 import type { CSSProperties, ReactNode } from 'react';
+import { cn } from '@/lib/utils';
 
 type Tone = 'default' | 'success' | 'warning' | 'error' | 'info';
 
@@ -15,12 +16,12 @@ const toneStyle: Record<Exclude<Tone, 'default'>, CSSProperties> = {
   info:    { background: 'var(--info-bg)',     color: 'var(--info-text)' },
 };
 
-export function Badge({ children, className = '', tone = 'default' }: BadgeProps) {
+export function Badge({ children, className, tone = 'default' }: BadgeProps) {
   if (tone === 'default') {
-    return <span className={`badge badge-yellow ${className}`}>{children}</span>;
+    return <span className={cn('badge badge-yellow', className)}>{children}</span>;
   }
   return (
-    <span className={`badge ${className}`} style={toneStyle[tone]}>
+    <span className={cn('badge', className)} style={toneStyle[tone]}>
       {children}
     </span>
   );

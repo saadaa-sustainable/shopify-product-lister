@@ -264,7 +264,7 @@ export default function CustomerTaggerPage() {
 
                   <div style={{ background: 'var(--bg-surface)', borderRadius: 'var(--radius-md)', padding: 'var(--space-3)' }}>
                     <h4 className="font-semibold text-xs sm:text-sm mb-1 sm:mb-2 flex items-center gap-1.5" style={{ color: 'var(--text-primary)' }}>
-                      <span className="w-1.5 h-1.5 sm:w-2 sm:h-2 rounded-full flex-shrink-0" style={{ background: 'var(--accent-yellow)' }} aria-hidden="true" />
+                      <span className="w-1.5 h-1.5 sm:w-2 sm:h-2 rounded-full flex-shrink-0" style={{ background: 'var(--reef-emerald)' }} aria-hidden="true" />
                       Dynamic
                     </h4>
                     <p className="text-xs sm:text-xs" style={{ color: 'var(--text-secondary)' }}>
@@ -339,7 +339,7 @@ export default function CustomerTaggerPage() {
                   onClick={() => computeProperties(c)}
                   className="px-4 sm:px-5 py-3 sm:py-4 flex justify-between items-center text-left border-b sm:border-r sm:last:border-r-0 last:border-b-0 transition-colors"
                   style={{ borderColor: 'var(--border-soft)', minHeight: 44 }}
-                  whileHover={{ backgroundColor: 'var(--bg-ecru)' }}
+                  whileHover={{ backgroundColor: 'var(--accent-warm-tint)' }}
                   whileTap={{ scale: 0.98 }}
                 >
                   <div className="min-w-0 flex-1">
@@ -466,8 +466,8 @@ export default function CustomerTaggerPage() {
                   <span className="flex items-center" aria-hidden="true" style={{ color: 'var(--text-secondary)' }}>{groupIcons[group] || <Pin className="w-4 h-4 sm:w-[18px] sm:h-[18px]" />}</span>
                   <p className="font-semibold text-xs sm:text-sm" style={{ color: 'var(--text-primary)' }}>{group}</p>
                   <span
-                    className="ml-auto badge-yellow text-xs sm:text-xs"
-                    style={{ fontVariantNumeric: 'tabular-nums' }}
+                    className="ml-auto badge text-xs sm:text-xs"
+                    style={{ fontVariantNumeric: 'tabular-nums', background: 'var(--success-bg)', color: 'var(--success-text)' }}
                   >
                     {props.length}
                   </span>

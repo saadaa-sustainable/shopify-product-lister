@@ -25,3 +25,16 @@ export { default as FileInfoDisplay } from './FileInfoDisplay';
 export { default as HelpTips } from './HelpTips';
 export { default as Skeleton } from './Skeleton';
 export { default as VirtualTable } from './VirtualTable';
+// Radix wrappers (Reef Aurora v3)
+export { Sheet } from './Sheet';
+export { Avatar } from './Avatar';
+export { Separator } from './Separator';
+export { ScrollArea } from './ScrollArea';
+export {
+  DropdownMenu,
+  DropdownMenuTrigger,
+  DropdownMenuContent,
+  DropdownMenuItem,
+  DropdownMenuSeparator,
+  DropdownMenuLabel,
+} from './DropdownMenu';

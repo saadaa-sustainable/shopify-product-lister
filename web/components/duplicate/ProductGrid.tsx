@@ -31,8 +31,8 @@ export function ProductGrid({ products, activeSelected, onToggle }: Props) {
             onClick={() => onToggle(p.gid)}
             className="flex flex-col p-2 sm:p-3 rounded-xl border cursor-pointer transition-colors"
             style={{
-              borderColor: isSelected ? 'var(--accent-yellow)' : 'var(--border-soft)',
-              background: isSelected ? 'var(--accent-soft)' : 'var(--bg-white)',
+              borderColor: isSelected ? 'var(--accent-purple)' : 'var(--border-soft)',
+              background: isSelected ? 'var(--accent-purple-bg)' : 'var(--bg-white)',
             }}
             whileHover={{ y: -2 }}
             whileTap={{ scale: 0.99 }}

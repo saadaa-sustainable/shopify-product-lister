@@ -224,7 +224,7 @@ function MetaobjectCreateForm({ definitionId, typeName, onCancel, onCreated }: {
   const compact = 'min-h-[36px] px-2.5 py-1.5 text-sm'
 
   return (
-    <div className="rounded-xl border p-3 space-y-3" style={{ borderColor: 'var(--accent-sand)', background: 'var(--bg-white)' }}>
+    <div className="rounded-xl border p-3 space-y-3" style={{ borderColor: 'var(--accent-amber)', background: 'var(--bg-white)' }}>
       <div className="flex items-center justify-between">
         <h5 className="text-sm font-bold" style={{ color: 'var(--text)' }}>New {typeName}</h5>
         <button type="button" onClick={onCancel} className="text-xs font-medium" style={{ color: 'var(--text3)' }}>Back to list</button>
@@ -373,7 +373,7 @@ function MetaobjectEditForm({ id, onCancel, onSaved }: {
   const compact = 'min-h-[36px] px-2.5 py-1.5 text-sm'
 
   return (
-    <div className="rounded-xl border p-3 space-y-3" style={{ borderColor: 'var(--accent-sand)', background: 'var(--bg-white)' }}>
+    <div className="rounded-xl border p-3 space-y-3" style={{ borderColor: 'var(--accent-amber)', background: 'var(--bg-white)' }}>
       <div className="flex items-center justify-between">
         <h5 className="text-sm font-bold" style={{ color: 'var(--text)' }}>Edit entry</h5>
         <button type="button" onClick={onCancel} className="text-xs font-medium" style={{ color: 'var(--text3)' }}>Back</button>

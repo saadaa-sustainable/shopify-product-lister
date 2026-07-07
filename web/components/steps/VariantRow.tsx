@@ -20,15 +20,15 @@ interface VariantRowProps {
 export default function VariantRow({ title, conflictingSku, reason }: VariantRowProps) {
   return (
     <div className="text-xs flex items-center gap-2 flex-wrap" style={{ color: 'var(--text-secondary)' }}>
-      <AlertTriangle className="w-3.5 h-3.5 flex-shrink-0" style={{ color: 'var(--error-text)' }} aria-hidden="true" />
+      <AlertTriangle className="w-3.5 h-3.5 flex-shrink-0" style={{ color: 'var(--error-mid)' }} aria-hidden="true" />
       <span className="font-medium">{title}</span>
       {reason === 'sku_and_title' && conflictingSku ? (
         <>
           <span style={{ color: 'var(--text-tertiary)' }} aria-hidden="true">·</span>
-          <span className="font-mono" style={{ color: 'var(--text-tertiary)' }}>{conflictingSku}</span>
+          <span className="font-mono tabular-nums" style={{ color: 'var(--text-tertiary)' }}>{conflictingSku}</span>
         </>
       ) : (
-        <span className="px-1.5 py-0.5 rounded" style={{ background: 'rgba(192, 57, 43, 0.1)', color: 'var(--error-text)' }}>title match</span>
+        <span className="px-1.5 py-0.5 rounded" style={{ background: 'var(--error-bg)', color: 'var(--error-text)' }}>title match</span>
       )}
     </div>
   )

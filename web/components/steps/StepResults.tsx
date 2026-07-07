@@ -6,6 +6,7 @@ import type { UploadOutcome } from '@/context/wizard'
 import Card from '@/components/ui/Card'
 import { Button, StatusPill } from '@/components/ui'
 import { motion } from 'framer-motion'
+import { listRow, gridContainer } from '@/lib/motion'
 import { FileSpreadsheet, Download, Undo2, ExternalLink } from 'lucide-react'
 
 const EASE_OUT: [number, number, number, number] = [0.22, 1, 0.36, 1]
@@ -102,27 +103,30 @@ export default function StepResults() {
     <div ref={cardRef}>
     <Card icon={<FileSpreadsheet className="w-5 h-5" aria-hidden="true" />} title="Step 4 · Results" subtitle="Per-product upload outcomes">
 
-      {/* Stats grid */}
-      <div className="grid grid-cols-4 gap-3 mb-6">
+      {/* Stats grid — glass summary cards */}
+      <motion.div
+        variants={gridContainer(4)}
+        initial="hidden"
+        animate="visible"
+        className="grid grid-cols-4 gap-3 mb-6"
+      >
         {[
-          { label: 'Created', value: s, color: 'var(--success-text)', bg: 'var(--success-bg)',  border: 'rgba(79, 175, 125, 0.2)' },
+          { label: 'Created', value: s, color: 'var(--success-text)', bg: 'var(--success-bg)',  border: 'color-mix(in srgb, var(--success-mid) 25%, transparent)' },
           { label: 'Partial', value: p, color: 'var(--warning-text)', bg: 'var(--warning-bg)',  border: 'var(--warning-border)' },
-          { label: 'Failed',  value: e, color: 'var(--error-text)', bg: 'var(--error-bg)', border: 'rgba(192, 57, 43, 0.2)' },
+          { label: 'Failed',  value: e, color: 'var(--error-text)', bg: 'var(--error-bg)', border: 'color-mix(in srgb, var(--error-mid) 25%, transparent)' },
           { label: 'Total',   value: outcomes.length, color: 'var(--text-primary)', bg: 'var(--bg-muted)', border: 'var(--border-primary)' },
-        ].map(({ label, value, color, bg, border }, idx) => (
+        ].map(({ label, value, color, bg, border }) => (
           <motion.div
             key={label}
-            initial={{ opacity: 0, y: 8 }}
-            animate={{ opacity: 1, y: 0 }}
-            transition={{ delay: idx * 0.04, duration: 0.2, ease: EASE_OUT }}
-            className="rounded-xl p-3 text-center border"
+            variants={listRow}
+            className="rounded-xl p-3 text-center border backdrop-blur-md"
             style={{ background: bg, borderColor: border }}
           >
-            <div className="text-2xl font-bold tabular-nums" style={{ color }}>{value}</div>
+            <div className="text-2xl font-bold tabular-nums font-mono" style={{ color }}>{value}</div>
             <div className="text-xs mt-0.5 font-medium" style={{ color: 'var(--text-tertiary)' }}>{label}</div>
           </motion.div>
         ))}
-      </div>
+      </motion.div>
 
       {/* Google Sheets chip */}
       {sheetLog && (
@@ -132,8 +136,8 @@ export default function StepResults() {
           transition={{ duration: 0.2, ease: EASE_OUT }}
           className="mb-6 flex items-center gap-2 text-sm rounded-xl px-4 py-3 border"
           style={
-            sheetLog.kind === 'ok'    ? { background: 'var(--success-bg)', borderColor: 'rgba(79, 175, 125, 0.3)', color: 'var(--success-text)' } :
-            sheetLog.kind === 'error' ? { background: 'var(--error-bg)', borderColor: 'rgba(192, 57, 43, 0.3)', color: 'var(--error-text)' } :
+            sheetLog.kind === 'ok'    ? { background: 'var(--success-bg)', borderColor: 'color-mix(in srgb, var(--success-mid) 35%, transparent)', color: 'var(--success-text)' } :
+            sheetLog.kind === 'error' ? { background: 'var(--error-bg)', borderColor: 'color-mix(in srgb, var(--error-mid) 35%, transparent)', color: 'var(--error-text)' } :
             { background: 'var(--bg-muted)', borderColor: 'var(--border-mid)', color: 'var(--text-tertiary)' }
           }
         >
@@ -142,16 +146,19 @@ export default function StepResults() {
         </motion.div>
       )}
 
-      {/* Mobile: card list */}
-      <div className="space-y-2 md:hidden">
-        {outcomes.map((o, idx) => (
+      {/* Mobile: card list — spring-staggered result rows */}
+      <motion.div
+        variants={gridContainer(outcomes.length)}
+        initial="hidden"
+        animate="visible"
+        className="space-y-2 md:hidden"
+      >
+        {outcomes.map(o => (
           <motion.div
             key={o.rowIndex}
-            initial={{ opacity: 0, y: 6 }}
-            animate={{ opacity: 1, y: 0 }}
-            transition={{ delay: Math.min(idx * 0.03, 0.3), duration: 0.15, ease: EASE_OUT }}
+            variants={listRow}
             className="rounded-xl px-4 py-3 border"
-            style={{ background: 'var(--bg-muted)', borderColor: 'var(--border-primary)' }}
+            style={{ background: 'var(--glass-bg)', borderColor: 'var(--glass-border)' }}
           >
             <div className="flex items-start justify-between gap-2 mb-1.5">
               <div className="min-w-0">
@@ -172,7 +179,7 @@ export default function StepResults() {
             {adminLink(o.shopifyId) && (
               <a href={adminLink(o.shopifyId)!} target="_blank" rel="noopener noreferrer"
                 className="inline-flex items-center gap-1 text-xs font-medium mt-2 transition hover:opacity-70"
-                style={{ color: 'var(--accent-yellow)' }}>
+                style={{ color: 'var(--text-link)' }}>
                 View in Shopify admin
                 <ExternalLink className="w-3 h-3" aria-hidden="true" />
               </a>
@@ -184,7 +191,7 @@ export default function StepResults() {
             )}
           </motion.div>
         ))}
-      </div>
+      </motion.div>
 
       {/* Desktop: table */}
       <div className="hidden md:block overflow-x-auto rounded-xl border" style={{ borderColor: 'var(--border-primary)' }}>
@@ -197,11 +204,11 @@ export default function StepResults() {
               ))}
             </tr>
           </thead>
-          <tbody>
+          <motion.tbody variants={gridContainer(outcomes.length)} initial="hidden" animate="visible">
             {outcomes.map(o => {
               const mfOk = o.metafields.filter(m => m.status === 'ok').length
               return (
-                <tr key={o.rowIndex} className="border-t transition-colors hover:bg-[var(--bg-muted)]" style={{ borderColor: 'var(--border-soft)' }}>
+                <motion.tr key={o.rowIndex} variants={listRow} className="border-t transition-colors hover:bg-[var(--bg-muted)]" style={{ borderColor: 'var(--border-soft)' }}>
                   <td className="px-4 py-3 font-mono text-xs tabular-nums" style={{ color: 'var(--text-tertiary)' }}>{o.rowIndex}</td>
                   <td className="px-4 py-3 max-w-[200px]">
                     <p className="font-semibold truncate text-sm" style={{ color: 'var(--text-primary)' }}>{o.productName}</p>
@@ -219,16 +226,16 @@ export default function StepResults() {
                     {adminLink(o.shopifyId) && (
                       <a href={adminLink(o.shopifyId)!} target="_blank" rel="noopener noreferrer"
                         className="inline-flex items-center gap-1 text-xs font-medium whitespace-nowrap transition hover:opacity-70"
-                        style={{ color: 'var(--accent-yellow)' }}>
+                        style={{ color: 'var(--text-link)' }}>
                         View
                         <ExternalLink className="w-3 h-3" aria-hidden="true" />
                       </a>
                     )}
                   </td>
-                </tr>
+                </motion.tr>
               )
             })}
-          </tbody>
+          </motion.tbody>
         </table>
       </div>
 

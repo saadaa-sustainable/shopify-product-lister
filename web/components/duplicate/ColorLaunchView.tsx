@@ -152,8 +152,8 @@ export function ColorLaunchView({
                     <div>
                       <h3 className="text-xs sm:text-sm font-semibold" style={{ color: 'var(--text-primary)' }}>Color List</h3>
                       <p className="text-[10px] sm:text-xs mt-0.5" style={{ color: 'var(--text-tertiary)', fontVariantNumeric: 'tabular-nums' }}>
-                        {colorRows.length} color(s) × {ncSelected.size} product(s) = <strong style={{ color: 'var(--accent-yellow)' }}>{colorRows.length * ncSelected.size} duplicates</strong>
-                        {tagPrefix && <span> · prefix: <span className="font-mono" style={{ color: 'var(--accent-yellow)' }}>{tagPrefix}</span></span>}
+                        {colorRows.length} color(s) × {ncSelected.size} product(s) = <strong style={{ color: 'var(--accent-purple)' }}>{colorRows.length * ncSelected.size} duplicates</strong>
+                        {tagPrefix && <span> · prefix: <span className="font-mono" style={{ color: 'var(--accent-purple)' }}>{tagPrefix}</span></span>}
                       </p>
                     </div>
                   </div>
@@ -239,7 +239,7 @@ export function ColorLaunchView({
                                 className="text-[10px] px-2 py-1 rounded-md flex-shrink-0 transition font-medium inline-flex items-center gap-1"
                                 aria-expanded={isExpanded}
                                 aria-label={`${isExpanded ? 'Hide' : 'Show'} SKUs`}
-                                style={{ background: isExpanded ? 'var(--accent-soft)' : 'var(--bg-muted)', color: isExpanded ? 'var(--accent-yellow)' : 'var(--text-tertiary)' }}
+                                style={{ background: isExpanded ? 'var(--accent-purple-bg)' : 'var(--bg-muted)', color: isExpanded ? 'var(--accent-purple)' : 'var(--text-tertiary)' }}
                               >
                                 {isExpanded
                                   ? <><ChevronUp className="w-3 h-3" aria-hidden="true" /> SKUs</>
@@ -272,8 +272,8 @@ export function ColorLaunchView({
                                       key={size}
                                       className="flex items-center gap-1.5 px-2 py-1.5 rounded-lg border"
                                       style={{
-                                        borderColor: isEditing ? 'var(--accent-yellow)' : 'var(--border-soft)',
-                                        background: isEditing ? 'var(--accent-soft)' : 'var(--bg-surface)',
+                                        borderColor: isEditing ? 'var(--accent-purple)' : 'var(--border-soft)',
+                                        background: isEditing ? 'var(--accent-purple-bg)' : 'var(--bg-surface)',
                                       }}
                                     >
                                       <span className="text-[10px] font-bold w-6 text-center flex-shrink-0" style={{ color: 'var(--text-tertiary)' }}>{size}</span>
@@ -321,7 +321,7 @@ export function ColorLaunchView({
                   <button
                     onClick={onAddColorRow}
                     className="w-full py-2 rounded-lg border-dashed border text-xs font-medium transition hover:opacity-80"
-                    style={{ borderColor: 'var(--accent-yellow)', color: 'var(--accent-yellow)', background: 'transparent' }}
+                    style={{ borderColor: 'var(--accent-purple)', color: 'var(--accent-purple)', background: 'transparent' }}
                   >
                     + Add Another Color
                   </button>

@@ -1,8 +1,7 @@
 'use client'
 
 import { motion } from 'framer-motion'
-
-const EASE_OUT: [number, number, number, number] = [0.22, 1, 0.36, 1]
+import { springSoft } from '@/lib/motion'
 
 interface PublishProgressProps {
   /** Name of the product currently being published. */
@@ -24,6 +23,7 @@ interface PublishProgressProps {
 /**
  * Presentation-only live publish progress indicator.
  * All values are received as props; this component owns no state, effects, or fetches.
+ * Glass surface + brand-gradient progress fill (Reef Aurora).
  */
 export default function PublishProgress({
   currentProduct,
@@ -39,9 +39,8 @@ export default function PublishProgress({
       initial={{ opacity: 0, y: 8 }}
       animate={{ opacity: 1, y: 0 }}
       exit={{ opacity: 0, y: -8 }}
-      transition={{ duration: 0.25, ease: EASE_OUT }}
-      className="mt-4 rounded-xl border p-4 space-y-3"
-      style={{ background: 'var(--bg-muted)', borderColor: 'var(--border-primary)' }}
+      transition={springSoft}
+      className="mt-4 glass-card p-4 space-y-3"
     >
       <div className="flex items-center justify-between">
         <div>
@@ -49,19 +48,19 @@ export default function PublishProgress({
             {currentProduct}
           </p>
           <p
-            className="text-xs mt-0.5 tabular-nums"
+            className="text-xs mt-0.5 tabular-nums font-mono"
             style={{ color: 'var(--text-tertiary)' }}
             aria-live="polite"
           >
             {phaseMessage || 'Starting…'} &nbsp;·&nbsp; Row {doneRows + 1} of {total}
           </p>
         </div>
-        <p className="text-lg font-bold tabular-nums" style={{ color: 'var(--accent-yellow)' }}>{pct}%</p>
+        <p className="text-lg font-bold tabular-nums font-mono text-brand-gradient">{pct}%</p>
       </div>
 
       <div
         className="h-2 rounded-full overflow-hidden"
-        style={{ background: 'var(--border-mid)' }}
+        style={{ background: 'var(--bg-muted)' }}
         role="progressbar"
         aria-valuenow={pct}
         aria-valuemin={0}
@@ -71,9 +70,9 @@ export default function PublishProgress({
         <motion.div
           initial={{ width: 0 }}
           animate={{ width: `${pct}%` }}
-          transition={{ duration: 0.3, ease: EASE_OUT }}
-          className="h-full rounded-full"
-          style={{ background: 'var(--accent-yellow)' }}
+          transition={springSoft}
+          className="h-full rounded-full brand-gradient-animated"
+          style={{ boxShadow: '0 0 10px color-mix(in srgb, var(--reef-cyan) 45%, transparent)' }}
         />
       </div>
 
@@ -86,11 +85,13 @@ export default function PublishProgress({
             <div key={phaseN} className="flex items-center gap-1.5 flex-1 min-w-0">
               <motion.div
                 animate={{ scale: active ? 1.2 : 1 }}
-                transition={{ duration: 0.2, ease: EASE_OUT }}
-                className="w-2 h-2 rounded-full flex-shrink-0 transition-colors duration-300"
+                transition={springSoft}
+                className={`w-2 h-2 rounded-full flex-shrink-0 transition-colors duration-300 ${active ? 'brand-gradient' : ''}`}
                 style={{
-                  background: active ? 'var(--accent-yellow)' : done ? 'var(--success-alt)' : 'var(--border-mid)',
-                  boxShadow: active ? '0 0 6px rgba(240, 198, 30, 0.6)' : 'none',
+                  background: active ? undefined : done ? 'var(--reef-emerald)' : 'var(--border-mid)',
+                  boxShadow: active
+                    ? '0 0 6px color-mix(in srgb, var(--reef-cyan) 60%, transparent)'
+                    : 'none',
                 }}
                 aria-hidden="true"
               />

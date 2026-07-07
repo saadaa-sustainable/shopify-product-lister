@@ -106,7 +106,8 @@ export default function CollectionList({ onOpen, onCreate, onBulkEdit, canCreate
       {/* Header */}
       <div className="flex flex-col sm:flex-row sm:items-end justify-between gap-4">
         <div>
-          <h1 className="text-lg sm:text-2xl font-bold tracking-tight" style={{ color: 'var(--text)' }}>Collections</h1>
+          <h1 className="text-lg sm:text-2xl font-bold tracking-tight font-display" style={{ color: 'var(--text)' }}>Collections</h1>
+          <span className="block mt-1 h-1 w-10 rounded-full" style={{ background: 'linear-gradient(90deg, var(--accent-amber), transparent)' }} aria-hidden="true" />
           <p className="text-xs sm:text-sm mt-0.5" style={{ color: 'var(--text3)' }}>Create, find, and update collection metafields.</p>
         </div>
         <div className="flex items-center gap-2 self-start sm:self-auto">
@@ -271,7 +272,7 @@ export default function CollectionList({ onOpen, onCreate, onBulkEdit, canCreate
                       aria-hidden="true"
                     >
                       {isSel && (
-                        <svg width="13" height="13" viewBox="0 0 24 24" fill="none" stroke="#161513" strokeWidth="3" strokeLinecap="round" strokeLinejoin="round"><path d="M20 6 9 17l-5-5" /></svg>
+                        <svg width="13" height="13" viewBox="0 0 24 24" fill="none" stroke="var(--primary-foreground)" strokeWidth="3" strokeLinecap="round" strokeLinejoin="round"><path d="M20 6 9 17l-5-5" /></svg>
                       )}
                     </span>
                   )}

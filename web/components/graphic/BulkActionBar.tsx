@@ -18,7 +18,7 @@ export default function BulkActionBar({ selectedCount, onBulkDelete }: BulkActio
         <button
           onClick={onBulkDelete}
           className="text-[10px] sm:text-xs font-semibold px-2 sm:px-3 py-0.5 sm:py-1 rounded-lg text-white transition hover:opacity-90 active:scale-[0.97]"
-          style={{ background: 'var(--error-text)' }}
+          style={{ background: 'var(--error-mid)' }}
         >
           Delete <span className="tabular-nums">{selectedCount}</span>
         </button>

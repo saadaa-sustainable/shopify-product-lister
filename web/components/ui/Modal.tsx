@@ -1,8 +1,10 @@
 'use client';
-import { useEffect, useId, useRef } from 'react';
+
 import type { ReactNode } from 'react';
-import { AnimatePresence, motion } from 'framer-motion';
+import * as DialogPrimitive from '@radix-ui/react-dialog';
+import { motion } from 'framer-motion';
 import { modalVariants, backdrop } from '@/lib/motion';
+import { cn } from '@/lib/utils';
 
 interface ModalProps {
   open: boolean;
@@ -12,65 +14,38 @@ interface ModalProps {
   width?: number;
 }
 
+/**
+ * Radix-backed modal preserving the v1 `<Modal open title onClose>` API.
+ * Glass surface, spring entrance, Escape + backdrop dismissal, scroll lock,
+ * focus trap and aria-modal — all from Radix.
+ */
 export function Modal({ open, onClose, title, children, width = 520 }: ModalProps) {
-  const dialogRef = useRef<HTMLDivElement>(null);
-  const onCloseRef = useRef(onClose);
-  const titleId = useId();
-
-  useEffect(() => { onCloseRef.current = onClose; });
-
-  useEffect(() => {
-    if (!open) return;
-    const onKey = (e: KeyboardEvent) => {
-      if (e.key === 'Escape') onCloseRef.current();
-    };
-    document.addEventListener('keydown', onKey);
-    const prevOverflow = document.body.style.overflow;
-    document.body.style.overflow = 'hidden';
-    dialogRef.current?.focus();
-    return () => {
-      document.removeEventListener('keydown', onKey);
-      document.body.style.overflow = prevOverflow;
-    };
-  }, [open]);
-
   return (
-    <AnimatePresence>
-      {open && (
-        <motion.div
-          variants={backdrop}
-          initial="hidden"
-          animate="visible"
-          exit="exit"
-          onClick={() => onCloseRef.current()}
-          style={{
-            position: 'fixed',
-            inset: 0,
-            zIndex: 60,
-            background: 'rgba(22,21,19,0.45)',
-            backdropFilter: 'blur(2px)',
-            WebkitBackdropFilter: 'blur(2px)',
-            display: 'flex',
-            alignItems: 'center',
-            justifyContent: 'center',
-            padding: 'var(--space-4)',
-          }}
-        >
+    <DialogPrimitive.Root open={open} onOpenChange={(o) => { if (!o) onClose(); }}>
+      <DialogPrimitive.Portal>
+        <DialogPrimitive.Overlay asChild>
           <motion.div
-            ref={dialogRef}
-            tabIndex={-1}
-            role="dialog"
-            aria-modal="true"
-            aria-labelledby={title ? titleId : undefined}
+            variants={backdrop}
+            initial="hidden"
+            animate="visible"
+            exit="exit"
+            className="fixed inset-0 z-[60]"
+            style={{
+              background: 'rgba(7, 41, 43, 0.45)',
+              backdropFilter: 'blur(4px)',
+              WebkitBackdropFilter: 'blur(4px)',
+            }}
+          />
+        </DialogPrimitive.Overlay>
+        <DialogPrimitive.Content asChild>
+          <motion.div
             variants={modalVariants}
             initial="hidden"
             animate="visible"
             exit="exit"
-            onClick={(e) => e.stopPropagation()}
-            className="glass-card"
+            className={cn('glass-card fixed left-1/2 top-1/2 z-[60] -translate-x-1/2 -translate-y-1/2')}
             style={{
-              width: '100%',
-              maxWidth: width,
+              width: 'min(92vw, ' + width + 'px)',
               maxHeight: '90vh',
               overflow: 'auto',
               padding: 'var(--space-6)',
@@ -78,14 +53,20 @@ export function Modal({ open, onClose, title, children, width = 520 }: ModalProp
             }}
           >
             {title && (
-              <h2 id={titleId} style={{ fontSize: 'var(--text-xl)', fontWeight: 700, marginBottom: 'var(--space-4)' }}>
-                {title}
-              </h2>
+              <DialogPrimitive.Title asChild>
+                <h2 className="font-display" style={{ fontSize: 'var(--text-xl)', fontWeight: 700, marginBottom: 'var(--space-4)', color: 'var(--text-primary)' }}>
+                  {title}
+                </h2>
+              </DialogPrimitive.Title>
             )}
+            {/* Radix requires a Description for a11y; provide an invisible one if none given. */}
+            <DialogPrimitive.Description className="sr-only">
+              {typeof title === 'string' ? title : 'Dialog'}
+            </DialogPrimitive.Description>
             {children}
           </motion.div>
-        </motion.div>
-      )}
-    </AnimatePresence>
+        </DialogPrimitive.Content>
+      </DialogPrimitive.Portal>
+    </DialogPrimitive.Root>
   );
 }

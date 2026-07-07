@@ -83,8 +83,7 @@ export default function StepValidate() {
             initial={{ width: '10%' }}
             animate={{ width: '90%' }}
             transition={{ duration: 2, ease: 'easeInOut' }}
-            className="h-full rounded-full"
-            style={{ background: 'var(--accent-yellow)' }}
+            className="h-full rounded-full brand-gradient-animated"
           />
         </div>
       )}
@@ -128,7 +127,7 @@ export default function StepValidate() {
               animate={{ opacity: 1, scale: 1 }}
               transition={{ duration: 0.2, ease: EASE_OUT }}
               className="flex items-center gap-2.5 px-4 py-3 rounded-xl border mb-6 text-sm"
-              style={{ background: 'var(--success-bg)', borderColor: 'rgba(79, 175, 125, 0.3)', color: 'var(--success-text)' }}
+              style={{ background: 'var(--success-bg)', borderColor: 'color-mix(in srgb, var(--success-mid) 35%, transparent)', color: 'var(--success-text)' }}
             >
               <svg viewBox="0 0 24 24" fill="none" stroke="currentColor" strokeWidth={2.5} strokeLinecap="round" strokeLinejoin="round" className="w-4 h-4 flex-shrink-0" aria-hidden="true">
                 <path d="M20 6L9 17l-5-5" />
@@ -140,8 +139,8 @@ export default function StepValidate() {
           {/* Stats */}
           <div className="grid grid-cols-3 gap-3 mb-6">
             {[
-              { label: 'Valid',  value: okCount,    color: 'var(--success-text)', bg: 'var(--success-bg)', border: 'rgba(79, 175, 125, 0.2)' },
-              { label: 'Issues', value: errCount,   color: 'var(--error-text)', bg: 'var(--error-bg)', border: 'rgba(192, 57, 43, 0.2)' },
+              { label: 'Valid',  value: okCount,    color: 'var(--success-text)', bg: 'var(--success-bg)', border: 'color-mix(in srgb, var(--success-mid) 25%, transparent)' },
+              { label: 'Issues', value: errCount,   color: 'var(--error-text)', bg: 'var(--error-bg)', border: 'color-mix(in srgb, var(--error-mid) 25%, transparent)' },
               { label: 'Total',  value: val.length, color: 'var(--text-primary)', bg: 'var(--bg-muted)', border: 'var(--border-primary)' },
             ].map(({ label, value, color, bg, border }, idx) => (
               <motion.div
@@ -152,7 +151,7 @@ export default function StepValidate() {
                 className="rounded-xl p-3 text-center border"
                 style={{ background: bg, borderColor: border }}
               >
-                <div className="text-2xl font-bold tabular-nums" style={{ color }}>{value}</div>
+                <div className="text-2xl font-bold tabular-nums font-mono" style={{ color }}>{value}</div>
                 <div className="text-xs mt-0.5 font-medium" style={{ color: 'var(--text-tertiary)' }}>{label}</div>
               </motion.div>
             ))}
@@ -171,7 +170,9 @@ export default function StepValidate() {
                   transition={{ delay: Math.min(i * 0.03, 0.3), duration: 0.15, ease: EASE_OUT }}
                   className="rounded-xl border px-4 py-3"
                   style={{
-                    borderColor: r.issues.length ? 'rgba(192, 57, 43, 0.3)' : 'rgba(79, 175, 125, 0.3)',
+                    borderColor: r.issues.length
+                      ? 'color-mix(in srgb, var(--error-mid) 35%, transparent)'
+                      : 'color-mix(in srgb, var(--success-mid) 35%, transparent)',
                     background:  r.issues.length ? 'var(--error-bg)' : 'var(--success-bg)',
                   }}
                 >

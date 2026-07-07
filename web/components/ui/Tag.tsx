@@ -1,4 +1,5 @@
 import type { ReactNode } from 'react';
+import { cn } from '@/lib/utils';
 
 type Tone = 'default' | 'success' | 'warning' | 'error' | 'info';
 
@@ -16,6 +17,6 @@ interface TagProps {
   className?: string;
 }
 
-export function Tag({ tone = 'default', children, className = '' }: TagProps) {
-  return <span className={`${toneClass[tone]} ${className}`}>{children}</span>;
+export function Tag({ tone = 'default', children, className }: TagProps) {
+  return <span className={cn(toneClass[tone], className)}>{children}</span>;
 }

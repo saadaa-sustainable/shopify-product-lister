@@ -36,14 +36,14 @@ export function ProgressPanel({ pct, title, detail, badge, phaseLabels, currentP
           <div className="flex items-center gap-2">
             <p className="text-sm font-semibold truncate" style={{ color: 'var(--text-primary)' }}>{title}</p>
             {badge && (
-              <span className="text-[10px] px-1.5 py-0.5 rounded font-medium flex-shrink-0" style={{ background: 'var(--accent-soft)', color: 'var(--accent-yellow)' }}>
+              <span className="text-[10px] px-1.5 py-0.5 rounded font-medium flex-shrink-0" style={{ background: 'var(--accent-purple-bg)', color: 'var(--accent-purple)' }}>
                 {badge}
               </span>
             )}
           </div>
           <p className="text-xs mt-0.5" style={{ color: 'var(--text-tertiary)', fontVariantNumeric: 'tabular-nums' }}>{detail}</p>
         </div>
-        <p className="text-lg font-bold tabular-nums" style={{ color: 'var(--accent-yellow)' }}>{pct}%</p>
+        <p className="text-lg font-bold tabular-nums font-mono" style={{ color: 'var(--accent-purple)' }}>{pct}%</p>
       </div>
 
       <div className="h-2 rounded-full overflow-hidden" style={{ background: 'var(--border-mid)' }}>
@@ -52,7 +52,7 @@ export function ProgressPanel({ pct, title, detail, badge, phaseLabels, currentP
           animate={{ width: `${pct}%` }}
           transition={{ duration: 0.3, ease: [0.22, 1, 0.36, 1] }}
           className="h-full rounded-full"
-          style={{ background: 'var(--accent-yellow)' }}
+          style={{ background: 'linear-gradient(90deg, var(--accent-purple), var(--reef-cyan))' }}
         />
       </div>
 
@@ -67,7 +67,7 @@ export function ProgressPanel({ pct, title, detail, badge, phaseLabels, currentP
                 animate={{ scale: active ? 1.2 : 1 }}
                 transition={{ duration: 0.2, ease: [0.22, 1, 0.36, 1] }}
                 className="w-2 h-2 rounded-full flex-shrink-0 transition-colors duration-300"
-                style={{ background: active ? 'var(--accent-yellow)' : done ? 'var(--success-alt)' : 'var(--border-mid)', boxShadow: active ? '0 0 6px rgba(240,198,30,0.6)' : 'none' }}
+                style={{ background: active ? 'var(--accent-purple)' : done ? 'var(--success-alt)' : 'var(--border-mid)', boxShadow: active ? '0 0 6px color-mix(in srgb, var(--accent-purple) 60%, transparent)' : 'none' }}
               />
               <span className="text-xs truncate" style={{ color: active ? 'var(--text-secondary)' : 'var(--text-tertiary)' }}>{label}</span>
             </div>

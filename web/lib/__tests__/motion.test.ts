@@ -26,8 +26,9 @@ describe('motion variants', () => {
     expect(backdrop.visible).toBeDefined();
     expect(backdrop.exit).toBeDefined();
   });
-  it('hoverLift exposes whileHover + whileTap (subtle, no overshoot)', () => {
-    expect((hoverLift as any).whileHover.y).toBe(-2);
+  it('hoverLift exposes whileHover + whileTap (spring lift, v3)', () => {
+    expect((hoverLift as any).whileHover.y).toBeLessThan(0);
+    expect((hoverLift as any).whileHover.transition.type).toBe('spring');
     expect((hoverLift as any).whileTap.scale).toBeGreaterThan(0.9);
   });
 });

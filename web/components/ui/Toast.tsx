@@ -32,10 +32,11 @@ const toneIcon: Record<Tone, ReactNode> = {
   info: <Info className="w-4 h-4" />,
 };
 
-const toneColor: Record<Tone, { bg: string; accent: string }> = {
-  success: { bg: 'var(--success-bg)', accent: 'var(--success-text)' },
-  error:   { bg: 'var(--error-bg)',   accent: 'var(--error-text)' },
-  info:    { bg: 'var(--info-bg)',    accent: 'var(--info-text)' },
+/* Reef Aurora status accents: bar + icon in the -mid tokens, chip in the -bg tints. */
+const toneColor: Record<Tone, { chip: string; accent: string }> = {
+  success: { chip: 'var(--success-bg)', accent: 'var(--success-mid)' },
+  error:   { chip: 'var(--error-bg)',   accent: 'var(--error-mid)' },
+  info:    { chip: 'var(--info-bg)',    accent: 'var(--info-mid)' },
 };
 
 export function ToastProvider({ children }: { children: ReactNode }) {
@@ -89,41 +90,28 @@ export function ToastProvider({ children }: { children: ReactNode }) {
                 animate="visible"
                 exit="exit"
                 layout
-                className="card"
-                style={{
-                  padding: 'var(--space-3) var(--space-4)',
-                  display: 'flex',
-                  alignItems: 'center',
-                  gap: 'var(--space-3)',
-                  pointerEvents: 'auto',
-                  boxShadow: 'var(--shadow-lg)',
-                }}
+                className="relative flex items-center gap-3 overflow-hidden rounded-2xl border border-[var(--glass-border)] bg-[var(--glass-bg)] py-3 pl-4 pr-3 shadow-[var(--shadow-lg)] backdrop-blur-lg"
+                style={{ pointerEvents: 'auto' }}
               >
+                {/* Status accent bar */}
                 <span
                   aria-hidden="true"
-                  style={{
-                    width: 20,
-                    height: 20,
-                    borderRadius: '50%',
-                    background: colors.bg,
-                    color: colors.accent,
-                    display: 'flex',
-                    alignItems: 'center',
-                    justifyContent: 'center',
-                    fontSize: 11,
-                    fontWeight: 700,
-                    flexShrink: 0,
-                  }}
+                  className="absolute inset-y-0 left-0 w-1"
+                  style={{ background: colors.accent }}
+                />
+                <span
+                  aria-hidden="true"
+                  className="flex h-6 w-6 shrink-0 items-center justify-center rounded-full"
+                  style={{ background: colors.chip, color: colors.accent }}
                 >
                   {toneIcon[t.tone]}
                 </span>
-                <span style={{ flex: 1, fontSize: 'var(--text-sm)', color: 'var(--text-primary)' }}>
+                <span className="flex-1 text-sm text-[var(--text-primary)]">
                   {t.message}
                 </span>
                 {t.action && (
                   <button
-                    className="btn-ghost"
-                    style={{ minHeight: 'auto', padding: '4px 8px', fontSize: 'var(--text-xs)', fontWeight: 600 }}
+                    className="min-h-[44px] shrink-0 rounded-lg px-3 text-xs font-bold text-[var(--reef-teal)] transition-colors hover:bg-[var(--accent-warm-tint)] focus-visible:outline-none focus-visible:ring-2 focus-visible:ring-[var(--ring)]"
                     onClick={() => {
                       t.action!.onClick();
                       dismiss(t.id);

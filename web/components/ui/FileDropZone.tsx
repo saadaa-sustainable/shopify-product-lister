@@ -1,6 +1,10 @@
+'use client';
+
 import { useCallback } from 'react';
 import { motion } from 'framer-motion';
 import { Loader2, Sparkles, FolderOpen } from 'lucide-react';
+import { springSoft, springPop } from '@/lib/motion';
+import { cn } from '@/lib/utils';
 
 interface FileDropZoneProps {
   onDrop: (file: File) => void;
@@ -39,12 +43,17 @@ export default function FileDropZone({
       onDragLeave={handleDragLeave}
       onDrop={handleDrop}
       onClick={onClick}
-      className="flex flex-col items-center justify-center text-center cursor-pointer rounded-xl sm:rounded-2xl border-2 border-dashed px-4 sm:px-6 py-8 sm:py-12 transition-all duration-200"
-      style={{
-        borderColor: dragging ? 'var(--accent-yellow)' : 'var(--border-mid)',
-        background: dragging ? 'var(--accent-warm-tint)' : 'transparent',
-        transform: dragging ? 'scale(1.01)' : 'scale(1)',
-      }}
+      animate={{ scale: dragging ? 1.02 : 1 }}
+      transition={springSoft}
+      className={cn(
+        'relative flex flex-col items-center justify-center text-center cursor-pointer',
+        'rounded-xl sm:rounded-2xl border-2 border-dashed px-4 sm:px-6 py-8 sm:py-12',
+        'bg-[var(--glass-bg)] backdrop-blur-lg transition-colors duration-200',
+        'focus-within:ring-2 focus-within:ring-[var(--ring)] focus-within:ring-offset-2 focus-within:ring-offset-[var(--bg-base)]',
+        dragging
+          ? 'border-[var(--reef-teal)] bg-[var(--accent-soft)] aurora-glow'
+          : 'border-[var(--border-mid)] hover:border-[var(--reef-teal)]',
+      )}
     >
       <input
         type="file"
@@ -58,7 +67,9 @@ export default function FileDropZone({
       />
       <motion.div
         animate={{ scale: dragging ? 1.15 : 1 }}
+        transition={springPop}
         className="mb-2 sm:mb-4"
+        style={{ color: dragging ? 'var(--reef-teal)' : 'var(--text-secondary)' }}
       >
         {loading ? (
           <Loader2 className="w-8 h-8 sm:w-10 sm:h-10 animate-spin" aria-hidden="true" />
@@ -68,10 +79,10 @@ export default function FileDropZone({
           <FolderOpen className="w-8 h-8 sm:w-10 sm:h-10" aria-hidden="true" />
         )}
       </motion.div>
-      <p className="text-sm sm:text-base font-semibold mb-1" style={{ color: 'var(--text-primary)' }}>
+      <p className="text-sm sm:text-base font-semibold mb-1 font-display text-[var(--text-primary)]">
         {loading ? 'Reading file…' : dragging ? 'Release to upload' : 'Drop Excel here'}
       </p>
-      <p className="text-[10px] sm:text-xs mb-3 sm:mb-5" style={{ color: 'var(--text-tertiary)' }}>
+      <p className="text-[10px] sm:text-xs mb-3 sm:mb-5 font-mono text-[var(--text-tertiary)]">
         {loading ? 'Parsing…' : accept}
       </p>
       {!loading && (

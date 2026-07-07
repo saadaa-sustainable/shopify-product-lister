@@ -37,9 +37,9 @@ export default function DeleteConfirm({ open, count, productTitle, onCancel, onC
         <div className="flex gap-3 w-full">
           <Button variant="secondary" onClick={onCancel} className="flex-1">Cancel</Button>
           <Button
+            variant="danger"
             onClick={onConfirm}
-            className="flex-1 text-white"
-            style={{ background: 'var(--error-text)', color: '#fff' }}
+            className="flex-1"
           >
             Delete{count > 1 ? <span className="tabular-nums"> {count}</span> : ''}
           </Button>

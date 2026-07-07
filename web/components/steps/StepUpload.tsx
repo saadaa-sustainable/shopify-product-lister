@@ -53,11 +53,14 @@ export default function StepUpload() {
     <div className="space-y-4 sm:space-y-5">
       {/* Header */}
       <div className="flex items-center gap-3">
-        <div className="w-10 h-10 rounded-xl flex items-center justify-center flex-shrink-0" style={{ background: 'var(--accent-warm-tint)', border: '1px solid var(--border-warm)' }}>
-          <FileText className="w-5 h-5" style={{ color: 'var(--text-primary)' }} aria-hidden="true" />
+        <div
+          className="w-10 h-10 rounded-xl flex items-center justify-center flex-shrink-0 brand-gradient"
+          style={{ boxShadow: '0 6px 18px -6px color-mix(in srgb, var(--reef-cyan) 45%, transparent)' }}
+        >
+          <FileText className="w-5 h-5 text-white" aria-hidden="true" />
         </div>
         <div>
-          <h2 className="font-bold text-base sm:text-lg leading-tight" style={{ color: 'var(--text-primary)' }}>Step 1 · Upload Excel</h2>
+          <h2 className="font-bold text-base sm:text-lg leading-tight font-display" style={{ color: 'var(--text-primary)' }}>Step 1 · Upload Excel</h2>
           <p className="text-xs sm:text-sm" style={{ color: 'var(--text-tertiary)' }}>Drop your products spreadsheet to get started</p>
         </div>
       </div>
@@ -107,7 +110,7 @@ export default function StepUpload() {
             className="solid-card flex items-center gap-3 px-4 py-3.5 text-sm font-medium"
             style={{ color: 'var(--text-primary)' }}
           >
-            <div className="w-9 h-9 rounded-lg flex items-center justify-center flex-shrink-0" style={{ background: 'var(--success-bg)', border: '1px solid rgba(79, 175, 125, 0.25)' }} aria-hidden="true">
+            <div className="w-9 h-9 rounded-lg flex items-center justify-center flex-shrink-0" style={{ background: 'var(--success-bg)', border: '1px solid color-mix(in srgb, var(--success-mid) 30%, transparent)', color: 'var(--success-text)' }} aria-hidden="true">
               <Download className="w-4 h-4" aria-hidden="true" />
             </div>
             <div className="flex-1 min-w-0">
@@ -135,7 +138,7 @@ export default function StepUpload() {
           <div className="flex items-center justify-between mb-2">
             <p className="text-xs font-semibold uppercase tracking-wide" style={{ color: 'var(--text-secondary)' }}>Preview</p>
             {state.rows.length > 0 ? (
-              <p className="text-xs tabular-nums" style={{ color: 'var(--text-tertiary)' }}>{state.rows.length} rows · scroll →</p>
+              <p className="text-xs tabular-nums font-mono" style={{ color: 'var(--text-tertiary)' }}>{state.rows.length} rows · scroll →</p>
             ) : (
               <StatusPill status="info" label="No data yet" />
             )}

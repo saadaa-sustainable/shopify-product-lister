@@ -174,7 +174,7 @@ export default function CreateCollectionForm({ onBack, onCreated }: Props) {
               className="flex-1 py-2 rounded-lg text-sm font-semibold border transition-all"
               style={
                 mode === m
-                  ? { background: 'var(--accent)', color: '#161513', borderColor: 'var(--accent)' }
+                  ? { background: 'var(--accent)', color: 'var(--primary-foreground)', borderColor: 'var(--accent)' }
                   : { background: 'var(--surface2)', color: 'var(--text2)', borderColor: 'var(--border2)' }
               }
               aria-pressed={mode === m}
