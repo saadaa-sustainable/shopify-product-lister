@@ -49,7 +49,7 @@ export default function NavLinks({ role, userName, mobileOnly, current }: Props)
                   'relative px-3.5 py-1.5 rounded-full text-xs font-semibold transition-colors',
                   focusRing,
                   active
-                    ? 'text-white'
+                    ? 'text-[var(--primary-foreground)]'
                     : 'text-[var(--text-secondary)] hover:text-[var(--text-primary)]',
                 )}
               >
@@ -98,7 +98,7 @@ export default function NavLinks({ role, userName, mobileOnly, current }: Props)
                 className={cn('flex items-center gap-2.5 rounded-lg', focusRing)}
                 aria-label="Home"
               >
-                <span className="brand-gradient w-9 h-9 rounded-xl flex items-center justify-center font-bold text-sm text-white shadow-[var(--shadow-glow)] shrink-0">
+                <span className="brand-gradient w-9 h-9 rounded-xl flex items-center justify-center font-bold text-sm text-[var(--primary-foreground)] shadow-[var(--shadow-glow)] shrink-0">
                   S
                 </span>
                 <span className="font-display font-bold text-base leading-none tracking-tight text-[var(--text-primary)]">

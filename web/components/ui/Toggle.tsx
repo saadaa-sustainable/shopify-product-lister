@@ -39,7 +39,7 @@ export function Toggle({ checked, onChange, label, disabled }: ToggleProps) {
           background: checked
             ? 'linear-gradient(135deg, var(--reef-cyan), var(--reef-teal))'
             : 'var(--border-mid)',
-          boxShadow: checked ? '0 2px 10px rgba(6,182,212,0.35)' : 'none',
+          boxShadow: checked ? '0 2px 10px rgba(212,160,23,0.35)' : 'none',
           transition: 'background var(--dur-base) var(--ease-spring), box-shadow var(--dur-base) var(--ease-out)',
           display: 'inline-block',
           flexShrink: 0,

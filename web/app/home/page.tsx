@@ -33,7 +33,7 @@ const TILES: Tile[] = [
   { href: '/admin',                       label: 'Admin',            description: 'Manage team members and access.', icon: Settings, roles: ['admin'],                        size: 'normal', accent: 'ink' },
 ]
 
-// Reef Aurora accent palette — recolored swatch motif (cyan → teal → emerald + contrast accents)
+// Golden Hour accent palette — swatch motif (amber → gold → light gold + contrast accents)
 const SWATCHES = [
   'var(--reef-cyan)',
   'var(--reef-teal)',
@@ -49,7 +49,7 @@ const ACCENTS: Record<Accent, { bar: string; chip: string; glow: string; chipFg:
     bar:  'linear-gradient(90deg, var(--reef-cyan), var(--reef-teal), var(--reef-emerald))',
     chip: 'linear-gradient(135deg, var(--reef-cyan), var(--reef-teal), var(--reef-emerald))',
     glow: 'color-mix(in srgb, var(--reef-cyan) 26%, transparent)',
-    chipFg: '#FFFFFF',
+    chipFg: 'var(--primary-foreground)',
   },
   rainbow: {
     bar:  'linear-gradient(90deg, var(--reef-cyan), var(--reef-emerald), var(--accent-amber), var(--accent-pink), var(--accent-violet))',
@@ -70,15 +70,15 @@ const ACCENTS: Record<Accent, { bar: string; chip: string; glow: string; chipFg:
     chipFg: '#FFFFFF',
   },
   cyan: {
-    bar:  'linear-gradient(90deg, var(--reef-cyan), var(--reef-teal))',
-    chip: 'linear-gradient(135deg, var(--reef-cyan), var(--reef-teal))',
-    glow: 'color-mix(in srgb, var(--reef-cyan) 26%, transparent)',
+    bar:  'linear-gradient(90deg, #A16207, #C68A0B)',
+    chip: 'linear-gradient(135deg, #A16207, #C68A0B)',
+    glow: 'color-mix(in srgb, #A16207 26%, transparent)',
     chipFg: '#FFFFFF',
   },
   emerald: {
-    bar:  'linear-gradient(90deg, var(--reef-teal), var(--reef-emerald))',
-    chip: 'linear-gradient(135deg, var(--reef-teal), var(--reef-emerald))',
-    glow: 'color-mix(in srgb, var(--reef-emerald) 26%, transparent)',
+    bar:  'linear-gradient(90deg, #1C7C46, #22A55E)',
+    chip: 'linear-gradient(135deg, #1C7C46, #22A55E)',
+    glow: 'color-mix(in srgb, #22A55E 26%, transparent)',
     chipFg: '#FFFFFF',
   },
   pink: {
@@ -88,8 +88,8 @@ const ACCENTS: Record<Accent, { bar: string; chip: string; glow: string; chipFg:
     chipFg: '#FFFFFF',
   },
   ink: {
-    bar:  'linear-gradient(90deg, #0E3739, #07292B)',
-    chip: 'linear-gradient(135deg, #0E3739, #041A1C)',
+    bar:  'linear-gradient(90deg, #262117, #1A1712)',
+    chip: 'linear-gradient(135deg, #262117, #0F0D0A)',
     glow: 'color-mix(in srgb, var(--reef-teal) 20%, transparent)',
     chipFg: '#FFFFFF',
   },

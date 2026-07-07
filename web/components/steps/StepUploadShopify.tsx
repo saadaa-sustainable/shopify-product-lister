@@ -175,8 +175,8 @@ export default function StepUploadShopify() {
 
   function fireConfetti() {
     import('canvas-confetti').then(({ default: confetti }) => {
-      // Reef Aurora burst palette — cyan → teal → emerald + violet/amber accents
-      const colors = ['#06B6D4', '#14B8A6', '#10B981', '#8B5CF6', '#F59E0B']
+      // Golden Hour burst palette — gold → amber → light gold + violet/terracotta accents
+      const colors = ['#F0C61E', '#E8A020', '#F5D93F', '#8B5CF6', '#C65D3B']
       const end = Date.now() + 900
       ;(function frame() {
         confetti({ particleCount: 4, angle: 60, spread: 55, startVelocity: 45, scalar: 0.75, origin: { x: 0.02, y: 0.9 }, colors })

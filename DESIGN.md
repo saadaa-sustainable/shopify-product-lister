@@ -1,4 +1,4 @@
-# DESIGN.md — Reef Aurora Craft Contract (v3)
+# DESIGN.md — Golden Hour Craft Contract (v3)
 
 Authoritative design + craft rules for the current UI. Supersedes the v1
 warm-ecru/yellow contract and the v2 "Obsidian Flight-Deck" spec entirely.
@@ -12,12 +12,15 @@ Every implementer and reviewer follows this file.
 density, speed, and confidence — but v3 deliberately adds personality: a vibrant
 gradient studio that still reads as an operator's tool. Effortless AND alive.
 
-## Brand — "Reef Aqua"
+## Brand — "Golden Hour"
 
-- Brand gradient: cyan → teal → emerald (`#06B6D4 → #14B8A6 → #10B981`).
-- Light canvas `#F4FBFB`, deep-teal ink `#07292B`; dark variant teal-black `#061A1C`
-  with brighter aqua (`#22D3EE / #2DD4BF / #34D399`).
-- Contrast accents for per-tool identity: violet `#8B5CF6`, amber `#F59E0B`,
+- Brand gradient: amber → gold → light gold (`#E8A020 → #F0C61E → #F5D93F`).
+- Cream canvas `#F7F4EC`, warm ink `#1A1712`; dark variant candlelit `#171410`
+  with brighter gold (`#F0AD2E / #F5CE3E / #FBE562`).
+- **Ink-on-gold foreground rule:** the brand gradient is light — text/icons on it
+  use ink via `--primary-foreground` (`#1A1712` light, `#171410` dark), never
+  white. White foregrounds remain only on red/danger and imagery overlays.
+- Contrast accents for per-tool identity: violet `#8B5CF6`, terracotta `#C2703D`,
   pink `#EC4899`, sky `#0EA5E9`.
 - All tokens live in `web/app/globals.css` (`:root` + `html.dark`), including the
   shadcn semantic layer (`--background/--card/--primary/--ring/…`) and legacy
@@ -43,9 +46,9 @@ gradient studio that still reads as an operator's tool. Effortless AND alive.
 - Author any NEW color in the token file, both themes at once. Verify dark mode
   independently. Body text ≥ 4.5:1, large/secondary ≥ 3:1 in BOTH themes.
 - Functional color (error/success/warning) always pairs with icon or text.
-- Per-tool accents (home tiles + feature pages): Upload=reef gradient,
-  Colors=rainbow swatch, Duplicate=violet, Collections=amber, Images/Graphic=cyan,
-  Customers=emerald, Admin=ink/neutral-teal.
+- Per-tool accents (home tiles + feature pages): Upload=brand gold gradient,
+  Colors=rainbow swatch, Duplicate=violet, Collections=terracotta, Images/Graphic=bronze,
+  Customers=deep green, Admin=ink.
 
 ## Typography
 

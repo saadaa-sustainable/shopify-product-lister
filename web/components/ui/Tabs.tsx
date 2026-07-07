@@ -38,7 +38,7 @@ export function Tabs<T extends string>({ tabs, active, onChange }: TabsProps<T>)
                   'transition-colors focus-visible:outline-none focus-visible:ring-2 focus-visible:ring-[var(--ring)]',
                 )}
                 style={{
-                  color: isActive ? '#FFFFFF' : 'var(--text-secondary)',
+                  color: isActive ? 'var(--primary-foreground)' : 'var(--text-secondary)',
                 }}
               >
                 {isActive && (
@@ -47,7 +47,7 @@ export function Tabs<T extends string>({ tabs, active, onChange }: TabsProps<T>)
                     className="absolute inset-0 rounded-lg -z-10"
                     style={{
                       background: 'linear-gradient(135deg, var(--reef-cyan), var(--reef-teal))',
-                      boxShadow: '0 2px 10px rgba(6,182,212,0.32)',
+                      boxShadow: '0 2px 10px rgba(212,160,23,0.32)',
                     }}
                     transition={{ type: 'spring', stiffness: 420, damping: 30 }}
                   />

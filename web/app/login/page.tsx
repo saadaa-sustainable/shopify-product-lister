@@ -54,7 +54,7 @@ export default function LoginPage() {
             initial={{ opacity: 0, scale: 0.7, rotate: -8 }}
             animate={{ opacity: 1, scale: 1, rotate: 0 }}
             transition={springPop}
-            className="w-14 h-14 rounded-2xl brand-gradient-animated flex items-center justify-center text-xl font-bold font-display text-white mx-auto mb-4"
+            className="w-14 h-14 rounded-2xl brand-gradient-animated flex items-center justify-center text-xl font-bold font-display text-[var(--primary-foreground)] mx-auto mb-4"
             style={{ boxShadow: 'var(--shadow-glow)' }}
             aria-hidden="true"
           >

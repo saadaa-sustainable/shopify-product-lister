@@ -57,7 +57,7 @@ export default function StepUpload() {
           className="w-10 h-10 rounded-xl flex items-center justify-center flex-shrink-0 brand-gradient"
           style={{ boxShadow: '0 6px 18px -6px color-mix(in srgb, var(--reef-cyan) 45%, transparent)' }}
         >
-          <FileText className="w-5 h-5 text-white" aria-hidden="true" />
+          <FileText className="w-5 h-5 text-[var(--primary-foreground)]" aria-hidden="true" />
         </div>
         <div>
           <h2 className="font-bold text-base sm:text-lg leading-tight font-display" style={{ color: 'var(--text-primary)' }}>Step 1 · Upload Excel</h2>

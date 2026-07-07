@@ -44,7 +44,7 @@ export default function AppShell({ title, subtitle, user, current, belowHeader, 
           )}
           aria-label="Home"
         >
-          <span className="brand-gradient w-9 h-9 rounded-xl flex items-center justify-center font-bold text-sm text-white shadow-[var(--shadow-glow)]">
+          <span className="brand-gradient w-9 h-9 rounded-xl flex items-center justify-center font-bold text-sm text-[var(--primary-foreground)] shadow-[var(--shadow-glow)]">
             S
           </span>
           <span className="font-display font-bold text-base tracking-tight text-[var(--text-primary)]">
@@ -126,7 +126,7 @@ export default function AppShell({ title, subtitle, user, current, belowHeader, 
           {/* Mobile: hamburger + glass Sheet drawer (sidebar is hidden < md) */}
           <NavLinks role={user.role} userName={user.name} current={current} mobileOnly />
           <Link href="/home" className={cn('md:hidden flex items-center rounded-lg', focusRing)} aria-label="Home">
-            <span className="brand-gradient w-7 h-7 rounded-lg flex items-center justify-center font-bold text-xs text-white shadow-[var(--shadow-glow)]">
+            <span className="brand-gradient w-7 h-7 rounded-lg flex items-center justify-center font-bold text-xs text-[var(--primary-foreground)] shadow-[var(--shadow-glow)]">
               S
             </span>
           </Link>

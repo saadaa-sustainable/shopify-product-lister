@@ -4,7 +4,7 @@ import type { ButtonHTMLAttributes, ReactNode } from 'react';
 import { cva, type VariantProps } from 'class-variance-authority';
 import { cn } from '@/lib/utils';
 
-/* ── Reef Aurora button — brand-gradient primary, glass secondaries ── */
+/* ── Golden Hour button — brand-gradient primary (ink foreground), glass secondaries ── */
 const buttonVariants = cva(
   'inline-flex items-center justify-center gap-2 font-semibold rounded-xl ' +
     'transition-all disabled:opacity-50 disabled:cursor-not-allowed select-none ' +
@@ -13,9 +13,9 @@ const buttonVariants = cva(
     variants: {
       variant: {
         primary:
-          'text-white shadow-[0_4px_16px_rgba(6,182,212,0.32)] ' +
+          'text-[var(--primary-foreground)] shadow-[0_4px_16px_rgba(212,160,23,0.35)] ' +
           'bg-[linear-gradient(135deg,var(--reef-cyan)_0%,var(--reef-teal)_55%,var(--reef-emerald)_100%)] ' +
-          'hover:-translate-y-px hover:shadow-[0_8px_24px_rgba(6,182,212,0.42)] hover:brightness-[1.05] ' +
+          'hover:-translate-y-px hover:shadow-[0_8px_24px_rgba(212,160,23,0.45)] hover:brightness-[1.05] ' +
           'active:scale-[0.98]',
         secondary:
           'text-[var(--text-primary)] border border-[var(--glass-border)] ' +
