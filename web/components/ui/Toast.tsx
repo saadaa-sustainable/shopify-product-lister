@@ -90,7 +90,7 @@ export function ToastProvider({ children }: { children: ReactNode }) {
                 animate="visible"
                 exit="exit"
                 layout
-                className="relative flex items-center gap-3 overflow-hidden rounded-2xl border border-[var(--glass-border)] bg-[var(--glass-bg)] py-3 pl-4 pr-3 shadow-[var(--shadow-lg)] backdrop-blur-lg"
+                className="relative flex items-center gap-3 overflow-hidden rounded-2xl border border-[var(--glass-border)] bg-[var(--glass-bg)] py-3 pl-4 pr-3 shadow-[var(--shadow-xl)] backdrop-blur-lg"
                 style={{ pointerEvents: 'auto' }}
               >
                 {/* Status accent bar */}
@@ -111,7 +111,7 @@ export function ToastProvider({ children }: { children: ReactNode }) {
                 </span>
                 {t.action && (
                   <button
-                    className="min-h-[44px] shrink-0 rounded-lg px-3 text-xs font-bold text-[var(--reef-teal)] transition-colors hover:bg-[var(--accent-warm-tint)] focus-visible:outline-none focus-visible:ring-2 focus-visible:ring-[var(--ring)]"
+                    className="min-h-[44px] shrink-0 rounded-lg px-3 text-xs font-bold text-[var(--reef-teal)] transition-[transform,opacity] active:scale-[0.98] hover:bg-[var(--accent-warm-tint)] focus-visible:outline-none focus-visible:ring-2 focus-visible:ring-[var(--ring)]"
                     onClick={() => {
                       t.action!.onClick();
                       dismiss(t.id);

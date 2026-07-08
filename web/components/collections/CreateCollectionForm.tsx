@@ -171,7 +171,7 @@ export default function CreateCollectionForm({ onBack, onCreated }: Props) {
               key={m}
               type="button"
               onClick={() => setMode(m)}
-              className="flex-1 py-2 rounded-lg text-sm font-semibold border transition-all"
+              className="flex-1 py-2 rounded-lg text-sm font-semibold border transition-[transform,opacity] active:scale-[0.98]"
               style={
                 mode === m
                   ? { background: 'var(--accent)', color: 'var(--primary-foreground)', borderColor: 'var(--accent)' }

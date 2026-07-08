@@ -24,7 +24,7 @@ export function Tabs<T extends string>({ tabs, active, onChange }: TabsProps<T>)
   return (
     <TabsPrimitive.Root value={active} onValueChange={(v) => onChange(v as T)} asChild>
       <TabsPrimitive.List
-        className="inline-flex gap-1 p-1 rounded-xl"
+        className="inline-flex gap-1 p-1 rounded-2xl shadow-[var(--shadow-xs)]"
         style={{ background: 'var(--bg-muted)', border: '1px solid var(--border-soft)' }}
         // Loop is handled by Radix; key activation default is automatic.
       >
@@ -34,8 +34,8 @@ export function Tabs<T extends string>({ tabs, active, onChange }: TabsProps<T>)
             <TabsPrimitive.Trigger key={t.id} value={t.id} asChild>
               <button
                 className={cn(
-                  'relative px-3.5 py-2 rounded-lg text-sm font-semibold min-h-[44px]',
-                  'transition-colors focus-visible:outline-none focus-visible:ring-2 focus-visible:ring-[var(--ring)]',
+                  'relative px-3.5 py-2 rounded-xl text-sm font-semibold min-h-[44px]',
+                  'transition-[transform,opacity] active:scale-[0.98] focus-visible:outline-none focus-visible:ring-2 focus-visible:ring-[var(--ring)]',
                 )}
                 style={{
                   color: isActive ? 'var(--primary-foreground)' : 'var(--text-secondary)',
@@ -44,7 +44,7 @@ export function Tabs<T extends string>({ tabs, active, onChange }: TabsProps<T>)
                 {isActive && (
                   <motion.span
                     layoutId={`tab-bg-${uid}`}
-                    className="absolute inset-0 rounded-lg -z-10"
+                    className="absolute inset-0 rounded-xl -z-10"
                     style={{
                       background: 'linear-gradient(135deg, var(--reef-cyan), var(--reef-teal))',
                       boxShadow: '0 2px 10px rgba(212,160,23,0.32)',

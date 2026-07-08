@@ -180,7 +180,7 @@ export function ColorLaunchView({
 
                             {/* Swatch */}
                             <div
-                              className="w-6 h-6 rounded-full border flex-shrink-0 transition-all duration-200"
+                              className="w-6 h-6 rounded-full border flex-shrink-0 transition-opacity duration-200"
                               style={{
                                 background: swatch ?? 'transparent',
                                 borderColor: swatch ? 'var(--border-strong)' : 'var(--border-soft)',

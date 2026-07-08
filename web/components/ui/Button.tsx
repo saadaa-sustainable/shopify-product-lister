@@ -7,30 +7,32 @@ import { cn } from '@/lib/utils';
 /* ── Golden Hour button — brand-gradient primary (ink foreground), glass secondaries ── */
 const buttonVariants = cva(
   'inline-flex items-center justify-center gap-2 font-semibold rounded-xl ' +
-    'transition-all disabled:opacity-50 disabled:cursor-not-allowed select-none ' +
+    'border border-transparent bg-clip-padding shadow-[var(--shadow-press)] ' +
+    'transition-[transform,opacity] duration-200 ease-[var(--ease-spring)] ' +
+    'disabled:opacity-50 disabled:cursor-not-allowed select-none ' +
     'focus-visible:outline-none focus-visible:ring-2 focus-visible:ring-[var(--ring)] focus-visible:ring-offset-2 focus-visible:ring-offset-[var(--bg-base)]',
   {
     variants: {
       variant: {
         primary:
-          'text-[var(--primary-foreground)] shadow-[0_4px_16px_rgba(212,160,23,0.35)] ' +
-          'bg-[linear-gradient(135deg,var(--reef-cyan)_0%,var(--reef-teal)_55%,var(--reef-emerald)_100%)] ' +
-          'hover:-translate-y-px hover:shadow-[0_8px_24px_rgba(212,160,23,0.45)] hover:brightness-[1.05] ' +
+          'text-[var(--primary-foreground)] ' +
+          'bg-[linear-gradient(180deg,rgba(255,255,255,0.34),transparent_46%),linear-gradient(135deg,var(--reef-cyan)_0%,var(--reef-teal)_55%,var(--reef-emerald)_100%)] ' +
+          'hover:-translate-y-px ' +
           'active:scale-[0.98]',
         secondary:
           'text-[var(--text-primary)] border border-[var(--glass-border)] ' +
-          'bg-[var(--glass-bg)] backdrop-blur-md ' +
+          'bg-[linear-gradient(180deg,var(--glass-highlight),transparent_52%),var(--glass-bg)] backdrop-blur-md ' +
           'hover:bg-[var(--accent-warm-tint)] hover:border-[var(--reef-teal)] active:scale-[0.98]',
         outline:
-          'text-[var(--text-primary)] border border-[var(--border-primary)] bg-transparent ' +
+          'text-[var(--text-primary)] border border-[var(--border-primary)] bg-[linear-gradient(180deg,var(--glass-highlight),transparent_54%)] shadow-none ' +
           'hover:bg-[var(--accent-warm-tint)] hover:border-[var(--reef-teal)] active:scale-[0.98]',
         ghost:
-          'text-[var(--text-secondary)] bg-transparent ' +
+          'text-[var(--text-secondary)] bg-transparent shadow-none ' +
           'hover:bg-[var(--accent-warm-tint)] hover:text-[var(--text-primary)] active:scale-[0.98]',
         danger:
-          'text-white shadow-[0_4px_16px_rgba(220,38,38,0.30)] ' +
-          'bg-[linear-gradient(135deg,#EF4444,#DC2626)] ' +
-          'hover:-translate-y-px hover:shadow-[0_8px_24px_rgba(220,38,38,0.40)] active:scale-[0.98]',
+          'text-white ' +
+          'bg-[linear-gradient(180deg,rgba(255,255,255,0.20),transparent_46%),linear-gradient(135deg,#EF4444,#DC2626)] ' +
+          'hover:-translate-y-px active:scale-[0.98]',
       },
       size: {
         sm: 'text-sm px-3 min-h-[36px]',

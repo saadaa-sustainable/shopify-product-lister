@@ -46,7 +46,7 @@ export default function NavLinks({ role, userName, mobileOnly, current }: Props)
                 href={l.href}
                 aria-current={active ? 'page' : undefined}
                 className={cn(
-                  'relative px-3.5 py-1.5 rounded-full text-xs font-semibold transition-colors',
+                  'relative px-3.5 py-1.5 rounded-full text-xs font-semibold transition-[transform,opacity] active:scale-[0.98]',
                   focusRing,
                   active
                     ? 'text-[var(--primary-foreground)]'
@@ -75,7 +75,7 @@ export default function NavLinks({ role, userName, mobileOnly, current }: Props)
           aria-label="Open navigation menu"
           aria-expanded={mobileOpen}
           className={cn(
-            'w-11 h-11 -ml-2 flex items-center justify-center rounded-xl transition-colors active:scale-95',
+            'w-11 h-11 -ml-2 flex items-center justify-center rounded-xl transition-[transform,opacity] active:scale-95',
             'text-[var(--text-secondary)] hover:bg-[var(--accent-warm-tint)] hover:text-[var(--text-primary)]',
             focusRing,
           )}
@@ -101,7 +101,7 @@ export default function NavLinks({ role, userName, mobileOnly, current }: Props)
                 <span className="brand-gradient w-9 h-9 rounded-xl flex items-center justify-center font-bold text-sm text-[var(--primary-foreground)] shadow-[var(--shadow-glow)] shrink-0">
                   S
                 </span>
-                <span className="font-display font-bold text-base leading-none tracking-tight text-[var(--text-primary)]">
+                <span className="font-display font-bold text-base leading-none text-[var(--text-primary)]">
                   Saadaa <span className="text-brand-gradient">Lister</span>
                 </span>
               </Link>
@@ -109,7 +109,7 @@ export default function NavLinks({ role, userName, mobileOnly, current }: Props)
                 onClick={() => setMobileOpen(false)}
                 aria-label="Close menu"
                 className={cn(
-                  'w-11 h-11 flex items-center justify-center rounded-xl transition-colors active:scale-95',
+                  'w-11 h-11 flex items-center justify-center rounded-xl transition-[transform,opacity] active:scale-95',
                   'text-[var(--text-tertiary)] hover:bg-[var(--accent-warm-tint)] hover:text-[var(--text-primary)]',
                   focusRing,
                 )}
@@ -157,7 +157,7 @@ export default function NavLinks({ role, userName, mobileOnly, current }: Props)
                               aria-current={active ? 'page' : undefined}
                               className={cn(
                                 'flex items-center gap-3 px-3 min-h-[46px] rounded-xl text-sm font-semibold',
-                                'transition-colors active:scale-[0.98] border',
+                                'transition-[transform,opacity] active:scale-[0.98] border',
                                 focusRing,
                                 active
                                   ? 'text-[var(--text-primary)] bg-[var(--accent-warm-tint)] border-[var(--border-warm)]'

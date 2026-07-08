@@ -30,7 +30,7 @@ export function Sheet({ open, onOpenChange, children, side = 'left', width = 280
             animate="visible"
             exit="exit"
             className="fixed inset-0 z-[60]"
-            style={{ background: 'rgba(7, 41, 43, 0.4)', backdropFilter: 'blur(3px)', WebkitBackdropFilter: 'blur(3px)' }}
+            style={{ background: 'rgba(26, 23, 18, 0.38)', backdropFilter: 'blur(3px)', WebkitBackdropFilter: 'blur(3px)' }}
           />
         </DialogPrimitive.Overlay>
         <DialogPrimitive.Content asChild>
@@ -47,6 +47,7 @@ export function Sheet({ open, onOpenChange, children, side = 'left', width = 280
               borderLeft: isLeft ? 'none' : '1px solid var(--glass-border)',
               borderRight: isLeft ? '1px solid var(--glass-border)' : 'none',
               borderRadius: isLeft ? '0 var(--radius-xl) var(--radius-xl) 0' : 'var(--radius-xl) 0 0 var(--radius-xl)',
+              boxShadow: 'var(--shadow-xl)',
             }}
           >
             <DialogPrimitive.Description className="sr-only">Navigation drawer</DialogPrimitive.Description>

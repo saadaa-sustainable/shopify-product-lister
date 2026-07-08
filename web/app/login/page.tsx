@@ -61,7 +61,7 @@ export default function LoginPage() {
             S
           </motion.div>
           <h1
-            className="text-2xl font-bold tracking-tight font-display"
+            className="text-2xl sm:text-3xl font-bold font-display"
             style={{ color: 'var(--text-primary)' }}
           >
             Saadaa <span className="text-brand-gradient">Product Lister</span>
@@ -75,7 +75,7 @@ export default function LoginPage() {
         <motion.div
           variants={stagger.item}
           className="glass-card gradient-border rounded-2xl p-6 sm:p-8"
-          style={{ boxShadow: 'var(--shadow-lg)' }}
+          style={{ boxShadow: 'var(--shadow-xl)' }}
         >
           <form onSubmit={handleSubmit} noValidate>
             <div className="space-y-5">
@@ -129,7 +129,7 @@ export default function LoginPage() {
                   <button
                     type="button"
                     onClick={() => setShowPw(v => !v)}
-                    className="absolute right-3 top-1/2 -translate-y-1/2 transition-opacity hover:opacity-70 focus-visible:outline-none focus-visible:ring-2 focus-visible:ring-[var(--ring)] rounded"
+                    className="absolute right-3 top-1/2 -translate-y-1/2 transition-[transform,opacity] hover:opacity-70 active:scale-[0.94] focus-visible:outline-none focus-visible:ring-2 focus-visible:ring-[var(--ring)] rounded"
                     style={{
                       color: 'var(--text-tertiary)',
                       minWidth: 24,

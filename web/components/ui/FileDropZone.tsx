@@ -48,7 +48,7 @@ export default function FileDropZone({
       className={cn(
         'relative flex flex-col items-center justify-center text-center cursor-pointer',
         'rounded-xl sm:rounded-2xl border-2 border-dashed px-4 sm:px-6 py-8 sm:py-12',
-        'bg-[var(--glass-bg)] backdrop-blur-lg transition-colors duration-200',
+        'bg-[var(--glass-bg)] backdrop-blur-lg shadow-[var(--shadow-xs)] transition-[transform,opacity] duration-200',
         'focus-within:ring-2 focus-within:ring-[var(--ring)] focus-within:ring-offset-2 focus-within:ring-offset-[var(--bg-base)]',
         dragging
           ? 'border-[var(--reef-teal)] bg-[var(--accent-soft)] aurora-glow'

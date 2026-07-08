@@ -120,8 +120,8 @@ export const magneticHover = {
   whileTap:   { y: -1, scale: 0.99, transition: springSnappy },
 };
 
-// Gradient pan helper — animate backgroundPosition on a gradient element.
+// Gradient pulse helper — opacity only so it can compose with transform-based UI motion.
 export const gradientPan = {
-  animate: { backgroundPosition: ['0% 50%', '100% 50%', '0% 50%'] },
-  transition: { duration: 9, ease: 'easeInOut', repeat: Infinity },
+  animate: { opacity: [1, 0.88, 1] },
+  transition: { duration: 7, ease: EASE_OUT, repeat: Infinity },
 };

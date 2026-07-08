@@ -31,7 +31,7 @@ export default function VirtualTable({ data, columns, rowHeight = 40, visibleRow
     <div
       ref={containerRef}
       onScroll={handleScroll}
-      className="overflow-x-auto rounded-xl border border-[var(--glass-border)] bg-[var(--glass-bg)] backdrop-blur-lg shadow-[var(--shadow-sm)]"
+      className="overflow-x-auto rounded-xl border border-[var(--glass-border)] bg-[var(--glass-bg)] backdrop-blur-lg shadow-[var(--shadow-card)]"
       style={{
         maxHeight: '360px',
         position: 'relative'
@@ -65,7 +65,7 @@ export default function VirtualTable({ data, columns, rowHeight = 40, visibleRow
               return (
                 <tr
                   key={actualIndex}
-                  className="border-t border-[var(--border-soft)] transition-colors hover:bg-[var(--accent-soft)]"
+                  className="border-t border-[var(--border-soft)] hover:bg-[var(--accent-soft)]"
                 >
                   {columns.map((col, colIndex) => {
                     const raw = row[col];

@@ -23,7 +23,7 @@ const DropdownMenuContent = forwardRef<
         ref={ref}
         sideOffset={sideOffset}
         className={cn(
-          'z-[50] min-w-[10rem] overflow-hidden rounded-xl p-1.5',
+          'z-[50] min-w-[10rem] overflow-hidden rounded-2xl p-1.5',
           'border border-[var(--glass-border)] bg-[var(--glass-bg)] backdrop-blur-lg',
           'text-[var(--popover-foreground,var(--text-primary))] shadow-[var(--shadow-lg)]',
           'origin-[var(--radix-dropdown-menu-content-transform-origin)] animate-spring-up',
@@ -43,7 +43,7 @@ const DropdownMenuItem = forwardRef<
     <DropdownMenuPrimitive.Item
       ref={ref}
       className={cn(
-        'relative flex min-h-[44px] cursor-pointer select-none items-center gap-2 rounded-lg px-3 py-2 text-sm text-[var(--text-primary)] outline-none transition-colors',
+        'relative flex min-h-[44px] cursor-pointer select-none items-center gap-2 rounded-xl px-3 py-2 text-sm text-[var(--text-primary)] outline-none transition-[transform,opacity] active:scale-[0.99]',
         'data-[highlighted]:bg-[var(--accent-soft)] data-[highlighted]:text-[var(--text-primary)]',
         'focus-visible:ring-2 focus-visible:ring-[var(--ring)]',
         'data-[disabled]:pointer-events-none data-[disabled]:opacity-50',

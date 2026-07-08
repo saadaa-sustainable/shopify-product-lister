@@ -31,13 +31,14 @@ export default function ThemeToggle() {
   return (
     <motion.button
       onClick={toggle}
+      whileHover={{ y: -1 }}
       whileTap={{ scale: 0.94 }}
       title={dark ? 'Switch to light mode' : 'Switch to dark mode'}
       aria-label={dark ? 'Switch to light mode' : 'Switch to dark mode'}
       className={cn(
         'flex items-center justify-center gap-1.5 px-3 min-h-[44px] min-w-[44px] rounded-full text-sm font-medium',
         'bg-[var(--glass-bg)] border border-[var(--glass-border)] backdrop-blur-[var(--glass-blur)]',
-        'text-[var(--text-secondary)] transition-colors',
+        'text-[var(--text-secondary)] transition-[transform,opacity] shadow-[var(--shadow-xs)]',
         'hover:text-[var(--text-primary)] hover:border-[var(--reef-teal)]',
         'focus-visible:outline-none focus-visible:ring-2 focus-visible:ring-[var(--ring)]',
       )}

@@ -32,7 +32,7 @@ export default function AppShell({ title, subtitle, user, current, belowHeader, 
         className={cn(
           'hidden md:flex md:flex-col md:w-60 md:shrink-0 md:h-dvh md:sticky md:top-0',
           'bg-[var(--glass-bg)] backdrop-blur-[var(--glass-blur)] backdrop-saturate-150',
-          'border-r border-[var(--glass-border)]',
+          'border-r border-[var(--glass-border)] shadow-[var(--shadow-md)]',
         )}
       >
         <Link
@@ -47,7 +47,7 @@ export default function AppShell({ title, subtitle, user, current, belowHeader, 
           <span className="brand-gradient w-9 h-9 rounded-xl flex items-center justify-center font-bold text-sm text-[var(--primary-foreground)] shadow-[var(--shadow-glow)]">
             S
           </span>
-          <span className="font-display font-bold text-base tracking-tight text-[var(--text-primary)]">
+          <span className="font-display font-bold text-base text-[var(--text-primary)]">
             Saadaa <span className="text-brand-gradient">Lister</span>
           </span>
         </Link>
@@ -72,7 +72,7 @@ export default function AppShell({ title, subtitle, user, current, belowHeader, 
                         aria-current={active ? 'page' : undefined}
                         className={cn(
                           'flex items-center gap-3 px-3 min-h-[44px] rounded-xl text-sm font-semibold',
-                          'transition-colors active:scale-[0.98] border',
+                          'transition-[transform,opacity] active:scale-[0.98] border',
                           focusRing,
                           active
                             ? 'text-[var(--text-primary)] bg-[var(--accent-warm-tint)] border-[var(--border-warm)] shadow-[var(--shadow-xs)]'

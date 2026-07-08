@@ -35,14 +35,14 @@ export default function Card({ icon, title, subtitle, children, accent, classNam
       >
         {icon != null && (
           <div
-            className="w-7 h-7 sm:w-9 sm:h-9 rounded-lg sm:rounded-xl flex items-center justify-center text-sm sm:text-lg flex-shrink-0 brand-gradient-soft"
+            className="w-7 h-7 sm:w-9 sm:h-9 rounded-lg sm:rounded-xl flex items-center justify-center text-sm sm:text-lg flex-shrink-0 brand-gradient text-[var(--primary-foreground)] shadow-[var(--shadow-press)]"
             aria-hidden="true"
           >
             {icon}
           </div>
         )}
         <div className="min-w-0">
-          <h2 className="font-bold text-xs sm:text-sm md:text-base leading-tight font-display" style={{ color: 'var(--text-primary)' }}>
+          <h2 className="font-bold text-sm md:text-base leading-tight font-display" style={{ color: 'var(--text-primary)' }}>
             {title}
           </h2>
           {subtitle && (

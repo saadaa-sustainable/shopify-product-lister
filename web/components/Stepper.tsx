@@ -54,13 +54,13 @@ export default function Stepper() {
                     s.n < cur
                       ? {
                           background: 'linear-gradient(135deg, var(--reef-teal), var(--reef-emerald))',
-                          color: '#fff',
+                          color: 'var(--primary-foreground)',
                         }
                       : s.n === cur
                       ? {
                           background:
                             'linear-gradient(135deg, var(--reef-cyan), var(--reef-teal), var(--reef-emerald))',
-                          color: '#fff',
+                          color: 'var(--primary-foreground)',
                           boxShadow: 'var(--shadow-glow)',
                         }
                       : {

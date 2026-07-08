@@ -111,7 +111,7 @@ export default async function HomePage() {
   return (
     <div className="max-w-6xl mx-auto px-1 sm:px-2 py-2 sm:py-4">
       <div className="mb-6 sm:mb-8 animate-spring-up">
-        <h1 className="text-2xl sm:text-3xl font-bold tracking-tight font-display" style={{ color: 'var(--text-primary)' }}>
+        <h1 className="text-3xl sm:text-4xl font-bold font-display" style={{ color: 'var(--text-primary)' }}>
           Welcome back, <span className="text-brand-gradient">{user.name.split(' ')[0]}</span>
         </h1>
         <p className="text-sm mt-1" style={{ color: 'var(--text-tertiary)' }}>Pick a tool to get started.</p>
@@ -125,7 +125,7 @@ export default async function HomePage() {
             <Link
               key={href}
               href={href}
-              className={`group relative glass-card glass-card-hover overflow-hidden flex flex-col p-4 sm:p-5 active:scale-[0.99] animate-spring-up ${SPAN[size]} ${size === 'normal' || size === 'wide' ? 'min-h-[164px]' : ''}`}
+              className={`group relative glass-card glass-card-hover isolate overflow-hidden flex flex-col p-4 sm:p-5 animate-spring-up ${SPAN[size]} ${size === 'normal' || size === 'wide' ? 'min-h-[164px]' : ''}`}
               style={{ animationDelay: `${Math.min(idx * 60, 480)}ms` }}
             >
               {/* signature top-edge accent — animated pan on the hero tile */}
@@ -144,24 +144,24 @@ export default async function HomePage() {
 
               <div className="flex items-start justify-between relative">
                 <div
-                  className={`rounded-2xl flex items-center justify-center flex-shrink-0 transition-transform duration-300 group-hover:scale-105 ${hero ? 'w-14 h-14' : 'w-11 h-11'}`}
+                  className={`rounded-2xl flex items-center justify-center flex-shrink-0 transition-transform duration-200 group-hover:scale-105 ${hero ? 'w-14 h-14' : 'w-11 h-11'}`}
                   style={{
                     background: a.chip,
-                    boxShadow: `0 6px 18px -6px ${a.glow}`,
+                    boxShadow: `var(--shadow-press), 0 12px 26px -18px ${a.glow}`,
                     border: '1px solid rgba(255, 255, 255, 0.18)',
                   }}
                 >
                   <Icon className={hero ? 'w-7 h-7' : 'w-[22px] h-[22px]'} style={{ color: a.chipFg }} aria-hidden="true" />
                 </div>
                 <ArrowUpRight
-                  className="w-5 h-5 opacity-0 -translate-y-1 translate-x-1 transition-all duration-200 group-hover:opacity-100 group-hover:translate-y-0 group-hover:translate-x-0"
+                  className="w-5 h-5 opacity-0 -translate-y-1 translate-x-1 transition-[transform,opacity] duration-200 group-hover:opacity-100 group-hover:translate-y-0 group-hover:translate-x-0"
                   style={{ color: 'var(--text-tertiary)' }}
                   aria-hidden="true"
                 />
               </div>
 
               <div className="mt-auto pt-4 relative">
-                <h3 className={`font-bold tracking-tight font-display ${hero ? 'text-xl' : 'text-base'}`} style={{ color: 'var(--text-primary)' }}>{label}</h3>
+                <h3 className={`font-bold font-display ${hero ? 'text-xl' : 'text-base'}`} style={{ color: 'var(--text-primary)' }}>{label}</h3>
                 <p className={`mt-1 leading-snug ${hero ? 'text-sm max-w-[34ch]' : 'text-xs'}`} style={{ color: 'var(--text-tertiary)' }}>{description}</p>
 
                 {signature === 'swatches' && (

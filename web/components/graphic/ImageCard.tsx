@@ -281,7 +281,7 @@ export default function ImageCard({
                         style={{ background: isSelected ? 'color-mix(in srgb, var(--reef-cyan) 40%, transparent)' : 'rgba(28,25,23,0.18)' }}
                       >
                         <div
-                          className="w-5 h-5 sm:w-6 sm:h-6 rounded-full border-2 flex items-center justify-center transition-all"
+                          className="w-5 h-5 sm:w-6 sm:h-6 rounded-full border-2 flex items-center justify-center transition-[transform,opacity]"
                           style={{
                             borderColor: '#fff',
                             background: isSelected ? 'var(--reef-cyan)' : 'rgba(255,255,255,0.2)',
@@ -302,7 +302,7 @@ export default function ImageCard({
                         onClick={e => { e.stopPropagation(); onDeleteImage(img.id) }}
                         disabled={isDeleting}
                         aria-label="Delete image"
-                        className="absolute top-0.5 right-0.5 sm:top-1 sm:right-1 z-10 w-5 h-5 sm:w-7 sm:h-7 flex items-center justify-center rounded-full transition hover:scale-110 active:scale-95"
+                        className="absolute top-0.5 right-0.5 sm:top-1 sm:right-1 z-10 w-5 h-5 sm:w-7 sm:h-7 flex items-center justify-center rounded-full transition-transform hover:scale-110 active:scale-95"
                         style={{ background: 'var(--error-mid)', color: '#fff', boxShadow: '0 1px 4px rgba(0,0,0,0.3)' }}
                         title="Delete image"
                       >
@@ -336,10 +336,10 @@ export default function ImageCard({
         htmlFor={inputId}
         onDragOver={e => { e.preventDefault(); e.dataTransfer.dropEffect = 'copy' }}
         onDrop={onDropZone}
-        className="block cursor-pointer transition-all flex-1 p-2 sm:p-4"
+        className="block cursor-pointer transition-[transform,opacity] flex-1 p-2 sm:p-4"
       >
         <div
-          className="rounded-xl border-2 border-dashed flex flex-col items-center justify-center gap-1 sm:gap-2 transition-all"
+          className="rounded-xl border-2 border-dashed flex flex-col items-center justify-center gap-1 sm:gap-2 transition-[transform,opacity]"
           style={{
             borderColor: isDone ? 'var(--success-text)' : isError ? 'var(--error-text)' : 'var(--border2)',
             background: isDone ? 'var(--success-bg)' : isError ? 'var(--error-bg)' : 'var(--surface2)',

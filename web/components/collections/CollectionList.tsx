@@ -282,7 +282,7 @@ export default function CollectionList({ onOpen, onCreate, onBulkEdit, canCreate
                     <p className="font-semibold truncate text-sm" style={{ color: 'var(--text-primary)' }}>{c.title}</p>
                     <p className="text-[11px] tabular-nums mt-0.5" style={{ color: 'var(--text-tertiary)' }}>{c.productsCount} products</p>
                   </div>
-                  <span className="shrink-0 opacity-0 -translate-x-1 transition-all duration-200 group-hover:opacity-100 group-hover:translate-x-0" style={{ color: 'var(--text-secondary)' }}>
+                  <span className="shrink-0 opacity-0 -translate-x-1 transition-[transform,opacity] duration-200 group-hover:opacity-100 group-hover:translate-x-0" style={{ color: 'var(--text-secondary)' }}>
                     <ArrowRightIcon />
                   </span>
                 </div>

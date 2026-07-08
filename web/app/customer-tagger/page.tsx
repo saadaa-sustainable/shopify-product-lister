@@ -244,11 +244,11 @@ export default function CustomerTaggerPage() {
         <AnimatePresence initial={false}>
           {showLogic && (
             <motion.div
-              initial={{ height: 0, opacity: 0 }}
-              animate={{ height: 'auto', opacity: 1 }}
-              exit={{ height: 0, opacity: 0 }}
-              transition={{ duration: 0.2, ease: 'easeOut' }}
-              className="overflow-hidden"
+              initial={{ opacity: 0, y: -4, scaleY: 0.98 }}
+              animate={{ opacity: 1, y: 0, scaleY: 1 }}
+              exit={{ opacity: 0, y: -4, scaleY: 0.98 }}
+              transition={{ duration: 0.18, ease: [0.22, 1, 0.36, 1] }}
+              className="origin-top overflow-hidden"
             >
               <div className="px-4 sm:px-5 pb-4 sm:pb-5 border-t" style={{ borderColor: 'var(--border-soft)' }}>
                 <div className="grid grid-cols-2 gap-2 sm:gap-4 mt-3 sm:mt-4">

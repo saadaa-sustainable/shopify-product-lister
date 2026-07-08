@@ -80,10 +80,10 @@ export default function StepValidate() {
       {loading && (
         <div className="w-full h-1.5 rounded-full overflow-hidden mb-6" style={{ background: 'var(--bg-muted)' }} role="status" aria-label="Validating products">
           <motion.div
-            initial={{ width: '10%' }}
-            animate={{ width: '90%' }}
-            transition={{ duration: 2, ease: 'easeInOut' }}
-            className="h-full rounded-full brand-gradient-animated"
+            initial={{ scaleX: 0.1 }}
+            animate={{ scaleX: 0.9 }}
+            transition={{ duration: 2, ease: [0.22, 1, 0.36, 1] }}
+            className="h-full w-full origin-left rounded-full brand-gradient-animated"
           />
         </div>
       )}

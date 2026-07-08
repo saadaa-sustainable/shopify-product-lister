@@ -48,10 +48,10 @@ export function ProgressPanel({ pct, title, detail, badge, phaseLabels, currentP
 
       <div className="h-2 rounded-full overflow-hidden" style={{ background: 'var(--border-mid)' }}>
         <motion.div
-          initial={{ width: 0 }}
-          animate={{ width: `${pct}%` }}
+          initial={{ scaleX: 0 }}
+          animate={{ scaleX: pct / 100 }}
           transition={{ duration: 0.3, ease: [0.22, 1, 0.36, 1] }}
-          className="h-full rounded-full"
+          className="h-full w-full origin-left rounded-full"
           style={{ background: 'linear-gradient(90deg, var(--accent-purple), var(--reef-cyan))' }}
         />
       </div>

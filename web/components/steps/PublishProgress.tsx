@@ -68,10 +68,10 @@ export default function PublishProgress({
         aria-label="Upload progress"
       >
         <motion.div
-          initial={{ width: 0 }}
-          animate={{ width: `${pct}%` }}
+          initial={{ scaleX: 0 }}
+          animate={{ scaleX: pct / 100 }}
           transition={springSoft}
-          className="h-full rounded-full brand-gradient-animated"
+          className="h-full w-full origin-left rounded-full brand-gradient-animated"
           style={{ boxShadow: '0 0 10px color-mix(in srgb, var(--reef-cyan) 45%, transparent)' }}
         />
       </div>

@@ -23,7 +23,7 @@ export default function HelpTips({ tips, label = 'How to use' }: Props) {
         whileHover={{ scale: 1.02 }}
         whileTap={{ scale: 0.98 }}
         aria-expanded={open}
-        className="flex min-h-[44px] items-center gap-1.5 rounded-lg px-2 -mx-2 text-xs font-medium text-[var(--info-text)] transition hover:text-[var(--reef-cyan)] focus-visible:outline-none focus-visible:ring-2 focus-visible:ring-[var(--ring)]"
+        className="flex min-h-[44px] items-center gap-1.5 rounded-lg px-2 -mx-2 text-xs font-medium text-[var(--info-text)] transition-transform hover:text-[var(--reef-cyan)] focus-visible:outline-none focus-visible:ring-2 focus-visible:ring-[var(--ring)]"
       >
         <span className="w-4 h-4 rounded-full border border-[var(--info-mid)] text-[var(--info-mid)] flex items-center justify-center text-[10px] font-bold flex-shrink-0">
           ?
@@ -41,11 +41,11 @@ export default function HelpTips({ tips, label = 'How to use' }: Props) {
       <AnimatePresence>
         {open && (
           <motion.div
-            initial={{ opacity: 0, height: 0 }}
-            animate={{ opacity: 1, height: 'auto' }}
-            exit={{ opacity: 0, height: 0 }}
-            transition={{ duration: 0.2 }}
-            className="overflow-hidden"
+            initial={{ opacity: 0, y: -4, scaleY: 0.98 }}
+            animate={{ opacity: 1, y: 0, scaleY: 1 }}
+            exit={{ opacity: 0, y: -4, scaleY: 0.98 }}
+            transition={{ duration: 0.18, ease: [0.22, 1, 0.36, 1] }}
+            className="origin-top"
           >
             <div className="mt-2 rounded-xl border border-[var(--glass-border)] border-l-2 border-l-[var(--info-mid)] bg-[var(--glass-bg)] backdrop-blur-lg p-3 space-y-1.5">
               {tips.map((tip, i) => (

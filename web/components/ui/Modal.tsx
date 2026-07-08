@@ -31,7 +31,7 @@ export function Modal({ open, onClose, title, children, width = 520 }: ModalProp
             exit="exit"
             className="fixed inset-0 z-[60]"
             style={{
-              background: 'rgba(7, 41, 43, 0.45)',
+              background: 'rgba(26, 23, 18, 0.42)',
               backdropFilter: 'blur(4px)',
               WebkitBackdropFilter: 'blur(4px)',
             }}
@@ -50,6 +50,7 @@ export function Modal({ open, onClose, title, children, width = 520 }: ModalProp
               overflow: 'auto',
               padding: 'var(--space-6)',
               outline: 'none',
+              boxShadow: 'var(--shadow-xl)',
             }}
           >
             {title && (
