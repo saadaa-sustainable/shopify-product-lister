@@ -1,10 +1,10 @@
-import { Upload, Copy, Library, Palette, ImageIcon, Users, Settings, type LucideIcon } from 'lucide-react'
+import { Home, Upload, Copy, Library, Palette, ImageIcon, Users, Settings, type LucideIcon } from 'lucide-react'
 
 export type NavId =
   | 'home' | 'dashboard' | 'duplicate' | 'collections'
   | 'colors' | 'graphic' | 'customer-tagger' | 'admin'
 
-export const NAV_GROUPS = ['Create', 'Catalog', 'Customers', 'Settings'] as const
+export const NAV_GROUPS = ['Home', 'Create', 'Catalog', 'Customers', 'Settings'] as const
 export type NavGroup = (typeof NAV_GROUPS)[number]
 
 export interface NavItem {
@@ -18,6 +18,7 @@ export interface NavItem {
 
 // Single source of truth for primary navigation (sidebar + mobile drawer + home launcher).
 export const NAV_ITEMS: NavItem[] = [
+  { href: '/home',            label: 'Home',          id: 'home',            roles: ['admin', 'uploader', 'graphic'], group: 'Home',      icon: Home },
   { href: '/dashboard',       label: 'Upload',        id: 'dashboard',       roles: ['admin', 'uploader'],            group: 'Create',    icon: Upload },
   { href: '/duplicate',       label: 'Duplicate',     id: 'duplicate',       roles: ['admin', 'uploader'],            group: 'Create',    icon: Copy },
   { href: '/collections',     label: 'Collections',   id: 'collections',     roles: ['admin', 'uploader'],            group: 'Catalog',   icon: Library },

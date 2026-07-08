@@ -1,6 +1,6 @@
 import { NextRequest, NextResponse } from 'next/server'
 import { getSessionUser } from '@/lib/auth'
-import { getAuthUsers, addAuthUser, removeAuthUser, updateAuthUserRole } from '@/lib/user-store'
+import { getAuthUsers, getEnvUsers, addAuthUser, removeAuthUser, updateAuthUserRole } from '@/lib/user-store'
 import { sendEmail } from '@/lib/email'
 import { logChange } from '@/lib/change-log'
 import type { UserRole } from '@/lib/auth'
@@ -19,7 +19,20 @@ async function requireAdmin(req: NextRequest) {
 export async function GET(req: NextRequest) {
   const check = await requireAdmin(req)
   if (check instanceof NextResponse) return check
-  const users = await getAuthUsers()
+  let users: Awaited<ReturnType<typeof getAuthUsers>> = []
+  try {
+    users = await getAuthUsers()
+  } catch {
+    users = []
+  }
+  if (users.length === 0) {
+    users = getEnvUsers().map((user, index) => ({
+      ...user,
+      role: user.role as UserRole,
+      position: index + 1,
+      addedAt: '',
+    }))
+  }
   return NextResponse.json({ users })
 }
 
