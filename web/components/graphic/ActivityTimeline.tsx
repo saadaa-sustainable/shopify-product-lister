@@ -138,7 +138,7 @@ function EventThumb({ url, hidden, onError }: { url: string; hidden: boolean; on
   )
 }
 
-/** "#2 → #4" position change for reorder rows. */
+/** "#2 → #4" position change for reorder rows (text fallback when the image can't render). */
 function PositionChange({ from, to }: { from: number; to: number }) {
   const chip = 'inline-flex items-center rounded-md px-1.5 py-0.5 font-mono text-xs font-bold tabular-nums'
   return (
@@ -146,6 +146,34 @@ function PositionChange({ from, to }: { from: number; to: number }) {
       <span className={chip} style={{ background: 'var(--bg-muted)', color: 'var(--text-secondary)' }}>#{from}</span>
       <MoveRight className="w-3.5 h-3.5" style={{ color: 'var(--text-tertiary)' }} aria-hidden="true" />
       <span className={chip} style={{ background: 'var(--bg-muted)', color: 'var(--text-primary)' }}>#{to}</span>
+    </span>
+  )
+}
+
+/**
+ * BEFORE → AFTER visual for reorders: the moved image at its old position
+ * (dimmed) and at its new position, each with a position label underneath.
+ */
+function ReorderVisual({ url, from, to, onError }: { url: string; from: number; to: number; onError: () => void }) {
+  const thumb = 'w-10 h-10 rounded-lg object-cover border border-[var(--border-soft)] bg-[var(--bg-muted)]'
+  const label = 'font-mono text-[10px] font-bold tabular-nums leading-none'
+  return (
+    <span
+      className="flex-shrink-0 inline-flex items-center gap-1.5"
+      role="img"
+      aria-label={`Image moved from position ${from} to position ${to}`}
+    >
+      <span className="flex flex-col items-center gap-1">
+        {/* eslint-disable-next-line @next/next/no-img-element */}
+        <img src={url} alt="" width={40} height={40} loading="lazy" decoding="async" onError={onError} className={`${thumb} opacity-55`} />
+        <span className={label} style={{ color: 'var(--text-tertiary)' }}>#{from}</span>
+      </span>
+      <MoveRight className="w-4 h-4 flex-shrink-0" style={{ color: 'var(--text-tertiary)' }} aria-hidden="true" />
+      <span className="flex flex-col items-center gap-1">
+        {/* eslint-disable-next-line @next/next/no-img-element */}
+        <img src={url} alt="" width={40} height={40} loading="lazy" decoding="async" className={thumb} />
+        <span className={label} style={{ color: 'var(--text-primary)' }}>#{to}</span>
+      </span>
     </span>
   )
 }
@@ -159,6 +187,8 @@ function ActivityRow({ ev, now }: { ev: ActivityEvent; now: number }) {
       ? `${ev.count} image${ev.count === 1 ? '' : 's'}`
       : 'images'
   const hasPositions = typeof ev.fromPos === 'number' && typeof ev.toPos === 'number'
+  // Reorders with a known image + positions render the full BEFORE → AFTER visual.
+  const showReorderVisual = ev.action === 'reordered' && !!ev.imageUrl && !thumbBroken && hasPositions
 
   return (
     <motion.li variants={listRow} className="flex items-start gap-3 py-2.5">
@@ -171,8 +201,17 @@ function ActivityRow({ ev, now }: { ev: ActivityEvent; now: number }) {
         <Icon className="w-4 h-4" />
       </span>
 
-      {/* Affected image thumbnail (moved / added / deleted), when known */}
-      {ev.imageUrl && <EventThumb url={ev.imageUrl} hidden={thumbBroken} onError={() => setThumbBroken(true)} />}
+      {/* Affected image: before → after pair for reorders, single thumbnail otherwise */}
+      {showReorderVisual ? (
+        <ReorderVisual
+          url={ev.imageUrl as string}
+          from={ev.fromPos as number}
+          to={ev.toPos as number}
+          onError={() => setThumbBroken(true)}
+        />
+      ) : ev.imageUrl ? (
+        <EventThumb url={ev.imageUrl} hidden={thumbBroken} onError={() => setThumbBroken(true)} />
+      ) : null}
 
       {/* Event copy */}
       <div className="flex-1 min-w-0">
@@ -183,9 +222,9 @@ function ActivityRow({ ev, now }: { ev: ActivityEvent; now: number }) {
         <p className="text-xs truncate" style={{ color: 'var(--text-secondary)' }}>
           {ev.productTitle || ev.productHandle}
         </p>
-        {hasPositions ? (
+        {hasPositions && !showReorderVisual ? (
           <PositionChange from={ev.fromPos as number} to={ev.toPos as number} />
-        ) : ev.details ? (
+        ) : !showReorderVisual && ev.details ? (
           <p className="text-xs truncate" style={{ color: 'var(--text-tertiary)' }} title={ev.details}>
             {ev.details}
           </p>
