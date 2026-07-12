@@ -17,8 +17,8 @@ export default function BulkActionBar({ selectedCount, onBulkDelete }: BulkActio
       {selectedCount > 0 && (
         <button
           onClick={onBulkDelete}
-          className="text-xs font-semibold px-2 sm:px-3 py-1 rounded-lg text-white transition hover:opacity-90 active:scale-[0.97] focus-visible:outline-none focus-visible:ring-2 focus-visible:ring-[var(--ring)]"
-          style={{ background: 'var(--error-mid)' }}
+          className="min-h-11 text-xs font-semibold px-3 rounded-lg transition hover:opacity-90 active:scale-[0.97] focus-visible:outline-none focus-visible:ring-2 focus-visible:ring-[var(--ring)]"
+          style={{ background: 'var(--destructive-surface)', color: 'var(--destructive-foreground)' }}
         >
           Delete <span className="tabular-nums">{selectedCount}</span>
         </button>

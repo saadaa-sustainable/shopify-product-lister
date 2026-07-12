@@ -3,30 +3,30 @@ import path from 'node:path'
 
 const css = fs.readFileSync(path.join(process.cwd(), 'app/globals.css'), 'utf8')
 
-describe('Quiet Grove design system', () => {
+describe('Golden Hour design system', () => {
   const requiredLightTokens = [
-    '#F4F1EB',
-    '#FBFAF7',
-    '#546154',
-    '#445044',
-    '#DCE1D8',
-    '#C7AC96',
-    '#D8D4CC',
-    '#323431',
-    '#656A64',
+    '#F7F4EC',
+    '#F1EDE0',
+    '#E8A020',
+    '#F0C61E',
+    '#F5D93F',
+    '#E2DBC7',
+    '#1A1712',
+    '#5E5547',
+    '#A16207',
   ]
 
   it.each(requiredLightTokens)('contains the reference token %s', token => {
     expect(css).toContain(token)
   })
 
-  it('maps semantic aliases to the Quiet Grove tokens', () => {
+  it('maps semantic aliases to the Golden Hour tokens', () => {
     expect(css).toContain('--background: var(--bg-base)')
     expect(css).toContain('--card: var(--bg-white)')
     expect(css).toContain('--primary: var(--brand-primary)')
     expect(css).toContain('--foreground: var(--text-primary)')
     expect(css).toContain('--border: var(--border-primary)')
-    expect(css).toContain('--ring: var(--brand-primary)')
+    expect(css).toContain('--ring: #A16207')
   })
 
   it('defines dark-mode canvas, surface, text, and brand tokens', () => {

@@ -36,14 +36,14 @@ export function ProgressPanel({ pct, title, detail, badge, phaseLabels, currentP
           <div className="flex items-center gap-2">
             <p className="text-sm font-semibold truncate" style={{ color: 'var(--text-primary)' }}>{title}</p>
             {badge && (
-              <span className="text-xs px-2 py-1 rounded-md font-medium flex-shrink-0" style={{ background: 'var(--brand-tint)', color: 'var(--brand-primary)' }}>
+              <span className="text-xs px-2 py-1 rounded-md font-medium flex-shrink-0" style={{ background: 'var(--brand-tint)', color: 'var(--text-link)' }}>
                 {badge}
               </span>
             )}
           </div>
           <p className="text-xs mt-0.5" style={{ color: 'var(--text-tertiary)', fontVariantNumeric: 'tabular-nums' }}>{detail}</p>
         </div>
-        <p className="text-lg font-bold tabular-nums font-mono" style={{ color: 'var(--brand-primary)' }}>{pct}%</p>
+        <p className="text-lg font-bold tabular-nums font-mono" style={{ color: 'var(--text-link)' }}>{pct}%</p>
       </div>
 
       <div className="h-2 rounded-full overflow-hidden" style={{ background: 'var(--border-mid)' }}>

@@ -27,7 +27,7 @@ const buttonVariants = cva(
           'text-[var(--text-secondary)] bg-transparent shadow-none ' +
           'hover:bg-[var(--bg-muted)] hover:text-[var(--text-primary)] active:scale-[0.98]',
         danger:
-          'rounded-md text-white bg-[var(--error-text)] hover:bg-[var(--error-dark)] active:scale-[0.98]',
+          'rounded-md text-[var(--destructive-foreground)] bg-[var(--destructive-surface)] hover:bg-[var(--error-dark)] active:scale-[0.98]',
       },
       size: {
         sm: 'text-sm px-3 min-h-[44px]',

@@ -68,7 +68,7 @@ export default function StepValidate() {
     <Card icon={<Search className="w-5 h-5" aria-hidden="true" />} title="Validate products" subtitle="Read-only checks against your live Shopify store. No products are changed.">
 
       <div className="mb-4 flex items-center gap-3 rounded-lg border border-[var(--border-primary)] bg-[var(--bg-muted)] px-3 py-2.5">
-        <FileSpreadsheet className="h-4 w-4 shrink-0 text-[var(--brand-primary)]" aria-hidden="true" />
+        <FileSpreadsheet className="h-4 w-4 shrink-0 text-[var(--text-link)]" aria-hidden="true" />
         <p className="min-w-0 flex-1 truncate text-sm font-medium text-[var(--text-primary)]">{state.filename}</p>
         <span className="shrink-0 text-xs font-mono tabular-nums text-[var(--text-tertiary)]">{state.rows.length} rows</span>
       </div>

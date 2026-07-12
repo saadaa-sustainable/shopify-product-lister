@@ -171,7 +171,7 @@ export function DuplicatorView({
                   <p className="text-xs sm:text-sm font-semibold truncate" style={{ color: 'var(--text-primary)' }}>{b.tabName}</p>
                 </div>
                 <p className="text-xs sm:text-sm" style={{ color: 'var(--text-tertiary)', fontVariantNumeric: 'tabular-nums' }}>{b.count} products</p>
-                <p className="text-xs sm:text-sm mt-0.5" style={{ color: 'var(--brand-primary)', fontVariantNumeric: 'tabular-nums' }}>₹{b.originalPrice} to ₹{b.newPrice}</p>
+                <p className="text-xs sm:text-sm mt-0.5" style={{ color: 'var(--text-link)', fontVariantNumeric: 'tabular-nums' }}>₹{b.originalPrice} to ₹{b.newPrice}</p>
               </button>
             ))}
           </div>

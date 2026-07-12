@@ -577,7 +577,7 @@ export default function DuplicatePage() {
           ].map(([k, v]) => (
             <div key={k} className="flex gap-2">
               <span style={{ color: 'var(--text-tertiary)' }}>{k}:</span>
-              <span style={{ color: k === 'Sheet tab' ? 'var(--brand-primary)' : 'var(--text-primary)' }}>{v}</span>
+              <span style={{ color: k === 'Sheet tab' ? 'var(--text-link)' : 'var(--text-primary)' }}>{v}</span>
             </div>
           ))}
         </div>
@@ -600,7 +600,7 @@ export default function DuplicatePage() {
       {/* ─── New Color confirm modal ─── */}
       <Modal open={ncShowConfirm} onClose={() => setNcShowConfirm(false)} title="Confirm New Color Launch">
         <p className="text-sm mb-4" style={{ color: 'var(--text-secondary)', fontVariantNumeric: 'tabular-nums' }}>
-          Creates <strong style={{ color: 'var(--brand-primary)' }}>{colorRows.length * ncSelected.size} duplicate(s)</strong> as DRAFT.{' '}
+          Creates <strong style={{ color: 'var(--text-link)' }}>{colorRows.length * ncSelected.size} duplicate(s)</strong> as DRAFT.{' '}
           <strong>{colorRows.length}</strong> color(s) × <strong>{ncSelected.size}</strong> product(s).
           Each duplicate: swaps color in title, removes media, sets metafields + SKUs + tags.
         </p>
@@ -622,7 +622,7 @@ export default function DuplicatePage() {
                 </div>
                 <div className="flex flex-wrap gap-1 max-w-[140px] justify-end">
                   {Object.values(finalSkus).slice(0, 3).map((sku, si) => (
-                    <span key={si} className="text-xs px-1.5 py-0.5 rounded font-mono" style={{ background: 'var(--brand-tint)', color: 'var(--brand-primary)' }}>{sku}</span>
+                    <span key={si} className="text-xs px-1.5 py-0.5 rounded font-mono" style={{ background: 'var(--brand-tint)', color: 'var(--text-link)' }}>{sku}</span>
                   ))}
                   {Object.keys(finalSkus).length > 3 && (
                     <span className="text-xs px-1.5 py-0.5 rounded font-mono" style={{ background: 'var(--bg-muted)', color: 'var(--text-tertiary)' }}>+{Object.keys(finalSkus).length - 3}</span>
@@ -666,14 +666,14 @@ export default function DuplicatePage() {
               </div>
             ) : batchContent ? (
               <div className="space-y-2">
-                <div className="grid grid-cols-2 gap-2 p-3 rounded-lg text-xs font-semibold" style={{ background: 'var(--brand-tint)', color: 'var(--brand-primary)' }}>
+                <div className="grid grid-cols-2 gap-2 p-3 rounded-lg text-xs font-semibold" style={{ background: 'var(--brand-tint)', color: 'var(--text-link)' }}>
                   <span className="truncate">{batchContent.header[0] || 'Original URL'}</span>
                   <span className="truncate">{batchContent.header[1] || 'New URL'}</span>
                 </div>
                 {batchContent.rows.map((row, i) => (
                   <div key={i} className="grid grid-cols-2 gap-2 p-3 rounded-lg border text-xs" style={{ borderColor: 'var(--border-soft)' }}>
-                    <a href={row[0]} target="_blank" rel="noopener noreferrer" className="truncate hover:underline" style={{ color: 'var(--brand-primary)' }}>{row[0]?.replace('https://saadaa.in/products/', '') || 'Not set'}</a>
-                    <a href={row[1]} target="_blank" rel="noopener noreferrer" className="truncate hover:underline" style={{ color: 'var(--brand-primary)' }}>{row[1]?.replace('https://saadaa.in/products/', '') || 'Not set'}</a>
+                    <a href={row[0]} target="_blank" rel="noopener noreferrer" className="truncate hover:underline" style={{ color: 'var(--text-link)' }}>{row[0]?.replace('https://saadaa.in/products/', '') || 'Not set'}</a>
+                    <a href={row[1]} target="_blank" rel="noopener noreferrer" className="truncate hover:underline" style={{ color: 'var(--text-link)' }}>{row[1]?.replace('https://saadaa.in/products/', '') || 'Not set'}</a>
                   </div>
                 ))}
               </div>

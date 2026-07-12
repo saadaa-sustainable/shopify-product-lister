@@ -2,139 +2,147 @@ import Link from 'next/link'
 import { getSessionUser } from '@/lib/auth'
 import { redirect } from 'next/navigation'
 import {
-  Upload, Copy, Sparkles, Library, Palette, ImageIcon, Users, Settings, ArrowUpRight,
-  type LucideIcon,
+  Upload, Copy, Sparkles, Library, Palette, ImageIcon, Users, Settings,
+  ArrowRight, FileSpreadsheet, CheckCircle2, Store, ArrowLeftRight, type LucideIcon,
 } from 'lucide-react'
 
-type Size = 'hero' | 'wide' | 'tall' | 'normal'
-type Tile = {
+type ToolGroup = 'create' | 'catalog' | 'operations'
+type Tool = {
   href: string
   label: string
   description: string
   icon: LucideIcon
   roles: string[]
-  size: Size
-  signature?: 'swatches' | 'flow' | 'grid'
+  group: ToolGroup
+  accent: string
 }
 
-// Bento tiles — same destinations and sizing, quieter visual treatment.
-const TILES: Tile[] = [
-  { href: '/dashboard',                   label: 'Upload',           description: 'Validate an Excel catalog and create Shopify drafts.', icon: Upload,   roles: ['admin', 'uploader'],            size: 'hero',   signature: 'flow' },
-  { href: '/colors',                      label: 'Colors',           description: 'Browse swatches and compare stored colors with product images.', icon: Palette,  roles: ['admin', 'uploader', 'graphic'], size: 'tall',   signature: 'swatches' },
-  { href: '/duplicate',                   label: 'Duplicate',        description: 'Clone products with updated titles, tags, and prices.', icon: Copy,     roles: ['admin', 'uploader'],            size: 'normal' },
-  { href: '/collections',                 label: 'Collections',      description: 'Create collections and manage their metafields.', icon: Library,  roles: ['admin', 'uploader'],            size: 'normal', signature: 'grid' },
-  { href: '/duplicate?mode=color-launch', label: 'New Color Launch', description: 'Create colorways across a selected product family.', icon: Sparkles, roles: ['admin', 'uploader'],            size: 'wide',   signature: 'swatches' },
-  { href: '/graphic',                     label: 'Images',           description: 'Upload, reorder, and rename product images.', icon: ImageIcon, roles: ['admin', 'graphic'],            size: 'normal' },
-  { href: '/customer-tagger',             label: 'Tag Customers',    description: 'Preview and apply tags from order history.', icon: Users,    roles: ['admin'],                        size: 'normal' },
-  { href: '/admin',                       label: 'Admin',            description: 'Manage team members and access.', icon: Settings, roles: ['admin'],                        size: 'normal' },
+const TOOLS: Tool[] = [
+  { href: '/duplicate', label: 'Duplicate products', description: 'Clone products with updated titles, tags, and prices.', icon: Copy, roles: ['admin', 'uploader'], group: 'create', accent: 'var(--accent-violet)' },
+  { href: '/duplicate?mode=color-launch', label: 'Launch a new color', description: 'Create a colorway across a selected product family.', icon: Sparkles, roles: ['admin', 'uploader'], group: 'create', accent: 'var(--accent-pink)' },
+  { href: '/collections', label: 'Collections', description: 'Create collections and maintain their metafields.', icon: Library, roles: ['admin', 'uploader'], group: 'catalog', accent: 'var(--accent-amber)' },
+  { href: '/colors', label: 'Color library', description: 'Compare Shopify swatches with colors sampled from product images.', icon: Palette, roles: ['admin', 'uploader', 'graphic'], group: 'catalog', accent: 'var(--accent-sky)' },
+  { href: '/graphic', label: 'Product images', description: 'Upload, reorder, rename, and remove product imagery.', icon: ImageIcon, roles: ['admin', 'graphic'], group: 'catalog', accent: 'var(--success-mid)' },
+  { href: '/customer-tagger', label: 'Tag customers', description: 'Preview and apply customer tags from order history.', icon: Users, roles: ['admin'], group: 'operations', accent: 'var(--success-mid)' },
+  { href: '/admin', label: 'Team access', description: 'Manage users, roles, and account access.', icon: Settings, roles: ['admin'], group: 'operations', accent: 'var(--text-mid)' },
 ]
 
-const SWATCHES = [
-  '#546154',
-  '#A2A59D',
-  '#C7AC96',
-  '#DCE1D8',
-  '#F4F1EB',
-  '#323431',
-]
-
-const SPAN: Record<Size, string> = {
-  hero:   'lg:col-span-2 lg:row-span-2',
-  wide:   'lg:col-span-2',
-  tall:   'lg:row-span-2',
-  normal: '',
+function ToolRow({ tool }: { tool: Tool }) {
+  const Icon = tool.icon
+  return (
+    <li>
+      <Link
+        href={tool.href}
+        className="group flex min-h-[88px] items-center gap-4 border-b border-[var(--border-soft)] px-1 py-4 last:border-b-0 focus-visible:outline-none focus-visible:ring-2 focus-visible:ring-[var(--ring)] focus-visible:ring-offset-2"
+      >
+        <span className="flex h-10 w-10 shrink-0 items-center justify-center rounded-lg bg-[var(--bg-muted)]" style={{ color: tool.accent }}>
+          <Icon className="h-5 w-5" aria-hidden="true" />
+        </span>
+        <span className="min-w-0 flex-1">
+          <span className="block font-display text-sm font-bold text-[var(--text-primary)] sm:text-base">{tool.label}</span>
+          <span className="mt-1 block max-w-[52ch] text-xs leading-relaxed text-[var(--text-tertiary)] sm:text-sm">{tool.description}</span>
+        </span>
+        <ArrowRight className="h-4 w-4 shrink-0 text-[var(--text-tertiary)] transition-transform duration-200 group-hover:translate-x-1" aria-hidden="true" />
+      </Link>
+    </li>
+  )
 }
 
 export default async function HomePage() {
   const user = await getSessionUser()
   if (!user) redirect('/login')
 
-  const tiles = TILES.filter(t => t.roles.includes(user.role))
+  const visible = TOOLS.filter(tool => tool.roles.includes(user.role))
+  const canUpload = user.role === 'admin' || user.role === 'uploader'
+  const primaryFlow = canUpload
+    ? [
+        { icon: FileSpreadsheet, title: 'Import Excel', detail: 'Choose the completed catalog sheet.' },
+        { icon: CheckCircle2, title: 'Validate', detail: 'Review products, images, and metafields.' },
+        { icon: Store, title: 'Publish drafts', detail: 'Confirm before Shopify receives changes.' },
+      ]
+    : [
+        { icon: ImageIcon, title: 'Find products', detail: 'Search by tag, title, vendor, or status.' },
+        { icon: ArrowLeftRight, title: 'Arrange imagery', detail: 'Upload, preview, rename, and reorder images.' },
+        { icon: CheckCircle2, title: 'Confirm changes', detail: 'Review destructive actions before Shopify updates.' },
+      ]
 
   return (
-    <div className="max-w-6xl mx-auto">
-      <div className="mb-6 sm:mb-8 animate-slide-up">
-        <h1 className="text-2xl sm:text-3xl font-bold font-display" style={{ color: 'var(--text-primary)' }}>
-          Welcome back, {user.name.split(' ')[0]}
-        </h1>
-        <p className="text-sm mt-1" style={{ color: 'var(--text-tertiary)' }}>Pick a tool to get started.</p>
-      </div>
+    <div data-home-layout="workspace-directory" className="mx-auto max-w-7xl space-y-6 sm:space-y-8">
+      <section className="overflow-hidden rounded-2xl border border-[var(--border-warm)] bg-[var(--bg-white)] shadow-[var(--shadow-sm)]">
+        <div className="grid lg:grid-cols-[1.25fr_0.75fr]">
+          <div className="px-5 py-7 sm:px-8 sm:py-9 lg:px-10 lg:py-11">
+            <p className="text-xs font-bold uppercase tracking-[0.14em] text-[var(--text-link)]">Workspace</p>
+            <h2 className="mt-3 max-w-[18ch] font-display text-3xl font-bold tracking-[-0.035em] text-[var(--text-primary)] sm:text-4xl">
+              Welcome back, {user.name.split(' ')[0]}.
+            </h2>
+            <p className="mt-3 max-w-[58ch] text-sm leading-relaxed text-[var(--text-secondary)] sm:text-base">
+              Choose a workflow below. Each tool keeps Shopify changes reviewable before anything is written.
+            </p>
 
-      <div className="grid grid-cols-1 sm:grid-cols-2 lg:grid-cols-4 lg:auto-rows-[172px] gap-3 sm:gap-4">
-        {tiles.map(({ href, label, description, icon: Icon, size, signature }, idx) => {
-          const hero = size === 'hero'
+            {canUpload ? (
+              <Link
+                href="/dashboard"
+                className="mt-6 inline-flex min-h-11 items-center gap-2 rounded-lg bg-[var(--brand-primary)] px-5 text-sm font-bold text-[var(--primary-foreground)] shadow-[var(--shadow-xs)] transition-[transform,background-color] duration-200 hover:bg-[var(--brand-hover)] active:scale-[0.98] focus-visible:outline-none focus-visible:ring-2 focus-visible:ring-[var(--ring)] focus-visible:ring-offset-2"
+              >
+                <Upload className="h-4 w-4" aria-hidden="true" />
+                Start catalog upload
+              </Link>
+            ) : (
+              <Link
+                href="/graphic"
+                className="mt-6 inline-flex min-h-11 items-center gap-2 rounded-lg bg-[var(--brand-primary)] px-5 text-sm font-bold text-[var(--primary-foreground)] focus-visible:outline-none focus-visible:ring-2 focus-visible:ring-[var(--ring)] focus-visible:ring-offset-2"
+              >
+                <ImageIcon className="h-4 w-4" aria-hidden="true" />
+                Manage product images
+              </Link>
+            )}
+          </div>
+
+          <div className="border-t border-[var(--border-soft)] bg-[var(--bg-page-alt)] p-5 sm:p-7 lg:border-l lg:border-t-0 lg:p-8">
+            <p className="text-xs font-bold text-[var(--text-secondary)]">{canUpload ? 'Catalog upload flow' : 'Image workflow'}</p>
+            <ol className="mt-5 space-y-4" aria-label={canUpload ? 'Catalog upload flow' : 'Image workflow'}>
+              {primaryFlow.map(({ icon: Icon, title, detail }, index) => (
+                <li key={title} className="flex items-start gap-3">
+                  <span className="flex h-9 w-9 shrink-0 items-center justify-center rounded-lg border border-[var(--border-warm)] bg-[var(--bg-white)] text-[var(--text-link)]">
+                    <Icon className="h-4 w-4" aria-hidden="true" />
+                  </span>
+                  <span>
+                    <span className="block text-sm font-bold text-[var(--text-primary)]"><span className="mr-2 font-mono text-xs text-[var(--text-tertiary)]">0{index + 1}</span>{title}</span>
+                    <span className="mt-0.5 block text-xs leading-relaxed text-[var(--text-tertiary)]">{detail}</span>
+                  </span>
+                </li>
+              ))}
+            </ol>
+          </div>
+        </div>
+      </section>
+
+      <div className="grid gap-5 lg:grid-cols-2">
+        {(['create', 'catalog'] as const).map(group => {
+          const tools = visible.filter(tool => tool.group === group)
+          if (!tools.length) return null
           return (
-            <Link
-              key={href}
-              href={href}
-              className={`group relative solid-card glass-card-hover isolate overflow-hidden flex flex-col p-5 sm:p-6 animate-slide-up ${SPAN[size]} ${size === 'normal' || size === 'wide' ? 'min-h-[172px]' : ''}`}
-              style={{ animationDelay: `${Math.min(idx * 60, 480)}ms` }}
-            >
-              <span
-                className="pointer-events-none absolute inset-x-0 top-0 h-px"
-                style={{ background: hero ? 'var(--brand-primary)' : 'var(--border-primary)' }}
-                aria-hidden="true"
-              />
-
-              <div className="flex items-start justify-between relative">
-                <div
-                  className={`rounded-xl flex items-center justify-center flex-shrink-0 transition-transform duration-200 group-hover:scale-[1.03] ${hero ? 'w-[52px] h-[52px]' : 'w-10 h-10'}`}
-                  style={{
-                    background: 'var(--brand-tint)',
-                    border: '1px solid var(--border-primary)',
-                  }}
-                >
-                  <Icon className={hero ? 'w-6 h-6' : 'w-5 h-5'} style={{ color: 'var(--brand-primary)' }} aria-hidden="true" />
-                </div>
-                <ArrowUpRight
-                  className="w-5 h-5 opacity-0 -translate-y-1 translate-x-1 transition-[transform,opacity] duration-200 group-hover:opacity-100 group-hover:translate-y-0 group-hover:translate-x-0"
-                  style={{ color: 'var(--text-tertiary)' }}
-                  aria-hidden="true"
-                />
+            <section key={group} className="rounded-2xl border border-[var(--border-primary)] bg-[var(--bg-white)] px-5 py-5 shadow-[var(--shadow-xs)] sm:px-7">
+              <div className="flex items-baseline justify-between gap-3">
+                <h2 className="font-display text-lg font-bold text-[var(--text-primary)]">{group === 'create' ? 'Create and launch' : 'Manage catalog'}</h2>
+                <span className="font-mono text-xs text-[var(--text-tertiary)]">{tools.length} tools</span>
               </div>
-
-              <div className="mt-auto pt-4 relative">
-                <h3 className={`font-bold font-display ${hero ? 'text-xl' : 'text-base'}`} style={{ color: 'var(--text-primary)' }}>{label}</h3>
-                <p className={`mt-1.5 leading-snug ${hero ? 'text-sm max-w-[34ch]' : 'text-xs'}`} style={{ color: 'var(--text-tertiary)' }}>{description}</p>
-
-                {signature === 'swatches' && (
-                  <div className="flex gap-1.5 mt-3">
-                    {SWATCHES.slice(0, hero ? 6 : 5).map((c, i) => (
-                      <span
-                        key={i}
-                        className="w-4 h-4 rounded-full border transition-transform duration-200 group-hover:scale-105"
-                        style={{ background: c, transitionDelay: `${i * 25}ms` }}
-                        aria-hidden="true"
-                      />
-                    ))}
-                  </div>
-                )}
-                {signature === 'grid' && (
-                  <div className="grid grid-cols-3 gap-1 mt-3 w-12">
-                    {Array.from({ length: 9 }).map((_, i) => (
-                      <span
-                        key={i}
-                        className="aspect-square rounded-[3px] border border-[var(--border-primary)]"
-                        style={{ background: 'color-mix(in srgb, var(--brand-clay) 46%, var(--bg-white))' }}
-                        aria-hidden="true"
-                      />
-                    ))}
-                  </div>
-                )}
-                {signature === 'flow' && (
-                  <div className="flex items-center gap-1.5 mt-3 text-[11px] font-semibold" style={{ color: 'var(--text-tertiary)' }} aria-hidden="true">
-                    <span className="px-2 py-0.5 rounded-md" style={{ background: 'var(--bg-muted)' }}>Excel</span>
-                    <span style={{ color: 'var(--text-tertiary)' }}>→</span>
-                    <span className="px-2 py-0.5 rounded-md" style={{ background: 'var(--bg-muted)' }}>Validate</span>
-                    <span style={{ color: 'var(--text-tertiary)' }}>→</span>
-                    <span className="px-2 py-0.5 rounded-md" style={{ background: 'var(--accent-warm-tint)', color: 'var(--text-primary)' }}>Shopify</span>
-                  </div>
-                )}
-              </div>
-            </Link>
+              <ul className="mt-2" aria-label={group === 'create' ? 'Create and launch tools' : 'Catalog tools'}>
+                {tools.map(tool => <ToolRow key={tool.href} tool={tool} />)}
+              </ul>
+            </section>
           )
         })}
       </div>
+
+      {visible.some(tool => tool.group === 'operations') && (
+        <section className="rounded-2xl border border-[var(--border-primary)] bg-[var(--bg-white)] px-5 py-5 shadow-[var(--shadow-xs)] sm:px-7">
+          <h2 className="font-display text-lg font-bold text-[var(--text-primary)]">Operations</h2>
+          <ul className="mt-2 grid gap-x-8 md:grid-cols-2" aria-label="Operations tools">
+            {visible.filter(tool => tool.group === 'operations').map(tool => <ToolRow key={tool.href} tool={tool} />)}
+          </ul>
+        </section>
+      )}
     </div>
   )
 }

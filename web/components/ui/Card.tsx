@@ -31,7 +31,7 @@ export default function Card({ icon, title, subtitle, children, accent, classNam
       >
         {icon != null && (
           <div
-            className="w-7 h-7 sm:w-9 sm:h-9 rounded-lg flex items-center justify-center text-sm sm:text-lg flex-shrink-0 bg-[var(--brand-tint)] text-[var(--brand-primary)] border border-[var(--border-primary)]"
+            className="w-7 h-7 sm:w-9 sm:h-9 rounded-lg flex items-center justify-center text-sm sm:text-lg flex-shrink-0 bg-[var(--brand-tint)] text-[var(--text-link)] border border-[var(--border-primary)]"
             aria-hidden="true"
           >
             {icon}

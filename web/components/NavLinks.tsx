@@ -6,7 +6,6 @@ import { motion } from 'framer-motion'
 import * as DialogPrimitive from '@radix-ui/react-dialog'
 import { Menu, X } from 'lucide-react'
 import { Sheet } from '@/components/ui/Sheet'
-import { springSnappy } from '@/lib/motion'
 import { cn } from '@/lib/utils'
 import { navItemsForRole, NAV_GROUPS, type NavId } from '@/lib/nav-items'
 
@@ -32,11 +31,10 @@ export default function NavLinks({ role, userName, mobileOnly, current }: Props)
       {/* Desktop navigation */}
       {!mobileOnly && (
         <nav
-          aria-label="Primary"
           className={cn(
-            'hidden md:flex items-center gap-1 p-1 rounded-xl',
-            'bg-[var(--bg-white)] border border-[var(--border-primary)]',
+            'hidden lg:flex items-center gap-0.5',
           )}
+          aria-label="Workspace navigation"
         >
           {visible.map(l => {
             const active = current === l.id
@@ -46,21 +44,13 @@ export default function NavLinks({ role, userName, mobileOnly, current }: Props)
                 href={l.href}
                 aria-current={active ? 'page' : undefined}
                 className={cn(
-                  'relative px-3.5 py-1.5 rounded-lg text-xs font-semibold transition-[transform,opacity] active:scale-[0.98]',
+                  'relative px-3 py-2 rounded-lg text-xs font-semibold transition-[transform,background-color,color] active:scale-[0.98]',
                   focusRing,
                   active
-                    ? 'text-[var(--primary-foreground)]'
-                    : 'text-[var(--text-secondary)] hover:text-[var(--text-primary)]',
+                    ? 'text-[var(--text-primary)] bg-[var(--brand-tint)]'
+                    : 'text-[var(--text-secondary)] hover:bg-[var(--bg-muted)] hover:text-[var(--text-primary)]',
                 )}
               >
-                {active && (
-                  <motion.span
-                    layoutId="nav-active-pill"
-                    transition={springSnappy}
-                    className="absolute inset-0 rounded-lg bg-[var(--brand-primary)]"
-                    aria-hidden="true"
-                  />
-                )}
                 <span className="relative z-[1]">{l.label}</span>
               </Link>
             )
@@ -69,7 +59,7 @@ export default function NavLinks({ role, userName, mobileOnly, current }: Props)
       )}
 
       {/* ── Mobile hamburger (44px target) ─────────────────────────── */}
-      <div className="md:hidden -order-1">
+      <div className={mobileOnly ? 'lg:hidden -order-1' : 'hidden'}>
         <button
           onClick={() => setMobileOpen(true)}
           aria-label="Open navigation menu"
@@ -167,7 +157,7 @@ export default function NavLinks({ role, userName, mobileOnly, current }: Props)
                               <Icon
                                 className={cn(
                                   'w-[18px] h-[18px] shrink-0',
-                                  active ? 'text-[var(--brand-primary)]' : 'text-[var(--text-tertiary)]',
+                                  active ? 'text-[var(--text-link)]' : 'text-[var(--text-tertiary)]',
                                 )}
                                 aria-hidden="true"
                               />

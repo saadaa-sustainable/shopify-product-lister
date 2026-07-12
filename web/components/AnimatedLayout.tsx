@@ -21,7 +21,7 @@ export function AnimatedMain({ children, className = '' }: Props) {
       initial="hidden"
       animate="visible"
       className={cn(
-        'relative flex-1 w-full max-w-[1280px] mx-auto px-4 sm:px-6 lg:px-8 pt-5 sm:pt-7 pb-10 overflow-x-hidden space-y-5',
+        'relative flex-1 w-full max-w-[1480px] mx-auto px-4 sm:px-6 lg:px-8 pt-5 sm:pt-7 pb-12 overflow-x-hidden space-y-6',
         className,
       )}
     >
@@ -46,7 +46,7 @@ export function AnimatedStepper({ children }: { children: ReactNode }) {
       initial="hidden"
       animate="visible"
       className={cn(
-        'sticky top-[57px] z-30',
+        'sticky top-[116px] lg:top-[124px] z-30',
         'bg-[var(--bg-white)]',
         'border-b border-[var(--border-primary)]',
       )}

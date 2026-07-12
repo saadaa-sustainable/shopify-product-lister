@@ -67,7 +67,7 @@ export default function FileDropZone({
         animate={{ scale: dragging ? 1.15 : 1 }}
         transition={springPop}
         className="mb-2 sm:mb-4"
-        style={{ color: dragging ? 'var(--brand-primary)' : 'var(--text-secondary)' }}
+        style={{ color: dragging ? 'var(--text-link)' : 'var(--text-secondary)' }}
       >
         {loading ? (
           <Loader2 className="w-8 h-8 sm:w-10 sm:h-10 animate-spin" aria-hidden="true" />

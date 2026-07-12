@@ -152,8 +152,8 @@ export function ColorLaunchView({
                     <div>
                       <h3 className="text-xs sm:text-sm font-semibold" style={{ color: 'var(--text-primary)' }}>Color List</h3>
                       <p className="text-xs mt-1" style={{ color: 'var(--text-tertiary)', fontVariantNumeric: 'tabular-nums' }}>
-                        {colorRows.length} color(s) × {ncSelected.size} product(s) = <strong style={{ color: 'var(--brand-primary)' }}>{colorRows.length * ncSelected.size} duplicates</strong>
-                        {tagPrefix && <span>, prefix: <span className="font-mono" style={{ color: 'var(--brand-primary)' }}>{tagPrefix}</span></span>}
+                        {colorRows.length} color(s) × {ncSelected.size} product(s) = <strong style={{ color: 'var(--text-link)' }}>{colorRows.length * ncSelected.size} duplicates</strong>
+                        {tagPrefix && <span>, prefix: <span className="font-mono" style={{ color: 'var(--text-link)' }}>{tagPrefix}</span></span>}
                       </p>
                     </div>
                   </div>
@@ -239,7 +239,7 @@ export function ColorLaunchView({
                                 className="text-xs px-2 py-1 rounded-md flex-shrink-0 transition font-medium inline-flex items-center gap-1 focus-visible:outline-none focus-visible:ring-2 focus-visible:ring-[var(--ring)]"
                                 aria-expanded={isExpanded}
                                 aria-label={`${isExpanded ? 'Hide' : 'Show'} SKUs`}
-                                style={{ background: isExpanded ? 'var(--brand-tint)' : 'var(--bg-muted)', color: isExpanded ? 'var(--brand-primary)' : 'var(--text-tertiary)' }}
+                                style={{ background: isExpanded ? 'var(--brand-tint)' : 'var(--bg-muted)', color: isExpanded ? 'var(--text-link)' : 'var(--text-tertiary)' }}
                               >
                                 {isExpanded
                                   ? <><ChevronUp className="w-3 h-3" aria-hidden="true" /> SKUs</>
@@ -321,7 +321,7 @@ export function ColorLaunchView({
                   <button
                     onClick={onAddColorRow}
                     className="w-full py-2 rounded-lg border-dashed border text-xs font-medium transition hover:opacity-80"
-                    style={{ borderColor: 'var(--brand-primary)', color: 'var(--brand-primary)', background: 'transparent' }}
+                    style={{ borderColor: 'var(--brand-primary)', color: 'var(--text-link)', background: 'transparent' }}
                   >
                     + Add Another Color
                   </button>

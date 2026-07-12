@@ -296,12 +296,12 @@ export default function CollectionList({ onOpen, onCreate, onBulkEdit, canCreate
       <AnimatePresence>
         {selectMode && (
           <>
-            <div className="h-16" />
+            <div className="fixed-bar-spacer" aria-hidden="true" />
             <motion.div
               initial={{ y: 80, opacity: 0 }}
               animate={{ y: 0, opacity: 1, transition: { duration: 0.2, ease: [0.22, 1, 0.36, 1] } }}
               exit={{ y: 80, opacity: 0, transition: { duration: 0.15 } }}
-              className="fixed bottom-0 left-0 right-0 z-30 border-t md:left-60 pb-safe"
+              className="fixed bottom-0 left-0 right-0 z-30 border-t pb-safe"
               style={{ background: 'var(--bg-base)', borderColor: 'var(--border)' }}
             >
               <div className="max-w-6xl mx-auto px-4 py-2.5 flex flex-wrap items-center gap-2 sm:gap-3">

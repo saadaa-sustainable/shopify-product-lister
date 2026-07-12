@@ -388,43 +388,46 @@ export default function CollectionDetail({ id, title, onBack }: Props) {
 
       {/* Sticky save bar */}
       {!loading && collection && (
-        <div
-          className="fixed bottom-0 left-0 right-0 z-30 border-t md:left-60 pb-safe"
-          style={{ background: 'var(--bg-base)', borderColor: 'var(--border)' }}
-        >
-          <div className="max-w-6xl mx-auto px-4 py-2.5 flex flex-wrap items-center gap-2 sm:gap-3">
-            <span className="text-xs" style={{ color: 'var(--text3)' }}>
-              {changed.length > 0 ? `${changed.length} field${changed.length === 1 ? '' : 's'} ready to write` : saved ? 'All changes saved' : 'No changes'}
-            </span>
-            {saved && changed.length === 0 && (
-              <span className="inline-flex items-center gap-1 text-xs font-medium" style={{ color: 'var(--success-text)' }}>
-                <CheckIcon />
-                Saved
+        <>
+          <div className="fixed-bar-spacer" aria-hidden="true" />
+          <div
+            className="fixed bottom-0 left-0 right-0 z-30 border-t pb-safe"
+            style={{ background: 'var(--bg-base)', borderColor: 'var(--border)' }}
+          >
+            <div className="max-w-6xl mx-auto px-4 py-2.5 flex flex-wrap items-center gap-2 sm:gap-3">
+              <span className="text-xs" style={{ color: 'var(--text3)' }}>
+                {changed.length > 0 ? `${changed.length} field${changed.length === 1 ? '' : 's'} ready to write` : saved ? 'All changes saved' : 'No changes'}
               </span>
-            )}
-            <div className="ml-auto flex flex-wrap items-center justify-end gap-2">
-              {changed.length > 0 && (
-                <Button
-                  variant="secondary"
-                  size="sm"
-                  onClick={load}
-                  disabled={saving}
-                >
-                  Clear changes
-                </Button>
+              {saved && changed.length === 0 && (
+                <span className="inline-flex items-center gap-1 text-xs font-medium" style={{ color: 'var(--success-text)' }}>
+                  <CheckIcon />
+                  Saved
+                </span>
               )}
-              <Button
-                variant="primary"
-                size="sm"
-                onClick={() => setConfirmOpen(true)}
-                disabled={saving || changed.length === 0}
-                loading={saving}
-              >
-                {saving ? 'Saving…' : 'Save metafields'}
-              </Button>
+              <div className="ml-auto flex flex-wrap items-center justify-end gap-2">
+                {changed.length > 0 && (
+                  <Button
+                    variant="secondary"
+                    size="sm"
+                    onClick={load}
+                    disabled={saving}
+                  >
+                    Clear changes
+                  </Button>
+                )}
+                <Button
+                  variant="primary"
+                  size="sm"
+                  onClick={() => setConfirmOpen(true)}
+                  disabled={saving || changed.length === 0}
+                  loading={saving}
+                >
+                  {saving ? 'Saving…' : 'Save metafields'}
+                </Button>
+              </div>
             </div>
           </div>
-        </div>
+        </>
       )}
 
       {/* Confirmation modal — writes to Shopify only after explicit confirm */}

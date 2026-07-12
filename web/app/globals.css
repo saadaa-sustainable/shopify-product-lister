@@ -1,64 +1,74 @@
 @import "tailwindcss";
 /* ══════════════════════════════════════════════════════════════
-   QUIET GROVE
-   Warm ivory, forest sage, muted clay, and charcoal.
-   One brand accent, semantic status colors, restrained motion.
+   GOLDEN HOUR
+   Warm cream, ink, and a focused amber-to-gold brand spectrum.
+   Restored palette with the calmer motion and accessibility system retained.
    ══════════════════════════════════════════════════════════════ */
 :root {
-  --brand-primary: #546154;
-  --brand-hover: #445044;
-  --brand-tint: #DCE1D8;
-  --brand-support: #A2A59D;
-  --brand-clay: #C7AC96;
+  --reef-cyan: #E8A020;
+  --reef-teal: #F0C61E;
+  --reef-emerald: #F5D93F;
+  --brand-primary: var(--reef-teal);
+  --brand-hover: var(--reef-cyan);
+  --brand-tint: rgba(240, 198, 30, 0.14);
+  --brand-support: var(--reef-emerald);
+  --brand-clay: #C2703D;
 
-  --bg-base: #F4F1EB;
-  --bg-surface: #F8F6F1;
-  --bg-page-alt: #EEEAE3;
-  --bg-muted: #E9E7E1;
-  --bg-white: #FBFAF7;
-  --bg-elevated: #FFFFFF;
+  --accent-violet: #8B5CF6;
+  --accent-amber: #C2703D;
+  --accent-pink: #EC4899;
+  --accent-sky: #0EA5E9;
 
-  --text-primary: #323431;
-  --text-primary-hover: #252724;
-  --text-charcoal: #323431;
-  --text-mid: #4A4E49;
-  --text-secondary: #656A64;
-  --text-tertiary: #687068;
-  --text-link: #546154;
+  --bg-base: #F7F4EC;
+  --bg-surface: #F1EDE0;
+  --bg-page-alt: #F4F0E5;
+  --bg-muted: #EAE4D5;
+  --bg-white: #FFFFFF;
+  --bg-elevated: #FFFEFA;
 
-  --border-primary: #D8D4CC;
-  --border-soft: #E4E0D8;
-  --border-warm: #D1CBC1;
-  --border-mid: #C5C3BC;
-  --border-strong: #A2A59D;
-  --border-control: #8A8982;
+  --text-primary: #1A1712;
+  --text-primary-hover: #0F0D0A;
+  --text-charcoal: #262117;
+  --text-mid: #40392F;
+  --text-secondary: #5E5547;
+  --text-tertiary: #6F6654;
+  --text-link: #A16207;
 
-  --success-text: #346147;
-  --success-mid: #4E7D5F;
-  --success-bg: #E4EFE7;
-  --success-alt: #4E7D5F;
-  --warning-text: #795724;
-  --warning-mid: #A57A3C;
-  --warning-bg: #F4EBD9;
-  --warning-border: #DECBA9;
-  --error-text: #963F3B;
-  --error-mid: #B3534E;
-  --error-dark: #7A302D;
-  --error-bg: #F5E5E3;
-  --info-text: #3F6270;
-  --info-mid: #587D8C;
-  --info-link: #3F6270;
-  --info-bg: #E4EDF0;
+  --border-primary: #E2DBC7;
+  --border-soft: #EBE5D6;
+  --border-warm: #DCD3BC;
+  --border-mid: #CFC4A8;
+  --border-strong: #B2A683;
+  --border-control: #8F8266;
 
-  --shadow-xs: 0 1px 2px rgba(50, 52, 49, 0.035);
-  --shadow-sm: 0 3px 10px rgba(50, 52, 49, 0.05);
-  --shadow-md: 0 10px 26px -18px rgba(68, 80, 68, 0.24);
-  --shadow-lg: 0 16px 38px -24px rgba(68, 80, 68, 0.28);
-  --shadow-xl: 0 22px 54px -30px rgba(68, 80, 68, 0.32);
-  --shadow-card: 0 1px 2px rgba(50, 52, 49, 0.045), 0 12px 30px -26px rgba(68, 80, 68, 0.24);
+  --success-text: #1C7C46;
+  --success-mid: #22A55E;
+  --success-bg: #DFF3E4;
+  --success-alt: #22A55E;
+  --warning-text: #B45309;
+  --warning-mid: #F59E0B;
+  --warning-bg: #FEF3C7;
+  --warning-border: #FCD34D;
+  --error-text: #C0392B;
+  --error-mid: #DC2626;
+  --error-dark: #991B1B;
+  --error-bg: #FEE2E2;
+  --destructive-surface: #B42318;
+  --destructive-foreground: #FFFFFF;
+  --info-text: #8A6A03;
+  --info-mid: #D9A514;
+  --info-link: var(--text-link);
+  --info-bg: #FBF3CE;
+
+  --shadow-xs: 0 1px 2px rgba(31, 26, 17, 0.05);
+  --shadow-sm: 0 3px 12px rgba(31, 26, 17, 0.07);
+  --shadow-md: 0 12px 32px -20px rgba(31, 26, 17, 0.22);
+  --shadow-lg: 0 18px 48px -28px rgba(31, 26, 17, 0.30);
+  --shadow-xl: 0 30px 80px -40px rgba(31, 26, 17, 0.34);
+  --shadow-card: 0 1px 1px rgba(31, 26, 17, 0.04), 0 16px 36px -24px rgba(31, 26, 17, 0.22);
   --shadow-glow: 0 0 0 3px color-mix(in srgb, var(--brand-primary) 14%, transparent);
   --shadow-press: none;
-  --dot-grid: rgba(84, 97, 84, 0.035);
+  --dot-grid: rgba(212, 160, 23, 0.06);
 
   --space-1: 4px; --space-2: 8px; --space-3: 12px; --space-4: 16px;
   --space-5: 20px; --space-6: 24px; --space-8: 32px; --space-10: 40px;
@@ -82,38 +92,30 @@
   --popover: var(--bg-white);
   --popover-foreground: var(--text-primary);
   --primary: var(--brand-primary);
-  --primary-foreground: #FFFFFF;
+  --primary-foreground: #1A1712;
   --secondary: var(--bg-muted);
   --secondary-foreground: var(--text-primary);
   --muted: var(--bg-muted);
   --muted-foreground: var(--text-secondary);
   --accent: var(--brand-tint);
   --accent-foreground: var(--text-primary);
-  --destructive: var(--error-mid);
-  --destructive-foreground: #FFFFFF;
+  --destructive: var(--destructive-surface);
   --border: var(--border-primary);
   --input: var(--border-primary);
-  --ring: var(--brand-primary);
+  --ring: #A16207;
   --radius: 0.5rem;
 
   /* Compatibility aliases for existing components during the migration. */
-  --reef-cyan: var(--brand-primary);
-  --reef-teal: var(--brand-primary);
-  --reef-emerald: var(--brand-support);
-  --accent-violet: var(--brand-primary);
-  --accent-amber: var(--brand-clay);
-  --accent-pink: var(--brand-clay);
-  --accent-sky: var(--info-mid);
-  --accent-yellow: var(--brand-tint);
-  --accent-sand: var(--brand-tint);
+  --accent-yellow: var(--reef-teal);
+  --accent-sand: #E5C95C;
   --accent-warm-tint: var(--brand-tint);
   --accent-soft: var(--bg-muted);
-  --accent-purple: var(--brand-primary);
-  --accent-purple-bg: var(--brand-tint);
-  --accent-pink-alt: var(--brand-clay);
-  --accent-pink-bg: color-mix(in srgb, var(--brand-clay) 20%, var(--bg-white));
-  --accent-indigo: var(--brand-primary);
-  --accent-indigo-bg: var(--brand-tint);
+  --accent-purple: #8B5CF6;
+  --accent-purple-bg: #F3F0FF;
+  --accent-pink-alt: #EC4899;
+  --accent-pink-bg: #FCE7F3;
+  --accent-indigo: #6366F1;
+  --accent-indigo-bg: #EEF2FF;
   --glass-bg: var(--bg-white);
   --glass-border: var(--border-primary);
   --glass-highlight: transparent;
@@ -125,43 +127,47 @@
 }
 
 html.dark {
-  --brand-primary: #A8B6A5;
-  --brand-hover: #C1CDC0;
-  --brand-tint: #2B382F;
-  --brand-support: #798479;
-  --brand-clay: #D0B29A;
+  --reef-cyan: #F0AD2E;
+  --reef-teal: #F5CE3E;
+  --reef-emerald: #FBE562;
+  --brand-primary: var(--reef-teal);
+  --brand-hover: var(--reef-cyan);
+  --brand-tint: rgba(245, 206, 62, 0.16);
+  --brand-support: var(--reef-emerald);
+  --brand-clay: #E08A55;
 
-  --bg-base: #171A17;
-  --bg-surface: #1F241F;
-  --bg-page-alt: #1B201C;
-  --bg-muted: #282E29;
-  --bg-white: #1F241F;
-  --bg-elevated: #252B26;
+  --bg-base: #171410;
+  --bg-surface: #1F1B13;
+  --bg-page-alt: #1B1711;
+  --bg-muted: #292318;
+  --bg-white: #241F15;
+  --bg-elevated: #2A2418;
 
-  --text-primary: #F3F0E9;
+  --text-primary: #F4EFE2;
   --text-primary-hover: #FFFFFF;
-  --text-charcoal: #F3F0E9;
-  --text-mid: #D1D7D1;
-  --text-secondary: #B4BAAF;
-  --text-tertiary: #A2AAA1;
-  --text-link: #A8B6A5;
+  --text-charcoal: #E9E2D0;
+  --text-mid: #D8CEB8;
+  --text-secondary: #B8AD96;
+  --text-tertiary: #A79C86;
+  --text-link: #F5CE3E;
 
-  --border-primary: #3A433B;
-  --border-soft: #303832;
-  --border-warm: #45483F;
-  --border-mid: #505A52;
-  --border-strong: #68746B;
-  --border-control: #6F7B72;
+  --border-primary: #3B3323;
+  --border-soft: #2E2819;
+  --border-warm: #3B3323;
+  --border-mid: #4A402C;
+  --border-strong: #5C5138;
+  --border-control: #74684B;
 
-  --success-text: #A9D0B3; --success-mid: #76A783; --success-bg: #24362A;
-  --warning-text: #E2C48A; --warning-mid: #C59A56; --warning-bg: #3A3020; --warning-border: #5C4A2D;
-  --error-text: #E8A7A1; --error-mid: #D0766E; --error-dark: #B75C55; --error-bg: #3C2725;
-  --info-text: #A8C7D1; --info-mid: #79A7B5; --info-link: #A8C7D1; --info-bg: #24343A;
+  --success-text: #6EE7A0; --success-mid: #34C97C; --success-bg: rgba(34, 165, 94, 0.16);
+  --warning-text: #FCD34D; --warning-mid: #FBBF24; --warning-bg: rgba(245, 158, 11, 0.14); --warning-border: rgba(245, 158, 11, 0.32);
+  --error-text: #FCA5A5; --error-mid: #F87171; --error-dark: #DC2626; --error-bg: rgba(220, 38, 38, 0.16);
+  --destructive-surface: #A9322D; --destructive-foreground: #FFFFFF;
+  --info-text: #F7DE7A; --info-mid: #F5CE3E; --info-link: #F5CE3E; --info-bg: rgba(245, 206, 62, 0.14);
 
   --primary: var(--brand-primary);
-  --primary-foreground: #171A17;
+  --primary-foreground: #171410;
   --accent: var(--brand-tint);
-  --ring: var(--brand-primary);
+  --ring: #F5CE3E;
   --glass-bg: var(--bg-white);
   --glass-border: var(--border-primary);
 
@@ -173,9 +179,6 @@ html.dark {
   --shadow-card: 0 1px 2px rgba(0, 0, 0, 0.28);
   --shadow-glow: 0 0 0 3px color-mix(in srgb, var(--brand-primary) 18%, transparent);
 
-  --reef-cyan: var(--brand-primary);
-  --reef-teal: var(--brand-primary);
-  --reef-emerald: var(--brand-support);
   --accent-warm-tint: var(--brand-tint);
   --accent-soft: var(--bg-muted);
   --accent-purple: var(--brand-primary);
@@ -191,7 +194,7 @@ html.dark {
 
 /* ══════════════════════════════════════════════════════════════
    TAILWIND v4 THEME — map semantic tokens to utilities
-   (so bg-card / text-foreground / bg-primary resolve to Quiet Grove)
+   (so bg-card / text-foreground / bg-primary resolve to Golden Hour)
    ══════════════════════════════════════════════════════════════ */
 @theme inline {
   --color-background: var(--background);
@@ -241,7 +244,7 @@ html {
 }
 
 body {
-  background: var(--bg-base);
+  background: radial-gradient(circle at 50% 0%, rgba(240, 198, 30, 0.08), transparent 34rem), var(--bg-base);
   color: var(--text-primary);
   line-height: 1.6;
   /* Headings use the display face via .font-display or h1-h3 rules below */
@@ -319,17 +322,17 @@ h1, h2, h3, h4 {
    GRADIENT UTILITIES
    ══════════════════════════════════════════════════════════════ */
 
-/* Compatibility names now resolve to the single Quiet Grove brand color. */
+/* Focused Golden Hour brand treatments; ambient animation stays disabled. */
 .brand-gradient {
-  background: var(--brand-primary);
+  background: linear-gradient(135deg, var(--reef-cyan), var(--reef-teal), var(--reef-emerald));
 }
 .brand-gradient-soft {
-  background: var(--brand-tint);
+  background: linear-gradient(135deg, rgba(232, 160, 32, 0.16), rgba(245, 217, 63, 0.16));
 }
 
 /* Animated brand gradient that slowly pans hue. */
 .brand-gradient-animated {
-  background: var(--brand-primary);
+  background: linear-gradient(90deg, var(--reef-cyan), var(--reef-teal), var(--reef-emerald));
   animation: none;
 }
 
@@ -340,16 +343,16 @@ h1, h2, h3, h4 {
 
 /* Gradient text (clip). Use sparingly on emphasis words. */
 .text-brand-gradient {
-  color: var(--brand-primary);
+  color: var(--text-link);
 }
 html.dark .text-brand-gradient {
-  color: var(--brand-primary);
+  color: var(--reef-teal);
 }
 .text-gradient {
-  color: var(--brand-primary);
+  color: var(--text-link);
 }
 .gradient-text {
-  color: var(--brand-primary);
+  color: var(--text-link);
 }
 
 /* Gradient ring border using a masked linear gradient. */
@@ -446,20 +449,20 @@ html.dark .text-brand-gradient {
 .input::placeholder { color: var(--text-tertiary); }
 .input:focus {
   outline: none;
-  border-color: var(--brand-primary);
-  box-shadow: 0 0 0 3px color-mix(in srgb, var(--brand-primary) 14%, transparent);
+  border-color: var(--ring);
+  box-shadow: 0 0 0 3px color-mix(in srgb, var(--ring) 20%, transparent);
 }
 
 select.input {
   appearance: none;
   -webkit-appearance: none;
-  background-image: url("data:image/svg+xml,%3Csvg xmlns='http://www.w3.org/2000/svg' width='16' height='16' viewBox='0 0 24 24' fill='none' stroke='%23546154' stroke-width='2.5' stroke-linecap='round' stroke-linejoin='round'%3E%3Cpolyline points='6 9 12 15 18 9'/%3E%3C/svg%3E");
+  background-image: url("data:image/svg+xml,%3Csvg xmlns='http://www.w3.org/2000/svg' width='16' height='16' viewBox='0 0 24 24' fill='none' stroke='%23A16207' stroke-width='2.5' stroke-linecap='round' stroke-linejoin='round'%3E%3Cpolyline points='6 9 12 15 18 9'/%3E%3C/svg%3E");
   background-repeat: no-repeat;
   background-position: right 14px center;
   padding-right: 40px;
 }
 html.dark select.input {
-  background-image: url("data:image/svg+xml,%3Csvg xmlns='http://www.w3.org/2000/svg' width='16' height='16' viewBox='0 0 24 24' fill='none' stroke='%23A8B6A5' stroke-width='2.5' stroke-linecap='round' stroke-linejoin='round'%3E%3Cpolyline points='6 9 12 15 18 9'/%3E%3C/svg%3E");
+  background-image: url("data:image/svg+xml,%3Csvg xmlns='http://www.w3.org/2000/svg' width='16' height='16' viewBox='0 0 24 24' fill='none' stroke='%23F5CE3E' stroke-width='2.5' stroke-linecap='round' stroke-linejoin='round'%3E%3Cpolyline points='6 9 12 15 18 9'/%3E%3C/svg%3E");
 }
 .input:disabled { background: var(--bg-muted); cursor: not-allowed; }
 
@@ -520,9 +523,18 @@ html.dark select.input {
   transition: opacity 0.15s var(--ease-out);
 }
 .glass-input:focus {
-  border-color: var(--brand-primary);
-  box-shadow: 0 0 0 3px color-mix(in srgb, var(--brand-primary) 14%, transparent);
+  border-color: var(--ring);
+  box-shadow: 0 0 0 3px color-mix(in srgb, var(--ring) 20%, transparent);
   outline: none;
+}
+
+/* Image actions stay visible on touch; fine pointers reveal them contextually. */
+.image-action { opacity: 1; }
+@media (hover: hover) and (pointer: fine) {
+  .image-action { opacity: 0; }
+  .group:hover .image-action,
+  .group:focus-within .image-action,
+  .image-action:focus-visible { opacity: 1; }
 }
 
 .glass-button {
@@ -689,3 +701,4 @@ button, a, label, [role="button"], input, select, textarea {
 .pt-safe { padding-top: max(1rem, env(safe-area-inset-top)); }
 .pl-safe { padding-left: max(1rem, env(safe-area-inset-left)); }
 .pr-safe { padding-right: max(1rem, env(safe-area-inset-right)); }
+.fixed-bar-spacer { height: calc(8rem + env(safe-area-inset-bottom)); }

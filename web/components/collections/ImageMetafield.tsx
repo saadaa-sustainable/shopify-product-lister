@@ -188,7 +188,7 @@ export default function ImageMetafield({ multi, value, previews, filenameBase, o
                   loading="lazy"
                   decoding="async"
                   className={`w-24 h-32 rounded-xl object-contain border cursor-zoom-in transition-transform ${reorderable ? 'cursor-grab active:cursor-grabbing' : ''}`}
-                  style={{ borderColor: dragOver === i ? 'var(--brand-primary)' : 'var(--border)', background: 'var(--bg-muted)', outline: dragOver === i ? '2px solid var(--brand-primary)' : 'none' }}
+                  style={{ borderColor: dragOver === i ? 'var(--ring)' : 'var(--border)', background: 'var(--bg-muted)', outline: dragOver === i ? '2px solid var(--ring)' : 'none' }}
                 />
               </button>
             ) : (
@@ -203,7 +203,7 @@ export default function ImageMetafield({ multi, value, previews, filenameBase, o
               <span className="absolute top-1.5 left-1.5 text-xs font-bold min-w-5 h-5 px-1 flex items-center justify-center rounded pointer-events-none" style={{ background: 'rgba(0,0,0,0.64)', color: '#fff' }}>{i + 1}</span>
             )}
 
-            <button type="button" onClick={() => removeAt(gid)} aria-label={`Remove image ${i + 1}`} className="absolute -top-3 -right-3 w-11 h-11 rounded-full flex items-center justify-center text-white transition-transform hover:scale-105 active:scale-95 shadow focus-visible:outline-none focus-visible:ring-2 focus-visible:ring-[var(--ring)] focus-visible:ring-offset-2" style={{ background: 'var(--error-mid)' }}>
+            <button type="button" onClick={() => removeAt(gid)} aria-label={`Remove image ${i + 1}`} className="absolute -top-3 -right-3 w-11 h-11 rounded-full flex items-center justify-center transition-transform hover:scale-105 active:scale-95 shadow focus-visible:outline-none focus-visible:ring-2 focus-visible:ring-[var(--ring)] focus-visible:ring-offset-2" style={{ background: 'var(--destructive-surface)', color: 'var(--destructive-foreground)' }}>
               <svg width="12" height="12" viewBox="0 0 24 24" fill="none" stroke="currentColor" strokeWidth="3" strokeLinecap="round" strokeLinejoin="round"><path d="M18 6 6 18M6 6l12 12" /></svg>
             </button>
 
