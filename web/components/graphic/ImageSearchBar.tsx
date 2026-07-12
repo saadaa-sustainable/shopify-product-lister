@@ -67,32 +67,28 @@ export default function ImageSearchBar({
 
       <div className="space-y-2.5">
         {filters.map(rule => (
-          // Mobile: field + operator inline, value (+ remove) on the next row. ≥sm: one 4-column row.
-          <div key={rule.id} className="grid grid-cols-2 gap-2 sm:grid-cols-[9rem_11rem_minmax(12rem,1fr)_2.75rem]">
-            <Select aria-label="Filter field" className="min-w-0" value={rule.field} onChange={event => onUpdateRule(rule.id, { field: event.target.value as FilterField })}>
+          <div key={rule.id} className="grid gap-2 sm:grid-cols-[9rem_11rem_minmax(12rem,1fr)_2.75rem]">
+            <Select aria-label="Filter field" value={rule.field} onChange={event => onUpdateRule(rule.id, { field: event.target.value as FilterField })}>
               {FIELDS.map(field => <option key={field.value} value={field.value}>{field.label}</option>)}
             </Select>
-            <Select aria-label="Filter operator" className="min-w-0" value={rule.operator} onChange={event => onUpdateRule(rule.id, { operator: event.target.value as FilterOperator })}>
+            <Select aria-label="Filter operator" value={rule.operator} onChange={event => onUpdateRule(rule.id, { operator: event.target.value as FilterOperator })}>
               {OPERATORS.map(operator => <option key={operator.value} value={operator.value}>{operator.label}</option>)}
             </Select>
-            <div className="col-span-2 flex gap-2 sm:contents">
-              <Input
-                type="text"
-                className="min-w-0 flex-1"
-                value={rule.value}
-                onChange={event => onUpdateRule(rule.id, { value: event.target.value })}
-                placeholder="Enter filter value"
-                aria-label="Filter value"
-                onKeyDown={event => { if (event.key === 'Enter') onSearch() }}
-              />
-              {filters.length > 1 ? (
-                <button onClick={() => onRemoveRule(rule.id)} className="inline-flex h-11 w-11 flex-shrink-0 items-center justify-center rounded-lg text-[var(--error-text)] transition-colors hover:bg-[var(--error-bg)] focus-visible:outline-none focus-visible:ring-2 focus-visible:ring-[var(--ring)]" aria-label="Remove rule" title="Remove rule">
-                  <svg viewBox="0 0 24 24" fill="none" stroke="currentColor" strokeWidth={2} strokeLinecap="round" strokeLinejoin="round" className="h-4 w-4" aria-hidden="true">
-                    <line x1="18" y1="6" x2="6" y2="18" /><line x1="6" y1="6" x2="18" y2="18" />
-                  </svg>
-                </button>
-              ) : <span className="hidden sm:block" aria-hidden="true" />}
-            </div>
+            <Input
+              type="text"
+              value={rule.value}
+              onChange={event => onUpdateRule(rule.id, { value: event.target.value })}
+              placeholder="Enter filter value"
+              aria-label="Filter value"
+              onKeyDown={event => { if (event.key === 'Enter') onSearch() }}
+            />
+            {filters.length > 1 ? (
+              <button onClick={() => onRemoveRule(rule.id)} className="inline-flex h-11 w-11 items-center justify-center rounded-lg text-[var(--error-text)] transition-colors hover:bg-[var(--error-bg)] focus-visible:outline-none focus-visible:ring-2 focus-visible:ring-[var(--ring)]" aria-label="Remove rule" title="Remove rule">
+                <svg viewBox="0 0 24 24" fill="none" stroke="currentColor" strokeWidth={2} strokeLinecap="round" strokeLinejoin="round" className="h-4 w-4" aria-hidden="true">
+                  <line x1="18" y1="6" x2="6" y2="18" /><line x1="6" y1="6" x2="18" y2="18" />
+                </svg>
+              </button>
+            ) : <span className="hidden sm:block" aria-hidden="true" />}
           </div>
         ))}
       </div>
