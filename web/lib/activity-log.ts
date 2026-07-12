@@ -4,7 +4,8 @@
 // Call as `void logImageActivity(...)` so it never blocks a response.
 
 const TAB = 'ImageActivity'
-const HEADER = ['timestamp', 'user', 'action', 'productHandle', 'productTitle', 'details', 'count']
+// Columns H:J (imageUrl | fromPos | toPos) are additive — old rows without them still parse.
+const HEADER = ['timestamp', 'user', 'action', 'productHandle', 'productTitle', 'details', 'count', 'imageUrl', 'fromPos', 'toPos']
 
 export type ImageActivityAction = 'added' | 'deleted' | 'renamed' | 'reordered'
 
@@ -15,6 +16,12 @@ export interface ImageActivityEvent {
   productTitle?: string
   details: string
   count?: number
+  /** Src of the affected image (moved / added / deleted), when known. */
+  imageUrl?: string
+  /** 1-based position the image moved from (reorders only). */
+  fromPos?: number
+  /** 1-based position the image moved to (reorders only). */
+  toPos?: number
 }
 
 async function loadCredentials(): Promise<Record<string, unknown> | null> {
@@ -85,7 +92,7 @@ export async function logImageActivity(event: ImageActivityEvent): Promise<void>
       })
       await sheets.spreadsheets.values.update({
         spreadsheetId: sheetId,
-        range: `${TAB}!A1:G1`,
+        range: `${TAB}!A1:J1`,
         valueInputOption: 'RAW',
         requestBody: { values: [HEADER] },
       })
@@ -99,11 +106,14 @@ export async function logImageActivity(event: ImageActivityEvent): Promise<void>
       event.productTitle ?? '',
       event.details,
       event.count != null ? String(event.count) : '',
+      event.imageUrl ?? '',
+      event.fromPos != null ? String(event.fromPos) : '',
+      event.toPos != null ? String(event.toPos) : '',
     ]
     // RAW keeps the ISO timestamp as a plain string so reads round-trip exactly.
     await sheets.spreadsheets.values.append({
       spreadsheetId: sheetId,
-      range: `${TAB}!A:G`,
+      range: `${TAB}!A:J`,
       valueInputOption: 'RAW',
       requestBody: { values: [row] },
     })
@@ -118,6 +128,16 @@ export interface ImageActivityRecord {
   productTitle: string
   details: string
   count?: number
+  imageUrl?: string
+  fromPos?: number
+  toPos?: number
+}
+
+/** Parse an optional numeric cell — missing/empty/non-numeric → undefined. */
+function optNum(cell: unknown): number | undefined {
+  if (cell === undefined || cell === null || cell === '') return undefined
+  const n = Number(cell)
+  return Number.isFinite(n) ? n : undefined
 }
 
 /**
@@ -132,22 +152,22 @@ export async function readImageActivity(limit = 200): Promise<ImageActivityRecor
 
     const res = await sheets.spreadsheets.values.get({
       spreadsheetId: sheetId,
-      range: `${TAB}!A2:G`,
+      range: `${TAB}!A2:J`,
     })
     const rows: unknown[][] = res.data.values ?? []
     return rows
-      .map((r): ImageActivityRecord => {
-        const rawCount = Number(r[6])
-        return {
-          ts: String(r[0] ?? ''),
-          user: String(r[1] ?? ''),
-          action: String(r[2] ?? ''),
-          productHandle: String(r[3] ?? ''),
-          productTitle: String(r[4] ?? ''),
-          details: String(r[5] ?? ''),
-          count: r[6] !== undefined && r[6] !== '' && Number.isFinite(rawCount) ? rawCount : undefined,
-        }
-      })
+      .map((r): ImageActivityRecord => ({
+        ts: String(r[0] ?? ''),
+        user: String(r[1] ?? ''),
+        action: String(r[2] ?? ''),
+        productHandle: String(r[3] ?? ''),
+        productTitle: String(r[4] ?? ''),
+        details: String(r[5] ?? ''),
+        count: optNum(r[6]),
+        imageUrl: r[7] ? String(r[7]) : undefined,
+        fromPos: optNum(r[8]),
+        toPos: optNum(r[9]),
+      }))
       .filter(e => e.ts)
       .sort((a, b) => b.ts.localeCompare(a.ts)) // ISO timestamps sort lexicographically
       .slice(0, limit)

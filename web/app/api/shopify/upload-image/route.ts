@@ -61,6 +61,7 @@ export async function POST(req: NextRequest) {
         productTitle: meta?.title || prodTitle,
         details: `Added "${filename}"`,
         count: 1,
+        imageUrl: imgSrc || undefined,
       })
     } catch { /* */ }
   })()

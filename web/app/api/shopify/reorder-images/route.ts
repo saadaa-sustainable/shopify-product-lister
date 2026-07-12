@@ -13,7 +13,9 @@ export async function POST(req: NextRequest) {
     return NextResponse.json({ error: 'Shopify not configured' }, { status: 500 })
   }
 
-  const { productId, imageId, position } = await req.json()
+  // srcHint / fromPos are optional log-enrichment hints from newer clients —
+  // old clients that omit them keep working unchanged.
+  const { productId, imageId, position, srcHint, fromPos } = await req.json()
   if (!productId || !imageId || !position) {
     return NextResponse.json({ error: 'Missing productId, imageId, or position' }, { status: 400 })
   }
@@ -37,13 +39,33 @@ export async function POST(req: NextRequest) {
   void (async () => {
     try {
       const meta = await fetchProductMeta(productId)
+
+      // Moved image's src: prefer the client hint, else a best-effort fetch.
+      let imageUrl: string | undefined = typeof srcHint === 'string' && srcHint ? srcHint : undefined
+      if (!imageUrl) {
+        try {
+          const imgRes = await fetch(
+            `https://${store}/admin/api/${version}/products/${productId}/images/${imageId}.json`,
+            { headers: { 'X-Shopify-Access-Token': token } },
+          )
+          if (imgRes.ok) imageUrl = (await imgRes.json())?.image?.src || undefined
+        } catch { /* */ }
+      }
+
+      const from = Number(fromPos)
+      const hasFrom = Number.isFinite(from) && from > 0
       await logImageActivity({
         user: caller?.name || caller?.email || 'Unknown',
         action: 'reordered',
         productHandle: meta?.handle || String(productId),
         productTitle: meta?.title,
-        details: `Moved 1 image to position ${position}`,
+        details: hasFrom
+          ? `Moved image #${from} → #${position}`
+          : `Moved 1 image to position ${position}`,
         count: 1,
+        imageUrl,
+        fromPos: hasFrom ? from : undefined,
+        toPos: Number(position),
       })
     } catch { /* */ }
   })()

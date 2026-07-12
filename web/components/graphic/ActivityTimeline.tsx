@@ -1,11 +1,12 @@
 'use client'
 
-import { useEffect, useState } from 'react'
+import { useEffect, useState, useSyncExternalStore } from 'react'
 import { motion } from 'framer-motion'
-import { Button, EmptyState, Skeleton } from '@/components/ui'
+import { Badge, Button, EmptyState, Skeleton } from '@/components/ui'
 import { listRow, stagger } from '@/lib/motion'
-import { Upload, Trash2, Pencil, ArrowUpDown, RefreshCw, History } from 'lucide-react'
+import { Upload, Trash2, Pencil, ArrowUpDown, MoveRight, RefreshCw, History } from 'lucide-react'
 import type { LucideIcon } from 'lucide-react'
+import { getLocalActivity, subscribeActivity, type LocalActivityEvent } from './activity-feed'
 
 type ActivityAction = 'added' | 'deleted' | 'renamed' | 'reordered'
 
@@ -17,6 +18,11 @@ interface ActivityEvent {
   productTitle?: string
   details: string
   count?: number
+  imageUrl?: string
+  fromPos?: number
+  toPos?: number
+  /** True for the instant local echo of the current user's own actions. */
+  local?: boolean
 }
 
 interface DayGroup {
@@ -76,6 +82,27 @@ function groupByDay(events: ActivityEvent[]): DayGroup[] {
   return groups
 }
 
+/**
+ * Merge instant local echoes with the sheet-backed events. A local echo is
+ * dropped once a server row with the same action + product + details lands
+ * within ~2 minutes of it (naive dedupe — good enough for a single user's
+ * own actions). Result stays newest-first.
+ */
+function mergeEvents(local: LocalActivityEvent[], server: ActivityEvent[]): ActivityEvent[] {
+  const WINDOW_MS = 2 * 60_000
+  const pending = local.filter(le => {
+    const t = new Date(le.ts).getTime()
+    return !server.some(se =>
+      se.action === le.action &&
+      se.productHandle === le.productHandle &&
+      se.details === le.details &&
+      Math.abs(new Date(se.ts).getTime() - t) < WINDOW_MS
+    )
+  })
+  if (!pending.length) return server
+  return [...pending, ...server].sort((a, b) => b.ts.localeCompare(a.ts))
+}
+
 function LoadingRows() {
   return (
     <div className="space-y-3" aria-hidden="true">
@@ -93,13 +120,45 @@ function LoadingRows() {
   )
 }
 
+/** 40px thumbnail of the affected image; hides itself if the src 404s (e.g. deleted images). */
+function EventThumb({ url, hidden, onError }: { url: string; hidden: boolean; onError: () => void }) {
+  if (hidden) return null
+  return (
+    // eslint-disable-next-line @next/next/no-img-element
+    <img
+      src={url}
+      alt=""
+      width={40}
+      height={40}
+      loading="lazy"
+      decoding="async"
+      onError={onError}
+      className="flex-shrink-0 w-10 h-10 rounded-lg object-cover border border-[var(--border-soft)] bg-[var(--bg-muted)]"
+    />
+  )
+}
+
+/** "#2 → #4" position change for reorder rows. */
+function PositionChange({ from, to }: { from: number; to: number }) {
+  const chip = 'inline-flex items-center rounded-md px-1.5 py-0.5 font-mono text-xs font-bold tabular-nums'
+  return (
+    <span className="mt-1 inline-flex items-center gap-1.5" aria-label={`Moved from position ${from} to position ${to}`}>
+      <span className={chip} style={{ background: 'var(--bg-muted)', color: 'var(--text-secondary)' }}>#{from}</span>
+      <MoveRight className="w-3.5 h-3.5" style={{ color: 'var(--text-tertiary)' }} aria-hidden="true" />
+      <span className={chip} style={{ background: 'var(--bg-muted)', color: 'var(--text-primary)' }}>#{to}</span>
+    </span>
+  )
+}
+
 function ActivityRow({ ev, now }: { ev: ActivityEvent; now: number }) {
+  const [thumbBroken, setThumbBroken] = useState(false)
   const cfg = ACTION_CONFIG[ev.action] ?? ACTION_CONFIG.reordered
   const Icon = cfg.icon
   const countLabel =
     typeof ev.count === 'number'
       ? `${ev.count} image${ev.count === 1 ? '' : 's'}`
       : 'images'
+  const hasPositions = typeof ev.fromPos === 'number' && typeof ev.toPos === 'number'
 
   return (
     <motion.li variants={listRow} className="flex items-start gap-3 py-2.5">
@@ -112,19 +171,25 @@ function ActivityRow({ ev, now }: { ev: ActivityEvent; now: number }) {
         <Icon className="w-4 h-4" />
       </span>
 
+      {/* Affected image thumbnail (moved / added / deleted), when known */}
+      {ev.imageUrl && <EventThumb url={ev.imageUrl} hidden={thumbBroken} onError={() => setThumbBroken(true)} />}
+
       {/* Event copy */}
       <div className="flex-1 min-w-0">
         <p className="text-sm font-semibold leading-5" style={{ color: 'var(--text-primary)' }}>
           {ev.user} {cfg.verb} {countLabel}
+          {ev.local && <Badge tone="info" className="ml-1.5 align-middle">you</Badge>}
         </p>
         <p className="text-xs truncate" style={{ color: 'var(--text-secondary)' }}>
           {ev.productTitle || ev.productHandle}
         </p>
-        {ev.details && (
+        {hasPositions ? (
+          <PositionChange from={ev.fromPos as number} to={ev.toPos as number} />
+        ) : ev.details ? (
           <p className="text-xs truncate" style={{ color: 'var(--text-tertiary)' }} title={ev.details}>
             {ev.details}
           </p>
-        )}
+        ) : null}
       </div>
 
       {/* Relative time */}
@@ -139,10 +204,14 @@ function ActivityRow({ ev, now }: { ev: ActivityEvent; now: number }) {
   )
 }
 
+const EMPTY_LOCAL: LocalActivityEvent[] = []
+
 export default function ActivityTimeline() {
   const [events, setEvents] = useState<ActivityEvent[]>([])
   const [loading, setLoading] = useState(true)
   const [refreshKey, setRefreshKey] = useState(0)
+  // Instant local echo of the current user's own actions — no Sheet round-trip.
+  const localEvents = useSyncExternalStore(subscribeActivity, getLocalActivity, () => EMPTY_LOCAL)
 
   useEffect(() => {
     let cancelled = false
@@ -166,7 +235,8 @@ export default function ActivityTimeline() {
   }, [refreshKey])
 
   const now = Date.now()
-  const groups = groupByDay(events)
+  const merged = mergeEvents(localEvents, events)
+  const groups = groupByDay(merged)
 
   return (
     <section aria-label="Image activity timeline" className="glass-card p-4 sm:p-5">
@@ -192,9 +262,9 @@ export default function ActivityTimeline() {
         />
       </div>
 
-      {loading ? (
+      {loading && merged.length === 0 ? (
         <LoadingRows />
-      ) : events.length === 0 ? (
+      ) : merged.length === 0 ? (
         <EmptyState
           icon={<History className="w-6 h-6" style={{ color: 'var(--text-tertiary)' }} aria-hidden="true" />}
           title="No image activity yet"

@@ -57,6 +57,7 @@ export async function DELETE(req: NextRequest) {
     productTitle: prodTitle,
     details: `Deleted 1 image (${deletedName})`,
     count: 1,
+    imageUrl: imgSrc || undefined,
   })
 
   const imagePreview = imgSrc

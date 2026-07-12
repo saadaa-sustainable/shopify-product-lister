@@ -3,7 +3,9 @@
 import { useState, useCallback, useRef, useEffect } from 'react'
 import { convertToWebP, fileToBase64 } from '@/lib/image-webp'
 import { EmptyState, Skeleton, Tabs } from '@/components/ui'
+import { useToast } from '@/components/ui/Toast'
 import ActivityTimeline from './ActivityTimeline'
+import { emitActivity } from './activity-feed'
 import ImageSearchBar, { type FilterRule } from './ImageSearchBar'
 import ImageGrid from './ImageGrid'
 import RenameDialog from './RenameDialog'
@@ -36,6 +38,7 @@ interface UndoToast {
 }
 
 export default function GraphicUploader() {
+  const toast = useToast()
   const [view, setView] = useState<'images' | 'activity'>('images')
   const [filters, setFilters] = useState<FilterRule[]>([
     { id: genId(), field: 'tag', operator: 'contains_all', value: '' },
@@ -58,6 +61,9 @@ export default function GraphicUploader() {
   const dragFrom = useRef<{ productId: string; index: number } | null>(null)
   const undoToastsRef = useRef(undoToasts)
   undoToastsRef.current = undoToasts
+  // Product lookup for callbacks with stale closures (handleFiles, delete timers).
+  const productsRef = useRef(products)
+  productsRef.current = products
 
   // Esc key closes lightbox
   useEffect(() => {
@@ -165,6 +171,16 @@ export default function GraphicUploader() {
               ],
             }))
           }
+          // Instant local echo for the Activity tab (mirrors the server log row).
+          const product = productsRef.current.find(p => p.id === productId)
+          emitActivity({
+            action: 'added',
+            productHandle: product?.handle ?? productId,
+            productTitle: product?.title,
+            details: `Added "${filename}"`,
+            count: 1,
+            imageUrl: typeof data.src === 'string' && data.src ? data.src : undefined,
+          })
         } else {
           const err = await res.json()
           setUploadStates(s => ({ ...s, [productId]: { status: 'error', count: uploaded, total: imageFiles.length, error: String(err.error) } }))
@@ -214,6 +230,18 @@ export default function GraphicUploader() {
       })
       const json = await res.json()
       setRenameResult(r => ({ ...r, [productId]: res.ok ? 'ok' : (json.error || 'Failed') }))
+      if (res.ok) {
+        // Instant local echo for the Activity tab (mirrors the server log row).
+        const product = productsRef.current.find(p => p.id === productId)
+        const renamed = Number(json.renamed) || 0
+        emitActivity({
+          action: 'renamed',
+          productHandle: product?.handle ?? productId,
+          productTitle: product?.title ?? title,
+          details: `Renamed ${renamed} image(s) → ${sku}_1…${sku}_${renamed}`,
+          count: renamed,
+        })
+      }
     } catch (e) {
       setRenameResult(r => ({ ...r, [productId]: e instanceof Error ? e.message : 'Failed' }))
     } finally {
@@ -244,22 +272,55 @@ export default function GraphicUploader() {
     imgs.splice(actualTo, 0, moved)
     setProductImages(p => ({ ...p, [productId]: imgs }))
 
-    await fetch('/api/shopify/reorder-images', {
+    const fromPos = fromIndex + 1
+    const toPos = actualTo + 1
+    // srcHint/fromPos are optional log hints — the API works without them.
+    const res = await fetch('/api/shopify/reorder-images', {
       method: 'POST',
       headers: { 'Content-Type': 'application/json' },
-      body: JSON.stringify({ productId, imageId: moved.id, position: actualTo + 1 }),
+      body: JSON.stringify({ productId, imageId: moved.id, position: toPos, srcHint: moved.url, fromPos }),
     })
+    const product = productsRef.current.find(p => p.id === productId)
+    if (res.ok) {
+      // Instant local echo for the Activity tab (mirrors the server log row).
+      emitActivity({
+        action: 'reordered',
+        productHandle: product?.handle ?? productId,
+        productTitle: product?.title,
+        details: `Moved image #${fromPos} → #${toPos}`,
+        count: 1,
+        imageUrl: moved.url,
+        fromPos,
+        toPos,
+      })
+      toast.show(`Image moved #${fromPos} → #${toPos} — ${product?.title ?? 'product'}`, { tone: 'success' })
+    } else {
+      toast.show(`Reorder failed — ${product?.title ?? 'product'}`, { tone: 'error' })
+    }
   }
 
-  async function commitDelete(productId: string, imgId: string) {
+  async function commitDelete(productId: string, imgId: string, img?: ProductImage) {
     const key = `${productId}:${imgId}`
     setDeleting(d => ({ ...d, [key]: true }))
     try {
-      await fetch('/api/shopify/delete-image', {
+      const res = await fetch('/api/shopify/delete-image', {
         method: 'DELETE',
         headers: { 'Content-Type': 'application/json' },
         body: JSON.stringify({ productId, imageId: imgId }),
       })
+      if (res.ok) {
+        // Instant local echo for the Activity tab (mirrors the server log row).
+        const product = productsRef.current.find(p => p.id === productId)
+        const deletedName = img?.url ? (img.url.split('/').pop() ?? '').split('?')[0] : imgId
+        emitActivity({
+          action: 'deleted',
+          productHandle: product?.handle ?? productId,
+          productTitle: product?.title,
+          details: `Deleted 1 image (${deletedName})`,
+          count: 1,
+          imageUrl: img?.url,
+        })
+      }
     } finally {
       setDeleting(d => { const n = { ...d }; delete n[key]; return n })
     }
@@ -274,7 +335,7 @@ export default function GraphicUploader() {
 
     const toastId = `${productId}:${imgId}:${Date.now()}`
     const timer = setTimeout(() => {
-      commitDelete(productId, imgId)
+      commitDelete(productId, imgId, img)
       setUndoToasts(t => t.filter(x => x.id !== toastId))
     }, 10000)
 
