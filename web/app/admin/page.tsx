@@ -40,42 +40,47 @@ export default async function AdminPage() {
     : quickLinks
 
   return (
-    <div className="mx-auto max-w-4xl space-y-4 sm:space-y-5">
+    <div className="grid grid-cols-1 gap-4 sm:gap-5 lg:grid-cols-3 lg:items-start">
 
-      {/* Team members — dynamic from Google Sheets */}
-      <Card icon={<Users className="w-5 h-5" />} title="Team" subtitle="Roles and access">
-        <AdminUserManager currentUserEmail={currentEmail} />
-      </Card>
+      {/* Team members — bento hero tile (2/3 width on desktop) */}
+      <div className="lg:col-span-2">
+        <Card icon={<Users className="w-5 h-5" />} title="Team" subtitle="Roles and access">
+          <AdminUserManager currentUserEmail={currentEmail} />
+        </Card>
+      </div>
 
-      {/* Passwords reference */}
-      <Card icon={<KeyRound className="w-5 h-5" />} title="Credentials" subtitle="Reveal or change passwords">
-        <HelpTips tips={ADMIN_TIPS} label="How to change password" />
-        <div className="mt-3 sm:mt-4">
-          <AdminCredentials users={users} />
-        </div>
-      </Card>
+      {/* Right rail — quick links + credentials stacked (1/3 width on desktop) */}
+      <div className="space-y-4 sm:space-y-5 lg:col-span-1">
+        {/* Quick links — compact chip tile */}
+        <nav aria-label="Quick links" className="glass-card px-3 py-3 sm:px-5 sm:py-4">
+          <div className="flex flex-wrap items-center gap-2">
+            <span className="mr-1 inline-flex items-center gap-1.5 font-display text-xs font-bold uppercase tracking-[0.14em] text-[var(--text-tertiary)]">
+              <LinkIcon className="h-3.5 w-3.5" aria-hidden="true" />
+              Quick links
+            </span>
+            {allLinks.map(link => (
+              <a
+                key={link.href}
+                href={link.href}
+                target={link.external ? '_blank' : undefined}
+                rel={link.external ? 'noopener noreferrer' : undefined}
+                className="inline-flex min-h-[44px] items-center gap-1.5 rounded-lg border border-[var(--border-primary)] bg-[var(--bg-muted)] px-3 text-xs font-semibold text-[var(--text-secondary)] transition-colors hover:border-[var(--brand-primary)] hover:bg-[var(--brand-tint)] hover:text-[var(--text-primary)] active:scale-[0.98] focus-visible:outline-none focus-visible:ring-2 focus-visible:ring-[var(--ring)] focus-visible:ring-offset-2"
+              >
+                <span aria-hidden="true">{link.icon}</span>
+                <span className="truncate">{link.label}</span>
+              </a>
+            ))}
+          </div>
+        </nav>
 
-      {/* Quick links — compact chip row */}
-      <nav aria-label="Quick links" className="glass-card px-3 py-3 sm:px-5">
-        <div className="flex flex-wrap items-center gap-2">
-          <span className="mr-1 inline-flex items-center gap-1.5 font-display text-xs font-bold uppercase tracking-[0.14em] text-[var(--text-tertiary)]">
-            <LinkIcon className="h-3.5 w-3.5" aria-hidden="true" />
-            Quick links
-          </span>
-          {allLinks.map(link => (
-            <a
-              key={link.href}
-              href={link.href}
-              target={link.external ? '_blank' : undefined}
-              rel={link.external ? 'noopener noreferrer' : undefined}
-              className="inline-flex min-h-[44px] items-center gap-1.5 rounded-lg border border-[var(--border-primary)] bg-[var(--bg-muted)] px-3 text-xs font-semibold text-[var(--text-secondary)] transition-colors hover:border-[var(--brand-primary)] hover:bg-[var(--brand-tint)] hover:text-[var(--text-primary)] active:scale-[0.98] focus-visible:outline-none focus-visible:ring-2 focus-visible:ring-[var(--ring)] focus-visible:ring-offset-2"
-            >
-              <span aria-hidden="true">{link.icon}</span>
-              <span className="truncate">{link.label}</span>
-            </a>
-          ))}
-        </div>
-      </nav>
+        {/* Passwords reference */}
+        <Card icon={<KeyRound className="w-5 h-5" />} title="Credentials" subtitle="Reveal or change passwords">
+          <HelpTips tips={ADMIN_TIPS} label="How to change password" />
+          <div className="mt-3 sm:mt-4">
+            <AdminCredentials users={users} />
+          </div>
+        </Card>
+      </div>
 
     </div>
   )
