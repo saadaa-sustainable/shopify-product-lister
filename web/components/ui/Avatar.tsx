@@ -27,7 +27,7 @@ export function Avatar({ src, alt, fallback, className, size = 32 }: AvatarProps
       <AvatarPrimitive.Fallback
         className="flex h-full w-full items-center justify-center rounded-full text-xs font-bold"
         style={{
-          background: 'var(--text-primary)',
+          background: 'var(--brand-primary)',
           color: 'var(--primary-foreground)',
         }}
         delayMs={100}
