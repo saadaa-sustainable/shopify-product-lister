@@ -37,7 +37,9 @@ export function Tabs<T extends string>({ tabs, active, onChange }: TabsProps<T>)
               aria-pressed={isActive}
               onClick={() => onChange(t.id)}
               className={cn(
-                'relative px-3.5 py-2 rounded-lg text-sm font-semibold min-h-[44px]',
+                // `isolate` scopes the -z-10 pill to this button's stacking context —
+                // without it the pill paints behind the container's bg (invisible in dark mode).
+                'relative isolate px-3.5 py-2 rounded-lg text-sm font-semibold min-h-[44px]',
                 'transition-[transform,opacity] active:scale-[0.98] focus-visible:outline-none focus-visible:ring-2 focus-visible:ring-[var(--ring)]',
               )}
               style={{ color: isActive ? 'var(--primary-foreground)' : 'var(--text-secondary)' }}
