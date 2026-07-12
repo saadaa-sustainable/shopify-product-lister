@@ -105,7 +105,7 @@ export function DuplicatorView({
                   aria-label="Select all products"
                 />
                 <span className="text-sm font-medium" style={{ color: 'var(--text-primary)', fontVariantNumeric: 'tabular-nums' }}>
-                  {products.length} product(s){selected.size > 0 && ` · ${selected.size} selected`}
+                  {products.length} product(s){selected.size > 0 && `, ${selected.size} selected`}
                 </span>
               </div>
               <Button
@@ -152,7 +152,7 @@ export function DuplicatorView({
       {/* Batches (side tile) */}
       <div className={`solid-card p-4 sm:p-5 transition-transform duration-200 hover:-translate-y-0.5 ${products.length > 0 ? 'lg:col-span-1' : 'lg:col-span-3'}`}>
         <h2 className="font-semibold text-xs sm:text-base mb-0.5" style={{ color: 'var(--text-primary)' }}>Duplicate Batches</h2>
-        <p className="text-[10px] sm:text-xs mb-3" style={{ color: 'var(--text-tertiary)' }}>Click to view sheet content</p>
+        <p className="text-xs mb-3" style={{ color: 'var(--text-tertiary)' }}>Open a batch to view its sheet content.</p>
         {loadingBatches ? (
           <p className="text-sm" style={{ color: 'var(--text-tertiary)' }}>Loading…</p>
         ) : batches.length === 0 ? (
@@ -171,7 +171,7 @@ export function DuplicatorView({
                   <p className="text-xs sm:text-sm font-semibold truncate" style={{ color: 'var(--text-primary)' }}>{b.tabName}</p>
                 </div>
                 <p className="text-xs sm:text-sm" style={{ color: 'var(--text-tertiary)', fontVariantNumeric: 'tabular-nums' }}>{b.count} products</p>
-                <p className="text-xs sm:text-sm mt-0.5" style={{ color: 'var(--accent-purple)', fontVariantNumeric: 'tabular-nums' }}>₹{b.originalPrice} → ₹{b.newPrice}</p>
+                <p className="text-xs sm:text-sm mt-0.5" style={{ color: 'var(--brand-primary)', fontVariantNumeric: 'tabular-nums' }}>₹{b.originalPrice} to ₹{b.newPrice}</p>
               </button>
             ))}
           </div>

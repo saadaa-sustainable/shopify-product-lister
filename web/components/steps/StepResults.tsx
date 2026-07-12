@@ -38,7 +38,12 @@ export default function StepResults() {
 
   useEffect(() => {
     if (outcomes.length > 0) {
-      setTimeout(() => cardRef.current?.scrollIntoView({ behavior: 'smooth', block: 'start' }), 100)
+      const reduceMotion = window.matchMedia('(prefers-reduced-motion: reduce)').matches
+      const timeout = window.setTimeout(
+        () => cardRef.current?.scrollIntoView({ behavior: reduceMotion ? 'auto' : 'smooth', block: 'start' }),
+        100,
+      )
+      return () => window.clearTimeout(timeout)
     }
   }, [outcomes.length])
 
@@ -101,14 +106,14 @@ export default function StepResults() {
 
   return (
     <div ref={cardRef}>
-    <Card icon={<FileSpreadsheet className="w-5 h-5" aria-hidden="true" />} title="Step 4 · Results" subtitle="Per-product upload outcomes">
+    <Card icon={<FileSpreadsheet className="w-5 h-5" aria-hidden="true" />} title="Upload results" subtitle="Review each product outcome, retry failures, or export the run.">
 
       {/* Stats grid — glass summary cards */}
       <motion.div
         variants={gridContainer(4)}
         initial="hidden"
         animate="visible"
-        className="grid grid-cols-4 gap-3 mb-6"
+        className="grid grid-cols-2 sm:grid-cols-4 gap-3 mb-6"
       >
         {[
           { label: 'Created', value: s, color: 'var(--success-text)', bg: 'var(--success-bg)',  border: 'color-mix(in srgb, var(--success-mid) 25%, transparent)' },
@@ -119,7 +124,7 @@ export default function StepResults() {
           <motion.div
             key={label}
             variants={listRow}
-            className="rounded-xl p-3 text-center border backdrop-blur-md"
+            className="rounded-xl p-3 text-center border"
             style={{ background: bg, borderColor: border }}
           >
             <div className="text-2xl font-bold tabular-nums font-mono" style={{ color }}>{value}</div>
@@ -165,7 +170,7 @@ export default function StepResults() {
                 <p className="text-sm font-semibold truncate" style={{ color: 'var(--text-primary)' }}>{o.productName}</p>
                 <p className="text-xs mt-0.5 tabular-nums" style={{ color: 'var(--text-tertiary)' }}>
                   {o.handle ? `@${o.handle}` : `Row ${o.rowIndex}`}
-                  {o.categorySet && ` · ${o.categorySet}`}
+                  {o.categorySet && `, ${o.categorySet}`}
                 </p>
               </div>
               <OutcomePill status={o.status} />
@@ -186,7 +191,7 @@ export default function StepResults() {
             )}
             {o.productError && (
               <p className="text-xs mt-1.5 flex items-start gap-1" style={{ color: 'var(--error-text)' }}>
-                <span aria-hidden="true">·</span> {o.productError}
+                <span aria-hidden="true">-</span> {o.productError}
               </p>
             )}
           </motion.div>
@@ -217,10 +222,10 @@ export default function StepResults() {
                     )}
                   </td>
                   <td className="px-4 py-3"><OutcomePill status={o.status} /></td>
-                  <td className="px-4 py-3 font-mono text-xs tabular-nums" style={{ color: 'var(--text-tertiary)' }}>{o.shopifyId ?? '—'}</td>
-                  <td className="px-4 py-3 text-xs" style={{ color: 'var(--text-secondary)' }}>{o.handle ?? '—'}</td>
-                  <td className="px-4 py-3 text-xs" style={{ color: 'var(--text-secondary)' }}>{o.categorySet ?? '—'}</td>
-                  <td className="px-4 py-3 text-xs tabular-nums" style={{ color: 'var(--text-secondary)' }}>{o.metafields.length ? `${mfOk}/${o.metafields.length}` : '—'}</td>
+                  <td className="px-4 py-3 font-mono text-xs tabular-nums" style={{ color: 'var(--text-tertiary)' }}>{o.shopifyId ?? '-'}</td>
+                  <td className="px-4 py-3 text-xs" style={{ color: 'var(--text-secondary)' }}>{o.handle ?? '-'}</td>
+                  <td className="px-4 py-3 text-xs" style={{ color: 'var(--text-secondary)' }}>{o.categorySet ?? '-'}</td>
+                  <td className="px-4 py-3 text-xs tabular-nums" style={{ color: 'var(--text-secondary)' }}>{o.metafields.length ? `${mfOk}/${o.metafields.length}` : '-'}</td>
                   <td className="px-4 py-3 text-xs tabular-nums" style={{ color: 'var(--text-secondary)' }}>{o.channelsPublished}</td>
                   <td className="px-4 py-3">
                     {adminLink(o.shopifyId) && (

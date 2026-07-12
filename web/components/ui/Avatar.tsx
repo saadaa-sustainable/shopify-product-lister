@@ -11,9 +11,7 @@ interface AvatarProps {
   size?: number;
 }
 
-/**
- * Glass-surface avatar with gradient ring fallback.
- */
+/** Minimal avatar with flat fallback. */
 export function Avatar({ src, alt, fallback, className, size = 32 }: AvatarProps) {
   return (
     <AvatarPrimitive.Root
@@ -29,9 +27,8 @@ export function Avatar({ src, alt, fallback, className, size = 32 }: AvatarProps
       <AvatarPrimitive.Fallback
         className="flex h-full w-full items-center justify-center rounded-full text-xs font-bold"
         style={{
-          background: 'linear-gradient(135deg, var(--reef-cyan), var(--reef-teal), var(--reef-emerald))',
+          background: 'var(--text-primary)',
           color: 'var(--primary-foreground)',
-          boxShadow: 'var(--shadow-press)',
         }}
         delayMs={100}
       >

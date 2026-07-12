@@ -107,7 +107,7 @@ export default function CollectionList({ onOpen, onCreate, onBulkEdit, canCreate
       <div className="flex flex-col sm:flex-row sm:items-end justify-between gap-4">
         <div>
           <h1 className="text-lg sm:text-2xl font-bold tracking-tight font-display" style={{ color: 'var(--text)' }}>Collections</h1>
-          <span className="block mt-1 h-1 w-10 rounded-full" style={{ background: 'linear-gradient(90deg, var(--accent-amber), transparent)' }} aria-hidden="true" />
+          <span className="block mt-2 h-px w-12" style={{ background: 'var(--border-strong)' }} aria-hidden="true" />
           <p className="text-xs sm:text-sm mt-0.5" style={{ color: 'var(--text3)' }}>Create, find, and update collection metafields.</p>
         </div>
         <div className="flex items-center gap-2 self-start sm:self-auto">
@@ -241,8 +241,8 @@ export default function CollectionList({ onOpen, onCreate, onBulkEdit, canCreate
                 onClick={() => (selectMode ? toggleSel(c.id) : onOpen({ id: c.id, title: c.title }))}
                 className="group solid-card text-left overflow-hidden flex flex-col transition-transform duration-200 hover:-translate-y-1 active:scale-[0.98]"
                 style={{
-                  borderColor: isSel ? 'var(--accent)' : undefined,
-                  outline: isSel ? '2px solid var(--accent)' : 'none',
+                  borderColor: isSel ? 'var(--brand-primary)' : undefined,
+                  outline: isSel ? '2px solid var(--brand-primary)' : 'none',
                 }}
                 aria-pressed={selectMode ? isSel : undefined}
                 aria-label={selectMode ? `${isSel ? 'Deselect' : 'Select'} ${c.title}` : `Open ${c.title}`}
@@ -266,8 +266,8 @@ export default function CollectionList({ onOpen, onCreate, onBulkEdit, canCreate
                     <span
                       className="absolute top-2.5 right-2.5 w-6 h-6 rounded-full border-2 flex items-center justify-center"
                       style={{
-                        borderColor: isSel ? 'var(--accent)' : 'rgba(255,255,255,0.9)',
-                        background: isSel ? 'var(--accent)' : 'rgba(0,0,0,0.25)',
+                        borderColor: isSel ? 'var(--brand-primary)' : 'rgba(255,255,255,0.9)',
+                        background: isSel ? 'var(--brand-primary)' : 'rgba(0,0,0,0.25)',
                       }}
                       aria-hidden="true"
                     >
@@ -280,7 +280,7 @@ export default function CollectionList({ onOpen, onCreate, onBulkEdit, canCreate
                 <div className="p-3 flex items-center justify-between gap-2" style={{ borderTop: '1px solid var(--border-soft)' }}>
                   <div className="min-w-0">
                     <p className="font-semibold truncate text-sm" style={{ color: 'var(--text-primary)' }}>{c.title}</p>
-                    <p className="text-[11px] tabular-nums mt-0.5" style={{ color: 'var(--text-tertiary)' }}>{c.productsCount} products</p>
+                    <p className="text-xs tabular-nums mt-1" style={{ color: 'var(--text-tertiary)' }}>{c.productsCount} products</p>
                   </div>
                   <span className="shrink-0 opacity-0 -translate-x-1 transition-[transform,opacity] duration-200 group-hover:opacity-100 group-hover:translate-x-0" style={{ color: 'var(--text-secondary)' }}>
                     <ArrowRightIcon />
@@ -301,10 +301,10 @@ export default function CollectionList({ onOpen, onCreate, onBulkEdit, canCreate
               initial={{ y: 80, opacity: 0 }}
               animate={{ y: 0, opacity: 1, transition: { duration: 0.2, ease: [0.22, 1, 0.36, 1] } }}
               exit={{ y: 80, opacity: 0, transition: { duration: 0.15 } }}
-              className="fixed bottom-0 left-0 right-0 z-30 border-t backdrop-blur"
-              style={{ background: 'color-mix(in srgb, var(--bg-base) 88%, transparent)', borderColor: 'var(--border)' }}
+              className="fixed bottom-0 left-0 right-0 z-30 border-t md:left-60 pb-safe"
+              style={{ background: 'var(--bg-base)', borderColor: 'var(--border)' }}
             >
-              <div className="max-w-6xl mx-auto px-4 py-3 flex items-center gap-3">
+              <div className="max-w-6xl mx-auto px-4 py-2.5 flex flex-wrap items-center gap-2 sm:gap-3">
                 <span className="text-sm font-medium tabular-nums" style={{ color: 'var(--text2)' }}>{selected.size} selected</span>
                 <Button variant="secondary" size="sm" className="ml-auto" onClick={exitSelect}>
                   Cancel

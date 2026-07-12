@@ -1,5 +1,6 @@
 'use client'
 
+import { useId } from 'react'
 import { editorForType, type EditorKind, type CollectionMetafieldDef } from '@/lib/collection-metafields'
 import { Input, Textarea } from '@/components/ui'
 import ImageMetafield from './ImageMetafield'
@@ -38,12 +39,15 @@ function spanClass(kind: EditorKind): string {
 }
 
 export default function MetafieldEditor({ fields, previews, refLabels, collectionTitle, onFieldChange, onPreviews }: Props) {
+  const instanceId = useId().replace(/:/g, '')
   const groups = { media: [] as FieldState[], content: [] as FieldState[], linked: [] as FieldState[] }
   for (const f of fields) groups[groupOf(editorForType(f.def.type))].push(f)
 
   function renderField(f: FieldState) {
     const kind = editorForType(f.def.type)
     const fullKey = `${f.def.namespace}.${f.def.key}`
+    const controlId = `metafield-${instanceId}-${fullKey.replace(/[^a-zA-Z0-9_-]/g, '-')}`
+    const hasTextControl = kind === 'text' || kind === 'textarea' || kind === 'raw'
     return (
       <div
         key={fullKey}
@@ -51,18 +55,18 @@ export default function MetafieldEditor({ fields, previews, refLabels, collectio
         style={{ background: 'var(--surface)', borderColor: 'var(--border)' }}
       >
         <div className="flex items-baseline justify-between gap-2 mb-2">
-          <span className="text-sm font-semibold leading-tight" style={{ color: 'var(--text)' }}>{f.def.name}</span>
-          <span className="text-[10px] font-mono px-1.5 py-0.5 rounded shrink-0" style={{ background: 'var(--accent-soft)', color: 'var(--text2)' }}>
+          <label htmlFor={hasTextControl ? controlId : undefined} className="text-sm font-semibold leading-tight" style={{ color: 'var(--text)' }}>{f.def.name}</label>
+          <span className="text-xs font-mono px-1.5 py-0.5 rounded shrink-0" style={{ background: 'var(--bg-muted)', color: 'var(--text2)' }}>
             {f.def.type.replace('_field', '').replace('list.', '[]')}
           </span>
         </div>
 
         {kind === 'text' && (
-          <Input value={f.value as string} onChange={e => onFieldChange(fullKey, e.target.value)} />
+          <Input id={controlId} value={f.value as string} onChange={e => onFieldChange(fullKey, e.target.value)} />
         )}
 
         {kind === 'textarea' && (
-          <Textarea value={f.value as string} rows={3} onChange={e => onFieldChange(fullKey, e.target.value)} />
+          <Textarea id={controlId} value={f.value as string} rows={3} onChange={e => onFieldChange(fullKey, e.target.value)} />
         )}
 
         {(kind === 'image' || kind === 'multi_image') && (
@@ -80,7 +84,7 @@ export default function MetafieldEditor({ fields, previews, refLabels, collectio
         )}
 
         {kind === 'raw' && (
-          <Textarea value={typeof f.value === 'string' ? f.value : JSON.stringify(f.value)} rows={2} onChange={e => onFieldChange(fullKey, e.target.value)} className="font-mono" />
+          <Textarea id={controlId} value={typeof f.value === 'string' ? f.value : JSON.stringify(f.value)} rows={2} onChange={e => onFieldChange(fullKey, e.target.value)} className="font-mono" />
         )}
       </div>
     )
@@ -101,8 +105,8 @@ export default function MetafieldEditor({ fields, previews, refLabels, collectio
           <section key={s.key}>
             <div className="flex items-baseline gap-2 mb-2.5">
               <h4 className="text-xs font-bold uppercase tracking-wider" style={{ color: 'var(--text2)' }}>{s.label}</h4>
-              <span className="text-[11px]" style={{ color: 'var(--text3)' }}>{s.hint}</span>
-              <span className="ml-auto text-[11px] tabular-nums" style={{ color: 'var(--text3)' }}>{items.length}</span>
+              <span className="text-xs" style={{ color: 'var(--text3)' }}>{s.hint}</span>
+              <span className="ml-auto text-xs tabular-nums" style={{ color: 'var(--text3)' }}>{items.length}</span>
             </div>
             <div className="grid gap-3 sm:grid-cols-2">
               {items.map(renderField)}

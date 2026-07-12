@@ -11,7 +11,7 @@ export default async function ColorsLayout({ children }: { children: React.React
   return (
     <AppShell
       title="Colors"
-      subtitle="Swatch library · tap to copy"
+      subtitle="Swatch library and image-color comparison"
       user={user}
       current="colors"
     >

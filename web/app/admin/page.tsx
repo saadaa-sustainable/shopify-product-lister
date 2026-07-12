@@ -8,7 +8,7 @@ import { Users, KeyRound, Link as LinkIcon, ShoppingBag, Package, ClipboardList,
 const ADMIN_TIPS = [
   { icon: <Eye className="w-4 h-4" />, text: 'Click the eye icon to reveal a team member\'s password.' },
   { icon: <Pencil className="w-4 h-4" />, text: 'Click "Change", type the new password, then press Enter or click Save.' },
-  { icon: <CheckCircle2 className="w-4 h-4" />, text: 'Passwords save instantly to Google Sheets — the new password works on the next login.' },
+  { icon: <CheckCircle2 className="w-4 h-4" />, text: 'Passwords save instantly to Google Sheets. The new password works on the next login.' },
   { icon: <LinkIcon className="w-4 h-4" />, text: 'Use Quick Links below to jump to Shopify Admin or the upload log.' },
 ]
 

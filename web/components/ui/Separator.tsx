@@ -25,8 +25,8 @@ export const Separator = forwardRef<ComponentRef<typeof SeparatorPrimitive.Root>
           orientation === 'horizontal' ? 'h-px w-full' : 'h-full w-px self-stretch',
           gradient
             ? orientation === 'horizontal'
-              ? 'bg-[linear-gradient(90deg,transparent,var(--reef-cyan),var(--reef-teal),var(--reef-emerald),transparent)] opacity-70'
-              : 'bg-[linear-gradient(180deg,transparent,var(--reef-cyan),var(--reef-teal),var(--reef-emerald),transparent)] opacity-70'
+              ? 'bg-[var(--brand-primary)] opacity-70'
+              : 'bg-[var(--brand-primary)] opacity-70'
             : 'bg-[var(--border-soft)]',
           className,
         )}

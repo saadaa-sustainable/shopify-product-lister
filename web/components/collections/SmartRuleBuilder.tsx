@@ -50,13 +50,13 @@ export default function SmartRuleBuilder({ matchAny, rules, onMatchAnyChange, on
   return (
     <div className="space-y-3">
       {/* Match mode selector */}
-      <div className="flex items-center gap-2 text-sm flex-wrap" style={{ color: 'var(--text2)' }}>
+      <div className="grid gap-1.5 sm:grid-cols-[180px_minmax(0,240px)] sm:items-center text-sm" style={{ color: 'var(--text2)' }}>
         <label htmlFor="smart-match-mode">Products must match</label>
         <Select
           id="smart-match-mode"
           value={matchAny ? 'any' : 'all'}
           onChange={e => onMatchAnyChange(e.target.value === 'any')}
-          className="w-auto"
+          className="w-full"
         >
           <option value="all">all conditions</option>
           <option value="any">any condition</option>
@@ -67,12 +67,12 @@ export default function SmartRuleBuilder({ matchAny, rules, onMatchAnyChange, on
       {rules.map((r, i) => {
         const relations = RELATIONS_FOR_COLUMN[r.column as RuleColumn]
         return (
-          <div key={i} className="flex flex-col sm:flex-row gap-2 items-stretch sm:items-center">
+          <div key={i} className="grid grid-cols-1 sm:grid-cols-[minmax(0,1fr)_minmax(0,1fr)_minmax(0,1.4fr)_auto] gap-2 items-stretch sm:items-center">
             <Select
               value={r.column}
               onChange={e => update(i, { column: e.target.value as RuleColumn })}
               aria-label={`Rule ${i + 1} column`}
-              className="sm:w-40 shrink-0"
+              className="min-w-0"
             >
               {RULE_COLUMNS.map(c => <option key={c.value} value={c.value}>{c.label}</option>)}
             </Select>
@@ -80,7 +80,7 @@ export default function SmartRuleBuilder({ matchAny, rules, onMatchAnyChange, on
               value={r.relation}
               onChange={e => update(i, { relation: e.target.value as RuleInput['relation'] })}
               aria-label={`Rule ${i + 1} relation`}
-              className="sm:w-40 shrink-0"
+              className="min-w-0"
             >
               {relations.map(rel => <option key={rel} value={rel}>{RELATION_LABELS[rel]}</option>)}
             </Select>
@@ -88,9 +88,9 @@ export default function SmartRuleBuilder({ matchAny, rules, onMatchAnyChange, on
               value={r.condition}
               onChange={e => update(i, { condition: e.target.value })}
               disabled={!relationNeedsValue(r.relation)}
-              placeholder={relationNeedsValue(r.relation) ? 'Value…' : '—'}
+              placeholder={relationNeedsValue(r.relation) ? 'Value…' : 'Not required'}
               aria-label={`Rule ${i + 1} value`}
-              className="flex-1"
+              className="min-w-0"
               style={!relationNeedsValue(r.relation) ? { opacity: 0.5 } : undefined}
             />
             <Button
@@ -100,13 +100,14 @@ export default function SmartRuleBuilder({ matchAny, rules, onMatchAnyChange, on
               icon={<RemoveIcon />}
               onClick={() => remove(i)}
               aria-label={`Remove rule ${i + 1}`}
+              className="justify-self-start sm:justify-self-end"
               style={{ color: 'var(--error-text)', minWidth: 36 }}
             />
           </div>
         )
       })}
 
-      <Button type="button" variant="ghost" size="sm" onClick={add} style={{ color: 'var(--accent)' }}>
+      <Button type="button" variant="ghost" size="sm" onClick={add} style={{ color: 'var(--text-link)' }}>
         + Add condition
       </Button>
     </div>

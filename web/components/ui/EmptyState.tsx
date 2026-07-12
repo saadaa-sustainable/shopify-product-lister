@@ -26,9 +26,9 @@ export function EmptyState({ icon, title, hint, action }: EmptyStateProps) {
             justifyContent: 'center',
             width: 56,
             height: 56,
-            borderRadius: 'var(--radius-full)',
-            background: 'var(--accent-warm-tint)',
-            border: '1px solid var(--glass-border)',
+            borderRadius: 'var(--radius-xl)',
+            background: 'var(--brand-tint)',
+            border: '1px solid var(--border-primary)',
           }}
           aria-hidden="true"
         >

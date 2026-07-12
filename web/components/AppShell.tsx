@@ -27,24 +27,24 @@ export default function AppShell({ title, subtitle, user, current, belowHeader, 
 
   return (
     <div className="app-canvas min-h-dvh md:flex">
-      {/* ── Desktop sidebar — glass column over the aurora field ──── */}
+      {/* Desktop sidebar */}
       <aside
         className={cn(
           'hidden md:flex md:flex-col md:w-60 md:shrink-0 md:h-dvh md:sticky md:top-0',
-          'bg-[var(--glass-bg)] backdrop-blur-[var(--glass-blur)] backdrop-saturate-150',
-          'border-r border-[var(--glass-border)] shadow-[var(--shadow-md)]',
+          'bg-[var(--bg-surface)]',
+          'border-r border-[var(--border-primary)]',
         )}
       >
         <Link
           href="/home"
           className={cn(
             'flex items-center gap-2.5 px-5 h-[57px] shrink-0',
-            'border-b border-[var(--glass-border)]',
+            'border-b border-[var(--border-primary)]',
             focusRing,
           )}
           aria-label="Home"
         >
-          <span className="brand-gradient w-9 h-9 rounded-xl flex items-center justify-center font-bold text-sm text-[var(--primary-foreground)] shadow-[var(--shadow-glow)]">
+          <span className="brand-gradient w-9 h-9 rounded-lg flex items-center justify-center font-bold text-sm text-[var(--primary-foreground)]">
             S
           </span>
           <span className="font-display font-bold text-base text-[var(--text-primary)]">
@@ -58,7 +58,7 @@ export default function AppShell({ title, subtitle, user, current, belowHeader, 
             if (g.length === 0) return null
             return (
               <div key={group}>
-                <p className="px-3 mb-1.5 text-[10px] font-semibold uppercase tracking-[0.08em] text-[var(--text-tertiary)]">
+                <p className="px-3 mb-1.5 text-xs font-semibold text-[var(--text-tertiary)]">
                   {group}
                 </p>
                 <div className="space-y-0.5">
@@ -72,27 +72,21 @@ export default function AppShell({ title, subtitle, user, current, belowHeader, 
                         aria-current={active ? 'page' : undefined}
                         className={cn(
                           'flex items-center gap-3 px-3 min-h-[44px] rounded-xl text-sm font-semibold',
-                          'transition-[transform,opacity] active:scale-[0.98] border',
+                          'transition-[transform,background-color,border-color,color] duration-150 active:scale-[0.98] border',
                           focusRing,
                           active
-                            ? 'text-[var(--text-primary)] bg-[var(--accent-warm-tint)] border-[var(--border-warm)] shadow-[var(--shadow-xs)]'
-                            : 'text-[var(--text-secondary)] border-transparent hover:bg-[var(--accent-soft)] hover:text-[var(--text-primary)]',
+                            ? 'text-[var(--text-primary)] bg-[var(--brand-tint)] border-transparent'
+                            : 'text-[var(--text-secondary)] border-transparent hover:bg-[var(--bg-muted)] hover:text-[var(--text-primary)]',
                         )}
                       >
                         <Icon
                           className={cn(
                             'w-[18px] h-[18px] shrink-0',
-                            active ? 'text-[var(--reef-teal)]' : 'text-[var(--text-tertiary)]',
+                            active ? 'text-[var(--brand-primary)]' : 'text-[var(--text-tertiary)]',
                           )}
                           aria-hidden="true"
                         />
                         <span className="flex-1">{it.label}</span>
-                        {active && (
-                          <span
-                            className="brand-gradient w-1.5 h-1.5 rounded-full shrink-0"
-                            aria-hidden="true"
-                          />
-                        )}
                       </Link>
                     )
                   })}
@@ -102,17 +96,17 @@ export default function AppShell({ title, subtitle, user, current, belowHeader, 
           })}
         </nav>
 
-        {/* Identity footer — gradient-ring avatar + role chip */}
-        <div className="px-4 py-3 flex items-center gap-2.5 border-t border-[var(--glass-border)]">
+        {/* Identity footer */}
+        <div className="px-4 py-3 flex items-center gap-2.5 border-t border-[var(--border-primary)]">
           <Avatar
             fallback={user.name.charAt(0).toUpperCase()}
             alt={user.name}
             size={34}
-            className="ring-1 ring-[var(--glass-border)]"
+            className="ring-1 ring-[var(--border-primary)]"
           />
           <div className="min-w-0 flex-1">
             <p className="text-xs font-semibold truncate text-[var(--text-primary)]">{user.name}</p>
-            <span className="inline-flex items-center mt-0.5 px-2 py-px rounded-full text-[10px] font-semibold capitalize bg-[var(--accent-warm-tint)] text-[var(--reef-teal)]">
+            <span className="mt-0.5 block text-xs font-medium capitalize text-[var(--text-tertiary)]">
               {user.role}
             </span>
           </div>
@@ -121,12 +115,12 @@ export default function AppShell({ title, subtitle, user, current, belowHeader, 
 
       {/* ── Right column ──────────────────────────────────────────── */}
       <div className="flex-1 min-w-0 flex flex-col min-h-dvh">
-        {/* Floating glass header bar — .glass-header owns sticky/z/blur */}
-        <header className="glass-header flex items-center gap-3 px-4 md:px-6 h-[57px] shrink-0">
+        {/* Page context and account actions */}
+        <header className="glass-header flex items-center gap-3 px-4 md:px-8 h-[57px] shrink-0">
           {/* Mobile: hamburger + glass Sheet drawer (sidebar is hidden < md) */}
           <NavLinks role={user.role} userName={user.name} current={current} mobileOnly />
           <Link href="/home" className={cn('md:hidden flex items-center rounded-lg', focusRing)} aria-label="Home">
-            <span className="brand-gradient w-7 h-7 rounded-lg flex items-center justify-center font-bold text-xs text-[var(--primary-foreground)] shadow-[var(--shadow-glow)]">
+            <span className="brand-gradient w-7 h-7 rounded-lg flex items-center justify-center font-bold text-xs text-[var(--primary-foreground)]">
               S
             </span>
           </Link>

@@ -16,7 +16,7 @@ const TAGGER_TIPS = [
   { icon: <Search className="w-4 h-4" />, text: 'Search customers by ID, email, name, tag, city, or state.' },
   { icon: <User className="w-4 h-4" />, text: 'Click a customer to view computed tags based on their order history.' },
   { icon: <TagIcon className="w-4 h-4" />, text: 'Static tags (ID, city) are set once. Dynamic tags (orders, spend) update with activity.' },
-  { icon: <CheckCircle2 className="w-4 h-4" />, text: 'Review tags before applying — only new tags are added to Shopify.' },
+  { icon: <CheckCircle2 className="w-4 h-4" />, text: 'Review tags before applying. Only new tags are added to Shopify.' },
 ]
 
 type CustomerFilterField = 'customer_id' | 'email' | 'name' | 'tag' | 'city' | 'state'
@@ -253,8 +253,7 @@ export default function CustomerTaggerPage() {
               <div className="px-4 sm:px-5 pb-4 sm:pb-5 border-t" style={{ borderColor: 'var(--border-soft)' }}>
                 <div className="grid grid-cols-2 gap-2 sm:gap-4 mt-3 sm:mt-4">
                   <div style={{ background: 'var(--bg-surface)', borderRadius: 'var(--radius-md)', padding: 'var(--space-3)' }}>
-                    <h4 className="font-semibold text-xs sm:text-sm mb-1 sm:mb-2 flex items-center gap-1.5" style={{ color: 'var(--text-primary)' }}>
-                      <span className="w-1.5 h-1.5 sm:w-2 sm:h-2 rounded-full flex-shrink-0" style={{ background: 'var(--text-tertiary)' }} aria-hidden="true" />
+                    <h4 className="font-semibold text-xs sm:text-sm mb-1 sm:mb-2" style={{ color: 'var(--text-primary)' }}>
                       Static
                     </h4>
                     <p className="text-xs sm:text-xs" style={{ color: 'var(--text-secondary)' }}>
@@ -263,8 +262,7 @@ export default function CustomerTaggerPage() {
                   </div>
 
                   <div style={{ background: 'var(--bg-surface)', borderRadius: 'var(--radius-md)', padding: 'var(--space-3)' }}>
-                    <h4 className="font-semibold text-xs sm:text-sm mb-1 sm:mb-2 flex items-center gap-1.5" style={{ color: 'var(--text-primary)' }}>
-                      <span className="w-1.5 h-1.5 sm:w-2 sm:h-2 rounded-full flex-shrink-0" style={{ background: 'var(--reef-emerald)' }} aria-hidden="true" />
+                    <h4 className="font-semibold text-xs sm:text-sm mb-1 sm:mb-2" style={{ color: 'var(--text-primary)' }}>
                       Dynamic
                     </h4>
                     <p className="text-xs sm:text-xs" style={{ color: 'var(--text-secondary)' }}>
@@ -277,8 +275,8 @@ export default function CustomerTaggerPage() {
                       Format
                     </h4>
                     <div className="flex flex-wrap gap-1 sm:gap-2">
-                      <Tag tone="success" className="text-[10px] sm:text-xs">total_orders - 5</Tag>
-                      <Tag tone="success" className="text-[10px] sm:text-xs">zone - North</Tag>
+                      <Tag tone="success" className="text-xs">total_orders - 5</Tag>
+                      <Tag tone="success" className="text-xs">zone - North</Tag>
                     </div>
                   </div>
                 </div>
@@ -350,8 +348,8 @@ export default function CustomerTaggerPage() {
                       {c.email}
                     </p>
                     <p className="text-xs sm:text-xs mt-0.5 sm:mt-1 truncate" style={{ color: 'var(--text-tertiary)', fontVariantNumeric: 'tabular-nums' }}>
-                      {c.ordersCount} orders · ₹{Math.round(parseFloat(c.totalSpent)).toLocaleString()}
-                      {c.defaultAddress && ` · ${c.defaultAddress.city}`}
+                      {c.ordersCount} orders, ₹{Math.round(parseFloat(c.totalSpent)).toLocaleString()}
+                      {c.defaultAddress && `, ${c.defaultAddress.city}`}
                     </p>
                   </div>
                   <Tag tone="default" className="text-xs sm:text-xs flex-shrink-0 ml-3 inline-flex items-center gap-1">
@@ -530,7 +528,7 @@ export default function CustomerTaggerPage() {
               ) : (
                 <EmptyState
                   title="All tags already exist"
-                  hint="This customer is fully tagged — nothing new to add."
+                  hint="This customer is fully tagged. There is nothing new to add."
                 />
               )}
 

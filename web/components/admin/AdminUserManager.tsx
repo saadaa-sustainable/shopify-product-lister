@@ -218,7 +218,7 @@ export default function AdminUserManager({ currentUserEmail }: { currentUserEmai
         <button
           onClick={() => setShowAdd(true)}
           className="w-full py-2.5 rounded-xl border-2 border-dashed text-xs font-semibold transition hover:opacity-70 focus-visible:outline-2 focus-visible:outline-offset-2"
-          style={{ borderColor: 'var(--border2)', color: 'var(--accent)' }}
+          style={{ borderColor: 'var(--border2)', color: 'var(--brand-primary)' }}
         >
           + Add team member
         </button>
@@ -288,7 +288,7 @@ function AddUserForm({ onSuccess, onCancel }: { onSuccess: () => void; onCancel:
       className="rounded-xl border p-4 space-y-3"
       style={{ background: 'var(--accent-soft)', borderColor: 'var(--border)' }}
     >
-      <p className="text-xs font-bold uppercase tracking-wide" style={{ color: 'var(--accent)' }}>Add Team Member</p>
+      <p className="text-xs font-bold uppercase tracking-wide" style={{ color: 'var(--brand-primary)' }}>Add Team Member</p>
 
       <div className="grid grid-cols-1 sm:grid-cols-2 gap-2">
         <div>

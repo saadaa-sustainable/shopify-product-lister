@@ -1,11 +1,12 @@
 'use client'
 
 import { useState, useEffect, useMemo } from 'react'
-import { motion, AnimatePresence } from 'framer-motion'
+import { motion } from 'framer-motion'
 import type { ColorSwatch } from '@/lib/shopify-client'
 import { extractPalette, colorDistance, parseColor, rgbToHex, MATCH_THRESHOLD, type RGB } from '@/lib/image-color'
 import { Button, Input, Tag, EmptyState, Spinner, useToast } from '@/components/ui'
-import { stagger, gridContainer, modalVariants, backdrop } from '@/lib/motion'
+import { stagger, gridContainer } from '@/lib/motion'
+import { Modal } from '@/components/ui/Modal'
 import { cdnImg } from '@/lib/cdn'
 import { useDebounced } from '@/lib/useDebounced'
 
@@ -42,14 +43,6 @@ function ArrowRightIcon() {
   return (
     <svg width="14" height="14" viewBox="0 0 24 24" fill="none" stroke="currentColor" strokeWidth="2.2" strokeLinecap="round" strokeLinejoin="round" aria-hidden="true">
       <path d="M5 12h14M12 5l7 7-7 7" />
-    </svg>
-  )
-}
-
-function CloseIcon() {
-  return (
-    <svg width="16" height="16" viewBox="0 0 24 24" fill="none" stroke="currentColor" strokeWidth="2.2" strokeLinecap="round" strokeLinejoin="round" aria-hidden="true">
-      <path d="M18 6 6 18M6 6l12 12" />
     </svg>
   )
 }
@@ -116,13 +109,6 @@ export default function ColorRepository() {
     })()
     return () => { on = false }
   }, [])
-
-  useEffect(() => {
-    if (!active) return
-    const h = (e: KeyboardEvent) => { if (e.key === 'Escape') setActive(null) }
-    window.addEventListener('keydown', h)
-    return () => window.removeEventListener('keydown', h)
-  }, [active])
 
   // Analyse each product image of the opened swatch.
   useEffect(() => {
@@ -206,14 +192,14 @@ export default function ColorRepository() {
             Color repository
           </h1>
           <span
-            className="block mt-1 h-1 w-16 rounded-full"
-            style={{ background: 'linear-gradient(90deg, var(--accent-violet), var(--reef-cyan), var(--reef-emerald), var(--accent-amber), var(--accent-pink))' }}
+            className="block mt-2 h-px w-16"
+            style={{ background: 'var(--border-strong)' }}
             aria-hidden="true"
           />
           <p className="text-xs sm:text-sm mt-0.5 tabular-nums" style={{ color: 'var(--text3)' }}>
             {loading
               ? 'Loading swatches…'
-              : `${colors.length} colors · tap name/hex to copy, tap a swatch for products`}
+              : `${colors.length} colors. Tap a name or hex value to copy, or open a swatch to view products.`}
           </p>
         </div>
 
@@ -254,7 +240,7 @@ export default function ColorRepository() {
           )}
           <span>
             {mismatchCount > 0
-              ? `${mismatchCount} swatch${mismatchCount === 1 ? '' : 'es'} differ from their product image — flagged below with the image colour to copy.`
+              ? `${mismatchCount} swatch${mismatchCount === 1 ? '' : 'es'} differ from their product image. The image colour is available to copy below.`
               : 'All swatches roughly match their product images.'}
           </span>
         </div>
@@ -330,7 +316,7 @@ export default function ColorRepository() {
                   onClick={() => setActive(c)}
                   className="relative w-full h-16 sm:h-28 group transition-transform duration-200 hover:-translate-y-0.5 active:scale-[0.98]"
                   style={{ background: c.rgb }}
-                  aria-label={`${c.name} — view ${c.products.length} product${c.products.length === 1 ? '' : 's'}`}
+                  aria-label={`${c.name}: view ${c.products.length} product${c.products.length === 1 ? '' : 's'}`}
                 >
                   {/* Match/mismatch badge — icon + color (never color alone) */}
                   {analyzed && st !== 'unknown' && (
@@ -346,7 +332,7 @@ export default function ColorRepository() {
 
                   {/* Product count overlay */}
                   <span
-                    className="absolute inset-x-0 bottom-0 flex items-center justify-between px-2.5 py-1.5 text-[11px] font-semibold text-white"
+                    className="absolute inset-x-0 bottom-0 flex items-center justify-between px-2.5 py-1.5 text-xs font-semibold text-white"
                     style={{ background: 'linear-gradient(to top, rgba(0,0,0,0.45), transparent)' }}
                   >
                     {c.products.length} product{c.products.length === 1 ? '' : 's'}
@@ -375,7 +361,7 @@ export default function ColorRepository() {
                   <button
                     type="button"
                     onClick={() => copy(hex, `${c.name}:h`, hex)}
-                    className="w-full flex items-center justify-between gap-2 px-2 py-2 rounded-lg text-[11px] sm:text-xs font-mono transition-colors active:scale-[0.98]"
+                    className="w-full flex items-center justify-between gap-2 px-2 py-2 rounded-lg text-xs font-mono transition-colors active:scale-[0.98] focus-visible:outline-none focus-visible:ring-2 focus-visible:ring-[var(--ring)]"
                     style={{
                       color: 'var(--text2)',
                       background: copied === `${c.name}:h` ? 'var(--accent-soft)' : 'var(--bg-muted)',
@@ -394,7 +380,7 @@ export default function ColorRepository() {
                     <button
                       type="button"
                       onClick={() => copy(imgHex, `${c.name}:i`, `image ${imgHex}`)}
-                      className="w-full flex items-center gap-2 px-2 py-2 rounded-lg text-[11px] sm:text-xs font-mono transition-colors active:scale-[0.98]"
+                      className="w-full flex items-center gap-2 px-2 py-2 rounded-lg text-xs font-mono transition-colors active:scale-[0.98] focus-visible:outline-none focus-visible:ring-2 focus-visible:ring-[var(--ring)]"
                       style={{
                         background: 'var(--accent-warm-tint)',
                         color: 'var(--text)',
@@ -421,38 +407,19 @@ export default function ColorRepository() {
         </motion.div>
       )}
 
-      {/* Products overlay */}
-      <AnimatePresence>
+      {/* Products dialog */}
+      <Modal open={Boolean(active)} onClose={() => setActive(null)} title={active ? `${active.name} color details` : 'Color details'} width={672}>
         {active && (
-          <motion.div
-            className="fixed inset-0 z-50 flex items-end sm:items-center justify-center p-0 sm:p-4"
-            variants={backdrop}
-            initial="hidden"
-            animate="visible"
-            exit="exit"
-            style={{ background: 'rgba(0,0,0,0.5)' }}
-            onClick={() => setActive(null)}
-            aria-label="Color detail overlay"
-          >
-            <motion.div
-              className="w-full sm:max-w-2xl rounded-t-2xl sm:rounded-2xl border max-h-[88vh] flex flex-col"
-              variants={modalVariants}
-              style={{ background: 'var(--surface)', borderColor: 'var(--border)', boxShadow: 'var(--shadow-xl)' }}
-              onClick={e => e.stopPropagation()}
-              role="dialog"
-              aria-modal="true"
-              aria-labelledby="color-detail-heading"
-            >
+          <div className="max-h-[72vh] flex flex-col">
               {/* Modal header */}
-              <div className="flex items-center gap-3 p-4 border-b" style={{ borderColor: 'var(--border)' }}>
+              <div className="flex items-center gap-3 pb-4 border-b" style={{ borderColor: 'var(--border)' }}>
                 <span
                   className="w-12 h-12 rounded-xl border shrink-0"
                   style={{ background: active.rgb, borderColor: 'var(--border)' }}
                   aria-hidden="true"
                 />
                 <div className="min-w-0 flex-1">
-                  <h2 id="color-detail-heading" className="font-bold text-base truncate" style={{ color: 'var(--text)' }}>{active.name}</h2>
-                  <div className="flex flex-wrap items-center gap-1.5 mt-0.5">
+                  <div className="flex flex-wrap items-center gap-1.5">
                     <button
                       type="button"
                       onClick={() => copy(active.hex ?? active.rgb, 'm:h', active.hex ?? active.rgb)}
@@ -481,20 +448,12 @@ export default function ColorRepository() {
                     </button>
                   </div>
                 </div>
-                <button
-                  onClick={() => setActive(null)}
-                  aria-label="Close color detail"
-                  className="w-11 h-11 rounded-full flex items-center justify-center shrink-0"
-                  style={{ background: 'var(--bg-muted)', color: 'var(--text2)' }}
-                >
-                  <CloseIcon />
-                </button>
               </div>
 
               {/* Modal body — product grid */}
-              <div className="p-4 overflow-y-auto">
+              <div className="pt-4 overflow-y-auto">
                 <p className="text-xs font-bold uppercase tracking-wider mb-3" style={{ color: 'var(--text2)' }}>
-                  Used in {active.products.length} product{active.products.length === 1 ? '' : 's'} · swatch vs image colour
+                  Used in {active.products.length} product{active.products.length === 1 ? '' : 's'}. Swatch compared with image colour.
                 </p>
                 <div className="grid grid-cols-2 sm:grid-cols-3 gap-3">
                   {active.products.map(p => {
@@ -528,12 +487,12 @@ export default function ColorRepository() {
                                 className="w-full h-full object-contain transition-transform duration-300 group-hover:scale-[1.03]"
                               />
                             ) : (
-                              <div className="w-full h-full flex items-center justify-center text-[10px]" style={{ color: 'var(--text3)' }}>
+                              <div className="w-full h-full flex items-center justify-center text-xs" style={{ color: 'var(--text3)' }}>
                                 no image
                               </div>
                             )}
                           </div>
-                          <p className="text-[11px] leading-tight px-2 pt-2 line-clamp-2" style={{ color: 'var(--text2)' }}>
+                          <p className="text-xs leading-tight px-2 pt-2 line-clamp-2" style={{ color: 'var(--text2)' }}>
                             {p.title}
                           </p>
                         </a>
@@ -546,12 +505,12 @@ export default function ColorRepository() {
                             title="Stored swatch"
                             aria-label="Stored swatch color"
                           />
-                          <span className="text-[10px]" style={{ color: 'var(--text3)' }}>vs</span>
+                          <span className="text-xs" style={{ color: 'var(--text3)' }}>vs</span>
                           {imgHex ? (
                             <button
                               type="button"
                               onClick={() => copy(imgHex, `ov:${p.id}`, `image ${imgHex}`)}
-                              className="inline-flex items-center gap-1 text-[10px] font-mono px-1.5 py-0.5 rounded"
+                              className="inline-flex items-center gap-1 text-xs font-mono px-1.5 py-0.5 rounded"
                               style={{
                                 background: 'var(--bg-muted)',
                                 color: 'var(--text2)',
@@ -568,7 +527,7 @@ export default function ColorRepository() {
                               {imgHex}
                             </button>
                           ) : (
-                            <span className="inline-flex items-center gap-1 text-[10px]" style={{ color: 'var(--text3)' }}>
+                            <span className="inline-flex items-center gap-1 text-xs" style={{ color: 'var(--text3)' }}>
                               <Spinner size={10} label="Analysing image colour" />
                               analysing…
                             </span>
@@ -576,7 +535,7 @@ export default function ColorRepository() {
                           {/* Status: icon + text (never color alone) */}
                           {st !== 'unknown' && (
                             <span
-                              className="ml-auto text-[10px] font-semibold inline-flex items-center gap-0.5"
+                              className="ml-auto text-xs font-semibold inline-flex items-center gap-0.5"
                               style={{ color: st === 'match' ? 'var(--success-mid)' : 'var(--warning-mid)' }}
                               aria-label={st === 'match' ? 'Color matches' : 'Color mismatch'}
                             >
@@ -590,10 +549,9 @@ export default function ColorRepository() {
                   })}
                 </div>
               </div>
-            </motion.div>
-          </motion.div>
+          </div>
         )}
-      </AnimatePresence>
+      </Modal>
     </div>
   )
 }

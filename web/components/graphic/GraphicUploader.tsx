@@ -13,10 +13,10 @@ import { Search, ImageIcon, ZoomIn, Trash2, CheckSquare, Folder } from 'lucide-r
 
 const HELP_TIPS = [
   { icon: <Search className="w-4 h-4" />, text: 'Use filters to search products by tag, title, status, or vendor.' },
-  { icon: <ImageIcon className="w-4 h-4" />, text: 'Hold and drag thumbnails to reorder them (works on mobile too).' },
+  { icon: <ImageIcon className="w-4 h-4" />, text: 'Drag thumbnails or use their arrow buttons to reorder images.' },
   { icon: <ZoomIn className="w-4 h-4" />, text: 'Click any thumbnail to view it full-screen. Press Esc to close.' },
   { icon: <Trash2 className="w-4 h-4" />, text: 'Click × to delete. You have 10 seconds to Undo before it commits to Shopify.' },
-  { icon: <CheckSquare className="w-4 h-4" />, text: 'Click "Select" to enter bulk-delete mode — tick multiple images, then delete them all.' },
+  { icon: <CheckSquare className="w-4 h-4" />, text: 'Click "Select" to enter bulk-delete mode. Choose multiple images, then delete them together.' },
   { icon: <Folder className="w-4 h-4" />, text: 'Drop new images into the dashed zone (or click to browse) to upload them to Shopify.' },
 ]
 
@@ -379,7 +379,7 @@ export default function GraphicUploader() {
               </button>
               <span
                 className="cmf-countdown-bar absolute bottom-0 left-0 h-[2px] sm:h-[3px]"
-                style={{ background: 'var(--reef-cyan)' }}
+                style={{ background: 'var(--brand-primary)' }}
               />
             </div>
           ))}

@@ -15,7 +15,7 @@ export function Spinner({ size = 18, label = 'Loading' }: SpinnerProps) {
         height: size,
         display: 'inline-block',
         border: '2px solid var(--border-mid)',
-        borderTopColor: 'var(--reef-teal)',
+        borderTopColor: 'var(--brand-primary)',
         borderRadius: '50%',
         flexShrink: 0,
       }}

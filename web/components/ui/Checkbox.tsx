@@ -6,7 +6,7 @@ interface CheckboxProps extends InputHTMLAttributes<HTMLInputElement> {
   label?: string;
 }
 
-/** Reef-styled checkbox. Native control for reliability; reef teal accent. */
+/** Native checkbox with the shared brand accent and focus treatment. */
 export function Checkbox({ label, className, style, ...rest }: CheckboxProps) {
   return (
     <label
@@ -19,7 +19,7 @@ export function Checkbox({ label, className, style, ...rest }: CheckboxProps) {
         style={{
           width: 18,
           height: 18,
-          accentColor: 'var(--reef-teal)',
+          accentColor: 'var(--brand-primary)',
           cursor: 'pointer',
         }}
       />

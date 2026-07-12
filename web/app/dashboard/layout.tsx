@@ -11,7 +11,7 @@ export default async function DashboardLayout({ children }: { children: React.Re
       {user ? (
         <AppShell
           title="Shopify Product Lister"
-          subtitle="Bulk upload · AI enrichment"
+          subtitle="Validate and publish Shopify drafts"
           user={user}
           current="dashboard"
           belowHeader={<AnimatedStepper><Stepper /></AnimatedStepper>}

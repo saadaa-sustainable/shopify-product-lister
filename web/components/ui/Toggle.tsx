@@ -7,7 +7,7 @@ interface ToggleProps {
   disabled?: boolean;
 }
 
-/** Brand-gradient toggle switch. Spring-eased thumb slide. */
+/** Minimal toggle switch. Spring-eased thumb slide. */
 export function Toggle({ checked, onChange, label, disabled }: ToggleProps) {
   return (
     <label
@@ -37,9 +37,9 @@ export function Toggle({ checked, onChange, label, disabled }: ToggleProps) {
           borderRadius: 'var(--radius-full)',
           position: 'relative',
           background: checked
-            ? 'linear-gradient(135deg, var(--reef-cyan), var(--reef-teal))'
+            ? 'var(--text-primary)'
             : 'var(--border-mid)',
-          boxShadow: checked ? '0 2px 10px rgba(212,160,23,0.35)' : 'none',
+          boxShadow: 'none',
           display: 'inline-block',
           flexShrink: 0,
         }}
@@ -55,7 +55,7 @@ export function Toggle({ checked, onChange, label, disabled }: ToggleProps) {
             background: 'var(--bg-white)',
             transform: checked ? 'translateX(18px)' : 'translateX(0)',
             transition: 'transform var(--dur-base) var(--ease-spring)',
-            boxShadow: 'var(--shadow-sm)',
+            boxShadow: '0 1px 2px rgba(0,0,0,0.08)',
           }}
         />
       </span>

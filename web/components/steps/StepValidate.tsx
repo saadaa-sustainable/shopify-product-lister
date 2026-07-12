@@ -6,7 +6,7 @@ import type { ValidationResult } from '@/context/wizard'
 import Card from '@/components/ui/Card'
 import { Button, Input, StatusPill, EmptyState } from '@/components/ui'
 import { motion, AnimatePresence } from 'framer-motion'
-import { Search, Inbox, Pencil } from 'lucide-react'
+import { FileSpreadsheet, Search, Inbox, Pencil } from 'lucide-react'
 
 const EASE_OUT: [number, number, number, number] = [0.22, 1, 0.36, 1]
 
@@ -65,9 +65,15 @@ export default function StepValidate() {
   const errCount = val ? val.length - okCount : 0
 
   return (
-    <Card icon={<Search className="w-5 h-5" aria-hidden="true" />} title="Step 2 · Validate" subtitle="Read-only checks against your live Shopify store — no writes">
+    <Card icon={<Search className="w-5 h-5" aria-hidden="true" />} title="Validate products" subtitle="Read-only checks against your live Shopify store. No products are changed.">
 
-      <div className="mb-6">
+      <div className="mb-4 flex items-center gap-3 rounded-lg border border-[var(--border-primary)] bg-[var(--bg-muted)] px-3 py-2.5">
+        <FileSpreadsheet className="h-4 w-4 shrink-0 text-[var(--brand-primary)]" aria-hidden="true" />
+        <p className="min-w-0 flex-1 truncate text-sm font-medium text-[var(--text-primary)]">{state.filename}</p>
+        <span className="shrink-0 text-xs font-mono tabular-nums text-[var(--text-tertiary)]">{state.rows.length} rows</span>
+      </div>
+
+      <div className="mb-6 flex flex-wrap gap-2">
         <Button
           onClick={runValidation}
           loading={loading}
@@ -75,16 +81,14 @@ export default function StepValidate() {
         >
           {loading ? 'Validating…' : (val ? 'Re-run checks' : 'Run pre-flight checks')}
         </Button>
+        <Button variant="secondary" onClick={() => dispatch({ type: 'RESET' })} disabled={loading}>
+          Choose another file
+        </Button>
       </div>
 
       {loading && (
-        <div className="w-full h-1.5 rounded-full overflow-hidden mb-6" style={{ background: 'var(--bg-muted)' }} role="status" aria-label="Validating products">
-          <motion.div
-            initial={{ scaleX: 0.1 }}
-            animate={{ scaleX: 0.9 }}
-            transition={{ duration: 2, ease: [0.22, 1, 0.36, 1] }}
-            className="h-full w-full origin-left rounded-full brand-gradient-animated"
-          />
+        <div className="w-full h-1.5 rounded-full overflow-hidden mb-6" style={{ background: 'var(--bg-muted)' }} role="progressbar" aria-label="Validating products">
+          <div className="h-full w-full shimmer" />
         </div>
       )}
 
@@ -132,7 +136,7 @@ export default function StepValidate() {
               <svg viewBox="0 0 24 24" fill="none" stroke="currentColor" strokeWidth={2.5} strokeLinecap="round" strokeLinejoin="round" className="w-4 h-4 flex-shrink-0" aria-hidden="true">
                 <path d="M20 6L9 17l-5-5" />
               </svg>
-              All {val.length} product{val.length !== 1 ? 's' : ''} passed — ready for Step 3.
+              All {val.length} product{val.length !== 1 ? 's' : ''} passed. Ready to publish.
             </motion.div>
           )}
 
@@ -187,7 +191,7 @@ export default function StepValidate() {
                   </div>
                   {r.issues.map((issue, j) => (
                     <p key={j} className="text-xs mt-1.5 flex items-start gap-1" style={{ color: 'var(--error-text)' }}>
-                      <span className="flex-shrink-0" aria-hidden="true">·</span> {issue}
+                      <span className="flex-shrink-0" aria-hidden="true">-</span> {issue}
                     </p>
                   ))}
                   {skus && (
@@ -286,7 +290,7 @@ export default function StepValidate() {
                             : <StatusPill status="success" label="OK" />}
                         </td>
                         <td className="px-4 py-3 text-xs" style={{ color: 'var(--text-secondary)' }}>
-                          {r.issues.join(' · ') || <span style={{ color: 'var(--text-tertiary)' }}>—</span>}
+                          {r.issues.join(', ') || <span style={{ color: 'var(--text-tertiary)' }}>-</span>}
                         </td>
                         <td className="px-4 py-3">
                           {skus ? (
@@ -302,7 +306,7 @@ export default function StepValidate() {
                               {collapsed ? 'Show' : 'Hide'} {Object.keys(skus).length} SKUs
                             </button>
                           ) : (
-                            <span className="text-xs" style={{ color: 'var(--text-tertiary)' }}>—</span>
+                            <span className="text-xs" style={{ color: 'var(--text-tertiary)' }}>-</span>
                           )}
                         </td>
                       </tr>
@@ -325,7 +329,7 @@ export default function StepValidate() {
                                     <span key={size} className="inline-flex items-center gap-1.5 px-2.5 py-1 rounded-lg border text-xs font-mono"
                                       style={{ borderColor: 'var(--border-mid)', background: 'var(--bg-white)', color: 'var(--text-secondary)' }}>
                                       <span style={{ color: 'var(--text-tertiary)' }}>{size}</span>
-                                      <span aria-hidden="true">·</span>
+                                      <span aria-hidden="true">-</span>
                                       {isEditing ? (
                                         <Input
                                           autoFocus

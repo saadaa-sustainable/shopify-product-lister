@@ -3,12 +3,11 @@
 import { useCallback, useState } from 'react';
 import { useWizard } from '@/context/wizard';
 import { parseExcel } from '@/lib/excel';
-import Skeleton from '@/components/ui/Skeleton';
 import FileDropZone from '@/components/ui/FileDropZone';
 import FileInfo from '@/components/ui/FileInfoDisplay';
-import { Badge, StatusPill } from '@/components/ui';
+import { Badge, EmptyState, StatusPill } from '@/components/ui';
 import { motion, AnimatePresence } from 'framer-motion';
-import { FileText, Download, ClipboardList, Search, Bot, CheckCircle2, FileSpreadsheet } from 'lucide-react';
+import { AlertCircle, FileText, Download, ClipboardList, Search, CheckCircle2, FileSpreadsheet } from 'lucide-react';
 
 const TIP_ICON = 'w-4 h-4 flex-shrink-0';
 
@@ -16,9 +15,7 @@ const UPLOAD_TIPS = [
   { icon: <Download className={TIP_ICON} aria-hidden="true" />, text: 'Download the sample template and fill in your product details.' },
   { icon: <ClipboardList className={TIP_ICON} aria-hidden="true" />, text: 'Each row = one product. Required: title, handle, base_price, sku.' },
   { icon: <Search className={TIP_ICON} aria-hidden="true" />, text: 'Step 2 validates all handles and metafields against Shopify.' },
-  { icon: <Bot className={TIP_ICON} aria-hidden="true" />, text: 'Step 3 uses AI to suggest categories and tags.' },
-  { icon: <CheckCircle2 className={TIP_ICON} aria-hidden="true" />, text: 'Products are created as DRAFT — review and publish in Shopify.' },
-  { icon: <FileSpreadsheet className={TIP_ICON} aria-hidden="true" />, text: 'Every upload is logged to the Google Sheet.' },
+  { icon: <CheckCircle2 className={TIP_ICON} aria-hidden="true" />, text: 'Products are created as drafts for review in Shopify.' },
 ];
 
 export default function StepUpload() {
@@ -44,23 +41,17 @@ export default function StepUpload() {
     processFile(file);
   }, [processFile]);
 
-  const onClick = useCallback(() => {
-    const fileInput = document.querySelector('input[type="file"]');
-    if (fileInput) (fileInput as HTMLInputElement).click();
-  }, []);
-
   return (
     <div className="space-y-4 sm:space-y-5">
       {/* Header */}
       <div className="flex items-center gap-3">
         <div
           className="w-10 h-10 rounded-xl flex items-center justify-center flex-shrink-0 brand-gradient"
-          style={{ boxShadow: '0 6px 18px -6px color-mix(in srgb, var(--reef-cyan) 45%, transparent)' }}
         >
           <FileText className="w-5 h-5 text-[var(--primary-foreground)]" aria-hidden="true" />
         </div>
         <div>
-          <h2 className="font-bold text-base sm:text-lg leading-tight font-display" style={{ color: 'var(--text-primary)' }}>Step 1 · Upload Excel</h2>
+          <h2 className="font-bold text-base sm:text-lg leading-tight font-display" style={{ color: 'var(--text-primary)' }}>Upload spreadsheet</h2>
           <p className="text-xs sm:text-sm" style={{ color: 'var(--text-tertiary)' }}>Drop your products spreadsheet to get started</p>
         </div>
       </div>
@@ -74,7 +65,7 @@ export default function StepUpload() {
               <FileInfo filename={state.filename} rowCount={state.rows.length} />
             ) : (
               <div onDragOver={(e) => { e.preventDefault(); setDragging(true); }} onDragLeave={() => setDragging(false)}>
-                <FileDropZone onDrop={onDropFile} onClick={onClick} dragging={dragging} loading={loading} accept=".xlsx" />
+                <FileDropZone onDrop={onDropFile} dragging={dragging} loading={loading} accept=".xlsx" />
               </div>
             )}
           </AnimatePresence>
@@ -90,9 +81,7 @@ export default function StepUpload() {
                 className="mt-4 text-sm rounded-xl px-4 py-3 flex items-center gap-2"
                 style={{ background: 'var(--error-bg)', color: 'var(--error-text)' }}
               >
-                <svg viewBox="0 0 24 24" fill="none" stroke="currentColor" strokeWidth={2} strokeLinecap="round" strokeLinejoin="round" className="w-4 h-4 flex-shrink-0" aria-hidden="true">
-                  <circle cx="12" cy="12" r="10" /><line x1="12" y1="8" x2="12" y2="12" /><line x1="12" y1="16" x2="12.01" y2="16" />
-                </svg>
+                <AlertCircle className="w-4 h-4 flex-shrink-0" aria-hidden="true" />
                 <span>{error}</span>
               </motion.div>
             )}
@@ -121,7 +110,7 @@ export default function StepUpload() {
           </motion.a>
 
           <div className="solid-card p-4 flex-1">
-            <p className="text-[11px] font-semibold uppercase tracking-wide mb-3" style={{ color: 'var(--text-secondary)' }}>How it works</p>
+            <p className="text-xs font-semibold mb-3" style={{ color: 'var(--text-secondary)' }}>Before you upload</p>
             <ul className="space-y-2.5">
               {UPLOAD_TIPS.map((t, i) => (
                 <li key={i} className="flex items-start gap-2.5 text-xs" style={{ color: 'var(--text-secondary)' }}>
@@ -138,7 +127,7 @@ export default function StepUpload() {
           <div className="flex items-center justify-between mb-2">
             <p className="text-xs font-semibold uppercase tracking-wide" style={{ color: 'var(--text-secondary)' }}>Preview</p>
             {state.rows.length > 0 ? (
-              <p className="text-xs tabular-nums font-mono" style={{ color: 'var(--text-tertiary)' }}>{state.rows.length} rows · scroll →</p>
+              <p className="text-xs tabular-nums font-mono" style={{ color: 'var(--text-tertiary)' }}>{state.rows.length} rows. Scroll horizontally.</p>
             ) : (
               <StatusPill status="info" label="No data yet" />
             )}
@@ -166,7 +155,7 @@ export default function StepUpload() {
                     {state.rows.map((row, i) => (
                       <tr key={i} className="border-t" style={{ borderColor: 'var(--border-soft)' }}>
                         {Object.values(row).map((v, j) => (
-                          <td key={j} className="px-3 py-2 whitespace-nowrap truncate" style={{ color: 'var(--text-primary)', maxWidth: '200px' }}>{String(v || '—')}</td>
+                          <td key={j} className="px-3 py-2 whitespace-nowrap truncate" style={{ color: 'var(--text-primary)', maxWidth: '200px' }}>{String(v || '-') }</td>
                         ))}
                       </tr>
                     ))}
@@ -180,12 +169,14 @@ export default function StepUpload() {
                 animate={{ opacity: 1 }}
                 exit={{ opacity: 0 }}
                 transition={{ duration: 0.25 }}
-                className="rounded-xl border p-3"
+                className="rounded-xl border"
                 style={{ borderColor: 'var(--border-primary)' }}
               >
-                <Skeleton width="100%" height="16px" className="mb-2" />
-                <Skeleton width="80%" height="16px" className="mb-2" />
-                <Skeleton width="60%" height="16px" />
+                <EmptyState
+                  icon={<FileSpreadsheet className="h-7 w-7" aria-hidden="true" />}
+                  title="No spreadsheet loaded"
+                  hint="Choose the template above or upload your completed .xlsx file."
+                />
               </motion.div>
             )}
           </AnimatePresence>

@@ -1,4 +1,15 @@
-import { fadeIn, fadeInUp, stagger, modalVariants, listRow, backdrop, pageTransition, hoverLift } from '../motion';
+import {
+  fadeIn,
+  fadeInUp,
+  stagger,
+  modalVariants,
+  listRow,
+  backdrop,
+  pageTransition,
+  hoverLift,
+  magneticHover,
+  gradientPan,
+} from '../motion';
 
 describe('motion variants', () => {
   it('fadeIn has hidden + visible states', () => {
@@ -26,9 +37,13 @@ describe('motion variants', () => {
     expect(backdrop.visible).toBeDefined();
     expect(backdrop.exit).toBeDefined();
   });
-  it('hoverLift exposes whileHover + whileTap (spring lift, v3)', () => {
-    expect((hoverLift as any).whileHover.y).toBeLessThan(0);
-    expect((hoverLift as any).whileHover.transition.type).toBe('spring');
-    expect((hoverLift as any).whileTap.scale).toBeGreaterThan(0.9);
+  it('keeps direct interaction feedback restrained', () => {
+    expect((hoverLift as any).whileHover.y).toBeGreaterThanOrEqual(-2);
+    expect((hoverLift as any).whileTap.scale).toBeGreaterThanOrEqual(0.98);
+    expect((magneticHover as any).whileHover.y).toBeGreaterThanOrEqual(-2);
+    expect((magneticHover as any).whileTap.scale).toBeGreaterThanOrEqual(0.98);
+  });
+  it('does not repeat decorative motion indefinitely', () => {
+    expect((gradientPan as any).transition.repeat).not.toBe(Infinity);
   });
 });

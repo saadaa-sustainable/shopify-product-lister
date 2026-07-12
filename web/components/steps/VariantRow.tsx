@@ -24,7 +24,7 @@ export default function VariantRow({ title, conflictingSku, reason }: VariantRow
       <span className="font-medium">{title}</span>
       {reason === 'sku_and_title' && conflictingSku ? (
         <>
-          <span style={{ color: 'var(--text-tertiary)' }} aria-hidden="true">·</span>
+          <span style={{ color: 'var(--text-tertiary)' }} aria-hidden="true">-</span>
           <span className="font-mono tabular-nums" style={{ color: 'var(--text-tertiary)' }}>{conflictingSku}</span>
         </>
       ) : (

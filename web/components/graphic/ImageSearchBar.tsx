@@ -62,7 +62,7 @@ export default function ImageSearchBar({
       <div className="flex items-center gap-3 mb-4">
         <div
           className="w-9 h-9 rounded-xl flex items-center justify-center flex-shrink-0"
-          style={{ background: 'var(--accent-soft)', color: 'var(--reef-cyan)' }}
+          style={{ background: 'var(--brand-tint)', color: 'var(--brand-primary)' }}
           aria-hidden="true"
         >
           <svg viewBox="0 0 24 24" fill="none" stroke="currentColor" strokeWidth={2} strokeLinecap="round" strokeLinejoin="round" className="w-5 h-5">
@@ -148,7 +148,7 @@ export default function ImageSearchBar({
       </div>
 
       <div className="flex flex-col-reverse sm:flex-row sm:items-center gap-2 sm:gap-3 mt-3 sm:mt-4">
-        <Button variant="ghost" size="sm" onClick={onAddRule} className="!px-0 self-center sm:self-auto" style={{ color: 'var(--reef-cyan)' }}>
+        <Button variant="ghost" size="sm" onClick={onAddRule} className="!px-0 self-center sm:self-auto" style={{ color: 'var(--brand-primary)' }}>
           + Add Rule
         </Button>
         <Button onClick={onSearch} loading={searching} disabled={searching} className="w-full sm:w-auto">
@@ -173,7 +173,7 @@ export default function ImageSearchBar({
         <button
           onClick={onLoadRecent}
           className="mt-3 text-xs font-medium transition hover:opacity-70"
-          style={{ color: 'var(--reef-cyan)' }}
+          style={{ color: 'var(--brand-primary)' }}
         >
           Show recent →
         </button>

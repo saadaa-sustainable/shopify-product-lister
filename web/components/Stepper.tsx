@@ -18,29 +18,27 @@ export default function Stepper() {
 
   return (
     <>
-      {/* Desktop: horizontal bar — glass surface over the aurora field */}
-      <div
+      {/* Desktop: horizontal progress bar */}
+      <ol
+        aria-label="Upload progress"
         className="hidden md:flex items-center px-6 py-3 border-b gap-0"
         style={{
-          background: 'var(--glass-bg)',
-          borderColor: 'var(--glass-border)',
-          backdropFilter: 'blur(var(--glass-blur)) saturate(140%)',
-          WebkitBackdropFilter: 'blur(var(--glass-blur)) saturate(140%)',
+          background: 'var(--bg-white)',
+          borderColor: 'var(--border-primary)',
         }}
       >
         {STEPS.map((s, i) => (
-          <div key={s.n} className="flex items-center flex-1 last:flex-none">
+          <li key={s.n} aria-current={s.n === cur ? 'step' : undefined} className="flex items-center flex-1 last:flex-none">
             <div className="flex items-center gap-2">
               <div className="relative flex-shrink-0">
-                {/* Active ring — layoutId lets it glide between steps */}
+                {/* Active ring glides between steps without overshoot. */}
                 {s.n === cur && (
                   <motion.span
                     layoutId="stepper-active-ring"
                     transition={springSnappy}
                     className="absolute -inset-1 rounded-full"
                     style={{
-                      boxShadow:
-                        '0 0 0 2px var(--reef-cyan), 0 0 18px color-mix(in srgb, var(--reef-cyan) 50%, transparent)',
+                      boxShadow: '0 0 0 2px var(--brand-primary)',
                     }}
                     aria-hidden="true"
                   />
@@ -53,15 +51,13 @@ export default function Stepper() {
                   style={
                     s.n < cur
                       ? {
-                          background: 'linear-gradient(135deg, var(--reef-teal), var(--reef-emerald))',
+                          background: 'var(--brand-primary)',
                           color: 'var(--primary-foreground)',
                         }
                       : s.n === cur
                       ? {
-                          background:
-                            'linear-gradient(135deg, var(--reef-cyan), var(--reef-teal), var(--reef-emerald))',
+                          background: 'var(--brand-primary)',
                           color: 'var(--primary-foreground)',
-                          boxShadow: 'var(--shadow-glow)',
                         }
                       : {
                           background: 'var(--bg-muted)',
@@ -76,7 +72,7 @@ export default function Stepper() {
               <span
                 className="text-sm font-medium"
                 style={{
-                  color: s.n < cur ? 'var(--success-text)' : s.n === cur ? 'var(--text-primary)' : 'var(--text-tertiary)',
+                  color: s.n < cur ? 'var(--text-secondary)' : s.n === cur ? 'var(--text-primary)' : 'var(--text-tertiary)',
                   fontWeight: s.n === cur ? 600 : 400,
                 }}
               >
@@ -88,7 +84,6 @@ export default function Stepper() {
                 className="flex-1 mx-3 h-[3px] rounded-full overflow-hidden"
                 style={{ background: 'var(--border-mid)' }}
               >
-                {/* Gradient progress fill — springs open as steps complete */}
                 <motion.div
                   initial={false}
                   animate={{ scaleX: s.n < cur ? 1 : 0 }}
@@ -97,22 +92,22 @@ export default function Stepper() {
                 />
               </div>
             )}
-          </div>
+          </li>
         ))}
-      </div>
+      </ol>
 
-      {/* Mobile: fixed bottom pill */}
-      <div className="md:hidden fixed bottom-0 left-0 right-0 z-50 px-4 pb-safe">
+      {/* Mobile: compact progress shelf below the app header. */}
+      <div className="md:hidden px-4 py-2.5" role="status" aria-live="polite" aria-atomic="true">
         <motion.div
-          initial={{ y: 20, opacity: 0 }}
+          initial={{ y: 6, opacity: 0 }}
           animate={{ y: 0, opacity: 1 }}
-          transition={{ ...springSoft, delay: 0.2 }}
-          className="glass-card px-5 py-3 flex items-center justify-between"
+          transition={springSoft}
+          className="flex items-center justify-between gap-3"
         >
           <span className="text-xs font-medium tabular-nums" style={{ color: 'var(--text-tertiary)' }}>
             Step {cur} of {STEPS.length}
           </span>
-          <div className="flex items-center gap-1.5">
+          <div className="flex items-center gap-1.5" aria-hidden="true">
             {STEPS.map(s => (
               <motion.div
                 key={s.n}
@@ -126,12 +121,9 @@ export default function Stepper() {
                     s.n === cur
                       ? undefined
                       : s.n < cur
-                      ? 'var(--reef-emerald)'
+                      ? 'var(--brand-primary)'
                       : 'var(--border-mid)',
-                  boxShadow:
-                    s.n === cur
-                      ? '0 0 8px color-mix(in srgb, var(--reef-cyan) 55%, transparent)'
-                      : 'none',
+                  boxShadow: 'none',
                 }}
               />
             ))}

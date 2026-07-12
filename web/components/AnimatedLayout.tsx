@@ -11,18 +11,17 @@ interface Props {
 }
 
 /**
- * Page-level entrance orchestration. `stagger.container` + `stagger.item`
- * now run on the Reef Aurora springSoft physics (lib/motion v3), so every
- * AnimatedSection springs up with a gentle overshoot.
+ * Page-level entrance orchestration using the restrained Quiet Grove timing.
  */
 export function AnimatedMain({ children, className = '' }: Props) {
   return (
     <motion.main
+      id="main-content"
       variants={stagger.container}
       initial="hidden"
       animate="visible"
       className={cn(
-        'flex-1 px-4 md:px-6 py-6 pb-20 md:pb-8 w-full max-w-full overflow-x-hidden space-y-4',
+        'relative flex-1 w-full max-w-[1280px] mx-auto px-4 sm:px-6 lg:px-8 pt-5 sm:pt-7 pb-10 overflow-x-hidden space-y-5',
         className,
       )}
     >
@@ -39,7 +38,7 @@ export function AnimatedSection({ children, className = '' }: Props) {
   )
 }
 
-/** Sticky glass shelf below the 57px header (wizard stepper etc.). */
+/** Sticky progress shelf below the app header. */
 export function AnimatedStepper({ children }: { children: ReactNode }) {
   return (
     <motion.div
@@ -48,10 +47,9 @@ export function AnimatedStepper({ children }: { children: ReactNode }) {
       animate="visible"
       className={cn(
         'sticky top-[57px] z-30',
-        'bg-[var(--glass-bg)] backdrop-blur-[var(--glass-blur)] backdrop-saturate-150',
-        'border-b border-[var(--glass-border)]',
+        'bg-[var(--bg-white)]',
+        'border-b border-[var(--border-primary)]',
       )}
-      style={{ WebkitBackdropFilter: 'blur(var(--glass-blur)) saturate(140%)' }}
     >
       {children}
     </motion.div>

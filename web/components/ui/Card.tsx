@@ -15,18 +15,14 @@ interface Props {
   className?: string
 }
 
-/**
- * Glass card with optional gradient-emphasis border. Sits translucent over the
- * Aurora field. Entrance uses the shared soft-spring variant.
- */
+/** Flat content card. Entrance uses the shared soft-spring variant. */
 export default function Card({ icon, title, subtitle, children, accent, className }: Props) {
   return (
     <motion.div
       initial={{ opacity: 0, y: 10 }}
       animate={{ opacity: 1, y: 0 }}
       transition={springSoft}
-      className={cn('solid-card', accent && 'gradient-border', className)}
-      style={accent ? { boxShadow: 'var(--shadow-glow)' } : undefined}
+      className={cn('solid-card', accent && 'border-[var(--border-strong)]', className)}
     >
       {/* Card header */}
       <div
@@ -35,7 +31,7 @@ export default function Card({ icon, title, subtitle, children, accent, classNam
       >
         {icon != null && (
           <div
-            className="w-7 h-7 sm:w-9 sm:h-9 rounded-lg sm:rounded-xl flex items-center justify-center text-sm sm:text-lg flex-shrink-0 brand-gradient text-[var(--primary-foreground)] shadow-[var(--shadow-press)]"
+            className="w-7 h-7 sm:w-9 sm:h-9 rounded-lg flex items-center justify-center text-sm sm:text-lg flex-shrink-0 bg-[var(--brand-tint)] text-[var(--brand-primary)] border border-[var(--border-primary)]"
             aria-hidden="true"
           >
             {icon}

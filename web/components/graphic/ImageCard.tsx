@@ -46,7 +46,17 @@ export default function ImageCard({
   // orchestrator's reorder callbacks via onDragStartImage / onDropImage.
   const [dragOver, setDragOver] = useState<number | null>(null)
   const [draggingFrom, setDraggingFrom] = useState<number | null>(null)
+  const [reorderAnnouncement, setReorderAnnouncement] = useState('')
   const selectedCount = selectedImgIds.size
+
+  function moveImageWithKeyboard(fromIndex: number, direction: -1 | 1) {
+    const nextIndex = fromIndex + direction
+    if (nextIndex < 0 || nextIndex >= existingImages.length) return
+    onDragStartImage(fromIndex)
+    onDropImage(direction === 1 ? fromIndex + 2 : nextIndex)
+    onDragEndImage()
+    setReorderAnnouncement(`Image moved to position ${nextIndex + 1} of ${existingImages.length}.`)
+  }
 
   // Refs for touch drag (avoids stale closure in non-passive listener)
   const imagesContainerRef = useRef<HTMLDivElement>(null)
@@ -79,6 +89,7 @@ export default function ImageCard({
 
     function onTouchStart(e: TouchEvent) {
       if (bulkModeRef.current) return
+      if ((e.target as Element | null)?.closest('button')) return
       const touch = e.touches[0]
       const idx = getIndexFromPoint(touch.clientX, touch.clientY)
       if (idx < 0) return
@@ -153,7 +164,7 @@ export default function ImageCard({
         )}
         <div className="min-w-0 flex-1">
           <p className="text-xs sm:text-sm font-semibold truncate" style={{ color: 'var(--text)' }}>{product.title}</p>
-          <p className="text-[10px] sm:text-xs truncate" style={{ color: 'var(--text3)' }}>{product.handle}</p>
+          <p className="text-xs truncate" style={{ color: 'var(--text3)' }}>{product.handle}</p>
         </div>
         {canRename && !bulkMode && (
           <button
@@ -161,7 +172,7 @@ export default function ImageCard({
             disabled={renameBusy}
             aria-label={`Rename all images to ${product.sku}_1 and up`}
             title={`Rename all images to ${product.sku}_1…`}
-            className="flex-shrink-0 inline-flex items-center gap-1 text-[10px] sm:text-xs font-medium px-1.5 sm:px-2.5 py-0.5 sm:py-1 rounded-lg border transition hover:opacity-80 active:scale-[0.98] disabled:opacity-50"
+            className="flex-shrink-0 inline-flex items-center gap-1 text-xs font-medium px-2.5 py-1 rounded-lg border transition hover:opacity-80 active:scale-[0.98] disabled:opacity-50 focus-visible:outline-none focus-visible:ring-2 focus-visible:ring-[var(--ring)]"
             style={renameStatus === 'ok'
               ? { background: 'var(--success-bg)', color: 'var(--success-text)', borderColor: 'var(--success-text)' }
               : { background: 'var(--surface2)', color: 'var(--text3)', borderColor: 'var(--border2)' }
@@ -174,9 +185,9 @@ export default function ImageCard({
           <button
             onClick={onToggleBulkMode}
             aria-pressed={bulkMode}
-            className="flex-shrink-0 text-[10px] sm:text-xs font-medium px-1.5 sm:px-2.5 py-0.5 sm:py-1 rounded-lg border transition hover:opacity-80 active:scale-[0.98]"
+            className="flex-shrink-0 text-xs font-medium px-2.5 py-1 rounded-lg border transition hover:opacity-80 active:scale-[0.98] focus-visible:outline-none focus-visible:ring-2 focus-visible:ring-[var(--ring)]"
             style={bulkMode
-              ? { background: 'var(--reef-cyan)', color: 'var(--primary-foreground)', borderColor: 'var(--reef-cyan)' }
+              ? { background: 'var(--brand-primary)', color: 'var(--primary-foreground)', borderColor: 'var(--brand-primary)' }
               : { background: 'var(--surface2)', color: 'var(--text3)', borderColor: 'var(--border2)' }
             }
           >
@@ -193,14 +204,14 @@ export default function ImageCard({
       {/* Existing images gallery */}
       {existingImages.length === 0 && (
         <div className="mx-2 sm:mx-4 mt-2 sm:mt-3 rounded-xl px-2 sm:px-4 py-2 sm:py-3 text-center" style={{ background: 'var(--surface2)' }}>
-          <p className="text-[10px] sm:text-xs" style={{ color: 'var(--text3)' }}>No images yet — drop files below.</p>
+          <p className="text-xs" style={{ color: 'var(--text3)' }}>No images yet. Drop files below.</p>
         </div>
       )}
 
       {existingImages.length > 0 && (
         <div className="px-2 sm:px-4 pt-2 sm:pt-3 pb-1">
-          <p className="text-[10px] sm:text-xs font-medium mb-1.5 sm:mb-2" style={{ color: 'var(--text3)' }}>
-            <span className="tabular-nums">{existingImages.length}</span> image{existingImages.length !== 1 ? 's' : ''} · {bulkMode ? 'tap to select' : 'drag to reorder'}
+          <p className="text-xs font-medium mb-2" style={{ color: 'var(--text3)' }}>
+            <span className="tabular-nums">{existingImages.length}</span> image{existingImages.length !== 1 ? 's' : ''}, {bulkMode ? 'select images below' : 'drag or use arrow buttons to reorder'}
           </p>
           {/* Images flex container — touch listeners attached via ref */}
           <div
@@ -218,12 +229,12 @@ export default function ImageCard({
                   {/* Drag-reorder placeholder slot */}
                   {showPlaceholder && (
                     <div
-                      className="w-16 h-16 sm:w-28 sm:h-28 rounded-md sm:rounded-lg border-2 border-dashed flex-shrink-0 flex items-center justify-center"
-                      style={{ borderColor: 'var(--reef-cyan)', background: 'var(--accent-soft)' }}
+                      className="w-24 h-24 sm:w-28 sm:h-28 rounded-md sm:rounded-lg border-2 border-dashed flex-shrink-0 flex items-center justify-center"
+                      style={{ borderColor: 'var(--brand-primary)', background: 'var(--brand-tint)' }}
                       onDragOver={e => e.preventDefault()}
                       onDrop={e => { e.preventDefault(); setDragOver(null); onDropImage(i) }}
                     >
-                      <span className="text-sm sm:text-xl font-bold pointer-events-none tabular-nums" style={{ color: 'var(--reef-cyan)' }}>
+                      <span className="text-sm sm:text-xl font-bold pointer-events-none tabular-nums" style={{ color: 'var(--brand-primary)' }}>
                         {draggingFrom !== null ? (draggingFrom < i ? i : i + 1) : ''}
                       </span>
                     </div>
@@ -236,11 +247,10 @@ export default function ImageCard({
                     onDragEnd={() => { onDragEndImage(); setDraggingFrom(null); setDragOver(null) }}
                     onDragOver={e => { e.preventDefault(); setDragOver(prev => prev === i ? prev : i) }}
                     onDrop={e => { e.preventDefault(); setDragOver(null); onDropImage(i) }}
-                    onClick={() => { if (bulkMode) onToggleSelect(img.id) }}
                     onContextMenu={e => e.preventDefault()}
-                    className={`relative group ${bulkMode ? 'cursor-pointer' : 'cursor-grab active:cursor-grabbing'}`}
+                    className={`relative group w-24 sm:w-28 ${bulkMode ? '' : 'pb-12 cursor-grab active:cursor-grabbing'}`}
                     style={{
-                      outline: !bulkMode && dragOver === i && !isDragSource ? '2px solid var(--reef-cyan)' : '2px solid transparent',
+                      outline: !bulkMode && dragOver === i && !isDragSource ? '2px solid var(--brand-primary)' : '2px solid transparent',
                       borderRadius: '8px',
                       transition: 'outline 0.1s, opacity 0.15s',
                       opacity: isDeleting ? 0.4 : isDragSource ? 0.35 : 1,
@@ -249,51 +259,70 @@ export default function ImageCard({
                       WebkitUserSelect: 'none',
                     }}
                   >
-                    {/* eslint-disable-next-line @next/next/no-img-element */}
-                    <img
-                      src={cdnImg(img.url, 112)}
-                      alt=""
-                      width={112}
-                      height={112}
-                      loading="lazy"
-                      decoding="async"
-                      className="w-16 h-16 sm:w-28 sm:h-28 rounded-md sm:rounded-lg object-contain select-none cursor-pointer"
-                      onClick={e => { if (bulkMode) return; e.stopPropagation(); onImageClick(img.url) }}
-                      onContextMenu={e => e.preventDefault()}
-                      draggable={false}
-                      style={{ WebkitTouchCallout: 'none', pointerEvents: bulkMode ? 'none' : 'auto', background: 'var(--surface2)' }}
-                    />
+                    <button
+                      type="button"
+                      onClick={() => bulkMode ? onToggleSelect(img.id) : onImageClick(img.url)}
+                      disabled={isDeleting}
+                      aria-label={bulkMode ? `${isSelected ? 'Deselect' : 'Select'} image ${i + 1}` : `Open image ${i + 1} preview`}
+                      aria-pressed={bulkMode ? isSelected : undefined}
+                      className="relative block w-24 h-24 sm:w-28 sm:h-28 rounded-md sm:rounded-lg focus-visible:outline-none focus-visible:ring-2 focus-visible:ring-[var(--ring)] focus-visible:ring-offset-2"
+                    >
+                      {/* eslint-disable-next-line @next/next/no-img-element */}
+                      <img
+                        src={cdnImg(img.url, 112)}
+                        alt=""
+                        width={112}
+                        height={112}
+                        loading="lazy"
+                        decoding="async"
+                        className="w-full h-full rounded-md sm:rounded-lg object-contain select-none cursor-pointer"
+                        onContextMenu={e => e.preventDefault()}
+                        draggable={false}
+                        style={{ WebkitTouchCallout: 'none', background: 'var(--surface2)' }}
+                      />
+
+                      {/* Bulk mode: selection overlay */}
+                      {bulkMode && (
+                        <span
+                          className="absolute inset-0 rounded-md sm:rounded-lg flex items-center justify-center transition-colors pointer-events-none"
+                          style={{ background: isSelected ? 'color-mix(in srgb, var(--brand-primary) 40%, transparent)' : 'rgba(28,25,23,0.18)' }}
+                          aria-hidden="true"
+                        >
+                          <span
+                            className="w-6 h-6 rounded-full border-2 flex items-center justify-center transition-[transform,opacity]"
+                            style={{ borderColor: '#fff', background: isSelected ? 'var(--brand-primary)' : 'rgba(255,255,255,0.2)' }}
+                          >
+                            {isSelected && (
+                              <svg viewBox="0 0 24 24" fill="none" stroke="var(--primary-foreground)" strokeWidth={3} strokeLinecap="round" strokeLinejoin="round" className="w-3 h-3">
+                                <path d="M20 6L9 17l-5-5" />
+                              </svg>
+                            )}
+                          </span>
+                        </span>
+                      )}
+
+                      {/* Desktop zoom overlay */}
+                      {!bulkMode && (
+                        <span
+                          className="absolute inset-0 rounded-md sm:rounded-lg hidden md:flex opacity-0 group-hover:opacity-100 items-center justify-center transition-opacity pointer-events-none"
+                          style={{ background: 'rgba(0,0,0,0.28)' }}
+                          aria-hidden="true"
+                        >
+                          <svg viewBox="0 0 24 24" fill="none" stroke="#fff" strokeWidth={2} strokeLinecap="round" strokeLinejoin="round" className="w-5 h-5">
+                            <circle cx="11" cy="11" r="8" /><line x1="21" y1="21" x2="16.65" y2="16.65" />
+                          </svg>
+                        </span>
+                      )}
+                    </button>
 
                     {/* Position badge (normal mode only) */}
                     {!bulkMode && (
                       <span
-                        className="absolute top-0.5 left-0.5 sm:top-1 sm:left-1 text-[8px] sm:text-[10px] font-bold w-4 h-4 sm:w-5 sm:h-5 flex items-center justify-center rounded-full pointer-events-none tabular-nums"
+                        className="absolute top-1 left-1 text-xs font-bold min-w-5 h-5 px-1 flex items-center justify-center rounded pointer-events-none tabular-nums"
                         style={{ background: 'rgba(28,25,23,0.55)', color: '#fff' }}
                       >
                         {i + 1}
                       </span>
-                    )}
-
-                    {/* Bulk mode: selection overlay */}
-                    {bulkMode && (
-                      <div
-                        className="absolute inset-0 rounded-md sm:rounded-lg flex items-center justify-center transition-colors pointer-events-none"
-                        style={{ background: isSelected ? 'color-mix(in srgb, var(--reef-cyan) 40%, transparent)' : 'rgba(28,25,23,0.18)' }}
-                      >
-                        <div
-                          className="w-5 h-5 sm:w-6 sm:h-6 rounded-full border-2 flex items-center justify-center transition-[transform,opacity]"
-                          style={{
-                            borderColor: '#fff',
-                            background: isSelected ? 'var(--reef-cyan)' : 'rgba(255,255,255,0.2)',
-                          }}
-                        >
-                          {isSelected && (
-                            <svg viewBox="0 0 24 24" fill="none" stroke="#fff" strokeWidth={3} strokeLinecap="round" strokeLinejoin="round" className="w-2.5 h-2.5 sm:w-3 sm:h-3">
-                              <path d="M20 6L9 17l-5-5" />
-                            </svg>
-                          )}
-                        </div>
-                      </div>
                     )}
 
                     {/* Delete button — always visible, z-10 above zoom overlay */}
@@ -302,7 +331,7 @@ export default function ImageCard({
                         onClick={e => { e.stopPropagation(); onDeleteImage(img.id) }}
                         disabled={isDeleting}
                         aria-label="Delete image"
-                        className="absolute top-0.5 right-0.5 sm:top-1 sm:right-1 z-10 w-5 h-5 sm:w-7 sm:h-7 flex items-center justify-center rounded-full transition-transform hover:scale-110 active:scale-95"
+                        className="absolute -top-2 -right-2 z-10 w-11 h-11 flex items-center justify-center rounded-full transition-transform hover:scale-105 active:scale-95 focus-visible:outline-none focus-visible:ring-2 focus-visible:ring-[var(--ring)] focus-visible:ring-offset-2"
                         style={{ background: 'var(--error-mid)', color: '#fff', boxShadow: '0 1px 4px rgba(0,0,0,0.3)' }}
                         title="Delete image"
                       >
@@ -312,15 +341,11 @@ export default function ImageCard({
                       </button>
                     )}
 
-                    {/* Desktop zoom overlay */}
+                    {/* Keyboard alternative to drag reordering. */}
                     {!bulkMode && (
-                      <div
-                        className="absolute inset-0 rounded-md sm:rounded-lg hidden md:flex opacity-0 group-hover:opacity-100 items-center justify-center transition-opacity pointer-events-none"
-                        style={{ background: 'rgba(0,0,0,0.28)' }}
-                      >
-                        <svg viewBox="0 0 24 24" fill="none" stroke="#fff" strokeWidth={2} strokeLinecap="round" strokeLinejoin="round" className="w-5 h-5" aria-hidden="true">
-                          <circle cx="11" cy="11" r="8" /><line x1="21" y1="21" x2="16.65" y2="16.65" />
-                        </svg>
+                      <div className="absolute bottom-0 left-0 flex w-24 sm:w-28 items-center justify-between" role="group" aria-label={`Reorder image ${i + 1}`}>
+                        <button type="button" onClick={() => moveImageWithKeyboard(i, -1)} disabled={i === 0 || isDeleting} aria-label={`Move image ${i + 1} left`} className="inline-flex h-11 w-11 items-center justify-center rounded-lg border disabled:opacity-35 focus-visible:outline-none focus-visible:ring-2 focus-visible:ring-[var(--ring)]" style={{ borderColor: 'var(--border-control)', color: 'var(--text2)' }}>←</button>
+                        <button type="button" onClick={() => moveImageWithKeyboard(i, 1)} disabled={i === existingImages.length - 1 || isDeleting} aria-label={`Move image ${i + 1} right`} className="inline-flex h-11 w-11 items-center justify-center rounded-lg border disabled:opacity-35 focus-visible:outline-none focus-visible:ring-2 focus-visible:ring-[var(--ring)]" style={{ borderColor: 'var(--border-control)', color: 'var(--text2)' }}>→</button>
                       </div>
                     )}
                   </div>
@@ -328,6 +353,7 @@ export default function ImageCard({
               )
             })}
           </div>
+          <p className="sr-only" role="status" aria-live="polite">{reorderAnnouncement}</p>
         </div>
       )}
 
@@ -336,7 +362,7 @@ export default function ImageCard({
         htmlFor={inputId}
         onDragOver={e => { e.preventDefault(); e.dataTransfer.dropEffect = 'copy' }}
         onDrop={onDropZone}
-        className="block cursor-pointer transition-[transform,opacity] flex-1 p-2 sm:p-4"
+        className="block cursor-pointer transition-[transform,opacity] flex-1 p-2 sm:p-4 focus-within:ring-2 focus-within:ring-[var(--ring)] focus-within:ring-inset"
       >
         <div
           className="rounded-xl border-2 border-dashed flex flex-col items-center justify-center gap-1 sm:gap-2 transition-[transform,opacity]"
@@ -365,7 +391,7 @@ export default function ImageCard({
               </svg>
             )}
           </span>
-          <p className="text-[10px] sm:text-xs text-center font-medium px-2" style={{ color: 'var(--text3)' }}>
+          <p className="text-xs text-center font-medium px-2" style={{ color: 'var(--text3)' }}>
             {isUploading
               ? <>Uploading <span className="tabular-nums">{state.count}/{state.total ?? '?'}</span>…</>
               : isDone
@@ -375,13 +401,15 @@ export default function ImageCard({
               : 'Drop images or tap'}
           </p>
         </div>
-        <input id={inputId} type="file" multiple accept="image/*" className="hidden" onChange={onFilePick} />
+        <input id={inputId} type="file" multiple accept="image/*" className="sr-only" onChange={onFilePick} />
       </label>
 
       {/* Status bar */}
       {state && (
         <div
-          className="px-2 sm:px-4 py-1.5 sm:py-2 text-[10px] sm:text-xs font-medium border-t flex items-center gap-1.5"
+          role={isError ? 'alert' : 'status'}
+          aria-live={isError ? 'assertive' : 'polite'}
+          className="px-2 sm:px-4 py-2 text-xs font-medium border-t flex items-center gap-1.5"
           style={{
             borderColor: 'var(--border)',
             color: isDone ? 'var(--success-text)' : isError ? 'var(--error-text)' : 'var(--text3)',

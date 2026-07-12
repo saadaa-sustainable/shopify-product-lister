@@ -23,7 +23,7 @@ interface PublishProgressProps {
 /**
  * Presentation-only live publish progress indicator.
  * All values are received as props; this component owns no state, effects, or fetches.
- * Glass surface + brand-gradient progress fill (Reef Aurora).
+ * Quiet Grove progress treatment with one semantic brand fill.
  */
 export default function PublishProgress({
   currentProduct,
@@ -40,7 +40,7 @@ export default function PublishProgress({
       animate={{ opacity: 1, y: 0 }}
       exit={{ opacity: 0, y: -8 }}
       transition={springSoft}
-      className="mt-4 glass-card p-4 space-y-3"
+      className="mt-4 rounded-xl border border-[var(--border-primary)] bg-[var(--bg-muted)] p-4 space-y-3"
     >
       <div className="flex items-center justify-between">
         <div>
@@ -52,7 +52,7 @@ export default function PublishProgress({
             style={{ color: 'var(--text-tertiary)' }}
             aria-live="polite"
           >
-            {phaseMessage || 'Starting…'} &nbsp;·&nbsp; Row {doneRows + 1} of {total}
+            {phaseMessage || 'Starting…'} &nbsp; Row {doneRows + 1} of {total}
           </p>
         </div>
         <p className="text-lg font-bold tabular-nums font-mono text-brand-gradient">{pct}%</p>
@@ -71,8 +71,7 @@ export default function PublishProgress({
           initial={{ scaleX: 0 }}
           animate={{ scaleX: pct / 100 }}
           transition={springSoft}
-          className="h-full w-full origin-left rounded-full brand-gradient-animated"
-          style={{ boxShadow: '0 0 10px color-mix(in srgb, var(--reef-cyan) 45%, transparent)' }}
+          className="h-full w-full origin-left rounded-full bg-[var(--brand-primary)]"
         />
       </div>
 
@@ -86,12 +85,9 @@ export default function PublishProgress({
               <motion.div
                 animate={{ scale: active ? 1.2 : 1 }}
                 transition={springSoft}
-                className={`w-2 h-2 rounded-full flex-shrink-0 transition-colors duration-300 ${active ? 'brand-gradient' : ''}`}
+                className="w-2 h-2 rounded-full flex-shrink-0 transition-colors duration-150"
                 style={{
-                  background: active ? undefined : done ? 'var(--reef-emerald)' : 'var(--border-mid)',
-                  boxShadow: active
-                    ? '0 0 6px color-mix(in srgb, var(--reef-cyan) 60%, transparent)'
-                    : 'none',
+                  background: active || done ? 'var(--brand-primary)' : 'var(--border-mid)',
                 }}
                 aria-hidden="true"
               />

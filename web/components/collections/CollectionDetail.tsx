@@ -1,7 +1,7 @@
 'use client'
 
 import { useState, useEffect, useCallback, useMemo } from 'react'
-import { motion, AnimatePresence } from 'framer-motion'
+import { motion } from 'framer-motion'
 import type { CollectionDetail as CollectionDetailData, CollectionMetafieldValue } from '@/lib/shopify-client'
 import type { CollectionMetafieldDef } from '@/lib/collection-metafields'
 import { parseMetafieldValue, serializeMetafieldValue, filterEditableDefs, editorForType } from '@/lib/collection-metafields'
@@ -9,6 +9,7 @@ import { convertToWebP, fileToBase64 } from '@/lib/image-webp'
 import { Button } from '@/components/ui/Button'
 import { Badge } from '@/components/ui/Badge'
 import { Spinner } from '@/components/ui/Spinner'
+import { Modal } from '@/components/ui/Modal'
 import { useToast } from '@/components/ui/Toast'
 import { fadeInUp } from '@/lib/motion'
 import { cdnImg } from '@/lib/cdn'
@@ -186,7 +187,7 @@ export default function CollectionDetail({ id, title, onBack }: Props) {
       })
       const upj = await up.json()
       if (!up.ok) throw new Error(upj.error || 'Upload failed')
-      if (!upj.url) throw new Error('Image is still processing on Shopify — try again in a moment.')
+      if (!upj.url) throw new Error('Image is still processing on Shopify. Try again in a moment.')
       const r = await fetch('/api/shopify/collections/image', {
         method: 'POST', headers: { 'Content-Type': 'application/json' },
         body: JSON.stringify({ collectionId: collection.id, imageSrc: upj.url, collectionTitle: collection.title }),
@@ -258,8 +259,8 @@ export default function CollectionDetail({ id, title, onBack }: Props) {
                 onDragOver={e => { e.preventDefault(); setImgDrop(true) }}
                 onDragLeave={() => setImgDrop(false)}
                 onDrop={onImageDrop}
-                className="group/img aspect-square relative flex items-center justify-center cursor-pointer transition-colors"
-                style={{ background: 'var(--bg-muted)', outline: imgDrop ? '2px dashed var(--accent)' : 'none', outlineOffset: '-4px' }}
+                className="group/img aspect-square relative flex items-center justify-center cursor-pointer transition-colors focus-within:ring-2 focus-within:ring-[var(--ring)] focus-within:ring-inset"
+                style={{ background: 'var(--bg-muted)', outline: imgDrop ? '2px dashed var(--brand-primary)' : 'none', outlineOffset: '-4px' }}
                 aria-label={imgBusy ? 'Uploading image…' : collection.image ? 'Change collection image' : 'Add collection image'}
               >
                 {collection.image ? (
@@ -268,7 +269,7 @@ export default function CollectionDetail({ id, title, onBack }: Props) {
                 ) : (
                   <div className="flex flex-col items-center gap-1.5" style={{ color: 'var(--text3)' }}>
                     <ImagePlaceholderIcon />
-                    <span className="text-xs font-medium">{imgDrop ? 'Drop to upload' : 'Add image — click or drop'}</span>
+                    <span className="text-xs font-medium">{imgDrop ? 'Drop to upload' : 'Add image: click or drop'}</span>
                   </div>
                 )}
                 {/* Hover overlay */}
@@ -285,14 +286,14 @@ export default function CollectionDetail({ id, title, onBack }: Props) {
                 <span className="absolute top-3 left-3">
                   <Badge>{collection.isSmart ? 'Smart' : 'Manual'}</Badge>
                 </span>
-                <input type="file" accept="image/*" className="hidden" onChange={onImagePick} disabled={imgBusy} />
+                <input type="file" accept="image/*" className="sr-only" onChange={onImagePick} disabled={imgBusy} />
               </label>
 
               {imgErr && <p className="px-4 pt-2 text-xs" style={{ color: 'var(--error-text)' }}>{imgErr}</p>}
 
               <div className="p-4 flex-1 flex flex-col">
                 <h2 className="font-bold text-lg leading-tight" style={{ color: 'var(--text)' }}>{collection.title}</h2>
-                <p className="text-xs mt-1 tabular-nums" style={{ color: 'var(--text3)' }}>{collection.productsCount} products · /{collection.handle}</p>
+                <p className="text-xs mt-1 tabular-nums" style={{ color: 'var(--text3)' }}>{collection.productsCount} products, /{collection.handle}</p>
                 <div className="flex gap-2 mt-auto pt-4">
                   <a
                     href={liveUrl}
@@ -323,7 +324,7 @@ export default function CollectionDetail({ id, title, onBack }: Props) {
             >
               <div className="flex items-baseline justify-between mb-3">
                 <h3 className="text-xs font-bold uppercase tracking-wider" style={{ color: 'var(--text2)' }}>Products in this collection</h3>
-                <span className="text-[11px] tabular-nums" style={{ color: 'var(--text3)' }}>{collection.productsCount} total</span>
+                <span className="text-xs tabular-nums" style={{ color: 'var(--text3)' }}>{collection.productsCount} total</span>
               </div>
               {collection.products.length === 0 ? (
                 <p className="text-sm py-6 text-center" style={{ color: 'var(--text3)' }}>No products in this collection.</p>
@@ -343,19 +344,20 @@ export default function CollectionDetail({ id, title, onBack }: Props) {
                           // eslint-disable-next-line @next/next/no-img-element
                           <img src={cdnImg(p.image, 160)} width={160} height={213} alt={p.title} loading="lazy" decoding="async" className="w-full h-full object-contain transition-transform duration-300 group-hover:scale-[1.03]" />
                         ) : (
-                          <div className="w-full h-full flex items-center justify-center text-[10px]" style={{ color: 'var(--text3)' }}>no image</div>
+                          <div className="w-full h-full flex items-center justify-center text-xs" style={{ color: 'var(--text3)' }}>No image</div>
                         )}
                         <span
-                          className="absolute top-1.5 right-1.5 w-2 h-2 rounded-full"
+                          className="absolute top-1.5 right-1.5 rounded px-1.5 py-0.5 text-xs font-medium"
                           style={{
-                            background: p.status === 'ACTIVE' ? 'var(--success-mid)' : p.status === 'DRAFT' ? 'var(--warning-mid)' : 'var(--text3)',
-                            boxShadow: '0 0 0 2px var(--surface)',
+                            background: p.status === 'ACTIVE' ? 'var(--success-bg)' : p.status === 'DRAFT' ? 'var(--warning-bg)' : 'var(--bg-muted)',
+                            color: p.status === 'ACTIVE' ? 'var(--success-text)' : p.status === 'DRAFT' ? 'var(--warning-text)' : 'var(--text3)',
                           }}
-                          title={p.status}
                           aria-label={`Status: ${p.status}`}
-                        />
+                        >
+                          {p.status === 'ACTIVE' ? 'Active' : p.status === 'DRAFT' ? 'Draft' : p.status}
+                        </span>
                       </div>
-                      <p className="text-[11px] mt-1 leading-tight line-clamp-2 transition-colors group-hover:opacity-100" style={{ color: 'var(--text2)' }}>{p.title}</p>
+                      <p className="text-xs mt-1 leading-tight line-clamp-2 transition-colors group-hover:opacity-100" style={{ color: 'var(--text2)' }}>{p.title}</p>
                     </a>
                   ))}
                   {collection.productsCount > collection.products.length && (
@@ -387,10 +389,10 @@ export default function CollectionDetail({ id, title, onBack }: Props) {
       {/* Sticky save bar */}
       {!loading && collection && (
         <div
-          className="fixed bottom-0 left-0 right-0 z-30 border-t backdrop-blur"
-          style={{ background: 'color-mix(in srgb, var(--bg-base) 88%, transparent)', borderColor: 'var(--border)' }}
+          className="fixed bottom-0 left-0 right-0 z-30 border-t md:left-60 pb-safe"
+          style={{ background: 'var(--bg-base)', borderColor: 'var(--border)' }}
         >
-          <div className="max-w-6xl mx-auto px-4 py-3 flex items-center gap-3">
+          <div className="max-w-6xl mx-auto px-4 py-2.5 flex flex-wrap items-center gap-2 sm:gap-3">
             <span className="text-xs" style={{ color: 'var(--text3)' }}>
               {changed.length > 0 ? `${changed.length} field${changed.length === 1 ? '' : 's'} ready to write` : saved ? 'All changes saved' : 'No changes'}
             </span>
@@ -400,7 +402,7 @@ export default function CollectionDetail({ id, title, onBack }: Props) {
                 Saved
               </span>
             )}
-            <div className="ml-auto flex items-center gap-2">
+            <div className="ml-auto flex flex-wrap items-center justify-end gap-2">
               {changed.length > 0 && (
                 <Button
                   variant="secondary"
@@ -426,54 +428,30 @@ export default function CollectionDetail({ id, title, onBack }: Props) {
       )}
 
       {/* Confirmation modal — writes to Shopify only after explicit confirm */}
-      <AnimatePresence>
-        {confirmOpen && (
-          <motion.div
-            initial={{ opacity: 0 }}
-            animate={{ opacity: 1, transition: { duration: 0.15 } }}
-            exit={{ opacity: 0, transition: { duration: 0.1 } }}
-            className="fixed inset-0 z-50 flex items-end sm:items-center justify-center p-3 sm:p-4"
-            style={{ background: 'rgba(0,0,0,0.5)' }}
-            onClick={() => setConfirmOpen(false)}
-            role="dialog"
-            aria-modal="true"
-            aria-label="Confirm Shopify write"
-          >
-            <motion.div
-              initial={{ opacity: 0, y: 12, scale: 0.97 }}
-              animate={{ opacity: 1, y: 0, scale: 1, transition: { duration: 0.2, ease: [0.22, 1, 0.36, 1] } }}
-              exit={{ opacity: 0, y: 8, scale: 0.97, transition: { duration: 0.12 } }}
-              className="w-full max-w-md rounded-2xl border p-5 sm:p-6"
-              style={{ background: 'var(--bg-white)', borderColor: 'var(--border)', boxShadow: 'var(--shadow-xl)' }}
-              onClick={e => e.stopPropagation()}
-            >
-              <h3 className="font-bold text-base" style={{ color: 'var(--text)' }}>Write to Shopify?</h3>
-              <p className="text-sm mt-1" style={{ color: 'var(--text2)' }}>
-                This updates {changed.length} metafield{changed.length === 1 ? '' : 's'} on{' '}
-                <span className="font-semibold" style={{ color: 'var(--text)' }}>{collection?.title}</span> in the live store.
-              </p>
-              <ul className="mt-3 max-h-44 overflow-auto rounded-xl border" style={{ borderColor: 'var(--border)' }}>
-                {changed.map(x => (
-                  <li key={x.key} className="px-3 py-2 text-sm flex items-center justify-between gap-2 border-b last:border-b-0" style={{ borderColor: 'var(--border-soft)' }}>
-                    <span style={{ color: 'var(--text)' }}>{x.f.def.name}</span>
-                    <span className="text-[10px] font-mono px-1.5 py-0.5 rounded shrink-0" style={{ background: 'var(--accent-soft)', color: 'var(--text2)' }}>
-                      {x.f.def.type.replace('_field', '').replace('list.', '[]')}
-                    </span>
-                  </li>
-                ))}
-              </ul>
-              <div className="flex gap-2.5 mt-5">
-                <Button variant="secondary" size="sm" className="flex-1" onClick={() => setConfirmOpen(false)}>
-                  Cancel
-                </Button>
-                <Button variant="primary" size="sm" className="flex-1" onClick={confirmSave}>
-                  Confirm &amp; write
-                </Button>
-              </div>
-            </motion.div>
-          </motion.div>
-        )}
-      </AnimatePresence>
+      <Modal open={confirmOpen} onClose={() => setConfirmOpen(false)} title="Write to Shopify?" width={448}>
+        <p className="text-sm" style={{ color: 'var(--text2)' }}>
+          This updates {changed.length} metafield{changed.length === 1 ? '' : 's'} on{' '}
+          <span className="font-semibold" style={{ color: 'var(--text)' }}>{collection?.title}</span> in the live store.
+        </p>
+        <ul className="mt-3 max-h-44 overflow-auto rounded-xl border" style={{ borderColor: 'var(--border)' }}>
+          {changed.map(x => (
+            <li key={x.key} className="px-3 py-2 text-sm flex items-center justify-between gap-2 border-b last:border-b-0" style={{ borderColor: 'var(--border-soft)' }}>
+              <span style={{ color: 'var(--text)' }}>{x.f.def.name}</span>
+              <span className="text-xs font-mono px-1.5 py-0.5 rounded shrink-0" style={{ background: 'var(--bg-muted)', color: 'var(--text2)' }}>
+                {x.f.def.type.replace('_field', '').replace('list.', '[]')}
+              </span>
+            </li>
+          ))}
+        </ul>
+        <div className="flex gap-2.5 mt-5">
+          <Button variant="secondary" size="sm" className="flex-1" onClick={() => setConfirmOpen(false)}>
+            Cancel
+          </Button>
+          <Button variant="primary" size="sm" className="flex-1" onClick={confirmSave}>
+            Confirm &amp; write
+          </Button>
+        </div>
+      </Modal>
     </div>
   )
 }

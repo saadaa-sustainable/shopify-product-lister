@@ -1,44 +1,38 @@
 'use client';
-import { LazyMotion, domAnimation, m } from 'framer-motion';
+import { MotionConfig, m } from 'framer-motion';
 import type { Variants, Transition } from 'framer-motion';
 import { ReactNode } from 'react';
 
-/* ══════════════════════════════════════════════════════════════
-   REEF AURORA — Motion System (v3)
-   Spring-first physics for the gradient-studio aesthetic.
-   Gentle overshoot on entrances/interactions; reduced-motion
-   is respected via the CSS kill-switch in globals.css.
-   ══════════════════════════════════════════════════════════════ */
+/* Quiet Grove motion: short, restrained, and reduced-motion aware. */
 
 // ── Provider + re-exports (unchanged API) ────────────────────
 export function MotionProvider({ children }: { children: ReactNode }) {
   return (
-    <LazyMotion features={domAnimation} strict>
+    <MotionConfig
+      reducedMotion="user"
+      transition={{ duration: 0.18, ease: [0.22, 1, 0.36, 1] }}
+    >
       {children}
-    </LazyMotion>
+    </MotionConfig>
   );
 }
 export { m };
 
-// ── Spring presets ───────────────────────────────────────────
-// Soft overshoot — lively but not jarring. The signature Reef feel.
+// Named presets are retained for source compatibility.
 export const springSoft: Transition = {
-  type: 'spring',
-  stiffness: 320,
-  damping: 26,
-  mass: 0.8,
+  type: 'tween',
+  duration: 0.22,
+  ease: [0.22, 1, 0.36, 1],
 };
 export const springPop: Transition = {
-  type: 'spring',
-  stiffness: 420,
-  damping: 22,
-  mass: 0.7,
+  type: 'tween',
+  duration: 0.2,
+  ease: [0.22, 1, 0.36, 1],
 };
 export const springSnappy: Transition = {
-  type: 'spring',
-  stiffness: 500,
-  damping: 32,
-  mass: 0.6,
+  type: 'tween',
+  duration: 0.14,
+  ease: [0.22, 1, 0.36, 1],
 };
 
 // Legacy ease tokens (kept for any code still referencing them)
@@ -52,12 +46,12 @@ export const fadeIn: Variants = {
 };
 
 export const fadeInUp: Variants = {
-  hidden:  { opacity: 0, y: 12 },
+  hidden:  { opacity: 0, y: 8 },
   visible: { opacity: 1, y: 0, transition: springSoft },
 };
 
 export const springPopVariant: Variants = {
-  hidden:  { opacity: 0, y: 16, scale: 0.96 },
+  hidden:  { opacity: 0, y: 8, scale: 0.985 },
   visible: { opacity: 1, y: 0, scale: 1, transition: springPop },
 };
 export { springPopVariant as springPopVariants };
@@ -86,15 +80,15 @@ export function gridContainer(count: number): Variants {
 }
 
 export const listRow: Variants = {
-  hidden:  { opacity: 0, y: 8 },
+  hidden:  { opacity: 0, y: 5 },
   visible: { opacity: 1, y: 0, transition: springSnappy },
   exit:    { opacity: 0, y: -8, transition: { duration: 0.15 } },
 };
 
 export const modalVariants: Variants = {
-  hidden:  { opacity: 0, scale: 0.94, y: 16 },
+  hidden:  { opacity: 0, scale: 0.985, y: 8 },
   visible: { opacity: 1, scale: 1, y: 0, transition: springPop },
-  exit:    { opacity: 0, scale: 0.96, y: 12, transition: { duration: 0.18 } },
+  exit:    { opacity: 0, scale: 0.99, y: 6, transition: { duration: 0.14 } },
 };
 
 export const backdrop: Variants = {
@@ -110,18 +104,18 @@ export const pageTransition = {
 
 // Bouncier hover/tap for interactive cards & tiles.
 export const hoverLift = {
-  whileHover: { y: -4, transition: springSnappy },
-  whileTap:   { y: 0, scale: 0.98, transition: springSnappy },
+  whileHover: { y: -1, transition: springSnappy },
+  whileTap:   { y: 0, scale: 0.99, transition: springSnappy },
 };
 
 // Magnetic / glow hover for hero tiles (lift + subtle scale).
 export const magneticHover = {
-  whileHover: { y: -6, scale: 1.015, transition: springPop },
-  whileTap:   { y: -1, scale: 0.99, transition: springSnappy },
+  whileHover: { y: -1, scale: 1.005, transition: springSnappy },
+  whileTap:   { y: 0, scale: 0.99, transition: springSnappy },
 };
 
 // Gradient pulse helper — opacity only so it can compose with transform-based UI motion.
 export const gradientPan = {
-  animate: { opacity: [1, 0.88, 1] },
-  transition: { duration: 7, ease: EASE_OUT, repeat: Infinity },
+  animate: { opacity: 1 },
+  transition: { duration: 0, repeat: 0 },
 };

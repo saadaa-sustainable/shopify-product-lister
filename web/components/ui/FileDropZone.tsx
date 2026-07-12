@@ -2,13 +2,12 @@
 
 import { useCallback } from 'react';
 import { motion } from 'framer-motion';
-import { Loader2, Sparkles, FolderOpen } from 'lucide-react';
+import { FileUp, Loader2 } from 'lucide-react';
 import { springSoft, springPop } from '@/lib/motion';
 import { cn } from '@/lib/utils';
 
 interface FileDropZoneProps {
   onDrop: (file: File) => void;
-  onClick: () => void;
   dragging: boolean;
   loading: boolean;
   accept?: string;
@@ -17,7 +16,6 @@ interface FileDropZoneProps {
 
 export default function FileDropZone({
   onDrop,
-  onClick,
   dragging,
   loading,
   accept = '.xlsx',
@@ -42,17 +40,17 @@ export default function FileDropZone({
       onDragOver={handleDragOver}
       onDragLeave={handleDragLeave}
       onDrop={handleDrop}
-      onClick={onClick}
+      aria-busy={loading}
       animate={{ scale: dragging ? 1.02 : 1 }}
       transition={springSoft}
       className={cn(
         'relative flex flex-col items-center justify-center text-center cursor-pointer',
-        'rounded-xl sm:rounded-2xl border-2 border-dashed px-4 sm:px-6 py-8 sm:py-12',
-        'bg-[var(--glass-bg)] backdrop-blur-lg shadow-[var(--shadow-xs)] transition-[transform,opacity] duration-200',
+        'rounded-xl border-2 border-dashed px-4 sm:px-6 py-8 sm:py-12',
+        'bg-[var(--bg-white)] shadow-[var(--shadow-xs)] transition-[transform,background-color,border-color] duration-150',
         'focus-within:ring-2 focus-within:ring-[var(--ring)] focus-within:ring-offset-2 focus-within:ring-offset-[var(--bg-base)]',
         dragging
-          ? 'border-[var(--reef-teal)] bg-[var(--accent-soft)] aurora-glow'
-          : 'border-[var(--border-mid)] hover:border-[var(--reef-teal)]',
+          ? 'border-[var(--brand-primary)] bg-[var(--brand-tint)]'
+          : 'border-[var(--border-mid)] hover:border-[var(--brand-primary)] hover:bg-[var(--brand-tint)]',
       )}
     >
       <input
@@ -69,20 +67,18 @@ export default function FileDropZone({
         animate={{ scale: dragging ? 1.15 : 1 }}
         transition={springPop}
         className="mb-2 sm:mb-4"
-        style={{ color: dragging ? 'var(--reef-teal)' : 'var(--text-secondary)' }}
+        style={{ color: dragging ? 'var(--brand-primary)' : 'var(--text-secondary)' }}
       >
         {loading ? (
           <Loader2 className="w-8 h-8 sm:w-10 sm:h-10 animate-spin" aria-hidden="true" />
-        ) : dragging ? (
-          <Sparkles className="w-8 h-8 sm:w-10 sm:h-10" aria-hidden="true" />
         ) : (
-          <FolderOpen className="w-8 h-8 sm:w-10 sm:h-10" aria-hidden="true" />
+          <FileUp className="w-8 h-8 sm:w-10 sm:h-10" aria-hidden="true" />
         )}
       </motion.div>
       <p className="text-sm sm:text-base font-semibold mb-1 font-display text-[var(--text-primary)]">
         {loading ? 'Reading file…' : dragging ? 'Release to upload' : 'Drop Excel here'}
       </p>
-      <p className="text-[10px] sm:text-xs mb-3 sm:mb-5 font-mono text-[var(--text-tertiary)]">
+      <p className="text-xs mb-3 sm:mb-5 font-mono text-[var(--text-tertiary)]">
         {loading ? 'Parsing…' : accept}
       </p>
       {!loading && (

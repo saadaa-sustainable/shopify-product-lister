@@ -125,7 +125,7 @@ export function ColorLaunchView({
                   aria-label="Select all products"
                 />
                 <span className="text-sm font-medium" style={{ color: 'var(--text-primary)', fontVariantNumeric: 'tabular-nums' }}>
-                  {products.length} product(s){ncSelected.size > 0 && ` · ${ncSelected.size} selected`}
+                  {products.length} product(s){ncSelected.size > 0 && `, ${ncSelected.size} selected`}
                 </span>
               </div>
               <Button
@@ -151,9 +151,9 @@ export function ColorLaunchView({
                   <div className="flex items-start justify-between gap-2">
                     <div>
                       <h3 className="text-xs sm:text-sm font-semibold" style={{ color: 'var(--text-primary)' }}>Color List</h3>
-                      <p className="text-[10px] sm:text-xs mt-0.5" style={{ color: 'var(--text-tertiary)', fontVariantNumeric: 'tabular-nums' }}>
-                        {colorRows.length} color(s) × {ncSelected.size} product(s) = <strong style={{ color: 'var(--accent-purple)' }}>{colorRows.length * ncSelected.size} duplicates</strong>
-                        {tagPrefix && <span> · prefix: <span className="font-mono" style={{ color: 'var(--accent-purple)' }}>{tagPrefix}</span></span>}
+                      <p className="text-xs mt-1" style={{ color: 'var(--text-tertiary)', fontVariantNumeric: 'tabular-nums' }}>
+                        {colorRows.length} color(s) × {ncSelected.size} product(s) = <strong style={{ color: 'var(--brand-primary)' }}>{colorRows.length * ncSelected.size} duplicates</strong>
+                        {tagPrefix && <span>, prefix: <span className="font-mono" style={{ color: 'var(--brand-primary)' }}>{tagPrefix}</span></span>}
                       </p>
                     </div>
                   </div>
@@ -174,7 +174,7 @@ export function ColorLaunchView({
                         >
                           {/* Row header */}
                           <div className="flex items-center gap-2 px-3 py-2">
-                            <span className="text-[10px] font-bold w-5 text-center flex-shrink-0" style={{ color: 'var(--text-tertiary)', fontVariantNumeric: 'tabular-nums' }}>
+                            <span className="text-xs font-bold w-5 text-center flex-shrink-0" style={{ color: 'var(--text-tertiary)', fontVariantNumeric: 'tabular-nums' }}>
                               {rowIdx + 1}
                             </span>
 
@@ -236,10 +236,10 @@ export function ColorLaunchView({
                             {skuCount > 0 && (
                               <button
                                 onClick={() => onToggleSkuRow(row.id)}
-                                className="text-[10px] px-2 py-1 rounded-md flex-shrink-0 transition font-medium inline-flex items-center gap-1"
+                                className="text-xs px-2 py-1 rounded-md flex-shrink-0 transition font-medium inline-flex items-center gap-1 focus-visible:outline-none focus-visible:ring-2 focus-visible:ring-[var(--ring)]"
                                 aria-expanded={isExpanded}
                                 aria-label={`${isExpanded ? 'Hide' : 'Show'} SKUs`}
-                                style={{ background: isExpanded ? 'var(--accent-purple-bg)' : 'var(--bg-muted)', color: isExpanded ? 'var(--accent-purple)' : 'var(--text-tertiary)' }}
+                                style={{ background: isExpanded ? 'var(--brand-tint)' : 'var(--bg-muted)', color: isExpanded ? 'var(--brand-primary)' : 'var(--text-tertiary)' }}
                               >
                                 {isExpanded
                                   ? <><ChevronUp className="w-3 h-3" aria-hidden="true" /> SKUs</>
@@ -272,11 +272,11 @@ export function ColorLaunchView({
                                       key={size}
                                       className="flex items-center gap-1.5 px-2 py-1.5 rounded-lg border"
                                       style={{
-                                        borderColor: isEditing ? 'var(--accent-purple)' : 'var(--border-soft)',
-                                        background: isEditing ? 'var(--accent-purple-bg)' : 'var(--bg-surface)',
+                                        borderColor: isEditing ? 'var(--brand-primary)' : 'var(--border-soft)',
+                                        background: isEditing ? 'var(--brand-tint)' : 'var(--bg-surface)',
                                       }}
                                     >
-                                      <span className="text-[10px] font-bold w-6 text-center flex-shrink-0" style={{ color: 'var(--text-tertiary)' }}>{size}</span>
+                                      <span className="text-xs font-bold w-6 text-center flex-shrink-0" style={{ color: 'var(--text-tertiary)' }}>{size}</span>
                                       {isEditing ? (
                                         <input
                                           autoFocus
@@ -285,17 +285,17 @@ export function ColorLaunchView({
                                           onChange={e => onUpdateColorRow(row.id, { editedSkus: { ...row.editedSkus, [size]: e.target.value.toUpperCase() } })}
                                           onBlur={() => onSetEditingSkuCell(null)}
                                           onKeyDown={e => { if (e.key === 'Enter' || e.key === 'Escape') onSetEditingSkuCell(null) }}
-                                          className="flex-1 min-w-0 text-[10px] font-mono bg-transparent outline-none"
+                                          className="flex-1 min-w-0 text-xs font-mono bg-transparent outline-none focus-visible:ring-2 focus-visible:ring-[var(--ring)]"
                                           style={{ color: 'var(--text-primary)' }}
                                           aria-label={`SKU for size ${size}`}
                                         />
                                       ) : (
                                         <button
                                           onClick={() => onSetEditingSkuCell({ rowId: row.id, size })}
-                                          className="flex-1 min-w-0 text-left text-[10px] font-mono truncate hover:opacity-70 transition"
+                                          className="flex-1 min-w-0 text-left text-xs font-mono truncate hover:opacity-70 transition focus-visible:outline-none focus-visible:ring-2 focus-visible:ring-[var(--ring)]"
                                           style={{ color: sku ? 'var(--text-primary)' : 'var(--text-tertiary)' }}
                                         >
-                                          {sku || '—'}
+                                          {sku || 'Not set'}
                                         </button>
                                       )}
                                       <button
@@ -321,7 +321,7 @@ export function ColorLaunchView({
                   <button
                     onClick={onAddColorRow}
                     className="w-full py-2 rounded-lg border-dashed border text-xs font-medium transition hover:opacity-80"
-                    style={{ borderColor: 'var(--accent-purple)', color: 'var(--accent-purple)', background: 'transparent' }}
+                    style={{ borderColor: 'var(--brand-primary)', color: 'var(--brand-primary)', background: 'transparent' }}
                   >
                     + Add Another Color
                   </button>
@@ -347,7 +347,7 @@ export function ColorLaunchView({
                       <ProgressPanel
                         pct={ncPct}
                         title={ncCurrentProduct || 'Starting…'}
-                        detail={`${ncPhaseMsg || 'Preparing…'}${ncColorTotal > 1 ? ` · Color ${ncColorIndex}/${ncColorTotal}` : ''} · ${ncDoneProducts + 1}/${ncTotal}`}
+                        detail={`${ncPhaseMsg || 'Preparing…'}${ncColorTotal > 1 ? `, color ${ncColorIndex}/${ncColorTotal}` : ''}, ${ncDoneProducts + 1}/${ncTotal}`}
                         badge={ncCurrentColor || undefined}
                         phaseLabels={phaseLabels}
                         currentPhase={ncPhase}

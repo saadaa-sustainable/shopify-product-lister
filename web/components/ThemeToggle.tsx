@@ -1,9 +1,8 @@
 'use client'
 
 import { useEffect, useState } from 'react'
-import { AnimatePresence, motion } from 'framer-motion'
+import { motion } from 'framer-motion'
 import { Moon, Sun } from 'lucide-react'
-import { springPop } from '@/lib/motion'
 import { cn } from '@/lib/utils'
 
 export default function ThemeToggle() {
@@ -32,34 +31,21 @@ export default function ThemeToggle() {
     <motion.button
       onClick={toggle}
       whileHover={{ y: -1 }}
-      whileTap={{ scale: 0.94 }}
+      whileTap={{ scale: 0.99 }}
       title={dark ? 'Switch to light mode' : 'Switch to dark mode'}
       aria-label={dark ? 'Switch to light mode' : 'Switch to dark mode'}
       className={cn(
-        'flex items-center justify-center gap-1.5 px-3 min-h-[44px] min-w-[44px] rounded-full text-sm font-medium',
-        'bg-[var(--glass-bg)] border border-[var(--glass-border)] backdrop-blur-[var(--glass-blur)]',
-        'text-[var(--text-secondary)] transition-[transform,opacity] shadow-[var(--shadow-xs)]',
-        'hover:text-[var(--text-primary)] hover:border-[var(--reef-teal)]',
+        'flex items-center justify-center gap-1.5 px-3 min-h-[44px] min-w-[44px] rounded-lg text-sm font-medium',
+        'bg-[var(--bg-white)] border border-[var(--border-primary)]',
+        'text-[var(--text-secondary)] transition-[transform,background-color,color] duration-150',
+        'hover:text-[var(--text-primary)] hover:bg-[var(--brand-tint)]',
         'focus-visible:outline-none focus-visible:ring-2 focus-visible:ring-[var(--ring)]',
       )}
       style={{ visibility: mounted ? 'visible' : 'hidden' }}
     >
-      {/* Animated sun ↔ moon swap: outgoing icon rotates away, incoming springs in */}
-      <span className="relative w-4 h-4 shrink-0" aria-hidden="true">
-        <AnimatePresence mode="wait" initial={false}>
-          <motion.span
-            key={dark ? 'moon' : 'sun'}
-            initial={{ rotate: -90, scale: 0.4, opacity: 0 }}
-            animate={{ rotate: 0, scale: 1, opacity: 1, transition: springPop }}
-            exit={{ rotate: 90, scale: 0.4, opacity: 0, transition: { duration: 0.15 } }}
-            className="absolute inset-0 flex items-center justify-center"
-          >
-            {dark
-              ? <Moon className="w-4 h-4 text-[var(--reef-teal)]" />
-              : <Sun className="w-4 h-4 text-[var(--accent-amber)]" />}
-          </motion.span>
-        </AnimatePresence>
-      </span>
+      {dark
+        ? <Moon className="w-4 h-4" aria-hidden="true" />
+        : <Sun className="w-4 h-4" aria-hidden="true" />}
       <span className="hidden sm:block">{dark ? 'Dark' : 'Light'}</span>
     </motion.button>
   )

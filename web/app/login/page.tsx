@@ -6,6 +6,7 @@ import { motion } from 'framer-motion'
 import { Button } from '@/components/ui/Button'
 import { Input } from '@/components/ui/Input'
 import { stagger, springPop } from '@/lib/motion'
+import { AlertTriangle, Eye, EyeOff } from 'lucide-react'
 
 export default function LoginPage() {
   const router = useRouter()
@@ -30,17 +31,17 @@ export default function LoginPage() {
         router.push(data.redirect ?? '/dashboard')
         router.refresh()
       } else {
-        setError('Invalid email or password — try again')
+        setError('Invalid email or password. Try again.')
         setLoading(false)
       }
     } catch {
-      setError('Network error — check your connection')
+      setError('Network error. Check your connection.')
       setLoading(false)
     }
   }
 
   return (
-    <div className="min-h-dvh flex items-center justify-center px-4 py-12 app-canvas">
+    <main id="main-content" className="min-h-dvh flex items-center justify-center px-4 py-12 app-canvas">
       {/* Orchestrated entrance: one stagger container, children spring in */}
       <motion.div
         variants={stagger.container}
@@ -51,11 +52,10 @@ export default function LoginPage() {
         {/* ── Branding ── */}
         <motion.div variants={stagger.item} className="text-center mb-8">
           <motion.div
-            initial={{ opacity: 0, scale: 0.7, rotate: -8 }}
-            animate={{ opacity: 1, scale: 1, rotate: 0 }}
+            initial={{ opacity: 0, scale: 0.96 }}
+            animate={{ opacity: 1, scale: 1 }}
             transition={springPop}
-            className="w-14 h-14 rounded-2xl brand-gradient-animated flex items-center justify-center text-xl font-bold font-display text-[var(--primary-foreground)] mx-auto mb-4"
-            style={{ boxShadow: 'var(--shadow-glow)' }}
+            className="w-14 h-14 rounded-xl brand-gradient flex items-center justify-center text-xl font-bold font-display text-[var(--primary-foreground)] mx-auto mb-4"
             aria-hidden="true"
           >
             S
@@ -71,11 +71,10 @@ export default function LoginPage() {
           </p>
         </motion.div>
 
-        {/* ── Login card — floating glass with gradient ring ── */}
+        {/* Login card */}
         <motion.div
           variants={stagger.item}
-          className="glass-card gradient-border rounded-2xl p-6 sm:p-8"
-          style={{ boxShadow: 'var(--shadow-xl)' }}
+          className="solid-card rounded-xl p-6 sm:p-8"
         >
           <form onSubmit={handleSubmit} noValidate>
             <div className="space-y-5">
@@ -123,35 +122,22 @@ export default function LoginPage() {
                     onChange={e => setPassword(e.target.value)}
                     invalid={!!error}
                     required
-                    className="pr-11"
+                    className="pr-14"
                     aria-describedby={error ? 'login-error' : undefined}
                   />
                   <button
                     type="button"
                     onClick={() => setShowPw(v => !v)}
-                    className="absolute right-3 top-1/2 -translate-y-1/2 transition-[transform,opacity] hover:opacity-70 active:scale-[0.94] focus-visible:outline-none focus-visible:ring-2 focus-visible:ring-[var(--ring)] rounded"
+                    className="absolute right-1 top-1/2 inline-flex h-11 w-11 -translate-y-1/2 items-center justify-center rounded transition-[transform,opacity] hover:opacity-70 active:scale-[0.94] focus-visible:outline-none focus-visible:ring-2 focus-visible:ring-[var(--ring)]"
                     style={{
                       color: 'var(--text-tertiary)',
-                      minWidth: 24,
-                      minHeight: 24,
                     }}
                     tabIndex={0}
                     aria-label={showPw ? 'Hide password' : 'Show password'}
                   >
-                    {showPw ? (
-                      /* Eye-off icon */
-                      <svg width="16" height="16" viewBox="0 0 24 24" fill="none" stroke="currentColor" strokeWidth="2" strokeLinecap="round" strokeLinejoin="round" aria-hidden="true">
-                        <path d="M17.94 17.94A10.07 10.07 0 0 1 12 20c-7 0-11-8-11-8a18.45 18.45 0 0 1 5.06-5.94"/>
-                        <path d="M9.9 4.24A9.12 9.12 0 0 1 12 4c7 0 11 8 11 8a18.5 18.5 0 0 1-2.16 3.19"/>
-                        <line x1="1" y1="1" x2="23" y2="23"/>
-                      </svg>
-                    ) : (
-                      /* Eye icon */
-                      <svg width="16" height="16" viewBox="0 0 24 24" fill="none" stroke="currentColor" strokeWidth="2" strokeLinecap="round" strokeLinejoin="round" aria-hidden="true">
-                        <path d="M1 12s4-8 11-8 11 8 11 8-4 8-11 8-11-8-11-8z"/>
-                        <circle cx="12" cy="12" r="3"/>
-                      </svg>
-                    )}
+                    {showPw
+                      ? <EyeOff className="h-4 w-4" aria-hidden="true" />
+                      : <Eye className="h-4 w-4" aria-hidden="true" />}
                   </button>
                 </div>
               </div>
@@ -171,12 +157,7 @@ export default function LoginPage() {
                     className="flex items-center gap-2 text-sm rounded-xl px-4 py-3"
                     style={{ background: 'var(--error-bg)', color: 'var(--error-text)' }}
                   >
-                    {/* Warning icon — not color alone */}
-                    <svg width="14" height="14" viewBox="0 0 24 24" fill="none" stroke="currentColor" strokeWidth="2.5" strokeLinecap="round" strokeLinejoin="round" aria-hidden="true" style={{ flexShrink: 0 }}>
-                      <path d="M10.29 3.86L1.82 18a2 2 0 0 0 1.71 3h16.94a2 2 0 0 0 1.71-3L13.71 3.86a2 2 0 0 0-3.42 0z"/>
-                      <line x1="12" y1="9" x2="12" y2="13"/>
-                      <line x1="12" y1="17" x2="12.01" y2="17"/>
-                    </svg>
+                    <AlertTriangle className="h-4 w-4 shrink-0" aria-hidden="true" />
                     {error}
                   </motion.div>
                 )}
@@ -203,9 +184,9 @@ export default function LoginPage() {
           className="text-center text-xs mt-6"
           style={{ color: 'var(--text-tertiary)' }}
         >
-          Saadaa · Private access only
+          Saadaa Lister. Private team access.
         </motion.p>
       </motion.div>
-    </div>
+    </main>
   )
 }

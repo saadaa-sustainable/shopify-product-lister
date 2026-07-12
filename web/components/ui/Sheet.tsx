@@ -16,7 +16,7 @@ interface SheetProps {
 
 /**
  * Radix-backed slide-in sheet (used for the mobile nav drawer).
- * Glass surface, spring slide, backdrop dim + blur.
+ * Flat surface, spring slide, backdrop dim + blur.
  */
 export function Sheet({ open, onOpenChange, children, side = 'left', width = 280 }: SheetProps) {
   const isLeft = side === 'left';
@@ -39,15 +39,15 @@ export function Sheet({ open, onOpenChange, children, side = 'left', width = 280
             animate={{ x: 0, opacity: 1 }}
             exit={{ x: isLeft ? -width : width, opacity: 0.6 }}
             transition={{ type: 'spring', stiffness: 360, damping: 34 }}
-            className={cn('glass-card fixed top-0 bottom-0 z-[60] p-0 outline-none')}
+            className={cn('solid-card fixed top-0 bottom-0 z-[60] p-0 outline-none')}
             style={{
               [isLeft ? 'left' : 'right']: 0,
               width,
               maxWidth: '85vw',
-              borderLeft: isLeft ? 'none' : '1px solid var(--glass-border)',
-              borderRight: isLeft ? '1px solid var(--glass-border)' : 'none',
+              borderLeft: isLeft ? 'none' : '1px solid var(--border-primary)',
+              borderRight: isLeft ? '1px solid var(--border-primary)' : 'none',
               borderRadius: isLeft ? '0 var(--radius-xl) var(--radius-xl) 0' : 'var(--radius-xl) 0 0 var(--radius-xl)',
-              boxShadow: 'var(--shadow-xl)',
+              boxShadow: 'var(--shadow-sm)',
             }}
           >
             <DialogPrimitive.Description className="sr-only">Navigation drawer</DialogPrimitive.Description>

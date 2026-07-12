@@ -25,7 +25,7 @@ export { default as FileInfoDisplay } from './FileInfoDisplay';
 export { default as HelpTips } from './HelpTips';
 export { default as Skeleton } from './Skeleton';
 export { default as VirtualTable } from './VirtualTable';
-// Radix wrappers (Reef Aurora v3)
+// Radix-backed shared controls
 export { Sheet } from './Sheet';
 export { Avatar } from './Avatar';
 export { Separator } from './Separator';

@@ -31,7 +31,7 @@ export default function VirtualTable({ data, columns, rowHeight = 40, visibleRow
     <div
       ref={containerRef}
       onScroll={handleScroll}
-      className="overflow-x-auto rounded-xl border border-[var(--glass-border)] bg-[var(--glass-bg)] backdrop-blur-lg shadow-[var(--shadow-card)]"
+      className="overflow-x-auto rounded-xl border border-[var(--border-primary)] bg-[var(--bg-white)] shadow-[var(--shadow-card)]"
       style={{
         maxHeight: '360px',
         position: 'relative'
@@ -80,7 +80,7 @@ export default function VirtualTable({ data, columns, rowHeight = 40, visibleRow
                           isNumeric && 'font-mono tabular-nums',
                         )}
                       >
-                        {String(row[col] || '—')}
+                        {String(row[col] || 'Not set')}
                       </td>
                     );
                   })}

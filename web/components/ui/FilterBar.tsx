@@ -51,11 +51,11 @@ export function FilterBar({
   helpLabel = 'How does this work?',
 }: FilterBarProps) {
   return (
-    <div className="glass-card p-4 sm:p-5">
+    <div className="solid-card p-4 sm:p-5">
       <h2 className="font-semibold font-display text-xs sm:text-base mb-1 text-[var(--text-primary)]">
         {title}
       </h2>
-      <p className="text-[10px] sm:text-xs mb-2 text-[var(--text-tertiary)]">
+      <p className="text-xs mb-2 text-[var(--text-tertiary)]">
         {subtitle}
       </p>
       <div className="mb-3 sm:mb-4">
@@ -128,7 +128,7 @@ export function FilterBar({
       <div className="flex flex-col-reverse sm:flex-row sm:items-center gap-2 sm:gap-3 mt-3 sm:mt-4">
         <button
           onClick={onAddRule}
-          className="min-h-[44px] rounded-lg text-xs sm:text-sm font-semibold text-center sm:text-left text-[var(--reef-teal)] transition-colors hover:text-[var(--reef-cyan)] focus-visible:outline-none focus-visible:ring-2 focus-visible:ring-[var(--ring)]"
+          className="min-h-[44px] rounded-lg text-xs sm:text-sm font-semibold text-center sm:text-left text-[var(--brand-primary)] transition-colors hover:text-[var(--brand-hover)] focus-visible:outline-none focus-visible:ring-2 focus-visible:ring-[var(--ring)]"
         >
           + Add Rule
         </button>

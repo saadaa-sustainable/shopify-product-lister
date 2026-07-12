@@ -32,7 +32,7 @@ const toneIcon: Record<Tone, ReactNode> = {
   info: <Info className="w-4 h-4" />,
 };
 
-/* Reef Aurora status accents: bar + icon in the -mid tokens, chip in the -bg tints. */
+/* Semantic status accents: bar + icon use -mid tokens, chips use -bg tints. */
 const toneColor: Record<Tone, { chip: string; accent: string }> = {
   success: { chip: 'var(--success-bg)', accent: 'var(--success-mid)' },
   error:   { chip: 'var(--error-bg)',   accent: 'var(--error-mid)' },
@@ -90,7 +90,7 @@ export function ToastProvider({ children }: { children: ReactNode }) {
                 animate="visible"
                 exit="exit"
                 layout
-                className="relative flex items-center gap-3 overflow-hidden rounded-2xl border border-[var(--glass-border)] bg-[var(--glass-bg)] py-3 pl-4 pr-3 shadow-[var(--shadow-xl)] backdrop-blur-lg"
+                className="relative flex items-center gap-3 overflow-hidden rounded-xl border border-[var(--border-primary)] bg-[var(--bg-white)] py-3 pl-4 pr-3 shadow-[var(--shadow-sm)]"
                 style={{ pointerEvents: 'auto' }}
               >
                 {/* Status accent bar */}
@@ -111,7 +111,7 @@ export function ToastProvider({ children }: { children: ReactNode }) {
                 </span>
                 {t.action && (
                   <button
-                    className="min-h-[44px] shrink-0 rounded-lg px-3 text-xs font-bold text-[var(--reef-teal)] transition-[transform,opacity] active:scale-[0.98] hover:bg-[var(--accent-warm-tint)] focus-visible:outline-none focus-visible:ring-2 focus-visible:ring-[var(--ring)]"
+                    className="min-h-[44px] shrink-0 rounded-lg px-3 text-xs font-bold text-[var(--text-primary)] transition-[transform,opacity] active:scale-[0.98] hover:bg-[var(--bg-muted)] focus-visible:outline-none focus-visible:ring-2 focus-visible:ring-[var(--ring)]"
                     onClick={() => {
                       t.action!.onClick();
                       dismiss(t.id);

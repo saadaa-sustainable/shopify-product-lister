@@ -6,7 +6,7 @@ import * as DropdownMenuPrimitive from '@radix-ui/react-dropdown-menu';
 import { cn } from '@/lib/utils';
 
 /**
- * Reef Aurora dropdown — glass popover with spring-scale entrance.
+ * Minimal dropdown popover with spring-scale entrance.
  * Composable Radix parts; behavior (focus, typeahead, dismissal) is all Radix.
  */
 const DropdownMenu = DropdownMenuPrimitive.Root;
@@ -23,9 +23,9 @@ const DropdownMenuContent = forwardRef<
         ref={ref}
         sideOffset={sideOffset}
         className={cn(
-          'z-[50] min-w-[10rem] overflow-hidden rounded-2xl p-1.5',
-          'border border-[var(--glass-border)] bg-[var(--glass-bg)] backdrop-blur-lg',
-          'text-[var(--popover-foreground,var(--text-primary))] shadow-[var(--shadow-lg)]',
+          'z-[50] min-w-[10rem] overflow-hidden rounded-xl p-1.5',
+          'border border-[var(--border-primary)] bg-[var(--bg-white)]',
+          'text-[var(--popover-foreground,var(--text-primary))] shadow-[var(--shadow-sm)]',
           'origin-[var(--radix-dropdown-menu-content-transform-origin)] animate-spring-up',
           className,
         )}

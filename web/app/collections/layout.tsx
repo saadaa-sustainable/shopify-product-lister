@@ -11,7 +11,7 @@ export default async function CollectionsLayout({ children }: { children: React.
   return (
     <AppShell
       title="Collections"
-      subtitle="Create · Find · Update metafields"
+      subtitle="Create, find, and update metafields"
       user={user}
       current="collections"
     >

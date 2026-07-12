@@ -49,7 +49,7 @@ export default function CreateCollectionForm({ onBack, onCreated }: Props) {
       // processing the file (poll timed out → empty url), don't silently drop it.
       if (!json.url) {
         setImageSrc(null)
-        setError('Image is still processing on Shopify — wait a moment and re-upload before creating, or create without it and add the image later.')
+        setError('Image is still processing on Shopify. Wait a moment and re-upload before creating, or create without it and add the image later.')
         return
       }
       setImageSrc(json.url)
@@ -94,8 +94,8 @@ export default function CreateCollectionForm({ onBack, onCreated }: Props) {
 
   return (
     <div
-      className="rounded-xl sm:rounded-2xl border p-4 sm:p-6 space-y-5"
-      style={{ background: 'var(--surface)', borderColor: 'var(--border)', boxShadow: 'var(--shadow-sm)' }}
+      className="rounded-xl border p-4 sm:p-6 space-y-5"
+      style={{ background: 'var(--bg-white)', borderColor: 'var(--border-primary)' }}
     >
       {/* Header */}
       <div className="flex items-center justify-between">
@@ -153,11 +153,11 @@ export default function CreateCollectionForm({ onBack, onCreated }: Props) {
             <img src={cdnImg(imageSrc, 56)} width={56} height={56} alt="" loading="lazy" decoding="async" className="w-14 h-14 rounded-lg object-cover" />
           )}
           <label
-            className="inline-flex items-center gap-2 px-3 py-2 rounded-lg border text-sm font-medium cursor-pointer transition-colors hover:opacity-80"
-            style={{ borderColor: 'var(--border-mid)', color: 'var(--text2)', opacity: imageUploading ? 0.6 : 1 }}
+          className="inline-flex min-h-11 items-center gap-2 px-3 py-2 rounded-lg border text-sm font-medium cursor-pointer transition-colors hover:bg-[var(--bg-muted)] focus-within:ring-2 focus-within:ring-[var(--ring)]"
+          style={{ borderColor: 'var(--border-control)', color: 'var(--text2)', opacity: imageUploading ? 0.6 : 1 }}
           >
             {imageUploading ? 'Uploading…' : imageSrc ? 'Replace image' : 'Upload image'}
-            <input type="file" accept="image/*" className="hidden" onChange={handleImage} disabled={imageUploading} />
+            <input type="file" accept="image/*" className="sr-only" onChange={handleImage} disabled={imageUploading} />
           </label>
         </div>
       </div>
@@ -171,12 +171,12 @@ export default function CreateCollectionForm({ onBack, onCreated }: Props) {
               key={m}
               type="button"
               onClick={() => setMode(m)}
-              className="flex-1 py-2 rounded-lg text-sm font-semibold border transition-[transform,opacity] active:scale-[0.98]"
-              style={
-                mode === m
-                  ? { background: 'var(--accent)', color: 'var(--primary-foreground)', borderColor: 'var(--accent)' }
-                  : { background: 'var(--surface2)', color: 'var(--text2)', borderColor: 'var(--border2)' }
-              }
+          className="flex-1 py-2 rounded-lg text-sm font-semibold border transition-[transform,opacity] active:scale-[0.98]"
+          style={
+            mode === m
+                  ? { background: 'var(--text-primary)', color: 'var(--primary-foreground)', borderColor: 'var(--text-primary)' }
+                  : { background: 'var(--bg-white)', color: 'var(--text2)', borderColor: 'var(--border-primary)' }
+          }
               aria-pressed={mode === m}
             >
               {m === 'manual' ? 'Manual' : 'Smart'}

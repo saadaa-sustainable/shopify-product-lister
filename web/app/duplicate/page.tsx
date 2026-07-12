@@ -36,10 +36,10 @@ const DUPLICATE_TIPS = [
 const NEW_COLOR_TIPS = [
   { icon: <Palette className={ICON_CLASS} aria-hidden="true" />, text: 'Search products by tag (e.g. SDCP) to find the product family.' },
   { icon: <Check className={ICON_CLASS} aria-hidden="true" />, text: 'Select all products you want to launch new colors for.' },
-  { icon: <Tag className={ICON_CLASS} aria-hidden="true" />, text: 'Add one or more colors — each gets its own name, value, and SKU map.' },
-  { icon: <Droplet className={ICON_CLASS} aria-hidden="true" />, text: 'Enter RGB value (e.g. rgb(255,182,193)) — updates custom.product_variant_value.' },
+  { icon: <Tag className={ICON_CLASS} aria-hidden="true" />, text: 'Add one or more colors. Each gets its own name, value, and SKU map.' },
+  { icon: <Droplet className={ICON_CLASS} aria-hidden="true" />, text: 'Enter an RGB value, such as rgb(255,182,193), to update custom.product_variant_value.' },
   { icon: <Bookmark className={ICON_CLASS} aria-hidden="true" />, text: 'SKU suffix is auto-generated from each color name (e.g. "Blush Pink" → BP).' },
-  { icon: <Rocket className={ICON_CLASS} aria-hidden="true" />, text: 'Launch all colors at once — creates N colors × M products duplicates in one run.' },
+  { icon: <Rocket className={ICON_CLASS} aria-hidden="true" />, text: 'Launch all colors at once to create N colors × M product duplicates in one run.' },
 ]
 
 const DUPE_PHASE_LABELS = ['', 'Fetch source', 'Duplicating', 'Update metadata', 'Update prices']
@@ -337,7 +337,7 @@ export default function DuplicatePage() {
             setDoneProducts(total)
             if (data.success > 0) {
               setSelected(new Set()); setShowTransform(false); fireConfetti()
-              toast.show(`Duplicated ${data.success} product(s) as draft${data.failed > 0 ? ` · ${data.failed} failed` : ''}`, { tone: 'success' })
+              toast.show(`Duplicated ${data.success} product(s) as draft${data.failed > 0 ? `, ${data.failed} failed` : ''}`, { tone: 'success' })
             } else if (data.failed > 0) {
               toast.show(`Duplicate failed for ${data.failed} product(s)`, { tone: 'error' })
             }
@@ -369,7 +369,7 @@ export default function DuplicatePage() {
       if (!row.colorName.trim()) { setNcError('All colors require a name'); toast.show('All colors require a name', { tone: 'error' }); return }
       if (!row.colorValue.trim()) { setNcError('All colors require a color value'); toast.show('All colors require a color value', { tone: 'error' }); return }
       if (!row.skuSuffix.trim()) { setNcError('All colors require a SKU suffix'); toast.show('All colors require a SKU suffix', { tone: 'error' }); return }
-      if (!Object.keys(getRowFinalSkus(row)).length) { setNcError(`No SKUs for "${row.colorName}" — check tag prefix and sizes`); toast.show(`No SKUs for "${row.colorName}" — check tag prefix and sizes`, { tone: 'error' }); return }
+      if (!Object.keys(getRowFinalSkus(row)).length) { setNcError(`No SKUs for "${row.colorName}". Check the tag prefix and sizes.`); toast.show(`No SKUs for "${row.colorName}". Check the tag prefix and sizes.`, { tone: 'error' }); return }
     }
     setNcError(null)
     setNcShowConfirm(true)
@@ -432,7 +432,7 @@ export default function DuplicatePage() {
             setNcDoneProducts(total)
             if (data.success > 0) {
               setNcSelected(new Set()); setShowColorForm(false); fireConfetti()
-              toast.show(`Created ${data.success} product(s) as draft${data.failed > 0 ? ` · ${data.failed} failed` : ''}`, { tone: 'success' })
+              toast.show(`Created ${data.success} product(s) as draft${data.failed > 0 ? `, ${data.failed} failed` : ''}`, { tone: 'success' })
             } else if (data.failed > 0) {
               toast.show(`Launch failed for ${data.failed} product(s)`, { tone: 'error' })
             }
@@ -577,14 +577,14 @@ export default function DuplicatePage() {
           ].map(([k, v]) => (
             <div key={k} className="flex gap-2">
               <span style={{ color: 'var(--text-tertiary)' }}>{k}:</span>
-              <span style={{ color: k === 'Sheet tab' ? 'var(--accent-purple)' : 'var(--text-primary)' }}>{v}</span>
+              <span style={{ color: k === 'Sheet tab' ? 'var(--brand-primary)' : 'var(--text-primary)' }}>{v}</span>
             </div>
           ))}
         </div>
         <div className="space-y-1 mb-5">
           {selectedProducts.slice(0, 3).map((p, i) => (
             <p key={i} className="text-xs flex items-center gap-2" style={{ color: 'var(--text-secondary)' }}>
-              <span style={{ color: 'var(--text-tertiary)' }}>·</span>
+              <span className="sr-only">Product:</span>
               <span className="flex-1 truncate">{p.title}</span>
               {p.price && <span style={{ color: 'var(--text-tertiary)', fontVariantNumeric: 'tabular-nums' }}>₹{p.price}</span>}
             </p>
@@ -600,7 +600,7 @@ export default function DuplicatePage() {
       {/* ─── New Color confirm modal ─── */}
       <Modal open={ncShowConfirm} onClose={() => setNcShowConfirm(false)} title="Confirm New Color Launch">
         <p className="text-sm mb-4" style={{ color: 'var(--text-secondary)', fontVariantNumeric: 'tabular-nums' }}>
-          Creates <strong style={{ color: 'var(--accent-purple)' }}>{colorRows.length * ncSelected.size} duplicate(s)</strong> as DRAFT —{' '}
+          Creates <strong style={{ color: 'var(--brand-primary)' }}>{colorRows.length * ncSelected.size} duplicate(s)</strong> as DRAFT.{' '}
           <strong>{colorRows.length}</strong> color(s) × <strong>{ncSelected.size}</strong> product(s).
           Each duplicate: swaps color in title, removes media, sets metafields + SKUs + tags.
         </p>
@@ -615,17 +615,17 @@ export default function DuplicatePage() {
                 <div className="w-8 h-8 rounded-full border-2 flex-shrink-0" style={{ background: swatch ?? 'var(--border-soft)', borderColor: 'var(--border-strong)' }} />
                 <div className="flex-1 min-w-0">
                   <div className="flex items-center gap-2">
-                    <span className="text-[10px] font-bold" style={{ color: 'var(--text-tertiary)', fontVariantNumeric: 'tabular-nums' }}>#{i + 1}</span>
+                    <span className="text-xs font-bold" style={{ color: 'var(--text-tertiary)', fontVariantNumeric: 'tabular-nums' }}>#{i + 1}</span>
                     <p className="text-sm font-semibold truncate" style={{ color: 'var(--text-primary)' }}>{row.colorName}</p>
                   </div>
                   <p className="text-xs font-mono truncate" style={{ color: 'var(--text-tertiary)' }}>{row.colorValue}</p>
                 </div>
                 <div className="flex flex-wrap gap-1 max-w-[140px] justify-end">
                   {Object.values(finalSkus).slice(0, 3).map((sku, si) => (
-                    <span key={si} className="text-[9px] px-1.5 py-0.5 rounded font-mono" style={{ background: 'var(--accent-purple-bg)', color: 'var(--accent-purple)' }}>{sku}</span>
+                    <span key={si} className="text-xs px-1.5 py-0.5 rounded font-mono" style={{ background: 'var(--brand-tint)', color: 'var(--brand-primary)' }}>{sku}</span>
                   ))}
                   {Object.keys(finalSkus).length > 3 && (
-                    <span className="text-[9px] px-1.5 py-0.5 rounded font-mono" style={{ background: 'var(--bg-muted)', color: 'var(--text-tertiary)' }}>+{Object.keys(finalSkus).length - 3}</span>
+                    <span className="text-xs px-1.5 py-0.5 rounded font-mono" style={{ background: 'var(--bg-muted)', color: 'var(--text-tertiary)' }}>+{Object.keys(finalSkus).length - 3}</span>
                   )}
                 </div>
               </div>
@@ -637,7 +637,7 @@ export default function DuplicatePage() {
         <div className="space-y-1 mb-5">
           {ncSelectedProducts.slice(0, 3).map((p, i) => (
             <p key={i} className="text-xs flex items-center gap-2" style={{ color: 'var(--text-secondary)' }}>
-              <span style={{ color: 'var(--text-tertiary)' }}>·</span>
+              <span className="sr-only">Product:</span>
               <span className="flex-1 truncate">{p.title}</span>
               {p.price && <span style={{ color: 'var(--text-tertiary)', fontVariantNumeric: 'tabular-nums' }}>₹{p.price}</span>}
             </p>
@@ -658,7 +658,7 @@ export default function DuplicatePage() {
         {selectedBatch && (
           <>
             <p className="text-xs mb-4" style={{ color: 'var(--text-tertiary)', fontVariantNumeric: 'tabular-nums' }}>
-              {selectedBatch.count} products · ₹{selectedBatch.originalPrice} → ₹{selectedBatch.newPrice}
+              {selectedBatch.count} products, ₹{selectedBatch.originalPrice} to ₹{selectedBatch.newPrice}
             </p>
             {loadingBatchContent ? (
               <div className="flex items-center gap-2 text-sm" style={{ color: 'var(--text-tertiary)' }} aria-live="polite">
@@ -666,14 +666,14 @@ export default function DuplicatePage() {
               </div>
             ) : batchContent ? (
               <div className="space-y-2">
-                <div className="grid grid-cols-2 gap-2 p-3 rounded-lg text-xs font-semibold" style={{ background: 'var(--accent-purple-bg)', color: 'var(--accent-purple)' }}>
+                <div className="grid grid-cols-2 gap-2 p-3 rounded-lg text-xs font-semibold" style={{ background: 'var(--brand-tint)', color: 'var(--brand-primary)' }}>
                   <span className="truncate">{batchContent.header[0] || 'Original URL'}</span>
                   <span className="truncate">{batchContent.header[1] || 'New URL'}</span>
                 </div>
                 {batchContent.rows.map((row, i) => (
                   <div key={i} className="grid grid-cols-2 gap-2 p-3 rounded-lg border text-xs" style={{ borderColor: 'var(--border-soft)' }}>
-                    <a href={row[0]} target="_blank" rel="noopener noreferrer" className="truncate hover:underline" style={{ color: 'var(--accent-purple)' }}>{row[0]?.replace('https://saadaa.in/products/', '') || '-'}</a>
-                    <a href={row[1]} target="_blank" rel="noopener noreferrer" className="truncate hover:underline" style={{ color: 'var(--accent-purple)' }}>{row[1]?.replace('https://saadaa.in/products/', '') || '-'}</a>
+                    <a href={row[0]} target="_blank" rel="noopener noreferrer" className="truncate hover:underline" style={{ color: 'var(--brand-primary)' }}>{row[0]?.replace('https://saadaa.in/products/', '') || 'Not set'}</a>
+                    <a href={row[1]} target="_blank" rel="noopener noreferrer" className="truncate hover:underline" style={{ color: 'var(--brand-primary)' }}>{row[1]?.replace('https://saadaa.in/products/', '') || 'Not set'}</a>
                   </div>
                 ))}
               </div>

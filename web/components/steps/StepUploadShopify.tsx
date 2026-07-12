@@ -11,7 +11,7 @@ import PublishProgress from './PublishProgress'
 import VariantRow from './VariantRow'
 import { parseSkuMap } from '@/lib/product-payload'
 import { motion, AnimatePresence } from 'framer-motion'
-import { Rocket, AlertTriangle } from 'lucide-react'
+import { AlertTriangle, CheckCircle2, PackageCheck } from 'lucide-react'
 
 const EASE_OUT: [number, number, number, number] = [0.22, 1, 0.36, 1]
 
@@ -150,7 +150,6 @@ export default function StepUploadShopify() {
 
     const merged = [...state.keptOutcomes, ...outcomes].sort((a, b) => a.rowIndex - b.rowIndex)
     dispatch({ type: 'SET_UPLOAD_RESULTS', results: merged })
-    fireConfetti()
     notifyDone(outcomes)
     setUploading(false)
 
@@ -173,24 +172,11 @@ export default function StepUploadShopify() {
       })
   }
 
-  function fireConfetti() {
-    import('canvas-confetti').then(({ default: confetti }) => {
-      // Golden Hour burst palette — gold → amber → light gold + violet/terracotta accents
-      const colors = ['#F0C61E', '#E8A020', '#F5D93F', '#8B5CF6', '#C65D3B']
-      const end = Date.now() + 900
-      ;(function frame() {
-        confetti({ particleCount: 4, angle: 60, spread: 55, startVelocity: 45, scalar: 0.75, origin: { x: 0.02, y: 0.9 }, colors })
-        confetti({ particleCount: 4, angle: 120, spread: 55, startVelocity: 45, scalar: 0.75, origin: { x: 0.98, y: 0.9 }, colors })
-        if (Date.now() < end) requestAnimationFrame(frame)
-      })()
-    }).catch(() => {})
-  }
-
   function notifyDone(outcomes: UploadOutcome[]) {
     if (!('Notification' in window)) return
     const s = outcomes.filter(o => o.status === 'success').length
     const e = outcomes.filter(o => o.status === 'error').length
-    const msg = `${s} created · ${e} failed`
+    const msg = `${s} created, ${e} failed`
     if (Notification.permission === 'granted') {
       new Notification('Shopify upload complete', { body: msg, icon: '/favicon.ico' })
     } else if (Notification.permission === 'default') {
@@ -201,7 +187,15 @@ export default function StepUploadShopify() {
   }
 
   return (
-    <Card icon={<Rocket className="w-5 h-5" aria-hidden="true" />} title="Step 3 · Publish to Shopify" subtitle="Creates products via REST + GraphQL. Confirmation required.">
+    <Card icon={<PackageCheck className="w-5 h-5" aria-hidden="true" />} title="Publish to Shopify" subtitle="Creates draft products only after duplicate checks and confirmation.">
+
+      <div className="mb-5 flex flex-wrap items-center justify-between gap-2 rounded-lg border border-[var(--border-primary)] bg-[var(--brand-tint)] px-3 py-2.5">
+        <div>
+          <p className="text-sm font-semibold text-[var(--text-primary)]">{state.filename}</p>
+          <p className="text-xs text-[var(--text-secondary)]">Validated and ready for duplicate checks</p>
+        </div>
+        <span className="text-xs font-mono tabular-nums text-[var(--text-secondary)]">{total} products</span>
+      </div>
 
       {!allOk && (
         <motion.div
@@ -215,20 +209,25 @@ export default function StepUploadShopify() {
           <svg viewBox="0 0 24 24" fill="none" stroke="currentColor" strokeWidth={2} strokeLinecap="round" strokeLinejoin="round" className="w-4 h-4 mt-0.5 flex-shrink-0" aria-hidden="true">
             <path d="M10.29 3.86L1.82 18a2 2 0 0 0 1.71 3h16.94a2 2 0 0 0 1.71-3L13.71 3.86a2 2 0 0 0-3.42 0z" /><line x1="12" y1="9" x2="12" y2="13" /><line x1="12" y1="17" x2="12.01" y2="17" />
           </svg>
-          <p>Fix all validation issues in Step 2 before uploading.</p>
+          <p>Fix all validation issues before uploading.</p>
         </motion.div>
       )}
 
       {allOk && !uploading && !showConfirm && (
         <>
           {!checkDone && (
-            <Button
-              onClick={runDuplicateCheck}
-              loading={checking}
-              disabled={checking}
-            >
-              {checking ? 'Checking for duplicates…' : 'Check for duplicates'}
-            </Button>
+            <div className="flex flex-wrap gap-2">
+              <Button
+                onClick={runDuplicateCheck}
+                loading={checking}
+                disabled={checking}
+              >
+                {checking ? 'Checking for duplicates…' : 'Check for duplicates'}
+              </Button>
+              <Button variant="secondary" onClick={() => dispatch({ type: 'RESET' })} disabled={checking}>
+                Choose another file
+              </Button>
+            </div>
           )}
 
           <AnimatePresence mode="wait">
@@ -243,7 +242,7 @@ export default function StepUploadShopify() {
                 style={{ borderColor: 'color-mix(in srgb, var(--error-mid) 35%, transparent)', background: 'var(--error-bg)' }}
               >
                 <p className="text-sm font-semibold mb-2" style={{ color: 'var(--error-text)' }}>
-                  Upload blocked — {conflicts.length} duplicate{conflicts.length > 1 ? 's' : ''} found
+                  Upload blocked. {conflicts.length} duplicate{conflicts.length > 1 ? 's' : ''} found
                 </p>
                 <p className="text-xs mb-3" style={{ color: 'var(--text-tertiary)' }}>These products already exist in Shopify:</p>
                 <div className="space-y-1.5">
@@ -271,10 +270,8 @@ export default function StepUploadShopify() {
                 className="flex flex-col gap-3"
               >
                 <div className="flex items-center gap-2 text-sm" style={{ color: 'var(--success-text)' }}>
-                  <svg viewBox="0 0 24 24" fill="none" stroke="currentColor" strokeWidth={2.5} strokeLinecap="round" strokeLinejoin="round" className="w-4 h-4" aria-hidden="true">
-                    <path d="M20 6L9 17l-5-5" />
-                  </svg>
-                  No duplicates found — safe to upload.
+                  <CheckCircle2 className="w-4 h-4" aria-hidden="true" />
+                  No duplicates found. Safe to upload.
                 </div>
                 <Button
                   onClick={() => setShowConfirm(true)}
@@ -307,7 +304,7 @@ export default function StepUploadShopify() {
         <div className="rounded-xl px-4 py-3 mb-4 space-y-1.5" style={{ background: 'var(--bg-muted)' }}>
           {state.rows.slice(0, 3).map((r, i) => (
             <p key={i} className="text-xs flex items-center gap-2" style={{ color: 'var(--text-secondary)' }}>
-              <span style={{ color: 'var(--text-tertiary)' }} aria-hidden="true">·</span> {r.product_name}
+              <span style={{ color: 'var(--text-tertiary)' }} aria-hidden="true">-</span> {r.product_name}
             </p>
           ))}
           {total > 3 && <p className="text-xs tabular-nums" style={{ color: 'var(--text-tertiary)' }}>… and {total - 3} more</p>}

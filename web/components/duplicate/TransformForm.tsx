@@ -53,13 +53,13 @@ export function TransformForm({
     <div className="p-3 sm:p-4 rounded-xl border space-y-3 sm:space-y-4" style={{ background: 'var(--bg-surface)', borderColor: 'var(--border-soft)' }}>
       <div>
         <h3 className="text-xs sm:text-sm font-semibold" style={{ color: 'var(--text-primary)' }}>Transform Settings</h3>
-        <p className="text-[10px] sm:text-xs" style={{ color: 'var(--text-tertiary)' }}>Applies to DUPLICATE only</p>
+        <p className="text-xs mt-1" style={{ color: 'var(--text-tertiary)' }}>These settings apply only to duplicated products.</p>
       </div>
 
       <div className="grid grid-cols-2 gap-2 sm:gap-4">
         {FIELDS.map(({ label, key, placeholder }) => (
           <div key={key}>
-            <label className="block text-[10px] sm:text-xs font-medium mb-0.5 sm:mb-1" style={{ color: 'var(--text-secondary)' }}>{label}</label>
+            <label className="block text-xs font-medium mb-1" style={{ color: 'var(--text-secondary)' }}>{label}</label>
             <Input
               type="text"
               value={transform[key]}
@@ -70,7 +70,7 @@ export function TransformForm({
           </div>
         ))}
         <div className="col-span-2">
-          <label className="block text-[10px] sm:text-xs font-medium mb-0.5 sm:mb-1" style={{ color: 'var(--text-secondary)' }}>Sheet Tab Name *</label>
+          <label className="block text-xs font-medium mb-1" style={{ color: 'var(--text-secondary)' }}>Sheet Tab Name *</label>
           <Input
             type="text"
             value={transform.sheetTabName}
@@ -101,7 +101,7 @@ export function TransformForm({
           <ProgressPanel
             pct={pct}
             title={currentProductName || 'Starting…'}
-            detail={`${phaseMessage || 'Preparing…'} · Product ${doneProducts + 1} of ${duplicatingTotal}`}
+            detail={`${phaseMessage || 'Preparing…'}, product ${doneProducts + 1} of ${duplicatingTotal}`}
             phaseLabels={phaseLabels}
             currentPhase={currentPhase}
           />

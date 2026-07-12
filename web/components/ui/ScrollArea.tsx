@@ -6,7 +6,7 @@ import * as ScrollAreaPrimitive from '@radix-ui/react-scroll-area';
 import { cn } from '@/lib/utils';
 
 /**
- * Radix scroll area with a Reef brand-gradient scrollbar thumb.
+ * Radix scroll area with a quiet scrollbar thumb.
  */
 export const ScrollArea = forwardRef<
   ComponentRef<typeof ScrollAreaPrimitive.Root>,
@@ -47,9 +47,7 @@ export const ScrollBar = forwardRef<
       <ScrollAreaPrimitive.Thumb
         className={cn(
           'relative flex-1 rounded-full opacity-70 transition-opacity hover:opacity-100',
-          orientation === 'vertical'
-            ? 'bg-[linear-gradient(180deg,var(--reef-cyan),var(--reef-teal),var(--reef-emerald))]'
-            : 'bg-[linear-gradient(90deg,var(--reef-cyan),var(--reef-teal),var(--reef-emerald))]',
+          'bg-[var(--border-strong)]',
         )}
       />
     </ScrollAreaPrimitive.Scrollbar>

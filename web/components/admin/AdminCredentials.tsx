@@ -222,7 +222,7 @@ function PasswordCell({
               initial={{ opacity: 0, y: -4 }}
               animate={{ opacity: 1, y: 0 }}
               exit={{ opacity: 0 }}
-              className="text-[11px]"
+              className="text-xs"
               style={{ color: 'var(--error-text)' }}
               role="alert"
             >
@@ -236,7 +236,7 @@ function PasswordCell({
   return (
     <div className="flex items-center gap-1.5">
       <span className="font-mono text-xs tabular-nums" style={{ color: 'var(--text2)' }}>
-        {show ? password : '•'.repeat(Math.min(password.length, 12))}
+        {show ? password : 'Hidden'}
       </span>
       <button
         onClick={onToggleShow}

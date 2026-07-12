@@ -1,32 +1,32 @@
 import type { Metadata, Viewport } from 'next'
-import { Inter, Space_Grotesk, JetBrains_Mono } from 'next/font/google'
+import { Geist, Space_Grotesk, Geist_Mono } from 'next/font/google'
 import './globals.css'
 import { ToastProvider } from '@/components/ui/Toast'
-import AuroraBackground from '@/components/ui/AuroraBackground'
+import { MotionProvider } from '@/lib/motion'
 
-const inter = Inter({
+const geistSans = Geist({
   subsets: ['latin'],
-  variable: '--font-inter',
+  variable: '--font-geist-sans',
   display: 'swap',
 })
 
 // Display face for headings / brand moments (see h1–h4 + .font-display in globals.css)
 const spaceGrotesk = Space_Grotesk({
   subsets: ['latin'],
-  variable: '--font-display',
+  variable: '--font-display-face',
   display: 'swap',
 })
 
 // Mono face for SKUs, counts, tabular data (.font-mono in globals.css)
-const jetbrainsMono = JetBrains_Mono({
+const geistMono = Geist_Mono({
   subsets: ['latin'],
-  variable: '--font-mono',
+  variable: '--font-geist-mono',
   display: 'swap',
 })
 
 export const metadata: Metadata = {
-  title: 'Shopify Product Lister',
-  description: 'Bulk-upload products from Excel to Shopify',
+  title: 'Saadaa Lister',
+  description: 'Create, validate, and manage Shopify catalog operations.',
 }
 
 // Next 16 injects NO default viewport — without this, phones render at ~980px
@@ -42,30 +42,33 @@ export default function RootLayout({ children }: { children: React.ReactNode }) 
   return (
     <html
       lang="en"
-      className={`h-full antialiased ${inter.variable} ${spaceGrotesk.variable} ${jetbrainsMono.variable}`}
+      className={`h-full antialiased ${geistSans.variable} ${spaceGrotesk.variable} ${geistMono.variable}`}
     >
       <head>
         {/* Prevents dark-mode flash: runs before first paint, reads saved preference */}
         <script dangerouslySetInnerHTML={{ __html: `
           (function(){
             try {
-              if (localStorage.getItem('theme') === 'dark') {
+              var saved = localStorage.getItem('theme');
+              if (saved === 'dark' || (!saved && window.matchMedia('(prefers-color-scheme: dark)').matches)) {
                 document.documentElement.classList.add('dark');
               }
             } catch(e) {}
           })();
         `}} />
       </head>
-      {/* Background/color come from globals.css (html + body rules), so both
-          themes paint flash-free without an inline style. */}
       <body className="min-h-full flex flex-col">
-        {/* Fixed aurora field (z-0) — everything else lives above it */}
-        <AuroraBackground />
-        <div className="relative z-[1] flex min-h-full flex-1 flex-col">
-          <ToastProvider>
-            {children}
-          </ToastProvider>
-        </div>
+        <a
+          href="#main-content"
+          className="fixed left-4 top-3 z-[70] -translate-y-20 rounded-md bg-[var(--brand-primary)] px-4 py-2 text-sm font-semibold text-[var(--primary-foreground)] transition-transform focus:translate-y-0"
+        >
+          Skip to content
+        </a>
+        <MotionProvider>
+          <div className="relative flex min-h-full flex-1 flex-col">
+            <ToastProvider>{children}</ToastProvider>
+          </div>
+        </MotionProvider>
       </body>
     </html>
   )

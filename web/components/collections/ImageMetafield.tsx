@@ -2,6 +2,7 @@
 
 import { useState, useRef, useEffect } from 'react'
 import { Spinner } from '@/components/ui'
+import { Modal } from '@/components/ui/Modal'
 import { convertToWebP, fileToBase64 } from '@/lib/image-webp'
 import { cdnImg } from '@/lib/cdn'
 
@@ -32,6 +33,7 @@ export default function ImageMetafield({ multi, value, previews, filenameBase, o
   const [dragOver, setDragOver] = useState<number | null>(null)
   const [dragging, setDragging] = useState<number | null>(null)
   const [dropping, setDropping] = useState(false)
+  const [reorderAnnouncement, setReorderAnnouncement] = useState('')
   const dragIndex = useRef<number | null>(null)
 
   const gids: string[] = multi ? (Array.isArray(value) ? value : []) : value ? [value as string] : []
@@ -42,14 +44,6 @@ export default function ImageMetafield({ multi, value, previews, filenameBase, o
   undosRef.current = undos
 
   useEffect(() => () => { undosRef.current.forEach(u => clearTimeout(u.timer)) }, [])
-
-  // Esc closes lightbox
-  useEffect(() => {
-    if (!lightbox) return
-    const h = (e: KeyboardEvent) => { if (e.key === 'Escape') setLightbox(null) }
-    window.addEventListener('keydown', h)
-    return () => window.removeEventListener('keydown', h)
-  }, [lightbox])
 
   async function uploadOne(file: File, filename: string): Promise<{ gid: string; url: string }> {
     const { blob } = await convertToWebP(file)
@@ -144,6 +138,17 @@ export default function ImageMetafield({ multi, value, previews, filenameBase, o
     const [m] = arr.splice(from, 1)
     arr.splice(to, 0, m)
     onChange(arr, previews)
+    setReorderAnnouncement(`Image moved to position ${to + 1} of ${arr.length}.`)
+  }
+
+  function moveImage(from: number, offset: -1 | 1) {
+    const to = from + offset
+    if (to < 0 || to >= gids.length) return
+    const arr = [...gids]
+    const [moved] = arr.splice(from, 1)
+    arr.splice(to, 0, moved)
+    onChange(arr, previews)
+    setReorderAnnouncement(`Image moved to position ${to + 1} of ${arr.length}.`)
   }
 
   const reorderable = multi && gids.length > 1
@@ -159,7 +164,7 @@ export default function ImageMetafield({ multi, value, previews, filenameBase, o
         {gids.map((gid, i) => (
           <div
             key={gid}
-            className="relative group"
+            className={`relative group ${reorderable ? 'pb-12' : ''}`}
             draggable={reorderable}
             onDragStart={() => { if (reorderable) { dragIndex.current = i; setDragging(i) } }}
             onDragEnd={() => { setDragging(null); setDragOver(null); dragIndex.current = null }}
@@ -168,33 +173,46 @@ export default function ImageMetafield({ multi, value, previews, filenameBase, o
             style={{ opacity: dragging === i ? 0.4 : 1, transition: 'opacity 0.15s' }}
           >
             {previews[gid] ? (
-              // eslint-disable-next-line @next/next/no-img-element
-              <img
-                src={cdnImg(previews[gid], 96)}
-                width={96}
-                height={128}
-                alt=""
-                loading="lazy"
-                decoding="async"
+              <button
+                type="button"
                 onClick={() => setLightbox(previews[gid])}
-                className={`w-24 h-32 rounded-xl object-contain border cursor-zoom-in transition-transform ${reorderable ? 'cursor-grab active:cursor-grabbing' : ''}`}
-                style={{ borderColor: dragOver === i ? 'var(--accent)' : 'var(--border)', background: 'var(--bg-muted)', outline: dragOver === i ? '2px solid var(--accent)' : 'none' }}
-              />
+                aria-label={`Open image ${i + 1} preview`}
+                className="block rounded-xl focus-visible:outline-none focus-visible:ring-2 focus-visible:ring-[var(--ring)] focus-visible:ring-offset-2"
+              >
+                {/* eslint-disable-next-line @next/next/no-img-element */}
+                <img
+                  src={cdnImg(previews[gid], 96)}
+                  width={96}
+                  height={128}
+                  alt=""
+                  loading="lazy"
+                  decoding="async"
+                  className={`w-24 h-32 rounded-xl object-contain border cursor-zoom-in transition-transform ${reorderable ? 'cursor-grab active:cursor-grabbing' : ''}`}
+                  style={{ borderColor: dragOver === i ? 'var(--brand-primary)' : 'var(--border)', background: 'var(--bg-muted)', outline: dragOver === i ? '2px solid var(--brand-primary)' : 'none' }}
+                />
+              </button>
             ) : (
               <div className="w-24 h-32 rounded-xl flex flex-col items-center justify-center gap-1 border" style={{ background: 'var(--bg-muted)', borderColor: 'var(--border)', color: 'var(--text3)' }}>
                 <svg width="22" height="22" viewBox="0 0 24 24" fill="none" stroke="currentColor" strokeWidth="1.5" strokeLinecap="round" strokeLinejoin="round"><rect x="3" y="3" width="18" height="18" rx="2" /><circle cx="9" cy="9" r="2" /><path d="m21 15-3.1-3.1a2 2 0 0 0-2.8 0L6 21" /></svg>
-                <span className="text-[9px]">saved</span>
+                <span className="text-xs">saved</span>
               </div>
             )}
 
             {/* Position badge (multi) */}
             {multi && (
-              <span className="absolute top-1.5 left-1.5 text-[10px] font-bold w-5 h-5 flex items-center justify-center rounded-full pointer-events-none" style={{ background: 'rgba(0,0,0,0.55)', color: '#fff' }}>{i + 1}</span>
+              <span className="absolute top-1.5 left-1.5 text-xs font-bold min-w-5 h-5 px-1 flex items-center justify-center rounded pointer-events-none" style={{ background: 'rgba(0,0,0,0.64)', color: '#fff' }}>{i + 1}</span>
             )}
 
-            <button type="button" onClick={() => removeAt(gid)} aria-label="Remove image" className="absolute -top-2 -right-2 w-6 h-6 rounded-full flex items-center justify-center text-white transition-transform hover:scale-110 active:scale-95 shadow" style={{ background: 'var(--error-mid)' }}>
+            <button type="button" onClick={() => removeAt(gid)} aria-label={`Remove image ${i + 1}`} className="absolute -top-3 -right-3 w-11 h-11 rounded-full flex items-center justify-center text-white transition-transform hover:scale-105 active:scale-95 shadow focus-visible:outline-none focus-visible:ring-2 focus-visible:ring-[var(--ring)] focus-visible:ring-offset-2" style={{ background: 'var(--error-mid)' }}>
               <svg width="12" height="12" viewBox="0 0 24 24" fill="none" stroke="currentColor" strokeWidth="3" strokeLinecap="round" strokeLinejoin="round"><path d="M18 6 6 18M6 6l12 12" /></svg>
             </button>
+
+            {reorderable && (
+              <div className="absolute bottom-0 left-0 flex w-24 items-center justify-between" role="group" aria-label={`Reorder image ${i + 1}`}>
+                <button type="button" onClick={() => moveImage(i, -1)} disabled={i === 0} aria-label={`Move image ${i + 1} left`} className="inline-flex h-11 w-11 items-center justify-center rounded-lg border disabled:opacity-35 focus-visible:outline-none focus-visible:ring-2 focus-visible:ring-[var(--ring)]" style={{ borderColor: 'var(--border-control)', color: 'var(--text2)' }}>←</button>
+                <button type="button" onClick={() => moveImage(i, 1)} disabled={i === gids.length - 1} aria-label={`Move image ${i + 1} right`} className="inline-flex h-11 w-11 items-center justify-center rounded-lg border disabled:opacity-35 focus-visible:outline-none focus-visible:ring-2 focus-visible:ring-[var(--ring)]" style={{ borderColor: 'var(--border-control)', color: 'var(--text2)' }}>→</button>
+              </div>
+            )}
           </div>
         ))}
 
@@ -202,42 +220,41 @@ export default function ImageMetafield({ multi, value, previews, filenameBase, o
           onDragOver={e => { e.preventDefault(); if (dragIndex.current == null) setDropping(true) }}
           onDragLeave={() => setDropping(false)}
           onDrop={onDropFiles}
-          className="w-24 h-32 rounded-xl border-2 border-dashed flex flex-col items-center justify-center gap-1 cursor-pointer transition-colors hover:border-solid"
-          style={{ borderColor: dropping ? 'var(--accent)' : 'var(--border-mid)', background: dropping ? 'var(--accent-soft)' : 'transparent', color: dropping ? 'var(--text)' : 'var(--text3)' }}
+          className="w-24 h-32 rounded-xl border-2 border-dashed flex flex-col items-center justify-center gap-1 cursor-pointer transition-colors hover:border-solid focus-within:ring-2 focus-within:ring-[var(--ring)] focus-within:ring-offset-2"
+          style={{ borderColor: dropping ? 'var(--brand-primary)' : 'var(--border-mid)', background: dropping ? 'var(--brand-tint)' : 'transparent', color: dropping ? 'var(--text)' : 'var(--text3)' }}
         >
           {uploading ? (
             <Spinner size={22} label="Uploading image" />
           ) : (
             <>
               <svg width="22" height="22" viewBox="0 0 24 24" fill="none" stroke="currentColor" strokeWidth="2" strokeLinecap="round" strokeLinejoin="round"><path d="M12 5v14M5 12h14" /></svg>
-              <span className="text-[10px] font-medium text-center leading-tight px-1">{dropping ? 'Drop here' : multi ? 'Add / drop' : gids.length ? 'Replace' : 'Add / drop'}</span>
+              <span className="text-xs font-medium text-center leading-tight px-1">{dropping ? 'Drop here' : multi ? 'Add / drop' : gids.length ? 'Replace' : 'Add / drop'}</span>
             </>
           )}
-          <input type="file" accept="image/*" multiple={multi} className="hidden" onChange={onPick} disabled={uploading} />
+          <input type="file" accept="image/*" multiple={multi} className="sr-only" onChange={onPick} disabled={uploading} />
         </label>
       </div>
 
-      {reorderable && <p className="text-[11px]" style={{ color: 'var(--text3)' }}>Drag images to reorder · click to enlarge</p>}
+      {reorderable && <p className="text-xs" style={{ color: 'var(--text3)' }}>Drag images or use the arrow buttons to reorder. Open an image to enlarge it.</p>}
+      <p className="sr-only" role="status" aria-live="polite">{reorderAnnouncement}</p>
       {error && <p className="text-xs" style={{ color: 'var(--error-text)' }}>{error}</p>}
 
       {/* Undo toasts */}
       {undos.map(u => (
-        <div key={u.id} className="relative overflow-hidden flex items-center gap-2 px-3 py-1.5 rounded-lg border text-xs" style={{ background: 'var(--bg-white)', borderColor: 'var(--border)' }}>
-          <span style={{ color: 'var(--text2)' }}>Image removed</span>
-          <button type="button" onClick={() => undo(u.id)} className="ml-auto font-bold transition-opacity hover:opacity-70" style={{ color: 'var(--text-link)' }}>Undo</button>
-          <span className="cmf-countdown-bar absolute bottom-0 left-0 h-0.5" style={{ background: 'var(--accent)' }} />
+        <div key={u.id} role="status" aria-live="polite" className="relative overflow-hidden flex items-center gap-2 px-3 py-1.5 rounded-lg border text-xs" style={{ background: 'var(--bg-white)', borderColor: 'var(--border)' }}>
+          <span style={{ color: 'var(--text2)' }}>Image removed. Undo available for 10 seconds.</span>
+          <button type="button" onClick={() => undo(u.id)} className="ml-auto min-h-11 px-2 font-bold transition-opacity hover:opacity-70 focus-visible:outline-none focus-visible:ring-2 focus-visible:ring-[var(--ring)]" style={{ color: 'var(--text-link)' }}>Undo</button>
+          <span className="cmf-countdown-bar absolute bottom-0 left-0 h-0.5" style={{ background: 'var(--brand-primary)' }} />
         </div>
       ))}
 
-      {/* Lightbox */}
-      {lightbox && (
-        <div className="fixed inset-0 z-[60] flex items-center justify-center p-4" style={{ background: 'rgba(0,0,0,0.88)' }} onClick={() => setLightbox(null)}>
-          {/* eslint-disable-next-line @next/next/no-img-element */}
-          <img src={lightbox} alt="" className="rounded-xl object-contain" style={{ maxWidth: '92vw', maxHeight: '88vh' }} onClick={e => e.stopPropagation()} />
-          <button onClick={() => setLightbox(null)} aria-label="Close" className="absolute top-4 right-4 w-10 h-10 flex items-center justify-center rounded-full text-white text-xl" style={{ background: 'rgba(255,255,255,0.18)' }}>×</button>
-          <p className="absolute bottom-5 text-xs" style={{ color: 'rgba(255,255,255,0.45)' }}>Press Esc to close</p>
-        </div>
-      )}
+      {/* Keyboard-accessible lightbox with focus trap and Escape handling. */}
+      <Modal open={Boolean(lightbox)} onClose={() => setLightbox(null)} title="Image preview" width={900}>
+        {lightbox && (
+          // eslint-disable-next-line @next/next/no-img-element
+          <img src={lightbox} alt="Selected collection metafield" className="mx-auto rounded-xl object-contain" style={{ maxWidth: '100%', maxHeight: '72vh' }} />
+        )}
+      </Modal>
     </div>
   )
 }

@@ -249,7 +249,7 @@ export default function BulkEditor({ ids, onBack, onOpenDetail }: Props) {
                           )}
                           <div className="min-w-0">
                             <p className="font-semibold truncate" style={{ color: 'var(--text)' }}>{row.title}</p>
-                            <p className="text-[11px]" style={{ color: 'var(--text3)' }}>{row.isSmart ? 'Smart' : 'Manual'}</p>
+                            <p className="text-xs" style={{ color: 'var(--text3)' }}>{row.isSmart ? 'Smart' : 'Manual'}</p>
                           </div>
                         </div>
                       </td>
@@ -259,7 +259,7 @@ export default function BulkEditor({ ids, onBack, onOpenDetail }: Props) {
                             kind={col.kind}
                             value={val(row, col.field)}
                             widthClass={col.width}
-                            aria-label={`${col.label} — ${row.title}`}
+                            aria-label={`${col.label}: ${row.title}`}
                             onChange={v => setVal(row.id, col.field, v)}
                           />
                         </td>
@@ -269,9 +269,9 @@ export default function BulkEditor({ ids, onBack, onOpenDetail }: Props) {
                           Metafields
                           <svg width="12" height="12" viewBox="0 0 24 24" fill="none" stroke="currentColor" strokeWidth="2.4" strokeLinecap="round" strokeLinejoin="round" style={{ transform: isOpen ? 'rotate(180deg)' : 'none', transition: 'transform 0.2s' }}><path d="m6 9 6 6 6-6" /></svg>
                         </button>
-                        <button onClick={() => onOpenDetail({ id: row.id, title: row.title })} className="inline-flex items-center gap-1 text-[11px] mt-1 hover:opacity-70" style={{ color: 'var(--text3)' }}>Open full <ExternalLink className="w-3 h-3" /></button>
-                        {status === 'ok' && <span className="flex items-center gap-1 text-[11px] mt-1" style={{ color: 'var(--success-text)' }}><Check className="w-3 h-3" /> saved</span>}
-                        {status && status !== 'ok' && <span className="block text-[11px] mt-1" style={{ color: 'var(--error-text)' }}>{status}</span>}
+                        <button onClick={() => onOpenDetail({ id: row.id, title: row.title })} className="inline-flex items-center gap-1 text-xs mt-1 hover:opacity-70 focus-visible:outline-none focus-visible:ring-2 focus-visible:ring-[var(--ring)]" style={{ color: 'var(--text3)' }}>Open full <ExternalLink className="w-3 h-3" /></button>
+                        {status === 'ok' && <span className="flex items-center gap-1 text-xs mt-1" style={{ color: 'var(--success-text)' }}><Check className="w-3 h-3" /> saved</span>}
+                        {status && status !== 'ok' && <span className="block text-xs mt-1" style={{ color: 'var(--error-text)' }}>{status}</span>}
                       </td>
                     </tr>
                     {isOpen && (
@@ -318,7 +318,7 @@ export default function BulkEditor({ ids, onBack, onOpenDetail }: Props) {
                   )}
                   <div className="min-w-0">
                     <p className="font-semibold truncate text-sm" style={{ color: 'var(--text)' }}>{row.title}</p>
-                    <p className="text-[11px]" style={{ color: 'var(--text3)' }}>{row.isSmart ? 'Smart' : 'Manual'}</p>
+                    <p className="text-xs" style={{ color: 'var(--text3)' }}>{row.isSmart ? 'Smart' : 'Manual'}</p>
                   </div>
                 </div>
 
@@ -326,12 +326,12 @@ export default function BulkEditor({ ids, onBack, onOpenDetail }: Props) {
                 <div className="space-y-2.5">
                   {COLUMNS.map(col => (
                     <div key={col.field}>
-                      <label className="block text-[11px] font-bold uppercase tracking-wider mb-1" style={{ color: 'var(--text2)' }}>{col.label}</label>
+                      <label className="block text-xs font-bold uppercase tracking-wide mb-1" style={{ color: 'var(--text2)' }}>{col.label}</label>
                       <BulkEditorField
                         kind={col.kind}
                         value={val(row, col.field)}
                         widthClass="w-full"
-                        aria-label={`${col.label} — ${row.title}`}
+                        aria-label={`${col.label}: ${row.title}`}
                         onChange={v => setVal(row.id, col.field, v)}
                       />
                     </div>
@@ -345,8 +345,8 @@ export default function BulkEditor({ ids, onBack, onOpenDetail }: Props) {
                     <svg width="12" height="12" viewBox="0 0 24 24" fill="none" stroke="currentColor" strokeWidth="2.4" strokeLinecap="round" strokeLinejoin="round" style={{ transform: isOpen ? 'rotate(180deg)' : 'none', transition: 'transform 0.2s' }}><path d="m6 9 6 6 6-6" /></svg>
                   </button>
                   <button onClick={() => onOpenDetail({ id: row.id, title: row.title })} className="inline-flex items-center gap-1 text-xs pt-2 hover:opacity-70" style={{ color: 'var(--text3)' }}>Open full <ExternalLink className="w-3 h-3" /></button>
-                  {status === 'ok' && <span className="inline-flex items-center gap-1 text-[11px] pt-2" style={{ color: 'var(--success-text)' }}><Check className="w-3 h-3" /> saved</span>}
-                  {status && status !== 'ok' && <span className="inline-flex items-center text-[11px] pt-2" style={{ color: 'var(--error-text)' }}>{status}</span>}
+                  {status === 'ok' && <span className="inline-flex items-center gap-1 text-xs pt-2" style={{ color: 'var(--success-text)' }}><Check className="w-3 h-3" /> saved</span>}
+                  {status && status !== 'ok' && <span className="inline-flex items-center text-xs pt-2" style={{ color: 'var(--error-text)' }}>{status}</span>}
                 </div>
 
                 {/* Metafields (expanded) */}
@@ -374,8 +374,8 @@ export default function BulkEditor({ ids, onBack, onOpenDetail }: Props) {
 
       {/* Sticky save bar */}
       {!loading && rows.length > 0 && (
-        <div className="fixed bottom-0 left-0 right-0 z-30 border-t backdrop-blur" style={{ background: 'color-mix(in srgb, var(--bg-base) 88%, transparent)', borderColor: 'var(--border)' }}>
-          <div className="max-w-6xl mx-auto px-4 py-3 flex items-center gap-3">
+        <div className="fixed bottom-0 left-0 right-0 z-30 border-t md:left-60 pb-safe" style={{ background: 'var(--bg-base)', borderColor: 'var(--border)' }}>
+          <div className="max-w-6xl mx-auto px-4 py-2.5 flex flex-wrap items-center gap-2 sm:gap-3">
             <span className="text-xs" style={{ color: 'var(--text3)' }}>
               {changes.length > 0 ? `${changes.length} collection${changes.length === 1 ? '' : 's'} changed` : 'No changes'}
             </span>

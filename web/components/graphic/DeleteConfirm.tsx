@@ -14,7 +14,12 @@ interface DeleteConfirmProps {
 export default function DeleteConfirm({ open, count, productTitle, onCancel, onConfirm }: DeleteConfirmProps) {
   const plural = count !== 1
   return (
-    <Modal open={open} onClose={onCancel} width={360}>
+    <Modal
+      open={open}
+      onClose={onCancel}
+      width={360}
+      title={`Delete ${count > 1 ? `${count} ` : ''}image${plural ? 's' : ''}?`}
+    >
       <div className="flex flex-col items-center text-center">
         <div
           className="w-12 h-12 rounded-full flex items-center justify-center mb-4"
@@ -25,9 +30,6 @@ export default function DeleteConfirm({ open, count, productTitle, onCancel, onC
             <polyline points="3 6 5 6 21 6" /><path d="M19 6l-1 14a2 2 0 0 1-2 2H8a2 2 0 0 1-2-2L5 6" /><path d="M10 11v6" /><path d="M14 11v6" /><path d="M9 6V4a1 1 0 0 1 1-1h4a1 1 0 0 1 1 1v2" />
           </svg>
         </div>
-        <h3 className="font-bold text-base mb-1" style={{ color: 'var(--text)' }}>
-          Delete {count > 1 ? <span className="tabular-nums">{count} </span> : ''}image{plural ? 's' : ''}?
-        </h3>
         {productTitle && (
           <p className="text-xs mb-1 truncate max-w-full px-2" style={{ color: 'var(--text2)' }}>{productTitle}</p>
         )}

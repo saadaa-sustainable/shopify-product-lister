@@ -15,7 +15,8 @@ export const Input = forwardRef<HTMLInputElement, InputProps>(function Input(
     <input
       ref={ref}
       className={cn('input', className)}
-      style={invalid ? { borderColor: 'var(--error-text)', boxShadow: '0 0 0 3px rgba(220,38,38,0.14)', ...style } : style}
+      aria-invalid={invalid || undefined}
+      style={invalid ? { borderColor: 'var(--error-text)', boxShadow: '0 0 0 3px color-mix(in srgb, var(--error-text) 14%, transparent)', ...style } : style}
       {...rest}
     />
   );

@@ -236,17 +236,18 @@ function MetaobjectCreateForm({ definitionId, typeName, onCancel, onCreated }: {
         <div className="space-y-2.5 max-h-80 overflow-auto pr-1">
           {fields.map(f => (
             <div key={f.key}>
-              <label className="block text-xs font-medium mb-1" style={{ color: 'var(--text2)' }}>{humanize(f.name)}</label>
+              <label htmlFor={f.type === 'product_reference' ? undefined : `metaobject-create-${definitionId.replace(/[^a-zA-Z0-9_-]/g, '-')}-${f.key}`} className="block text-xs font-medium mb-1" style={{ color: 'var(--text2)' }}>{humanize(f.name)}</label>
               {f.type === 'multi_line_text_field' ? (
-                <Textarea rows={2} value={values[f.key] ?? ''} onChange={e => set(f.key, e.target.value)} className={compact} style={{ minHeight: undefined }} />
+                <Textarea id={`metaobject-create-${definitionId.replace(/[^a-zA-Z0-9_-]/g, '-')}-${f.key}`} rows={2} value={values[f.key] ?? ''} onChange={e => set(f.key, e.target.value)} className={compact} style={{ minHeight: undefined }} />
               ) : f.type === 'product_reference' ? (
                 <MoProductField
                   value={values[f.key] ?? ''}
                   label={productLabels[f.key]}
+                  fieldLabel={humanize(f.name)}
                   onChange={(gid, lbl) => { set(f.key, gid); setProductLabels(p => ({ ...p, [f.key]: lbl })) }}
                 />
               ) : (
-                <Input value={values[f.key] ?? ''} onChange={e => set(f.key, e.target.value)} className={compact} />
+                <Input id={`metaobject-create-${definitionId.replace(/[^a-zA-Z0-9_-]/g, '-')}-${f.key}`} value={values[f.key] ?? ''} onChange={e => set(f.key, e.target.value)} className={compact} />
               )}
             </div>
           ))}
@@ -266,9 +267,10 @@ function MetaobjectCreateForm({ definitionId, typeName, onCancel, onCreated }: {
 }
 
 // Single product picker used inside metaobject create forms.
-function MoProductField({ value, label, onChange }: {
+function MoProductField({ value, label, fieldLabel, onChange }: {
   value: string
   label?: string
+  fieldLabel: string
   onChange: (gid: string, label: string) => void
 }) {
   const [q, setQ] = useState('')
@@ -299,7 +301,7 @@ function MoProductField({ value, label, onChange }: {
   return (
     <div className="space-y-1.5">
       <div className="flex gap-2">
-        <Input value={q} onChange={e => setQ(e.target.value)} onKeyDown={e => { if (e.key === 'Enter') { e.preventDefault(); run() } }} placeholder="Search product…" aria-label="Search product" className="min-h-[36px] px-2.5 py-1.5 text-sm" />
+        <Input value={q} onChange={e => setQ(e.target.value)} onKeyDown={e => { if (e.key === 'Enter') { e.preventDefault(); run() } }} placeholder="Search product…" aria-label={`Search ${fieldLabel}`} className="min-h-[36px] px-2.5 py-1.5 text-sm" />
         <Button type="button" size="sm" variant="secondary" onClick={run} loading={loading} className="shrink-0">Find</Button>
       </div>
       {openList && results.length > 0 && (
@@ -383,13 +385,13 @@ function MetaobjectEditForm({ id, onCancel, onSaved }: {
         <div className="space-y-2.5 max-h-80 overflow-auto pr-1">
           {fields.map(f => (
             <div key={f.key}>
-              <label className="block text-xs font-medium mb-1" style={{ color: 'var(--text2)' }}>{humanize(f.name)}</label>
+              <label htmlFor={f.type === 'product_reference' ? undefined : `metaobject-edit-${id.replace(/[^a-zA-Z0-9_-]/g, '-')}-${f.key}`} className="block text-xs font-medium mb-1" style={{ color: 'var(--text2)' }}>{humanize(f.name)}</label>
               {f.type === 'multi_line_text_field' ? (
-                <Textarea rows={2} value={values[f.key] ?? ''} onChange={e => set(f.key, e.target.value)} className={compact} style={{ minHeight: undefined }} />
+                <Textarea id={`metaobject-edit-${id.replace(/[^a-zA-Z0-9_-]/g, '-')}-${f.key}`} rows={2} value={values[f.key] ?? ''} onChange={e => set(f.key, e.target.value)} className={compact} style={{ minHeight: undefined }} />
               ) : f.type === 'product_reference' ? (
-                <MoProductField value={values[f.key] ?? ''} label={productLabels[f.key]} onChange={(gid, lbl) => { set(f.key, gid); setProductLabels(p => ({ ...p, [f.key]: lbl })) }} />
+                <MoProductField value={values[f.key] ?? ''} label={productLabels[f.key]} fieldLabel={humanize(f.name)} onChange={(gid, lbl) => { set(f.key, gid); setProductLabels(p => ({ ...p, [f.key]: lbl })) }} />
               ) : (
-                <Input value={values[f.key] ?? ''} onChange={e => set(f.key, e.target.value)} className={compact} />
+                <Input id={`metaobject-edit-${id.replace(/[^a-zA-Z0-9_-]/g, '-')}-${f.key}`} value={values[f.key] ?? ''} onChange={e => set(f.key, e.target.value)} className={compact} />
               )}
             </div>
           ))}
