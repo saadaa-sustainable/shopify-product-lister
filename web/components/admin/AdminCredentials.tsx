@@ -2,9 +2,10 @@
 
 import { useState } from 'react'
 import { motion, AnimatePresence } from 'framer-motion'
-import { Button } from '@/components/ui/Button'
+import { Eye, EyeOff, Pencil, Check, X } from 'lucide-react'
 import { Input } from '@/components/ui/Input'
 import { Badge } from '@/components/ui/Badge'
+import { Spinner } from '@/components/ui/Spinner'
 import { useToast } from '@/components/ui/Toast'
 import { stagger } from '@/lib/motion'
 
@@ -23,24 +24,14 @@ const ROLE_META: Record<string, { label: string; tone: BadgeTone }> = {
   graphic:  { label: 'Graphic',  tone: 'default' },
 }
 
-// SVG eye icons — accessible, no emoji
-function EyeIcon({ open }: { open: boolean }) {
-  if (open) {
-    return (
-      <svg width="16" height="16" viewBox="0 0 24 24" fill="none" stroke="currentColor" strokeWidth="2" strokeLinecap="round" strokeLinejoin="round" aria-hidden="true">
-        <path d="M17.94 17.94A10.07 10.07 0 0 1 12 20c-7 0-11-8-11-8a18.45 18.45 0 0 1 5.06-5.94" />
-        <path d="M9.9 4.24A9.12 9.12 0 0 1 12 4c7 0 11 8 11 8a18.5 18.5 0 0 1-2.16 3.19" />
-        <line x1="1" y1="1" x2="23" y2="23" />
-      </svg>
-    )
-  }
-  return (
-    <svg width="16" height="16" viewBox="0 0 24 24" fill="none" stroke="currentColor" strokeWidth="2" strokeLinecap="round" strokeLinejoin="round" aria-hidden="true">
-      <path d="M1 12s4-8 11-8 11 8 11 8-4 8-11 8-11-8-11-8z" />
-      <circle cx="12" cy="12" r="3" />
-    </svg>
-  )
-}
+const focusRing =
+  'focus-visible:outline-none focus-visible:ring-2 focus-visible:ring-[var(--ring)] focus-visible:ring-offset-2'
+
+const iconBtn =
+  `flex h-11 w-11 shrink-0 items-center justify-center rounded-lg transition-colors disabled:cursor-not-allowed disabled:opacity-50 ${focusRing}`
+
+const iconBtnQuiet =
+  `${iconBtn} text-[var(--text-tertiary)] hover:bg-[var(--bg-muted)] hover:text-[var(--text-primary)]`
 
 export default function AdminCredentials({ users }: { users: UserRecord[] }) {
   const { show } = useToast()
@@ -95,195 +86,114 @@ export default function AdminCredentials({ users }: { users: UserRecord[] }) {
   const roleMeta = (role: string) => ROLE_META[role] ?? ROLE_META.uploader
 
   return (
-    <div className="space-y-2">
-      {/* Desktop table */}
-      <div className="hidden sm:block overflow-x-auto rounded-xl border" style={{ borderColor: 'var(--border)' }}>
-        <table className="w-full text-sm" style={{ minWidth: '520px' }}>
-          <thead>
-            <tr style={{ background: 'var(--surface2)' }}>
-              {['Name', 'Email', 'Password', 'Role', ''].map(h => (
-                <th key={h} className="px-3 py-2.5 text-left text-xs font-semibold uppercase tracking-wide" style={{ color: 'var(--text3)' }}>{h}</th>
-              ))}
-            </tr>
-          </thead>
-          <motion.tbody variants={stagger.container} initial="hidden" animate="visible">
-            {users.map(u => {
-              const rm = roleMeta(u.role)
-              const isEditing = u.email in editing
-              const isSaving  = saving === u.email
-              return (
-                <motion.tr key={u.email} variants={stagger.item} className="border-t" style={{ borderColor: 'var(--border)' }}>
-                  <td className="px-3 py-2.5 font-semibold text-xs whitespace-nowrap" style={{ color: 'var(--text)' }}>{u.name}</td>
-                  <td className="px-3 py-2.5 text-xs tabular-nums" style={{ color: 'var(--text2)' }}>{u.email}</td>
-                  <td className="px-3 py-2.5 min-w-[160px]">
-                    <PasswordCell
-                      show={!!showPw[u.email]}
-                      password={pwOverrides[u.email] ?? u.password}
-                      editing={isEditing ? editing[u.email] : undefined}
-                      error={error[u.email]}
-                      onToggleShow={() => toggleShow(u.email)}
-                      onChange={v => setEditing(e => ({ ...e, [u.email]: v }))}
-                      onEnter={() => savePassword(u.email)}
-                      onEsc={() => cancelEdit(u.email)}
-                    />
-                  </td>
-                  <td className="px-3 py-2.5">
-                    <Badge tone={rm.tone}>{rm.label}</Badge>
-                  </td>
-                  <td className="px-3 py-2.5 whitespace-nowrap">
-                    <ActionButtons
-                      isEditing={isEditing}
-                      isSaving={isSaving}
-                      onEdit={() => startEdit(u.email)}
-                      onSave={() => savePassword(u.email)}
-                      onCancel={() => cancelEdit(u.email)}
-                    />
-                  </td>
-                </motion.tr>
-              )
-            })}
-          </motion.tbody>
-        </table>
-      </div>
-
-      {/* Mobile cards */}
-      <motion.div className="sm:hidden space-y-2" variants={stagger.container} initial="hidden" animate="visible">
-        {users.map(u => {
-          const rm = roleMeta(u.role)
-          const isEditing = u.email in editing
-          const isSaving  = saving === u.email
-          return (
-            <motion.div key={u.email} variants={stagger.item} className="rounded-xl border p-3 space-y-2" style={{ background: 'var(--surface)', borderColor: 'var(--border)' }}>
-              <div className="flex items-start justify-between gap-2">
-                <div className="min-w-0">
-                  <p className="font-semibold text-sm truncate" style={{ color: 'var(--text)' }}>{u.name}</p>
-                  <p className="text-xs truncate tabular-nums" style={{ color: 'var(--text3)' }}>{u.email}</p>
+    <motion.ul
+      variants={stagger.container}
+      initial="hidden"
+      animate="visible"
+      className="overflow-hidden rounded-xl border border-[var(--border-primary)]"
+      aria-label="Team credentials"
+    >
+      {users.map(u => {
+        const rm = roleMeta(u.role)
+        const isEditing = u.email in editing
+        const isSaving  = saving === u.email
+        const revealed  = !!showPw[u.email]
+        return (
+          <motion.li
+            key={u.email}
+            variants={stagger.item}
+            className="border-b border-[var(--border-soft)] px-3 py-2 last:border-b-0 sm:px-4"
+          >
+            <div className="flex min-h-[52px] flex-wrap items-center gap-x-3 gap-y-2">
+              {/* Identity */}
+              <div className="min-w-0 flex-1 basis-44">
+                <div className="flex items-center gap-2">
+                  <p className="truncate text-sm font-semibold text-[var(--text-primary)]">{u.name}</p>
+                  <Badge tone={rm.tone}>{rm.label}</Badge>
                 </div>
-                <Badge tone={rm.tone}>{rm.label}</Badge>
+                <p className="truncate text-xs text-[var(--text-tertiary)]">{u.email}</p>
               </div>
-              <div className="space-y-1">
-                <PasswordCell
-                  show={!!showPw[u.email]}
-                  password={pwOverrides[u.email] ?? u.password}
-                  editing={isEditing ? editing[u.email] : undefined}
-                  error={error[u.email]}
-                  onToggleShow={() => toggleShow(u.email)}
-                  onChange={v => setEditing(e => ({ ...e, [u.email]: v }))}
-                  onEnter={() => savePassword(u.email)}
-                  onEsc={() => cancelEdit(u.email)}
-                />
-                <div className="flex justify-end">
-                  <ActionButtons
-                    isEditing={isEditing}
-                    isSaving={isSaving}
-                    onEdit={() => startEdit(u.email)}
-                    onSave={() => savePassword(u.email)}
-                    onCancel={() => cancelEdit(u.email)}
-                  />
-                </div>
+
+              {/* Password cluster — right-aligned on all breakpoints */}
+              <div className="ml-auto flex shrink-0 items-center gap-1.5">
+                {isEditing ? (
+                  <>
+                    <label className="sr-only" htmlFor={`pw-${u.email}`}>New password for {u.name}</label>
+                    <Input
+                      id={`pw-${u.email}`}
+                      type="text"
+                      value={editing[u.email]}
+                      onChange={e => setEditing(ed => ({ ...ed, [u.email]: e.target.value }))}
+                      onKeyDown={e => { if (e.key === 'Enter') savePassword(u.email); if (e.key === 'Escape') cancelEdit(u.email) }}
+                      invalid={!!error[u.email]}
+                      className="w-36 font-mono text-xs sm:w-44"
+                      autoFocus
+                    />
+                    <button
+                      type="button"
+                      onClick={() => savePassword(u.email)}
+                      disabled={isSaving}
+                      aria-label={`Save password for ${u.name}`}
+                      className={`${iconBtn} bg-[var(--brand-primary)] text-[var(--primary-foreground)] hover:bg-[var(--brand-hover)]`}
+                    >
+                      {isSaving
+                        ? <Spinner size={14} label={`Saving password for ${u.name}`} />
+                        : <Check className="h-4 w-4" aria-hidden="true" />}
+                    </button>
+                    <button
+                      type="button"
+                      onClick={() => cancelEdit(u.email)}
+                      disabled={isSaving}
+                      aria-label={`Cancel password change for ${u.name}`}
+                      className={iconBtnQuiet}
+                    >
+                      <X className="h-4 w-4" aria-hidden="true" />
+                    </button>
+                  </>
+                ) : (
+                  <>
+                    <span className="font-mono text-xs text-[var(--text-secondary)]">
+                      {revealed ? (pwOverrides[u.email] ?? u.password) : '••••••••'}
+                    </span>
+                    <button
+                      type="button"
+                      onClick={() => toggleShow(u.email)}
+                      aria-label={revealed ? `Hide password for ${u.name}` : `Reveal password for ${u.name}`}
+                      className={iconBtnQuiet}
+                    >
+                      {revealed
+                        ? <EyeOff className="h-4 w-4" aria-hidden="true" />
+                        : <Eye className="h-4 w-4" aria-hidden="true" />}
+                    </button>
+                    <button
+                      type="button"
+                      onClick={() => startEdit(u.email)}
+                      aria-label={`Change password for ${u.name}`}
+                      className={iconBtnQuiet}
+                    >
+                      <Pencil className="h-4 w-4" aria-hidden="true" />
+                    </button>
+                  </>
+                )}
               </div>
-            </motion.div>
-          )
-        })}
-      </motion.div>
-    </div>
-  )
-}
+            </div>
 
-function PasswordCell({
-  show, password, editing, error,
-  onToggleShow, onChange, onEnter, onEsc,
-}: {
-  show: boolean
-  password: string
-  editing?: string
-  error?: string
-  onToggleShow: () => void
-  onChange: (v: string) => void
-  onEnter: () => void
-  onEsc: () => void
-}) {
-  if (editing !== undefined) {
-    return (
-      <div className="space-y-1">
-        <Input
-          type="text"
-          value={editing}
-          onChange={e => onChange(e.target.value)}
-          onKeyDown={e => { if (e.key === 'Enter') onEnter(); if (e.key === 'Escape') onEsc() }}
-          invalid={!!error}
-          className="text-xs font-mono"
-          style={{ paddingTop: 4, paddingBottom: 4 }}
-          autoFocus
-        />
-        <AnimatePresence>
-          {error && (
-            <motion.p
-              initial={{ opacity: 0, y: -4 }}
-              animate={{ opacity: 1, y: 0 }}
-              exit={{ opacity: 0 }}
-              className="text-xs"
-              style={{ color: 'var(--error-text)' }}
-              role="alert"
-            >
-              {error}
-            </motion.p>
-          )}
-        </AnimatePresence>
-      </div>
-    )
-  }
-  return (
-    <div className="flex items-center gap-1.5">
-      <span className="font-mono text-xs tabular-nums" style={{ color: 'var(--text2)' }}>
-        {show ? password : 'Hidden'}
-      </span>
-      <button
-        onClick={onToggleShow}
-        aria-label={show ? 'Hide password' : 'Reveal password'}
-        className="opacity-50 hover:opacity-100 transition-opacity focus-visible:outline-2 focus-visible:outline-offset-2 rounded"
-        style={{ outline: 'none', color: 'var(--text2)', lineHeight: 0 }}
-      >
-        <EyeIcon open={show} />
-      </button>
-    </div>
-  )
-}
-
-function ActionButtons({
-  isEditing, isSaving, onEdit, onSave, onCancel,
-}: {
-  isEditing: boolean
-  isSaving: boolean
-  onEdit: () => void
-  onSave: () => void
-  onCancel: () => void
-}) {
-  if (isEditing) {
-    return (
-      <div className="flex gap-1">
-        <Button
-          size="sm"
-          variant="primary"
-          loading={isSaving}
-          onClick={onSave}
-        >
-          Save
-        </Button>
-        <Button
-          size="sm"
-          variant="secondary"
-          onClick={onCancel}
-          disabled={isSaving}
-        >
-          Cancel
-        </Button>
-      </div>
-    )
-  }
-  return (
-    <Button size="sm" variant="secondary" onClick={onEdit}>
-      Change
-    </Button>
+            <AnimatePresence>
+              {isEditing && error[u.email] && (
+                <motion.p
+                  initial={{ opacity: 0, y: -4 }}
+                  animate={{ opacity: 1, y: 0 }}
+                  exit={{ opacity: 0 }}
+                  className="mt-1 text-right text-xs text-[var(--error-text)]"
+                  role="alert"
+                >
+                  {error[u.email]}
+                </motion.p>
+              )}
+            </AnimatePresence>
+          </motion.li>
+        )
+      })}
+    </motion.ul>
   )
 }

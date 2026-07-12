@@ -2,6 +2,7 @@
 
 import { useState, useEffect } from 'react'
 import { motion, AnimatePresence } from 'framer-motion'
+import { Trash2, Plus, Eye, EyeOff } from 'lucide-react'
 import { Button } from '@/components/ui/Button'
 import { Input } from '@/components/ui/Input'
 import { Select } from '@/components/ui/Select'
@@ -9,6 +10,7 @@ import { Badge } from '@/components/ui/Badge'
 import { Spinner } from '@/components/ui/Spinner'
 import { EmptyState } from '@/components/ui/EmptyState'
 import { Modal } from '@/components/ui/Modal'
+import { Avatar } from '@/components/ui/Avatar'
 import { useToast } from '@/components/ui/Toast'
 import { stagger } from '@/lib/motion'
 
@@ -28,6 +30,9 @@ const ROLE_META: Record<string, { label: string; tone: BadgeTone }> = {
 }
 
 const ROLES = ['admin', 'uploader', 'graphic'] as const
+
+const focusRing =
+  'focus-visible:outline-none focus-visible:ring-2 focus-visible:ring-[var(--ring)] focus-visible:ring-offset-2'
 
 export default function AdminUserManager({ currentUserEmail }: { currentUserEmail: string }) {
   const { show } = useToast()
@@ -86,7 +91,7 @@ export default function AdminUserManager({ currentUserEmail }: { currentUserEmai
 
   if (loading) {
     return (
-      <div className="flex items-center justify-center py-8 gap-2" style={{ color: 'var(--text3)' }}>
+      <div className="flex items-center justify-center gap-2 py-8 text-[var(--text-tertiary)]">
         <Spinner size={18} label="Loading team" />
         <span className="text-xs">Loading team…</span>
       </div>
@@ -95,114 +100,86 @@ export default function AdminUserManager({ currentUserEmail }: { currentUserEmai
 
   return (
     <div className="space-y-3">
-      {/* Desktop table */}
-      <div className="hidden sm:block overflow-x-auto rounded-xl border" style={{ borderColor: 'var(--border)' }}>
-        <table className="w-full text-sm" style={{ minWidth: '440px' }}>
-          <thead>
-            <tr style={{ background: 'var(--surface2)' }}>
-              {['Name', 'Email', 'Role', ''].map(h => (
-                <th key={h} className="px-3 py-2.5 text-left text-xs font-semibold uppercase tracking-wide" style={{ color: 'var(--text3)' }}>{h}</th>
-              ))}
-            </tr>
-          </thead>
-          <motion.tbody variants={stagger.container} initial="hidden" animate="visible">
-            {users.length === 0 ? (
-              <tr>
-                <td colSpan={4}>
-                  <EmptyState title="No team members" hint="Add the first team member below." />
-                </td>
-              </tr>
-            ) : users.map(u => {
-              const rm = roleMeta(u.role)
-              const isSelf = u.email.toLowerCase() === currentUserEmail.toLowerCase()
-              return (
-                <motion.tr key={u.email} variants={stagger.item} className="border-t" style={{ borderColor: 'var(--border)' }}>
-                  <td className="px-3 py-2.5 font-semibold text-xs whitespace-nowrap" style={{ color: 'var(--text)' }}>{u.name}</td>
-                  <td className="px-3 py-2.5 text-xs" style={{ color: 'var(--text2)' }}>{u.email}</td>
-                  <td className="px-3 py-2.5">
-                    {isSelf || changingRole === u.email ? (
-                      <Badge tone={rm.tone}>{rm.label}</Badge>
-                    ) : (
+      {/* Unified member list — one aligned row per user on every breakpoint */}
+      {users.length === 0 ? (
+        <div className="rounded-xl border border-[var(--border-primary)]">
+          <EmptyState title="No team members" hint="Add the first team member below." />
+        </div>
+      ) : (
+        <motion.ul
+          variants={stagger.container}
+          initial="hidden"
+          animate="visible"
+          className="overflow-hidden rounded-xl border border-[var(--border-primary)]"
+          aria-label="Team members"
+        >
+          {users.map(u => {
+            const rm = roleMeta(u.role)
+            const isSelf = u.email.toLowerCase() === currentUserEmail.toLowerCase()
+            return (
+              <motion.li
+                key={u.email}
+                variants={stagger.item}
+                className="flex min-h-[60px] flex-wrap items-center gap-x-3 gap-y-2 border-b border-[var(--border-soft)] px-3 py-2 last:border-b-0 sm:px-4"
+              >
+                {/* Identity */}
+                <div className="flex min-w-0 flex-1 basis-48 items-center gap-3">
+                  <Avatar
+                    fallback={(u.name || u.email).charAt(0).toUpperCase()}
+                    alt=""
+                    size={36}
+                    className="ring-1 ring-[var(--border-primary)]"
+                  />
+                  <div className="min-w-0">
+                    <div className="flex items-center gap-1.5">
+                      <p className="truncate text-sm font-semibold text-[var(--text-primary)]">{u.name}</p>
+                      {isSelf && (
+                        <span className="shrink-0 text-[11px] font-medium text-[var(--text-tertiary)]">(you)</span>
+                      )}
+                    </div>
+                    <p className="truncate text-xs text-[var(--text-tertiary)]">{u.email}</p>
+                  </div>
+                </div>
+
+                {/* Controls cluster — right-aligned on all breakpoints */}
+                <div className="ml-auto flex shrink-0 items-center gap-1.5">
+                  {isSelf || changingRole === u.email ? (
+                    <Badge tone={rm.tone}>{rm.label}</Badge>
+                  ) : (
+                    <>
+                      <label className="sr-only" htmlFor={`role-${u.email}`}>Role for {u.name}</label>
                       <Select
+                        id={`role-${u.email}`}
                         value={u.role}
                         onChange={e => changeRole(u.email, e.target.value)}
-                        aria-label={`Role for ${u.name}`}
-                        className="text-xs py-0.5 min-h-0"
-                        style={{ paddingTop: 2, paddingBottom: 2 }}
+                        className="w-28 text-xs font-medium sm:w-32"
+                        style={{ paddingLeft: 10, paddingRight: 30, backgroundPosition: 'right 8px center' }}
                       >
                         {ROLES.map(ro => (
                           <option key={ro} value={ro}>{ROLE_META[ro].label}</option>
                         ))}
                       </Select>
-                    )}
-                  </td>
-                  <td className="px-3 py-2.5 whitespace-nowrap">
-                    {!isSelf && (
-                      <Button
-                        variant="danger"
-                        size="sm"
-                        loading={removing === u.email}
-                        onClick={() => setConfirmRemove(u)}
-                      >
-                        Remove
-                      </Button>
-                    )}
-                  </td>
-                </motion.tr>
-              )
-            })}
-          </motion.tbody>
-        </table>
-      </div>
-
-      {/* Mobile cards */}
-      <AnimatePresence>
-        <motion.div className="sm:hidden space-y-2" variants={stagger.container} initial="hidden" animate="visible">
-          {users.length === 0 ? (
-            <EmptyState title="No team members" hint="Add the first team member below." />
-          ) : users.map(u => {
-            const rm = roleMeta(u.role)
-            const isSelf = u.email.toLowerCase() === currentUserEmail.toLowerCase()
-            return (
-              <motion.div key={u.email} variants={stagger.item} className="rounded-xl border p-3 space-y-2" style={{ borderColor: 'var(--border)', background: 'var(--surface2)' }}>
-                <div className="flex items-start justify-between gap-2">
-                  <div className="min-w-0">
-                    <p className="font-semibold text-sm truncate" style={{ color: 'var(--text)' }}>{u.name}</p>
-                    <p className="text-xs truncate mt-0.5" style={{ color: 'var(--text3)' }}>{u.email}</p>
-                  </div>
-                  {isSelf || changingRole === u.email ? (
-                    <Badge tone={rm.tone}>{rm.label}</Badge>
-                  ) : (
-                    <Select
-                      value={u.role}
-                      onChange={e => changeRole(u.email, e.target.value)}
-                      aria-label={`Role for ${u.name}`}
-                      className="text-xs py-0.5 min-h-0 flex-shrink-0"
-                      style={{ paddingTop: 2, paddingBottom: 2, maxWidth: 110 }}
+                    </>
+                  )}
+                  {!isSelf && (
+                    <button
+                      type="button"
+                      onClick={() => setConfirmRemove(u)}
+                      disabled={removing === u.email}
+                      aria-label={`Remove ${u.name}`}
+                      className={`flex h-11 w-11 shrink-0 items-center justify-center rounded-lg text-[var(--text-tertiary)] transition-colors hover:bg-[var(--error-bg)] hover:text-[var(--error-text)] disabled:cursor-not-allowed disabled:opacity-50 ${focusRing}`}
                     >
-                      {ROLES.map(ro => (
-                        <option key={ro} value={ro}>{ROLE_META[ro].label}</option>
-                      ))}
-                    </Select>
+                      {removing === u.email
+                        ? <Spinner size={14} label={`Removing ${u.name}`} />
+                        : <Trash2 className="h-4 w-4" aria-hidden="true" />}
+                    </button>
                   )}
                 </div>
-                {!isSelf && (
-                  <div className="flex justify-end">
-                    <Button
-                      variant="danger"
-                      size="sm"
-                      loading={removing === u.email}
-                      onClick={() => setConfirmRemove(u)}
-                    >
-                      Remove
-                    </Button>
-                  </div>
-                )}
-              </motion.div>
+              </motion.li>
             )
           })}
-        </motion.div>
-      </AnimatePresence>
+        </motion.ul>
+      )}
 
       {/* Add user toggle */}
       {showAdd ? (
@@ -216,11 +193,12 @@ export default function AdminUserManager({ currentUserEmail }: { currentUserEmai
         />
       ) : (
         <button
+          type="button"
           onClick={() => setShowAdd(true)}
-          className="w-full py-2.5 rounded-xl border-2 border-dashed text-xs font-semibold transition hover:opacity-70 focus-visible:outline-2 focus-visible:outline-offset-2"
-          style={{ borderColor: 'var(--border2)', color: 'var(--text-link)' }}
+          className={`inline-flex min-h-[44px] items-center gap-1.5 rounded-lg border border-dashed border-[var(--border-strong)] px-4 text-xs font-semibold text-[var(--text-link)] transition-colors hover:bg-[var(--brand-tint)] ${focusRing}`}
         >
-          + Add team member
+          <Plus className="h-4 w-4" aria-hidden="true" />
+          Add team member
         </button>
       )}
 
@@ -231,10 +209,10 @@ export default function AdminUserManager({ currentUserEmail }: { currentUserEmai
         title="Remove team member?"
         width={400}
       >
-        <p className="text-sm mb-6" style={{ color: 'var(--text2)' }}>
-          <strong style={{ color: 'var(--text)' }}>{confirmRemove?.name}</strong> ({confirmRemove?.email}) will lose access immediately.
+        <p className="mb-6 text-sm text-[var(--text-secondary)]">
+          <strong className="text-[var(--text-primary)]">{confirmRemove?.name}</strong> ({confirmRemove?.email}) will lose access immediately.
         </p>
-        <div className="flex gap-3 justify-end">
+        <div className="flex justify-end gap-3">
           <Button variant="secondary" size="sm" onClick={() => setConfirmRemove(null)}>
             Cancel
           </Button>
@@ -285,31 +263,28 @@ function AddUserForm({ onSuccess, onCancel }: { onSuccess: () => void; onCancel:
       onSubmit={submit}
       initial={{ opacity: 0, y: 6 }}
       animate={{ opacity: 1, y: 0, transition: { duration: 0.2, ease: [0.22, 1, 0.36, 1] } }}
-      className="rounded-xl border p-4 space-y-3"
-      style={{ background: 'var(--accent-soft)', borderColor: 'var(--border)' }}
+      className="rounded-xl border border-[var(--border-primary)] bg-[var(--bg-page-alt)] p-3 sm:p-4"
     >
-      <p className="text-xs font-bold uppercase tracking-wide" style={{ color: 'var(--text-link)' }}>Add Team Member</p>
+      <p className="text-xs font-bold uppercase tracking-[0.14em] text-[var(--text-link)]">Add team member</p>
 
-      <div className="grid grid-cols-1 sm:grid-cols-2 gap-2">
+      {/* Compact aligned grid — single row on desktop, 2-up on tablet, stacked on phones */}
+      <div className="mt-3 grid grid-cols-1 gap-2 sm:grid-cols-2 lg:grid-cols-[1.1fr_1.4fr_7.5rem_1.2fr_auto] lg:items-end">
         <div>
-          <label className="block text-xs font-medium mb-1" htmlFor="add-name" style={{ color: 'var(--text-secondary)' }}>Full name</label>
+          <label className="mb-1 block text-xs font-medium text-[var(--text-secondary)]" htmlFor="add-name">Full name</label>
           <Input id="add-name" placeholder="Jane Doe" value={form.name} onChange={set('name')} required />
         </div>
         <div>
-          <label className="block text-xs font-medium mb-1" htmlFor="add-email" style={{ color: 'var(--text-secondary)' }}>Email</label>
+          <label className="mb-1 block text-xs font-medium text-[var(--text-secondary)]" htmlFor="add-email">Email</label>
           <Input id="add-email" placeholder="jane@saadaa.in" type="email" value={form.email} onChange={set('email')} required />
         </div>
-      </div>
-
-      <div className="grid grid-cols-1 sm:grid-cols-2 gap-2">
         <div>
-          <label className="block text-xs font-medium mb-1" htmlFor="add-role" style={{ color: 'var(--text-secondary)' }}>Role</label>
+          <label className="mb-1 block text-xs font-medium text-[var(--text-secondary)]" htmlFor="add-role">Role</label>
           <Select id="add-role" value={form.role} onChange={set('role')}>
             {ROLES.map(r => <option key={r} value={r}>{ROLE_META[r].label}</option>)}
           </Select>
         </div>
         <div>
-          <label className="block text-xs font-medium mb-1" htmlFor="add-password" style={{ color: 'var(--text-secondary)' }}>Password</label>
+          <label className="mb-1 block text-xs font-medium text-[var(--text-secondary)]" htmlFor="add-password">Password</label>
           <div className="relative">
             <Input
               id="add-password"
@@ -317,30 +292,28 @@ function AddUserForm({ onSuccess, onCancel }: { onSuccess: () => void; onCancel:
               type={showPw ? 'text' : 'password'}
               value={form.password}
               onChange={set('password')}
-              className="pr-9"
+              className="pr-11"
               required
             />
             <button
               type="button"
               aria-label={showPw ? 'Hide password' : 'Show password'}
               onClick={() => setShowPw(v => !v)}
-              className="absolute right-3 top-1/2 -translate-y-1/2 opacity-50 hover:opacity-100 transition-opacity focus-visible:outline-none"
-              style={{ color: 'var(--text2)', lineHeight: 0 }}
+              className={`absolute right-0.5 top-1/2 flex h-10 w-10 -translate-y-1/2 items-center justify-center rounded-md text-[var(--text-tertiary)] transition-colors hover:text-[var(--text-primary)] ${focusRing}`}
             >
-              {showPw ? (
-                <svg width="16" height="16" viewBox="0 0 24 24" fill="none" stroke="currentColor" strokeWidth="2" strokeLinecap="round" strokeLinejoin="round" aria-hidden="true">
-                  <path d="M17.94 17.94A10.07 10.07 0 0 1 12 20c-7 0-11-8-11-8a18.45 18.45 0 0 1 5.06-5.94" />
-                  <path d="M9.9 4.24A9.12 9.12 0 0 1 12 4c7 0 11 8 11 8a18.5 18.5 0 0 1-2.16 3.19" />
-                  <line x1="1" y1="1" x2="23" y2="23" />
-                </svg>
-              ) : (
-                <svg width="16" height="16" viewBox="0 0 24 24" fill="none" stroke="currentColor" strokeWidth="2" strokeLinecap="round" strokeLinejoin="round" aria-hidden="true">
-                  <path d="M1 12s4-8 11-8 11 8 11 8-4 8-11 8-11-8-11-8z" />
-                  <circle cx="12" cy="12" r="3" />
-                </svg>
-              )}
+              {showPw
+                ? <EyeOff className="h-4 w-4" aria-hidden="true" />
+                : <Eye className="h-4 w-4" aria-hidden="true" />}
             </button>
           </div>
+        </div>
+        <div className="flex justify-end gap-2 sm:col-span-2 lg:col-span-1">
+          <Button type="button" variant="secondary" size="sm" onClick={onCancel} disabled={saving}>
+            Cancel
+          </Button>
+          <Button type="submit" variant="primary" size="sm" loading={saving}>
+            Add member
+          </Button>
         </div>
       </div>
 
@@ -350,23 +323,13 @@ function AddUserForm({ onSuccess, onCancel }: { onSuccess: () => void; onCancel:
             initial={{ opacity: 0, y: -4 }}
             animate={{ opacity: 1, y: 0 }}
             exit={{ opacity: 0 }}
-            className="text-xs"
-            style={{ color: 'var(--error-text)' }}
+            className="mt-2 text-xs text-[var(--error-text)]"
             role="alert"
           >
             {error}
           </motion.p>
         )}
       </AnimatePresence>
-
-      <div className="flex gap-2 justify-end">
-        <Button type="button" variant="secondary" size="sm" onClick={onCancel} disabled={saving}>
-          Cancel
-        </Button>
-        <Button type="submit" variant="primary" size="sm" loading={saving}>
-          Add Member
-        </Button>
-      </div>
     </motion.form>
   )
 }

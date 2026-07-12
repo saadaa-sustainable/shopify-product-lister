@@ -2,7 +2,8 @@
 
 import { useState, useCallback, useRef, useEffect } from 'react'
 import { convertToWebP, fileToBase64 } from '@/lib/image-webp'
-import { EmptyState, Skeleton } from '@/components/ui'
+import { EmptyState, Skeleton, Tabs } from '@/components/ui'
+import ActivityTimeline from './ActivityTimeline'
 import ImageSearchBar, { type FilterRule } from './ImageSearchBar'
 import ImageGrid from './ImageGrid'
 import RenameDialog from './RenameDialog'
@@ -35,6 +36,7 @@ interface UndoToast {
 }
 
 export default function GraphicUploader() {
+  const [view, setView] = useState<'images' | 'activity'>('images')
   const [filters, setFilters] = useState<FilterRule[]>([
     { id: genId(), field: 'tag', operator: 'contains_all', value: '' },
   ])
@@ -387,6 +389,20 @@ export default function GraphicUploader() {
       )}
 
       <div className="space-y-5">
+        {/* Images | Activity view toggle */}
+        <Tabs
+          tabs={[
+            { id: 'images', label: 'Images' },
+            { id: 'activity', label: 'Activity' },
+          ]}
+          active={view}
+          onChange={setView}
+        />
+
+        {view === 'activity' ? (
+          <ActivityTimeline />
+        ) : (
+        <>
         {/* Multi-Filter Search */}
         <ImageSearchBar
           filters={filters}
@@ -446,6 +462,8 @@ export default function GraphicUploader() {
             title="No products found"
             hint="No products match your filters"
           />
+        )}
+        </>
         )}
       </div>
     </>

@@ -396,7 +396,9 @@ html.dark .text-brand-gradient {
   background: var(--brand-hover);
 }
 .btn-primary:active:not(:disabled) { transform: scale(0.98); }
-.btn-primary:disabled { opacity: 0.5; cursor: not-allowed; }
+/* Token-driven disabled fill: 50% gold over the dark canvas reads as muddy
+   olive with illegible ink text, so swap surfaces instead of using opacity. */
+.btn-primary:disabled { background: var(--bg-muted); color: var(--text-tertiary); cursor: not-allowed; }
 
 .btn-secondary {
   background: var(--bg-white);
@@ -498,7 +500,9 @@ html.dark select.input {
   letter-spacing: 0.5px;
 }
 .badge-yellow {
-  background: var(--accent-warm-tint);
+  /* Stack the brand tint over an opaque surface so badges stay legible when
+     overlaid on product/collection images in either theme. */
+  background: linear-gradient(var(--accent-warm-tint), var(--accent-warm-tint)), var(--bg-elevated);
   color: var(--text-link);
   border: 1px solid transparent;
 }
@@ -548,6 +552,11 @@ html.dark select.input {
 }
 .glass-button:hover:not(:disabled) {
   background: var(--brand-hover);
+}
+.glass-button:disabled {
+  background: var(--bg-muted);
+  color: var(--text-tertiary);
+  cursor: not-allowed;
 }
 
 .glass-tag-success {

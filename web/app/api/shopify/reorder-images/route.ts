@@ -1,4 +1,6 @@
 import { NextRequest, NextResponse } from 'next/server'
+import { fetchProductMeta, logImageActivity } from '@/lib/activity-log'
+import { getSessionUser } from '@/lib/auth'
 
 export const runtime = 'nodejs'
 
@@ -29,6 +31,22 @@ export async function POST(req: NextRequest) {
     const err = await res.json().catch(() => ({}))
     return NextResponse.json({ error: err.errors ?? 'Reorder failed' }, { status: res.status })
   }
+
+  // Image activity timeline (fire-and-forget, never affects the response).
+  const caller = await getSessionUser()
+  void (async () => {
+    try {
+      const meta = await fetchProductMeta(productId)
+      await logImageActivity({
+        user: caller?.name || caller?.email || 'Unknown',
+        action: 'reordered',
+        productHandle: meta?.handle || String(productId),
+        productTitle: meta?.title,
+        details: `Moved 1 image to position ${position}`,
+        count: 1,
+      })
+    } catch { /* */ }
+  })()
 
   return NextResponse.json({ ok: true })
 }

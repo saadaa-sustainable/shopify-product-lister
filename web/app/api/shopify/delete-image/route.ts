@@ -1,6 +1,7 @@
 import { NextRequest, NextResponse } from 'next/server'
 import { sendEmail } from '@/lib/email'
 import { logChange } from '@/lib/change-log'
+import { logImageActivity } from '@/lib/activity-log'
 import { getSessionUser } from '@/lib/auth'
 
 export const runtime = 'nodejs'
@@ -27,7 +28,9 @@ export async function DELETE(req: NextRequest) {
     fetch(`${base}/products/${productId}.json?fields=title,handle`,  { headers: { 'X-Shopify-Access-Token': token } }),
   ])
   const imgSrc: string  = imgRes.ok  ? ((await imgRes.json()).image?.src  ?? '') : ''
-  const prodTitle: string = prodRes.ok ? ((await prodRes.json()).product?.title ?? productId) : productId
+  const prod = prodRes.ok ? (await prodRes.json()).product : null
+  const prodTitle: string  = prod?.title  ?? productId
+  const prodHandle: string = prod?.handle ?? String(productId)
 
   // Delete the image
   const res = await fetch(`${base}/products/${productId}/images/${imageId}.json`, {
@@ -44,6 +47,17 @@ export async function DELETE(req: NextRequest) {
   const role   = caller?.role ?? ''
 
   logChange(name, role, 'Image Deleted', `Deleted from "${prodTitle}" — ${imgSrc || imageId}`)
+
+  // Image activity timeline (fire-and-forget, never affects the response).
+  const deletedName = imgSrc ? (imgSrc.split('/').pop() ?? '').split('?')[0] : String(imageId)
+  void logImageActivity({
+    user: caller?.name || caller?.email || 'Unknown',
+    action: 'deleted',
+    productHandle: prodHandle,
+    productTitle: prodTitle,
+    details: `Deleted 1 image (${deletedName})`,
+    count: 1,
+  })
 
   const imagePreview = imgSrc
     ? `<div style="margin-top:12px;text-align:center">

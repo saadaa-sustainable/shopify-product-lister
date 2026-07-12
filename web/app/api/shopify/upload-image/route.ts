@@ -1,6 +1,7 @@
 import { NextRequest, NextResponse } from 'next/server'
 import { sendEmail } from '@/lib/email'
 import { logChange } from '@/lib/change-log'
+import { fetchProductMeta, logImageActivity } from '@/lib/activity-log'
 import { getSessionUser } from '@/lib/auth'
 
 export const runtime = 'nodejs'
@@ -48,6 +49,21 @@ export async function POST(req: NextRequest) {
   const role   = caller?.role ?? ''
 
   logChange(name, role, 'Image Uploaded', `"${filename}" added to "${prodTitle}" — ${imgSrc}`)
+
+  // Image activity timeline (fire-and-forget, never affects the response).
+  void (async () => {
+    try {
+      const meta = await fetchProductMeta(productId)
+      await logImageActivity({
+        user: caller?.name || caller?.email || 'Unknown',
+        action: 'added',
+        productHandle: meta?.handle || String(productId),
+        productTitle: meta?.title || prodTitle,
+        details: `Added "${filename}"`,
+        count: 1,
+      })
+    } catch { /* */ }
+  })()
 
   const imagePreview = imgSrc
     ? `<div style="margin-top:12px;text-align:center">

@@ -349,7 +349,9 @@ export default function CollectionDetail({ id, title, onBack }: Props) {
                         <span
                           className="absolute top-1.5 right-1.5 rounded px-1.5 py-0.5 text-xs font-medium"
                           style={{
-                            background: p.status === 'ACTIVE' ? 'var(--success-bg)' : p.status === 'DRAFT' ? 'var(--warning-bg)' : 'var(--bg-muted)',
+                            /* Tints stacked over an opaque surface: the translucent dark-mode
+                               status backgrounds are illegible over light product images. */
+                            background: p.status === 'ACTIVE' ? 'linear-gradient(var(--success-bg), var(--success-bg)), var(--bg-elevated)' : p.status === 'DRAFT' ? 'linear-gradient(var(--warning-bg), var(--warning-bg)), var(--bg-elevated)' : 'var(--bg-muted)',
                             color: p.status === 'ACTIVE' ? 'var(--success-text)' : p.status === 'DRAFT' ? 'var(--warning-text)' : 'var(--text3)',
                           }}
                           aria-label={`Status: ${p.status}`}

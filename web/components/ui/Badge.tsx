@@ -9,11 +9,13 @@ interface BadgeProps {
   tone?: Tone;
 }
 
+/* Status tints are translucent in dark mode, so stack them over an opaque
+   surface — badges stay legible even when overlaid on images. */
 const toneStyle: Record<Exclude<Tone, 'default'>, CSSProperties> = {
-  success: { background: 'var(--success-bg)', color: 'var(--success-text)' },
-  warning: { background: 'var(--warning-bg)', color: 'var(--warning-text)' },
-  error:   { background: 'var(--error-bg)',   color: 'var(--error-text)' },
-  info:    { background: 'var(--info-bg)',     color: 'var(--info-text)' },
+  success: { background: 'linear-gradient(var(--success-bg), var(--success-bg)), var(--bg-elevated)', color: 'var(--success-text)' },
+  warning: { background: 'linear-gradient(var(--warning-bg), var(--warning-bg)), var(--bg-elevated)', color: 'var(--warning-text)' },
+  error:   { background: 'linear-gradient(var(--error-bg), var(--error-bg)), var(--bg-elevated)',   color: 'var(--error-text)' },
+  info:    { background: 'linear-gradient(var(--info-bg), var(--info-bg)), var(--bg-elevated)',     color: 'var(--info-text)' },
 };
 
 export function Badge({ children, className, tone = 'default' }: BadgeProps) {

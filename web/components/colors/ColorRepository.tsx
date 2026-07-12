@@ -321,7 +321,7 @@ export default function ColorRepository() {
                   {/* Match/mismatch badge — icon + color (never color alone) */}
                   {analyzed && st !== 'unknown' && (
                     <span
-                      className="absolute top-1.5 right-1.5 w-5 h-5 rounded-full flex items-center justify-center text-white"
+                      className="absolute top-1.5 right-1.5 w-5 h-5 rounded-full flex items-center justify-center text-[var(--primary-foreground)]"
                       style={{ background: st === 'match' ? 'var(--success-mid)' : 'var(--warning-mid)' }}
                       title={st === 'match' ? 'Matches product image' : 'Differs from product image'}
                       aria-label={st === 'match' ? 'Color matches product image' : 'Color differs from product image'}

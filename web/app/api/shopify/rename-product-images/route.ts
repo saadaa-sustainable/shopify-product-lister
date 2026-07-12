@@ -2,6 +2,7 @@ import { NextRequest, NextResponse } from 'next/server'
 import { clientFromEnv } from '@/lib/shopify-client'
 import { getSessionUser } from '@/lib/auth'
 import { logChange } from '@/lib/change-log'
+import { fetchProductMeta, logImageActivity } from '@/lib/activity-log'
 
 export const runtime = 'nodejs'
 
@@ -34,6 +35,21 @@ export async function POST(req: NextRequest) {
       'Product Images Renamed',
       `"${body.productTitle ?? body.productId}" — ${renamed} image(s) → ${body.sku}_1…${body.sku}_${renamed}`,
     )
+
+    // Image activity timeline (fire-and-forget, never affects the response).
+    void (async () => {
+      try {
+        const meta = await fetchProductMeta(gid)
+        await logImageActivity({
+          user: caller?.name || caller?.email || 'Unknown',
+          action: 'renamed',
+          productHandle: meta?.handle || String(body.productId),
+          productTitle: meta?.title || body.productTitle,
+          details: `Renamed ${renamed} image(s) → ${body.sku}_1…${body.sku}_${renamed}`,
+          count: renamed,
+        })
+      } catch { /* */ }
+    })()
 
     return NextResponse.json({ renamed })
   } catch (e) {
