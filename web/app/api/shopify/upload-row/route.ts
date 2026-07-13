@@ -1,5 +1,7 @@
 import { NextRequest } from 'next/server'
 import { clientFromEnv, ShopifyClient } from '@/lib/shopify-client'
+import { getSessionUser } from '@/lib/auth'
+import { logChange } from '@/lib/change-log'
 import { buildMetafieldValue, MetafieldValueError, UnsupportedMetafieldType } from '@/lib/metafield-builder'
 import { buildProductPayload, metafieldColumns } from '@/lib/product-payload'
 import type { ProductRow } from '@/context/wizard'
@@ -25,6 +27,8 @@ function getClient(): ShopifyClient {
 export async function POST(req: NextRequest) {
   const { row, rowIndex, suggestedCategory, enrichedTags, generatedSkuMap } = (await req.json()) as UploadRowBody
   const productName = row.product_name?.trim() || `Row ${rowIndex}`
+  // Resolve the caller up front — request cookies aren't available inside the stream.
+  const caller = await getSessionUser().catch(() => null)
 
   const encoder = new TextEncoder()
   const stream = new ReadableStream({
@@ -158,6 +162,16 @@ export async function POST(req: NextRequest) {
           metafields: mfOutcomes, channelsPublished, channelsErrors, categorySet, categoryErrors,
         }
         send('outcome', outcome)
+
+        // Per-product change-log entry (fire-and-forget, labeled 'New Addition').
+        // The product was created on Shopify even when metafields/channels are partial.
+        const mfOk = mfOutcomes.filter(m => m.status === 'ok').length
+        void logChange(
+          caller?.name ?? 'Unknown',
+          caller?.role ?? '',
+          'Product Created',
+          `"${productName}" (${handle}) — id ${shopifyId}, metafields ${mfOk}/${mfOutcomes.length}, channels ${channelsPublished}${status === 'partial' ? ' [partial]' : ''}`,
+        )
       } catch (e) {
         const outcome: UploadOutcome = { rowIndex, productName, status: 'error', productError: String(e), metafields: [], channelsPublished: 0, channelsErrors: [], categoryErrors: [] }
         send('outcome', outcome)

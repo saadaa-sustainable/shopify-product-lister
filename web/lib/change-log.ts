@@ -3,9 +3,25 @@ import { sendEmail } from '@/lib/email'
 // Append change rows to Google Sheet tabs (non-blocking, fire-and-forget).
 // Every call writes to the main `change_log` tab. Collection/metaobject actions
 // are also mirrored to a dedicated `collection_changes` tab and emailed.
+// Column F (`type`) labels each row 'New Addition' vs 'Change' — additive,
+// old A:E rows still parse.
 const MAIN_TAB = 'change_log'
 const COLLECTION_TAB = 'collection_changes'
-const HEADER = ['timestamp', 'user', 'role', 'action', 'details']
+const HEADER = ['timestamp', 'user', 'role', 'action', 'details', 'type']
+
+export type ChangeEntryType = 'New Addition' | 'Change'
+
+/**
+ * Label an action as a brand-new Shopify object vs a modification of an
+ * existing one. Change-keywords win when both appear ("Collection Image
+ * Updated" is a Change even though images get uploaded). Explicit
+ * `opts.entryType` overrides. Unknown actions default to 'Change'.
+ */
+export function classifyAction(action: string): ChangeEntryType {
+  if (/(updat|delet|remov|renam|reorder|edit|chang|revert|applied)/i.test(action)) return 'Change'
+  if (/(creat|upload|add|duplicat|launch|new)/i.test(action)) return 'New Addition'
+  return 'Change'
+}
 
 async function loadCredentials(): Promise<Record<string, unknown> | null> {
   try {
@@ -35,14 +51,14 @@ async function appendRow(sheets: any, sheetId: string, tab: string, values: stri
     })
     await sheets.spreadsheets.values.update({
       spreadsheetId: sheetId,
-      range: `${tab}!A1:E1`,
+      range: `${tab}!A1:F1`,
       valueInputOption: 'USER_ENTERED',
       requestBody: { values: [HEADER] },
     })
   }
   await sheets.spreadsheets.values.append({
     spreadsheetId: sheetId,
-    range: `${tab}!A:E`,
+    range: `${tab}!A:F`,
     valueInputOption: 'USER_ENTERED',
     requestBody: { values: [values] },
   })
@@ -53,7 +69,7 @@ export async function logChange(
   role: string,
   action: string,
   details: string,
-  opts?: { imageUrl?: string; imageUrls?: string[] },
+  opts?: { imageUrl?: string; imageUrls?: string[]; entryType?: ChangeEntryType },
 ): Promise<void> {
   const creds   = await loadCredentials()
   const sheetId = process.env.GOOGLE_SHEET_ID
@@ -65,7 +81,8 @@ export async function logChange(
     const sheets = google.sheets({ version: 'v4', auth })
 
     const ts = new Date().toLocaleString('en-IN', { timeZone: 'Asia/Kolkata' })
-    const row = [ts, userName, role, action, details]
+    const entryType = opts?.entryType ?? classifyAction(action)
+    const row = [ts, userName, role, action, details, entryType]
 
     await appendRow(sheets, sheetId, MAIN_TAB, row)
 
@@ -82,6 +99,7 @@ export async function logChange(
           action,
           [
             { label: 'Action', value: action },
+            { label: 'Type', value: entryType },
             { label: 'Details', value: details },
             { label: 'By', value: `${userName}${role ? ` (${role})` : ''}` },
             { label: 'Time', value: ts },

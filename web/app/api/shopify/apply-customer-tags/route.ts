@@ -1,5 +1,7 @@
 import { NextRequest, NextResponse } from 'next/server'
 import { clientFromEnv } from '@/lib/shopify-client'
+import { getSessionUser } from '@/lib/auth'
+import { logChange } from '@/lib/change-log'
 
 export const runtime = 'nodejs'
 
@@ -23,12 +25,14 @@ export async function POST(req: NextRequest) {
         customer(id: $id) {
           id
           tags
+          displayName
+          email
         }
       }
     `
 
     type GetResult = {
-      customer: { id: string; tags: string[] } | null
+      customer: { id: string; tags: string[]; displayName?: string | null; email?: string | null } | null
     }
 
     const getResult = await client.graphql<GetResult>(getQuery, { id: customerId })
@@ -78,6 +82,17 @@ export async function POST(req: NextRequest) {
     }
 
     const newTagsApplied = tags.filter(t => !existingTags.includes(t))
+
+    // Main change-log audit trail (fire-and-forget, labeled 'Change').
+    // getSessionUser reads request cookies, so resolve it before responding.
+    const caller = await getSessionUser().catch(() => null)
+    const who = getResult.customer?.displayName || getResult.customer?.email || customerId
+    void logChange(
+      caller?.name ?? 'Unknown',
+      caller?.role ?? '',
+      'Customer Tags Updated',
+      `"${who}" — +${newTagsApplied.length} tag(s): ${newTagsApplied.join(', ') || '(already present)'}`,
+    )
 
     return NextResponse.json({
       success: true,

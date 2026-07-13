@@ -238,10 +238,21 @@ export async function POST(req: NextRequest) {
     if (!clVals.data.values?.length) {
       await sheets.spreadsheets.values.update({
         spreadsheetId: sheetId,
-        range: 'change_log!A1:E1',
+        range: 'change_log!A1:F1',
         valueInputOption: 'USER_ENTERED',
-        requestBody: { values: [['timestamp', 'user', 'role', 'action', 'details']] },
+        requestBody: { values: [['timestamp', 'user', 'role', 'action', 'details', 'type']] },
       })
+    } else {
+      // Existing tab: backfill the `type` header (column F) if it's missing.
+      const fHdr = await sheets.spreadsheets.values.get({ spreadsheetId: sheetId, range: 'change_log!F1' })
+      if (!fHdr.data.values?.length) {
+        await sheets.spreadsheets.values.update({
+          spreadsheetId: sheetId,
+          range: 'change_log!F1',
+          valueInputOption: 'USER_ENTERED',
+          requestBody: { values: [['type']] },
+        })
+      }
     }
   }
 

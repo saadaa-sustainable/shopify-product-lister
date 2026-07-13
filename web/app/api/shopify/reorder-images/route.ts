@@ -1,5 +1,6 @@
 import { NextRequest, NextResponse } from 'next/server'
 import { fetchProductMeta, logImageActivity } from '@/lib/activity-log'
+import { logChange } from '@/lib/change-log'
 import { getSessionUser } from '@/lib/auth'
 
 export const runtime = 'nodejs'
@@ -54,6 +55,15 @@ export async function POST(req: NextRequest) {
 
       const from = Number(fromPos)
       const hasFrom = Number.isFinite(from) && from > 0
+
+      // Main change-log audit trail (labeled 'Change' by the classifier).
+      logChange(
+        caller?.name ?? 'Unknown',
+        caller?.role ?? '',
+        'Image Reordered',
+        `"${meta?.title || productId}" — ${hasFrom ? `image #${from} → #${position}` : `image moved to position ${position}`}`,
+      )
+
       await logImageActivity({
         user: caller?.name || caller?.email || 'Unknown',
         action: 'reordered',
