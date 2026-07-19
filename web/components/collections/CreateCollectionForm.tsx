@@ -1,12 +1,13 @@
 'use client'
 
 import { useState } from 'react'
-import { ArrowLeft, ImagePlus, Search } from 'lucide-react'
+import { ArrowLeft, ImagePlus, Tag } from 'lucide-react'
 import { convertToWebP, fileToBase64 } from '@/lib/image-webp'
 import { cdnImg } from '@/lib/cdn'
 import { type RuleInput } from '@/lib/collection-rules'
 import { Button } from '@/components/ui/Button'
 import { Input } from '@/components/ui/Input'
+import { Select } from '@/components/ui/Select'
 import { Textarea } from '@/components/ui/Textarea'
 import { useToast } from '@/components/ui/Toast'
 import SmartRuleBuilder from './SmartRuleBuilder'
@@ -94,7 +95,7 @@ export default function CreateCollectionForm({ onBack, onCreated }: Props) {
   }
 
   return (
-    <section className="mx-auto w-full max-w-[1280px] space-y-4">
+    <section className="mx-auto w-full max-w-[1400px] space-y-4">
       <header className="flex flex-col gap-3 sm:flex-row sm:items-center sm:justify-between">
         <div className="flex min-w-0 items-center gap-2">
           <button
@@ -128,117 +129,18 @@ export default function CreateCollectionForm({ onBack, onCreated }: Props) {
         </div>
       )}
 
-      <div className="grid items-start gap-4 lg:grid-cols-[minmax(0,2fr)_minmax(280px,0.82fr)]">
-          <section className="solid-card space-y-5 p-4 sm:p-5 lg:col-start-1 lg:row-start-1">
-            <h3 className="text-base font-bold" style={{ color: 'var(--text)' }}>Collection details</h3>
-
-            <div>
-              <label className="mb-1.5 block text-sm font-medium" style={{ color: 'var(--text2)' }} htmlFor="col-title">
-                Title
-              </label>
-              <Input
-                id="col-title"
-                value={title}
-                onChange={e => setTitle(e.target.value)}
-                placeholder="e.g. Men Airy Linen Long Kurtas"
-                invalid={!!error && !title.trim()}
-                autoFocus
-              />
-            </div>
-
-            <div>
-              <label className="mb-1.5 block text-sm font-medium" style={{ color: 'var(--text2)' }} htmlFor="col-desc">
-                Description <span className="font-normal" style={{ color: 'var(--text3)' }}>(optional)</span>
-              </label>
-              <Textarea
-                id="col-desc"
-                value={description}
-                onChange={e => setDescription(e.target.value)}
-                rows={5}
-                placeholder="Tell customers about this collection, its theme, or what makes it special."
-              />
-            </div>
-          </section>
-
-          <section className="solid-card p-4 sm:p-5 lg:col-start-2 lg:row-start-1" aria-labelledby="collection-type-title">
-            <h3 id="collection-type-title" className="text-base font-bold" style={{ color: 'var(--text)' }}>Collection type</h3>
-            <div className="mt-3" role="radiogroup" aria-labelledby="collection-type-title">
-              <label className="flex cursor-pointer gap-3 py-3 first:pt-0">
-                <input
-                  type="radio"
-                  name="collection-type"
-                  value="manual"
-                  checked={mode === 'manual'}
-                  onChange={() => setMode('manual')}
-                  className="mt-0.5 h-4 w-4 shrink-0"
-                  style={{ accentColor: 'var(--accent)' }}
-                />
-                <span>
-                  <span className="block text-sm font-semibold" style={{ color: 'var(--text)' }}>Manual collection</span>
-                  <span className="mt-1 block text-xs leading-relaxed" style={{ color: 'var(--text3)' }}>Choose the products to add and update the collection yourself.</span>
-                </span>
-              </label>
-              <label className="flex cursor-pointer gap-3 border-t py-3 last:pb-0" style={{ borderColor: 'var(--border)' }}>
-                <input
-                  type="radio"
-                  name="collection-type"
-                  value="smart"
-                  checked={mode === 'smart'}
-                  onChange={() => setMode('smart')}
-                  className="mt-0.5 h-4 w-4 shrink-0"
-                  style={{ accentColor: 'var(--accent)' }}
-                />
-                <span>
-                  <span className="block text-sm font-semibold" style={{ color: 'var(--text)' }}>Smart collection</span>
-                  <span className="mt-1 block text-xs leading-relaxed" style={{ color: 'var(--text3)' }}>Add products automatically when they match the conditions you set.</span>
-                </span>
-              </label>
-            </div>
-          </section>
-
-          <section className="solid-card space-y-4 p-4 sm:p-5 lg:col-start-1 lg:row-start-2">
-            <div>
-              <h3 className="text-base font-bold" style={{ color: 'var(--text)' }}>
-                {mode === 'manual' ? 'Products' : 'Conditions'}
-              </h3>
-              <p className="mt-1 text-sm" style={{ color: 'var(--text3)' }}>
-                {mode === 'manual'
-                  ? 'Search for products and add them to this collection.'
-                  : 'Products are added automatically when they match these conditions.'}
-              </p>
-            </div>
-
-            {mode === 'smart' ? (
-              <div className="rounded-xl border p-3 sm:p-4" style={{ borderColor: 'var(--border)', background: 'var(--surface2)' }}>
-                <SmartRuleBuilder matchAny={matchAny} rules={rules} onMatchAnyChange={setMatchAny} onRulesChange={setRules} />
-              </div>
-            ) : (
-              <div className="rounded-xl border border-dashed p-4 sm:p-6" style={{ borderColor: 'var(--border-mid)' }}>
-                {products.length === 0 && (
-                  <div className="mb-5 text-center">
-                    <span className="mx-auto mb-3 flex h-11 w-11 items-center justify-center rounded-full" style={{ background: 'var(--surface2)', color: 'var(--text2)' }}>
-                      <Search className="h-5 w-5" aria-hidden="true" />
-                    </span>
-                    <p className="text-sm font-semibold" style={{ color: 'var(--text)' }}>Find products to add</p>
-                    <p className="mt-1 text-xs" style={{ color: 'var(--text3)' }}>Search by product title to build this collection.</p>
-                  </div>
-                )}
-                <ProductPicker selected={products} onChange={setProducts} />
-              </div>
-            )}
-          </section>
-
-          <section className="solid-card space-y-4 p-4 sm:p-5 lg:col-start-2 lg:row-start-2">
-            <h3 className="text-base font-bold" style={{ color: 'var(--text)' }}>Collection image</h3>
+      <div className="grid items-start gap-4 lg:grid-cols-[minmax(0,2fr)_minmax(300px,0.72fr)]">
+        <section data-collection-summary className="solid-card overflow-hidden lg:col-start-1 lg:row-start-1">
+          <div className="grid sm:grid-cols-[190px_minmax(0,1fr)]">
             <label
-              className="group relative flex aspect-[16/9] min-h-52 cursor-pointer flex-col items-center justify-center overflow-hidden rounded-xl border border-dashed p-5 text-center transition-colors hover:bg-[var(--surface2)] focus-within:ring-2 focus-within:ring-[var(--accent)] focus-within:ring-offset-2 lg:aspect-square"
-              style={{ borderColor: 'var(--border-mid)', opacity: imageUploading ? 0.6 : 1 }}
+              className="group relative flex aspect-[4/3] min-h-48 cursor-pointer flex-col items-center justify-center overflow-hidden border-b p-4 text-center transition-colors hover:bg-[var(--bg-muted)] focus-within:ring-2 focus-within:ring-[var(--ring)] focus-within:ring-inset sm:aspect-[3/4] sm:border-b-0 sm:border-r"
+              style={{ background: 'var(--bg-muted)', borderColor: 'var(--border)', opacity: imageUploading ? 0.6 : 1 }}
             >
               {imageSrc ? (
                 <>
                   {/* eslint-disable-next-line @next/next/no-img-element */}
-                  <img src={cdnImg(imageSrc, 420)} alt="Collection preview" loading="lazy" decoding="async" className="absolute inset-0 h-full w-full object-cover" />
-                  <span className="relative rounded-lg px-3 py-2 text-sm font-semibold shadow-sm" style={{ background: 'var(--glass-bg)', color: 'var(--text)' }}>
+                  <img src={cdnImg(imageSrc, 320)} alt="Collection preview" loading="lazy" decoding="async" className="absolute inset-0 h-full w-full object-contain" />
+                  <span className="relative rounded-lg border px-3 py-2 text-xs font-semibold opacity-0 shadow-sm transition-opacity group-hover:opacity-100 group-focus-within:opacity-100" style={{ background: 'var(--bg-white)', borderColor: 'var(--border)', color: 'var(--text)' }}>
                     {imageUploading ? 'Uploading…' : 'Replace image'}
                   </span>
                 </>
@@ -248,12 +150,95 @@ export default function CreateCollectionForm({ onBack, onCreated }: Props) {
                     <ImagePlus className="h-5 w-5" aria-hidden="true" />
                   </span>
                   <span className="text-sm font-semibold" style={{ color: 'var(--text)' }}>{imageUploading ? 'Uploading…' : 'Add image'}</span>
-                  <span className="mt-1 text-xs leading-relaxed" style={{ color: 'var(--text3)' }}>Choose an image to upload. It will be converted to WebP.</span>
+                  <span className="mt-1 text-xs leading-relaxed" style={{ color: 'var(--text3)' }}>Click to upload · converted to WebP</span>
                 </>
               )}
               <input type="file" accept="image/*" className="sr-only" onChange={handleImage} disabled={imageUploading} />
             </label>
-          </section>
+
+            <div className="flex min-w-0 flex-col gap-4 p-4 sm:p-5">
+              <div>
+                <label className="mb-1.5 block text-xs font-semibold" style={{ color: 'var(--text2)' }} htmlFor="col-title">Title</label>
+                <Input
+                  id="col-title"
+                  value={title}
+                  onChange={e => setTitle(e.target.value)}
+                  placeholder="e.g. Men Airy Linen Long Kurtas"
+                  invalid={!!error && !title.trim()}
+                  className="text-lg font-semibold"
+                  autoFocus
+                />
+              </div>
+              <div className="flex-1">
+                <label className="mb-1.5 block text-xs font-semibold" style={{ color: 'var(--text2)' }} htmlFor="col-desc">
+                  Description <span className="font-normal" style={{ color: 'var(--text3)' }}>(optional)</span>
+                </label>
+                <Textarea
+                  id="col-desc"
+                  value={description}
+                  onChange={e => setDescription(e.target.value)}
+                  rows={4}
+                  placeholder="Tell customers about this collection, its theme, or what makes it special."
+                />
+              </div>
+              <p className="text-xs" style={{ color: 'var(--text3)' }}>Draft · {mode === 'manual' ? 'Manual' : 'Smart'} collection</p>
+            </div>
+          </div>
+        </section>
+
+        <section className="solid-card p-4 lg:col-start-2 lg:row-start-1" aria-labelledby="collection-products-title">
+          <div className="flex items-center justify-between gap-3">
+            <h3 id="collection-products-title" className="flex items-center gap-2 text-base font-bold" style={{ color: 'var(--text)' }}>
+              <Tag className="h-5 w-5" aria-hidden="true" />
+              Products
+            </h3>
+            <Select
+              value={mode}
+              onChange={e => setMode(e.target.value as 'manual' | 'smart')}
+              aria-label="Product assignment mode"
+              className="w-auto min-w-28"
+            >
+              <option value="manual">Manual</option>
+              <option value="smart">Smart</option>
+            </Select>
+          </div>
+
+          {mode === 'smart' ? (
+            <div className="mt-4">
+              <SmartRuleBuilder matchAny={matchAny} rules={rules} onMatchAnyChange={setMatchAny} onRulesChange={setRules} />
+            </div>
+          ) : (
+            <div className="mt-4 rounded-xl border p-3" style={{ borderColor: 'var(--border)' }}>
+              <div className="flex items-center justify-between gap-3">
+                <span className="text-sm font-medium" style={{ color: 'var(--text2)' }}>Add products manually</span>
+                <span className="rounded-lg px-2 py-1 text-xs tabular-nums" style={{ background: 'var(--bg-muted)', color: 'var(--text2)' }}>{products.length}</span>
+              </div>
+            </div>
+          )}
+        </section>
+
+        <section data-collection-products className="solid-card overflow-hidden lg:col-start-1 lg:row-start-2">
+          <header className="flex items-center justify-between gap-3 border-b px-4 py-3.5 sm:px-5" style={{ borderColor: 'var(--border)' }}>
+            <div className="flex items-center gap-2">
+              <h3 className="text-base font-bold" style={{ color: 'var(--text)' }}>Collection items</h3>
+              {mode === 'manual' && (
+                <span className="rounded-lg px-2 py-1 text-xs tabular-nums" style={{ background: 'var(--bg-muted)', color: 'var(--text2)' }}>{products.length}</span>
+              )}
+            </div>
+            <span className="hidden text-xs sm:block" style={{ color: 'var(--text3)' }}>{mode === 'manual' ? 'Manual selection' : 'Automatic rules'}</span>
+          </header>
+          <div className="p-4 sm:p-5">
+            {mode === 'manual' ? (
+              <ProductPicker selected={products} onChange={setProducts} />
+            ) : (
+              <div className="flex min-h-48 flex-col items-center justify-center rounded-xl border border-dashed px-6 text-center" style={{ borderColor: 'var(--border-mid)' }}>
+                <Tag className="mb-3 h-6 w-6" style={{ color: 'var(--text3)' }} aria-hidden="true" />
+                <p className="text-sm font-semibold" style={{ color: 'var(--text)' }}>Products will be added automatically</p>
+                <p className="mt-1 max-w-sm text-xs" style={{ color: 'var(--text3)' }}>Set the matching conditions in the Products panel, then create the collection.</p>
+              </div>
+            )}
+          </div>
+        </section>
       </div>
     </section>
   )
