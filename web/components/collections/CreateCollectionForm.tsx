@@ -1,6 +1,7 @@
 'use client'
 
 import { useState } from 'react'
+import { ArrowLeft, ImagePlus, Search } from 'lucide-react'
 import { convertToWebP, fileToBase64 } from '@/lib/image-webp'
 import { cdnImg } from '@/lib/cdn'
 import { type RuleInput } from '@/lib/collection-rules'
@@ -93,126 +94,167 @@ export default function CreateCollectionForm({ onBack, onCreated }: Props) {
   }
 
   return (
-    <div
-      className="rounded-xl border p-4 sm:p-6 space-y-5"
-      style={{ background: 'var(--bg-white)', borderColor: 'var(--border-primary)' }}
-    >
-      {/* Header */}
-      <div className="flex items-center justify-between">
-        <h2 className="font-bold text-base" style={{ color: 'var(--text)' }}>New collection</h2>
-        <button
-          onClick={onBack}
-          className="inline-flex items-center gap-1.5 text-sm font-medium transition-colors hover:opacity-70"
-          style={{ color: 'var(--text3)' }}
-          aria-label="Back to collection list"
-        >
-          <svg width="15" height="15" viewBox="0 0 24 24" fill="none" stroke="currentColor" strokeWidth="2.2" strokeLinecap="round" strokeLinejoin="round" aria-hidden="true">
-            <path d="M19 12H5M12 19l-7-7 7-7" />
-          </svg>
-          Back
-        </button>
-      </div>
-
-      {/* Title */}
-      <div>
-        <label className="block text-xs font-semibold mb-1.5" style={{ color: 'var(--text2)' }} htmlFor="col-title">
-          Title
-        </label>
-        <Input
-          id="col-title"
-          value={title}
-          onChange={e => setTitle(e.target.value)}
-          placeholder="e.g. Summer Dresses"
-          invalid={!!error && !title.trim()}
-          autoFocus
-        />
-      </div>
-
-      {/* Description */}
-      <div>
-        <label className="block text-xs font-semibold mb-1.5" style={{ color: 'var(--text2)' }} htmlFor="col-desc">
-          Description
-        </label>
-        <Textarea
-          id="col-desc"
-          value={description}
-          onChange={e => setDescription(e.target.value)}
-          rows={3}
-          placeholder="Optional collection description…"
-        />
-      </div>
-
-      {/* Image upload */}
-      <div>
-        <label className="block text-xs font-semibold mb-1.5" style={{ color: 'var(--text2)' }}>
-          Collection image <span style={{ color: 'var(--text3)', fontWeight: 400 }}>(auto-converted to WebP)</span>
-        </label>
-        <div className="flex items-center gap-3">
-          {imageSrc && (
-            // eslint-disable-next-line @next/next/no-img-element
-            <img src={cdnImg(imageSrc, 56)} width={56} height={56} alt="" loading="lazy" decoding="async" className="w-14 h-14 rounded-lg object-cover" />
-          )}
-          <label
-          className="inline-flex min-h-11 items-center gap-2 px-3 py-2 rounded-lg border text-sm font-medium cursor-pointer transition-colors hover:bg-[var(--bg-muted)] focus-within:ring-2 focus-within:ring-[var(--ring)]"
-          style={{ borderColor: 'var(--border-control)', color: 'var(--text2)', opacity: imageUploading ? 0.6 : 1 }}
+    <section className="mx-auto w-full max-w-[1280px] space-y-4">
+      <header className="flex flex-col gap-3 sm:flex-row sm:items-center sm:justify-between">
+        <div className="flex min-w-0 items-center gap-2">
+          <button
+            type="button"
+            onClick={onBack}
+            className="inline-flex h-11 w-11 shrink-0 items-center justify-center rounded-xl transition-colors hover:bg-[var(--surface2)]"
+            style={{ color: 'var(--text2)' }}
+            aria-label="Back to collection list"
           >
-            {imageUploading ? 'Uploading…' : imageSrc ? 'Replace image' : 'Upload image'}
-            <input type="file" accept="image/*" className="sr-only" onChange={handleImage} disabled={imageUploading} />
-          </label>
+            <ArrowLeft className="h-5 w-5" aria-hidden="true" />
+          </button>
+          <h2 className="truncate text-xl font-bold tracking-tight" style={{ color: 'var(--text)' }}>
+            New collection
+          </h2>
         </div>
-      </div>
+        <Button
+          variant="primary"
+          size="md"
+          className="w-full sm:w-auto"
+          onClick={submit}
+          disabled={saving || imageUploading}
+          loading={saving}
+        >
+          {saving ? 'Creating…' : 'Create collection'}
+        </Button>
+      </header>
 
-      {/* Smart / manual mode toggle */}
-      <div>
-        <p className="text-xs font-semibold mb-1.5" style={{ color: 'var(--text2)' }}>Collection type</p>
-        <div className="flex gap-2">
-          {(['manual', 'smart'] as const).map(m => (
-            <button
-              key={m}
-              type="button"
-              onClick={() => setMode(m)}
-          className="flex-1 py-2 rounded-lg text-sm font-semibold border transition-[transform,opacity] active:scale-[0.98]"
-          style={
-            mode === m
-                  ? { background: 'var(--text-primary)', color: 'var(--primary-foreground)', borderColor: 'var(--text-primary)' }
-                  : { background: 'var(--bg-white)', color: 'var(--text2)', borderColor: 'var(--border-primary)' }
-          }
-              aria-pressed={mode === m}
-            >
-              {m === 'manual' ? 'Manual' : 'Smart'}
-            </button>
-          ))}
-        </div>
-      </div>
-
-      {/* Mode-specific content */}
-      {mode === 'smart' ? (
-        <SmartRuleBuilder matchAny={matchAny} rules={rules} onMatchAnyChange={setMatchAny} onRulesChange={setRules} />
-      ) : (
-        <div>
-          <p className="text-xs font-semibold mb-1.5" style={{ color: 'var(--text2)' }}>Products</p>
-          <ProductPicker selected={products} onChange={setProducts} />
-        </div>
-      )}
-
-      {/* Error */}
       {error && (
-        <div className="px-3 py-2 rounded-lg text-sm" style={{ background: 'var(--error-bg)', color: 'var(--error-text)' }} role="alert">
+        <div className="rounded-xl px-4 py-3 text-sm" style={{ background: 'var(--error-bg)', color: 'var(--error-text)' }} role="alert">
           {error}
         </div>
       )}
 
-      {/* Submit — primary, full-width, spatially separated */}
-      <Button
-        variant="primary"
-        size="md"
-        className="w-full"
-        onClick={submit}
-        disabled={saving || imageUploading}
-        loading={saving}
-      >
-        {saving ? 'Creating…' : 'Create collection'}
-      </Button>
-    </div>
+      <div className="grid items-start gap-4 lg:grid-cols-[minmax(0,2fr)_minmax(280px,0.82fr)]">
+          <section className="solid-card space-y-5 p-4 sm:p-5 lg:col-start-1 lg:row-start-1">
+            <h3 className="text-base font-bold" style={{ color: 'var(--text)' }}>Collection details</h3>
+
+            <div>
+              <label className="mb-1.5 block text-sm font-medium" style={{ color: 'var(--text2)' }} htmlFor="col-title">
+                Title
+              </label>
+              <Input
+                id="col-title"
+                value={title}
+                onChange={e => setTitle(e.target.value)}
+                placeholder="e.g. Men Airy Linen Long Kurtas"
+                invalid={!!error && !title.trim()}
+                autoFocus
+              />
+            </div>
+
+            <div>
+              <label className="mb-1.5 block text-sm font-medium" style={{ color: 'var(--text2)' }} htmlFor="col-desc">
+                Description <span className="font-normal" style={{ color: 'var(--text3)' }}>(optional)</span>
+              </label>
+              <Textarea
+                id="col-desc"
+                value={description}
+                onChange={e => setDescription(e.target.value)}
+                rows={5}
+                placeholder="Tell customers about this collection, its theme, or what makes it special."
+              />
+            </div>
+          </section>
+
+          <section className="solid-card p-4 sm:p-5 lg:col-start-2 lg:row-start-1" aria-labelledby="collection-type-title">
+            <h3 id="collection-type-title" className="text-base font-bold" style={{ color: 'var(--text)' }}>Collection type</h3>
+            <div className="mt-3" role="radiogroup" aria-labelledby="collection-type-title">
+              <label className="flex cursor-pointer gap-3 py-3 first:pt-0">
+                <input
+                  type="radio"
+                  name="collection-type"
+                  value="manual"
+                  checked={mode === 'manual'}
+                  onChange={() => setMode('manual')}
+                  className="mt-0.5 h-4 w-4 shrink-0"
+                  style={{ accentColor: 'var(--accent)' }}
+                />
+                <span>
+                  <span className="block text-sm font-semibold" style={{ color: 'var(--text)' }}>Manual collection</span>
+                  <span className="mt-1 block text-xs leading-relaxed" style={{ color: 'var(--text3)' }}>Choose the products to add and update the collection yourself.</span>
+                </span>
+              </label>
+              <label className="flex cursor-pointer gap-3 border-t py-3 last:pb-0" style={{ borderColor: 'var(--border)' }}>
+                <input
+                  type="radio"
+                  name="collection-type"
+                  value="smart"
+                  checked={mode === 'smart'}
+                  onChange={() => setMode('smart')}
+                  className="mt-0.5 h-4 w-4 shrink-0"
+                  style={{ accentColor: 'var(--accent)' }}
+                />
+                <span>
+                  <span className="block text-sm font-semibold" style={{ color: 'var(--text)' }}>Smart collection</span>
+                  <span className="mt-1 block text-xs leading-relaxed" style={{ color: 'var(--text3)' }}>Add products automatically when they match the conditions you set.</span>
+                </span>
+              </label>
+            </div>
+          </section>
+
+          <section className="solid-card space-y-4 p-4 sm:p-5 lg:col-start-1 lg:row-start-2">
+            <div>
+              <h3 className="text-base font-bold" style={{ color: 'var(--text)' }}>
+                {mode === 'manual' ? 'Products' : 'Conditions'}
+              </h3>
+              <p className="mt-1 text-sm" style={{ color: 'var(--text3)' }}>
+                {mode === 'manual'
+                  ? 'Search for products and add them to this collection.'
+                  : 'Products are added automatically when they match these conditions.'}
+              </p>
+            </div>
+
+            {mode === 'smart' ? (
+              <div className="rounded-xl border p-3 sm:p-4" style={{ borderColor: 'var(--border)', background: 'var(--surface2)' }}>
+                <SmartRuleBuilder matchAny={matchAny} rules={rules} onMatchAnyChange={setMatchAny} onRulesChange={setRules} />
+              </div>
+            ) : (
+              <div className="rounded-xl border border-dashed p-4 sm:p-6" style={{ borderColor: 'var(--border-mid)' }}>
+                {products.length === 0 && (
+                  <div className="mb-5 text-center">
+                    <span className="mx-auto mb-3 flex h-11 w-11 items-center justify-center rounded-full" style={{ background: 'var(--surface2)', color: 'var(--text2)' }}>
+                      <Search className="h-5 w-5" aria-hidden="true" />
+                    </span>
+                    <p className="text-sm font-semibold" style={{ color: 'var(--text)' }}>Find products to add</p>
+                    <p className="mt-1 text-xs" style={{ color: 'var(--text3)' }}>Search by product title to build this collection.</p>
+                  </div>
+                )}
+                <ProductPicker selected={products} onChange={setProducts} />
+              </div>
+            )}
+          </section>
+
+          <section className="solid-card space-y-4 p-4 sm:p-5 lg:col-start-2 lg:row-start-2">
+            <h3 className="text-base font-bold" style={{ color: 'var(--text)' }}>Collection image</h3>
+            <label
+              className="group relative flex aspect-[16/9] min-h-52 cursor-pointer flex-col items-center justify-center overflow-hidden rounded-xl border border-dashed p-5 text-center transition-colors hover:bg-[var(--surface2)] focus-within:ring-2 focus-within:ring-[var(--accent)] focus-within:ring-offset-2 lg:aspect-square"
+              style={{ borderColor: 'var(--border-mid)', opacity: imageUploading ? 0.6 : 1 }}
+            >
+              {imageSrc ? (
+                <>
+                  {/* eslint-disable-next-line @next/next/no-img-element */}
+                  <img src={cdnImg(imageSrc, 420)} alt="Collection preview" loading="lazy" decoding="async" className="absolute inset-0 h-full w-full object-cover" />
+                  <span className="relative rounded-lg px-3 py-2 text-sm font-semibold shadow-sm" style={{ background: 'var(--glass-bg)', color: 'var(--text)' }}>
+                    {imageUploading ? 'Uploading…' : 'Replace image'}
+                  </span>
+                </>
+              ) : (
+                <>
+                  <span className="mb-3 flex h-12 w-12 items-center justify-center rounded-full" style={{ background: 'var(--surface2)', color: 'var(--text2)' }}>
+                    <ImagePlus className="h-5 w-5" aria-hidden="true" />
+                  </span>
+                  <span className="text-sm font-semibold" style={{ color: 'var(--text)' }}>{imageUploading ? 'Uploading…' : 'Add image'}</span>
+                  <span className="mt-1 text-xs leading-relaxed" style={{ color: 'var(--text3)' }}>Choose an image to upload. It will be converted to WebP.</span>
+                </>
+              )}
+              <input type="file" accept="image/*" className="sr-only" onChange={handleImage} disabled={imageUploading} />
+            </label>
+          </section>
+      </div>
+    </section>
   )
 }
