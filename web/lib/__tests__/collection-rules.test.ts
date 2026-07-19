@@ -3,6 +3,7 @@ import {
   RELATIONS_FOR_COLUMN,
   relationNeedsValue,
   buildRuleSet,
+  buildSmartPreviewRequest,
   validateRules,
   type RuleInput,
 } from '../collection-rules'
@@ -32,6 +33,36 @@ describe('buildRuleSet', () => {
     const rules: RuleInput[] = [{ column: 'TAG', relation: 'EQUALS', condition: 'SDCS' }]
     expect(buildRuleSet(true, rules)).toEqual({ appliedDisjunctively: true, rules })
     expect(buildRuleSet(false, rules).appliedDisjunctively).toBe(false)
+  })
+})
+
+describe('buildSmartPreviewRequest', () => {
+  it('maps TAG/EQUALS rules and preserves all/any matching', () => {
+    const rules: RuleInput[] = [
+      { column: 'TAG', relation: 'EQUALS', condition: 'SMCP' },
+      { column: 'TAG', relation: 'EQUALS', condition: 'Core range' },
+    ]
+    const filters = [
+      { field: 'tag', operator: 'equals', value: 'SMCP' },
+      { field: 'tag', operator: 'equals', value: 'Core range' },
+    ]
+
+    expect(buildSmartPreviewRequest(false, rules)).toEqual({ filters, matchAny: false })
+    expect(buildSmartPreviewRequest(true, rules)).toEqual({ filters, matchAny: true })
+  })
+
+  it('returns an explicit unavailable state for incomplete or unsupported rules', () => {
+    expect(buildSmartPreviewRequest(false, [
+      { column: 'TAG', relation: 'EQUALS', condition: '  ' },
+    ])).toEqual({ unavailable: 'Complete every condition to preview products.' })
+
+    expect(buildSmartPreviewRequest(false, [
+      { column: 'TITLE', relation: 'EQUALS', condition: 'Cotton pant' },
+    ])).toEqual({ unavailable: 'Preview unavailable for this condition.' })
+
+    expect(buildSmartPreviewRequest(false, [
+      { column: 'PRODUCT_METAFIELD_DEFINITION', relation: 'IS_SET', condition: '' },
+    ])).toEqual({ unavailable: 'Preview unavailable for this condition.' })
   })
 })
 

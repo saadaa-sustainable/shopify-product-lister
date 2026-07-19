@@ -16,6 +16,10 @@ export interface RuleInput {
   condition: string
 }
 
+export type SmartPreviewRequest =
+  | { filters: { field: 'tag'; operator: 'equals'; value: string }[]; matchAny: boolean }
+  | { unavailable: string }
+
 export const RULE_COLUMNS: { value: RuleColumn; label: string }[] = [
   { value: 'TAG', label: 'Product tag' },
   { value: 'TITLE', label: 'Product title' },
@@ -73,6 +77,19 @@ export function relationNeedsValue(rel: RuleRelation): boolean {
 
 export function buildRuleSet(matchAny: boolean, rules: RuleInput[]) {
   return { appliedDisjunctively: matchAny, rules }
+}
+
+export function buildSmartPreviewRequest(matchAny: boolean, rules: RuleInput[]): SmartPreviewRequest {
+  if (rules.some(rule => rule.column !== 'TAG' || rule.relation !== 'EQUALS')) {
+    return { unavailable: 'Preview unavailable for this condition.' }
+  }
+  if (!rules.length || rules.some(rule => !rule.condition.trim())) {
+    return { unavailable: 'Complete every condition to preview products.' }
+  }
+  return {
+    filters: rules.map(rule => ({ field: 'tag', operator: 'equals', value: rule.condition.trim() })),
+    matchAny,
+  }
 }
 
 export function validateRules(rules: RuleInput[]): string | null {

@@ -1,22 +1,28 @@
 'use client'
 
-import { useState } from 'react'
+import { useEffect, useState } from 'react'
 import { ArrowLeft, ImagePlus, Tag } from 'lucide-react'
 import { convertToWebP, fileToBase64 } from '@/lib/image-webp'
 import { cdnImg } from '@/lib/cdn'
-import { type RuleInput } from '@/lib/collection-rules'
+import { buildSmartPreviewRequest, type RuleInput } from '@/lib/collection-rules'
 import { Button } from '@/components/ui/Button'
 import { Input } from '@/components/ui/Input'
 import { Select } from '@/components/ui/Select'
 import { Textarea } from '@/components/ui/Textarea'
 import { useToast } from '@/components/ui/Toast'
 import SmartRuleBuilder from './SmartRuleBuilder'
-import ProductPicker, { type PickedProduct } from './ProductPicker'
+import ProductPicker, { ProductGrid, type PickedProduct } from './ProductPicker'
 
 interface Props {
   onBack: () => void
   onCreated: (c: { id: string; title: string }) => void
 }
+
+type SmartPreviewState =
+  | { status: 'message'; message: string }
+  | { status: 'loading' }
+  | { status: 'ready'; products: PickedProduct[] }
+  | { status: 'error'; message: string }
 
 export default function CreateCollectionForm({ onBack, onCreated }: Props) {
   const toast = useToast()
@@ -28,8 +34,47 @@ export default function CreateCollectionForm({ onBack, onCreated }: Props) {
   const [matchAny, setMatchAny] = useState(false)
   const [rules, setRules] = useState<RuleInput[]>([{ column: 'TAG', relation: 'EQUALS', condition: '' }])
   const [products, setProducts] = useState<PickedProduct[]>([])
+  const [smartPreview, setSmartPreview] = useState<SmartPreviewState>({ status: 'message', message: 'Complete every condition to preview products.' })
   const [saving, setSaving] = useState(false)
   const [error, setError] = useState<string | null>(null)
+
+  useEffect(() => {
+    if (mode !== 'smart') return
+    const request = buildSmartPreviewRequest(matchAny, rules)
+    if ('unavailable' in request) {
+      setSmartPreview({ status: 'message', message: request.unavailable })
+      return
+    }
+
+    const controller = new AbortController()
+    setSmartPreview({ status: 'loading' })
+    const timer = window.setTimeout(async () => {
+      try {
+        const res = await fetch('/api/shopify/search-products', {
+          method: 'POST',
+          headers: { 'Content-Type': 'application/json' },
+          body: JSON.stringify(request),
+          signal: controller.signal,
+        })
+        const data = await res.json()
+        if (!res.ok) throw new Error(data.error || 'Product preview failed')
+        const previewProducts = (data.products ?? []).map((p: { id: string; gid?: string; title: string; image: string | null }) => ({
+          id: p.gid ?? `gid://shopify/Product/${p.id}`,
+          title: p.title,
+          image: p.image,
+        }))
+        setSmartPreview({ status: 'ready', products: previewProducts })
+      } catch (err) {
+        if (controller.signal.aborted) return
+        setSmartPreview({ status: 'error', message: err instanceof Error ? err.message : 'Product preview failed' })
+      }
+    }, 350)
+
+    return () => {
+      window.clearTimeout(timer)
+      controller.abort()
+    }
+  }, [matchAny, mode, rules])
 
   async function handleImage(e: React.ChangeEvent<HTMLInputElement>) {
     const file = e.target.files?.[0]
@@ -221,20 +266,32 @@ export default function CreateCollectionForm({ onBack, onCreated }: Props) {
           <header className="flex items-center justify-between gap-3 border-b px-4 py-3.5 sm:px-5" style={{ borderColor: 'var(--border)' }}>
             <div className="flex items-center gap-2">
               <h3 className="text-base font-bold" style={{ color: 'var(--text)' }}>Collection items</h3>
-              {mode === 'manual' && (
+              {mode === 'manual' ? (
                 <span className="rounded-lg px-2 py-1 text-xs tabular-nums" style={{ background: 'var(--bg-muted)', color: 'var(--text2)' }}>{products.length}</span>
-              )}
+              ) : smartPreview.status === 'ready' ? (
+                <span className="rounded-lg px-2 py-1 text-xs tabular-nums" style={{ background: 'var(--bg-muted)', color: 'var(--text2)' }}>{smartPreview.products.length}</span>
+              ) : null}
             </div>
             <span className="hidden text-xs sm:block" style={{ color: 'var(--text3)' }}>{mode === 'manual' ? 'Manual selection' : 'Automatic rules'}</span>
           </header>
           <div className="p-4 sm:p-5">
             {mode === 'manual' ? (
               <ProductPicker selected={products} onChange={setProducts} />
+            ) : smartPreview.status === 'ready' && smartPreview.products.length > 0 ? (
+              <ProductGrid products={smartPreview.products} />
+            ) : smartPreview.status === 'loading' ? (
+              <div className="flex min-h-48 items-center justify-center text-sm" style={{ color: 'var(--text3)' }} role="status">Finding matching products…</div>
             ) : (
               <div className="flex min-h-48 flex-col items-center justify-center rounded-xl border border-dashed px-6 text-center" style={{ borderColor: 'var(--border-mid)' }}>
                 <Tag className="mb-3 h-6 w-6" style={{ color: 'var(--text3)' }} aria-hidden="true" />
-                <p className="text-sm font-semibold" style={{ color: 'var(--text)' }}>Products will be added automatically</p>
-                <p className="mt-1 max-w-sm text-xs" style={{ color: 'var(--text3)' }}>Set the matching conditions in the Products panel, then create the collection.</p>
+                <p className="text-sm font-semibold" style={{ color: 'var(--text)' }}>
+                  {smartPreview.status === 'ready' ? 'No products match these conditions' : 'Product preview unavailable'}
+                </p>
+                <p className="mt-1 max-w-sm text-xs" style={{ color: smartPreview.status === 'error' ? 'var(--error-text)' : 'var(--text3)' }} role={smartPreview.status === 'error' ? 'alert' : undefined}>
+                  {smartPreview.status === 'ready'
+                    ? 'Change the conditions to find matching products.'
+                    : smartPreview.message}
+                </p>
               </div>
             )}
           </div>

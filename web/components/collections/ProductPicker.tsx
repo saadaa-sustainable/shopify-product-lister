@@ -12,6 +12,37 @@ interface Props {
   onChange: (next: PickedProduct[]) => void
 }
 
+export function ProductGrid({ products, onRemove }: { products: PickedProduct[]; onRemove?: (id: string) => void }) {
+  return (
+    <div className="grid grid-cols-2 gap-3 sm:grid-cols-3">
+      {products.map(p => (
+        <article key={p.id} className="overflow-hidden rounded-xl border" style={{ background: 'var(--bg-white)', borderColor: 'var(--border)' }}>
+          <div className="relative aspect-[3/4]" style={{ background: 'var(--bg-muted)' }}>
+            {p.image ? (
+              // eslint-disable-next-line @next/next/no-img-element
+              <img src={cdnImg(p.image, 240)} alt={p.title} loading="lazy" decoding="async" className="h-full w-full object-contain" />
+            ) : (
+              <div className="flex h-full items-center justify-center text-xs" style={{ color: 'var(--text3)' }}>No image</div>
+            )}
+            {onRemove && (
+              <button
+                type="button"
+                onClick={() => onRemove(p.id)}
+                aria-label={`Remove ${p.title}`}
+                className="absolute right-2 top-2 inline-flex h-11 w-11 items-center justify-center rounded-lg border shadow-sm transition-colors hover:bg-[var(--error-bg)]"
+                style={{ background: 'var(--bg-white)', borderColor: 'var(--border)', color: 'var(--error-text)' }}
+              >
+                <X className="h-4 w-4" aria-hidden="true" />
+              </button>
+            )}
+          </div>
+          <p className="line-clamp-2 min-h-14 px-3 py-2.5 text-sm font-medium leading-tight" style={{ color: 'var(--text)' }}>{p.title}</p>
+        </article>
+      ))}
+    </div>
+  )
+}
+
 export default function ProductPicker({ selected, onChange }: Props) {
   const [q, setQ] = useState('')
   const [results, setResults] = useState<PickedProduct[]>([])
@@ -92,30 +123,7 @@ export default function ProductPicker({ selected, onChange }: Props) {
       )}
 
       {selected.length > 0 && (
-        <div className="grid grid-cols-2 gap-3 sm:grid-cols-3">
-          {selected.map(p => (
-            <article key={p.id} className="overflow-hidden rounded-xl border" style={{ background: 'var(--bg-white)', borderColor: 'var(--border)' }}>
-              <div className="relative aspect-[3/4]" style={{ background: 'var(--bg-muted)' }}>
-                {p.image ? (
-                  // eslint-disable-next-line @next/next/no-img-element
-                  <img src={cdnImg(p.image, 240)} alt={p.title} loading="lazy" decoding="async" className="h-full w-full object-contain" />
-                ) : (
-                  <div className="flex h-full items-center justify-center text-xs" style={{ color: 'var(--text3)' }}>No image</div>
-                )}
-                <button
-                  type="button"
-                  onClick={() => remove(p.id)}
-                  aria-label={`Remove ${p.title}`}
-                  className="absolute right-2 top-2 inline-flex h-11 w-11 items-center justify-center rounded-lg border shadow-sm transition-colors hover:bg-[var(--error-bg)]"
-                  style={{ background: 'var(--bg-white)', borderColor: 'var(--border)', color: 'var(--error-text)' }}
-                >
-                  <X className="h-4 w-4" aria-hidden="true" />
-                </button>
-              </div>
-              <p className="line-clamp-2 min-h-14 px-3 py-2.5 text-sm font-medium leading-tight" style={{ color: 'var(--text)' }}>{p.title}</p>
-            </article>
-          ))}
-        </div>
+        <ProductGrid products={selected} onRemove={remove} />
       )}
 
       {selected.length === 0 && results.length === 0 && (
