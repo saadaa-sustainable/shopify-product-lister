@@ -58,46 +58,50 @@ export default function ImageCard({
 
   return (
     <article className="overflow-hidden rounded-2xl border border-[var(--border-primary)] bg-[var(--bg-white)] shadow-[var(--shadow-xs)]">
-      <header className="flex flex-wrap items-center gap-3 border-b border-[var(--border-soft)] px-4 py-3 sm:px-5">
-        {product.image ? (
-          // eslint-disable-next-line @next/next/no-img-element
-          <img src={cdnImg(product.image, 48)} alt={product.title} width={48} height={48} loading="lazy" decoding="async" className="h-11 w-11 shrink-0 rounded-lg object-cover" />
-        ) : (
-          <span className="flex h-11 w-11 shrink-0 items-center justify-center rounded-lg bg-[var(--bg-muted)] text-[var(--text-tertiary)]" aria-hidden="true">
-            <ImagePlus className="h-5 w-5" />
-          </span>
+      <header className="border-b border-[var(--border-soft)] px-4 py-3 sm:px-5">
+        <div className="flex items-center gap-3">
+          {product.image ? (
+            // eslint-disable-next-line @next/next/no-img-element
+            <img src={cdnImg(product.image, 48)} alt={product.title} width={48} height={48} loading="lazy" decoding="async" className="h-11 w-11 shrink-0 rounded-lg object-cover" />
+          ) : (
+            <span className="flex h-11 w-11 shrink-0 items-center justify-center rounded-lg bg-[var(--bg-muted)] text-[var(--text-tertiary)]" aria-hidden="true">
+              <ImagePlus className="h-5 w-5" />
+            </span>
+          )}
+
+          <div className="min-w-0 flex-1">
+            <h3 className="truncate text-sm font-bold text-[var(--text-primary)] sm:text-base">{product.title}</h3>
+            <p className="mt-0.5 truncate text-xs text-[var(--text-tertiary)]">{product.handle}</p>
+          </div>
+
+          <span className="shrink-0 font-mono text-xs text-[var(--text-tertiary)]">{existingImages.length} images</span>
+        </div>
+
+        {((canRename && !bulkMode) || existingImages.length > 0) && (
+          <div className="mt-2.5 flex flex-wrap items-center gap-2">
+            {canRename && !bulkMode && (
+              <button
+                onClick={onRename}
+                disabled={renameBusy}
+                className="inline-flex min-h-11 items-center gap-1.5 rounded-lg border border-[var(--border-primary)] bg-[var(--bg-page-alt)] px-3 text-xs font-semibold text-[var(--text-secondary)] transition-colors hover:border-[var(--border-strong)] hover:text-[var(--text-primary)] disabled:opacity-50 focus-visible:outline-none focus-visible:ring-2 focus-visible:ring-[var(--ring)]"
+              >
+                {renameBusy ? 'Renaming…' : renameStatus === 'ok' ? <><Check className="h-3.5 w-3.5" aria-hidden="true" />Renamed</> : 'Rename to SKU'}
+              </button>
+            )}
+            {existingImages.length > 0 && (
+              <button
+                onClick={onToggleBulkMode}
+                aria-pressed={bulkMode}
+                className="inline-flex min-h-11 items-center rounded-lg border px-3 text-xs font-semibold transition-colors focus-visible:outline-none focus-visible:ring-2 focus-visible:ring-[var(--ring)]"
+                style={bulkMode
+                  ? { background: 'var(--brand-primary)', color: 'var(--primary-foreground)', borderColor: 'var(--brand-primary)' }
+                  : { background: 'var(--bg-white)', color: 'var(--text-secondary)', borderColor: 'var(--border-primary)' }}
+              >
+                {bulkMode ? 'Finish selecting' : 'Select images'}
+              </button>
+            )}
+          </div>
         )}
-
-        <div className="min-w-[12rem] flex-1">
-          <h3 className="truncate text-sm font-bold text-[var(--text-primary)] sm:text-base">{product.title}</h3>
-          <p className="mt-0.5 truncate text-xs text-[var(--text-tertiary)]">{product.handle}</p>
-        </div>
-
-        <span className="font-mono text-xs text-[var(--text-tertiary)]">{existingImages.length} images</span>
-
-        <div className="ml-auto flex flex-wrap items-center gap-2">
-          {canRename && !bulkMode && (
-            <button
-              onClick={onRename}
-              disabled={renameBusy}
-              className="inline-flex min-h-11 items-center gap-1.5 rounded-lg border border-[var(--border-primary)] bg-[var(--bg-page-alt)] px-3 text-xs font-semibold text-[var(--text-secondary)] transition-colors hover:border-[var(--border-strong)] hover:text-[var(--text-primary)] disabled:opacity-50 focus-visible:outline-none focus-visible:ring-2 focus-visible:ring-[var(--ring)]"
-            >
-              {renameBusy ? 'Renaming…' : renameStatus === 'ok' ? <><Check className="h-3.5 w-3.5" aria-hidden="true" />Renamed</> : 'Rename to SKU'}
-            </button>
-          )}
-          {existingImages.length > 0 && (
-            <button
-              onClick={onToggleBulkMode}
-              aria-pressed={bulkMode}
-              className="inline-flex min-h-11 items-center rounded-lg border px-3 text-xs font-semibold transition-colors focus-visible:outline-none focus-visible:ring-2 focus-visible:ring-[var(--ring)]"
-              style={bulkMode
-                ? { background: 'var(--brand-primary)', color: 'var(--primary-foreground)', borderColor: 'var(--brand-primary)' }
-                : { background: 'var(--bg-white)', color: 'var(--text-secondary)', borderColor: 'var(--border-primary)' }}
-            >
-              {bulkMode ? 'Finish selecting' : 'Select images'}
-            </button>
-          )}
-        </div>
       </header>
 
       {bulkMode && <BulkActionBar selectedCount={selectedCount} onBulkDelete={onBulkDelete} />}
@@ -110,7 +114,7 @@ export default function ImageCard({
         )}
 
         <div
-          className="grid grid-cols-2 gap-3 min-[420px]:grid-cols-3 sm:grid-cols-[repeat(auto-fill,minmax(7.5rem,1fr))]"
+          className="grid grid-cols-2 gap-3 sm:grid-cols-3"
           onDragLeave={() => setDragOver(null)}
         >
           {existingImages.map((img, index) => {

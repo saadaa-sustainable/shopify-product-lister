@@ -21,10 +21,11 @@ describe('authenticated workspace structure', () => {
     expect(home).not.toContain('lg:auto-rows')
   })
 
-  it('renders image products as full-width rows with wrapping thumbnail grids', () => {
-    expect(imageGrid).toContain('space-y-4')
-    expect(imageGrid).not.toContain('lg:grid-cols-3')
+  it('renders product cards three-up on desktop with fixed thumbnail columns', () => {
+    expect(imageGrid).toContain('md:grid-cols-2')
+    expect(imageGrid).toContain('xl:grid-cols-3')
+    expect(imageGrid).not.toContain('space-y-4')
     expect(imageCard).not.toContain('overflow-x-auto')
-    expect(imageCard).toContain('repeat(auto-fill,minmax(7.5rem,1fr))')
+    expect(imageCard).toContain('grid-cols-2 gap-3 sm:grid-cols-3')
   })
 })

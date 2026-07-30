@@ -62,7 +62,7 @@ export default function ImageGrid({
 }: ImageGridProps) {
   return (
     <motion.div
-      className="space-y-4"
+      className="grid grid-cols-1 items-start gap-4 md:grid-cols-2 xl:grid-cols-3"
       variants={container}
       initial="hidden"
       animate="visible"
