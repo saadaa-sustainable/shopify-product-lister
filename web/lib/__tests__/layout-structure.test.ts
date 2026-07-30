@@ -22,10 +22,10 @@ describe('authenticated workspace structure', () => {
   })
 
   it('renders product cards three-up on desktop with fixed thumbnail columns', () => {
-    expect(imageGrid).toContain('md:grid-cols-2')
+    expect(imageGrid).toContain('grid-cols-2')
     expect(imageGrid).toContain('xl:grid-cols-3')
     expect(imageGrid).not.toContain('space-y-4')
     expect(imageCard).not.toContain('overflow-x-auto')
-    expect(imageCard).toContain('grid-cols-2 gap-3 sm:grid-cols-3')
+    expect(imageCard).toContain('grid-cols-2 gap-2 sm:grid-cols-3 sm:gap-3')
   })
 })

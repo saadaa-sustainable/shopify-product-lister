@@ -58,7 +58,7 @@ export default function ImageCard({
 
   return (
     <article className="overflow-hidden rounded-2xl border border-[var(--border-primary)] bg-[var(--bg-white)] shadow-[var(--shadow-xs)]">
-      <header className="border-b border-[var(--border-soft)] px-4 py-3 sm:px-5">
+      <header className="border-b border-[var(--border-soft)] px-3 py-2.5 sm:px-5 sm:py-3">
         <div className="flex items-center gap-3">
           {product.image ? (
             // eslint-disable-next-line @next/next/no-img-element
@@ -74,7 +74,7 @@ export default function ImageCard({
             <p className="mt-0.5 truncate text-xs text-[var(--text-tertiary)]">{product.handle}</p>
           </div>
 
-          <span className="shrink-0 font-mono text-xs text-[var(--text-tertiary)]">{existingImages.length} images</span>
+          <span className="hidden shrink-0 font-mono text-xs text-[var(--text-tertiary)] sm:inline">{existingImages.length} images</span>
         </div>
 
         {((canRename && !bulkMode) || existingImages.length > 0) && (
@@ -106,7 +106,7 @@ export default function ImageCard({
 
       {bulkMode && <BulkActionBar selectedCount={selectedCount} onBulkDelete={onBulkDelete} />}
 
-      <section className="min-w-0 p-4 sm:p-5" aria-label={`${product.title} images`}>
+      <section className="min-w-0 p-3 sm:p-5" aria-label={`${product.title} images`}>
         {existingImages.length > 0 && (
           <p className="mb-3 text-xs text-[var(--text-tertiary)]">
             {bulkMode ? 'Choose images to remove.' : 'Drag to reorder, or focus an image for controls.'}
@@ -114,7 +114,7 @@ export default function ImageCard({
         )}
 
         <div
-          className="grid grid-cols-2 gap-3 sm:grid-cols-3"
+          className="grid grid-cols-2 gap-2 sm:grid-cols-3 sm:gap-3"
           onDragLeave={() => setDragOver(null)}
         >
           {existingImages.map((img, index) => {
@@ -194,7 +194,7 @@ export default function ImageCard({
               <ImagePlus className="h-5 w-5" />
             </span>
             <span className="mt-2 text-xs font-bold text-[var(--text-primary)] sm:text-sm">Add images</span>
-            <span className="mt-1 text-xs leading-relaxed text-[var(--text-tertiary)]">Drop files or browse</span>
+            <span className="mt-1 hidden text-xs leading-relaxed text-[var(--text-tertiary)] sm:block">Drop files or browse</span>
             <input id={inputId} type="file" multiple accept="image/*" className="sr-only" onChange={onFilePick} />
           </label>
         </div>
