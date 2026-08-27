@@ -1,7 +1,8 @@
 'use client'
 
-import { useState, useEffect, useCallback } from 'react'
-import { Search, Tag as TagIcon, Eraser, CheckCircle2, History, RotateCcw, FileCode2 } from 'lucide-react'
+import { useState, useEffect, useCallback, useRef } from 'react'
+import * as XLSX from 'xlsx'
+import { Search, Tag as TagIcon, Eraser, CheckCircle2, History, RotateCcw, FileCode2, Plus, Trash2, Download, Upload } from 'lucide-react'
 import { Button } from '@/components/ui/Button'
 import { Spinner } from '@/components/ui/Spinner'
 import { EmptyState } from '@/components/ui/EmptyState'
@@ -32,8 +33,15 @@ interface HistoryEntry {
   count: number
 }
 
-const inr = (v: string | number | null) => (v == null ? '—' : `₹${Number(v).toLocaleString('en-IN')}`)
-const when = (ts: string) => new Date(ts).toLocaleString('en-IN', { day: 'numeric', month: 'short', hour: 'numeric', minute: '2-digit' })
+interface Row {
+  id: number
+  tag: string
+  price: string
+  compareAt: string
+  count: number | null
+}
+
+const MAX_ROWS = 10
 
 interface ThemeChange {
   file: string
@@ -90,7 +98,7 @@ if (plv > 0) {
     file: 'snippets/sidecart-strickthrough-price.liquid',
     what: 'GoKwik cart drawer. On open it fetches /cart.js handles, reads their prelaunch metafields via Storefront (cached), and injects the MRP strikethrough + % OFF pill — beating the static discountedProductData name list. The charged price line is never modified.',
     code: `function loadPrelaunchMap() {
-  fetch('/cart.js') → handles → Storefront metafield query → window.__sdPl[title] = { price, cmp }
+  fetch('/cart.js') -> handles -> Storefront metafield query -> window.__sdPl[title] = { price, cmp }
 }
 // in the item loop, before the static list:
 const plEntry = window.__sdPl[productName.toLowerCase()];
@@ -98,19 +106,25 @@ if (plEntry && plEntry.cmp > price) { inject MRP + % OFF from plEntry; skip stat
   },
 ]
 
+const inr = (v: string | number | null) => (v == null ? '—' : `₹${Number(v).toLocaleString('en-IN')}`)
+const when = (ts: string) => new Date(ts).toLocaleString('en-IN', { day: 'numeric', month: 'short', hour: 'numeric', minute: '2-digit' })
+
 const inputClass =
-  'w-full rounded-lg border border-[var(--border-primary)] bg-[var(--bg-white)] px-3 py-2 text-sm focus-visible:outline-none focus-visible:ring-2 focus-visible:ring-[var(--ring)]'
+  'w-full rounded-lg border border-[var(--border-primary)] bg-[var(--bg-white)] px-2.5 py-2 text-sm focus-visible:outline-none focus-visible:ring-2 focus-visible:ring-[var(--ring)]'
+
+const rowValid = (r: Row) =>
+  r.tag.trim() !== '' && Number(r.price) > 0 && (r.compareAt === '' || Number(r.compareAt) > Number(r.price))
 
 export default function PrelaunchPricingPage() {
   const toast = useToast()
-  const [tag, setTag] = useState('')
-  const [price, setPrice] = useState('')
-  const [compareAt, setCompareAt] = useState('')
+  const idRef = useRef(1)
+  const fileRef = useRef<HTMLInputElement>(null)
+  const [rows, setRows] = useState<Row[]>([{ id: 0, tag: '', price: '', compareAt: '', count: null }])
   const [products, setProducts] = useState<TaggedProduct[] | null>(null)
   const [previewedTag, setPreviewedTag] = useState('')
-  const [loading, setLoading] = useState(false)
-  const [busy, setBusy] = useState<'apply' | 'clear' | null>(null)
-  const [confirm, setConfirm] = useState<{ action: 'apply' | 'clear'; tag: string; count?: number } | null>(null)
+  const [loading, setLoading] = useState<string | null>(null)
+  const [busy, setBusy] = useState<string | null>(null)
+  const [confirm, setConfirm] = useState<{ kind: 'apply-all' } | { kind: 'clear'; tag: string } | null>(null)
   const [history, setHistory] = useState<HistoryEntry[]>([])
   const [active, setActive] = useState<HistoryEntry[]>([])
   const [view, setView] = useState<'tool' | 'code'>('tool')
@@ -123,55 +137,130 @@ export default function PrelaunchPricingPage() {
   }, [])
   useEffect(() => { loadHistory() }, [loadHistory])
 
-  const preview = async (t0?: string) => {
-    const t = (t0 ?? tag).trim()
-    if (!t) { toast.show('Enter a style tag first (e.g. SMCHS)', { tone: 'error' }); return }
-    if (t0) setTag(t0)
-    setLoading(true)
-    setProducts(null)
+  const setRow = (id: number, patch: Partial<Row>) =>
+    setRows(rs => rs.map(r => (r.id === id ? { ...r, ...patch } : r)))
+  const addRow = () =>
+    setRows(rs => (rs.length >= MAX_ROWS ? rs : [...rs, { id: ++idRef.current, tag: '', price: '', compareAt: '', count: null }]))
+  const removeRow = (id: number) =>
+    setRows(rs => (rs.length <= 1 ? rs : rs.filter(r => r.id !== id)))
+
+  const previewRow = async (r: Row) => {
+    const t = r.tag.trim()
+    if (!t) { toast.show('Enter a style tag first', { tone: 'error' }); return }
+    setLoading(t)
     try {
       const res = await fetch(`/api/shopify/prelaunch-pricing?tag=${encodeURIComponent(t)}`)
       const json = await res.json()
       if (!res.ok) throw new Error(json.error || 'Preview failed')
+      setRow(r.id, { count: json.count })
       setProducts(json.products)
       setPreviewedTag(t)
     } catch (e) {
       toast.show(e instanceof Error ? e.message : 'Preview failed', { tone: 'error' })
     } finally {
-      setLoading(false)
+      setLoading(null)
     }
   }
 
-  const run = async (action: 'apply' | 'clear', runTag: string) => {
+  const applyOne = async (r: Row): Promise<number> => {
+    const res = await fetch('/api/shopify/prelaunch-pricing', {
+      method: 'POST',
+      headers: { 'Content-Type': 'application/json' },
+      body: JSON.stringify({ action: 'apply', tag: r.tag.trim(), price: r.price, compareAt: r.compareAt }),
+    })
+    const json = await res.json()
+    if (!res.ok) throw new Error(`${r.tag}: ${json.error || 'apply failed'}`)
+    return json.count
+  }
+
+  const applyAll = async () => {
     setConfirm(null)
-    setBusy(action)
+    const valid = rows.filter(rowValid)
+    setBusy('apply-all')
+    let done = 0
+    try {
+      for (const r of valid) {
+        const count = await applyOne(r)
+        done++
+        toast.show(`${r.tag}: pre-launch price set on ${count} product(s)`, { tone: 'success' })
+      }
+    } catch (e) {
+      toast.show(e instanceof Error ? e.message : 'Batch stopped', { tone: 'error' })
+    } finally {
+      setBusy(null)
+      loadHistory()
+      if (previewedTag) {
+        const row = rows.find(r => r.tag.trim() === previewedTag)
+        if (row) previewRow(row)
+      }
+      if (done === valid.length && done > 0) toast.show(`Batch done — ${done} tag(s) applied`, { tone: 'success' })
+    }
+  }
+
+  const clearTag = async (tag: string) => {
+    setConfirm(null)
+    setBusy('clear:' + tag)
     try {
       const res = await fetch('/api/shopify/prelaunch-pricing', {
         method: 'POST',
         headers: { 'Content-Type': 'application/json' },
-        body: JSON.stringify(action === 'apply'
-          ? { action, tag: runTag, price, compareAt }
-          : { action, tag: runTag }),
+        body: JSON.stringify({ action: 'clear', tag }),
       })
       const json = await res.json()
-      if (!res.ok) throw new Error(json.error || 'Operation failed')
-      toast.show(action === 'apply'
-        ? `Pre-launch price set on ${json.count} product(s)`
-        : `Real price restored on ${json.count} product(s)`, { tone: 'success' })
+      if (!res.ok) throw new Error(json.error || 'Restore failed')
+      toast.show(`${tag}: real price restored on ${json.count} product(s)`, { tone: 'success' })
       if (json.history) { setHistory(json.history); setActive(json.active || []) }
-      if (previewedTag === runTag) await preview(runTag)
+      if (previewedTag === tag) {
+        const row = rows.find(r => r.tag.trim() === tag)
+        if (row) previewRow(row)
+      }
     } catch (e) {
-      toast.show(e instanceof Error ? e.message : 'Operation failed', { tone: 'error' })
+      toast.show(e instanceof Error ? e.message : 'Restore failed', { tone: 'error' })
     } finally {
       setBusy(null)
     }
   }
 
-  const applied = products?.filter(p => p.prelaunchPrice != null).length ?? 0
-  const canApply = previewedTag !== '' && (products?.length ?? 0) > 0 && Number(price) > 0 && (compareAt === '' || Number(compareAt) > Number(price))
-  const willPrice = Number(price) > 0 ? Number(price) : null
-  const willCmp = compareAt !== '' && Number(compareAt) > Number(price) ? Number(compareAt) : null
-  const willOff = willPrice && willCmp ? Math.round((willCmp - willPrice) / willCmp * 100) : null
+  const downloadTemplate = () => {
+    const ws = XLSX.utils.aoa_to_sheet([
+      ['tag', 'launch_price', 'compare_at'],
+      ['SMCHS', 999, 2399],
+      ['SDCES', 999, 2399],
+    ])
+    const wb = XLSX.utils.book_new()
+    XLSX.utils.book_append_sheet(wb, ws, 'prelaunch')
+    XLSX.writeFile(wb, 'prelaunch-template.xlsx')
+  }
+
+  const importFile = async (file: File) => {
+    try {
+      const wb = XLSX.read(await file.arrayBuffer())
+      const ws = wb.Sheets[wb.SheetNames[0]]
+      const raw = XLSX.utils.sheet_to_json<Record<string, unknown>>(ws, { defval: '' })
+      const parsed: Row[] = raw
+        .map(r => {
+          const lower: Record<string, unknown> = {}
+          Object.keys(r).forEach(k => { lower[k.toLowerCase().trim()] = r[k] })
+          return {
+            id: ++idRef.current,
+            tag: String(lower['tag'] ?? '').toUpperCase().trim(),
+            price: String(lower['launch_price'] ?? lower['price'] ?? '').replace(/[^\d.]/g, ''),
+            compareAt: String(lower['compare_at'] ?? lower['compareat'] ?? '').replace(/[^\d.]/g, ''),
+            count: null,
+          }
+        })
+        .filter(r => r.tag !== '')
+      if (!parsed.length) { toast.show('No rows with a tag column found', { tone: 'error' }); return }
+      if (parsed.length > MAX_ROWS) toast.show(`File has ${parsed.length} rows — keeping the first ${MAX_ROWS}`, { tone: 'info' })
+      setRows(parsed.slice(0, MAX_ROWS))
+      toast.show(`Imported ${Math.min(parsed.length, MAX_ROWS)} row(s)`, { tone: 'success' })
+    } catch {
+      toast.show('Could not read that file — use the XLSX template or a CSV with tag, launch_price, compare_at', { tone: 'error' })
+    }
+  }
+
+  const validRows = rows.filter(rowValid)
+  const applyLabel = validRows.length > 1 ? `Apply all (${validRows.length} tags)` : 'Apply'
 
   return (
     <div className="mx-auto max-w-[1480px] space-y-5 px-4 py-5 sm:px-6 lg:px-8">
@@ -224,11 +313,11 @@ export default function PrelaunchPricingPage() {
                 </span>
                 <button
                   type="button"
-                  onClick={() => setConfirm({ action: 'clear', tag: a.tag, count: a.count })}
+                  onClick={() => setConfirm({ kind: 'clear', tag: a.tag })}
                   disabled={busy !== null}
                   className="inline-flex items-center gap-1.5 rounded-lg border border-[var(--border-primary)] bg-[var(--bg-white)] px-2.5 py-1.5 text-xs font-semibold hover:bg-[var(--brand-tint)]"
                 >
-                  <RotateCcw className="h-3.5 w-3.5" aria-hidden="true" /> Restore real price
+                  {busy === 'clear:' + a.tag ? <Spinner /> : <RotateCcw className="h-3.5 w-3.5" aria-hidden="true" />} Restore real price
                 </button>
               </li>
             ))}
@@ -237,41 +326,84 @@ export default function PrelaunchPricingPage() {
       )}
 
       {view === 'tool' && (
-      <section className="rounded-2xl border border-[var(--border-primary)] bg-[var(--bg-white)] p-4 sm:p-5">
-        <div className="grid grid-cols-2 items-end gap-3 lg:grid-cols-[150px_150px_170px_auto]">
-          <label className="col-span-2 flex flex-col gap-1.5 text-sm lg:col-span-1">
-            <span className="font-medium">Style tag</span>
-            <input value={tag} onChange={e => setTag(e.target.value.toUpperCase())} placeholder="SMCHS"
-              className={`${inputClass} max-w-[160px] font-mono uppercase lg:max-w-none`} />
-          </label>
-          <label className="flex flex-col gap-1.5 text-sm">
-            <span className="font-medium">Launch price (₹)</span>
-            <input value={price} onChange={e => setPrice(e.target.value.replace(/[^\d.]/g, ''))} placeholder="999" inputMode="decimal"
-              className={inputClass} />
-          </label>
-          <label className="flex flex-col gap-1.5 text-sm">
-            <span className="whitespace-nowrap font-medium">Compare-at (₹)</span>
-            <input value={compareAt} onChange={e => setCompareAt(e.target.value.replace(/[^\d.]/g, ''))} placeholder="2399 (optional)" inputMode="decimal"
-              className={inputClass} />
-          </label>
-          <div className="col-span-2 lg:col-span-1">
-            <Button onClick={() => preview()} disabled={loading} className="w-full lg:w-auto">
-              {loading ? <Spinner /> : <Search className="h-4 w-4" aria-hidden="true" />} Preview products
+        <section className="rounded-2xl border border-[var(--border-primary)] bg-[var(--bg-white)] p-4 sm:p-5">
+          <div className="mb-3 flex flex-wrap items-center justify-between gap-2">
+            <div className="flex flex-wrap items-center gap-2">
+              <button type="button" onClick={downloadTemplate}
+                className="inline-flex items-center gap-1.5 rounded-lg border border-[var(--border-primary)] bg-[var(--bg-white)] px-3 py-2 text-xs font-semibold hover:bg-[var(--bg-muted)]">
+                <Download className="h-3.5 w-3.5" aria-hidden="true" /> XLSX template
+              </button>
+              <button type="button" onClick={() => fileRef.current?.click()}
+                className="inline-flex items-center gap-1.5 rounded-lg border border-[var(--border-primary)] bg-[var(--bg-white)] px-3 py-2 text-xs font-semibold hover:bg-[var(--bg-muted)]">
+                <Upload className="h-3.5 w-3.5" aria-hidden="true" /> Upload CSV/XLSX
+              </button>
+              <input ref={fileRef} type="file" accept=".xlsx,.xls,.csv" hidden
+                onChange={e => { const f = e.target.files?.[0]; if (f) importFile(f); e.target.value = '' }} />
+              <button type="button" onClick={addRow} disabled={rows.length >= MAX_ROWS}
+                className="inline-flex items-center gap-1.5 rounded-lg bg-[var(--brand-primary)] px-3 py-2 text-xs font-bold text-[var(--primary-foreground)] disabled:opacity-50">
+                <Plus className="h-3.5 w-3.5" aria-hidden="true" /> Add row
+              </button>
+            </div>
+            <span className="rounded-full bg-[var(--bg-muted)] px-2.5 py-1 text-xs font-bold tabular-nums">{rows.length} / {MAX_ROWS}</span>
+          </div>
+
+          <div className="overflow-x-auto">
+            <table className="w-full min-w-[560px] text-sm">
+              <thead>
+                <tr className="border-b border-[var(--border-soft)] text-left text-xs uppercase tracking-wide text-[var(--text-mid)]">
+                  <th className="py-2 pr-2 font-semibold">#</th>
+                  <th className="py-2 pr-2 font-semibold">Style tag</th>
+                  <th className="py-2 pr-2 font-semibold">Launch price (₹)</th>
+                  <th className="py-2 pr-2 font-semibold">Compare-at (₹)</th>
+                  <th className="py-2 pr-2 font-semibold">Products</th>
+                  <th className="py-2 font-semibold"><span className="sr-only">Actions</span></th>
+                </tr>
+              </thead>
+              <tbody>
+                {rows.map((r, i) => (
+                  <tr key={r.id} className="border-b border-[var(--border-soft)] last:border-b-0">
+                    <td className="py-2 pr-2 text-xs text-[var(--text-mid)]">{i + 1}</td>
+                    <td className="py-2 pr-2">
+                      <input value={r.tag} onChange={e => setRow(r.id, { tag: e.target.value.toUpperCase(), count: null })}
+                        placeholder="SMCHS" className={`${inputClass} w-28 font-mono uppercase`} />
+                    </td>
+                    <td className="py-2 pr-2">
+                      <input value={r.price} onChange={e => setRow(r.id, { price: e.target.value.replace(/[^\d.]/g, '') })}
+                        placeholder="999" inputMode="decimal" className={`${inputClass} w-24`} />
+                    </td>
+                    <td className="py-2 pr-2">
+                      <input value={r.compareAt} onChange={e => setRow(r.id, { compareAt: e.target.value.replace(/[^\d.]/g, '') })}
+                        placeholder="2399" inputMode="decimal" className={`${inputClass} w-24`} />
+                    </td>
+                    <td className="py-2 pr-2">
+                      <button type="button" onClick={() => previewRow(r)} disabled={loading !== null}
+                        className={`inline-flex items-center gap-1 rounded-lg border px-2.5 py-1.5 text-xs font-semibold ${previewedTag && previewedTag === r.tag.trim() ? 'border-[var(--brand-primary)] bg-[var(--brand-tint)]' : 'border-[var(--border-soft)] hover:bg-[var(--bg-muted)]'}`}>
+                        {loading === r.tag.trim() ? <Spinner /> : <Search className="h-3.5 w-3.5" aria-hidden="true" />}
+                        {r.count != null ? `${r.count}` : 'Preview'}
+                      </button>
+                    </td>
+                    <td className="py-2 text-right">
+                      <button type="button" onClick={() => removeRow(r.id)} disabled={rows.length <= 1}
+                        aria-label="Remove row"
+                        className="rounded-lg p-1.5 text-[var(--text-mid)] hover:bg-[var(--bg-muted)] hover:text-[var(--danger,#b42318)] disabled:opacity-40">
+                        <Trash2 className="h-4 w-4" aria-hidden="true" />
+                      </button>
+                    </td>
+                  </tr>
+                ))}
+              </tbody>
+            </table>
+          </div>
+
+          <div className="mt-4 flex flex-col gap-2 sm:flex-row sm:items-center sm:justify-between">
+            <p className="text-xs text-[var(--text-mid)]">
+              Display-only: checkout keeps charging the real Shopify price. Add up to {MAX_ROWS} tags by hand; use the template for bulk.
+            </p>
+            <Button onClick={() => setConfirm({ kind: 'apply-all' })} disabled={validRows.length === 0 || busy !== null} className="w-full sm:w-auto">
+              {busy === 'apply-all' ? <Spinner /> : null} {applyLabel}
             </Button>
           </div>
-        </div>
-        {willPrice != null && (
-          <p className="mt-3 text-sm text-[var(--text-mid)]">
-            Storefront will show <b className="text-[var(--text-primary)]">{inr(willPrice)}</b>
-            {willCmp && <> <s className="text-[var(--text-tertiary)]">{inr(willCmp)}</s></>}
-            {willOff && <span className="ml-1.5 rounded bg-[var(--success-bg,#e8f5ee)] px-1.5 py-0.5 text-xs font-bold text-[var(--success-mid)]">{willOff}% OFF</span>}
-            <span className="ml-1.5">— checkout keeps charging the real price.</span>
-          </p>
-        )}
-        {compareAt !== '' && Number(compareAt) <= Number(price) && (
-          <p className="mt-2 text-sm text-[var(--danger,#b42318)]">Compare-at must be greater than the launch price.</p>
-        )}
-      </section>
+        </section>
       )}
 
       {view === 'tool' && products && (
@@ -280,57 +412,59 @@ export default function PrelaunchPricingPage() {
             <p className="text-sm">
               <TagIcon className="mr-1 inline h-4 w-4" aria-hidden="true" />
               <b>{products.length}</b> product(s) carry <span className="font-mono font-bold">{previewedTag}</span>
-              {applied > 0 && (
+              {products.some(p => p.prelaunchPrice != null) && (
                 <span className="ml-2 text-[var(--success-mid)]">
-                  <CheckCircle2 className="mr-1 inline h-4 w-4" aria-hidden="true" />{applied} live
+                  <CheckCircle2 className="mr-1 inline h-4 w-4" aria-hidden="true" />{products.filter(p => p.prelaunchPrice != null).length} live
                 </span>
               )}
             </p>
-            <div className="flex flex-col gap-2 sm:flex-row">
-              <Button onClick={() => setConfirm({ action: 'apply', tag: previewedTag, count: products.length })} disabled={!canApply || busy !== null} className="w-full sm:w-auto">
-                {busy === 'apply' ? <Spinner /> : null} Apply to {products.length} products
+            {products.some(p => p.prelaunchPrice != null) && (
+              <Button variant="secondary" onClick={() => setConfirm({ kind: 'clear', tag: previewedTag })} disabled={busy !== null} className="w-full sm:w-auto">
+                <Eraser className="h-4 w-4" aria-hidden="true" /> Restore real price
               </Button>
-              <Button variant="secondary" onClick={() => setConfirm({ action: 'clear', tag: previewedTag, count: products.length })} disabled={applied === 0 || busy !== null} className="w-full sm:w-auto">
-                {busy === 'clear' ? <Spinner /> : <Eraser className="h-4 w-4" aria-hidden="true" />} Restore real price
-              </Button>
-            </div>
+            )}
           </div>
 
           {products.length === 0 ? (
             <EmptyState title="No products" hint={`Nothing carries the tag "${previewedTag}".`} />
           ) : (
             <ul className="grid grid-cols-2 gap-3 sm:grid-cols-3 md:grid-cols-4 lg:grid-cols-5 xl:grid-cols-6">
-              {products.map(p => (
-                <li key={p.id} className="flex flex-col overflow-hidden rounded-xl border border-[var(--border-soft)] bg-[var(--bg-page-alt)]">
-                  <a href={`https://saadaa.in/products/${p.handle}`} target="_blank" rel="noreferrer"
-                    className="relative block aspect-[3/4] w-full overflow-hidden bg-[var(--bg-muted)]">
-                    {p.image && <img src={p.image} alt={p.title} className="h-full w-full object-cover" loading="lazy" />}
-                    <span className={`absolute left-1.5 top-1.5 rounded-full px-1.5 py-0.5 text-[9px] font-bold tracking-wide ${p.status === 'ACTIVE' ? 'bg-[var(--success-bg,#e8f5ee)] text-[var(--success-mid)]' : 'bg-[var(--bg-muted)] text-[var(--text-mid)]'}`}>
-                      {p.status}
-                    </span>
-                  </a>
-                  <div className="flex flex-1 flex-col gap-1 p-2.5">
-                    <p className="line-clamp-2 text-xs font-semibold leading-snug sm:text-[13px]">{p.title}</p>
-                    <p className="text-[11px] text-[var(--text-mid)]">{p.totalInventory} in stock</p>
-                    <p className="mt-auto pt-1 text-sm font-bold">
-                      {inr(p.price)}
-                      {p.compareAt && Number(p.compareAt) > Number(p.price) && (
-                        <s className="ml-1 text-[11px] font-normal text-[var(--text-tertiary)]">{inr(p.compareAt)}</s>
-                      )}
-                    </p>
-                    {p.prelaunchPrice ? (
-                      <p className="rounded-md bg-[var(--success-bg,#e8f5ee)] px-1.5 py-1 text-[11px] font-bold text-[var(--success-mid)]">
-                        LIVE {inr(p.prelaunchPrice)}
-                        {p.prelaunchCompare && <s className="ml-1 font-normal opacity-70">{inr(p.prelaunchCompare)}</s>}
+              {products.map(p => {
+                const row = rows.find(r => r.tag.trim() === previewedTag)
+                const willPrice = row && Number(row.price) > 0 ? Number(row.price) : null
+                const willCmp = row && row.compareAt !== '' && Number(row.compareAt) > Number(row.price) ? Number(row.compareAt) : null
+                return (
+                  <li key={p.id} className="flex flex-col overflow-hidden rounded-xl border border-[var(--border-soft)] bg-[var(--bg-page-alt)]">
+                    <a href={`https://saadaa.in/products/${p.handle}`} target="_blank" rel="noreferrer"
+                      className="relative block aspect-[3/4] w-full overflow-hidden bg-[var(--bg-muted)]">
+                      {p.image && <img src={p.image} alt={p.title} className="h-full w-full object-cover" loading="lazy" />}
+                      <span className={`absolute left-1.5 top-1.5 rounded-full px-1.5 py-0.5 text-[9px] font-bold tracking-wide ${p.status === 'ACTIVE' ? 'bg-[var(--success-bg,#e8f5ee)] text-[var(--success-mid)]' : 'bg-[var(--bg-muted)] text-[var(--text-mid)]'}`}>
+                        {p.status}
+                      </span>
+                    </a>
+                    <div className="flex flex-1 flex-col gap-1 p-2.5">
+                      <p className="line-clamp-2 text-xs font-semibold leading-snug sm:text-[13px]">{p.title}</p>
+                      <p className="text-[11px] text-[var(--text-mid)]">{p.totalInventory} in stock</p>
+                      <p className="mt-auto pt-1 text-sm font-bold">
+                        {inr(p.price)}
+                        {p.compareAt && Number(p.compareAt) > Number(p.price) && (
+                          <s className="ml-1 text-[11px] font-normal text-[var(--text-tertiary)]">{inr(p.compareAt)}</s>
+                        )}
                       </p>
-                    ) : willPrice ? (
-                      <p className="rounded-md bg-[var(--bg-muted)] px-1.5 py-1 text-[11px] font-semibold text-[var(--text-mid)]">
-                        Will show {inr(willPrice)}{willCmp && <s className="ml-1 font-normal">{inr(willCmp)}</s>}
-                      </p>
-                    ) : null}
-                  </div>
-                </li>
-              ))}
+                      {p.prelaunchPrice ? (
+                        <p className="rounded-md bg-[var(--success-bg,#e8f5ee)] px-1.5 py-1 text-[11px] font-bold text-[var(--success-mid)]">
+                          LIVE {inr(p.prelaunchPrice)}
+                          {p.prelaunchCompare && <s className="ml-1 font-normal opacity-70">{inr(p.prelaunchCompare)}</s>}
+                        </p>
+                      ) : willPrice ? (
+                        <p className="rounded-md bg-[var(--bg-muted)] px-1.5 py-1 text-[11px] font-semibold text-[var(--text-mid)]">
+                          Will show {inr(willPrice)}{willCmp && <s className="ml-1 font-normal">{inr(willCmp)}</s>}
+                        </p>
+                      ) : null}
+                    </div>
+                  </li>
+                )
+              })}
             </ul>
           )}
         </section>
@@ -361,16 +495,32 @@ export default function PrelaunchPricingPage() {
       <Modal
         open={confirm !== null}
         onClose={() => setConfirm(null)}
-        title={confirm?.action === 'apply' ? 'Apply pre-launch price?' : 'Restore real price?'}
+        title={confirm?.kind === 'apply-all' ? 'Apply pre-launch prices?' : 'Restore real price?'}
       >
-        <p className="text-sm">
-          {confirm?.action === 'apply'
-            ? <>This writes to Shopify: display price <b>₹{price}</b>{compareAt && <> (compare-at ₹{compareAt})</>} on <b>{confirm?.count ?? '?'}</b> product(s) tagged <span className="font-mono">{confirm?.tag}</span>. Checkout keeps charging the real price.</>
-            : <>This removes the pre-launch display price from all products tagged <span className="font-mono">{confirm?.tag}</span> — the storefront goes back to real prices instantly.</>}
-        </p>
+        {confirm?.kind === 'apply-all' ? (
+          <div className="text-sm">
+            <p>This writes to Shopify — display prices only, checkout keeps charging the real price:</p>
+            <ul className="mt-2 space-y-1">
+              {validRows.map(r => (
+                <li key={r.id} className="flex items-center gap-2">
+                  <span className="font-mono font-bold">{r.tag.trim()}</span>
+                  <span>{inr(r.price)}</span>
+                  {r.compareAt && <s className="text-xs text-[var(--text-tertiary)]">{inr(r.compareAt)}</s>}
+                  {r.count != null && <span className="text-xs text-[var(--text-mid)]">{r.count} products</span>}
+                </li>
+              ))}
+            </ul>
+          </div>
+        ) : (
+          <p className="text-sm">
+            This removes the pre-launch display price from all products tagged <span className="font-mono">{confirm?.kind === 'clear' ? confirm.tag : ''}</span> — the storefront goes back to real prices instantly.
+          </p>
+        )}
         <div className="mt-4 flex flex-col-reverse gap-2 sm:flex-row sm:justify-end">
           <Button variant="secondary" onClick={() => setConfirm(null)}>Cancel</Button>
-          <Button onClick={() => confirm && run(confirm.action, confirm.tag)}>{confirm?.action === 'apply' ? 'Apply' : 'Restore real price'}</Button>
+          <Button onClick={() => confirm && (confirm.kind === 'apply-all' ? applyAll() : clearTag(confirm.tag))}>
+            {confirm?.kind === 'apply-all' ? applyLabel : 'Restore real price'}
+          </Button>
         </div>
       </Modal>
     </div>
