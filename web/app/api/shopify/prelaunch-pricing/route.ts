@@ -9,6 +9,45 @@ const NAMESPACE = 'custom'
 const KEY_PRICE = 'prelaunch_price'
 const KEY_COMPARE = 'prelaunch_compare_at'
 const BATCH = 25 // metafieldsSet caps at 25 inputs per call
+const HISTORY_KEY = 'prelaunch_history' // shop-level json metafield, newest first, capped
+
+export interface HistoryEntry {
+  ts: string
+  user: string
+  action: 'apply' | 'clear'
+  tag: string
+  price?: string
+  compareAt?: string
+  count: number
+}
+
+async function readHistory(client: ShopifyClient): Promise<{ shopId: string; history: HistoryEntry[] }> {
+  const d = await client.graphql<{ shop: { id: string; mf: { value: string } | null } }>(
+    `{ shop { id mf: metafield(namespace: "${NAMESPACE}", key: "${HISTORY_KEY}") { value } } }`)
+  let history: HistoryEntry[] = []
+  try { history = d.shop.mf ? JSON.parse(d.shop.mf.value) : [] } catch { history = [] }
+  return { shopId: d.shop.id, history }
+}
+
+async function appendHistory(client: ShopifyClient, entry: HistoryEntry): Promise<HistoryEntry[]> {
+  const { shopId, history } = await readHistory(client)
+  const next = [entry, ...history].slice(0, 100)
+  await client.graphql(
+    `mutation($m: [MetafieldsSetInput!]!) { metafieldsSet(metafields: $m) { userErrors { message } } }`,
+    { m: [{ ownerId: shopId, namespace: NAMESPACE, key: HISTORY_KEY, type: 'json', value: JSON.stringify(next) }] })
+  return next
+}
+
+function activeTags(history: HistoryEntry[]): HistoryEntry[] {
+  const seen = new Set<string>()
+  const out: HistoryEntry[] = []
+  for (const h of history) {
+    if (seen.has(h.tag)) continue
+    seen.add(h.tag)
+    if (h.action === 'apply') out.push(h)
+  }
+  return out
+}
 
 interface TaggedProduct {
   id: string
@@ -74,9 +113,14 @@ async function fetchTagged(client: ShopifyClient, tag: string): Promise<TaggedPr
   return out
 }
 
+// GET ?history=1 — apply/clear history + currently active tags
 // GET ?tag=SMCHS — preview products carrying the tag with any current pre-launch values
 export async function GET(req: NextRequest) {
   try {
+    if (req.nextUrl.searchParams.get('history')) {
+      const { history } = await readHistory(clientFromEnv())
+      return NextResponse.json({ history, active: activeTags(history) })
+    }
     const tag = req.nextUrl.searchParams.get('tag')?.trim()
     if (!tag) return NextResponse.json({ error: 'tag is required' }, { status: 400 })
     const products = await fetchTagged(clientFromEnv(), tag)
@@ -152,6 +196,17 @@ export async function POST(req: NextRequest) {
     if (errors.length) return NextResponse.json({ error: errors.join('; ') }, { status: 400 })
 
     const caller = await getSessionUser()
+    const entry: HistoryEntry = {
+      ts: new Date().toISOString(),
+      user: caller?.name ?? 'Unknown',
+      action: body.action,
+      tag,
+      price: body.action === 'apply' ? String(Number(body.price)) : undefined,
+      compareAt: body.action === 'apply' && body.compareAt ? String(Number(body.compareAt)) : undefined,
+      count: products.length,
+    }
+    let history: HistoryEntry[] = []
+    try { history = await appendHistory(client, entry) } catch { /* history is best-effort */ }
     logChange(
       caller?.name ?? 'Unknown',
       caller?.role ?? '',
@@ -160,7 +215,7 @@ export async function POST(req: NextRequest) {
         ? `tag "${tag}" — ${products.length} product(s) → display price ₹${body.price}${body.compareAt ? `, compare-at ₹${body.compareAt}` : ''}`
         : `tag "${tag}" — pre-launch price removed from ${products.length} product(s)`,
     )
-    return NextResponse.json({ ok: true, count: products.length })
+    return NextResponse.json({ ok: true, count: products.length, history, active: activeTags(history) })
   } catch (e) {
     return NextResponse.json({ error: e instanceof Error ? e.message : 'Operation failed' }, { status: 500 })
   }

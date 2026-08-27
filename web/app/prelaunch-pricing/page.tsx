@@ -1,7 +1,7 @@
 'use client'
 
-import { useState } from 'react'
-import { Search, Tag as TagIcon, Eraser, CheckCircle2 } from 'lucide-react'
+import { useState, useEffect, useCallback } from 'react'
+import { Search, Tag as TagIcon, Eraser, CheckCircle2, History, RotateCcw } from 'lucide-react'
 import { Button } from '@/components/ui/Button'
 import { Spinner } from '@/components/ui/Spinner'
 import { EmptyState } from '@/components/ui/EmptyState'
@@ -24,6 +24,18 @@ interface TaggedProduct {
 
 const inr = (v: string | null) => (v == null ? '—' : `₹${Number(v).toLocaleString('en-IN')}`)
 
+interface HistoryEntry {
+  ts: string
+  user: string
+  action: 'apply' | 'clear'
+  tag: string
+  price?: string
+  compareAt?: string
+  count: number
+}
+
+const when = (ts: string) => new Date(ts).toLocaleString('en-IN', { day: 'numeric', month: 'short', hour: 'numeric', minute: '2-digit' })
+
 export default function PrelaunchPricingPage() {
   const toast = useToast()
   const [tag, setTag] = useState('')
@@ -33,7 +45,17 @@ export default function PrelaunchPricingPage() {
   const [previewedTag, setPreviewedTag] = useState('')
   const [loading, setLoading] = useState(false)
   const [busy, setBusy] = useState<'apply' | 'clear' | null>(null)
-  const [confirm, setConfirm] = useState<'apply' | 'clear' | null>(null)
+  const [confirm, setConfirm] = useState<{ action: 'apply' | 'clear'; tag: string; count?: number } | null>(null)
+  const [history, setHistory] = useState<HistoryEntry[]>([])
+  const [active, setActive] = useState<HistoryEntry[]>([])
+
+  const loadHistory = useCallback(() => {
+    fetch('/api/shopify/prelaunch-pricing?history=1')
+      .then(r => r.json())
+      .then(j => { if (j.history) { setHistory(j.history); setActive(j.active || []) } })
+      .catch(() => {})
+  }, [])
+  useEffect(() => { loadHistory() }, [loadHistory])
 
   const preview = async () => {
     const t = tag.trim()
@@ -53,7 +75,7 @@ export default function PrelaunchPricingPage() {
     }
   }
 
-  const run = async (action: 'apply' | 'clear') => {
+  const run = async (action: 'apply' | 'clear', runTag: string) => {
     setConfirm(null)
     setBusy(action)
     try {
@@ -61,15 +83,16 @@ export default function PrelaunchPricingPage() {
         method: 'POST',
         headers: { 'Content-Type': 'application/json' },
         body: JSON.stringify(action === 'apply'
-          ? { action, tag: previewedTag, price, compareAt }
-          : { action, tag: previewedTag }),
+          ? { action, tag: runTag, price, compareAt }
+          : { action, tag: runTag }),
       })
       const json = await res.json()
       if (!res.ok) throw new Error(json.error || 'Operation failed')
       toast.show(action === 'apply'
         ? `Pre-launch price set on ${json.count} product(s)`
-        : `Pre-launch price cleared from ${json.count} product(s)`, { tone: 'success' })
-      await preview()
+        : `Real price restored on ${json.count} product(s)`, { tone: 'success' })
+      if (json.history) { setHistory(json.history); setActive(json.active || []) }
+      if (previewedTag === runTag) await preview()
     } catch (e) {
       toast.show(e instanceof Error ? e.message : 'Operation failed', { tone: 'error' })
     } finally {
@@ -82,6 +105,29 @@ export default function PrelaunchPricingPage() {
 
   return (
     <div className="mx-auto max-w-3xl px-4 py-6">
+
+      {active.length > 0 && (
+        <section className="mb-6 rounded-xl border border-[var(--success-mid)] bg-[var(--success-bg,#f2faf5)] p-4">
+          <p className="mb-2 text-sm font-semibold"><CheckCircle2 className="mr-1 inline h-4 w-4 text-[var(--success-mid)]" aria-hidden="true" />Live pre-launch prices</p>
+          <ul className="flex flex-wrap gap-2">
+            {active.map(a => (
+              <li key={a.tag} className="flex items-center gap-2 rounded-lg border border-[var(--border-soft)] bg-[var(--bg-white)] px-3 py-1.5 text-sm">
+                <span className="font-mono font-semibold">{a.tag}</span>
+                <span>{inr(a.price ?? null)}{a.compareAt && <s className="ml-1 text-xs text-[var(--text-tertiary)]">{inr(a.compareAt)}</s>}</span>
+                <span className="text-xs text-[var(--text-mid)]">· {a.count} products</span>
+                <button
+                  type="button"
+                  onClick={() => setConfirm({ action: 'clear', tag: a.tag, count: a.count })}
+                  disabled={busy !== null}
+                  className="ml-1 inline-flex items-center gap-1 rounded-md border border-[var(--border-soft)] px-2 py-0.5 text-xs font-semibold hover:bg-[var(--bg-muted)]"
+                >
+                  <RotateCcw className="h-3 w-3" aria-hidden="true" /> Restore real price
+                </button>
+              </li>
+            ))}
+          </ul>
+        </section>
+      )}
 
       <section className="rounded-xl border border-[var(--border-soft)] p-4">
         <div className="flex flex-wrap items-end gap-3">
@@ -132,10 +178,10 @@ export default function PrelaunchPricingPage() {
               {applied > 0 && <span className="ml-2 text-[var(--success-mid)]"><CheckCircle2 className="mr-1 inline h-4 w-4" aria-hidden="true" />{applied} already have a pre-launch price</span>}
             </p>
             <div className="flex gap-2">
-              <Button onClick={() => setConfirm('apply')} disabled={!canApply || busy !== null}>
+              <Button onClick={() => setConfirm({ action: 'apply', tag: previewedTag, count: products?.length })} disabled={!canApply || busy !== null}>
                 {busy === 'apply' ? <Spinner /> : null} Apply to {products.length}
               </Button>
-              <Button variant="secondary" onClick={() => setConfirm('clear')} disabled={applied === 0 || busy !== null}>
+              <Button variant="secondary" onClick={() => setConfirm({ action: 'clear', tag: previewedTag, count: products?.length })} disabled={applied === 0 || busy !== null}>
                 {busy === 'clear' ? <Spinner /> : <Eraser className="h-4 w-4" aria-hidden="true" />} Clear
               </Button>
             </div>
@@ -196,19 +242,36 @@ export default function PrelaunchPricingPage() {
         </section>
       )}
 
+      {history.length > 0 && (
+        <section className="mt-6 rounded-xl border border-[var(--border-soft)] p-4">
+          <p className="mb-2 text-sm font-semibold"><History className="mr-1 inline h-4 w-4" aria-hidden="true" />History</p>
+          <ul className="divide-y divide-[var(--border-soft)] text-sm">
+            {history.slice(0, 20).map((h, i) => (
+              <li key={h.ts + i} className="flex flex-wrap items-center gap-2 py-2">
+                <span className="w-32 shrink-0 text-xs text-[var(--text-mid)]">{when(h.ts)}</span>
+                <Tag tone={h.action === 'apply' ? 'success' : 'default'}>{h.action === 'apply' ? 'Applied' : 'Restored'}</Tag>
+                <span className="font-mono font-semibold">{h.tag}</span>
+                {h.action === 'apply' && <span>{inr(h.price ?? null)}{h.compareAt && <s className="ml-1 text-xs text-[var(--text-tertiary)]">{inr(h.compareAt)}</s>}</span>}
+                <span className="text-xs text-[var(--text-mid)]">{h.count} products · {h.user}</span>
+              </li>
+            ))}
+          </ul>
+        </section>
+      )}
+
       <Modal
         open={confirm !== null}
         onClose={() => setConfirm(null)}
-        title={confirm === 'apply' ? 'Apply pre-launch price?' : 'Clear pre-launch price?'}
+        title={confirm?.action === 'apply' ? 'Apply pre-launch price?' : 'Restore real price?'}
       >
         <p className="text-sm">
-          {confirm === 'apply'
-            ? <>This writes to Shopify: display price <b>₹{price}</b>{compareAt && <> (compare-at ₹{compareAt})</>} on <b>{products?.length}</b> product(s) tagged <span className="font-mono">{previewedTag}</span>. Checkout keeps charging the real price.</>
-            : <>This removes the pre-launch display price from all <b>{products?.length}</b> product(s) tagged <span className="font-mono">{previewedTag}</span> — storefront goes back to real prices.</>}
+          {confirm?.action === 'apply'
+            ? <>This writes to Shopify: display price <b>₹{price}</b>{compareAt && <> (compare-at ₹{compareAt})</>} on <b>{confirm?.count ?? '?'}</b> product(s) tagged <span className="font-mono">{confirm?.tag}</span>. Checkout keeps charging the real price.</>
+            : <>This removes the pre-launch display price from all products tagged <span className="font-mono">{confirm?.tag}</span> — the storefront goes back to real prices instantly.</>}
         </p>
         <div className="mt-4 flex justify-end gap-2">
           <Button variant="secondary" onClick={() => setConfirm(null)}>Cancel</Button>
-          <Button onClick={() => run(confirm!)}>{confirm === 'apply' ? 'Apply' : 'Clear'}</Button>
+          <Button onClick={() => confirm && run(confirm.action, confirm.tag)}>{confirm?.action === 'apply' ? 'Apply' : 'Restore real price'}</Button>
         </div>
       </Modal>
     </div>
