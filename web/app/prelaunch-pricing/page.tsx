@@ -22,8 +22,6 @@ interface TaggedProduct {
   prelaunchCompare: string | null
 }
 
-const inr = (v: string | null) => (v == null ? '—' : `₹${Number(v).toLocaleString('en-IN')}`)
-
 interface HistoryEntry {
   ts: string
   user: string
@@ -34,7 +32,11 @@ interface HistoryEntry {
   count: number
 }
 
+const inr = (v: string | number | null) => (v == null ? '—' : `₹${Number(v).toLocaleString('en-IN')}`)
 const when = (ts: string) => new Date(ts).toLocaleString('en-IN', { day: 'numeric', month: 'short', hour: 'numeric', minute: '2-digit' })
+
+const inputClass =
+  'w-full rounded-lg border border-[var(--border-primary)] bg-[var(--bg-white)] px-3 py-2.5 text-sm focus-visible:outline-none focus-visible:ring-2 focus-visible:ring-[var(--ring)]'
 
 export default function PrelaunchPricingPage() {
   const toast = useToast()
@@ -57,9 +59,10 @@ export default function PrelaunchPricingPage() {
   }, [])
   useEffect(() => { loadHistory() }, [loadHistory])
 
-  const preview = async () => {
-    const t = tag.trim()
+  const preview = async (t0?: string) => {
+    const t = (t0 ?? tag).trim()
     if (!t) { toast.show('Enter a style tag first (e.g. SMCHS)', { tone: 'error' }); return }
+    if (t0) setTag(t0)
     setLoading(true)
     setProducts(null)
     try {
@@ -92,7 +95,7 @@ export default function PrelaunchPricingPage() {
         ? `Pre-launch price set on ${json.count} product(s)`
         : `Real price restored on ${json.count} product(s)`, { tone: 'success' })
       if (json.history) { setHistory(json.history); setActive(json.active || []) }
-      if (previewedTag === runTag) await preview()
+      if (previewedTag === runTag) await preview(runTag)
     } catch (e) {
       toast.show(e instanceof Error ? e.message : 'Operation failed', { tone: 'error' })
     } finally {
@@ -102,26 +105,35 @@ export default function PrelaunchPricingPage() {
 
   const applied = products?.filter(p => p.prelaunchPrice != null).length ?? 0
   const canApply = previewedTag !== '' && (products?.length ?? 0) > 0 && Number(price) > 0 && (compareAt === '' || Number(compareAt) > Number(price))
+  const willPrice = Number(price) > 0 ? Number(price) : null
+  const willCmp = compareAt !== '' && Number(compareAt) > Number(price) ? Number(compareAt) : null
+  const willOff = willPrice && willCmp ? Math.round((willCmp - willPrice) / willCmp * 100) : null
 
   return (
-    <div className="mx-auto max-w-3xl px-4 py-6">
+    <div className="mx-auto max-w-[1480px] space-y-5 px-4 py-5 sm:px-6 lg:px-8">
 
       {active.length > 0 && (
-        <section className="mb-6 rounded-xl border border-[var(--success-mid)] bg-[var(--success-bg,#f2faf5)] p-4">
-          <p className="mb-2 text-sm font-semibold"><CheckCircle2 className="mr-1 inline h-4 w-4 text-[var(--success-mid)]" aria-hidden="true" />Live pre-launch prices</p>
-          <ul className="flex flex-wrap gap-2">
+        <section className="rounded-2xl border border-[var(--success-mid)] bg-[var(--bg-white)] p-4 sm:p-5">
+          <p className="mb-3 text-sm font-semibold">
+            <CheckCircle2 className="mr-1.5 inline h-4 w-4 text-[var(--success-mid)]" aria-hidden="true" />
+            Live pre-launch prices
+          </p>
+          <ul className="flex flex-col gap-2 sm:flex-row sm:flex-wrap">
             {active.map(a => (
-              <li key={a.tag} className="flex items-center gap-2 rounded-lg border border-[var(--border-soft)] bg-[var(--bg-white)] px-3 py-1.5 text-sm">
-                <span className="font-mono font-semibold">{a.tag}</span>
-                <span>{inr(a.price ?? null)}{a.compareAt && <s className="ml-1 text-xs text-[var(--text-tertiary)]">{inr(a.compareAt)}</s>}</span>
-                <span className="text-xs text-[var(--text-mid)]">· {a.count} products</span>
+              <li key={a.tag} className="flex flex-wrap items-center justify-between gap-2 rounded-xl border border-[var(--border-soft)] bg-[var(--bg-page-alt)] px-3 py-2 text-sm sm:justify-start">
+                <span className="flex items-center gap-2">
+                  <span className="font-mono font-bold">{a.tag}</span>
+                  <span className="font-semibold">{inr(a.price ?? null)}</span>
+                  {a.compareAt && <s className="text-xs text-[var(--text-tertiary)]">{inr(a.compareAt)}</s>}
+                  <span className="text-xs text-[var(--text-mid)]">{a.count} products</span>
+                </span>
                 <button
                   type="button"
                   onClick={() => setConfirm({ action: 'clear', tag: a.tag, count: a.count })}
                   disabled={busy !== null}
-                  className="ml-1 inline-flex items-center gap-1 rounded-md border border-[var(--border-soft)] px-2 py-0.5 text-xs font-semibold hover:bg-[var(--bg-muted)]"
+                  className="inline-flex items-center gap-1.5 rounded-lg border border-[var(--border-primary)] bg-[var(--bg-white)] px-2.5 py-1.5 text-xs font-semibold hover:bg-[var(--brand-tint)]"
                 >
-                  <RotateCcw className="h-3 w-3" aria-hidden="true" /> Restore real price
+                  <RotateCcw className="h-3.5 w-3.5" aria-hidden="true" /> Restore real price
                 </button>
               </li>
             ))}
@@ -129,129 +141,119 @@ export default function PrelaunchPricingPage() {
         </section>
       )}
 
-      <section className="rounded-xl border border-[var(--border-soft)] p-4">
-        <div className="flex flex-wrap items-end gap-3">
-          <label className="flex flex-col text-sm">
-            <span className="mb-1 font-medium">Style tag</span>
-            <input
-              value={tag}
-              onChange={e => setTag(e.target.value.toUpperCase())}
-              placeholder="SMCHS"
-              className="w-36 rounded-lg border border-[var(--border-soft)] px-3 py-2 font-mono uppercase focus-visible:outline-none focus-visible:ring-2 focus-visible:ring-[var(--ring)]"
-            />
+      <section className="rounded-2xl border border-[var(--border-primary)] bg-[var(--bg-white)] p-4 sm:p-5">
+        <div className="grid grid-cols-1 gap-3 sm:grid-cols-2 lg:grid-cols-[170px_160px_190px_auto] lg:items-end">
+          <label className="flex flex-col gap-1.5 text-sm">
+            <span className="font-medium">Style tag</span>
+            <input value={tag} onChange={e => setTag(e.target.value.toUpperCase())} placeholder="SMCHS"
+              className={`${inputClass} font-mono uppercase`} />
           </label>
-          <label className="flex flex-col text-sm">
-            <span className="mb-1 font-medium">Launch price (₹)</span>
-            <input
-              value={price}
-              onChange={e => setPrice(e.target.value.replace(/[^\d.]/g, ''))}
-              placeholder="999"
-              inputMode="decimal"
-              className="w-32 rounded-lg border border-[var(--border-soft)] px-3 py-2 focus-visible:outline-none focus-visible:ring-2 focus-visible:ring-[var(--ring)]"
-            />
+          <label className="flex flex-col gap-1.5 text-sm">
+            <span className="font-medium">Launch price (₹)</span>
+            <input value={price} onChange={e => setPrice(e.target.value.replace(/[^\d.]/g, ''))} placeholder="999" inputMode="decimal"
+              className={inputClass} />
           </label>
-          <label className="flex flex-col text-sm">
-            <span className="mb-1 font-medium">Compare-at (₹, optional)</span>
-            <input
-              value={compareAt}
-              onChange={e => setCompareAt(e.target.value.replace(/[^\d.]/g, ''))}
-              placeholder="2399"
-              inputMode="decimal"
-              className="w-32 rounded-lg border border-[var(--border-soft)] px-3 py-2 focus-visible:outline-none focus-visible:ring-2 focus-visible:ring-[var(--ring)]"
-            />
+          <label className="flex flex-col gap-1.5 text-sm">
+            <span className="font-medium">Compare-at (₹, optional)</span>
+            <input value={compareAt} onChange={e => setCompareAt(e.target.value.replace(/[^\d.]/g, ''))} placeholder="2399" inputMode="decimal"
+              className={inputClass} />
           </label>
-          <Button onClick={preview} disabled={loading}>
-            {loading ? <Spinner /> : <Search className="h-4 w-4" aria-hidden="true" />} Preview products
-          </Button>
+          <div className="sm:col-span-2 lg:col-span-1">
+            <Button onClick={() => preview()} disabled={loading} className="w-full lg:w-auto">
+              {loading ? <Spinner /> : <Search className="h-4 w-4" aria-hidden="true" />} Preview products
+            </Button>
+          </div>
         </div>
+        {willPrice != null && (
+          <p className="mt-3 text-sm text-[var(--text-mid)]">
+            Storefront will show <b className="text-[var(--text-primary)]">{inr(willPrice)}</b>
+            {willCmp && <> <s className="text-[var(--text-tertiary)]">{inr(willCmp)}</s></>}
+            {willOff && <span className="ml-1.5 rounded bg-[var(--success-bg,#e8f5ee)] px-1.5 py-0.5 text-xs font-bold text-[var(--success-mid)]">{willOff}% OFF</span>}
+            <span className="ml-1.5">— checkout keeps charging the real price.</span>
+          </p>
+        )}
         {compareAt !== '' && Number(compareAt) <= Number(price) && (
           <p className="mt-2 text-sm text-[var(--danger,#b42318)]">Compare-at must be greater than the launch price.</p>
         )}
       </section>
 
       {products && (
-        <section className="mt-6 rounded-xl border border-[var(--border-soft)] p-4">
-          <div className="mb-3 flex flex-wrap items-center justify-between gap-3">
+        <section className="rounded-2xl border border-[var(--border-primary)] bg-[var(--bg-white)] p-4 sm:p-5">
+          <div className="mb-4 flex flex-col gap-3 sm:flex-row sm:items-center sm:justify-between">
             <p className="text-sm">
               <TagIcon className="mr-1 inline h-4 w-4" aria-hidden="true" />
-              <b>{products.length}</b> product(s) carry <span className="font-mono">{previewedTag}</span>
-              {applied > 0 && <span className="ml-2 text-[var(--success-mid)]"><CheckCircle2 className="mr-1 inline h-4 w-4" aria-hidden="true" />{applied} already have a pre-launch price</span>}
+              <b>{products.length}</b> product(s) carry <span className="font-mono font-bold">{previewedTag}</span>
+              {applied > 0 && (
+                <span className="ml-2 text-[var(--success-mid)]">
+                  <CheckCircle2 className="mr-1 inline h-4 w-4" aria-hidden="true" />{applied} live
+                </span>
+              )}
             </p>
-            <div className="flex gap-2">
-              <Button onClick={() => setConfirm({ action: 'apply', tag: previewedTag, count: products?.length })} disabled={!canApply || busy !== null}>
-                {busy === 'apply' ? <Spinner /> : null} Apply to {products.length}
+            <div className="flex flex-col gap-2 sm:flex-row">
+              <Button onClick={() => setConfirm({ action: 'apply', tag: previewedTag, count: products.length })} disabled={!canApply || busy !== null} className="w-full sm:w-auto">
+                {busy === 'apply' ? <Spinner /> : null} Apply to {products.length} products
               </Button>
-              <Button variant="secondary" onClick={() => setConfirm({ action: 'clear', tag: previewedTag, count: products?.length })} disabled={applied === 0 || busy !== null}>
-                {busy === 'clear' ? <Spinner /> : <Eraser className="h-4 w-4" aria-hidden="true" />} Clear
+              <Button variant="secondary" onClick={() => setConfirm({ action: 'clear', tag: previewedTag, count: products.length })} disabled={applied === 0 || busy !== null} className="w-full sm:w-auto">
+                {busy === 'clear' ? <Spinner /> : <Eraser className="h-4 w-4" aria-hidden="true" />} Restore real price
               </Button>
             </div>
           </div>
+
           {products.length === 0 ? (
             <EmptyState title="No products" hint={`Nothing carries the tag "${previewedTag}".`} />
           ) : (
-            <ul className="divide-y divide-[var(--border-soft)]">
-              {products.map(p => {
-                const willPrice = Number(price) > 0 ? Number(price) : null
-                const willCmp = compareAt !== '' && Number(compareAt) > Number(price) ? Number(compareAt) : null
-                const willOff = willPrice && willCmp ? Math.round((willCmp - willPrice) / willCmp * 100) : null
-                return (
-                  <li key={p.id} className="flex items-center gap-4 py-3">
-                    <a
-                      href={`https://saadaa.in/products/${p.handle}`}
-                      target="_blank"
-                      rel="noreferrer"
-                      className="block h-16 w-12 shrink-0 overflow-hidden rounded-lg bg-[var(--bg-muted)]"
-                    >
-                      {p.image && <img src={p.image} alt={p.title} className="h-full w-full object-cover" />}
-                    </a>
-                    <div className="min-w-0 flex-1">
-                      <p className="truncate text-sm font-semibold">{p.title}</p>
-                      <p className="mt-0.5 flex flex-wrap items-center gap-2 text-xs text-[var(--text-mid)]">
-                        <Tag tone={p.status === 'ACTIVE' ? 'success' : 'warning'}>{p.status}</Tag>
-                        <span>{p.totalInventory} in stock</span>
-                        <span className="truncate">/{p.handle}</span>
-                      </p>
-                    </div>
-                    <div className="hidden w-32 shrink-0 text-right text-sm sm:block">
-                      <p className="text-xs text-[var(--text-mid)]">Real</p>
-                      <p className="font-semibold">{inr(p.price)}{p.compareAt && Number(p.compareAt) > Number(p.price) && <s className="ml-1 text-xs font-normal text-[var(--text-tertiary)]">{inr(p.compareAt)}</s>}</p>
-                    </div>
-                    <div className="w-40 shrink-0 text-right text-sm">
-                      {p.prelaunchPrice ? (
-                        <>
-                          <p className="text-xs text-[var(--success-mid)]">Live pre-launch</p>
-                          <p className="font-bold text-[var(--success-mid)]">{inr(p.prelaunchPrice)}{p.prelaunchCompare && <s className="ml-1 text-xs font-normal text-[var(--text-tertiary)]">{inr(p.prelaunchCompare)}</s>}</p>
-                        </>
-                      ) : willPrice ? (
-                        <>
-                          <p className="text-xs text-[var(--text-mid)]">Will show</p>
-                          <p className="font-bold">{inr(String(willPrice))}
-                            {willCmp && <s className="ml-1 text-xs font-normal text-[var(--text-tertiary)]">{inr(String(willCmp))}</s>}
-                            {willOff && <span className="ml-1 rounded bg-[var(--success-bg,#e8f5ee)] px-1 py-0.5 text-[10px] font-bold text-[var(--success-mid)]">{willOff}% OFF</span>}
-                          </p>
-                        </>
-                      ) : (
-                        <p className="text-[var(--text-tertiary)]">—</p>
+            <ul className="grid grid-cols-2 gap-3 sm:grid-cols-3 md:grid-cols-4 lg:grid-cols-5 xl:grid-cols-6">
+              {products.map(p => (
+                <li key={p.id} className="flex flex-col overflow-hidden rounded-xl border border-[var(--border-soft)] bg-[var(--bg-page-alt)]">
+                  <a href={`https://saadaa.in/products/${p.handle}`} target="_blank" rel="noreferrer"
+                    className="relative block aspect-[3/4] w-full overflow-hidden bg-[var(--bg-muted)]">
+                    {p.image && <img src={p.image} alt={p.title} className="h-full w-full object-cover" loading="lazy" />}
+                    <span className="absolute left-1.5 top-1.5">
+                      <Tag tone={p.status === 'ACTIVE' ? 'success' : 'warning'}>{p.status}</Tag>
+                    </span>
+                  </a>
+                  <div className="flex flex-1 flex-col gap-1 p-2.5">
+                    <p className="line-clamp-2 text-xs font-semibold leading-snug sm:text-[13px]">{p.title}</p>
+                    <p className="text-[11px] text-[var(--text-mid)]">{p.totalInventory} in stock</p>
+                    <p className="mt-auto pt-1 text-sm font-bold">
+                      {inr(p.price)}
+                      {p.compareAt && Number(p.compareAt) > Number(p.price) && (
+                        <s className="ml-1 text-[11px] font-normal text-[var(--text-tertiary)]">{inr(p.compareAt)}</s>
                       )}
-                    </div>
-                  </li>
-                )
-              })}
+                    </p>
+                    {p.prelaunchPrice ? (
+                      <p className="rounded-md bg-[var(--success-bg,#e8f5ee)] px-1.5 py-1 text-[11px] font-bold text-[var(--success-mid)]">
+                        LIVE {inr(p.prelaunchPrice)}
+                        {p.prelaunchCompare && <s className="ml-1 font-normal opacity-70">{inr(p.prelaunchCompare)}</s>}
+                      </p>
+                    ) : willPrice ? (
+                      <p className="rounded-md bg-[var(--bg-muted)] px-1.5 py-1 text-[11px] font-semibold text-[var(--text-mid)]">
+                        Will show {inr(willPrice)}{willCmp && <s className="ml-1 font-normal">{inr(willCmp)}</s>}
+                      </p>
+                    ) : null}
+                  </div>
+                </li>
+              ))}
             </ul>
           )}
         </section>
       )}
 
       {history.length > 0 && (
-        <section className="mt-6 rounded-xl border border-[var(--border-soft)] p-4">
-          <p className="mb-2 text-sm font-semibold"><History className="mr-1 inline h-4 w-4" aria-hidden="true" />History</p>
+        <section className="rounded-2xl border border-[var(--border-primary)] bg-[var(--bg-white)] p-4 sm:p-5">
+          <p className="mb-2 text-sm font-semibold"><History className="mr-1.5 inline h-4 w-4" aria-hidden="true" />History</p>
           <ul className="divide-y divide-[var(--border-soft)] text-sm">
             {history.slice(0, 20).map((h, i) => (
-              <li key={h.ts + i} className="flex flex-wrap items-center gap-2 py-2">
-                <span className="w-32 shrink-0 text-xs text-[var(--text-mid)]">{when(h.ts)}</span>
+              <li key={h.ts + i} className="flex flex-wrap items-center gap-x-2.5 gap-y-1 py-2.5">
+                <span className="w-full shrink-0 text-xs text-[var(--text-mid)] sm:w-32">{when(h.ts)}</span>
                 <Tag tone={h.action === 'apply' ? 'success' : 'default'}>{h.action === 'apply' ? 'Applied' : 'Restored'}</Tag>
-                <span className="font-mono font-semibold">{h.tag}</span>
-                {h.action === 'apply' && <span>{inr(h.price ?? null)}{h.compareAt && <s className="ml-1 text-xs text-[var(--text-tertiary)]">{inr(h.compareAt)}</s>}</span>}
+                <span className="font-mono font-bold">{h.tag}</span>
+                {h.action === 'apply' && (
+                  <span className="font-semibold">
+                    {inr(h.price ?? null)}
+                    {h.compareAt && <s className="ml-1 text-xs font-normal text-[var(--text-tertiary)]">{inr(h.compareAt)}</s>}
+                  </span>
+                )}
                 <span className="text-xs text-[var(--text-mid)]">{h.count} products · {h.user}</span>
               </li>
             ))}
@@ -269,7 +271,7 @@ export default function PrelaunchPricingPage() {
             ? <>This writes to Shopify: display price <b>₹{price}</b>{compareAt && <> (compare-at ₹{compareAt})</>} on <b>{confirm?.count ?? '?'}</b> product(s) tagged <span className="font-mono">{confirm?.tag}</span>. Checkout keeps charging the real price.</>
             : <>This removes the pre-launch display price from all products tagged <span className="font-mono">{confirm?.tag}</span> — the storefront goes back to real prices instantly.</>}
         </p>
-        <div className="mt-4 flex justify-end gap-2">
+        <div className="mt-4 flex flex-col-reverse gap-2 sm:flex-row sm:justify-end">
           <Button variant="secondary" onClick={() => setConfirm(null)}>Cancel</Button>
           <Button onClick={() => confirm && run(confirm.action, confirm.tag)}>{confirm?.action === 'apply' ? 'Apply' : 'Restore real price'}</Button>
         </div>
