@@ -62,6 +62,7 @@ export async function GET() {
       }
       cursor = d.collections.pageInfo.hasNextPage ? d.collections.pageInfo.endCursor : null
     } while (cursor)
+    out.sort((a, b) => Number(b.id.split('/').pop()) - Number(a.id.split('/').pop()))
     return NextResponse.json({ collections: out })
   } catch (e) {
     return NextResponse.json({ error: e instanceof Error ? e.message : 'Load failed' }, { status: 500 })
