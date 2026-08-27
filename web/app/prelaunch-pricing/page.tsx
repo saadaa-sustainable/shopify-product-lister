@@ -238,7 +238,7 @@ export default function PrelaunchPricingPage() {
 
       {view === 'tool' && (
       <section className="rounded-2xl border border-[var(--border-primary)] bg-[var(--bg-white)] p-4 sm:p-5">
-        <div className="grid grid-cols-2 gap-3 lg:grid-cols-[150px_150px_180px_auto] lg:items-end">
+        <div className="grid grid-cols-2 items-end gap-3 lg:grid-cols-[150px_150px_170px_auto]">
           <label className="col-span-2 flex flex-col gap-1.5 text-sm lg:col-span-1">
             <span className="font-medium">Style tag</span>
             <input value={tag} onChange={e => setTag(e.target.value.toUpperCase())} placeholder="SMCHS"
@@ -250,8 +250,8 @@ export default function PrelaunchPricingPage() {
               className={inputClass} />
           </label>
           <label className="flex flex-col gap-1.5 text-sm">
-            <span className="font-medium">Compare-at (₹, optional)</span>
-            <input value={compareAt} onChange={e => setCompareAt(e.target.value.replace(/[^\d.]/g, ''))} placeholder="2399" inputMode="decimal"
+            <span className="whitespace-nowrap font-medium">Compare-at (₹)</span>
+            <input value={compareAt} onChange={e => setCompareAt(e.target.value.replace(/[^\d.]/g, ''))} placeholder="2399 (optional)" inputMode="decimal"
               className={inputClass} />
           </label>
           <div className="col-span-2 lg:col-span-1">
