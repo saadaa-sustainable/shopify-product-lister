@@ -44,7 +44,7 @@ export default function NavLinks({ role, userName, mobileOnly, current }: Props)
                 href={l.href}
                 aria-current={active ? 'page' : undefined}
                 className={cn(
-                  'relative px-3 py-2 rounded-lg text-xs font-semibold transition-[transform,background-color,color] active:scale-[0.98]',
+                  'relative whitespace-nowrap px-2.5 py-2 rounded-lg text-xs font-semibold leading-none transition-[transform,background-color,color] active:scale-[0.98]',
                   focusRing,
                   active
                     ? 'text-[var(--text-primary)] bg-[var(--brand-tint)]'
