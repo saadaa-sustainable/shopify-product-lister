@@ -7,12 +7,17 @@ import { Spinner } from '@/components/ui/Spinner'
 import { EmptyState } from '@/components/ui/EmptyState'
 import { Modal } from '@/components/ui/Modal'
 import { useToast } from '@/components/ui/Toast'
+import { Tag } from '@/components/ui/Tag'
 
 interface TaggedProduct {
   id: string
   title: string
+  handle: string
   status: string
+  image: string | null
+  totalInventory: number
   price: string | null
+  compareAt: string | null
   prelaunchPrice: string | null
   prelaunchCompare: string | null
 }
@@ -138,30 +143,55 @@ export default function PrelaunchPricingPage() {
           {products.length === 0 ? (
             <EmptyState title="No products" hint={`Nothing carries the tag "${previewedTag}".`} />
           ) : (
-            <div className="overflow-x-auto">
-              <table className="w-full text-sm">
-                <thead>
-                  <tr className="border-b border-[var(--border-soft)] text-left text-[var(--text-mid)]">
-                    <th className="py-2 pr-3 font-medium">Product</th>
-                    <th className="py-2 pr-3 font-medium">Status</th>
-                    <th className="py-2 pr-3 font-medium">Real price</th>
-                    <th className="py-2 pr-3 font-medium">Pre-launch</th>
-                    <th className="py-2 font-medium">Compare-at</th>
-                  </tr>
-                </thead>
-                <tbody>
-                  {products.map(p => (
-                    <tr key={p.id} className="border-b border-[var(--border-soft)] last:border-b-0">
-                      <td className="py-2 pr-3">{p.title}</td>
-                      <td className="py-2 pr-3">{p.status}</td>
-                      <td className="py-2 pr-3">{inr(p.price)}</td>
-                      <td className="py-2 pr-3">{p.prelaunchPrice ? <b>{inr(p.prelaunchPrice)}</b> : '—'}</td>
-                      <td className="py-2">{inr(p.prelaunchCompare)}</td>
-                    </tr>
-                  ))}
-                </tbody>
-              </table>
-            </div>
+            <ul className="divide-y divide-[var(--border-soft)]">
+              {products.map(p => {
+                const willPrice = Number(price) > 0 ? Number(price) : null
+                const willCmp = compareAt !== '' && Number(compareAt) > Number(price) ? Number(compareAt) : null
+                const willOff = willPrice && willCmp ? Math.round((willCmp - willPrice) / willCmp * 100) : null
+                return (
+                  <li key={p.id} className="flex items-center gap-4 py-3">
+                    <a
+                      href={`https://saadaa.in/products/${p.handle}`}
+                      target="_blank"
+                      rel="noreferrer"
+                      className="block h-16 w-12 shrink-0 overflow-hidden rounded-lg bg-[var(--bg-muted)]"
+                    >
+                      {p.image && <img src={p.image} alt={p.title} className="h-full w-full object-cover" />}
+                    </a>
+                    <div className="min-w-0 flex-1">
+                      <p className="truncate text-sm font-semibold">{p.title}</p>
+                      <p className="mt-0.5 flex flex-wrap items-center gap-2 text-xs text-[var(--text-mid)]">
+                        <Tag tone={p.status === 'ACTIVE' ? 'success' : 'warning'}>{p.status}</Tag>
+                        <span>{p.totalInventory} in stock</span>
+                        <span className="truncate">/{p.handle}</span>
+                      </p>
+                    </div>
+                    <div className="hidden w-32 shrink-0 text-right text-sm sm:block">
+                      <p className="text-xs text-[var(--text-mid)]">Real</p>
+                      <p className="font-semibold">{inr(p.price)}{p.compareAt && Number(p.compareAt) > Number(p.price) && <s className="ml-1 text-xs font-normal text-[var(--text-tertiary)]">{inr(p.compareAt)}</s>}</p>
+                    </div>
+                    <div className="w-40 shrink-0 text-right text-sm">
+                      {p.prelaunchPrice ? (
+                        <>
+                          <p className="text-xs text-[var(--success-mid)]">Live pre-launch</p>
+                          <p className="font-bold text-[var(--success-mid)]">{inr(p.prelaunchPrice)}{p.prelaunchCompare && <s className="ml-1 text-xs font-normal text-[var(--text-tertiary)]">{inr(p.prelaunchCompare)}</s>}</p>
+                        </>
+                      ) : willPrice ? (
+                        <>
+                          <p className="text-xs text-[var(--text-mid)]">Will show</p>
+                          <p className="font-bold">{inr(String(willPrice))}
+                            {willCmp && <s className="ml-1 text-xs font-normal text-[var(--text-tertiary)]">{inr(String(willCmp))}</s>}
+                            {willOff && <span className="ml-1 rounded bg-[var(--success-bg,#e8f5ee)] px-1 py-0.5 text-[10px] font-bold text-[var(--success-mid)]">{willOff}% OFF</span>}
+                          </p>
+                        </>
+                      ) : (
+                        <p className="text-[var(--text-tertiary)]">—</p>
+                      )}
+                    </div>
+                  </li>
+                )
+              })}
+            </ul>
           )}
         </section>
       )}

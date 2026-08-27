@@ -13,8 +13,12 @@ const BATCH = 25 // metafieldsSet caps at 25 inputs per call
 interface TaggedProduct {
   id: string
   title: string
+  handle: string
   status: string
+  image: string | null
+  totalInventory: number
   price: string | null
+  compareAt: string | null
   prelaunchPrice: string | null
   prelaunchCompare: string | null
 }
@@ -27,8 +31,10 @@ async function fetchTagged(client: ShopifyClient, tag: string): Promise<TaggedPr
       products(first: 100, after: $cursor, query: $q) {
         pageInfo { hasNextPage endCursor }
         nodes {
-          id title status
+          id title handle status totalInventory
+          featuredImage { url(transform: { maxWidth: 120, maxHeight: 160 }) }
           priceRangeV2 { minVariantPrice { amount } }
+          compareAtPriceRange { maxVariantCompareAtPrice { amount } }
           pl: metafield(namespace: "${NAMESPACE}", key: "${KEY_PRICE}") { value }
           pc: metafield(namespace: "${NAMESPACE}", key: "${KEY_COMPARE}") { value }
         }
@@ -38,8 +44,10 @@ async function fetchTagged(client: ShopifyClient, tag: string): Promise<TaggedPr
     products: {
       pageInfo: { hasNextPage: boolean; endCursor: string | null }
       nodes: {
-        id: string; title: string; status: string
+        id: string; title: string; handle: string; status: string; totalInventory: number
+        featuredImage: { url: string } | null
         priceRangeV2: { minVariantPrice: { amount: string } } | null
+        compareAtPriceRange: { maxVariantCompareAtPrice: { amount: string } } | null
         pl: { value: string } | null
         pc: { value: string } | null
       }[]
@@ -51,8 +59,12 @@ async function fetchTagged(client: ShopifyClient, tag: string): Promise<TaggedPr
       out.push({
         id: n.id,
         title: n.title,
+        handle: n.handle,
         status: n.status,
+        image: n.featuredImage?.url ?? null,
+        totalInventory: n.totalInventory ?? 0,
         price: n.priceRangeV2?.minVariantPrice?.amount ?? null,
+        compareAt: n.compareAtPriceRange?.maxVariantCompareAtPrice?.amount ?? null,
         prelaunchPrice: n.pl?.value ?? null,
         prelaunchCompare: n.pc?.value ?? null,
       })
