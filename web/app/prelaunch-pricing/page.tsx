@@ -99,7 +99,7 @@ if (plEntry && plEntry.cmp > price) { inject MRP + % OFF from plEntry; skip stat
 ]
 
 const inputClass =
-  'w-full rounded-lg border border-[var(--border-primary)] bg-[var(--bg-white)] px-3 py-2.5 text-sm focus-visible:outline-none focus-visible:ring-2 focus-visible:ring-[var(--ring)]'
+  'w-full rounded-lg border border-[var(--border-primary)] bg-[var(--bg-white)] px-3 py-2 text-sm focus-visible:outline-none focus-visible:ring-2 focus-visible:ring-[var(--ring)]'
 
 export default function PrelaunchPricingPage() {
   const toast = useToast()
@@ -238,11 +238,11 @@ export default function PrelaunchPricingPage() {
 
       {view === 'tool' && (
       <section className="rounded-2xl border border-[var(--border-primary)] bg-[var(--bg-white)] p-4 sm:p-5">
-        <div className="grid grid-cols-1 gap-3 sm:grid-cols-2 lg:grid-cols-[170px_160px_190px_auto] lg:items-end">
-          <label className="flex flex-col gap-1.5 text-sm">
+        <div className="grid grid-cols-2 gap-3 lg:grid-cols-[150px_150px_180px_auto] lg:items-end">
+          <label className="col-span-2 flex flex-col gap-1.5 text-sm lg:col-span-1">
             <span className="font-medium">Style tag</span>
             <input value={tag} onChange={e => setTag(e.target.value.toUpperCase())} placeholder="SMCHS"
-              className={`${inputClass} font-mono uppercase`} />
+              className={`${inputClass} max-w-[160px] font-mono uppercase lg:max-w-none`} />
           </label>
           <label className="flex flex-col gap-1.5 text-sm">
             <span className="font-medium">Launch price (₹)</span>
@@ -254,7 +254,7 @@ export default function PrelaunchPricingPage() {
             <input value={compareAt} onChange={e => setCompareAt(e.target.value.replace(/[^\d.]/g, ''))} placeholder="2399" inputMode="decimal"
               className={inputClass} />
           </label>
-          <div className="sm:col-span-2 lg:col-span-1">
+          <div className="col-span-2 lg:col-span-1">
             <Button onClick={() => preview()} disabled={loading} className="w-full lg:w-auto">
               {loading ? <Spinner /> : <Search className="h-4 w-4" aria-hidden="true" />} Preview products
             </Button>
