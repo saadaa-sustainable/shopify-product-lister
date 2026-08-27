@@ -54,6 +54,7 @@ interface TaggedProduct {
   title: string
   handle: string
   status: string
+  productType: string
   image: string | null
   totalInventory: number
   price: string | null
@@ -70,7 +71,7 @@ async function fetchTagged(client: ShopifyClient, tag: string): Promise<TaggedPr
       products(first: 100, after: $cursor, query: $q) {
         pageInfo { hasNextPage endCursor }
         nodes {
-          id title handle status totalInventory
+          id title handle status productType totalInventory
           featuredImage { url(transform: { maxWidth: 480, maxHeight: 640 }) }
           priceRangeV2 { minVariantPrice { amount } }
           compareAtPriceRange { maxVariantCompareAtPrice { amount } }
@@ -83,7 +84,7 @@ async function fetchTagged(client: ShopifyClient, tag: string): Promise<TaggedPr
     products: {
       pageInfo: { hasNextPage: boolean; endCursor: string | null }
       nodes: {
-        id: string; title: string; handle: string; status: string; totalInventory: number
+        id: string; title: string; handle: string; status: string; productType: string; totalInventory: number
         featuredImage: { url: string } | null
         priceRangeV2: { minVariantPrice: { amount: string } } | null
         compareAtPriceRange: { maxVariantCompareAtPrice: { amount: string } } | null
@@ -100,6 +101,7 @@ async function fetchTagged(client: ShopifyClient, tag: string): Promise<TaggedPr
         title: n.title,
         handle: n.handle,
         status: n.status,
+        productType: n.productType ?? '',
         image: n.featuredImage?.url ?? null,
         totalInventory: n.totalInventory ?? 0,
         price: n.priceRangeV2?.minVariantPrice?.amount ?? null,

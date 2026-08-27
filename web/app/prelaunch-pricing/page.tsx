@@ -2,7 +2,7 @@
 
 import { useState, useEffect, useCallback, useRef } from 'react'
 import * as XLSX from 'xlsx'
-import { Search, Tag as TagIcon, Eraser, CheckCircle2, History, RotateCcw, FileCode2, Plus, Trash2, Download, Upload } from 'lucide-react'
+import { Search, Tag as TagIcon, Eraser, CheckCircle2, History, RotateCcw, FileCode2, Plus, Trash2, Download, Upload, Layers } from 'lucide-react'
 import { Button } from '@/components/ui/Button'
 import { Spinner } from '@/components/ui/Spinner'
 import { EmptyState } from '@/components/ui/EmptyState'
@@ -15,6 +15,7 @@ interface TaggedProduct {
   title: string
   handle: string
   status: string
+  productType: string
   image: string | null
   totalInventory: number
   price: string | null
@@ -120,8 +121,7 @@ export default function PrelaunchPricingPage() {
   const idRef = useRef(1)
   const fileRef = useRef<HTMLInputElement>(null)
   const [rows, setRows] = useState<Row[]>([{ id: 0, tag: '', price: '', compareAt: '', count: null }])
-  const [products, setProducts] = useState<TaggedProduct[] | null>(null)
-  const [previewedTag, setPreviewedTag] = useState('')
+  const [previews, setPreviews] = useState<Record<string, TaggedProduct[]>>({})
   const [loading, setLoading] = useState<string | null>(null)
   const [busy, setBusy] = useState<string | null>(null)
   const [confirm, setConfirm] = useState<{ kind: 'apply-all' } | { kind: 'clear'; tag: string } | null>(null)
@@ -153,8 +153,27 @@ export default function PrelaunchPricingPage() {
       const json = await res.json()
       if (!res.ok) throw new Error(json.error || 'Preview failed')
       setRow(r.id, { count: json.count })
-      setProducts(json.products)
-      setPreviewedTag(t)
+      setPreviews(prev => ({ ...prev, [t]: json.products }))
+    } catch (e) {
+      toast.show(e instanceof Error ? e.message : 'Preview failed', { tone: 'error' })
+    } finally {
+      setLoading(null)
+    }
+  }
+
+  const previewAll = async () => {
+    const targets = rows.filter(r => r.tag.trim() !== '')
+    if (!targets.length) { toast.show('Add at least one style tag', { tone: 'error' }); return }
+    setLoading('__all__')
+    try {
+      for (const r of targets) {
+        const t = r.tag.trim()
+        const res = await fetch(`/api/shopify/prelaunch-pricing?tag=${encodeURIComponent(t)}`)
+        const json = await res.json()
+        if (!res.ok) throw new Error(`${t}: ${json.error || 'preview failed'}`)
+        setRow(r.id, { count: json.count })
+        setPreviews(prev => ({ ...prev, [t]: json.products }))
+      }
     } catch (e) {
       toast.show(e instanceof Error ? e.message : 'Preview failed', { tone: 'error' })
     } finally {
@@ -189,10 +208,7 @@ export default function PrelaunchPricingPage() {
     } finally {
       setBusy(null)
       loadHistory()
-      if (previewedTag) {
-        const row = rows.find(r => r.tag.trim() === previewedTag)
-        if (row) previewRow(row)
-      }
+      for (const r of valid) if (previews[r.tag.trim()]) previewRow(r)
       if (done === valid.length && done > 0) toast.show(`Batch done — ${done} tag(s) applied`, { tone: 'success' })
     }
   }
@@ -210,10 +226,8 @@ export default function PrelaunchPricingPage() {
       if (!res.ok) throw new Error(json.error || 'Restore failed')
       toast.show(`${tag}: real price restored on ${json.count} product(s)`, { tone: 'success' })
       if (json.history) { setHistory(json.history); setActive(json.active || []) }
-      if (previewedTag === tag) {
-        const row = rows.find(r => r.tag.trim() === tag)
-        if (row) previewRow(row)
-      }
+      const row = rows.find(r => r.tag.trim() === tag)
+      if (row && previews[tag]) previewRow(row)
     } catch (e) {
       toast.show(e instanceof Error ? e.message : 'Restore failed', { tone: 'error' })
     } finally {
@@ -377,7 +391,7 @@ export default function PrelaunchPricingPage() {
                     </td>
                     <td className="py-2 pr-2">
                       <button type="button" onClick={() => previewRow(r)} disabled={loading !== null}
-                        className={`inline-flex items-center gap-1 rounded-lg border px-2.5 py-1.5 text-xs font-semibold ${previewedTag && previewedTag === r.tag.trim() ? 'border-[var(--brand-primary)] bg-[var(--brand-tint)]' : 'border-[var(--border-soft)] hover:bg-[var(--bg-muted)]'}`}>
+                        className={`inline-flex items-center gap-1 rounded-lg border px-2.5 py-1.5 text-xs font-semibold ${previews[r.tag.trim()] ? 'border-[var(--brand-primary)] bg-[var(--brand-tint)]' : 'border-[var(--border-soft)] hover:bg-[var(--bg-muted)]'}`}>
                         {loading === r.tag.trim() ? <Spinner /> : <Search className="h-3.5 w-3.5" aria-hidden="true" />}
                         {r.count != null ? `${r.count}` : 'Preview'}
                       </button>
@@ -399,75 +413,96 @@ export default function PrelaunchPricingPage() {
             <p className="text-xs text-[var(--text-mid)]">
               Display-only: checkout keeps charging the real Shopify price. Add up to {MAX_ROWS} tags by hand; use the template for bulk.
             </p>
-            <Button onClick={() => setConfirm({ kind: 'apply-all' })} disabled={validRows.length === 0 || busy !== null} className="w-full sm:w-auto">
-              {busy === 'apply-all' ? <Spinner /> : null} {applyLabel}
-            </Button>
+            <div className="flex flex-col gap-2 sm:flex-row">
+              <Button variant="secondary" onClick={previewAll} disabled={loading !== null || busy !== null} className="w-full sm:w-auto">
+                {loading === '__all__' ? <Spinner /> : <Layers className="h-4 w-4" aria-hidden="true" />} Preview all
+              </Button>
+              <Button onClick={() => setConfirm({ kind: 'apply-all' })} disabled={validRows.length === 0 || busy !== null} className="w-full sm:w-auto">
+                {busy === 'apply-all' ? <Spinner /> : null} {applyLabel}
+              </Button>
+            </div>
           </div>
         </section>
       )}
 
-      {view === 'tool' && products && (
-        <section className="rounded-2xl border border-[var(--border-primary)] bg-[var(--bg-white)] p-4 sm:p-5">
-          <div className="mb-4 flex flex-col gap-3 sm:flex-row sm:items-center sm:justify-between">
-            <p className="text-sm">
-              <TagIcon className="mr-1 inline h-4 w-4" aria-hidden="true" />
-              <b>{products.length}</b> product(s) carry <span className="font-mono font-bold">{previewedTag}</span>
-              {products.some(p => p.prelaunchPrice != null) && (
-                <span className="ml-2 text-[var(--success-mid)]">
-                  <CheckCircle2 className="mr-1 inline h-4 w-4" aria-hidden="true" />{products.filter(p => p.prelaunchPrice != null).length} live
-                </span>
-              )}
-            </p>
-            {products.some(p => p.prelaunchPrice != null) && (
-              <Button variant="secondary" onClick={() => setConfirm({ kind: 'clear', tag: previewedTag })} disabled={busy !== null} className="w-full sm:w-auto">
-                <Eraser className="h-4 w-4" aria-hidden="true" /> Restore real price
-              </Button>
-            )}
-          </div>
-
-          {products.length === 0 ? (
-            <EmptyState title="No products" hint={`Nothing carries the tag "${previewedTag}".`} />
-          ) : (
-            <ul className="grid grid-cols-2 gap-3 sm:grid-cols-3 md:grid-cols-4 lg:grid-cols-5 xl:grid-cols-6">
-              {products.map(p => {
-                const row = rows.find(r => r.tag.trim() === previewedTag)
-                const willPrice = row && Number(row.price) > 0 ? Number(row.price) : null
-                const willCmp = row && row.compareAt !== '' && Number(row.compareAt) > Number(row.price) ? Number(row.compareAt) : null
-                return (
-                  <li key={p.id} className="flex flex-col overflow-hidden rounded-xl border border-[var(--border-soft)] bg-[var(--bg-page-alt)]">
-                    <a href={`https://saadaa.in/products/${p.handle}`} target="_blank" rel="noreferrer"
-                      className="relative block aspect-[3/4] w-full overflow-hidden bg-[var(--bg-muted)]">
-                      {p.image && <img src={p.image} alt={p.title} className="h-full w-full object-cover" loading="lazy" />}
-                      <span className={`absolute left-1.5 top-1.5 rounded-full px-1.5 py-0.5 text-[9px] font-bold tracking-wide ${p.status === 'ACTIVE' ? 'bg-[var(--success-bg,#e8f5ee)] text-[var(--success-mid)]' : 'bg-[var(--bg-muted)] text-[var(--text-mid)]'}`}>
-                        {p.status}
-                      </span>
-                    </a>
-                    <div className="flex flex-1 flex-col gap-1 p-2.5">
-                      <p className="line-clamp-2 text-xs font-semibold leading-snug sm:text-[13px]">{p.title}</p>
-                      <p className="text-[11px] text-[var(--text-mid)]">{p.totalInventory} in stock</p>
-                      <p className="mt-auto pt-1 text-sm font-bold">
-                        {inr(p.price)}
-                        {p.compareAt && Number(p.compareAt) > Number(p.price) && (
-                          <s className="ml-1 text-[11px] font-normal text-[var(--text-tertiary)]">{inr(p.compareAt)}</s>
-                        )}
+      {view === 'tool' && Object.keys(previews).length > 0 && (
+        <div className="space-y-5">
+          {rows.filter(r => previews[r.tag.trim()]).map(r => {
+            const t = r.tag.trim()
+            const list = previews[t]
+            const liveCount = list.filter(p2 => p2.prelaunchPrice != null).length
+            const types = Array.from(new Set(list.map(p2 => p2.productType).filter(Boolean)))
+            const willPrice = Number(r.price) > 0 ? Number(r.price) : null
+            const willCmp = r.compareAt !== '' && Number(r.compareAt) > Number(r.price) ? Number(r.compareAt) : null
+            return (
+              <section key={t} className="rounded-2xl border border-[var(--border-primary)] bg-[var(--bg-white)] p-4 sm:p-5">
+                <div className="mb-4 flex flex-col gap-3 sm:flex-row sm:items-start sm:justify-between">
+                  <div>
+                    <p className="text-sm">
+                      <TagIcon className="mr-1 inline h-4 w-4" aria-hidden="true" />
+                      <span className="font-mono font-bold">{t}</span>
+                      <span className="ml-2"><b>{list.length}</b> product(s)</span>
+                      {liveCount > 0 && (
+                        <span className="ml-2 text-[var(--success-mid)]">
+                          <CheckCircle2 className="mr-1 inline h-4 w-4" aria-hidden="true" />{liveCount} live
+                        </span>
+                      )}
+                    </p>
+                    {types.length > 0 && (
+                      <p className="mt-1 text-xs text-[var(--text-mid)]">
+                        <Layers className="mr-1 inline h-3.5 w-3.5" aria-hidden="true" />
+                        {types.join(' · ')}
                       </p>
-                      {p.prelaunchPrice ? (
-                        <p className="rounded-md bg-[var(--success-bg,#e8f5ee)] px-1.5 py-1 text-[11px] font-bold text-[var(--success-mid)]">
-                          LIVE {inr(p.prelaunchPrice)}
-                          {p.prelaunchCompare && <s className="ml-1 font-normal opacity-70">{inr(p.prelaunchCompare)}</s>}
-                        </p>
-                      ) : willPrice ? (
-                        <p className="rounded-md bg-[var(--bg-muted)] px-1.5 py-1 text-[11px] font-semibold text-[var(--text-mid)]">
-                          Will show {inr(willPrice)}{willCmp && <s className="ml-1 font-normal">{inr(willCmp)}</s>}
-                        </p>
-                      ) : null}
-                    </div>
-                  </li>
-                )
-              })}
-            </ul>
-          )}
-        </section>
+                    )}
+                  </div>
+                  {liveCount > 0 && (
+                    <Button variant="secondary" onClick={() => setConfirm({ kind: 'clear', tag: t })} disabled={busy !== null} className="w-full sm:w-auto">
+                      <Eraser className="h-4 w-4" aria-hidden="true" /> Restore real price
+                    </Button>
+                  )}
+                </div>
+
+                {list.length === 0 ? (
+                  <EmptyState title="No products" hint={`Nothing carries the tag "${t}".`} />
+                ) : (
+                  <ul className="grid grid-cols-2 gap-3 sm:grid-cols-3 md:grid-cols-4 lg:grid-cols-5 xl:grid-cols-6">
+                    {list.map(p2 => (
+                      <li key={p2.id} className="flex flex-col overflow-hidden rounded-xl border border-[var(--border-soft)] bg-[var(--bg-page-alt)]">
+                        <a href={`https://saadaa.in/products/${p2.handle}`} target="_blank" rel="noreferrer"
+                          className="relative block aspect-[3/4] w-full overflow-hidden bg-[var(--bg-muted)]">
+                          {p2.image && <img src={p2.image} alt={p2.title} className="h-full w-full object-cover" loading="lazy" />}
+                          <span className={`absolute left-1.5 top-1.5 rounded-full px-1.5 py-0.5 text-[9px] font-bold tracking-wide ${p2.status === 'ACTIVE' ? 'bg-[var(--success-bg,#e8f5ee)] text-[var(--success-mid)]' : 'bg-[var(--bg-muted)] text-[var(--text-mid)]'}`}>
+                            {p2.status}
+                          </span>
+                        </a>
+                        <div className="flex flex-1 flex-col gap-1 p-2.5">
+                          <p className="line-clamp-2 text-xs font-semibold leading-snug sm:text-[13px]">{p2.title}</p>
+                          <p className="text-[11px] text-[var(--text-mid)]">{p2.totalInventory} in stock</p>
+                          <p className="mt-auto pt-1 text-sm font-bold">
+                            {inr(p2.price)}
+                            {p2.compareAt && Number(p2.compareAt) > Number(p2.price) && (
+                              <s className="ml-1 text-[11px] font-normal text-[var(--text-tertiary)]">{inr(p2.compareAt)}</s>
+                            )}
+                          </p>
+                          {p2.prelaunchPrice ? (
+                            <p className="rounded-md bg-[var(--success-bg,#e8f5ee)] px-1.5 py-1 text-[11px] font-bold text-[var(--success-mid)]">
+                              LIVE {inr(p2.prelaunchPrice)}
+                              {p2.prelaunchCompare && <s className="ml-1 font-normal opacity-70">{inr(p2.prelaunchCompare)}</s>}
+                            </p>
+                          ) : willPrice ? (
+                            <p className="rounded-md bg-[var(--bg-muted)] px-1.5 py-1 text-[11px] font-semibold text-[var(--text-mid)]">
+                              Will show {inr(willPrice)}{willCmp && <s className="ml-1 font-normal">{inr(willCmp)}</s>}
+                            </p>
+                          ) : null}
+                        </div>
+                      </li>
+                    ))}
+                  </ul>
+                )}
+              </section>
+            )
+          })}
+        </div>
       )}
 
       {view === 'tool' && history.length > 0 && (
