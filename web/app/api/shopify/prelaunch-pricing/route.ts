@@ -137,6 +137,7 @@ interface Body {
   tag: string
   price?: string
   compareAt?: string
+  force?: boolean
 }
 
 // POST { action: 'apply', tag, price, compareAt } — write both metafields to every tagged product
@@ -160,6 +161,26 @@ export async function POST(req: NextRequest) {
     const client = clientFromEnv()
     const products = await fetchTagged(client, tag)
     if (!products.length) return NextResponse.json({ error: `No products carry tag "${tag}"` }, { status: 404 })
+
+    // Duplicate guard: refuse an apply that would rewrite the same values already live.
+    if (body.action === 'apply' && !body.force) {
+      const same = products.filter(p =>
+        p.prelaunchPrice != null && Number(p.prelaunchPrice) === Number(body.price)
+        && Number(p.prelaunchCompare ?? 0) === Number(body.compareAt || 0))
+      if (same.length === products.length) {
+        return NextResponse.json({
+          error: `"${tag}" already has this pre-launch price live on all ${products.length} product(s) — nothing to apply. Restore real price first, or change the price.`,
+          alreadyApplied: true,
+        }, { status: 409 })
+      }
+      const other = products.filter(p => p.prelaunchPrice != null && Number(p.prelaunchPrice) !== Number(body.price))
+      if (other.length) {
+        return NextResponse.json({
+          error: `"${tag}" already runs a different pre-launch price (₹${other[0].prelaunchPrice}) on ${other.length} product(s). Restore real price first, or re-send with force to overwrite.`,
+          conflict: true,
+        }, { status: 409 })
+      }
+    }
 
     const errors: string[] = []
     if (body.action === 'apply') {
