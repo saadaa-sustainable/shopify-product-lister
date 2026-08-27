@@ -1,7 +1,7 @@
 'use client'
 
 import { useState, useEffect, useCallback } from 'react'
-import { Search, Tag as TagIcon, Eraser, CheckCircle2, History, RotateCcw } from 'lucide-react'
+import { Search, Tag as TagIcon, Eraser, CheckCircle2, History, RotateCcw, FileCode2 } from 'lucide-react'
 import { Button } from '@/components/ui/Button'
 import { Spinner } from '@/components/ui/Spinner'
 import { EmptyState } from '@/components/ui/EmptyState'
@@ -35,6 +35,69 @@ interface HistoryEntry {
 const inr = (v: string | number | null) => (v == null ? '—' : `₹${Number(v).toLocaleString('en-IN')}`)
 const when = (ts: string) => new Date(ts).toLocaleString('en-IN', { day: 'numeric', month: 'short', hour: 'numeric', minute: '2-digit' })
 
+interface ThemeChange {
+  file: string
+  what: string
+  code: string
+}
+
+const THEME_CHANGES: ThemeChange[] = [
+  {
+    file: 'Metafield definitions (Shopify Admin)',
+    what: 'Two product metafields hold the display prices, in rupees. Storefront access is PUBLIC_READ so JS engines can also read them. Absent metafield = zero behavior change anywhere.',
+    code: `custom.prelaunch_price       number_decimal  (definition 203099537654)
+custom.prelaunch_compare_at  number_decimal  (definition 203099570422)`,
+  },
+  {
+    file: 'snippets/product-card.liquid',
+    what: 'Old collection card. Override inserted just before the RENDERING block — beats both the hardcoded title→price map and the per-tag override blocks that used to be hand-edited each launch.',
+    code: `{%- assign pl_mf = product.metafields.custom.prelaunch_price -%}
+{%- if pl_mf != blank -%}
+  {%- assign override_active = true -%}
+  {%- assign override_price_cents = pl_mf | times: 100 | round -%}
+  {%- assign override_compare_cents = 0 -%}
+  {%- assign pl_cmp = product.metafields.custom.prelaunch_compare_at -%}
+  {%- if pl_cmp != blank -%}{%- assign override_compare_cents = pl_cmp | times: 100 | round -%}{%- endif -%}
+  {%- assign matched_selling_price = 0 -%}
+  {%- assign matched_mrp = 0 -%}
+{%- endif -%}`,
+  },
+  {
+    file: 'snippets/price-list.liquid',
+    what: 'Theme-wide price renderer (PDP main price, quick-buy, price-list cards, cart line items). The ACTIVE <price-list> body (third copy in the file) is wrapped: metafield present → render it, else the original branches run untouched.',
+    code: `{%- assign pl_mf = pl_prod.metafields.custom.prelaunch_price -%}
+{%- if pl_mf != blank -%}
+  <sale-price ...>{{ pl_p | money_without_trailing_zeros }}</sale-price>
+  {%- if pl_c > pl_p -%}<compare-at-price ...>{{ pl_c | money_without_trailing_zeros }}</compare-at-price>{%- endif -%}
+{%- else -%}
+  ... original variant / line_item / product branches ...
+{%- endif -%}`,
+  },
+  {
+    file: 'sections/new-collection-page.liquid',
+    what: 'New collection template card engine (Storefront API). Query fetches the two metafields; normalize() swaps the display price/compare before cards render.',
+    code: `NODE_FIELDS += ' plPrice: metafield(namespace: "custom", key: "prelaunch_price") { value }'
+             + ' plCmp: metafield(namespace: "custom", key: "prelaunch_compare_at") { value }'
+
+var plv = p.plPrice ? parseFloat(p.plPrice.value) : 0;
+if (plv > 0) {
+  basePrice = plv;
+  var plc = p.plCmp ? parseFloat(p.plCmp.value) : 0;
+  cmpRaw = plc > plv ? plc : 0;
+}`,
+  },
+  {
+    file: 'snippets/sidecart-strickthrough-price.liquid',
+    what: 'GoKwik cart drawer. On open it fetches /cart.js handles, reads their prelaunch metafields via Storefront (cached), and injects the MRP strikethrough + % OFF pill — beating the static discountedProductData name list. The charged price line is never modified.',
+    code: `function loadPrelaunchMap() {
+  fetch('/cart.js') → handles → Storefront metafield query → window.__sdPl[title] = { price, cmp }
+}
+// in the item loop, before the static list:
+const plEntry = window.__sdPl[productName.toLowerCase()];
+if (plEntry && plEntry.cmp > price) { inject MRP + % OFF from plEntry; skip static list }`,
+  },
+]
+
 const inputClass =
   'w-full rounded-lg border border-[var(--border-primary)] bg-[var(--bg-white)] px-3 py-2.5 text-sm focus-visible:outline-none focus-visible:ring-2 focus-visible:ring-[var(--ring)]'
 
@@ -50,6 +113,7 @@ export default function PrelaunchPricingPage() {
   const [confirm, setConfirm] = useState<{ action: 'apply' | 'clear'; tag: string; count?: number } | null>(null)
   const [history, setHistory] = useState<HistoryEntry[]>([])
   const [active, setActive] = useState<HistoryEntry[]>([])
+  const [view, setView] = useState<'tool' | 'code'>('tool')
 
   const loadHistory = useCallback(() => {
     fetch('/api/shopify/prelaunch-pricing?history=1')
@@ -112,7 +176,38 @@ export default function PrelaunchPricingPage() {
   return (
     <div className="mx-auto max-w-[1480px] space-y-5 px-4 py-5 sm:px-6 lg:px-8">
 
-      {active.length > 0 && (
+      <div className="flex gap-1 rounded-xl border border-[var(--border-soft)] bg-[var(--bg-page-alt)] p-1 sm:w-fit">
+        {([['tool', 'Pricing tool'], ['code', 'Theme changes']] as const).map(([id, label]) => (
+          <button
+            key={id}
+            type="button"
+            onClick={() => setView(id)}
+            className={`flex-1 rounded-lg px-4 py-2 text-sm font-semibold transition-colors sm:flex-none ${view === id ? 'bg-[var(--bg-white)] shadow-sm' : 'text-[var(--text-mid)] hover:text-[var(--text-primary)]'}`}
+          >
+            {id === 'code' ? <FileCode2 className="mr-1.5 inline h-4 w-4" aria-hidden="true" /> : null}
+            {label}
+          </button>
+        ))}
+      </div>
+
+      {view === 'code' && (
+        <section className="space-y-4">
+          <p className="text-sm text-[var(--text-mid)]">
+            Every Shopify theme change this system depends on (pushed 27 Aug 2026). When the metafields are absent the theme behaves exactly as before — these are pure display overrides.
+          </p>
+          {THEME_CHANGES.map(c => (
+            <div key={c.file} className="overflow-hidden rounded-2xl border border-[var(--border-primary)] bg-[var(--bg-white)]">
+              <div className="border-b border-[var(--border-soft)] px-4 py-3">
+                <p className="font-mono text-sm font-bold">{c.file}</p>
+                <p className="mt-1 text-sm text-[var(--text-mid)]">{c.what}</p>
+              </div>
+              <pre className="overflow-x-auto bg-[var(--bg-page-alt)] p-4 text-xs leading-relaxed"><code>{c.code}</code></pre>
+            </div>
+          ))}
+        </section>
+      )}
+
+      {view === 'tool' && active.length > 0 && (
         <section className="rounded-2xl border border-[var(--success-mid)] bg-[var(--bg-white)] p-4 sm:p-5">
           <p className="mb-3 text-sm font-semibold">
             <CheckCircle2 className="mr-1.5 inline h-4 w-4 text-[var(--success-mid)]" aria-hidden="true" />
@@ -141,6 +236,7 @@ export default function PrelaunchPricingPage() {
         </section>
       )}
 
+      {view === 'tool' && (
       <section className="rounded-2xl border border-[var(--border-primary)] bg-[var(--bg-white)] p-4 sm:p-5">
         <div className="grid grid-cols-1 gap-3 sm:grid-cols-2 lg:grid-cols-[170px_160px_190px_auto] lg:items-end">
           <label className="flex flex-col gap-1.5 text-sm">
@@ -176,8 +272,9 @@ export default function PrelaunchPricingPage() {
           <p className="mt-2 text-sm text-[var(--danger,#b42318)]">Compare-at must be greater than the launch price.</p>
         )}
       </section>
+      )}
 
-      {products && (
+      {view === 'tool' && products && (
         <section className="rounded-2xl border border-[var(--border-primary)] bg-[var(--bg-white)] p-4 sm:p-5">
           <div className="mb-4 flex flex-col gap-3 sm:flex-row sm:items-center sm:justify-between">
             <p className="text-sm">
@@ -239,7 +336,7 @@ export default function PrelaunchPricingPage() {
         </section>
       )}
 
-      {history.length > 0 && (
+      {view === 'tool' && history.length > 0 && (
         <section className="rounded-2xl border border-[var(--border-primary)] bg-[var(--bg-white)] p-4 sm:p-5">
           <p className="mb-2 text-sm font-semibold"><History className="mr-1.5 inline h-4 w-4" aria-hidden="true" />History</p>
           <ul className="divide-y divide-[var(--border-soft)] text-sm">

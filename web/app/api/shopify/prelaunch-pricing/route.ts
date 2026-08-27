@@ -71,7 +71,7 @@ async function fetchTagged(client: ShopifyClient, tag: string): Promise<TaggedPr
         pageInfo { hasNextPage endCursor }
         nodes {
           id title handle status totalInventory
-          featuredImage { url(transform: { maxWidth: 120, maxHeight: 160 }) }
+          featuredImage { url(transform: { maxWidth: 480, maxHeight: 640 }) }
           priceRangeV2 { minVariantPrice { amount } }
           compareAtPriceRange { maxVariantCompareAtPrice { amount } }
           pl: metafield(namespace: "${NAMESPACE}", key: "${KEY_PRICE}") { value }
