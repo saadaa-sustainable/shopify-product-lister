@@ -1,7 +1,7 @@
 'use client'
 
 import { useState } from 'react'
-import { BadgePercent, Search, Tag as TagIcon, Eraser, CheckCircle2 } from 'lucide-react'
+import { Search, Tag as TagIcon, Eraser, CheckCircle2 } from 'lucide-react'
 import { Button } from '@/components/ui/Button'
 import { Spinner } from '@/components/ui/Spinner'
 import { EmptyState } from '@/components/ui/EmptyState'
@@ -76,18 +76,7 @@ export default function PrelaunchPricingPage() {
   const canApply = previewedTag !== '' && (products?.length ?? 0) > 0 && Number(price) > 0 && (compareAt === '' || Number(compareAt) > Number(price))
 
   return (
-    <main className="mx-auto max-w-3xl px-4 py-8">
-      <header className="mb-6 flex items-center gap-3">
-        <span className="flex h-10 w-10 items-center justify-center rounded-lg bg-[var(--bg-muted)] text-[var(--accent-pink)]">
-          <BadgePercent className="h-5 w-5" aria-hidden="true" />
-        </span>
-        <div>
-          <h1 className="text-xl font-semibold">Pre-launch pricing</h1>
-          <p className="text-sm text-[var(--text-mid)]">
-            Set a display-only launch price on every product carrying a style tag. Storefront cards and PDP show it; checkout still charges the real Shopify price.
-          </p>
-        </div>
-      </header>
+    <div className="mx-auto max-w-3xl px-4 py-6">
 
       <section className="rounded-xl border border-[var(--border-soft)] p-4">
         <div className="flex flex-wrap items-end gap-3">
@@ -192,6 +181,6 @@ export default function PrelaunchPricingPage() {
           <Button onClick={() => run(confirm!)}>{confirm === 'apply' ? 'Apply' : 'Clear'}</Button>
         </div>
       </Modal>
-    </main>
+    </div>
   )
 }

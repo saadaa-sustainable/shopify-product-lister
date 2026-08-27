@@ -1,8 +1,8 @@
-import { Home, Upload, Copy, Library, Palette, ImageIcon, Users, Settings, type LucideIcon } from 'lucide-react'
+import { Home, Upload, Copy, Library, Palette, ImageIcon, Users, Settings, BadgePercent, type LucideIcon } from 'lucide-react'
 
 export type NavId =
   | 'home' | 'dashboard' | 'duplicate' | 'collections'
-  | 'colors' | 'graphic' | 'customer-tagger' | 'admin'
+  | 'colors' | 'graphic' | 'customer-tagger' | 'prelaunch-pricing' | 'admin'
 
 export const NAV_GROUPS = ['Home', 'Create', 'Catalog', 'Customers', 'Settings'] as const
 export type NavGroup = (typeof NAV_GROUPS)[number]
@@ -25,6 +25,7 @@ export const NAV_ITEMS: NavItem[] = [
   { href: '/colors',          label: 'Colors',        id: 'colors',          roles: ['admin', 'uploader', 'graphic'], group: 'Catalog',   icon: Palette },
   { href: '/graphic',         label: 'Images',        id: 'graphic',         roles: ['admin', 'graphic'],             group: 'Catalog',   icon: ImageIcon },
   { href: '/customer-tagger', label: 'Tag Customers', id: 'customer-tagger', roles: ['admin'],                        group: 'Customers', icon: Users },
+  { href: '/prelaunch-pricing', label: 'Pre-Launch', id: 'prelaunch-pricing', roles: ['admin', 'uploader'],       group: 'Catalog',   icon: BadgePercent },
   { href: '/admin',           label: 'Admin',         id: 'admin',           roles: ['admin'],                        group: 'Settings',  icon: Settings },
 ]
 
