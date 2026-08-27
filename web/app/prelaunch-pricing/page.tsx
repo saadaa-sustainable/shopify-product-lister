@@ -305,8 +305,8 @@ export default function PrelaunchPricingPage() {
                   <a href={`https://saadaa.in/products/${p.handle}`} target="_blank" rel="noreferrer"
                     className="relative block aspect-[3/4] w-full overflow-hidden bg-[var(--bg-muted)]">
                     {p.image && <img src={p.image} alt={p.title} className="h-full w-full object-cover" loading="lazy" />}
-                    <span className="absolute left-1.5 top-1.5">
-                      <Tag tone={p.status === 'ACTIVE' ? 'success' : 'warning'}>{p.status}</Tag>
+                    <span className={`absolute left-1.5 top-1.5 rounded-full px-1.5 py-0.5 text-[9px] font-bold tracking-wide ${p.status === 'ACTIVE' ? 'bg-[var(--success-bg,#e8f5ee)] text-[var(--success-mid)]' : 'bg-[var(--bg-muted)] text-[var(--text-mid)]'}`}>
+                      {p.status}
                     </span>
                   </a>
                   <div className="flex flex-1 flex-col gap-1 p-2.5">
