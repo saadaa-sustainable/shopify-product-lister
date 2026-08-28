@@ -114,10 +114,10 @@ export default function StepUploadShopify() {
           })
           const enriched = await enrichRes.json()
           suggestedCategory = enriched.category ?? ''
-          enrichedTags = suggestTags(row.product_name ?? '', row.tags ?? '', enriched)
+          enrichedTags = suggestTags(row.product_name ?? '', row.tags ?? '', enriched, row.fit ?? '')
         } catch {
           if (signal.aborted) return
-          enrichedTags = suggestTags(row.product_name ?? '', row.tags ?? '')
+          enrichedTags = suggestTags(row.product_name ?? '', row.tags ?? '', undefined, row.fit ?? '')
         }
 
         const outcome = await uploadRowSSE(
