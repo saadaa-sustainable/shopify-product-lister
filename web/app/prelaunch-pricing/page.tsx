@@ -2,7 +2,7 @@
 
 import { useState, useEffect, useCallback, useRef } from 'react'
 import * as XLSX from 'xlsx'
-import { Search, Tag as TagIcon, Eraser, CheckCircle2, History, RotateCcw, FileCode2, Plus, Trash2, Download, Upload, Layers } from 'lucide-react'
+import { Search, Tag as TagIcon, Eraser, CheckCircle2, History, RotateCcw, FileCode2, Plus, Trash2, Download, Upload, Layers, LayoutTemplate, AlertTriangle } from 'lucide-react'
 import { Button } from '@/components/ui/Button'
 import { Spinner } from '@/components/ui/Spinner'
 import { EmptyState } from '@/components/ui/EmptyState'
@@ -116,6 +116,14 @@ const inputClass =
 const rowValid = (r: Row) =>
   r.tag.trim() !== '' && Number(r.price) > 0 && (r.compareAt === '' || Number(r.compareAt) > Number(r.price))
 
+interface SurfaceRow {
+  file: string
+  label: string
+  kind: 'section' | 'snippet'
+  templates: string[]
+  status: 'live' | 'missing' | 'absent'
+}
+
 export default function PrelaunchPricingPage() {
   const toast = useToast()
   const idRef = useRef(1)
@@ -127,7 +135,10 @@ export default function PrelaunchPricingPage() {
   const [confirm, setConfirm] = useState<{ kind: 'apply-all' } | { kind: 'clear'; tag: string } | null>(null)
   const [history, setHistory] = useState<HistoryEntry[]>([])
   const [active, setActive] = useState<HistoryEntry[]>([])
-  const [view, setView] = useState<'tool' | 'code'>('tool')
+  const [view, setView] = useState<'tool' | 'code' | 'surfaces'>('tool')
+  const [surfaces, setSurfaces] = useState<SurfaceRow[] | null>(null)
+  const [surfaceMeta, setSurfaceMeta] = useState<{ theme: string; liveCount: number; total: number } | null>(null)
+  const [surfacesBusy, setSurfacesBusy] = useState(false)
 
   const loadHistory = useCallback(() => {
     fetch('/api/shopify/prelaunch-pricing?history=1')
@@ -273,6 +284,25 @@ export default function PrelaunchPricingPage() {
     }
   }
 
+  // Read coverage from the PUBLISHED theme, not from this file's own list — a patch that was
+  // never pushed has to look different from one that is live.
+  const loadSurfaces = useCallback(async () => {
+    setSurfacesBusy(true)
+    try {
+      const res = await fetch('/api/shopify/prelaunch-templates')
+      const json = await res.json()
+      if (!res.ok) throw new Error(json.error ?? 'Failed')
+      setSurfaces(json.surfaces as SurfaceRow[])
+      setSurfaceMeta({ theme: json.theme, liveCount: json.liveCount, total: json.total })
+    } catch {
+      toast.show('Could not read the live theme', { tone: 'error' })
+    } finally {
+      setSurfacesBusy(false)
+    }
+  }, [toast])
+
+  useEffect(() => { if (view === 'surfaces' && surfaces === null && !surfacesBusy) void loadSurfaces() }, [view, surfaces, surfacesBusy, loadSurfaces])
+
   const validRows = rows.filter(rowValid)
   const applyLabel = validRows.length > 1 ? `Apply all (${validRows.length} tags)` : 'Apply'
 
@@ -280,7 +310,7 @@ export default function PrelaunchPricingPage() {
     <div className="mx-auto max-w-[1480px] space-y-5 px-4 py-5 sm:px-6 lg:px-8">
 
       <div className="flex gap-1 rounded-xl border border-[var(--border-soft)] bg-[var(--bg-page-alt)] p-1 sm:w-fit">
-        {([['tool', 'Pricing tool'], ['code', 'Theme changes']] as const).map(([id, label]) => (
+        {([['tool', 'Pricing tool'], ['surfaces', 'Templates'], ['code', 'Theme changes']] as const).map(([id, label]) => (
           <button
             key={id}
             type="button"
@@ -288,10 +318,69 @@ export default function PrelaunchPricingPage() {
             className={`flex-1 rounded-lg px-4 py-2 text-sm font-semibold transition-colors sm:flex-none ${view === id ? 'bg-[var(--bg-white)] shadow-sm' : 'text-[var(--text-mid)] hover:text-[var(--text-primary)]'}`}
           >
             {id === 'code' ? <FileCode2 className="mr-1.5 inline h-4 w-4" aria-hidden="true" /> : null}
+            {id === 'surfaces' ? <LayoutTemplate className="mr-1.5 inline h-4 w-4" aria-hidden="true" /> : null}
             {label}
           </button>
         ))}
       </div>
+
+      {view === 'surfaces' && (
+        <section className="space-y-4">
+          <div className="flex flex-wrap items-center justify-between gap-3">
+            <p className="text-sm text-[var(--text-mid)]">
+              Every template that follows the pre-launch price, checked against the live theme{surfaceMeta ? ` (${surfaceMeta.theme})` : ''}. A surface reading <b>missing</b> still shows the real Shopify price on its cards.
+            </p>
+            <button
+              type="button"
+              onClick={() => void loadSurfaces()}
+              disabled={surfacesBusy}
+              className="inline-flex items-center gap-1.5 rounded-lg border border-[var(--border-primary)] bg-[var(--bg-white)] px-3 py-1.5 text-xs font-semibold hover:bg-[var(--brand-tint)]"
+            >
+              {surfacesBusy ? <Spinner /> : <RotateCcw className="h-3.5 w-3.5" aria-hidden="true" />} Re-check
+            </button>
+          </div>
+
+          {surfaceMeta && (
+            <p className="text-sm font-semibold">
+              {surfaceMeta.liveCount === surfaceMeta.total
+                ? <><CheckCircle2 className="mr-1.5 inline h-4 w-4 text-[var(--success-mid)]" aria-hidden="true" />All {surfaceMeta.total} surfaces live</>
+                : <><AlertTriangle className="mr-1.5 inline h-4 w-4 text-[var(--warning-mid,#b45309)]" aria-hidden="true" />{surfaceMeta.liveCount} of {surfaceMeta.total} surfaces live</>}
+            </p>
+          )}
+
+          {surfacesBusy && surfaces === null && <div className="py-10 text-center"><Spinner /></div>}
+
+          {surfaces && (
+            <div className="overflow-x-auto rounded-2xl border border-[var(--border-primary)] bg-[var(--bg-white)]">
+              <table className="w-full min-w-[680px] text-sm">
+                <thead className="border-b border-[var(--border-soft)] text-left text-xs uppercase tracking-wide text-[var(--text-mid)]">
+                  <tr>
+                    <th className="px-4 py-3 font-semibold">Surface</th>
+                    <th className="px-4 py-3 font-semibold">Templates / pages</th>
+                    <th className="px-4 py-3 font-semibold">Status</th>
+                  </tr>
+                </thead>
+                <tbody>
+                  {surfaces.map(s => (
+                    <tr key={s.file} className="border-b border-[var(--border-soft)] last:border-0 align-top">
+                      <td className="px-4 py-3">
+                        <p className="font-semibold">{s.label}</p>
+                        <p className="mt-0.5 font-mono text-xs text-[var(--text-tertiary)]">{s.file}</p>
+                      </td>
+                      <td className="px-4 py-3 text-[var(--text-mid)]">{s.templates.join(', ')}</td>
+                      <td className="px-4 py-3">
+                        <span className={`inline-flex items-center gap-1.5 rounded-full px-2.5 py-1 text-xs font-bold ${s.status === 'live' ? 'bg-[var(--success-tint,#e8f5ec)] text-[var(--success-mid)]' : 'bg-[#fdecec] text-[#b42318]'}`}>
+                          {s.status === 'live' ? 'Live' : s.status === 'missing' ? 'Missing' : 'Not in theme'}
+                        </span>
+                      </td>
+                    </tr>
+                  ))}
+                </tbody>
+              </table>
+            </div>
+          )}
+        </section>
+      )}
 
       {view === 'code' && (
         <section className="space-y-4">
