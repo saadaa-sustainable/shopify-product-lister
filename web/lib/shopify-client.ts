@@ -367,7 +367,7 @@ export class ShopifyClient {
 
   async listCollections(opts: { q?: string; type?: 'smart' | 'custom'; first?: number }): Promise<CollectionSummary[]> {
     const parts: string[] = []
-    if (opts.q?.trim()) parts.push(`title:*${opts.q.trim()}*`)
+    if (opts.q?.trim()) parts.push(`(title:*${opts.q.trim()}* OR handle:*${opts.q.trim()}*)`)
     if (opts.type) parts.push(`collection_type:${opts.type}`)
     const query = parts.join(' AND ') || null
 

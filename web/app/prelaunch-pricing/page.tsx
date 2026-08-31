@@ -11,6 +11,7 @@ import { useToast } from '@/components/ui/Toast'
 import { Tag } from '@/components/ui/Tag'
 import { groupByTag, STYLE_TAG } from '@/lib/prelaunch'
 import { type NavDraft, type NavNode } from '@/lib/nav-entries'
+import { CollectionPicker } from '@/components/ui/CollectionPicker'
 
 interface TaggedProduct {
   id: string
@@ -876,8 +877,8 @@ export default function PrelaunchPricingPage() {
                           <div className="grid gap-2 sm:grid-cols-[1fr_1fr_110px]">
                             <input className={inputClass} value={d.title} placeholder="Menu label" disabled={live}
                               onChange={ev => patch({ title: ev.target.value })} />
-                            <input className={inputClass} value={d.handle} placeholder="collection-handle" disabled={live}
-                              onChange={ev => patch({ handle: ev.target.value })} />
+                            <CollectionPicker value={d.handle} disabled={live} placeholder="Search collection…"
+                              onChange={handle => patch({ handle })} />
                             <input className={inputClass} value={d.badge} placeholder="Badge" disabled={live}
                               onChange={ev => patch({ badge: ev.target.value })} />
                           </div>
