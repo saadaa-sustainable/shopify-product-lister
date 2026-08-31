@@ -1,6 +1,7 @@
 import { NextResponse } from 'next/server'
 import { clientFromEnv } from '@/lib/shopify-client'
 import { getSessionUser } from '@/lib/auth'
+import { mainTheme, readThemeFiles } from '@/lib/theme-file'
 
 export const runtime = 'nodejs'
 
@@ -60,26 +61,14 @@ export async function GET() {
   if (!user) return NextResponse.json({ error: 'Unauthorized' }, { status: 401 })
 
   const client = clientFromEnv()
-  const theme = await client.graphql<{ themes: { nodes: { id: string; name: string }[] } }>(
-    `{ themes(first: 1, roles: MAIN) { nodes { id name } } }`)
-  const themeId = theme.themes.nodes[0]?.id
-  const themeName = theme.themes.nodes[0]?.name ?? ''
-  if (!themeId) return NextResponse.json({ error: 'No published theme found' }, { status: 502 })
-
-  // Theme file bodies come back one chunk at a time; 8 keeps each response comfortably small.
-  const bodies = new Map<string, string>()
-  for (let i = 0; i < SURFACES.length; i += 8) {
-    const names = SURFACES.slice(i, i + 8).map(s => s.file)
-    const d = await client.graphql<{ theme: { files: { nodes: { filename: string; body: { content?: string } }[] } } }>(
-      `query($id: ID!, $names: [String!]!) {
-         theme(id: $id) {
-           files(filenames: $names, first: 20) {
-             nodes { filename body { ... on OnlineStoreThemeFileBodyText { content } } }
-           }
-         }
-       }`, { id: themeId, names })
-    for (const n of d.theme.files.nodes) bodies.set(n.filename, n.body?.content ?? '')
+  let theme
+  try {
+    theme = await mainTheme(client)
+  } catch {
+    return NextResponse.json({ error: 'No published theme found' }, { status: 502 })
   }
+  const themeName = theme.name
+  const bodies = await readThemeFiles(client, theme.id, SURFACES.map(s => s.file))
 
   const surfaces = SURFACES.map(s => {
     const body = bodies.get(s.file)

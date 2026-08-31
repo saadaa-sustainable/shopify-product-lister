@@ -2,14 +2,14 @@
 
 import { useState, useEffect, useCallback, useRef } from 'react'
 import * as XLSX from 'xlsx'
-import { Search, Tag as TagIcon, Eraser, CheckCircle2, History, RotateCcw, FileCode2, Plus, Trash2, Download, Upload, Layers, LayoutTemplate, AlertTriangle, ClipboardCheck, FileCog, Rocket } from 'lucide-react'
+import { Search, Tag as TagIcon, Eraser, CheckCircle2, History, RotateCcw, FileCode2, Plus, Trash2, Download, Upload, Layers, LayoutTemplate, AlertTriangle, ClipboardCheck, FileCog, Rocket, Home, Plus as PlusIcon, X } from 'lucide-react'
 import { Button } from '@/components/ui/Button'
 import { Spinner } from '@/components/ui/Spinner'
 import { EmptyState } from '@/components/ui/EmptyState'
 import { Modal } from '@/components/ui/Modal'
 import { useToast } from '@/components/ui/Toast'
 import { Tag } from '@/components/ui/Tag'
-import { groupByTag, NO_TAG } from '@/lib/prelaunch'
+import { groupByTag, STYLE_TAG } from '@/lib/prelaunch'
 
 interface TaggedProduct {
   id: string
@@ -149,9 +149,20 @@ interface ChecklistCounts {
 
 type ChecklistAction = 'restore-price' | 'default-template' | 'end-prelaunch'
 
-function ChecklistTile({ p }: { p: ChecklistProduct }) {
+interface HomePill {
+  sectionId: string
+  blockId: string
+  title: string
+  gender: 'women' | 'men' | 'both'
+  showAll: boolean
+  disabled: boolean
+  codes: string[]
+}
+
+function ChecklistTile({ p, picked, onPick }: { p: ChecklistProduct; picked: boolean; onPick: () => void }) {
   return (
-    <li className="flex flex-col overflow-hidden rounded-xl border border-[var(--border-soft)] bg-[var(--bg-page-alt)]">
+    <li className={`flex flex-col overflow-hidden rounded-xl border bg-[var(--bg-page-alt)] ${picked ? 'border-[var(--brand)] ring-2 ring-[var(--brand)]' : 'border-[var(--border-soft)]'}`}>
+      <div className="relative">
       <a href={`https://saadaa.in/products/${p.handle}`} target="_blank" rel="noreferrer"
         className="relative block aspect-[3/4] w-full overflow-hidden bg-[var(--bg-muted)]">
         {p.image && <img src={p.image} alt={p.title} className="h-full w-full object-cover" loading="lazy" />}
@@ -159,6 +170,11 @@ function ChecklistTile({ p }: { p: ChecklistProduct }) {
           {p.status}
         </span>
       </a>
+      <label className="absolute right-1.5 top-1.5 cursor-pointer rounded-md bg-[var(--bg-white)]/90 p-1 shadow-sm">
+        <input type="checkbox" checked={picked} onChange={onPick} className="block h-4 w-4 accent-[var(--brand)]" />
+        <span className="sr-only">Select {p.title}</span>
+      </label>
+      </div>
       <div className="flex flex-1 flex-col gap-1 p-2.5">
         <p className="line-clamp-2 text-xs font-semibold leading-snug sm:text-[13px]">{p.title}</p>
         <p className="text-[11px] text-[var(--text-mid)]">{p.totalInventory} in stock</p>
@@ -195,6 +211,7 @@ export default function PrelaunchPricingPage() {
     | { kind: 'apply-all' }
     | { kind: 'clear'; tag: string }
     | { kind: 'checklist'; action: ChecklistAction; tag: string; ids: string[] }
+    | { kind: 'home'; action: 'add' | 'remove'; tag: string; pills: string[] }
     | null
   >(null)
   const [history, setHistory] = useState<HistoryEntry[]>([])
@@ -206,6 +223,9 @@ export default function PrelaunchPricingPage() {
   const [checklist, setChecklist] = useState<ChecklistProduct[] | null>(null)
   const [checkCounts, setCheckCounts] = useState<ChecklistCounts | null>(null)
   const [checkBusy, setCheckBusy] = useState(false)
+  const [homePills, setHomePills] = useState<HomePill[] | null>(null)
+  const [checkView, setCheckView] = useState<'price' | 'template' | 'home'>('price')
+  const [selected, setSelected] = useState<Set<string>>(new Set())
 
   const loadHistory = useCallback(() => {
     fetch('/api/shopify/prelaunch-pricing?history=1')
@@ -376,12 +396,34 @@ export default function PrelaunchPricingPage() {
       if (!res.ok) throw new Error(json.error ?? 'Failed')
       setChecklist(json.products as ChecklistProduct[])
       setCheckCounts(json.counts as ChecklistCounts)
+      const home = await fetch('/api/shopify/prelaunch-home').then(r => r.json())
+      if (home.pills) setHomePills(home.pills as HomePill[])
     } catch (e) {
       toast.show(e instanceof Error ? e.message : 'Could not read the checklist', { tone: 'error' })
     } finally {
       setCheckBusy(false)
     }
   }, [toast])
+
+  const runHome = async (action: 'add' | 'remove', tag: string) => {
+    setConfirm(null)
+    setBusy('home:' + action + ':' + tag)
+    try {
+      const res = await fetch('/api/shopify/prelaunch-home', {
+        method: 'POST',
+        headers: { 'Content-Type': 'application/json' },
+        body: JSON.stringify({ action, tag }),
+      })
+      const json = await res.json()
+      if (!res.ok) throw new Error(json.error || 'Failed')
+      setHomePills(json.pills as HomePill[])
+      toast.show(`${tag}: ${action === 'add' ? 'added to' : 'removed from'} ${json.changed.length} pill(s)`, { tone: 'success' })
+    } catch (e) {
+      toast.show(e instanceof Error ? e.message : 'Failed', { tone: 'error' })
+    } finally {
+      setBusy(null)
+    }
+  }
 
   const runChecklist = async (action: ChecklistAction, tag: string, ids: string[]) => {
     setConfirm(null)
@@ -390,7 +432,7 @@ export default function PrelaunchPricingPage() {
       const res = await fetch('/api/shopify/prelaunch-checklist', {
         method: 'POST',
         headers: { 'Content-Type': 'application/json' },
-        body: JSON.stringify({ action, ids, tag: tag === NO_TAG ? undefined : tag }),
+        body: JSON.stringify({ action, ids, tag: STYLE_TAG.test(tag) ? tag : undefined }),
       })
       const json = await res.json()
       if (!res.ok) throw new Error(json.error || 'Failed')
@@ -438,17 +480,32 @@ export default function PrelaunchPricingPage() {
         const templated = (checklist ?? []).filter(p => p.templateSuffix === 'pre-launch')
         const pricedGroups = groupByTag(priced)
         const templatedGroups = groupByTag(templated)
-        const tagsInBoth = new Set(templatedGroups.map(g => g.tag))
         const drift = (checkCounts?.pricedNotTemplated ?? 0) + (checkCounts?.templatedNotPriced ?? 0)
+        const livePills = (homePills ?? []).filter(p => !p.disabled)
+        const pillsFor = (tag: string) => livePills.filter(p => p.codes.includes(tag))
         const groupBusy = (action: ChecklistAction, tag: string) => busy === 'checklist:' + action + ':' + tag
+        const homeBusy = (action: 'add' | 'remove', tag: string) => busy === 'home:' + action + ':' + tag
+
+        const groups = checkView === 'price' ? pricedGroups : templatedGroups
+        const bulkAction: ChecklistAction = checkView === 'price' ? 'restore-price' : 'default-template'
+        const selectedIds = [...selected]
+        const toggle = (id: string) =>
+          setSelected(s => { const n = new Set(s); if (n.has(id)) n.delete(id); else n.add(id); return n })
+        const toggleGroup = (g: { products: ChecklistProduct[] }) =>
+          setSelected(s => {
+            const n = new Set(s)
+            const all = g.products.every(p => n.has(p.id))
+            g.products.forEach(p => (all ? n.delete(p.id) : n.add(p.id)))
+            return n
+          })
 
         return (
           <div className="space-y-5">
             <div className="flex flex-wrap items-start justify-between gap-3">
               <p className="max-w-3xl text-sm text-[var(--text-mid)]">
-                Everything a pre-launch leaves behind, read live from Shopify. Ending a launch means undoing
-                both halves: the <b>display price</b> (metafields) and the <b>pre-launch PDP template</b>
-                {' '}(countdown, notify-me, no add-to-cart). Archived products are hidden.
+                Everything a pre-launch leaves behind, read live from Shopify. A launch turns on three things —
+                the <b>display price</b>, the <b>pre-launch PDP template</b>, and its <b>place on the home page</b> —
+                and ending one means undoing all three. Archived products are hidden.
               </p>
               <button
                 type="button"
@@ -461,7 +518,7 @@ export default function PrelaunchPricingPage() {
             </div>
 
             {checkCounts && (
-              <div className="grid grid-cols-2 gap-3 sm:grid-cols-4">
+              <div className="grid grid-cols-2 gap-3 lg:max-w-2xl">
                 {([
                   ['Price applied', checkCounts.priced],
                   ['On pre-launch template', checkCounts.templated],
@@ -480,100 +537,212 @@ export default function PrelaunchPricingPage() {
               <p className="rounded-xl border border-[var(--warning-mid,#b45309)] bg-[var(--warning-bg,#fef6e7)] px-3 py-2 text-sm">
                 <AlertTriangle className="mr-1.5 inline h-4 w-4" aria-hidden="true" />
                 {drift} product(s) have only half a pre-launch left on them — a price without the template, or a
-                template without the price. Both lists below are shown separately so the gap is visible.
+                template without the price. The two tabs below list them separately so the gap is visible.
               </p>
             )}
 
             {checkBusy && checklist === null && <div className="py-10 text-center"><Spinner /></div>}
 
-            {checklist !== null && priced.length === 0 && templated.length === 0 && (
-              <EmptyState title="No pre-launch running" hint="No product carries a pre-launch price or the pre-launch template." />
+            {checklist !== null && (
+              <div className="flex gap-1 rounded-xl border border-[var(--border-soft)] bg-[var(--bg-page-alt)] p-1 sm:w-fit">
+                {([
+                  ['price', 'Restore pre-launch price', priced.length],
+                  ['template', 'Switch to default template', templated.length],
+                  ['home', 'Home page', livePills.length],
+                ] as const).map(([id, label, n]) => (
+                  <button
+                    key={id}
+                    type="button"
+                    onClick={() => { setCheckView(id); setSelected(new Set()) }}
+                    className={`flex-1 rounded-lg px-3 py-2 text-sm font-semibold transition-colors sm:flex-none ${checkView === id ? 'bg-[var(--bg-white)] shadow-sm' : 'text-[var(--text-mid)] hover:text-[var(--text-primary)]'}`}
+                  >
+                    {id === 'price' ? <Eraser className="mr-1.5 inline h-4 w-4" aria-hidden="true" /> : null}
+                    {id === 'template' ? <FileCog className="mr-1.5 inline h-4 w-4" aria-hidden="true" /> : null}
+                    {id === 'home' ? <Home className="mr-1.5 inline h-4 w-4" aria-hidden="true" /> : null}
+                    {label}
+                    <span className="ml-1.5 text-xs font-normal text-[var(--text-mid)]">{n}</span>
+                  </button>
+                ))}
+              </div>
             )}
 
-            {pricedGroups.length > 0 && (
-              <section className="space-y-4">
-                <h2 className="text-base font-bold">
-                  <CheckCircle2 className="mr-1.5 inline h-4 w-4 text-[var(--success-mid)]" aria-hidden="true" />
-                  Pre-launch price applied
-                  <span className="ml-2 text-sm font-normal text-[var(--text-mid)]">{priced.length} product(s)</span>
-                </h2>
-                {pricedGroups.map(g => {
-                  const prices = Array.from(new Set(g.products.map(x => x.prelaunchPrice))).filter(Boolean) as string[]
-                  const alsoTemplated = tagsInBoth.has(g.tag)
-                  return (
-                    <section key={g.tag} className="rounded-2xl border border-[var(--border-primary)] bg-[var(--bg-white)] p-4 sm:p-5">
-                      <div className="mb-4 flex flex-col gap-3 sm:flex-row sm:items-start sm:justify-between">
-                        <div>
-                          <p className="text-sm">
-                            <TagIcon className="mr-1 inline h-4 w-4" aria-hidden="true" />
-                            <span className="font-mono font-bold">{g.tag}</span>
-                            <span className="ml-2"><b>{g.products.length}</b> product(s)</span>
-                            <span className="ml-2 font-semibold text-[var(--success-mid)]">showing {prices.map(v => inr(v)).join(' / ')}</span>
-                          </p>
-                          <p className="mt-1 text-xs text-[var(--text-mid)]">
-                            Real price {Array.from(new Set(g.products.map(x => inr(x.price)))).join(' / ')} — that is what checkout charges today.
-                          </p>
-                        </div>
-                        <div className="flex flex-col gap-2 sm:flex-row">
-                          <Button variant="secondary" disabled={busy !== null}
-                            onClick={() => setConfirm({ kind: 'checklist', action: 'restore-price', tag: g.tag, ids: g.products.map(x => x.id) })}
-                            className="w-full sm:w-auto">
-                            {groupBusy('restore-price', g.tag) ? <Spinner /> : <Eraser className="h-4 w-4" aria-hidden="true" />} Restore real price
-                          </Button>
-                          {alsoTemplated && (
-                            <Button disabled={busy !== null}
-                              onClick={() => setConfirm({
-                                kind: 'checklist', action: 'end-prelaunch', tag: g.tag,
-                                ids: Array.from(new Set([...g.products, ...(templatedGroups.find(t => t.tag === g.tag)?.products ?? [])].map(x => x.id))),
-                              })}
-                              className="w-full sm:w-auto">
-                              {groupBusy('end-prelaunch', g.tag) ? <Spinner /> : <Rocket className="h-4 w-4" aria-hidden="true" />} End pre-launch
-                            </Button>
-                          )}
-                        </div>
-                      </div>
-                      <ul className="grid grid-cols-2 gap-3 sm:grid-cols-3 md:grid-cols-4 lg:grid-cols-5 xl:grid-cols-6">
-                        {g.products.map(x => <ChecklistTile key={x.id} p={x} />)}
-                      </ul>
-                    </section>
-                  )
-                })}
-              </section>
+            {checklist !== null && checkView !== 'home' && groups.length === 0 && (
+              <EmptyState
+                title={checkView === 'price' ? 'No pre-launch price live' : 'Nothing on the pre-launch template'}
+                hint="Nothing to undo on this tab."
+              />
             )}
 
-            {templatedGroups.length > 0 && (
-              <section className="space-y-4">
-                <h2 className="text-base font-bold">
-                  <FileCog className="mr-1.5 inline h-4 w-4" aria-hidden="true" />
-                  On the pre-launch template
-                  <span className="ml-2 text-sm font-normal text-[var(--text-mid)]">{templated.length} product(s)</span>
-                </h2>
-                {templatedGroups.map(g => (
-                  <section key={g.tag} className="rounded-2xl border border-[var(--border-primary)] bg-[var(--bg-white)] p-4 sm:p-5">
-                    <div className="mb-4 flex flex-col gap-3 sm:flex-row sm:items-start sm:justify-between">
-                      <div>
-                        <p className="text-sm">
-                          <TagIcon className="mr-1 inline h-4 w-4" aria-hidden="true" />
-                          <span className="font-mono font-bold">{g.tag}</span>
-                          <span className="ml-2"><b>{g.products.length}</b> product(s)</span>
-                          <span className="ml-2 font-mono text-xs text-[var(--text-mid)]">product.pre-launch</span>
-                        </p>
+            {/* Bulk bar — selection is per tab, so the action it offers is never ambiguous. */}
+            {checkView !== 'home' && selected.size > 0 && (
+              <div className="sticky bottom-3 z-10 flex flex-wrap items-center justify-between gap-3 rounded-2xl border border-[var(--border-primary)] bg-[var(--bg-white)] px-4 py-3 shadow-lg">
+                <p className="text-sm font-semibold">
+                  {selected.size} product(s) selected
+                  <button type="button" onClick={() => setSelected(new Set())}
+                    className="ml-3 text-xs font-normal text-[var(--text-mid)] underline">Clear</button>
+                </p>
+                <Button disabled={busy !== null}
+                  onClick={() => setConfirm({ kind: 'checklist', action: bulkAction, tag: `${selected.size} selected`, ids: selectedIds })}>
+                  {busy?.startsWith('checklist:') ? <Spinner /> : bulkAction === 'restore-price'
+                    ? <Eraser className="h-4 w-4" aria-hidden="true" />
+                    : <FileCog className="h-4 w-4" aria-hidden="true" />}
+                  {bulkAction === 'restore-price' ? 'Restore real price' : 'Switch to Default template'}
+                </Button>
+              </div>
+            )}
+
+            {checkView !== 'home' && groups.map(g => {
+              const allPicked = g.products.every(p => selected.has(p.id))
+              const prices = Array.from(new Set(g.products.map(x => x.prelaunchPrice))).filter(Boolean) as string[]
+              const alsoTemplated = templatedGroups.some(t => t.tag === g.tag)
+              const onHome = pillsFor(g.tag)
+              return (
+                <section key={g.tag} className="rounded-2xl border border-[var(--border-primary)] bg-[var(--bg-white)] p-4 sm:p-5">
+                  <div className="mb-4 flex flex-col gap-3 sm:flex-row sm:items-start sm:justify-between">
+                    <div>
+                      <label className="flex cursor-pointer items-center gap-2 text-sm">
+                        <input type="checkbox" checked={allPicked} onChange={() => toggleGroup(g)}
+                          className="h-4 w-4 accent-[var(--brand)]" />
+                        <TagIcon className="h-4 w-4" aria-hidden="true" />
+                        <span className="font-mono font-bold">{g.tag}</span>
+                        <span><b>{g.products.length}</b> product(s)</span>
+                        {checkView === 'price' && prices.length > 0 && (
+                          <span className="font-semibold text-[var(--success-mid)]">showing {prices.map(v => inr(v)).join(' / ')}</span>
+                        )}
+                      </label>
+                      {checkView === 'price' ? (
                         <p className="mt-1 text-xs text-[var(--text-mid)]">
-                          {g.products.filter(x => x.prelaunchPrice == null).length} of these already show the real price.
+                          Real price {Array.from(new Set(g.products.map(x => inr(x.price)))).join(' / ')} — that is what checkout charges today.
                         </p>
-                      </div>
-                      <Button variant="secondary" disabled={busy !== null}
-                        onClick={() => setConfirm({ kind: 'checklist', action: 'default-template', tag: g.tag, ids: g.products.map(x => x.id) })}
-                        className="w-full sm:w-auto">
-                        {groupBusy('default-template', g.tag) ? <Spinner /> : <FileCog className="h-4 w-4" aria-hidden="true" />} Switch to Default template
-                      </Button>
+                      ) : (
+                        <p className="mt-1 text-xs text-[var(--text-mid)]">
+                          <span className="font-mono">product.pre-launch</span> — {g.products.filter(x => x.prelaunchPrice == null).length} of these already show the real price.
+                        </p>
+                      )}
+                      {homePills && (
+                        <p className="mt-1 text-xs">
+                          <Home className="mr-1 inline h-3.5 w-3.5" aria-hidden="true" />
+                          {onHome.length === 0
+                            ? <span className="text-[var(--warning-mid,#b45309)]">Not on the home page</span>
+                            : <span className="text-[var(--text-mid)]">On the home page in {onHome.length} pill(s): {Array.from(new Set(onHome.map(p => p.title))).join(', ')}</span>}
+                        </p>
+                      )}
                     </div>
-                    <ul className="grid grid-cols-2 gap-3 sm:grid-cols-3 md:grid-cols-4 lg:grid-cols-5 xl:grid-cols-6">
-                      {g.products.map(x => <ChecklistTile key={x.id} p={x} />)}
+                    <div className="flex flex-col gap-2 sm:flex-row">
+                      {checkView === 'price' ? (
+                        <Button variant="secondary" disabled={busy !== null}
+                          onClick={() => setConfirm({ kind: 'checklist', action: 'restore-price', tag: g.tag, ids: g.products.map(x => x.id) })}
+                          className="w-full sm:w-auto">
+                          {groupBusy('restore-price', g.tag) ? <Spinner /> : <Eraser className="h-4 w-4" aria-hidden="true" />} Restore real price
+                        </Button>
+                      ) : (
+                        <Button variant="secondary" disabled={busy !== null}
+                          onClick={() => setConfirm({ kind: 'checklist', action: 'default-template', tag: g.tag, ids: g.products.map(x => x.id) })}
+                          className="w-full sm:w-auto">
+                          {groupBusy('default-template', g.tag) ? <Spinner /> : <FileCog className="h-4 w-4" aria-hidden="true" />} Switch to Default
+                        </Button>
+                      )}
+                      {checkView === 'price' && alsoTemplated && (
+                        <Button disabled={busy !== null}
+                          onClick={() => setConfirm({
+                            kind: 'checklist', action: 'end-prelaunch', tag: g.tag,
+                            ids: Array.from(new Set([...g.products, ...(templatedGroups.find(t => t.tag === g.tag)?.products ?? [])].map(x => x.id))),
+                          })}
+                          className="w-full sm:w-auto">
+                          {groupBusy('end-prelaunch', g.tag) ? <Spinner /> : <Rocket className="h-4 w-4" aria-hidden="true" />} End pre-launch
+                        </Button>
+                      )}
+                    </div>
+                  </div>
+                  <ul className="grid grid-cols-2 gap-3 sm:grid-cols-3 md:grid-cols-4 lg:grid-cols-5 xl:grid-cols-6">
+                    {g.products.map(x => (
+                      <ChecklistTile key={x.id} p={x} picked={selected.has(x.id)} onPick={() => toggle(x.id)} />
+                    ))}
+                  </ul>
+                </section>
+              )
+            })}
+
+            {checkView === 'home' && (
+              <div className="space-y-5">
+                <p className="text-sm text-[var(--text-mid)]">
+                  A style code in a pill&apos;s tag list is what puts the drop on the home page grid. Adding one reads the
+                  products&apos; own Women/Men and Topwear/Bottomwear tags to pick the matching pills, badges it <b>NEW</b>,
+                  and caps it to one card on any pill that expands every colour.
+                </p>
+
+                {pricedGroups.length > 0 && (
+                  <section className="rounded-2xl border border-[var(--border-primary)] bg-[var(--bg-white)] p-4 sm:p-5">
+                    <p className="mb-3 text-sm font-semibold">This launch&apos;s style codes</p>
+                    <ul className="divide-y divide-[var(--border-soft)]">
+                      {pricedGroups.map(g => {
+                        const onHome = pillsFor(g.tag)
+                        return (
+                          <li key={g.tag} className="flex flex-wrap items-center justify-between gap-3 py-3">
+                            <div>
+                              <p className="text-sm">
+                                <span className="font-mono font-bold">{g.tag}</span>
+                                <span className="ml-2 text-[var(--text-mid)]">{g.products.length} product(s)</span>
+                              </p>
+                              <p className="mt-0.5 text-xs">
+                                {onHome.length === 0
+                                  ? <span className="text-[var(--warning-mid,#b45309)]">Not on the home page</span>
+                                  : <span className="text-[var(--text-mid)]">{Array.from(new Set(onHome.map(p => p.title))).join(', ')}</span>}
+                              </p>
+                            </div>
+                            {onHome.length === 0 ? (
+                              <Button variant="secondary" disabled={busy !== null}
+                                onClick={() => setConfirm({ kind: 'home', action: 'add', tag: g.tag, pills: [] })}>
+                                {homeBusy('add', g.tag) ? <Spinner /> : <PlusIcon className="h-4 w-4" aria-hidden="true" />} Add to home page
+                              </Button>
+                            ) : (
+                              <Button variant="secondary" disabled={busy !== null}
+                                onClick={() => setConfirm({ kind: 'home', action: 'remove', tag: g.tag, pills: Array.from(new Set(onHome.map(p => p.title))) })}>
+                                {homeBusy('remove', g.tag) ? <Spinner /> : <X className="h-4 w-4" aria-hidden="true" />} Take off
+                              </Button>
+                            )}
+                          </li>
+                        )
+                      })}
                     </ul>
                   </section>
-                ))}
-              </section>
+                )}
+
+                {livePills.length > 0 && (
+                  <div className="overflow-x-auto rounded-2xl border border-[var(--border-primary)] bg-[var(--bg-white)]">
+                    <table className="w-full min-w-[680px] text-sm">
+                      <thead className="border-b border-[var(--border-soft)] text-left text-xs uppercase tracking-wide text-[var(--text-mid)]">
+                        <tr>
+                          <th className="px-4 py-3 font-semibold">Pill</th>
+                          <th className="px-4 py-3 font-semibold">View</th>
+                          <th className="px-4 py-3 font-semibold">Codes</th>
+                          <th className="px-4 py-3 font-semibold">This launch</th>
+                        </tr>
+                      </thead>
+                      <tbody className="divide-y divide-[var(--border-soft)]">
+                        {livePills.map(p => {
+                          const mine = pricedGroups.map(g => g.tag).filter(t => p.codes.includes(t))
+                          return (
+                            <tr key={p.sectionId + p.blockId}>
+                              <td className="px-4 py-2.5 font-semibold">
+                                {p.title}
+                                {p.showAll && <span className="ml-2 text-[11px] font-normal text-[var(--text-mid)]">all colours per tag</span>}
+                              </td>
+                              <td className="px-4 py-2.5 text-xs text-[var(--text-mid)]">{p.gender === 'both' ? 'Both' : p.gender === 'women' ? 'Women' : 'Men'}</td>
+                              <td className="px-4 py-2.5 tabular-nums text-[var(--text-mid)]">{p.codes.length}</td>
+                              <td className="px-4 py-2.5">
+                                {mine.length === 0
+                                  ? <span className="text-xs text-[var(--text-tertiary)]">—</span>
+                                  : mine.map(t => <Tag key={t} tone="success" className="mr-1 font-mono">{t}</Tag>)}
+                              </td>
+                            </tr>
+                          )
+                        })}
+                      </tbody>
+                    </table>
+                  </div>
+                )}
+              </div>
             )}
           </div>
         )
@@ -875,7 +1044,8 @@ export default function PrelaunchPricingPage() {
         open={confirm !== null}
         onClose={() => setConfirm(null)}
         title={
-          confirm?.kind === 'apply-all' ? 'Apply pre-launch prices?'
+          confirm?.kind === 'home' ? (confirm.action === 'add' ? 'Add to the home page?' : 'Take off the home page?')
+            : confirm?.kind === 'apply-all' ? 'Apply pre-launch prices?'
             : confirm?.kind === 'checklist'
               ? (confirm.action === 'restore-price' ? 'Restore real price?'
                 : confirm.action === 'default-template' ? 'Switch to the default template?'
@@ -883,10 +1053,30 @@ export default function PrelaunchPricingPage() {
               : 'Restore real price?'
         }
       >
-        {confirm?.kind === 'checklist' ? (
+        {confirm?.kind === 'home' ? (
+          <div className="text-sm">
+            {confirm.action === 'add' ? (
+              <p>
+                Writes <b>templates/index.json</b> on the live theme: <span className="font-mono font-bold">{confirm.tag}</span> is
+                prepended with a <b>NEW</b> badge to every pill matching its gender and garment part — read from the products'
+                own Women/Men and Topwear/Bottomwear tags. Pills that expand every colour get the code capped to one card, its
+                highest-inventory colour.
+              </p>
+            ) : (
+              <p>
+                Writes <b>templates/index.json</b> on the live theme: <span className="font-mono font-bold">{confirm.tag}</span> is
+                removed from {confirm.pills.length} pill(s) — {confirm.pills.join(', ')}. It disappears from the home page grid
+                immediately; nothing about the products themselves changes.
+              </p>
+            )}
+          </div>
+        ) : confirm?.kind === 'checklist' ? (
           <div className="text-sm">
             <p>
-              This writes to Shopify for <span className="font-mono font-bold">{confirm.tag}</span> — {confirm.ids.length} product(s):
+              This writes to Shopify for{' '}
+              {STYLE_TAG.test(confirm.tag)
+                ? <><span className="font-mono font-bold">{confirm.tag}</span> — {confirm.ids.length} product(s):</>
+                : <>{confirm.ids.length} selected product(s):</>}
             </p>
             <ul className="mt-2 list-disc space-y-1 pl-5">
               {confirm.action !== 'default-template' && (
@@ -921,10 +1111,12 @@ export default function PrelaunchPricingPage() {
           <Button onClick={() => {
             if (!confirm) return
             if (confirm.kind === 'apply-all') return applyAll()
+            if (confirm.kind === 'home') return runHome(confirm.action, confirm.tag)
             if (confirm.kind === 'checklist') return runChecklist(confirm.action, confirm.tag, confirm.ids)
             return clearTag(confirm.tag)
           }}>
-            {confirm?.kind === 'apply-all' ? applyLabel
+            {confirm?.kind === 'home' ? (confirm.action === 'add' ? 'Add to home page' : 'Remove')
+              : confirm?.kind === 'apply-all' ? applyLabel
               : confirm?.kind === 'checklist'
                 ? (confirm.action === 'restore-price' ? 'Restore real price'
                   : confirm.action === 'default-template' ? 'Switch to Default'
