@@ -48,15 +48,30 @@ async function readSettings(client: ShopifyClient) {
   return { theme, banner, doc, section }
 }
 
-/** The narrow per-code collection, not a roll-up like Behtar Cotton. */
+/**
+ * The narrow per-code collection, not a roll-up like Behtar Cotton.
+ *
+ * `collections(query:)` searches titles — a code like SDCCP never appears in one — so this walks
+ * every collection (~290, 2 pages) and matches on the smart-collection RULES instead. The smallest
+ * matching collection is the per-code one; the 70-product roll-ups sort last.
+ */
 async function collectionForCode(client: ShopifyClient, code: string) {
-  const d = await client.graphql<{
-    collections: { nodes: { title: string; handle: string; productsCount: { count: number }; ruleSet: { rules: { condition: string }[] } | null }[] }
-  }>(`query($q: String!) { collections(first: 50, query: $q) {
-        nodes { title handle productsCount { count } ruleSet { rules { condition } } } } }`, { q: code })
-  return d.collections.nodes
-    .filter(c => (c.ruleSet?.rules ?? []).some(r => (r.condition || '').trim().toUpperCase() === code))
-    .sort((a, b) => a.productsCount.count - b.productsCount.count)[0] ?? null
+  type Node = { title: string; handle: string; productsCount: { count: number } | null; ruleSet: { rules: { condition: string }[] } | null }
+  const hits: Node[] = []
+  let cursor: string | null = null
+  do {
+    const d: { collections: { pageInfo: { hasNextPage: boolean; endCursor: string | null }; nodes: Node[] } } =
+      await client.graphql(`query($cursor: String) {
+        collections(first: 250, after: $cursor) {
+          pageInfo { hasNextPage endCursor }
+          nodes { title handle productsCount { count } ruleSet { rules { condition } } }
+        } }`, { cursor })
+    for (const c of d.collections.nodes) {
+      if ((c.ruleSet?.rules ?? []).some(r => (r.condition || '').trim().toUpperCase() === code)) hits.push(c)
+    }
+    cursor = d.collections.pageInfo.hasNextPage ? d.collections.pageInfo.endCursor : null
+  } while (cursor)
+  return hits.sort((a, b) => (a.productsCount?.count ?? 0) - (b.productsCount?.count ?? 0))[0] ?? null
 }
 
 // GET — the live drawer tree plus every Lister draft.

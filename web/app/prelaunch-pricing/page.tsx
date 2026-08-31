@@ -629,6 +629,7 @@ export default function PrelaunchPricingPage() {
               </div>
             )}
 
+            <div className={checkView === 'home' || checkView === 'nav' ? 'contents' : 'grid items-start gap-4 lg:grid-cols-2 2xl:grid-cols-3'}>
             {checkView !== 'home' && checkView !== 'nav' && groups.map(g => {
               const allPicked = g.products.every(p => selected.has(p.id))
               const prices = Array.from(new Set(g.products.map(x => x.prelaunchPrice))).filter(Boolean) as string[]
@@ -636,7 +637,7 @@ export default function PrelaunchPricingPage() {
               const onHome = pillsFor(g.tag)
               return (
                 <section key={g.tag} className="rounded-2xl border border-[var(--border-primary)] bg-[var(--bg-white)] p-4 sm:p-5">
-                  <div className="mb-4 flex flex-col gap-3 sm:flex-row sm:items-start sm:justify-between">
+                  <div className="mb-3 flex flex-col gap-3">
                     <div>
                       <label className="flex cursor-pointer items-center gap-2 text-sm">
                         <input type="checkbox" checked={allPicked} onChange={() => toggleGroup(g)}
@@ -666,17 +667,17 @@ export default function PrelaunchPricingPage() {
                         </p>
                       )}
                     </div>
-                    <div className="flex flex-col gap-2 sm:flex-row">
+                    <div className="flex flex-wrap gap-2">
                       {checkView === 'price' ? (
                         <Button variant="secondary" disabled={busy !== null}
                           onClick={() => setConfirm({ kind: 'checklist', action: 'restore-price', tag: g.tag, ids: g.products.map(x => x.id) })}
-                          className="w-full sm:w-auto">
+                          className="flex-1">
                           {groupBusy('restore-price', g.tag) ? <Spinner /> : <Eraser className="h-4 w-4" aria-hidden="true" />} Restore real price
                         </Button>
                       ) : (
                         <Button variant="secondary" disabled={busy !== null}
                           onClick={() => setConfirm({ kind: 'checklist', action: 'default-template', tag: g.tag, ids: g.products.map(x => x.id) })}
-                          className="w-full sm:w-auto">
+                          className="flex-1">
                           {groupBusy('default-template', g.tag) ? <Spinner /> : <FileCog className="h-4 w-4" aria-hidden="true" />} Switch to Default
                         </Button>
                       )}
@@ -686,13 +687,13 @@ export default function PrelaunchPricingPage() {
                             kind: 'checklist', action: 'end-prelaunch', tag: g.tag,
                             ids: Array.from(new Set([...g.products, ...(templatedGroups.find(t => t.tag === g.tag)?.products ?? [])].map(x => x.id))),
                           })}
-                          className="w-full sm:w-auto">
+                          className="flex-1">
                           {groupBusy('end-prelaunch', g.tag) ? <Spinner /> : <Rocket className="h-4 w-4" aria-hidden="true" />} End pre-launch
                         </Button>
                       )}
                     </div>
                   </div>
-                  <ul className="grid grid-cols-2 gap-3">
+                  <ul className="grid grid-cols-3 gap-2">
                     {g.products.map(x => (
                       <ChecklistTile key={x.id} p={x} picked={selected.has(x.id)} onPick={() => toggle(x.id)} />
                     ))}
@@ -700,6 +701,7 @@ export default function PrelaunchPricingPage() {
                 </section>
               )
             })}
+            </div>
 
             {checkView === 'home' && (
               <div className="space-y-5">
