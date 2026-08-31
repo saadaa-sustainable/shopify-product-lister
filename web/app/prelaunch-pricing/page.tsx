@@ -2,7 +2,7 @@
 
 import { useState, useEffect, useCallback, useRef } from 'react'
 import * as XLSX from 'xlsx'
-import { Search, Tag as TagIcon, Eraser, CheckCircle2, History, RotateCcw, FileCode2, Plus, Trash2, Download, Upload, Layers, LayoutTemplate, AlertTriangle, ClipboardCheck, FileCog, Rocket, Home, Plus as PlusIcon, X } from 'lucide-react'
+import { Search, Tag as TagIcon, Eraser, CheckCircle2, History, RotateCcw, FileCode2, Plus, Trash2, Download, Upload, Layers, LayoutTemplate, AlertTriangle, ClipboardCheck, FileCog, Rocket, Home, Plus as PlusIcon, X, ImagePlus, Eye, EyeOff, Menu as MenuIcon } from 'lucide-react'
 import { Button } from '@/components/ui/Button'
 import { Spinner } from '@/components/ui/Spinner'
 import { EmptyState } from '@/components/ui/EmptyState'
@@ -10,6 +10,7 @@ import { Modal } from '@/components/ui/Modal'
 import { useToast } from '@/components/ui/Toast'
 import { Tag } from '@/components/ui/Tag'
 import { groupByTag, STYLE_TAG } from '@/lib/prelaunch'
+import { NAV_GROUPS, type NavEntry } from '@/lib/nav-entries'
 
 interface TaggedProduct {
   id: string
@@ -149,6 +150,8 @@ interface ChecklistCounts {
 
 type ChecklistAction = 'restore-price' | 'default-template' | 'end-prelaunch'
 
+const NAV_GROUP_LABELS: Record<string, string> = Object.fromEntries(NAV_GROUPS.map(g => [g.id, g.label]))
+
 interface HomePill {
   sectionId: string
   blockId: string
@@ -224,7 +227,8 @@ export default function PrelaunchPricingPage() {
   const [checkCounts, setCheckCounts] = useState<ChecklistCounts | null>(null)
   const [checkBusy, setCheckBusy] = useState(false)
   const [homePills, setHomePills] = useState<HomePill[] | null>(null)
-  const [checkView, setCheckView] = useState<'price' | 'template' | 'home'>('price')
+  const [checkView, setCheckView] = useState<'price' | 'template' | 'home' | 'nav'>('price')
+  const [navEntries, setNavEntries] = useState<NavEntry[] | null>(null)
   const [selected, setSelected] = useState<Set<string>>(new Set())
 
   const loadHistory = useCallback(() => {
@@ -398,6 +402,8 @@ export default function PrelaunchPricingPage() {
       setCheckCounts(json.counts as ChecklistCounts)
       const home = await fetch('/api/shopify/prelaunch-home').then(r => r.json())
       if (home.pills) setHomePills(home.pills as HomePill[])
+      const nav = await fetch('/api/shopify/prelaunch-nav').then(r => r.json())
+      if (nav.entries) setNavEntries(nav.entries as NavEntry[])
     } catch (e) {
       toast.show(e instanceof Error ? e.message : 'Could not read the checklist', { tone: 'error' })
     } finally {
@@ -423,6 +429,35 @@ export default function PrelaunchPricingPage() {
     } finally {
       setBusy(null)
     }
+  }
+
+  const runNav = async (body: object, busyKey: string) => {
+    setBusy(busyKey)
+    try {
+      const res = await fetch('/api/shopify/prelaunch-nav', {
+        method: 'POST',
+        headers: { 'Content-Type': 'application/json' },
+        body: JSON.stringify(body),
+      })
+      const json = await res.json()
+      if (!res.ok) throw new Error(json.error || 'Failed')
+      setNavEntries(json.entries as NavEntry[])
+      toast.show(json.note ?? 'Saved', { tone: 'success' })
+    } catch (e) {
+      toast.show(e instanceof Error ? e.message : 'Failed', { tone: 'error' })
+    } finally {
+      setBusy(null)
+    }
+  }
+
+  const uploadNavImage = async (id: string, file: File) => {
+    const base64 = await new Promise<string>((resolve, reject) => {
+      const r = new FileReader()
+      r.onload = () => resolve(String(r.result))
+      r.onerror = () => reject(new Error('Could not read that file'))
+      r.readAsDataURL(file)
+    })
+    await runNav({ action: 'image', id, filename: file.name, mimeType: file.type, base64 }, `nav:image:${id}`)
   }
 
   const runChecklist = async (action: ChecklistAction, tag: string, ids: string[]) => {
@@ -549,6 +584,7 @@ export default function PrelaunchPricingPage() {
                   ['price', 'Restore pre-launch price', priced.length],
                   ['template', 'Switch to default template', templated.length],
                   ['home', 'Home page', livePills.length],
+                  ['nav', 'Nav menu', (navEntries ?? []).length],
                 ] as const).map(([id, label, n]) => (
                   <button
                     key={id}
@@ -559,6 +595,7 @@ export default function PrelaunchPricingPage() {
                     {id === 'price' ? <Eraser className="mr-1.5 inline h-4 w-4" aria-hidden="true" /> : null}
                     {id === 'template' ? <FileCog className="mr-1.5 inline h-4 w-4" aria-hidden="true" /> : null}
                     {id === 'home' ? <Home className="mr-1.5 inline h-4 w-4" aria-hidden="true" /> : null}
+                    {id === 'nav' ? <MenuIcon className="mr-1.5 inline h-4 w-4" aria-hidden="true" /> : null}
                     {label}
                     <span className="ml-1.5 text-xs font-normal text-[var(--text-mid)]">{n}</span>
                   </button>
@@ -566,7 +603,7 @@ export default function PrelaunchPricingPage() {
               </div>
             )}
 
-            {checklist !== null && checkView !== 'home' && groups.length === 0 && (
+            {checklist !== null && checkView !== 'home' && checkView !== 'nav' && groups.length === 0 && (
               <EmptyState
                 title={checkView === 'price' ? 'No pre-launch price live' : 'Nothing on the pre-launch template'}
                 hint="Nothing to undo on this tab."
@@ -574,7 +611,7 @@ export default function PrelaunchPricingPage() {
             )}
 
             {/* Bulk bar — selection is per tab, so the action it offers is never ambiguous. */}
-            {checkView !== 'home' && selected.size > 0 && (
+            {checkView !== 'home' && checkView !== 'nav' && selected.size > 0 && (
               <div className="sticky bottom-3 z-10 flex flex-wrap items-center justify-between gap-3 rounded-2xl border border-[var(--border-primary)] bg-[var(--bg-white)] px-4 py-3 shadow-lg">
                 <p className="text-sm font-semibold">
                   {selected.size} product(s) selected
@@ -591,7 +628,7 @@ export default function PrelaunchPricingPage() {
               </div>
             )}
 
-            {checkView !== 'home' && groups.map(g => {
+            {checkView !== 'home' && checkView !== 'nav' && groups.map(g => {
               const allPicked = g.products.every(p => selected.has(p.id))
               const prices = Array.from(new Set(g.products.map(x => x.prelaunchPrice))).filter(Boolean) as string[]
               const alsoTemplated = templatedGroups.some(t => t.tag === g.tag)
@@ -742,6 +779,119 @@ export default function PrelaunchPricingPage() {
                     </table>
                   </div>
                 )}
+              </div>
+            )}
+            {checkView === 'nav' && (
+              <div className="space-y-5">
+                <p className="text-sm text-[var(--text-mid)]">
+                  Entries the Lister adds to the storefront drawer menu. A queued entry is <b>hidden</b> and has
+                  no avatar, so it never reaches the storefront until someone here checks the wording and uploads
+                  the image — the theme skips any entry that is hidden, image-less, or whose collection is empty.
+                  The nav&apos;s existing hardcoded links are untouched by this.
+                </p>
+
+                {pricedGroups.length > 0 && (
+                  <section className="rounded-2xl border border-[var(--border-primary)] bg-[var(--bg-white)] p-4 sm:p-5">
+                    <p className="mb-3 text-sm font-semibold">Queue this launch&apos;s codes</p>
+                    <ul className="divide-y divide-[var(--border-soft)]">
+                      {pricedGroups.map(g => {
+                        const queued = (navEntries ?? []).find(e => e.code === g.tag)
+                        return (
+                          <li key={g.tag} className="flex flex-wrap items-center justify-between gap-3 py-3">
+                            <div>
+                              <p className="text-sm">
+                                <span className="font-mono font-bold">{g.tag}</span>
+                                <span className="ml-2 text-[var(--text-mid)]">{g.products.length} product(s)</span>
+                              </p>
+                              <p className="mt-0.5 text-xs text-[var(--text-mid)]">
+                                {queued
+                                  ? <>Queued as “{queued.label}” → /collections/{queued.handle}</>
+                                  : 'Not in the nav'}
+                              </p>
+                            </div>
+                            {!queued && (
+                              <Button variant="secondary" disabled={busy !== null}
+                                onClick={() => void runNav({ action: 'queue', tag: g.tag }, `nav:queue:${g.tag}`)}>
+                                {busy === `nav:queue:${g.tag}` ? <Spinner /> : <PlusIcon className="h-4 w-4" aria-hidden="true" />} Queue for nav
+                              </Button>
+                            )}
+                          </li>
+                        )
+                      })}
+                    </ul>
+                  </section>
+                )}
+
+                {navEntries !== null && navEntries.length === 0 && (
+                  <EmptyState title="No managed nav entries" hint="Queue a style code above to put it in the drawer menu." />
+                )}
+
+                {(navEntries ?? []).map(e => {
+                  const live = !e.hidden && e.image.trim() !== ''
+                  return (
+                    <section key={e.id} className="rounded-2xl border border-[var(--border-primary)] bg-[var(--bg-white)] p-4 sm:p-5">
+                      <div className="flex flex-wrap items-start gap-4">
+                        <label className="relative flex h-16 w-16 shrink-0 cursor-pointer items-center justify-center overflow-hidden rounded-xl border border-dashed border-[var(--border-primary)] bg-[var(--bg-page-alt)]">
+                          {e.image
+                            ? <img src={e.image} alt="" className="h-full w-full object-cover" />
+                            : <ImagePlus className="h-5 w-5 text-[var(--text-mid)]" aria-hidden="true" />}
+                          <input
+                            type="file"
+                            accept="image/webp,image/jpeg,image/png"
+                            className="sr-only"
+                            disabled={busy !== null}
+                            onChange={ev => {
+                              const f = ev.target.files?.[0]
+                              ev.target.value = ''
+                              if (f) void uploadNavImage(e.id, f)
+                            }}
+                          />
+                          {busy === `nav:image:${e.id}` && (
+                            <span className="absolute inset-0 grid place-items-center bg-[var(--bg-white)]/80"><Spinner /></span>
+                          )}
+                        </label>
+
+                        <div className="min-w-[220px] flex-1 space-y-2">
+                          <div className="flex flex-wrap items-center gap-2">
+                            {e.code && <Tag className="font-mono">{e.code}</Tag>}
+                            <Tag tone={live ? 'success' : 'default'}>{live ? 'Showing' : 'Hidden'}</Tag>
+                            {!e.image && <Tag tone="warning">Needs avatar</Tag>}
+                            <span className="text-xs text-[var(--text-mid)]">
+                              {NAV_GROUP_LABELS[e.group] ?? e.group}
+                              {e.createdBy ? ` · queued by ${e.createdBy}` : ''}
+                            </span>
+                          </div>
+                          <div className="grid gap-2 sm:grid-cols-[1fr_1fr_100px]">
+                            <input className={inputClass} value={e.label} placeholder="Label"
+                              onChange={ev => setNavEntries(list => (list ?? []).map(x => x.id === e.id ? { ...x, label: ev.target.value } : x))} />
+                            <input className={inputClass} value={e.handle} placeholder="collection-handle"
+                              onChange={ev => setNavEntries(list => (list ?? []).map(x => x.id === e.id ? { ...x, handle: ev.target.value } : x))} />
+                            <input className={inputClass} value={e.badge} placeholder="Badge"
+                              onChange={ev => setNavEntries(list => (list ?? []).map(x => x.id === e.id ? { ...x, badge: ev.target.value } : x))} />
+                          </div>
+                          <p className="text-xs text-[var(--text-mid)]">
+                            Links to <a className="underline" href={`https://saadaa.in/collections/${e.handle}`} target="_blank" rel="noreferrer">/collections/{e.handle}</a>
+                          </p>
+                        </div>
+
+                        <div className="flex flex-col gap-2">
+                          <Button variant="secondary" disabled={busy !== null}
+                            onClick={() => void runNav({ action: 'update', entry: e }, `nav:update:${e.id}`)}>
+                            {busy === `nav:update:${e.id}` ? <Spinner /> : null} Save
+                          </Button>
+                          <Button disabled={busy !== null || (!e.image && e.hidden)}
+                            onClick={() => void runNav({ action: 'update', entry: { ...e, hidden: !e.hidden } }, `nav:update:${e.id}`)}>
+                            {e.hidden ? <Eye className="h-4 w-4" aria-hidden="true" /> : <EyeOff className="h-4 w-4" aria-hidden="true" />}
+                            {e.hidden ? 'Show in nav' : 'Hide'}
+                          </Button>
+                          <button type="button" disabled={busy !== null}
+                            onClick={() => void runNav({ action: 'remove', id: e.id }, `nav:remove:${e.id}`)}
+                            className="text-xs text-[var(--text-mid)] underline">Remove</button>
+                        </div>
+                      </div>
+                    </section>
+                  )
+                })}
               </div>
             )}
           </div>
