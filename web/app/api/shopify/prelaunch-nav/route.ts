@@ -89,6 +89,7 @@ export async function GET() {
 
 type Body =
   | { action: 'queue'; tag: string }
+  | { action: 'publish-all'; ids: string[] }
   | { action: 'update'; draft: NavDraft }
   | { action: 'image'; id: string; filename: string; mimeType: string; base64: string }
   | { action: 'publish'; id: string }
@@ -165,6 +166,25 @@ export async function POST(req: NextRequest) {
       // The block's image_picker stores a shopify:// reference, not a CDN url.
       next = upsertDraft(drafts, { ...target, imageUrl: url, imageRef: `shopify://shop_images/${storedName}` })
       note = `image attached to nav draft "${target.title}"`
+    } else if (body.action === 'publish-all') {
+      // One settings write for the whole batch — sequential single publishes would race on the file.
+      const targets = drafts.filter(d => body.ids.includes(d.id) && !d.publishedBlockId)
+      const ready = targets.filter(isReady)
+      if (!ready.length) {
+        return NextResponse.json({ error: 'Nothing ready — drafts need a title, a collection, a group and an image' }, { status: 400 })
+      }
+      const { theme, banner, doc, section } = await readSettings(client)
+      const placed: string[] = []
+      next = drafts
+      for (const d of ready) {
+        const blockId = insertItem(section, d)
+        next = upsertDraft(next, { ...d, publishedBlockId: blockId })
+        placed.push(d.title)
+      }
+      await writeThemeFile(client, theme.id, SETTINGS_FILE, joinSettings(banner, doc))
+      tree = navTree(section)
+      const left = targets.length - ready.length
+      note = `${placed.length} entr${placed.length === 1 ? 'y' : 'ies'} added to the drawer menu: ${placed.join(', ')}${left ? ` — ${left} skipped (not ready)` : ''}`
     } else if (body.action === 'publish' || body.action === 'unpublish') {
       const target = drafts.find(d => d.id === body.id)
       if (!target) return NextResponse.json({ error: 'No such draft' }, { status: 404 })

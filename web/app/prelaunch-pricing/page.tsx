@@ -842,6 +842,22 @@ export default function PrelaunchPricingPage() {
                   <EmptyState title="No menu drafts" hint="Queue a style code above to put it in the drawer menu." />
                 )}
 
+                {(() => {
+                  const ready = (navDrafts ?? []).filter(d =>
+                    !d.publishedBlockId && d.title.trim() !== '' && d.handle.trim() !== '' && d.imageRef.trim() !== '' && d.target.trim() !== '')
+                  if (ready.length < 2) return null
+                  return (
+                    <div className="flex flex-wrap items-center justify-between gap-3 rounded-2xl border border-[var(--border-primary)] bg-[var(--bg-white)] px-4 py-3">
+                      <p className="text-sm font-semibold">{ready.length} draft(s) ready — image, group and label all set</p>
+                      <Button disabled={busy !== null}
+                        onClick={() => void runNav({ action: 'publish-all', ids: ready.map(d => d.id) }, 'nav:publish-all')}>
+                        {busy === 'nav:publish-all' ? <Spinner /> : <Eye className="h-4 w-4" aria-hidden="true" />}
+                        Add all {ready.length} to menu
+                      </Button>
+                    </div>
+                  )
+                })()}
+
                 {(navDrafts ?? []).map(d => {
                   const live = Boolean(d.publishedBlockId)
                   const ready = d.title.trim() !== '' && d.handle.trim() !== '' && d.imageRef.trim() !== '' && d.target.trim() !== ''
