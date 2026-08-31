@@ -1,7 +1,7 @@
 'use client'
 
 import { useCallback, useEffect, useState } from 'react'
-import { RotateCcw, Plus, Trash2, ImagePlus, Save, Tag as TagIcon, AlertTriangle, ChevronDown, ChevronRight } from 'lucide-react'
+import { RotateCcw, Plus, Trash2, ImagePlus, Save, Tag as TagIcon, AlertTriangle, ChevronDown, ChevronRight, UploadCloud } from 'lucide-react'
 import { Button } from '@/components/ui/Button'
 import { Spinner } from '@/components/ui/Spinner'
 import { EmptyState } from '@/components/ui/EmptyState'
@@ -42,6 +42,15 @@ const inputClass =
 
 const handleOf = (url: string) => url.replace(/^.*\/collections\//, '')
 
+/** Staged edits survive a reload — Save keeps work here; only Push writes the theme. */
+const STASH_KEY = 'home-nav-staged'
+const loadStash = (): Record<string, Edit> => {
+  try { return JSON.parse(localStorage.getItem(STASH_KEY) ?? '{}') } catch { return {} }
+}
+const saveStash = (edits: Record<string, Edit>) => {
+  try { localStorage.setItem(STASH_KEY, JSON.stringify(edits)) } catch { /* private mode */ }
+}
+
 /** Same look as the storefront's little green NEW pill. */
 function BadgePill({ text }: { text: string }) {
   if (!text) return null
@@ -58,7 +67,7 @@ export default function HomeNavPage() {
   const [themeName, setThemeName] = useState('')
   const [loading, setLoading] = useState(false)
   const [busy, setBusy] = useState<string | null>(null)
-  const [edits, setEdits] = useState<Record<string, Edit>>({})
+  const [edits, setEdits] = useState<Record<string, Edit>>(() => (typeof window === 'undefined' ? {} : loadStash()))
   const [confirmRemove, setConfirmRemove] = useState<{ id: string; title: string } | null>(null)
   const [adding, setAdding] = useState<string | null>(null)
   const [addForm, setAddForm] = useState<{ title: string; handle: string; badge: string; imageRef: string; imageUrl: string }>({ title: '', handle: '', badge: 'NEW', imageRef: '', imageUrl: '' })
@@ -75,7 +84,6 @@ export default function HomeNavPage() {
       const t = json.tree as NavNode[]
       setTree(t)
       setThemeName(json.theme ?? '')
-      setEdits({})
       // First visit: open the first parent, like the storefront drawer does.
       setOpenParents(prev => (prev.size ? prev : new Set(t.slice(0, 1).map(n => n.parent))))
     } catch (e) {
@@ -134,22 +142,46 @@ export default function HomeNavPage() {
   }
 
   const patchEdit = (id: string, patch: Edit) =>
-    setEdits(e => ({ ...e, [id]: { ...e[id], ...patch } }))
+    setEdits(e => { const n = { ...e, [id]: { ...e[id], ...patch } }; saveStash(n); return n })
 
-  const saveItem = async (item: NavItemRow) => {
+  const payloadFor = (item: NavItemRow, e: Edit) => ({
+    blockId: item.id,
+    title: e.title ?? item.title,
+    handle: e.handle ?? handleOf(item.url),
+    badge: e.badge ?? item.badge,
+    ...(e.imageRef ? { imageRef: e.imageRef } : {}),
+  })
+
+  const clearEdit = (ids: string[]) =>
+    setEdits(ed => { const n = { ...ed }; ids.forEach(id => delete n[id]); saveStash(n); return n })
+
+  /** Save = stage locally only. Survives reload; nothing reaches Shopify. */
+  const stageItem = (item: NavItemRow) => {
+    setEdits(ed => { saveStash(ed); return ed })
+    setEditingItem(null)
+    toast.show(`${(edits[item.id]?.title ?? item.title)} staged — use Push to write it to the theme`, { tone: 'info' })
+  }
+
+  const saveAll = () => {
+    setEdits(ed => { saveStash(ed); return ed })
+    toast.show(`${stagedItems.length} item(s) staged locally`, { tone: 'info' })
+  }
+
+  /** Push = write ONE item to the theme. */
+  const pushItem = async (item: NavItemRow) => {
     const e = edits[item.id] ?? {}
-    const ok = await post({
-      action: 'update',
-      blockId: item.id,
-      title: e.title ?? item.title,
-      handle: e.handle ?? handleOf(item.url),
-      badge: e.badge ?? item.badge,
-      ...(e.imageRef ? { imageRef: e.imageRef } : {}),
-    }, `save:${item.id}`)
+    const ok = await post({ action: 'update', ...payloadFor(item, e) }, `push:${item.id}`)
     if (ok) {
-      setEdits(ed => { const n = { ...ed }; delete n[item.id]; return n })
+      clearEdit([item.id])
       setEditingItem(null)
     }
+  }
+
+  /** Push All = every staged edit in one theme write. */
+  const pushAll = async () => {
+    const items = stagedItems.map(({ item, e }) => payloadFor(item, e))
+    const ok = await post({ action: 'update-many', items }, 'push-all')
+    if (ok) clearEdit(items.map(i => i.blockId))
   }
 
   const dirty = (item: NavItemRow) => {
@@ -179,13 +211,16 @@ export default function HomeNavPage() {
   const thumbFor = (item: NavItemRow, e: Edit) =>
     e.imageUrl || shopImageUrl(item.imageRef)
 
+  const allItems = (tree ?? []).flatMap(n => n.items)
+  const stagedItems = allItems.filter(dirty).map(item => ({ item, e: edits[item.id] ?? {} }))
+
   return (
     <div className="mx-auto max-w-4xl space-y-5 px-4 py-5 sm:px-6 lg:px-8">
       <div className="flex flex-wrap items-start justify-between gap-3">
         <p className="max-w-2xl text-sm text-[var(--text-mid)]">
           The drawer menu behind the storefront hamburger, edited in place{themeName ? ` on ${themeName}` : ''}.
-          Tap an item to edit it — label, collection, badge (clear it to remove), image. Every save writes the
-          theme immediately.
+          Tap an item to edit — label, collection, badge (clear it to remove), image. <b>Save</b> stages the change
+          locally (it survives a reload); nothing reaches the storefront until you <b>Push</b> it, one item or all at once.
         </p>
         <button type="button" onClick={() => void load()} disabled={loading || busy !== null}
           className="inline-flex items-center gap-1.5 rounded-lg border border-[var(--border-primary)] bg-[var(--bg-white)] px-3 py-1.5 text-xs font-semibold hover:bg-[var(--brand-tint)]">
@@ -290,7 +325,7 @@ export default function HomeNavPage() {
                                 </span>
                                 <span className="block truncate text-xs text-[var(--text-mid)]">/{e.handle ?? handleOf(item.url)}</span>
                               </span>
-                              {dirty(item) && <span className="rounded-full bg-[var(--warning-bg,#fef6e7)] px-2 py-0.5 text-[10px] font-bold text-[var(--warning-mid,#b45309)]">UNSAVED</span>}
+                              {dirty(item) && <span className="rounded-full bg-[var(--warning-bg,#fef6e7)] px-2 py-0.5 text-[10px] font-bold text-[var(--warning-mid,#b45309)]">STAGED</span>}
                               {isEditing ? <ChevronDown className="h-4 w-4 shrink-0 text-[var(--text-mid)]" aria-hidden="true" /> : <ChevronRight className="h-4 w-4 shrink-0 text-[var(--text-mid)]" aria-hidden="true" />}
                             </button>
 
@@ -316,8 +351,11 @@ export default function HomeNavPage() {
                                   onChange={handle => patchEdit(item.id, { handle })} />
                                 <input className={`${inputClass} w-20`} value={e.badge ?? item.badge} placeholder="Badge"
                                   onChange={ev => patchEdit(item.id, { badge: ev.target.value })} />
-                                <Button size="sm" disabled={busy !== null || !dirty(item)} onClick={() => void saveItem(item)}>
-                                  {busy === `save:${item.id}` ? <Spinner /> : <Save className="h-4 w-4" aria-hidden="true" />} Save
+                                <Button size="sm" variant="secondary" disabled={busy !== null || !dirty(item)} onClick={() => stageItem(item)}>
+                                  <Save className="h-4 w-4" aria-hidden="true" /> Save
+                                </Button>
+                                <Button size="sm" disabled={busy !== null || !dirty(item)} onClick={() => void pushItem(item)}>
+                                  {busy === `push:${item.id}` ? <Spinner /> : <UploadCloud className="h-4 w-4" aria-hidden="true" />} Push
                                 </Button>
                                 <button type="button" disabled={busy !== null}
                                   onClick={() => setConfirmRemove({ id: item.id, title: e.title ?? item.title })}
@@ -339,6 +377,25 @@ export default function HomeNavPage() {
               </div>
             )
           })}
+        </div>
+      )}
+
+      {stagedItems.length > 0 && (
+        <div className="sticky bottom-3 z-10 flex flex-wrap items-center justify-between gap-3 rounded-2xl border border-[var(--border-primary)] bg-[var(--bg-white)] px-4 py-3 shadow-lg">
+          <p className="text-sm font-semibold">
+            {stagedItems.length} item(s) staged — nothing is live until you push
+            <button type="button" onClick={() => clearEdit(stagedItems.map(x => x.item.id))}
+              className="ml-3 text-xs font-normal text-[var(--text-mid)] underline">Discard all</button>
+          </p>
+          <div className="flex gap-2">
+            <Button variant="secondary" disabled={busy !== null} onClick={saveAll}>
+              <Save className="h-4 w-4" aria-hidden="true" /> Save All
+            </Button>
+            <Button disabled={busy !== null} onClick={() => void pushAll()}>
+              {busy === 'push-all' ? <Spinner /> : <UploadCloud className="h-4 w-4" aria-hidden="true" />}
+              Push All ({stagedItems.length})
+            </Button>
+          </div>
         </div>
       )}
 

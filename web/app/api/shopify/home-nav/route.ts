@@ -45,6 +45,7 @@ export async function GET() {
 
 type Body =
   | { action: 'update'; blockId: string; title?: string; handle?: string; badge?: string; imageRef?: string }
+  | { action: 'update-many'; items: { blockId: string; title?: string; handle?: string; badge?: string; imageRef?: string }[] }
   | { action: 'remove'; blockId: string }
   | { action: 'add'; target: string; title: string; handle: string; badge: string; imageRef: string }
   | { action: 'image'; filename: string; mimeType: string; base64: string; alt?: string }
@@ -77,7 +78,23 @@ export async function POST(req: NextRequest) {
     const { theme, banner, doc, section } = await readSettings(client)
     let note: string
 
-    if (body.action === 'update') {
+    if (body.action === 'update-many') {
+      // Push All: every staged edit applied in ONE settings write.
+      const items = (body.items ?? []).filter(i => typeof i?.blockId === 'string')
+      if (!items.length) return NextResponse.json({ error: 'Nothing to push' }, { status: 400 })
+      const applied: string[] = []
+      const gone: string[] = []
+      for (const i of items) {
+        const before = navTree(section).flatMap(n => n.items).find(x => x.id === i.blockId)
+        if (updateItem(section, i.blockId, { title: i.title, handle: i.handle, badge: i.badge, imageRef: i.imageRef })) {
+          applied.push(i.title ?? before?.title ?? i.blockId)
+        } else {
+          gone.push(i.blockId)
+        }
+      }
+      if (!applied.length) return NextResponse.json({ error: 'None of those items exist any more' }, { status: 404 })
+      note = `${applied.length} drawer item(s) pushed: ${applied.join(', ')}${gone.length ? ` — ${gone.length} no longer exist` : ''}`
+    } else if (body.action === 'update') {
       const before = navTree(section).flatMap(n => n.items).find(i => i.id === body.blockId)
       if (!updateItem(section, body.blockId, {
         title: body.title, handle: body.handle, badge: body.badge, imageRef: body.imageRef,
