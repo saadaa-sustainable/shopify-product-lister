@@ -29,7 +29,7 @@ export interface NavNode {
   label: string
   /** "SHOP MEN › All Tops" */
   path: string
-  items: { id: string; title: string; url: string; badge: string; hasImage: boolean }[]
+  items: { id: string; title: string; url: string; badge: string; hasImage: boolean; imageRef: string }[]
 }
 
 export interface NavDraft {
@@ -88,6 +88,7 @@ export function navTree(section: NavSection): NavNode[] {
         url: String(b.settings?.url ?? ''),
         badge: String(b.settings?.badge_text ?? ''),
         hasImage: String(b.settings?.image ?? '') !== '',
+        imageRef: String(b.settings?.image ?? ''),
       })
     }
   }
@@ -129,6 +130,22 @@ export function insertItem(section: NavSection, draft: NavDraft): string {
   section.blocks[id] = itemBlock(draft)
   section.block_order.splice(at + 1, 0, id)
   return id
+}
+
+/** Patches one live category_item's settings. Only the keys given change. */
+export function updateItem(
+  section: NavSection,
+  blockId: string,
+  patch: { title?: string; handle?: string; badge?: string; imageRef?: string },
+): boolean {
+  const b = section.blocks[blockId]
+  if (!b || b.type !== 'category_item') return false
+  b.settings = b.settings ?? {}
+  if (patch.title !== undefined) b.settings.title = patch.title
+  if (patch.handle !== undefined) b.settings.url = collectionUrl(patch.handle)
+  if (patch.badge !== undefined) b.settings.badge_text = patch.badge
+  if (patch.imageRef !== undefined && patch.imageRef !== '') b.settings.image = patch.imageRef
+  return true
 }
 
 export function removeItem(section: NavSection, blockId: string): boolean {

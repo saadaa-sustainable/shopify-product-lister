@@ -1,0 +1,115 @@
+import { NextRequest, NextResponse } from 'next/server'
+import { clientFromEnv, type ShopifyClient } from '@/lib/shopify-client'
+import { getSessionUser } from '@/lib/auth'
+import { logChange } from '@/lib/change-log'
+import { uploadImageToFiles } from '@/lib/shopify-files'
+import { mainTheme, readThemeFiles, writeThemeFile } from '@/lib/theme-file'
+import {
+  SETTINGS_FILE, splitSettings, joinSettings, navSection, navTree, updateItem, removeItem,
+  insertItem, type NavDraft,
+} from '@/lib/nav-entries'
+
+export const runtime = 'nodejs'
+
+const MAX_IMAGE_BYTES = 3 * 1024 * 1024
+const ALLOWED_MIME = ['image/webp', 'image/jpeg', 'image/png']
+
+/**
+ * The Home Nav editor: the WHOLE drawer menu, not just launch drafts.
+ *
+ * Every action re-reads config/settings_data.json, applies one change, writes it back — so two
+ * people editing different items do not clobber each other any worse than the theme editor does.
+ */
+
+async function readSettings(client: ShopifyClient) {
+  const theme = await mainTheme(client)
+  const raw = (await readThemeFiles(client, theme.id, [SETTINGS_FILE])).get(SETTINGS_FILE)
+  if (!raw) throw new Error(`${SETTINGS_FILE} not found on ${theme.name}`)
+  const { banner, doc } = splitSettings(raw)
+  const section = navSection(doc)
+  if (!section) throw new Error('mobile-app-nav section not found in settings_data.json')
+  return { theme, banner, doc, section }
+}
+
+export async function GET() {
+  const user = await getSessionUser()
+  if (!user) return NextResponse.json({ error: 'Unauthorized' }, { status: 401 })
+  try {
+    const client = clientFromEnv()
+    const { theme, section } = await readSettings(client)
+    return NextResponse.json({ theme: theme.name, tree: navTree(section) })
+  } catch (e) {
+    return NextResponse.json({ error: e instanceof Error ? e.message : 'Read failed' }, { status: 500 })
+  }
+}
+
+type Body =
+  | { action: 'update'; blockId: string; title?: string; handle?: string; badge?: string; imageRef?: string }
+  | { action: 'remove'; blockId: string }
+  | { action: 'add'; target: string; title: string; handle: string; badge: string; imageRef: string }
+  | { action: 'image'; filename: string; mimeType: string; base64: string; alt?: string }
+
+export async function POST(req: NextRequest) {
+  const user = await getSessionUser()
+  if (!user) return NextResponse.json({ error: 'Unauthorized' }, { status: 401 })
+  try {
+    const body = (await req.json()) as Body
+    const client = clientFromEnv()
+
+    // Image upload stands alone: it only puts a file in Shopify Files and hands back the
+    // shopify:// reference — the nav itself does not change until the caller saves the item.
+    if (body.action === 'image') {
+      if (!ALLOWED_MIME.includes(body.mimeType)) {
+        return NextResponse.json({ error: `Use ${ALLOWED_MIME.join(', ')}` }, { status: 400 })
+      }
+      const bytes = Buffer.from(body.base64.replace(/^data:[^,]+,/, ''), 'base64')
+      if (!bytes.length) return NextResponse.json({ error: 'Empty file' }, { status: 400 })
+      if (bytes.length > MAX_IMAGE_BYTES) {
+        return NextResponse.json({ error: `Image is ${(bytes.length / 1048576).toFixed(1)}MB — keep it under 3MB` }, { status: 400 })
+      }
+      const filename = (body.filename || 'nav-item.webp').replace(/[^\w.-]/g, '-')
+      const { url, storedName } = await uploadImageToFiles(client, {
+        filename, mimeType: body.mimeType, bytes, alt: body.alt ?? '',
+      })
+      return NextResponse.json({ ok: true, imageUrl: url, imageRef: `shopify://shop_images/${storedName}` })
+    }
+
+    const { theme, banner, doc, section } = await readSettings(client)
+    let note: string
+
+    if (body.action === 'update') {
+      const before = navTree(section).flatMap(n => n.items).find(i => i.id === body.blockId)
+      if (!updateItem(section, body.blockId, {
+        title: body.title, handle: body.handle, badge: body.badge, imageRef: body.imageRef,
+      })) {
+        return NextResponse.json({ error: 'That menu item no longer exists' }, { status: 404 })
+      }
+      note = `drawer item "${body.title ?? before?.title}" updated${body.badge !== undefined ? ` (badge: ${body.badge || 'removed'})` : ''}`
+    } else if (body.action === 'remove') {
+      const before = navTree(section).flatMap(n => n.items).find(i => i.id === body.blockId)
+      if (!removeItem(section, body.blockId)) {
+        return NextResponse.json({ error: 'That menu item no longer exists' }, { status: 404 })
+      }
+      note = `drawer item "${before?.title ?? body.blockId}" removed`
+    } else if (body.action === 'add') {
+      if (!body.title.trim() || !body.handle.trim() || !body.target.trim()) {
+        return NextResponse.json({ error: 'Needs a label, a collection and a group' }, { status: 400 })
+      }
+      const draft: NavDraft = {
+        id: 'manual', title: body.title.trim(), handle: body.handle.trim(),
+        imageUrl: '', imageRef: body.imageRef ?? '', badge: body.badge ?? '', target: body.target,
+      }
+      insertItem(section, draft)
+      const group = navTree(section).find(n => n.id === body.target)
+      note = `drawer item "${draft.title}" added under ${group?.path ?? body.target}`
+    } else {
+      return NextResponse.json({ error: 'Unknown action' }, { status: 400 })
+    }
+
+    await writeThemeFile(client, theme.id, SETTINGS_FILE, joinSettings(banner, doc))
+    logChange(user.name, user.role, 'Home Nav — drawer menu', note)
+    return NextResponse.json({ ok: true, tree: navTree(section), note })
+  } catch (e) {
+    return NextResponse.json({ error: e instanceof Error ? e.message : 'Operation failed' }, { status: 500 })
+  }
+}

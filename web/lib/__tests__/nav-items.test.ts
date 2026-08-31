@@ -1,5 +1,7 @@
 import { NAV_ITEMS, navItemsForRole } from '../nav-items'
 
+// Contract refreshed 2026-08-31 — it had drifted three pages behind the real nav
+// (prelaunch-pricing, pdp-categories, and the customer-tagger rename) and failed on a clean tree.
 describe('navigation contract', () => {
   it('preserves route ids, hrefs, and labels', () => {
     expect(NAV_ITEMS.map(({ id, href, label }) => ({ id, href, label }))).toEqual([
@@ -9,15 +11,19 @@ describe('navigation contract', () => {
       { id: 'collections', href: '/collections', label: 'Collections' },
       { id: 'colors', href: '/colors', label: 'Colors' },
       { id: 'graphic', href: '/graphic', label: 'Images' },
-      { id: 'customer-tagger', href: '/customer-tagger', label: 'Tag Customers' },
+      { id: 'customer-tagger', href: '/customer-tagger', label: 'Customers' },
+      { id: 'prelaunch-pricing', href: '/prelaunch-pricing', label: 'Pre-Launch' },
+      { id: 'pdp-categories', href: '/pdp-categories', label: 'PDP Cats' },
+      { id: 'home-nav', href: '/home-nav', label: 'Home Nav' },
       { id: 'admin', href: '/admin', label: 'Admin' },
     ])
   })
 
   it('keeps role-based visibility intact', () => {
-    expect(navItemsForRole('admin')).toHaveLength(8)
+    expect(navItemsForRole('admin')).toHaveLength(NAV_ITEMS.length)
     expect(navItemsForRole('uploader').map(item => item.id)).toEqual([
       'home', 'dashboard', 'duplicate', 'collections', 'colors',
+      'prelaunch-pricing', 'pdp-categories', 'home-nav',
     ])
     expect(navItemsForRole('graphic').map(item => item.id)).toEqual(['home', 'colors', 'graphic'])
   })
