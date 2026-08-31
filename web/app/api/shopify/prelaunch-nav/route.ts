@@ -3,11 +3,13 @@ import { clientFromEnv, type ShopifyClient } from '@/lib/shopify-client'
 import { getSessionUser } from '@/lib/auth'
 import { logChange } from '@/lib/change-log'
 import { uploadImageToFiles } from '@/lib/shopify-files'
+import { mainTheme, readThemeFiles, writeThemeFile } from '@/lib/theme-file'
 import { styleTagOf } from '@/lib/prelaunch'
 import { classify } from '@/lib/home-pills'
 import {
-  NAV_NAMESPACE, NAV_KEY, NAV_GROUPS, parseEntries, upsertEntry, removeEntry, isGroup, groupFor,
-  labelFromCollection, type NavEntry,
+  SETTINGS_FILE, NAV_NAMESPACE, NAV_KEY, splitSettings, joinSettings, navSection, navTree,
+  suggestTarget, insertItem, removeItem, parseDrafts, upsertDraft, removeDraft, isReady,
+  labelFromCollection, type NavDraft,
 } from '@/lib/nav-entries'
 
 export const runtime = 'nodejs'
@@ -15,41 +17,56 @@ export const runtime = 'nodejs'
 const MAX_IMAGE_BYTES = 3 * 1024 * 1024
 const ALLOWED_MIME = ['image/webp', 'image/jpeg', 'image/png']
 
-async function readEntries(client: ShopifyClient): Promise<{ shopId: string; entries: NavEntry[] }> {
+/**
+ * Drawer-menu entries for a launch.
+ *
+ * Drafts live in a shop metafield and are invisible to the storefront; publishing writes the real
+ * `category_item` block into the mobile-app-nav section. So an entry is "hidden by default" by
+ * simply not existing in the theme yet — no half-finished block for the drawer to render.
+ */
+
+async function readDrafts(client: ShopifyClient): Promise<{ shopId: string; drafts: NavDraft[] }> {
   const d = await client.graphql<{ shop: { id: string; mf: { value: string } | null } }>(
     `{ shop { id mf: metafield(namespace: "${NAV_NAMESPACE}", key: "${NAV_KEY}") { value } } }`)
-  return { shopId: d.shop.id, entries: parseEntries(d.shop.mf?.value) }
+  return { shopId: d.shop.id, drafts: parseDrafts(d.shop.mf?.value) }
 }
 
-async function saveEntries(client: ShopifyClient, shopId: string, entries: NavEntry[]): Promise<void> {
+async function saveDrafts(client: ShopifyClient, shopId: string, drafts: NavDraft[]): Promise<void> {
   const d = await client.graphql<{ metafieldsSet: { userErrors: { message: string }[] } }>(
     `mutation($m: [MetafieldsSetInput!]!) { metafieldsSet(metafields: $m) { userErrors { message } } }`,
-    { m: [{ ownerId: shopId, namespace: NAV_NAMESPACE, key: NAV_KEY, type: 'json', value: JSON.stringify(entries) }] })
+    { m: [{ ownerId: shopId, namespace: NAV_NAMESPACE, key: NAV_KEY, type: 'json', value: JSON.stringify(drafts) }] })
   if (d.metafieldsSet.userErrors.length) throw new Error(d.metafieldsSet.userErrors.map(u => u.message).join('; '))
 }
 
-/** Collections whose rule is exactly this style code — the per-code collection a nav entry links to. */
-async function collectionsForCode(client: ShopifyClient, code: string) {
-  const d = await client.graphql<{
-    collections: { nodes: { title: string; handle: string; productsCount: { count: number }; ruleSet: { rules: { condition: string }[] } | null }[] }
-  }>(`query($q: String!) {
-        collections(first: 50, query: $q) {
-          nodes { title handle productsCount { count } ruleSet { rules { condition } } }
-        }
-      }`, { q: code })
-  return d.collections.nodes
-    .filter(c => (c.ruleSet?.rules ?? []).some(r => (r.condition || '').trim().toUpperCase() === code))
-    // the per-code collection is the narrow one; the roll-ups (Behtar Cotton, 70 products) are not it
-    .sort((a, b) => a.productsCount.count - b.productsCount.count)
+async function readSettings(client: ShopifyClient) {
+  const theme = await mainTheme(client)
+  const raw = (await readThemeFiles(client, theme.id, [SETTINGS_FILE])).get(SETTINGS_FILE)
+  if (!raw) throw new Error(`${SETTINGS_FILE} not found on ${theme.name}`)
+  const { banner, doc } = splitSettings(raw)
+  const section = navSection(doc)
+  if (!section) throw new Error('mobile-app-nav section not found in settings_data.json')
+  return { theme, banner, doc, section }
 }
 
-// GET — every managed entry, plus the groups the theme has a hook for.
+/** The narrow per-code collection, not a roll-up like Behtar Cotton. */
+async function collectionForCode(client: ShopifyClient, code: string) {
+  const d = await client.graphql<{
+    collections: { nodes: { title: string; handle: string; productsCount: { count: number }; ruleSet: { rules: { condition: string }[] } | null }[] }
+  }>(`query($q: String!) { collections(first: 50, query: $q) {
+        nodes { title handle productsCount { count } ruleSet { rules { condition } } } } }`, { q: code })
+  return d.collections.nodes
+    .filter(c => (c.ruleSet?.rules ?? []).some(r => (r.condition || '').trim().toUpperCase() === code))
+    .sort((a, b) => a.productsCount.count - b.productsCount.count)[0] ?? null
+}
+
+// GET — the live drawer tree plus every Lister draft.
 export async function GET() {
   const user = await getSessionUser()
   if (!user) return NextResponse.json({ error: 'Unauthorized' }, { status: 401 })
   try {
-    const { entries } = await readEntries(clientFromEnv())
-    return NextResponse.json({ entries, groups: NAV_GROUPS })
+    const client = clientFromEnv()
+    const [{ theme, section }, { drafts }] = await Promise.all([readSettings(client), readDrafts(client)])
+    return NextResponse.json({ theme: theme.name, tree: navTree(section), drafts })
   } catch (e) {
     return NextResponse.json({ error: e instanceof Error ? e.message : 'Read failed' }, { status: 500 })
   }
@@ -57,26 +74,28 @@ export async function GET() {
 
 type Body =
   | { action: 'queue'; tag: string }
-  | { action: 'update'; entry: NavEntry }
-  | { action: 'remove'; id: string }
+  | { action: 'update'; draft: NavDraft }
   | { action: 'image'; id: string; filename: string; mimeType: string; base64: string }
+  | { action: 'publish'; id: string }
+  | { action: 'unpublish'; id: string }
+  | { action: 'discard'; id: string }
 
-// POST — queue a launch code into the nav (hidden), edit an entry, attach its avatar, or drop it.
 export async function POST(req: NextRequest) {
   const user = await getSessionUser()
   if (!user) return NextResponse.json({ error: 'Unauthorized' }, { status: 401 })
   try {
     const body = (await req.json()) as Body
     const client = clientFromEnv()
-    const { shopId, entries } = await readEntries(client)
-    let next: NavEntry[]
+    const { shopId, drafts } = await readDrafts(client)
+    let next = drafts
     let note: string
+    let tree = null as ReturnType<typeof navTree> | null
 
     if (body.action === 'queue') {
       const code = styleTagOf([body.tag?.trim() ?? ''])
       if (!code) return NextResponse.json({ error: `"${body.tag}" is not a style code` }, { status: 400 })
-      if (entries.some(e => e.code === code)) {
-        return NextResponse.json({ error: `${code} is already queued in the nav` }, { status: 409 })
+      if (drafts.some(d => d.code === code)) {
+        return NextResponse.json({ error: `${code} is already queued for the nav` }, { status: 409 })
       }
       const prods = await client.graphql<{ products: { nodes: { tags: string[] }[] } }>(
         `query($q: String!) { products(first: 30, query: $q) { nodes { tags } } }`, { q: `tag:${code}` })
@@ -84,48 +103,38 @@ export async function POST(req: NextRequest) {
       for (const n of prods.products.nodes) for (const t of n.tags) union.add(t)
       if (!union.size) return NextResponse.json({ error: `No products carry tag "${code}"` }, { status: 404 })
       const { gender, part } = classify([...union])
-      if (!gender) {
-        return NextResponse.json({ error: `${code}'s products are not tagged Women or Men, so the nav group is unknown` }, { status: 409 })
-      }
-      const cols = await collectionsForCode(client, code)
-      if (!cols.length) {
-        return NextResponse.json({ error: `${code} has no collection of its own to link to — create one first` }, { status: 409 })
-      }
-      const col = cols[0]
-      // Created hidden and image-less on purpose: the storefront skips it until both are fixed here.
-      const entry: NavEntry = {
+      const col = await collectionForCode(client, code)
+      if (!col) return NextResponse.json({ error: `${code} has no collection of its own to link to` }, { status: 409 })
+      const { section } = await readSettings(client)
+      tree = navTree(section)
+      const draft: NavDraft = {
         id: `${code}-${Date.now().toString(36)}`,
-        group: groupFor(gender, part ?? 'top'),
-        label: labelFromCollection(col.title),
-        handle: col.handle,
-        image: '',
-        badge: 'NEW',
-        hidden: true,
         code,
+        title: labelFromCollection(col.title),
+        handle: col.handle,
+        imageUrl: '',
+        imageRef: '',
+        badge: 'NEW',
+        target: (gender ? suggestTarget(tree, gender, part ?? 'top') : null) ?? '',
         createdBy: user.name,
         createdAt: new Date().toISOString(),
       }
-      next = upsertEntry(entries, entry)
-      note = `${code} queued into the nav as "${entry.label}" → /collections/${entry.handle} (hidden, awaiting avatar)`
+      next = upsertDraft(drafts, draft)
+      note = `${code} queued for the nav as "${draft.title}" — needs an image before it can go live`
     } else if (body.action === 'update') {
-      const e = body.entry
-      if (!e?.id || !isGroup(String(e.group))) return NextResponse.json({ error: 'Bad entry' }, { status: 400 })
-      if (!entries.some(x => x.id === e.id)) return NextResponse.json({ error: 'No such entry' }, { status: 404 })
-      if (e.hidden === false && !String(e.image ?? '').trim()) {
-        return NextResponse.json({ error: 'Add an avatar image before showing this entry' }, { status: 400 })
-      }
-      next = upsertEntry(entries, {
-        ...e,
-        label: String(e.label ?? '').trim(),
-        handle: String(e.handle ?? '').trim(),
-        image: String(e.image ?? '').trim(),
-        badge: String(e.badge ?? '').trim(),
-        hidden: e.hidden !== false,
+      const d = body.draft
+      if (!d?.id || !drafts.some(x => x.id === d.id)) return NextResponse.json({ error: 'No such draft' }, { status: 404 })
+      next = upsertDraft(drafts, {
+        ...d,
+        title: String(d.title ?? '').trim(),
+        handle: String(d.handle ?? '').trim().replace(/^.*\/collections\//, ''),
+        badge: String(d.badge ?? '').trim(),
+        target: String(d.target ?? '').trim(),
       })
-      note = `nav entry "${e.label}" updated — ${e.hidden === false ? 'now SHOWING' : 'hidden'}`
+      note = `nav draft "${d.title}" updated`
     } else if (body.action === 'image') {
-      const target = entries.find(e => e.id === body.id)
-      if (!target) return NextResponse.json({ error: 'No such entry' }, { status: 404 })
+      const target = drafts.find(d => d.id === body.id)
+      if (!target) return NextResponse.json({ error: 'No such draft' }, { status: 404 })
       if (!ALLOWED_MIME.includes(body.mimeType)) {
         return NextResponse.json({ error: `Use ${ALLOWED_MIME.join(', ')}` }, { status: 400 })
       }
@@ -134,24 +143,51 @@ export async function POST(req: NextRequest) {
       if (bytes.length > MAX_IMAGE_BYTES) {
         return NextResponse.json({ error: `Image is ${(bytes.length / 1048576).toFixed(1)}MB — keep it under 3MB` }, { status: 400 })
       }
-      const url = await uploadImageToFiles(client, {
-        filename: body.filename || `nav-${target.id}.webp`, mimeType: body.mimeType, bytes, alt: target.label,
+      const filename = (body.filename || `nav-${target.id}.webp`).replace(/[^\w.-]/g, '-')
+      const { url, storedName } = await uploadImageToFiles(client, {
+        filename, mimeType: body.mimeType, bytes, alt: target.title,
       })
-      // Still hidden — uploading an avatar is the review step, not the go-live step.
-      next = upsertEntry(entries, { ...target, image: url })
-      note = `avatar uploaded for nav entry "${target.label}"`
-    } else if (body.action === 'remove') {
-      const target = entries.find(e => e.id === body.id)
-      if (!target) return NextResponse.json({ error: 'No such entry' }, { status: 404 })
-      next = removeEntry(entries, body.id)
-      note = `nav entry "${target.label}" removed`
+      // The block's image_picker stores a shopify:// reference, not a CDN url.
+      next = upsertDraft(drafts, { ...target, imageUrl: url, imageRef: `shopify://shop_images/${storedName}` })
+      note = `image attached to nav draft "${target.title}"`
+    } else if (body.action === 'publish' || body.action === 'unpublish') {
+      const target = drafts.find(d => d.id === body.id)
+      if (!target) return NextResponse.json({ error: 'No such draft' }, { status: 404 })
+      const { theme, banner, doc, section } = await readSettings(client)
+      if (body.action === 'publish') {
+        if (target.publishedBlockId) return NextResponse.json({ error: 'Already in the nav' }, { status: 409 })
+        if (!isReady(target)) {
+          return NextResponse.json({ error: 'Needs a title, a collection, a group and an image before it can go live' }, { status: 400 })
+        }
+        const blockId = insertItem(section, target)
+        await writeThemeFile(client, theme.id, SETTINGS_FILE, joinSettings(banner, doc))
+        next = upsertDraft(drafts, { ...target, publishedBlockId: blockId })
+        const group = navTree(section).find(n => n.id === target.target)
+        note = `"${target.title}" added to the drawer menu under ${group?.path ?? target.target}`
+      } else {
+        if (!target.publishedBlockId) return NextResponse.json({ error: 'Not in the nav' }, { status: 409 })
+        removeItem(section, target.publishedBlockId)
+        await writeThemeFile(client, theme.id, SETTINGS_FILE, joinSettings(banner, doc))
+        next = upsertDraft(drafts, { ...target, publishedBlockId: undefined })
+        note = `"${target.title}" removed from the drawer menu`
+      }
+      tree = navTree(section)
+    } else if (body.action === 'discard') {
+      const target = drafts.find(d => d.id === body.id)
+      if (!target) return NextResponse.json({ error: 'No such draft' }, { status: 404 })
+      if (target.publishedBlockId) {
+        return NextResponse.json({ error: 'Remove it from the nav first' }, { status: 409 })
+      }
+      next = removeDraft(drafts, body.id)
+      note = `nav draft "${target.title}" discarded`
     } else {
       return NextResponse.json({ error: 'Unknown action' }, { status: 400 })
     }
 
-    await saveEntries(client, shopId, next)
-    logChange(user.name, user.role, 'Storefront Nav — managed entry', note)
-    return NextResponse.json({ ok: true, entries: next, note })
+    await saveDrafts(client, shopId, next)
+    logChange(user.name, user.role, 'Storefront Nav — drawer menu', note)
+    if (!tree) tree = navTree((await readSettings(client)).section)
+    return NextResponse.json({ ok: true, drafts: next, tree, note })
   } catch (e) {
     return NextResponse.json({ error: e instanceof Error ? e.message : 'Operation failed' }, { status: 500 })
   }

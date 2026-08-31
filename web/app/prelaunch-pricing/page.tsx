@@ -10,7 +10,7 @@ import { Modal } from '@/components/ui/Modal'
 import { useToast } from '@/components/ui/Toast'
 import { Tag } from '@/components/ui/Tag'
 import { groupByTag, STYLE_TAG } from '@/lib/prelaunch'
-import { NAV_GROUPS, type NavEntry } from '@/lib/nav-entries'
+import { type NavDraft, type NavNode } from '@/lib/nav-entries'
 
 interface TaggedProduct {
   id: string
@@ -150,8 +150,6 @@ interface ChecklistCounts {
 
 type ChecklistAction = 'restore-price' | 'default-template' | 'end-prelaunch'
 
-const NAV_GROUP_LABELS: Record<string, string> = Object.fromEntries(NAV_GROUPS.map(g => [g.id, g.label]))
-
 interface HomePill {
   sectionId: string
   blockId: string
@@ -228,7 +226,8 @@ export default function PrelaunchPricingPage() {
   const [checkBusy, setCheckBusy] = useState(false)
   const [homePills, setHomePills] = useState<HomePill[] | null>(null)
   const [checkView, setCheckView] = useState<'price' | 'template' | 'home' | 'nav'>('price')
-  const [navEntries, setNavEntries] = useState<NavEntry[] | null>(null)
+  const [navDrafts, setNavDrafts] = useState<NavDraft[] | null>(null)
+  const [navTree, setNavTree] = useState<NavNode[] | null>(null)
   const [selected, setSelected] = useState<Set<string>>(new Set())
 
   const loadHistory = useCallback(() => {
@@ -403,7 +402,8 @@ export default function PrelaunchPricingPage() {
       const home = await fetch('/api/shopify/prelaunch-home').then(r => r.json())
       if (home.pills) setHomePills(home.pills as HomePill[])
       const nav = await fetch('/api/shopify/prelaunch-nav').then(r => r.json())
-      if (nav.entries) setNavEntries(nav.entries as NavEntry[])
+      if (nav.drafts) setNavDrafts(nav.drafts as NavDraft[])
+      if (nav.tree) setNavTree(nav.tree as NavNode[])
     } catch (e) {
       toast.show(e instanceof Error ? e.message : 'Could not read the checklist', { tone: 'error' })
     } finally {
@@ -441,7 +441,8 @@ export default function PrelaunchPricingPage() {
       })
       const json = await res.json()
       if (!res.ok) throw new Error(json.error || 'Failed')
-      setNavEntries(json.entries as NavEntry[])
+      if (json.drafts) setNavDrafts(json.drafts as NavDraft[])
+      if (json.tree) setNavTree(json.tree as NavNode[])
       toast.show(json.note ?? 'Saved', { tone: 'success' })
     } catch (e) {
       toast.show(e instanceof Error ? e.message : 'Failed', { tone: 'error' })
@@ -553,7 +554,7 @@ export default function PrelaunchPricingPage() {
             </div>
 
             {checkCounts && (
-              <div className="grid grid-cols-2 gap-3 lg:max-w-2xl">
+              <div className="grid grid-cols-2 gap-3 sm:grid-cols-4">
                 {([
                   ['Price applied', checkCounts.priced],
                   ['On pre-launch template', checkCounts.templated],
@@ -584,7 +585,7 @@ export default function PrelaunchPricingPage() {
                   ['price', 'Restore pre-launch price', priced.length],
                   ['template', 'Switch to default template', templated.length],
                   ['home', 'Home page', livePills.length],
-                  ['nav', 'Nav menu', (navEntries ?? []).length],
+                  ['nav', 'Drawer menu', (navDrafts ?? []).length],
                 ] as const).map(([id, label, n]) => (
                   <button
                     key={id}
@@ -691,7 +692,7 @@ export default function PrelaunchPricingPage() {
                       )}
                     </div>
                   </div>
-                  <ul className="grid grid-cols-2 gap-3 sm:grid-cols-3 md:grid-cols-4 lg:grid-cols-5 xl:grid-cols-6">
+                  <ul className="grid grid-cols-2 gap-3">
                     {g.products.map(x => (
                       <ChecklistTile key={x.id} p={x} picked={selected.has(x.id)} onPick={() => toggle(x.id)} />
                     ))}
@@ -735,7 +736,7 @@ export default function PrelaunchPricingPage() {
                             ) : (
                               <Button variant="secondary" disabled={busy !== null}
                                 onClick={() => setConfirm({ kind: 'home', action: 'remove', tag: g.tag, pills: Array.from(new Set(onHome.map(p => p.title))) })}>
-                                {homeBusy('remove', g.tag) ? <Spinner /> : <X className="h-4 w-4" aria-hidden="true" />} Take off
+                                {homeBusy('remove', g.tag) ? <Spinner /> : <X className="h-4 w-4" aria-hidden="true" />} Remove from home page
                               </Button>
                             )}
                           </li>
@@ -784,10 +785,10 @@ export default function PrelaunchPricingPage() {
             {checkView === 'nav' && (
               <div className="space-y-5">
                 <p className="text-sm text-[var(--text-mid)]">
-                  Entries the Lister adds to the storefront drawer menu. A queued entry is <b>hidden</b> and has
-                  no avatar, so it never reaches the storefront until someone here checks the wording and uploads
-                  the image — the theme skips any entry that is hidden, image-less, or whose collection is empty.
-                  The nav&apos;s existing hardcoded links are untouched by this.
+                  The drawer menu behind the hamburger — <b>SHOP WOMEN › All Tops</b> and its siblings. A queued
+                  entry is a <b>draft here only</b>: it is not in the theme at all, so nothing reaches the
+                  storefront until someone sets the group, checks the wording, adds the image and hits{' '}
+                  <b>Add to menu</b>. That writes the real menu item; <b>Remove from menu</b> takes it back out.
                 </p>
 
                 {pricedGroups.length > 0 && (
@@ -795,7 +796,7 @@ export default function PrelaunchPricingPage() {
                     <p className="mb-3 text-sm font-semibold">Queue this launch&apos;s codes</p>
                     <ul className="divide-y divide-[var(--border-soft)]">
                       {pricedGroups.map(g => {
-                        const queued = (navEntries ?? []).find(e => e.code === g.tag)
+                        const d = (navDrafts ?? []).find(x => x.code === g.tag)
                         return (
                           <li key={g.tag} className="flex flex-wrap items-center justify-between gap-3 py-3">
                             <div>
@@ -804,15 +805,15 @@ export default function PrelaunchPricingPage() {
                                 <span className="ml-2 text-[var(--text-mid)]">{g.products.length} product(s)</span>
                               </p>
                               <p className="mt-0.5 text-xs text-[var(--text-mid)]">
-                                {queued
-                                  ? <>Queued as “{queued.label}” → /collections/{queued.handle}</>
-                                  : 'Not in the nav'}
+                                {d
+                                  ? (d.publishedBlockId ? 'In the menu' : 'Draft below — needs review')
+                                  : 'Not queued'}
                               </p>
                             </div>
-                            {!queued && (
+                            {!d && (
                               <Button variant="secondary" disabled={busy !== null}
                                 onClick={() => void runNav({ action: 'queue', tag: g.tag }, `nav:queue:${g.tag}`)}>
-                                {busy === `nav:queue:${g.tag}` ? <Spinner /> : <PlusIcon className="h-4 w-4" aria-hidden="true" />} Queue for nav
+                                {busy === `nav:queue:${g.tag}` ? <Spinner /> : <PlusIcon className="h-4 w-4" aria-hidden="true" />} Queue for menu
                               </Button>
                             )}
                           </li>
@@ -822,76 +823,124 @@ export default function PrelaunchPricingPage() {
                   </section>
                 )}
 
-                {navEntries !== null && navEntries.length === 0 && (
-                  <EmptyState title="No managed nav entries" hint="Queue a style code above to put it in the drawer menu." />
+                {navDrafts !== null && navDrafts.length === 0 && (
+                  <EmptyState title="No menu drafts" hint="Queue a style code above to put it in the drawer menu." />
                 )}
 
-                {(navEntries ?? []).map(e => {
-                  const live = !e.hidden && e.image.trim() !== ''
+                {(navDrafts ?? []).map(d => {
+                  const live = Boolean(d.publishedBlockId)
+                  const ready = d.title.trim() !== '' && d.handle.trim() !== '' && d.imageRef.trim() !== '' && d.target.trim() !== ''
+                  const patch = (p: Partial<NavDraft>) =>
+                    setNavDrafts(list => (list ?? []).map(x => x.id === d.id ? { ...x, ...p } : x))
                   return (
-                    <section key={e.id} className="rounded-2xl border border-[var(--border-primary)] bg-[var(--bg-white)] p-4 sm:p-5">
+                    <section key={d.id} className="rounded-2xl border border-[var(--border-primary)] bg-[var(--bg-white)] p-4 sm:p-5">
                       <div className="flex flex-wrap items-start gap-4">
-                        <label className="relative flex h-16 w-16 shrink-0 cursor-pointer items-center justify-center overflow-hidden rounded-xl border border-dashed border-[var(--border-primary)] bg-[var(--bg-page-alt)]">
-                          {e.image
-                            ? <img src={e.image} alt="" className="h-full w-full object-cover" />
+                        <label className="relative grid h-16 w-16 shrink-0 cursor-pointer place-items-center overflow-hidden rounded-xl border border-dashed border-[var(--border-primary)] bg-[var(--bg-page-alt)]">
+                          {d.imageUrl
+                            ? <img src={d.imageUrl} alt="" className="h-full w-full object-cover" />
                             : <ImagePlus className="h-5 w-5 text-[var(--text-mid)]" aria-hidden="true" />}
-                          <input
-                            type="file"
-                            accept="image/webp,image/jpeg,image/png"
-                            className="sr-only"
+                          <input type="file" accept="image/webp,image/jpeg,image/png" className="sr-only"
                             disabled={busy !== null}
                             onChange={ev => {
                               const f = ev.target.files?.[0]
                               ev.target.value = ''
-                              if (f) void uploadNavImage(e.id, f)
-                            }}
-                          />
-                          {busy === `nav:image:${e.id}` && (
+                              if (f) void uploadNavImage(d.id, f)
+                            }} />
+                          {busy === `nav:image:${d.id}` && (
                             <span className="absolute inset-0 grid place-items-center bg-[var(--bg-white)]/80"><Spinner /></span>
                           )}
                         </label>
 
-                        <div className="min-w-[220px] flex-1 space-y-2">
+                        <div className="min-w-[240px] flex-1 space-y-2">
                           <div className="flex flex-wrap items-center gap-2">
-                            {e.code && <Tag className="font-mono">{e.code}</Tag>}
-                            <Tag tone={live ? 'success' : 'default'}>{live ? 'Showing' : 'Hidden'}</Tag>
-                            {!e.image && <Tag tone="warning">Needs avatar</Tag>}
-                            <span className="text-xs text-[var(--text-mid)]">
-                              {NAV_GROUP_LABELS[e.group] ?? e.group}
-                              {e.createdBy ? ` · queued by ${e.createdBy}` : ''}
-                            </span>
+                            {d.code && <Tag className="font-mono">{d.code}</Tag>}
+                            <Tag tone={live ? 'success' : 'default'}>{live ? 'In the menu' : 'Draft'}</Tag>
+                            {!d.imageRef && <Tag tone="warning">Needs image</Tag>}
+                            {!d.target && <Tag tone="warning">Needs a group</Tag>}
+                            {d.createdBy && <span className="text-xs text-[var(--text-mid)]">queued by {d.createdBy}</span>}
                           </div>
-                          <div className="grid gap-2 sm:grid-cols-[1fr_1fr_100px]">
-                            <input className={inputClass} value={e.label} placeholder="Label"
-                              onChange={ev => setNavEntries(list => (list ?? []).map(x => x.id === e.id ? { ...x, label: ev.target.value } : x))} />
-                            <input className={inputClass} value={e.handle} placeholder="collection-handle"
-                              onChange={ev => setNavEntries(list => (list ?? []).map(x => x.id === e.id ? { ...x, handle: ev.target.value } : x))} />
-                            <input className={inputClass} value={e.badge} placeholder="Badge"
-                              onChange={ev => setNavEntries(list => (list ?? []).map(x => x.id === e.id ? { ...x, badge: ev.target.value } : x))} />
+
+                          <label className="block text-xs font-semibold text-[var(--text-mid)]">
+                            Where it goes
+                            <select className={`${inputClass} mt-1`} value={d.target} disabled={live}
+                              onChange={ev => patch({ target: ev.target.value })}>
+                              <option value="">— pick a menu group —</option>
+                              {(navTree ?? []).map(n => (
+                                <option key={n.id} value={n.id}>{n.path} ({n.items.length})</option>
+                              ))}
+                            </select>
+                          </label>
+
+                          <div className="grid gap-2 sm:grid-cols-[1fr_1fr_110px]">
+                            <input className={inputClass} value={d.title} placeholder="Menu label" disabled={live}
+                              onChange={ev => patch({ title: ev.target.value })} />
+                            <input className={inputClass} value={d.handle} placeholder="collection-handle" disabled={live}
+                              onChange={ev => patch({ handle: ev.target.value })} />
+                            <input className={inputClass} value={d.badge} placeholder="Badge" disabled={live}
+                              onChange={ev => patch({ badge: ev.target.value })} />
                           </div>
                           <p className="text-xs text-[var(--text-mid)]">
-                            Links to <a className="underline" href={`https://saadaa.in/collections/${e.handle}`} target="_blank" rel="noreferrer">/collections/{e.handle}</a>
+                            Links to{' '}
+                            <a className="underline" href={`https://saadaa.in/collections/${d.handle}`} target="_blank" rel="noreferrer">
+                              /collections/{d.handle}
+                            </a>
                           </p>
                         </div>
 
                         <div className="flex flex-col gap-2">
-                          <Button variant="secondary" disabled={busy !== null}
-                            onClick={() => void runNav({ action: 'update', entry: e }, `nav:update:${e.id}`)}>
-                            {busy === `nav:update:${e.id}` ? <Spinner /> : null} Save
-                          </Button>
-                          <Button disabled={busy !== null || (!e.image && e.hidden)}
-                            onClick={() => void runNav({ action: 'update', entry: { ...e, hidden: !e.hidden } }, `nav:update:${e.id}`)}>
-                            {e.hidden ? <Eye className="h-4 w-4" aria-hidden="true" /> : <EyeOff className="h-4 w-4" aria-hidden="true" />}
-                            {e.hidden ? 'Show in nav' : 'Hide'}
-                          </Button>
-                          <button type="button" disabled={busy !== null}
-                            onClick={() => void runNav({ action: 'remove', id: e.id }, `nav:remove:${e.id}`)}
-                            className="text-xs text-[var(--text-mid)] underline">Remove</button>
+                          {!live && (
+                            <Button variant="secondary" disabled={busy !== null}
+                              onClick={() => void runNav({ action: 'update', draft: d }, `nav:update:${d.id}`)}>
+                              {busy === `nav:update:${d.id}` ? <Spinner /> : null} Save draft
+                            </Button>
+                          )}
+                          {live ? (
+                            <Button variant="secondary" disabled={busy !== null}
+                              onClick={() => void runNav({ action: 'unpublish', id: d.id }, `nav:pub:${d.id}`)}>
+                              {busy === `nav:pub:${d.id}` ? <Spinner /> : <EyeOff className="h-4 w-4" aria-hidden="true" />} Remove from menu
+                            </Button>
+                          ) : (
+                            <Button disabled={busy !== null || !ready}
+                              onClick={() => void runNav({ action: 'publish', id: d.id }, `nav:pub:${d.id}`)}>
+                              {busy === `nav:pub:${d.id}` ? <Spinner /> : <Eye className="h-4 w-4" aria-hidden="true" />} Add to menu
+                            </Button>
+                          )}
+                          {!live && (
+                            <button type="button" disabled={busy !== null}
+                              onClick={() => void runNav({ action: 'discard', id: d.id }, `nav:discard:${d.id}`)}
+                              className="text-xs text-[var(--text-mid)] underline">Discard</button>
+                          )}
                         </div>
                       </div>
                     </section>
                   )
                 })}
+
+                {navTree && navTree.length > 0 && (
+                  <section className="rounded-2xl border border-[var(--border-primary)] bg-[var(--bg-white)] p-4 sm:p-5">
+                    <p className="mb-3 text-sm font-semibold">The live drawer menu</p>
+                    <div className="grid gap-4 sm:grid-cols-2">
+                      {navTree.map(n => (
+                        <div key={n.id}>
+                          <p className="text-xs font-bold uppercase tracking-wide text-[var(--text-mid)]">{n.path}</p>
+                          <ul className="mt-1 space-y-0.5 text-sm">
+                            {n.items.slice(0, 8).map(i => (
+                              <li key={i.id} className="flex items-center gap-1.5">
+                                {!i.hasImage && <AlertTriangle className="h-3 w-3 text-[var(--warning-mid,#b45309)]" aria-hidden="true" />}
+                                <span>{i.title}</span>
+                                {i.badge && <Tag tone="success">{i.badge}</Tag>}
+                              </li>
+                            ))}
+                            {n.items.length > 8 && (
+                              <li className="text-xs text-[var(--text-mid)]">+{n.items.length - 8} more</li>
+                            )}
+                            {n.items.length === 0 && <li className="text-xs text-[var(--text-tertiary)]">empty</li>}
+                          </ul>
+                        </div>
+                      ))}
+                    </div>
+                  </section>
+                )}
               </div>
             )}
           </div>

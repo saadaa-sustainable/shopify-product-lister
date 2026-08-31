@@ -1,83 +1,181 @@
 /**
- * Lister-managed entries in the storefront drawer nav.
+ * The storefront drawer menu.
  *
- * The drawer is ~900 lines of hardcoded <li>. Rather than migrate all of it, each group's list
- * renders `snippets/nav-managed-entries.liquid` first, which loops this shop metafield. An entry
- * is created HIDDEN and without an image, so a launch can be queued into the nav and stay
- * invisible until someone reviews the wording and attaches an avatar.
+ * It is the block-driven `mobile-app-nav` section in config/settings_data.json — NOT
+ * snippets/header-sidebar.liquid, which header.liquid renders but the storefront does not show
+ * (the live HTML carries mobile-app-nav's items and none of header-sidebar's).
+ *
+ * block_order is flat; the tree is implied by position. A `category_parent` opens a top-level
+ * accordion (SHOP WOMEN / SHOP MEN / FLOWY COLLECTION), a `category_sub` opens a dropdown inside
+ * it (All Tops / All Bottoms / …), and every `category_item` after one belongs to it.
+ *
+ * A launch entry is held as a DRAFT in a shop metafield until it has been reviewed and given an
+ * image; publishing writes the real category_item block. Nothing half-finished ever exists in the
+ * theme, so there is no hidden state for the storefront to trip over.
  */
 
+export const NAV_SECTION = 'mobile-app-nav'
+export const SETTINGS_FILE = 'config/settings_data.json'
 export const NAV_NAMESPACE = 'custom'
 export const NAV_KEY = 'nav_entries'
 
-export const NAV_GROUPS = [
-  { id: 'women-all-tops', label: 'Shop Women › All Tops', gender: 'women', part: 'top' },
-  { id: 'women-all-bottoms', label: 'Shop Women › All Bottoms', gender: 'women', part: 'bottom' },
-  { id: 'women-airy-linen', label: 'Shop Women › Airy Linen', gender: 'women', part: null },
-  { id: 'men', label: 'Shop Men', gender: 'men', part: null },
-] as const
+export const BADGE_BG = '#06c167'
+export const BADGE_FG = '#ffffff'
 
-export type NavGroupId = (typeof NAV_GROUPS)[number]['id']
-
-export interface NavEntry {
+export interface NavNode {
+  /** category_sub block id — the address a draft targets. */
   id: string
-  group: NavGroupId
+  parent: string
   label: string
-  handle: string
-  image: string
-  badge: string
-  hidden: boolean
-  /** Style code this entry was queued for, when it came from a launch. */
+  /** "SHOP MEN › All Tops" */
+  path: string
+  items: { id: string; title: string; url: string; badge: string; hasImage: boolean }[]
+}
+
+export interface NavDraft {
+  id: string
   code?: string
+  title: string
+  /** Collection handle; turned into shopify://collections/<handle> on publish. */
+  handle: string
+  /** Preview url for the Lister. */
+  imageUrl: string
+  /** shopify://shop_images/<filename> — what the block's image_picker stores. */
+  imageRef: string
+  badge: string
+  /** category_sub block id this will be inserted into. */
+  target: string
+  publishedBlockId?: string
   createdBy?: string
   createdAt?: string
 }
 
-export const isGroup = (g: string): g is NavGroupId => NAV_GROUPS.some(x => x.id === g)
+interface RawBlock { type?: string; settings?: Record<string, unknown> }
+export interface NavSection { blocks: Record<string, RawBlock>; block_order: string[] }
+export interface SettingsDoc { current: { sections: Record<string, NavSection> } }
 
-/** Where a launch code's nav entry belongs, from the same gender/part its products are tagged. */
-export function groupFor(gender: 'women' | 'men', part: 'top' | 'bottom'): NavGroupId {
-  if (gender === 'men') return 'men'
-  return part === 'bottom' ? 'women-all-bottoms' : 'women-all-tops'
+/** config/settings_data.json ships with a leading banner comment that JSON.parse rejects. */
+export function splitSettings(raw: string): { banner: string; doc: SettingsDoc } {
+  const m = /^\s*\/\*[\s\S]*?\*\/\s*/.exec(raw)
+  const banner = m ? m[0] : ''
+  return { banner, doc: JSON.parse(raw.slice(banner.length)) as SettingsDoc }
 }
 
-/** An entry only reaches the storefront once it is unhidden AND has an avatar. */
-export const isLive = (e: NavEntry) => !e.hidden && e.image.trim() !== ''
+export const joinSettings = (banner: string, doc: SettingsDoc) =>
+  banner + JSON.stringify(doc, null, 2) + '\n'
 
-export function parseEntries(raw: string | null | undefined): NavEntry[] {
+export const navSection = (doc: SettingsDoc): NavSection | undefined => doc.current?.sections?.[NAV_SECTION]
+
+/** Walks block_order into the parent › sub › items tree the drawer renders. */
+export function navTree(section: NavSection): NavNode[] {
+  const out: NavNode[] = []
+  let parent = ''
+  let node: NavNode | null = null
+  for (const id of section.block_order ?? []) {
+    const b = section.blocks?.[id]
+    if (!b) continue
+    const title = String(b.settings?.title ?? '')
+    if (b.type === 'category_parent') {
+      parent = title
+      node = null
+    } else if (b.type === 'category_sub') {
+      node = { id, parent, label: title, path: `${parent} › ${title}`, items: [] }
+      out.push(node)
+    } else if (b.type === 'category_item' && node) {
+      node.items.push({
+        id,
+        title,
+        url: String(b.settings?.url ?? ''),
+        badge: String(b.settings?.badge_text ?? ''),
+        hasImage: String(b.settings?.image ?? '') !== '',
+      })
+    }
+  }
+  return out
+}
+
+/** Best group for a launch code, from the gender and part its products are tagged with. */
+export function suggestTarget(tree: NavNode[], gender: 'women' | 'men', part: 'top' | 'bottom'): string | null {
+  const wantParent = gender === 'men' ? 'SHOP MEN' : 'SHOP WOMEN'
+  const wantLabel = part === 'bottom' ? 'all bottoms' : 'all tops'
+  const hit = tree.find(n => n.parent.toUpperCase() === wantParent && n.label.toLowerCase() === wantLabel)
+  return hit?.id ?? null
+}
+
+export const collectionUrl = (handle: string) => `shopify://collections/${handle}`
+
+export function itemBlock(draft: NavDraft) {
+  return {
+    type: 'category_item',
+    settings: {
+      title: draft.title,
+      url: collectionUrl(draft.handle),
+      image: draft.imageRef,
+      badge_text: draft.badge,
+      badge_bg: BADGE_BG,
+      badge_text_color: BADGE_FG,
+    },
+  }
+}
+
+/**
+ * Inserts the item at the TOP of its group — new arrivals lead every existing group — and returns
+ * the new block id. Position in block_order is the only thing that binds an item to its group.
+ */
+export function insertItem(section: NavSection, draft: NavDraft): string {
+  const at = section.block_order.indexOf(draft.target)
+  if (at === -1) throw new Error('That nav group no longer exists')
+  const id = `category_item_${Math.random().toString(36).slice(2, 8)}${Date.now().toString(36).slice(-4)}`
+  section.blocks[id] = itemBlock(draft)
+  section.block_order.splice(at + 1, 0, id)
+  return id
+}
+
+export function removeItem(section: NavSection, blockId: string): boolean {
+  const at = section.block_order.indexOf(blockId)
+  if (at === -1) return false
+  section.block_order.splice(at, 1)
+  delete section.blocks[blockId]
+  return true
+}
+
+export const isReady = (d: NavDraft) =>
+  d.title.trim() !== '' && d.handle.trim() !== '' && d.imageRef.trim() !== '' && d.target.trim() !== ''
+
+export function parseDrafts(raw: string | null | undefined): NavDraft[] {
   if (!raw) return []
   let parsed: unknown
   try { parsed = JSON.parse(raw) } catch { return [] }
   if (!Array.isArray(parsed)) return []
   return parsed.flatMap(v => {
-    const e = v as Partial<NavEntry>
-    if (typeof e.id !== 'string' || !isGroup(String(e.group))) return []
+    const d = v as Partial<NavDraft>
+    if (typeof d.id !== 'string') return []
     return [{
-      id: e.id,
-      group: e.group as NavGroupId,
-      label: String(e.label ?? ''),
-      handle: String(e.handle ?? ''),
-      image: String(e.image ?? ''),
-      badge: String(e.badge ?? ''),
-      hidden: e.hidden !== false,
-      code: e.code ? String(e.code) : undefined,
-      createdBy: e.createdBy ? String(e.createdBy) : undefined,
-      createdAt: e.createdAt ? String(e.createdAt) : undefined,
+      id: d.id,
+      code: d.code ? String(d.code) : undefined,
+      title: String(d.title ?? ''),
+      handle: String(d.handle ?? ''),
+      imageUrl: String(d.imageUrl ?? ''),
+      imageRef: String(d.imageRef ?? ''),
+      badge: String(d.badge ?? ''),
+      target: String(d.target ?? ''),
+      publishedBlockId: d.publishedBlockId ? String(d.publishedBlockId) : undefined,
+      createdBy: d.createdBy ? String(d.createdBy) : undefined,
+      createdAt: d.createdAt ? String(d.createdAt) : undefined,
     }]
   })
 }
 
-export function upsertEntry(entries: NavEntry[], entry: NavEntry): NavEntry[] {
-  const i = entries.findIndex(e => e.id === entry.id)
-  if (i === -1) return [...entries, entry]
-  const next = entries.slice()
-  next[i] = entry
+export function upsertDraft(drafts: NavDraft[], draft: NavDraft): NavDraft[] {
+  const i = drafts.findIndex(d => d.id === draft.id)
+  if (i === -1) return [...drafts, draft]
+  const next = drafts.slice()
+  next[i] = draft
   return next
 }
 
-export const removeEntry = (entries: NavEntry[], id: string) => entries.filter(e => e.id !== id)
+export const removeDraft = (drafts: NavDraft[], id: string) => drafts.filter(d => d.id !== id)
 
-/** Storefront title for a per-code collection: drop the gender so the drawer reads like its siblings. */
-export function labelFromCollection(title: string): string {
-  return title.replace(/^\s*(women'?s?|men'?s?|unisex)\s+/i, '').trim()
-}
+/** The drawer group already says the gender, so the label drops it — like every sibling item. */
+export const labelFromCollection = (title: string) =>
+  title.replace(/^\s*(women'?s?|men'?s?|unisex)\s+/i, '').trim()

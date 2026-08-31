@@ -17,10 +17,17 @@ interface StagedTarget {
   parameters: { name: string; value: string }[]
 }
 
+export interface UploadedFile {
+  /** CDN url, for previewing in the Lister. */
+  url: string
+  /** Filename Shopify stored it under — what a `shopify://shop_images/<name>` reference needs. */
+  storedName: string
+}
+
 export async function uploadImageToFiles(
   client: ShopifyClient,
   opts: { filename: string; mimeType: string; bytes: Buffer; alt?: string },
-): Promise<string> {
+): Promise<UploadedFile> {
   const staged = await client.graphql<{ stagedUploadsCreate: { stagedTargets: StagedTarget[]; userErrors: { message: string }[] } }>(
     `mutation($input: [StagedUploadInput!]!) {
        stagedUploadsCreate(input: $input) {
@@ -65,7 +72,11 @@ export async function uploadImageToFiles(
     const got = await client.graphql<{ node: { fileStatus?: string; image?: { url: string } } | null }>(
       `query($id: ID!) { node(id: $id) { ... on MediaImage { fileStatus image { url } } } }`, { id })
     const url = got.node?.image?.url
-    if (url) return url
+    if (url) {
+      // Shopify may rename on collision (x.webp -> x_1.webp); the stored name is in the url path.
+      const storedName = decodeURIComponent(new URL(url).pathname.split('/').pop() ?? opts.filename)
+      return { url, storedName }
+    }
     if (got.node?.fileStatus === 'FAILED') throw new Error('Shopify could not process that image')
     await new Promise(r => setTimeout(r, 500))
   }
