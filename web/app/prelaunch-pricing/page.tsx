@@ -12,6 +12,7 @@ import { Tag } from '@/components/ui/Tag'
 import { groupByTag, STYLE_TAG } from '@/lib/prelaunch'
 import { type NavDraft, type NavNode } from '@/lib/nav-entries'
 import { CollectionPicker } from '@/components/ui/CollectionPicker'
+import { convertToWebP } from '@/lib/image-webp'
 
 interface TaggedProduct {
   id: string
@@ -453,13 +454,24 @@ export default function PrelaunchPricingPage() {
   }
 
   const uploadNavImage = async (id: string, file: File) => {
+    // Same pipeline as the Images tab: everything becomes a compact .webp before it leaves the browser.
+    let blob: Blob = file
+    let filename = file.name
+    try {
+      const converted = await convertToWebP(file)
+      blob = converted.blob
+      filename = converted.filename
+    } catch {
+      toast.show('Could not read that image', { tone: 'error' })
+      return
+    }
     const base64 = await new Promise<string>((resolve, reject) => {
       const r = new FileReader()
       r.onload = () => resolve(String(r.result))
       r.onerror = () => reject(new Error('Could not read that file'))
-      r.readAsDataURL(file)
+      r.readAsDataURL(blob)
     })
-    await runNav({ action: 'image', id, filename: file.name, mimeType: file.type, base64 }, `nav:image:${id}`)
+    await runNav({ action: 'image', id, filename, mimeType: 'image/webp', base64 }, `nav:image:${id}`)
   }
 
   const runChecklist = async (action: ChecklistAction, tag: string, ids: string[]) => {
@@ -842,7 +854,7 @@ export default function PrelaunchPricingPage() {
                           {d.imageUrl
                             ? <img src={d.imageUrl} alt="" className="h-full w-full object-cover" />
                             : <ImagePlus className="h-5 w-5 text-[var(--text-mid)]" aria-hidden="true" />}
-                          <input type="file" accept="image/webp,image/jpeg,image/png" className="sr-only"
+                          <input type="file" accept="image/*" className="sr-only"
                             disabled={busy !== null}
                             onChange={ev => {
                               const f = ev.target.files?.[0]
