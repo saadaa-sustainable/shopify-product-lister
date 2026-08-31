@@ -1,15 +1,15 @@
 'use client'
 
 import { useCallback, useEffect, useState } from 'react'
-import { RotateCcw, Plus, Trash2, ImagePlus, Save, Tag as TagIcon, AlertTriangle } from 'lucide-react'
+import { RotateCcw, Plus, Trash2, ImagePlus, Save, Tag as TagIcon, AlertTriangle, ChevronDown, ChevronRight } from 'lucide-react'
 import { Button } from '@/components/ui/Button'
 import { Spinner } from '@/components/ui/Spinner'
 import { EmptyState } from '@/components/ui/EmptyState'
 import { Modal } from '@/components/ui/Modal'
 import { useToast } from '@/components/ui/Toast'
-import { Tag } from '@/components/ui/Tag'
 import { CollectionPicker } from '@/components/ui/CollectionPicker'
 import { convertToWebP } from '@/lib/image-webp'
+import { shopImageUrl } from '@/lib/nav-entries'
 
 interface NavItemRow {
   id: string
@@ -42,6 +42,16 @@ const inputClass =
 
 const handleOf = (url: string) => url.replace(/^.*\/collections\//, '')
 
+/** Same look as the storefront's little green NEW pill. */
+function BadgePill({ text }: { text: string }) {
+  if (!text) return null
+  return (
+    <span className="rounded bg-[#06c167] px-1.5 py-0.5 text-[10px] font-bold uppercase tracking-wide text-white">
+      {text}
+    </span>
+  )
+}
+
 export default function HomeNavPage() {
   const toast = useToast()
   const [tree, setTree] = useState<NavNode[] | null>(null)
@@ -50,8 +60,11 @@ export default function HomeNavPage() {
   const [busy, setBusy] = useState<string | null>(null)
   const [edits, setEdits] = useState<Record<string, Edit>>({})
   const [confirmRemove, setConfirmRemove] = useState<{ id: string; title: string } | null>(null)
-  const [adding, setAdding] = useState<string | null>(null) // group id an add-form is open for
+  const [adding, setAdding] = useState<string | null>(null)
   const [addForm, setAddForm] = useState<{ title: string; handle: string; badge: string; imageRef: string; imageUrl: string }>({ title: '', handle: '', badge: 'NEW', imageRef: '', imageUrl: '' })
+  const [openParents, setOpenParents] = useState<Set<string>>(new Set())
+  const [openGroups, setOpenGroups] = useState<Set<string>>(new Set())
+  const [editingItem, setEditingItem] = useState<string | null>(null)
 
   const load = useCallback(async () => {
     setLoading(true)
@@ -59,9 +72,12 @@ export default function HomeNavPage() {
       const res = await fetch('/api/shopify/home-nav')
       const json = await res.json()
       if (!res.ok) throw new Error(json.error ?? 'Failed')
-      setTree(json.tree as NavNode[])
+      const t = json.tree as NavNode[]
+      setTree(t)
       setThemeName(json.theme ?? '')
       setEdits({})
+      // First visit: open the first parent, like the storefront drawer does.
+      setOpenParents(prev => (prev.size ? prev : new Set(t.slice(0, 1).map(n => n.parent))))
     } catch (e) {
       toast.show(e instanceof Error ? e.message : 'Could not read the drawer menu', { tone: 'error' })
     } finally {
@@ -80,7 +96,7 @@ export default function HomeNavPage() {
       })
       const json = await res.json()
       if (!res.ok) throw new Error(json.error || 'Failed')
-      if (json.tree) { setTree(json.tree as NavNode[]) }
+      if (json.tree) setTree(json.tree as NavNode[])
       toast.show(json.note ?? 'Saved', { tone: 'success' })
       return true
     } catch (e) {
@@ -91,7 +107,6 @@ export default function HomeNavPage() {
     }
   }
 
-  /** Converts to webp, uploads to Shopify Files, returns the shopify:// ref + preview url. */
   const uploadImage = async (file: File, alt: string, busyKey: string): Promise<{ imageRef: string; imageUrl: string } | null> => {
     setBusy(busyKey)
     try {
@@ -131,7 +146,10 @@ export default function HomeNavPage() {
       badge: e.badge ?? item.badge,
       ...(e.imageRef ? { imageRef: e.imageRef } : {}),
     }, `save:${item.id}`)
-    if (ok) setEdits(ed => { const n = { ...ed }; delete n[item.id]; return n })
+    if (ok) {
+      setEdits(ed => { const n = { ...ed }; delete n[item.id]; return n })
+      setEditingItem(null)
+    }
   }
 
   const dirty = (item: NavItemRow) => {
@@ -143,13 +161,31 @@ export default function HomeNavPage() {
       || e.imageRef !== undefined
   }
 
+  const toggle = (set: Set<string>, key: string) => {
+    const n = new Set(set)
+    if (n.has(key)) n.delete(key)
+    else n.add(key)
+    return n
+  }
+
+  // parent -> its groups, preserving order
+  const parents: { parent: string; groups: NavNode[] }[] = []
+  for (const n of tree ?? []) {
+    const last = parents[parents.length - 1]
+    if (last && last.parent === n.parent) last.groups.push(n)
+    else parents.push({ parent: n.parent, groups: [n] })
+  }
+
+  const thumbFor = (item: NavItemRow, e: Edit) =>
+    e.imageUrl || shopImageUrl(item.imageRef)
+
   return (
-    <div className="mx-auto max-w-[1480px] space-y-5 px-4 py-5 sm:px-6 lg:px-8">
+    <div className="mx-auto max-w-4xl space-y-5 px-4 py-5 sm:px-6 lg:px-8">
       <div className="flex flex-wrap items-start justify-between gap-3">
-        <p className="max-w-3xl text-sm text-[var(--text-mid)]">
+        <p className="max-w-2xl text-sm text-[var(--text-mid)]">
           The drawer menu behind the storefront hamburger, edited in place{themeName ? ` on ${themeName}` : ''}.
-          Change a label, swap a badge (clear the field to remove it), replace an image, re-link a collection,
-          add or remove items — every save writes the theme immediately.
+          Tap an item to edit it — label, collection, badge (clear it to remove), image. Every save writes the
+          theme immediately.
         </p>
         <button type="button" onClick={() => void load()} disabled={loading || busy !== null}
           className="inline-flex items-center gap-1.5 rounded-lg border border-[var(--border-primary)] bg-[var(--bg-white)] px-3 py-1.5 text-xs font-semibold hover:bg-[var(--brand-tint)]">
@@ -160,100 +196,151 @@ export default function HomeNavPage() {
       {loading && tree === null && <div className="py-10 text-center"><Spinner /></div>}
       {tree !== null && tree.length === 0 && <EmptyState title="No drawer menu found" hint="mobile-app-nav has no groups." />}
 
-      {(tree ?? []).map(n => (
-        <section key={n.id} className="rounded-2xl border border-[var(--border-primary)] bg-[var(--bg-white)] p-4 sm:p-5">
-          <div className="mb-3 flex flex-wrap items-center justify-between gap-2">
-            <h2 className="text-sm font-bold uppercase tracking-wide">
-              {n.path}
-              <span className="ml-2 text-xs font-normal normal-case text-[var(--text-mid)]">{n.items.length} item(s)</span>
-            </h2>
-            <Button variant="secondary" disabled={busy !== null}
-              onClick={() => { setAdding(adding === n.id ? null : n.id); setAddForm({ title: '', handle: '', badge: 'NEW', imageRef: '', imageUrl: '' }) }}>
-              <Plus className="h-4 w-4" aria-hidden="true" /> Add item
-            </Button>
-          </div>
+      {parents.length > 0 && (
+        <div className="overflow-hidden rounded-2xl border border-[var(--border-primary)] bg-[var(--bg-white)]">
+          {parents.map(({ parent, groups }) => {
+            const pOpen = openParents.has(parent)
+            const count = groups.reduce((a, g) => a + g.items.length, 0)
+            return (
+              <div key={parent} className="border-b border-[var(--border-soft)] last:border-b-0">
+                {/* ── parent: SHOP WOMEN / SHOP MEN — the drawer's top accordions ── */}
+                <button type="button" onClick={() => setOpenParents(s => toggle(s, parent))}
+                  className="flex w-full items-center justify-between px-4 py-3.5 text-left hover:bg-[var(--bg-page-alt)] sm:px-5">
+                  <span className="text-sm font-bold uppercase tracking-wider">{parent}</span>
+                  <span className="flex items-center gap-2 text-xs text-[var(--text-mid)]">
+                    {count} items
+                    {pOpen ? <ChevronDown className="h-4 w-4" aria-hidden="true" /> : <ChevronRight className="h-4 w-4" aria-hidden="true" />}
+                  </span>
+                </button>
 
-          {adding === n.id && (
-            <div className="mb-3 flex flex-wrap items-center gap-2 rounded-xl border border-dashed border-[var(--border-primary)] bg-[var(--bg-page-alt)] p-3">
-              <label className="relative grid h-11 w-11 shrink-0 cursor-pointer place-items-center overflow-hidden rounded-lg border border-dashed border-[var(--border-primary)] bg-[var(--bg-white)]">
-                {addForm.imageUrl
-                  ? <img src={addForm.imageUrl} alt="" className="h-full w-full object-cover" />
-                  : <ImagePlus className="h-4 w-4 text-[var(--text-mid)]" aria-hidden="true" />}
-                <input type="file" accept="image/*" className="sr-only" disabled={busy !== null}
-                  onChange={async ev => {
-                    const f = ev.target.files?.[0]
-                    ev.target.value = ''
-                    if (!f) return
-                    const up = await uploadImage(f, addForm.title, `add-img:${n.id}`)
-                    if (up) setAddForm(fm => ({ ...fm, ...up }))
-                  }} />
-                {busy === `add-img:${n.id}` && <span className="absolute inset-0 grid place-items-center bg-[var(--bg-white)]/80"><Spinner /></span>}
-              </label>
-              <input className={`${inputClass} w-44 flex-1`} placeholder="Label" value={addForm.title}
-                onChange={ev => setAddForm(fm => ({ ...fm, title: ev.target.value }))} />
-              <CollectionPicker className="w-56 flex-1" value={addForm.handle} placeholder="Search collection…"
-                onChange={handle => setAddForm(fm => ({ ...fm, handle }))} />
-              <input className={`${inputClass} w-24`} placeholder="Badge" value={addForm.badge}
-                onChange={ev => setAddForm(fm => ({ ...fm, badge: ev.target.value }))} />
-              <Button disabled={busy !== null || !addForm.title.trim() || !addForm.handle.trim()}
-                onClick={async () => {
-                  const ok = await post({ action: 'add', target: n.id, ...addForm }, `add:${n.id}`)
-                  if (ok) setAdding(null)
-                }}>
-                {busy === `add:${n.id}` ? <Spinner /> : <Plus className="h-4 w-4" aria-hidden="true" />} Add
-              </Button>
-            </div>
-          )}
+                {pOpen && groups.map(g => {
+                  const gOpen = openGroups.has(g.id)
+                  return (
+                    <div key={g.id} className="border-t border-[var(--border-soft)]">
+                      {/* ── sub-group: All Tops / All Bottoms ── */}
+                      <div className="flex items-center justify-between bg-[var(--bg-page-alt)] px-4 py-2 pl-7 sm:px-5 sm:pl-9">
+                        <button type="button" onClick={() => setOpenGroups(s => toggle(s, g.id))}
+                          className="flex flex-1 items-center gap-2 text-left text-sm font-semibold">
+                          {gOpen ? <ChevronDown className="h-3.5 w-3.5" aria-hidden="true" /> : <ChevronRight className="h-3.5 w-3.5" aria-hidden="true" />}
+                          {g.label}
+                          <span className="text-xs font-normal text-[var(--text-mid)]">{g.items.length}</span>
+                        </button>
+                        <button type="button" disabled={busy !== null}
+                          onClick={() => {
+                            setOpenGroups(s => new Set(s).add(g.id))
+                            setAdding(adding === g.id ? null : g.id)
+                            setAddForm({ title: '', handle: '', badge: 'NEW', imageRef: '', imageUrl: '' })
+                          }}
+                          className="inline-flex items-center gap-1 rounded-md px-2 py-1 text-xs font-semibold text-[var(--text-mid)] hover:bg-[var(--bg-muted)]">
+                          <Plus className="h-3.5 w-3.5" aria-hidden="true" /> Add
+                        </button>
+                      </div>
 
-          <ul className="divide-y divide-[var(--border-soft)]">
-            {n.items.map(item => {
-              const e = edits[item.id] ?? {}
-              return (
-                <li key={item.id} className="flex flex-wrap items-center gap-2.5 py-2.5">
-                  <label className="relative grid h-11 w-11 shrink-0 cursor-pointer place-items-center overflow-hidden rounded-lg border border-[var(--border-soft)] bg-[var(--bg-page-alt)]">
-                    {e.imageUrl
-                      ? <img src={e.imageUrl} alt="" className="h-full w-full object-cover" />
-                      : item.hasImage
-                        ? <span className="text-[9px] font-bold text-[var(--text-mid)]">IMG</span>
-                        : <AlertTriangle className="h-4 w-4 text-[var(--warning-mid,#b45309)]" aria-hidden="true" />}
-                    <input type="file" accept="image/*" className="sr-only" disabled={busy !== null}
-                      onChange={async ev => {
-                        const f = ev.target.files?.[0]
-                        ev.target.value = ''
-                        if (!f) return
-                        const up = await uploadImage(f, e.title ?? item.title, `img:${item.id}`)
-                        if (up) patchEdit(item.id, up)
-                      }} />
-                    {busy === `img:${item.id}` && <span className="absolute inset-0 grid place-items-center bg-[var(--bg-white)]/80"><Spinner /></span>}
-                  </label>
+                      {gOpen && adding === g.id && (
+                        <div className="flex flex-wrap items-center gap-2 border-t border-[var(--border-soft)] bg-[var(--brand-tint)] px-4 py-3 pl-7 sm:pl-9">
+                          <label className="relative grid h-10 w-10 shrink-0 cursor-pointer place-items-center overflow-hidden rounded-lg border border-dashed border-[var(--border-primary)] bg-[var(--bg-white)]">
+                            {addForm.imageUrl
+                              ? <img src={addForm.imageUrl} alt="" className="h-full w-full object-cover" />
+                              : <ImagePlus className="h-4 w-4 text-[var(--text-mid)]" aria-hidden="true" />}
+                            <input type="file" accept="image/*" className="sr-only" disabled={busy !== null}
+                              onChange={async ev => {
+                                const f = ev.target.files?.[0]
+                                ev.target.value = ''
+                                if (!f) return
+                                const up = await uploadImage(f, addForm.title, `add-img:${g.id}`)
+                                if (up) setAddForm(fm => ({ ...fm, ...up }))
+                              }} />
+                            {busy === `add-img:${g.id}` && <span className="absolute inset-0 grid place-items-center bg-[var(--bg-white)]/80"><Spinner /></span>}
+                          </label>
+                          <input className={`${inputClass} w-40 flex-1`} placeholder="Label" value={addForm.title}
+                            onChange={ev => setAddForm(fm => ({ ...fm, title: ev.target.value }))} />
+                          <CollectionPicker className="w-52 flex-1" value={addForm.handle} placeholder="Search collection…"
+                            onChange={handle => setAddForm(fm => ({ ...fm, handle }))} />
+                          <input className={`${inputClass} w-20`} placeholder="Badge" value={addForm.badge}
+                            onChange={ev => setAddForm(fm => ({ ...fm, badge: ev.target.value }))} />
+                          <Button size="sm" disabled={busy !== null || !addForm.title.trim() || !addForm.handle.trim()}
+                            onClick={async () => {
+                              const ok = await post({ action: 'add', target: g.id, ...addForm }, `add:${g.id}`)
+                              if (ok) setAdding(null)
+                            }}>
+                            {busy === `add:${g.id}` ? <Spinner /> : <Plus className="h-4 w-4" aria-hidden="true" />} Add
+                          </Button>
+                        </div>
+                      )}
 
-                  <input className={`${inputClass} w-44 flex-1`} value={e.title ?? item.title}
-                    onChange={ev => patchEdit(item.id, { title: ev.target.value })} />
-                  <CollectionPicker className="w-56 flex-1" value={e.handle ?? handleOf(item.url)} placeholder="Search collection…"
-                    onChange={handle => patchEdit(item.id, { handle })} />
-                  <input className={`${inputClass} w-24`} placeholder="Badge" value={e.badge ?? item.badge}
-                    onChange={ev => patchEdit(item.id, { badge: ev.target.value })} />
+                      {gOpen && g.items.map(item => {
+                        const e = edits[item.id] ?? {}
+                        const thumb = thumbFor(item, e)
+                        const isEditing = editingItem === item.id
+                        return (
+                          <div key={item.id} className="border-t border-[var(--border-soft)]">
+                            {/* ── item row, styled like the drawer's own rows ── */}
+                            <button type="button"
+                              onClick={() => setEditingItem(isEditing ? null : item.id)}
+                              className={`flex w-full items-center gap-3 px-4 py-2 pl-7 text-left hover:bg-[var(--bg-page-alt)] sm:px-5 sm:pl-9 ${isEditing ? 'bg-[var(--bg-page-alt)]' : ''}`}>
+                              {thumb
+                                ? <img src={thumb} alt="" className="h-9 w-9 shrink-0 rounded-md object-cover" loading="lazy" />
+                                : <span className="grid h-9 w-9 shrink-0 place-items-center rounded-md bg-[var(--bg-muted)]">
+                                    <AlertTriangle className="h-4 w-4 text-[var(--warning-mid,#b45309)]" aria-hidden="true" />
+                                  </span>}
+                              <span className="min-w-0 flex-1">
+                                <span className="flex items-center gap-2">
+                                  <span className="truncate text-sm">{e.title ?? item.title}</span>
+                                  <BadgePill text={e.badge ?? item.badge} />
+                                </span>
+                                <span className="block truncate text-xs text-[var(--text-mid)]">/{e.handle ?? handleOf(item.url)}</span>
+                              </span>
+                              {dirty(item) && <span className="rounded-full bg-[var(--warning-bg,#fef6e7)] px-2 py-0.5 text-[10px] font-bold text-[var(--warning-mid,#b45309)]">UNSAVED</span>}
+                              {isEditing ? <ChevronDown className="h-4 w-4 shrink-0 text-[var(--text-mid)]" aria-hidden="true" /> : <ChevronRight className="h-4 w-4 shrink-0 text-[var(--text-mid)]" aria-hidden="true" />}
+                            </button>
 
-                  <div className="flex items-center gap-1.5">
-                    {(e.badge ?? item.badge) && <Tag tone="success">{e.badge ?? item.badge}</Tag>}
-                    <Button variant="secondary" disabled={busy !== null || !dirty(item)}
-                      onClick={() => void saveItem(item)}>
-                      {busy === `save:${item.id}` ? <Spinner /> : <Save className="h-4 w-4" aria-hidden="true" />} Save
-                    </Button>
-                    <button type="button" disabled={busy !== null}
-                      onClick={() => setConfirmRemove({ id: item.id, title: e.title ?? item.title })}
-                      className="rounded-lg p-2 text-[var(--text-mid)] hover:bg-[var(--bg-muted)]">
-                      <Trash2 className="h-4 w-4" aria-hidden="true" />
-                      <span className="sr-only">Remove {item.title}</span>
-                    </button>
-                  </div>
-                </li>
-              )
-            })}
-            {n.items.length === 0 && <li className="py-2.5 text-sm text-[var(--text-tertiary)]">empty</li>}
-          </ul>
-        </section>
-      ))}
+                            {isEditing && (
+                              <div className="flex flex-wrap items-center gap-2 border-t border-dashed border-[var(--border-soft)] bg-[var(--bg-page-alt)] px-4 py-3 pl-7 sm:pl-9">
+                                <label className="relative grid h-10 w-10 shrink-0 cursor-pointer place-items-center overflow-hidden rounded-lg border border-[var(--border-soft)] bg-[var(--bg-white)]">
+                                  {thumb
+                                    ? <img src={thumb} alt="" className="h-full w-full object-cover" />
+                                    : <ImagePlus className="h-4 w-4 text-[var(--text-mid)]" aria-hidden="true" />}
+                                  <input type="file" accept="image/*" className="sr-only" disabled={busy !== null}
+                                    onChange={async ev => {
+                                      const f = ev.target.files?.[0]
+                                      ev.target.value = ''
+                                      if (!f) return
+                                      const up = await uploadImage(f, e.title ?? item.title, `img:${item.id}`)
+                                      if (up) patchEdit(item.id, up)
+                                    }} />
+                                  {busy === `img:${item.id}` && <span className="absolute inset-0 grid place-items-center bg-[var(--bg-white)]/80"><Spinner /></span>}
+                                </label>
+                                <input className={`${inputClass} w-40 flex-1`} value={e.title ?? item.title} placeholder="Label"
+                                  onChange={ev => patchEdit(item.id, { title: ev.target.value })} />
+                                <CollectionPicker className="w-52 flex-1" value={e.handle ?? handleOf(item.url)} placeholder="Search collection…"
+                                  onChange={handle => patchEdit(item.id, { handle })} />
+                                <input className={`${inputClass} w-20`} value={e.badge ?? item.badge} placeholder="Badge"
+                                  onChange={ev => patchEdit(item.id, { badge: ev.target.value })} />
+                                <Button size="sm" disabled={busy !== null || !dirty(item)} onClick={() => void saveItem(item)}>
+                                  {busy === `save:${item.id}` ? <Spinner /> : <Save className="h-4 w-4" aria-hidden="true" />} Save
+                                </Button>
+                                <button type="button" disabled={busy !== null}
+                                  onClick={() => setConfirmRemove({ id: item.id, title: e.title ?? item.title })}
+                                  className="rounded-lg p-2 text-[var(--text-mid)] hover:bg-[var(--bg-muted)]">
+                                  <Trash2 className="h-4 w-4" aria-hidden="true" />
+                                  <span className="sr-only">Remove {item.title}</span>
+                                </button>
+                              </div>
+                            )}
+                          </div>
+                        )
+                      })}
+                      {gOpen && g.items.length === 0 && adding !== g.id && (
+                        <p className="border-t border-[var(--border-soft)] px-4 py-2 pl-7 text-sm text-[var(--text-tertiary)] sm:pl-9">empty</p>
+                      )}
+                    </div>
+                  )
+                })}
+              </div>
+            )
+          })}
+        </div>
+      )}
 
       <Modal open={confirmRemove !== null} onClose={() => setConfirmRemove(null)} title="Remove from the drawer menu?">
         <p className="text-sm">

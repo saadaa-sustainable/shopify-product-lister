@@ -105,6 +105,14 @@ export function suggestTarget(tree: NavNode[], gender: 'women' | 'men', part: 't
 
 export const collectionUrl = (handle: string) => `shopify://collections/${handle}`
 
+/** shopify://shop_images/<name> -> the store's public CDN url (prefix verified from live nav markup). */
+const FILES_CDN = 'https://cdn.shopify.com/s/files/1/0450/3476/6485/files/'
+export function shopImageUrl(ref: string): string {
+  const m = /^shopify:\/\/shop_images\/(.+)$/.exec(ref.trim())
+  return m ? FILES_CDN + encodeURIComponent(m[1]) : ''
+}
+
+
 export function itemBlock(draft: NavDraft) {
   return {
     type: 'category_item',

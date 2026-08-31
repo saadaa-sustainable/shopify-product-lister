@@ -151,3 +151,15 @@ describe('labelFromCollection', () => {
     expect(labelFromCollection('Airy Linen Wide Leg Pant')).toBe('Airy Linen Wide Leg Pant')
   })
 })
+
+describe('shopImageUrl', () => {
+  const { shopImageUrl } = jest.requireActual('../nav-entries') as typeof import('../nav-entries')
+  it('maps a shop_images ref to the store CDN', () => {
+    expect(shopImageUrl('shopify://shop_images/1_43.webp'))
+      .toBe('https://cdn.shopify.com/s/files/1/0450/3476/6485/files/1_43.webp')
+  })
+  it('returns empty for anything else', () => {
+    expect(shopImageUrl('')).toBe('')
+    expect(shopImageUrl('https://cdn.shopify.com/x.webp')).toBe('')
+  })
+})
