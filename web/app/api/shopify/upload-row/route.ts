@@ -4,6 +4,7 @@ import { getSessionUser } from '@/lib/auth'
 import { logChange } from '@/lib/change-log'
 import { buildMetafieldValue, MetafieldValueError, UnsupportedMetafieldType } from '@/lib/metafield-builder'
 import { buildProductPayload, metafieldColumns, DEFAULT_TEMPLATE_SUFFIX } from '@/lib/product-payload'
+import { familyCodeFromTags, syncFamilyVariants } from '@/lib/family-variants'
 import type { ProductRow } from '@/context/wizard'
 import type { UploadOutcome, MetafieldOutcome } from '@/context/wizard'
 
@@ -158,13 +159,29 @@ export async function POST(req: NextRequest) {
 
         await Promise.all([runMetafields(), runCategory(), runPublish()])
 
+        // Phase 5 — colour family. Every sibling carrying the style-code tag
+        // gets the same ordered product_variants list, new colour included, so
+        // the storefront colour picker agrees on every product right away.
+        // Idempotent: siblings already carrying the list are left untouched.
+        let familySync: UploadOutcome['familySync']
+        const familyCode = familyCodeFromTags(enrichedTags ?? [])
+        if (familyCode) {
+          send('progress', { phase: 5, message: `Linking colour family ${familyCode}…` })
+          try {
+            const r = await syncFamilyVariants(client, familyCode, { includeIds: [ownerGid] })
+            familySync = { code: familyCode, members: r.members, updated: r.updated, error: r.errors.length ? r.errors.join('; ') : undefined }
+          } catch (e) {
+            familySync = { code: familyCode, members: 0, updated: 0, error: e instanceof Error ? e.message : String(e) }
+          }
+        }
+
         const anyMfError   = mfOutcomes.some(m => m.status === 'error')
         const anyChanError = channelsErrors.length > 0
-        const status = anyMfError || anyChanError ? 'partial' : 'success'
+        const status = anyMfError || anyChanError || familySync?.error ? 'partial' : 'success'
 
         const outcome: UploadOutcome = {
           rowIndex, productName, status, shopifyId, handle,
-          metafields: mfOutcomes, channelsPublished, channelsErrors, categorySet, categoryErrors,
+          metafields: mfOutcomes, channelsPublished, channelsErrors, categorySet, categoryErrors, familySync,
         }
         send('outcome', outcome)
 
@@ -175,7 +192,7 @@ export async function POST(req: NextRequest) {
           caller?.name ?? 'Unknown',
           caller?.role ?? '',
           'Product Created',
-          `"${productName}" (${handle}) — id ${shopifyId}, metafields ${mfOk}/${mfOutcomes.length}, channels ${channelsPublished}${status === 'partial' ? ' [partial]' : ''}`,
+          `"${productName}" (${handle}) — id ${shopifyId}, metafields ${mfOk}/${mfOutcomes.length}, channels ${channelsPublished}${familySync ? `, family ${familySync.code} ${familySync.error ? 'FAILED' : `${familySync.members} linked`}` : ''}${status === 'partial' ? ' [partial]' : ''}`,
         )
       } catch (e) {
         const outcome: UploadOutcome = { rowIndex, productName, status: 'error', productError: String(e), metafields: [], channelsPublished: 0, channelsErrors: [], categoryErrors: [] }

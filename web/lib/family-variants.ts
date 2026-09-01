@@ -1,0 +1,168 @@
+import type { ShopifyClient } from '@/lib/shopify-client'
+
+/**
+ * Colour family = every Shopify product carrying the same style-code tag
+ * (SDCP, SMANJ, SUOST…). Each colour is its own product, and the storefront's
+ * colour picker reads `custom.product_variants` — a list of product references
+ * that must name the WHOLE family in ONE shared order on EVERY member, or the
+ * swatches differ from product to product.
+ *
+ * This module keeps that list in sync: the Excel upload calls it after every
+ * row (so a new colour appears on all its siblings the moment it lands), and
+ * the Master Hub exposes it as a one-click repair for families that drifted.
+ */
+
+export const FAMILY_TAG_RE = /^(SD|SM|SU)[A-Z]{2,}$/
+
+/** The style-code tag among a product's tags, or null. */
+export function familyCodeFromTags(tags: readonly string[]): string | null {
+  return tags.map(t => t.trim()).find(t => FAMILY_TAG_RE.test(t)) ?? null
+}
+
+export interface FamilyMember {
+  id: string
+  createdAt: string
+  status: string
+  /** The product's current custom.product_variants list (may be stale/partial). */
+  list: string[]
+}
+
+/**
+ * The shared order for a family: the longest list any member already carries
+ * is the base (ties → the older product), trimmed to current members and
+ * de-duplicated; members it misses are appended by creation date. Preserves
+ * the order the team arranged by hand while never dropping a live sibling.
+ */
+export function canonicalFamilyOrder(members: FamilyMember[]): string[] {
+  const ids = new Set(members.map(m => m.id))
+  const byCreated = [...members].sort((a, b) => a.createdAt.localeCompare(b.createdAt) || a.id.localeCompare(b.id))
+  const base = byCreated.reduce<string[]>((best, m) => (m.list.length > best.length ? m.list : best), [])
+  const order: string[] = []
+  const seen = new Set<string>()
+  for (const id of base) {
+    if (ids.has(id) && !seen.has(id)) { order.push(id); seen.add(id) }
+  }
+  for (const m of byCreated) {
+    if (!seen.has(m.id)) { order.push(m.id); seen.add(m.id) }
+  }
+  return order
+}
+
+export interface FamilySyncResult {
+  code: string
+  /** Live (active + draft) products in the family. */
+  members: number
+  /** Products whose list actually changed. */
+  updated: number
+  /** The shared order that now sits on every member. */
+  order: string[]
+  errors: string[]
+}
+
+interface ProductNode {
+  id: string
+  status: string
+  createdAt: string
+  tags: string[]
+  metafield: { value: string } | null
+}
+
+const FAMILY_QUERY = `
+  query Family($query: String!, $cursor: String) {
+    products(first: 250, query: $query, after: $cursor) {
+      edges { node { id status createdAt tags metafield(namespace: "custom", key: "product_variants") { value } } }
+      pageInfo { hasNextPage endCursor }
+    }
+  }
+`
+
+const NODES_QUERY = `
+  query FamilyNodes($ids: [ID!]!) {
+    nodes(ids: $ids) {
+      ... on Product { id status createdAt tags metafield(namespace: "custom", key: "product_variants") { value } }
+    }
+  }
+`
+
+const SET_MUTATION = `
+  mutation SetFamily($metafields: [MetafieldsSetInput!]!) {
+    metafieldsSet(metafields: $metafields) { metafields { namespace key } userErrors { field message } }
+  }
+`
+
+function parseList(raw: string | null | undefined): string[] {
+  if (!raw) return []
+  try {
+    const v = JSON.parse(raw)
+    return Array.isArray(v) ? v.filter((x): x is string => typeof x === 'string') : []
+  } catch {
+    return []
+  }
+}
+
+const toMember = (n: ProductNode): FamilyMember => ({
+  id: n.id, createdAt: n.createdAt, status: n.status, list: parseList(n.metafield?.value),
+})
+
+/**
+ * Rewrites `custom.product_variants` on every live member of the family so all
+ * of them carry the same ordered list. Archived products leave the list.
+ *
+ * `includeIds`: products that must be treated as members even if Shopify's
+ * search index hasn't caught up yet — the product a row just created is not
+ * findable by tag for a few seconds, and that is exactly the one to add.
+ */
+export async function syncFamilyVariants(
+  client: ShopifyClient,
+  code: string,
+  opts: { includeIds?: string[] } = {},
+): Promise<FamilySyncResult> {
+  const errors: string[] = []
+  const byId = new Map<string, FamilyMember>()
+
+  const query = `tag:"${code.replace(/\\/g, '\\\\').replace(/"/g, '\\"')}"`
+  let cursor: string | null = null
+  for (;;) {
+    const page: { products: { edges: { node: ProductNode }[]; pageInfo: { hasNextPage: boolean; endCursor: string | null } } } =
+      await client.graphql(FAMILY_QUERY, { query, cursor })
+    for (const { node } of page.products.edges) {
+      // Tag search is a prefix match — keep only exact carriers of the code.
+      if (node.tags.includes(code) && node.status !== 'ARCHIVED') byId.set(node.id, toMember(node))
+    }
+    if (!page.products.pageInfo.hasNextPage) break
+    cursor = page.products.pageInfo.endCursor
+  }
+
+  const missing = (opts.includeIds ?? []).filter(id => !byId.has(id))
+  if (missing.length) {
+    const res: { nodes: (ProductNode | null)[] } = await client.graphql(NODES_QUERY, { ids: missing })
+    for (const node of res.nodes) {
+      if (node?.id && node.status !== 'ARCHIVED') byId.set(node.id, toMember(node))
+    }
+  }
+
+  const members = [...byId.values()]
+  if (members.length === 0) {
+    return { code, members: 0, updated: 0, order: [], errors: [`No live products carry the tag ${code}`] }
+  }
+
+  const order = canonicalFamilyOrder(members)
+  const value = JSON.stringify(order)
+  const stale = members.filter(m => JSON.stringify(m.list) !== value)
+
+  for (let i = 0; i < stale.length; i += 25) {
+    const chunk = stale.slice(i, i + 25)
+    try {
+      const res: { metafieldsSet: { userErrors: { field: string[] | null; message: string }[] } } = await client.graphql(SET_MUTATION, {
+        metafields: chunk.map(m => ({
+          ownerId: m.id, namespace: 'custom', key: 'product_variants', type: 'list.product_reference', value,
+        })),
+      })
+      for (const e of res.metafieldsSet.userErrors ?? []) errors.push(e.message)
+    } catch (e) {
+      errors.push(e instanceof Error ? e.message : String(e))
+    }
+  }
+
+  return { code, members: members.length, updated: errors.length ? 0 : stale.length, order, errors }
+}

@@ -180,6 +180,14 @@ export default function StepResults() {
                 <span>Metafields: {o.metafields.filter(m => m.status === 'ok').length}/{o.metafields.length}</span>
               )}
               <span>Channels: {o.channelsPublished}</span>
+              {o.familySync && (
+                <span
+                  title={o.familySync.error ?? `${o.familySync.updated} sibling(s) rewritten`}
+                  style={o.familySync.error ? { color: 'var(--error-text)' } : undefined}
+                >
+                  Family {o.familySync.code}: {o.familySync.error ? 'sync failed' : `${o.familySync.members} linked`}
+                </span>
+              )}
             </div>
             {adminLink(o.shopifyId) && (
               <a href={adminLink(o.shopifyId)!} target="_blank" rel="noopener noreferrer"

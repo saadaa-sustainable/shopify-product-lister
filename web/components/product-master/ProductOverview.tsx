@@ -1,9 +1,64 @@
 'use client'
 
 import { useEffect, useState } from 'react'
-import { ExternalLink, ImageOff, Loader2, X } from 'lucide-react'
+import { ExternalLink, ImageOff, Link2, Loader2, X } from 'lucide-react'
+import { useToast } from '@/components/ui/Toast'
 import { sizeRank, type OverviewItem, type OverviewSize } from '@/lib/master-hub'
+import { FAMILY_TAG_RE } from '@/lib/family-variants'
 import { fetchLiveInventory } from './api'
+
+/**
+ * "Sync colour list" — rewrites custom.product_variants on every live product
+ * of this family so all of them carry the same ordered sibling list. Two-step
+ * button: first click arms it, second click writes to Shopify.
+ */
+function SyncFamilyButton({ code, count }: { code: string; count: number }) {
+  const toast = useToast()
+  const [armed, setArmed] = useState(false)
+  const [busy, setBusy] = useState(false)
+  if (!FAMILY_TAG_RE.test(code)) return null
+
+  const run = async () => {
+    if (!armed) { setArmed(true); return }
+    setBusy(true)
+    try {
+      const res = await fetch('/api/shopify/family-variants', {
+        method: 'POST', headers: { 'Content-Type': 'application/json' }, body: JSON.stringify({ code }),
+      })
+      const body = await res.json()
+      if (!res.ok) throw new Error(body.error ?? `HTTP ${res.status}`)
+      if (body.errors?.length) throw new Error(body.errors.join('; '))
+      toast.show(
+        body.updated === 0
+          ? `${code}: all ${body.members} products already share the same colour list.`
+          : `${code}: colour list written to ${body.updated} of ${body.members} products.`,
+        { tone: 'success' },
+      )
+    } catch (e) {
+      toast.show(e instanceof Error ? e.message : 'Sync failed', { tone: 'error' })
+    } finally {
+      setBusy(false); setArmed(false)
+    }
+  }
+
+  return (
+    <button
+      type="button"
+      onClick={run}
+      onBlur={() => { if (!busy) setArmed(false) }}
+      disabled={busy}
+      title="Write the same ordered colour list (custom.product_variants) to every live product in this family"
+      className={`inline-flex items-center gap-1.5 rounded-[8px] border px-2.5 py-1 text-[11px] font-semibold transition-colors disabled:opacity-50 ${
+        armed
+          ? 'border-[#F0A732] bg-[#F0A732] text-white hover:bg-[#DE9520]'
+          : 'border-[#E7E2D2] bg-[#FBFAF6] text-[#6B5F58] hover:bg-white hover:border-[#C9A882]/60'
+      }`}
+    >
+      {busy ? <Loader2 size={12} className="animate-spin" aria-hidden /> : <Link2 size={12} aria-hidden />}
+      {busy ? 'Syncing…' : armed ? `Write to ${count || 'all'} products — confirm` : 'Sync colour list'}
+    </button>
+  )
+}
 
 interface ProductOverviewProps {
   baseSku: string
@@ -52,9 +107,12 @@ export function ProductOverview({ baseSku, productType, items, loading = false, 
               </span>
             </p>
           </div>
-          <button type="button" onClick={onClose} className="text-[#9A9384] hover:text-[#161513] transition-colors" aria-label="Close">
-            <X size={16} />
-          </button>
+          <div className="flex shrink-0 items-center gap-2">
+            <SyncFamilyButton code={baseSku} count={items.length} />
+            <button type="button" onClick={onClose} className="text-[#9A9384] hover:text-[#161513] transition-colors" aria-label="Close">
+              <X size={16} />
+            </button>
+          </div>
         </div>
 
         <div className="flex-1 overflow-y-auto px-5 py-4">

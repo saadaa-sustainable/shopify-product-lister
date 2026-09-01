@@ -29,6 +29,8 @@ export interface UploadOutcome {
   channelsErrors: string[]
   categorySet?: string
   categoryErrors: string[]
+  /** Colour family (style-code tag) whose product_variants list was re-synced. */
+  familySync?: { code: string; members: number; updated: number; error?: string }
 }
 
 interface WizardState {
