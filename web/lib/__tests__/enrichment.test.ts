@@ -1,6 +1,7 @@
 import {
   fitTags,
   fabricTags,
+  masterCategoryCode,
   masterCategoryTag,
   productTypeFromTitle,
   subCategoryRule,
@@ -169,5 +170,29 @@ describe('master category axis', () => {
 
   it('classifies a dress as topwear, which keyword matching got wrong', () => {
     expect(suggestTags('Women Airy Linen Flared Dress', '')).toContain('Women Topwear')
+  })
+})
+
+
+describe('axis abbreviations', () => {
+  it('tags the sub-category code alongside its label', () => {
+    const tags = suggestTags('Women Black Airy Linen V-Neck Short Kurta', 'SDAVSK')
+    expect(tags).toEqual(expect.arrayContaining(['Kurta', 'KUR']))
+  })
+
+  it.each([
+    ['Women', 'Women Airy Linen Shirt', 'WTW'],
+    ['Women', 'Women Viscose Palazzo Pants', 'WBW'],
+    ['Men', 'Men Better Cotton Full Sleeve Shirt', 'MTW'],
+    ['Men', 'Men Cotton Shorts', 'MBW'],
+    ['Unisex', 'Unisex Round Neck Sweatshirts', 'ALL'],
+    ['Women', 'TOTE BAGS', 'ACS'],
+  ])('%s / %s -> %s', (gender, title, code) => {
+    expect(masterCategoryCode(gender, subCategoryRule(title))).toBe(code)
+  })
+
+  it('emits all four axis codes for a fully described product', () => {
+    const tags = suggestTags('Women White Airy Linen Flared Dress', 'SDAFD', undefined, 'Flared Fit')
+    expect(tags).toEqual(expect.arrayContaining(['WTW', 'DRS', 'ALI', 'FLR']))
   })
 })

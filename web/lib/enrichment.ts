@@ -168,6 +168,22 @@ export const MASTER_CATEGORY_CODES: Record<string, string> = {
 const ACCESSORY_SUBS: SubCategory[] = ['Tote Bag', 'Manifestation Diary']
 const BOTTOMWEAR_SUBS: SubCategory[] = ['Pant', 'Shorts']
 
+/** Sub Category abbreviations, straight from the sheet. */
+export const SUB_CATEGORY_CODES: Record<SubCategory, string> = {
+  'Kurta': 'KUR',
+  'Top': 'TOP',
+  'Shirt': 'SHI',
+  'T-Shirt': 'TSH',
+  'Pant': 'PAN',
+  'Shorts': 'SHO',
+  'Coord set': 'COO',
+  'Tote Bag': 'TBA',
+  'Dress': 'DRS',
+  'Winter wear': 'WWR',
+  'Jacket': 'JKT',
+  'Manifestation Diary': 'MDI',
+}
+
 /** 'Topwear' | 'Bottomwear' | 'Accessories', or null when the sub is unknown. */
 export function wearTypeFromSub(sub: SubCategory | null): 'Topwear' | 'Bottomwear' | 'Accessories' | null {
   if (!sub) return null
@@ -183,6 +199,16 @@ export function masterCategoryTag(gender: string, sub: SubCategory | null): stri
   if (wear === 'Accessories') return 'Accessories'
   if (!['Men', 'Women', 'Unisex'].includes(gender)) return null
   return `${gender} ${wear}`
+}
+
+/** Master Category abbreviation — WTW / WBW / MTW / MBW / ACS / ALL. */
+export function masterCategoryCode(gender: string, sub: SubCategory | null): string | null {
+  const wear = wearTypeFromSub(sub)
+  if (!wear) return null
+  if (wear === 'Accessories') return MASTER_CATEGORY_CODES['Accessories']
+  if (gender === 'Unisex') return MASTER_CATEGORY_CODES['All']
+  if (gender !== 'Men' && gender !== 'Women') return null
+  return MASTER_CATEGORY_CODES[`${gender}'s ${wear}`] ?? null
 }
 
 /** The store's sub-category for a title, or null when nothing matches. */
@@ -252,12 +278,14 @@ export function suggestTags(title: string, existingTags = '', enriched?: EnrichR
   if (['Men','Women','Unisex'].includes(r.gender)) tags.push(r.gender)
   const master = masterCategoryTag(r.gender, sub)
   if (master) tags.push(master)
+  const masterCode = masterCategoryCode(r.gender, sub)
+  if (masterCode) tags.push(masterCode)
   tags.push(...fabricTags(title))
   const colour = colourTag(title)
   if (colour) tags.push(colour)
   tags.push(...fitTags(fit, title))
   if (sub) {
-    tags.push(sub)
+    tags.push(sub, SUB_CATEGORY_CODES[sub])
     if (['Men','Women','Unisex'].includes(r.gender)) tags.push(`${r.gender} ${sub}`)
   }
 
