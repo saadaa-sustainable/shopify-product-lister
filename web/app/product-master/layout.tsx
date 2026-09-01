@@ -12,7 +12,7 @@ export default async function ProductMasterLayout({ children }: { children: Reac
   return (
     <AppShell
       title="Master Hub"
-      subtitle="The nomenclature masters — Shopify-synced product warehouse plus every taxonomy dimension and its codes"
+      subtitle="The nomenclature masters — Shopify-synced product warehouse plus the product taxonomy and its codes"
       user={user}
       current="product-master"
       headerActions={<KnowMoreButton />}

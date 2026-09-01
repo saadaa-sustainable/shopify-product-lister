@@ -96,12 +96,15 @@ export interface DimensionTab {
   hint: string
 }
 
+/**
+ * Only the axes that describe products and feed tag abbreviations. The DAM's
+ * Master Hub also carries Core Theme and Visual Format (video-workflow
+ * vocabularies); those stay in the DAM — the Lister has no use for them.
+ */
 export const DIMENSION_TABS: DimensionTab[] = [
   { kind: 'sub_category', tab: 'Sub Category Master', title: 'Sub Category', linked: true, overviewField: 'sub_category', hint: 'Shopify-linked — derived from product tags.' },
   { kind: 'fabric', tab: 'Fabric Master', title: 'Fabric Focused', linked: true, overviewField: 'fabric', hint: 'Shopify-linked — derived from product tags.' },
   { kind: 'fit', tab: 'Size Focused Master', title: 'Size / Fit Focused', linked: true, overviewField: 'fit', hint: 'Shopify-linked — derived from product tags.' },
-  { kind: 'core_theme', tab: 'Core Theme Master', title: 'Core Theme (Type of Video)', linked: false, hint: 'Workflow-only — feeds the DAM’s Core Theme dropdowns.' },
-  { kind: 'visual_format', tab: 'Visual Format Master', title: 'Visual Format', linked: false, hint: 'Workflow-only — feeds the DAM’s Visual Format dropdowns.' },
   { kind: 'master_category', tab: 'Master Category', title: 'Master Category', linked: false, overviewField: 'category', hint: 'Derived from the product type by the category rule — reference list.' },
 ]
 

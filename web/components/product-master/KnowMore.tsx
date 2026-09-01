@@ -30,9 +30,10 @@ export function KnowMoreButton() {
 
       <Modal open={open} onClose={() => setOpen(false)} title="Master Hub" width={760}>
         <p className="-mt-2 mb-5 text-[13px] leading-relaxed text-[var(--text-tertiary)]">
-          The nomenclature masters — the Shopify-synced product warehouse plus every taxonomy dimension
-          (master category, sub category, fabric, fit, Core Theme, Visual Format) with its codes. The same
-          table the DAM reads, live: a value added or retired here is in both apps at once.
+          The nomenclature masters — the Shopify-synced product warehouse plus the product taxonomy
+          (master category, sub category, fabric, fit) with its codes. The same table the DAM reads, live:
+          a value added or retired here is in both apps at once. The DAM&apos;s video-workflow vocabularies
+          (Core Theme, Visual Format) live in the DAM&apos;s Master Hub only.
         </p>
 
         <Section tag="Where the data comes from">
@@ -50,9 +51,9 @@ export function KnowMoreButton() {
         </Section>
 
         <Section tag="Master tabs (the taxonomy hub)">
-          <li><strong>One tab per dimension</strong> · Sub Category / Fabric / Size Focused / Core Theme / Visual Format / Master Category — each with <strong>Cards, Rows and Kanban</strong> views. Adding a value needs a name, a code and a <strong>reason</strong>; it appears immediately in both apps. The hub is visible to uploaders; <strong>adding and deactivating stays with admins</strong>.</li>
+          <li><strong>One tab per dimension</strong> · Sub Category / Fabric / Size Focused / Master Category — each with <strong>Cards, Rows and Kanban</strong> views. Adding a value needs a name, a code and a <strong>reason</strong>; it appears immediately in both apps. The hub is visible to uploaders; <strong>adding and deactivating stays with admins</strong>.</li>
           <li><strong>Delete never deletes</strong> · removing a value deactivates it (with a mandatory reason, both stored with the actor). Dropdowns lose the option; tag generation stops using it; re-adding the same name reactivates it.</li>
-          <li><strong>Shopify-linked dimensions</strong> (sub category / fabric / size-fit) · adding a value re-scans all product tags in the DAM — products already tagged with it map instantly; deactivating clears it from mapped products and re-scans. Core Theme and Visual Format have no Shopify link — DAM workflow vocabulary only.</li>
+          <li><strong>Shopify-linked dimensions</strong> (sub category / fabric / size-fit) · adding a value re-scans all product tags in the DAM — products already tagged with it map instantly; deactivating clears it from mapped products and re-scans. Master Category is derived from the product type — a reference list.</li>
           <li><strong>Error Portal</strong> (red tab) · both directions of a broken taxonomy link. <strong>Products missing taxonomy tags</strong>: per product code, which dimensions its Shopify tags don&apos;t carry yet. <strong>In Master but not in Shopify</strong>: values that map to <strong>zero products</strong>. Both fix the same way — tag in Shopify, the next sync resolves them.</li>
         </Section>
 

@@ -1,5 +1,5 @@
 import {
-  countsByField, csvCell, overviewItems, recordsToCsv, rowsToCsv, sizeRank,
+  DIMENSION_TABS, countsByField, csvCell, overviewItems, recordsToCsv, rowsToCsv, sizeRank,
   taxonomyErrors, taxonomyOverviewGroups, unmappedFamilies,
   type ProductMasterFamilyRow, type ProductMasterRow,
 } from '../master-hub'
@@ -99,6 +99,14 @@ describe('csv', () => {
 
   it('takes columns from the union of row keys in first-seen order', () => {
     expect(rowsToCsv([{ a: 1 }, { b: 2, a: 3 }])).toBe('﻿"a","b"\r\n"1",""\r\n"3","2"')
+  })
+})
+
+describe('DIMENSION_TABS', () => {
+  // User rule 2026-09-02: the Lister shows only the axes that describe products
+  // and feed tag abbreviations. Core Theme / Visual Format are DAM-only.
+  it('carries only product-facing axes — no video-workflow vocabularies', () => {
+    expect(DIMENSION_TABS.map(d => d.kind)).toEqual(['sub_category', 'fabric', 'fit', 'master_category'])
   })
 })
 
