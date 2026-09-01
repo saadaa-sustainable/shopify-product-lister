@@ -1,77 +1,135 @@
 'use client'
 
 import Link from 'next/link'
-import type { ReactNode } from 'react'
-import NavLinks from '@/components/NavLinks'
-import ThemeToggle from '@/components/ThemeToggle'
-import LogoutButton from '@/components/LogoutButton'
+import { usePathname } from 'next/navigation'
+import { useEffect, useState, type ReactNode } from 'react'
+import { ChevronRight, Home } from 'lucide-react'
+import Sidebar from '@/components/Sidebar'
+import Topbar from '@/components/Topbar'
 import { AnimatedMain } from '@/components/AnimatedLayout'
-import { Avatar } from '@/components/ui/Avatar'
 import { cn } from '@/lib/utils'
-import type { NavId } from '@/lib/nav-items'
+import { NAV_ITEMS, type NavId } from '@/lib/nav-items'
 
 interface Props {
   title: string
   subtitle: string
   user: { name: string; role: string }
   current: NavId
+  /** Sticky shelf between the topbar and the page (the Upload stepper). */
   belowHeader?: ReactNode
+  /** Right-aligned controls in the page header (e.g. Know More). */
+  headerActions?: ReactNode
   children: ReactNode
 }
 
-const focusRing =
-  'focus-visible:outline-none focus-visible:ring-2 focus-visible:ring-[var(--ring)] focus-visible:ring-offset-2'
+/**
+ * Authenticated workspace — the DAM's shell structure: a persistent sidebar on
+ * desktop (slide-in drawer on mobile), a topbar, then a scrolling content
+ * column with breadcrumb, page header and the page itself.
+ */
+export default function AppShell({ title, subtitle, user, current, belowHeader, headerActions, children }: Props) {
+  const [sidebarOpen, setSidebarOpen] = useState(false)
+  const pathname = usePathname()
+  const nav = NAV_ITEMS.find(item => item.id === current)
+  const Icon = nav?.icon
 
-export default function AppShell({ title, subtitle, user, current, belowHeader, children }: Props) {
+  // Lock body scroll on iOS while the drawer is open.
+  useEffect(() => {
+    if (!sidebarOpen) return
+    const prev = { overflow: document.body.style.overflow, position: document.body.style.position, width: document.body.style.width }
+    document.body.style.overflow = 'hidden'
+    document.body.style.position = 'fixed'
+    document.body.style.width = '100%'
+    return () => {
+      document.body.style.overflow = prev.overflow
+      document.body.style.position = prev.position
+      document.body.style.width = prev.width
+    }
+  }, [sidebarOpen])
+
   return (
-    <div className="app-canvas min-h-dvh">
-      <header className="sticky top-0 z-40 border-b border-[var(--border-primary)] bg-[var(--bg-white)]">
-        <div className="mx-auto flex h-16 max-w-[1480px] items-center gap-3 px-4 sm:px-6 lg:h-[70px] lg:px-8">
-          <NavLinks role={user.role} userName={user.name} current={current} mobileOnly />
+    <div className="app-canvas flex h-dvh overflow-hidden">
+      {/* Mobile overlay — closes the drawer */}
+      {sidebarOpen && (
+        <div
+          className="fixed inset-0 z-30 bg-black/40 md:hidden"
+          onClick={() => setSidebarOpen(false)}
+          style={{ touchAction: 'none' }}
+          aria-hidden
+        />
+      )}
 
-          <Link href="/home" className={cn('flex shrink-0 items-center gap-2.5 rounded-lg', focusRing)} aria-label="Saadaa Lister home">
-            <span className="brand-gradient flex h-9 w-9 items-center justify-center rounded-lg text-sm font-extrabold text-[var(--primary-foreground)] shadow-[var(--shadow-xs)]">
-              S
-            </span>
-            <span className="hidden font-display text-base font-bold text-[var(--text-primary)] sm:block">
-              Saadaa Lister
-            </span>
-          </Link>
+      {/* Sidebar — always in DOM; slides in on mobile */}
+      <div
+        className={cn(
+          'fixed inset-y-0 left-0 z-40 transition-transform duration-200 ease-in-out md:relative md:z-auto md:flex md:flex-col',
+          sidebarOpen ? 'translate-x-0' : '-translate-x-full md:translate-x-0',
+        )}
+      >
+        <Sidebar user={user} current={current} onClose={() => setSidebarOpen(false)} />
+      </div>
 
-          <div className="hidden min-w-0 flex-1 justify-center lg:flex" role="group" aria-label="Workspace navigation">
-            <NavLinks role={user.role} userName={user.name} current={current} />
-          </div>
+      {/* Right: topbar + content */}
+      <div className="flex h-dvh min-w-0 flex-1 flex-col overflow-hidden">
+        <Topbar user={user} onMenuClick={() => setSidebarOpen(true)} />
 
-          <div className="ml-auto flex shrink-0 items-center gap-2">
-            <div className="hidden items-center gap-2.5 pr-1 xl:flex">
-              <Avatar
-                fallback={user.name.charAt(0).toUpperCase()}
-                alt={user.name}
-                size={34}
-                className="ring-1 ring-[var(--border-primary)]"
-              />
-              <div className="max-w-36 leading-tight">
-                <p className="truncate text-xs font-semibold text-[var(--text-primary)]">{user.name}</p>
-                <p className="mt-0.5 text-xs capitalize text-[var(--text-tertiary)]">{user.role}</p>
+        <div className="min-h-0 flex-1 overflow-y-auto">
+          {belowHeader}
+          <AnimatedMain>
+            <div>
+              <Breadcrumb pathname={pathname} />
+              <div className="mt-3 flex items-center gap-2">
+                <span className="inline-flex h-8 w-8 shrink-0 items-center justify-center rounded-lg border border-[var(--border-primary)] bg-[var(--bg-surface)] text-[var(--text-secondary)]">
+                  {Icon && <Icon size={16} aria-hidden />}
+                </span>
+                <div className="min-w-0">
+                  <h1 className="truncate font-display text-[20px] font-semibold tracking-[-0.01em] text-[var(--text-primary)] sm:text-[22px]">
+                    {title}
+                  </h1>
+                  <p className="mt-0.5 text-[13px] text-[var(--text-tertiary)]">{subtitle}</p>
+                </div>
+                {headerActions && <div className="ml-auto shrink-0">{headerActions}</div>}
               </div>
             </div>
-            <ThemeToggle />
-            <LogoutButton />
-          </div>
+            {children}
+          </AnimatedMain>
         </div>
-
-        <div className="border-t border-[var(--border-soft)] bg-[var(--bg-page-alt)]">
-          <div className="mx-auto flex min-h-[52px] max-w-[1480px] items-center px-4 py-2 sm:px-6 lg:min-h-[54px] lg:px-8">
-            <div className="min-w-0">
-              <h1 className="truncate font-display text-sm font-bold text-[var(--text-primary)] sm:text-base">{title}</h1>
-              <p className="mt-0.5 truncate text-xs text-[var(--text-tertiary)]">{subtitle}</p>
-            </div>
-          </div>
-        </div>
-      </header>
-
-      {belowHeader}
-      <AnimatedMain>{children}</AnimatedMain>
+      </div>
     </div>
+  )
+}
+
+/** Home icon › path segments, labelled from the nav where the path is a destination. */
+function Breadcrumb({ pathname }: { pathname: string }) {
+  const segments = pathname === '/home' ? [] : pathname.split('/').filter(Boolean)
+  const crumbs = segments.map((seg, i) => {
+    const href = '/' + segments.slice(0, i + 1).join('/')
+    return { href, label: NAV_ITEMS.find(n => n.href === href)?.label ?? seg, isLast: i === segments.length - 1 }
+  })
+  return (
+    <nav aria-label="Breadcrumb" className="flex items-center gap-1.5 text-[12.5px]">
+      <Link
+        href="/home"
+        aria-label="Home"
+        className="flex h-[22px] w-[22px] items-center justify-center text-[var(--text-secondary)] transition-colors hover:text-[var(--text-primary)]"
+      >
+        <Home size={13} aria-hidden />
+      </Link>
+      {crumbs.length > 0 && <ChevronRight size={12} className="text-[var(--border-strong)]" aria-hidden />}
+      {crumbs.map(crumb => (
+        <span key={crumb.href} className="flex items-center gap-1.5">
+          {crumb.isLast ? (
+            <span className="font-semibold text-[var(--text-primary)]">{crumb.label}</span>
+          ) : (
+            <>
+              <Link href={crumb.href} className="text-[var(--text-secondary)] transition-colors hover:text-[var(--text-primary)]">
+                {crumb.label}
+              </Link>
+              <ChevronRight size={12} className="text-[var(--border-strong)]" aria-hidden />
+            </>
+          )}
+        </span>
+      ))}
+    </nav>
   )
 }

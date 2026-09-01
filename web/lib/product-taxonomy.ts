@@ -1,4 +1,5 @@
 import { createClient, type SupabaseClient } from '@supabase/supabase-js'
+import { PRODUCT_LINKED_KINDS } from '@/lib/master-hub'
 
 /**
  * The nomenclature masters, shared with the DAM (Workflow Optimizer) rather
@@ -10,6 +11,10 @@ import { createClient, type SupabaseClient } from '@supabase/supabase-js'
  *  - both add and deactivate REQUIRE a reason, stored with the actor
  *  - removal never deletes a row; is_active flips to false, and re-adding the
  *    same label reactivates it
+ *  - product-linked kinds (sub_category / fabric / fit) are derived from
+ *    Shopify tags, so a change re-scans the DAM's product warehouse through
+ *    the same RPCs the DAM calls — otherwise the two hubs would disagree
+ *    until the next sync.
  */
 
 export const TAXONOMY_KINDS = [
@@ -62,7 +67,7 @@ export function taxonomyClient(): SupabaseClient {
       key ? null : 'SUPABASE_SERVICE_ROLE_KEY',
     ].filter(Boolean).join(' and ')
     throw new TaxonomyConfigError(
-      `Product Master is not configured — missing ${missing}. Set it on the DAM project, ` +
+      `Master Hub is not configured — missing ${missing}. Set it on the DAM project, ` +
       'then redeploy: Vercel binds environment variables at deploy time, so a build made ' +
       'before the variable existed will never see it.',
     )
@@ -93,6 +98,12 @@ export interface TaxonomyWrite {
   actor: string
 }
 
+export interface TaxonomyWriteResult {
+  row: TaxonomyRow
+  /** Product rows re-scanned / cleared — only for product-linked kinds. */
+  productsTouched?: number
+}
+
 export function validateWrite({ kind, label, code, reason }: Omit<TaxonomyWrite, 'actor'>): string | null {
   if (!isTaxonomyKind(kind)) return 'Unknown taxonomy kind'
   if (!label.trim()) return 'Name is required'
@@ -102,11 +113,12 @@ export function validateWrite({ kind, label, code, reason }: Omit<TaxonomyWrite,
 }
 
 /** Adds a value, or reactivates it if the label already exists for that kind. */
-export async function addTaxonomyValue(w: TaxonomyWrite): Promise<TaxonomyRow> {
+export async function addTaxonomyValue(w: TaxonomyWrite): Promise<TaxonomyWriteResult> {
   const invalid = validateWrite(w)
   if (invalid) throw new Error(invalid)
 
-  const { data, error } = await taxonomyClient()
+  const db = taxonomyClient()
+  const { data, error } = await db
     .from(TABLE)
     .upsert({
       kind: w.kind,
@@ -123,7 +135,15 @@ export async function addTaxonomyValue(w: TaxonomyWrite): Promise<TaxonomyRow> {
     .select()
     .single()
   if (error) throw new Error(error.message)
-  return data as TaxonomyRow
+  const row = data as TaxonomyRow
+
+  let productsTouched: number | undefined
+  if (PRODUCT_LINKED_KINDS.includes(row.kind)) {
+    const { data: touched, error: rpcErr } = await db.rpc('rederive_product_taxonomy')
+    if (rpcErr) throw new Error(`Value saved, but product re-scan failed: ${rpcErr.message}`)
+    productsTouched = touched ?? undefined
+  }
+  return { row, productsTouched }
 }
 
 /** Soft delete. The row and its history stay; dropdowns lose the option. */
@@ -131,11 +151,12 @@ export async function deactivateTaxonomyValue(
   rowId: number,
   reason: string,
   actor: string,
-): Promise<TaxonomyRow> {
+): Promise<TaxonomyWriteResult> {
   if (reason.trim().length < MIN_REASON) {
     throw new Error(`A reason is required (min ${MIN_REASON} characters)`)
   }
-  const { data, error } = await taxonomyClient()
+  const db = taxonomyClient()
+  const { data, error } = await db
     .from(TABLE)
     .update({
       is_active: false,
@@ -148,5 +169,18 @@ export async function deactivateTaxonomyValue(
     .select()
     .single()
   if (error) throw new Error(error.message)
-  return data as TaxonomyRow
+  const row = data as TaxonomyRow
+
+  let productsTouched: number | undefined
+  if (PRODUCT_LINKED_KINDS.includes(row.kind)) {
+    const { data: cleared, error: clearErr } = await db.rpc('clear_taxonomy_value_from_products', {
+      p_kind: row.kind,
+      p_label: row.label,
+    })
+    if (clearErr) throw new Error(`Value retired, but product cleanup failed: ${clearErr.message}`)
+    const { error: rederiveErr } = await db.rpc('rederive_product_taxonomy')
+    if (rederiveErr) throw new Error(`Value retired, but product re-scan failed: ${rederiveErr.message}`)
+    productsTouched = cleared ?? undefined
+  }
+  return { row, productsTouched }
 }

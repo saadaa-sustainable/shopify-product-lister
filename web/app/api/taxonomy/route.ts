@@ -53,7 +53,7 @@ export async function POST(req: NextRequest) {
   if (user instanceof NextResponse) return user
   try {
     const { kind, label, code, reason } = await req.json()
-    const row = await addTaxonomyValue({
+    const { row, productsTouched } = await addTaxonomyValue({
       kind: String(kind ?? ''),
       label: String(label ?? ''),
       code: String(code ?? ''),
@@ -64,7 +64,7 @@ export async function POST(req: NextRequest) {
       user.name, user.role, 'Master: add value',
       `${row.kind}: ${row.label} (${row.code}) — ${row.added_reason}`,
     ).catch(() => {})
-    return NextResponse.json({ value: row })
+    return NextResponse.json({ value: row, productsTouched })
   } catch (e) {
     return failure(e)
   }
@@ -77,12 +77,12 @@ export async function PATCH(req: NextRequest) {
     const { rowId, reason } = await req.json()
     const id = Number(rowId)
     if (!Number.isFinite(id)) return NextResponse.json({ error: 'rowId is required' }, { status: 400 })
-    const row = await deactivateTaxonomyValue(id, String(reason ?? ''), user.email)
+    const { row, productsTouched } = await deactivateTaxonomyValue(id, String(reason ?? ''), user.email)
     await logChange(
       user.name, user.role, 'Master: deactivate value',
       `${row.kind}: ${row.label} — ${row.deactivated_reason}`,
     ).catch(() => {})
-    return NextResponse.json({ value: row })
+    return NextResponse.json({ value: row, productsTouched })
   } catch (e) {
     return failure(e)
   }

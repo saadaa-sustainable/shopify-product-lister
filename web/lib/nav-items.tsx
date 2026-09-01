@@ -29,7 +29,7 @@ export const NAV_ITEMS: NavItem[] = [
   { href: '/prelaunch-pricing', label: 'Pre-Launch', id: 'prelaunch-pricing', roles: ['admin', 'uploader'],       group: 'Catalog',   icon: BadgePercent },
   { href: '/pdp-categories',   label: 'PDP Cats', id: 'pdp-categories', roles: ['admin', 'uploader'],   group: 'Catalog',   icon: ListTree },
   { href: '/home-nav',         label: 'Home Nav', id: 'home-nav',       roles: ['admin', 'uploader'],   group: 'Catalog',   icon: Menu },
-  { href: '/product-master',   label: 'Master',   id: 'product-master', roles: ['admin', 'uploader'],   group: 'Catalog',   icon: Boxes },
+  { href: '/product-master',   label: 'Master Hub', id: 'product-master', roles: ['admin', 'uploader'],   group: 'Catalog',   icon: Boxes },
   { href: '/admin',           label: 'Admin',         id: 'admin',           roles: ['admin'],                        group: 'Settings',  icon: Settings },
 ]
 

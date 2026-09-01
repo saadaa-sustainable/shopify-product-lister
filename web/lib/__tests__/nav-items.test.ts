@@ -15,7 +15,7 @@ describe('navigation contract', () => {
       { id: 'prelaunch-pricing', href: '/prelaunch-pricing', label: 'Pre-Launch' },
       { id: 'pdp-categories', href: '/pdp-categories', label: 'PDP Cats' },
       { id: 'home-nav', href: '/home-nav', label: 'Home Nav' },
-      { id: 'product-master', href: '/product-master', label: 'Master' },
+      { id: 'product-master', href: '/product-master', label: 'Master Hub' },
       { id: 'admin', href: '/admin', label: 'Admin' },
     ])
   })
