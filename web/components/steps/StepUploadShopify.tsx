@@ -1,9 +1,10 @@
 'use client'
 
-import { useState, useRef } from 'react'
+import { useEffect, useState, useRef } from 'react'
 import { useWizard } from '@/context/wizard'
 import type { UploadOutcome } from '@/context/wizard'
 import { suggestTags } from '@/lib/enrichment'
+import { loadTaxonomyIndex, type TaxonomyIndex } from '@/lib/taxonomy-index'
 import Card from '@/components/ui/Card'
 import { Button } from '@/components/ui'
 import { Modal } from '@/components/ui/Modal'
@@ -33,6 +34,14 @@ export default function StepUploadShopify() {
   const [checkDone, setCheckDone] = useState(false)
   const [conflicts, setConflicts] = useState<Array<{ title: string; conflictingSku: string; reason: 'sku_and_title' | 'title_only' }>>([])
   const abortRef = useRef<AbortController | null>(null)
+  // Held in a ref so the upload workers read it without re-creating runUpload.
+  const taxonomyRef = useRef<TaxonomyIndex | undefined>(undefined)
+
+  useEffect(() => {
+    let cancelled = false
+    loadTaxonomyIndex().then(idx => { if (!cancelled && idx) taxonomyRef.current = idx })
+    return () => { cancelled = true }
+  }, [])
 
   const val = state.validation
   const allOk = val?.every(r => r.issues.length === 0) ?? false
@@ -114,10 +123,10 @@ export default function StepUploadShopify() {
           })
           const enriched = await enrichRes.json()
           suggestedCategory = enriched.category ?? ''
-          enrichedTags = suggestTags(row.product_name ?? '', row.tags ?? '', enriched, row.fit ?? '')
+          enrichedTags = suggestTags(row.product_name ?? '', row.tags ?? '', enriched, row.fit ?? '', taxonomyRef.current)
         } catch {
           if (signal.aborted) return
-          enrichedTags = suggestTags(row.product_name ?? '', row.tags ?? '', undefined, row.fit ?? '')
+          enrichedTags = suggestTags(row.product_name ?? '', row.tags ?? '', undefined, row.fit ?? '', taxonomyRef.current)
         }
 
         const outcome = await uploadRowSSE(

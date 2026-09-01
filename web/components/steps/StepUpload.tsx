@@ -10,6 +10,7 @@ import PreviewTable from '@/components/steps/PreviewTable';
 import { enrichRule, productTypeFromTitle, suggestTags } from '@/lib/enrichment';
 import type { EnrichResult } from '@/lib/enrichment';
 import { DEFAULT_TEMPLATE_SUFFIX } from '@/lib/product-payload';
+import { loadTaxonomyIndex, type TaxonomyIndex } from '@/lib/taxonomy-index';
 import { motion, AnimatePresence } from 'framer-motion';
 import { stagger } from '@/lib/motion';
 import { AlertCircle, FileText, Download, ClipboardList, Search, CheckCircle2, FileSpreadsheet } from 'lucide-react';
@@ -30,6 +31,15 @@ export default function StepUpload() {
   const [loading, setLoading] = useState(false);
   const dragging = dragDepth > 0;
   const [enriched, setEnriched] = useState<Record<string, EnrichResult>>({});
+  // Null until the shared master loads (or if it is unreachable) — suggestTags
+  // then falls back to the built-in tables rather than tagging nothing.
+  const [taxonomy, setTaxonomy] = useState<TaxonomyIndex | undefined>(undefined);
+
+  useEffect(() => {
+    let cancelled = false;
+    loadTaxonomyIndex().then(idx => { if (!cancelled && idx) setTaxonomy(idx) });
+    return () => { cancelled = true };
+  }, []);
 
   // The preview must show the tags the upload will actually create, and those
   // depend on the same /api/enrich category the upload asks for. Resolve it per
@@ -66,10 +76,10 @@ export default function StepUpload() {
     return {
       ...row,
       product_type: productTypeFromTitle(title) || (row.product_type ?? ''),
-      tags: suggestTags(title, row.tags ?? '', enriched[title], row.fit ?? '').join(', '),
+      tags: suggestTags(title, row.tags ?? '', enriched[title], row.fit ?? '', taxonomy).join(', '),
       theme_template: state.templateSuffixes[i] ?? DEFAULT_TEMPLATE_SUFFIX,
     };
-  }), [state.rows, enriched, state.templateSuffixes]);
+  }), [state.rows, enriched, state.templateSuffixes, taxonomy]);
 
   const processFile = useCallback(async (file: File) => {
     if (!file.name.endsWith('.xlsx')) { setError('Please upload an .xlsx file'); return }

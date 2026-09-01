@@ -7,6 +7,7 @@ import {
   subCategoryRule,
   suggestTags,
 } from '../enrichment'
+import { buildTaxonomyIndex } from '../taxonomy-index'
 
 // The only sub-categories the merchandising sheet allows.
 const SUB_CATEGORIES = [
@@ -199,5 +200,59 @@ describe('axis abbreviations', () => {
   it('emits all four axis codes for a fully described product', () => {
     const tags = suggestTags('Women White Airy Linen Flared Dress', 'SDAFD', undefined, 'Flared Fit')
     expect(tags).toEqual(expect.arrayContaining(['WD', 'DRS', 'ALI', 'FLR']))
+  })
+})
+
+describe('tagging against the shared master', () => {
+  const full = buildTaxonomyIndex([
+    { kind: 'master_category', label: 'Women Topwear', code: 'WTW', is_active: true },
+    { kind: 'sub_category', label: 'Kurta', code: 'KUR', is_active: true },
+    { kind: 'fabric', label: 'Airy Linen', code: 'ALI', is_active: true },
+    { kind: 'fit', label: 'Regular Fit', code: 'RGL', is_active: true },
+  ])
+
+  const title = 'Women Black Airy Linen V-Neck Short Kurta'
+
+  it('tags the master values that are active', () => {
+    const tags = suggestTags(title, '', undefined, 'Regular Fit', full)
+    expect(tags).toEqual(expect.arrayContaining([
+      'Women Topwear', 'WTW', 'Kurta', 'KUR', 'Fabric - Airy Linen', 'ALI', 'Fit - Regular Fit', 'RGL',
+    ]))
+  })
+
+  it('drops a value retired in the master', () => {
+    const retired = buildTaxonomyIndex([
+      { kind: 'master_category', label: 'Women Topwear', code: 'WTW', is_active: true },
+      { kind: 'sub_category', label: 'Kurta', code: 'KUR', is_active: false },
+      { kind: 'fabric', label: 'Airy Linen', code: 'ALI', is_active: true },
+    ])
+    const tags = suggestTags(title, '', undefined, '', retired)
+    expect(tags).not.toContain('Kurta')
+    expect(tags).not.toContain('KUR')
+    // the gendered pair is derived from it, so it must go too
+    expect(tags).not.toContain('Women Kurta')
+    expect(tags).toContain('Fabric - Airy Linen')
+  })
+
+  it("uses the master's code when it differs from the built-in one", () => {
+    const renamed = buildTaxonomyIndex([
+      { kind: 'sub_category', label: 'Kurta', code: 'KRT', is_active: true },
+    ])
+    const tags = suggestTags(title, '', undefined, '', renamed)
+    expect(tags).toContain('KRT')
+    expect(tags).not.toContain('KUR')
+  })
+
+  it('picks up a master value that has no regex of its own', () => {
+    const added = buildTaxonomyIndex([
+      { kind: 'fabric', label: 'Corduroy', code: 'COR', is_active: true },
+    ])
+    const tags = suggestTags('Women Corduroy Pant', '', undefined, '', added)
+    expect(tags).toEqual(expect.arrayContaining(['Fabric - Corduroy', 'COR']))
+  })
+
+  it('falls back to the built-in tables when the master is unavailable', () => {
+    const tags = suggestTags(title, '', undefined, 'Regular Fit', undefined)
+    expect(tags).toEqual(expect.arrayContaining(['Kurta', 'KUR', 'ALI', 'RGL']))
   })
 })

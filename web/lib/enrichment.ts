@@ -1,3 +1,5 @@
+import type { IndexedKind, TaxonomyIndex } from '@/lib/taxonomy-index'
+
 // Rule-based enrichment — runs client-side without any API call.
 // Claude Haiku is called via /api/enrich when ANTHROPIC_API_KEY is set (server-side only).
 
@@ -250,9 +252,61 @@ const SIZE_FOCUSED: Array<[RegExp, string, string]> = [
   [/\bplus[\s-]?size\b/i,            'Plus Size', 'PLS'],
 ]
 
-export function fabricTags(title: string): string[] {
-  for (const [re, tags] of FABRICS) if (re.test(title)) return tags
-  return []
+/**
+ * Resolves one axis value against the shared master.
+ *
+ * With no master loaded (unconfigured, offline) the built-in code is used, so
+ * tagging degrades to the previous behaviour rather than going silent. With a
+ * master loaded it is authoritative: a value retired there is not tagged, and
+ * the master's code wins over the built-in one.
+ */
+function resolveCode(
+  index: TaxonomyIndex | undefined,
+  kind: IndexedKind,
+  masterLabel: string,
+  builtInCode: string,
+): string | null {
+  if (!index) return builtInCode
+  return index[kind][masterLabel] ?? null
+}
+
+/** Strips our tag prefix to get the label as the master stores it. */
+function masterLabelOf(tagLabel: string): string {
+  return tagLabel.replace(/^(Fabric|Fit) - /, '')
+}
+
+/**
+ * Master values with no regex of their own, matched literally by name. This is
+ * what makes an addition in the master work without a code change — add
+ * "Corduroy/COR" and a title containing "Corduroy" starts carrying it.
+ */
+function unmatchedMasterTags(
+  index: TaxonomyIndex | undefined,
+  kind: IndexedKind,
+  haystack: string,
+  alreadyTagged: Set<string>,
+  prefix = '',
+): string[] {
+  if (!index) return []
+  const out: string[] = []
+  for (const [label, code] of Object.entries(index[kind])) {
+    if (alreadyTagged.has(label) || label.length < 3) continue
+    const escaped = label.replace(/[.*+?^${}()|[\]\\]/g, '\\$&')
+    if (new RegExp(`\\b${escaped}\\b`, 'i').test(haystack)) out.push(`${prefix}${label}`, code)
+  }
+  return out
+}
+
+export function fabricTags(title: string, index?: TaxonomyIndex): string[] {
+  for (const [re, tags] of FABRICS) {
+    if (!re.test(title)) continue
+    const [tagLabel, builtInCode, ...extra] = tags
+    const code = resolveCode(index, 'fabric', masterLabelOf(tagLabel), builtInCode)
+    // Retired in the master — fall through so a still-active fabric can match.
+    if (code === null) continue
+    return [tagLabel, code, ...extra]
+  }
+  return unmatchedMasterTags(index, 'fabric', title, new Set(), 'Fabric - ')
 }
 
 export function colourTag(title: string): string | null {
@@ -265,17 +319,30 @@ export function colourTag(title: string): string | null {
  * "Relaxed Fit" -> ['Fit - Relaxed Fit', 'RLX']; a plus-size straight pant
  * returns both pairs.
  */
-export function fitTags(fit: string, title = ''): string[] {
+export function fitTags(fit: string, title = '', index?: TaxonomyIndex): string[] {
   const haystack = `${fit} ${title}`.trim()
   if (!haystack) return []
   const out: string[] = []
-  for (const [re, label, code] of SIZE_FOCUSED) {
-    if (re.test(haystack)) out.push(label, code)
+  const seen = new Set<string>()
+  for (const [re, label, builtInCode] of SIZE_FOCUSED) {
+    if (!re.test(haystack)) continue
+    const masterLabel = masterLabelOf(label)
+    const code = resolveCode(index, 'fit', masterLabel, builtInCode)
+    if (code === null) continue
+    out.push(label, code)
+    seen.add(masterLabel)
   }
+  out.push(...unmatchedMasterTags(index, 'fit', haystack, seen))
   return out
 }
 
-export function suggestTags(title: string, existingTags = '', enriched?: EnrichResult, fit = ''): string[] {
+export function suggestTags(
+  title: string,
+  existingTags = '',
+  enriched?: EnrichResult,
+  fit = '',
+  index?: TaxonomyIndex,
+): string[] {
   const r = enriched ?? enrichRule(title)
   // Tags follow the four sheet axes: master category, sub category, fabric and
   // size focused. r.category is a different axis — a Shopify taxonomy name used
@@ -284,16 +351,22 @@ export function suggestTags(title: string, existingTags = '', enriched?: EnrichR
   const tags = [TOOL_TAG]
   if (['Men','Women','Unisex'].includes(r.gender)) tags.push(r.gender)
   const master = masterCategoryTag(r.gender, sub)
-  if (master) tags.push(master)
-  const masterCode = masterCategoryCode(r.gender, sub)
-  if (masterCode) tags.push(masterCode)
-  tags.push(...fabricTags(title))
+  if (master) {
+    const code = resolveCode(index, 'master_category', master, MASTER_CATEGORY_CODES[master] ?? '')
+    if (code) tags.push(master, code)
+  }
+  tags.push(...fabricTags(title, index))
   const colour = colourTag(title)
   if (colour) tags.push(colour)
-  tags.push(...fitTags(fit, title))
+  tags.push(...fitTags(fit, title, index))
   if (sub) {
-    tags.push(sub, SUB_CATEGORY_CODES[sub])
-    if (['Men','Women','Unisex'].includes(r.gender)) tags.push(`${r.gender} ${sub}`)
+    const code = resolveCode(index, 'sub_category', sub, SUB_CATEGORY_CODES[sub])
+    // Retired in the master: drop the sub-category and its gendered pair too,
+    // otherwise "Women Kurta" outlives the "Kurta" it is derived from.
+    if (code) {
+      tags.push(sub, code)
+      if (['Men','Women','Unisex'].includes(r.gender)) tags.push(`${r.gender} ${sub}`)
+    }
   }
 
   const existing = existingTags.split(',').map(t => t.trim()).filter(Boolean)
