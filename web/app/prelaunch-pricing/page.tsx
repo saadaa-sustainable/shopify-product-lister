@@ -125,7 +125,7 @@ interface SurfaceRow {
   label: string
   kind: 'section' | 'snippet'
   templates: string[]
-  status: 'live' | 'missing' | 'absent'
+  status: 'live' | 'off' | 'missing' | 'absent'
 }
 
 interface ChecklistProduct {
@@ -223,6 +223,7 @@ export default function PrelaunchPricingPage() {
   const [surfaces, setSurfaces] = useState<SurfaceRow[] | null>(null)
   const [surfaceMeta, setSurfaceMeta] = useState<{ theme: string; liveCount: number; total: number } | null>(null)
   const [surfacesBusy, setSurfacesBusy] = useState(false)
+  const [surfaceToggling, setSurfaceToggling] = useState<string | null>(null)
   const [checklist, setChecklist] = useState<ChecklistProduct[] | null>(null)
   const [checkCounts, setCheckCounts] = useState<ChecklistCounts | null>(null)
   const [checkBusy, setCheckBusy] = useState(false)
@@ -390,6 +391,28 @@ export default function PrelaunchPricingPage() {
       toast.show('Could not read the live theme', { tone: 'error' })
     } finally {
       setSurfacesBusy(false)
+    }
+  }, [toast])
+
+  // Flip one surface's override on/off — renames the metafield key inside the live theme file.
+  const toggleSurface = useCallback(async (s: SurfaceRow) => {
+    const on = s.status !== 'live'
+    setSurfaceToggling(s.file)
+    try {
+      const res = await fetch('/api/shopify/prelaunch-templates', {
+        method: 'POST',
+        headers: { 'Content-Type': 'application/json' },
+        body: JSON.stringify({ file: s.file, on }),
+      })
+      const json = await res.json()
+      if (!res.ok) throw new Error(json.error ?? 'Toggle failed')
+      setSurfaces(rows => rows ? rows.map(r => (r.file === s.file ? { ...r, status: json.status } : r)) : rows)
+      setSurfaceMeta(m => m ? { ...m, liveCount: m.liveCount + (json.status === 'live' ? 1 : -1) } : m)
+      toast.show(`${s.label} — pre-launch price ${on ? 'enabled' : 'disabled'}`, { tone: 'success' })
+    } catch (e) {
+      toast.show(e instanceof Error ? e.message : 'Toggle failed', { tone: 'error' })
+    } finally {
+      setSurfaceToggling(null)
     }
   }, [toast])
 
@@ -982,7 +1005,7 @@ export default function PrelaunchPricingPage() {
         <section className="space-y-4">
           <div className="flex flex-wrap items-center justify-between gap-3">
             <p className="text-sm text-[var(--text-mid)]">
-              Every template that follows the pre-launch price, checked against the live theme{surfaceMeta ? ` (${surfaceMeta.theme})` : ''}. A surface reading <b>missing</b> still shows the real Shopify price on its cards.
+              Every template that follows the pre-launch price, checked against the live theme{surfaceMeta ? ` (${surfaceMeta.theme})` : ''}. A surface reading <b>missing</b> still shows the real Shopify price on its cards. The toggle switches a surface&apos;s override on/off in the live theme file itself — <b>Off</b> keeps the code in place but makes it a no-op.
             </p>
             <button
               type="button"
@@ -1012,6 +1035,7 @@ export default function PrelaunchPricingPage() {
                     <th className="px-4 py-3 font-semibold">Surface</th>
                     <th className="px-4 py-3 font-semibold">Templates / pages</th>
                     <th className="px-4 py-3 font-semibold">Status</th>
+                    <th className="px-4 py-3 font-semibold">Enabled</th>
                   </tr>
                 </thead>
                 <tbody>
@@ -1023,9 +1047,23 @@ export default function PrelaunchPricingPage() {
                       </td>
                       <td className="px-4 py-3 text-[var(--text-mid)]">{s.templates.join(', ')}</td>
                       <td className="px-4 py-3">
-                        <span className={`inline-flex items-center gap-1.5 rounded-full px-2.5 py-1 text-xs font-bold ${s.status === 'live' ? 'bg-[var(--success-tint,#e8f5ec)] text-[var(--success-mid)]' : 'bg-[#fdecec] text-[#b42318]'}`}>
-                          {s.status === 'live' ? 'Live' : s.status === 'missing' ? 'Missing' : 'Not in theme'}
+                        <span className={`inline-flex items-center gap-1.5 rounded-full px-2.5 py-1 text-xs font-bold ${s.status === 'live' ? 'bg-[var(--success-tint,#e8f5ec)] text-[var(--success-mid)]' : s.status === 'off' ? 'bg-[var(--bg-muted)] text-[var(--text-mid)]' : 'bg-[#fdecec] text-[#b42318]'}`}>
+                          {s.status === 'live' ? 'Live' : s.status === 'off' ? 'Off' : s.status === 'missing' ? 'Missing' : 'Not in theme'}
                         </span>
+                      </td>
+                      <td className="px-4 py-3">
+                        {(s.status === 'live' || s.status === 'off') && (
+                          <button
+                            type="button"
+                            onClick={() => void toggleSurface(s)}
+                            disabled={surfaceToggling !== null}
+                            aria-pressed={s.status === 'live'}
+                            aria-label={`${s.status === 'live' ? 'Disable' : 'Enable'} pre-launch price in ${s.label}`}
+                            className={`relative h-5 w-9 shrink-0 rounded-full transition-colors ${s.status === 'live' ? 'bg-[var(--success-mid)]' : 'bg-[var(--bg-muted)]'} ${surfaceToggling === s.file ? 'animate-pulse' : ''} disabled:opacity-50`}
+                          >
+                            <span className={`absolute top-0.5 h-4 w-4 rounded-full bg-white shadow transition-all ${s.status === 'live' ? 'left-[18px]' : 'left-0.5'}`} />
+                          </button>
+                        )}
                       </td>
                     </tr>
                   ))}

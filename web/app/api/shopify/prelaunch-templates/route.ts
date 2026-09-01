@@ -1,7 +1,7 @@
 import { NextResponse } from 'next/server'
 import { clientFromEnv } from '@/lib/shopify-client'
 import { getSessionUser } from '@/lib/auth'
-import { mainTheme, readThemeFiles } from '@/lib/theme-file'
+import { mainTheme, readThemeFiles, writeThemeFile } from '@/lib/theme-file'
 
 export const runtime = 'nodejs'
 
@@ -55,6 +55,17 @@ const SURFACES: Surface[] = [
 ]
 
 const MARKER = 'prelaunch_price'
+// A surface is switched off by renaming the metafield key in place: `prelaunch_price` →
+// `prelaunch_price_off`. The metafield lookup then returns nil/null, every override is a
+// no-op, and the rename is byte-for-byte reversible — no code is added or removed.
+const OFF_MARKER = 'prelaunch_price_off'
+const SIZE_LIMIT = 262144 // Shopify's per-file cap for liquid
+
+const statusOf = (body: string | undefined) => {
+  if (body === undefined) return 'absent'
+  if (body.split(OFF_MARKER).join('').includes(MARKER)) return 'live'
+  return body.includes(OFF_MARKER) ? 'off' : 'missing'
+}
 
 export async function GET() {
   const user = await getSessionUser()
@@ -70,14 +81,11 @@ export async function GET() {
   const themeName = theme.name
   const bodies = await readThemeFiles(client, theme.id, SURFACES.map(s => s.file))
 
-  const surfaces = SURFACES.map(s => {
-    const body = bodies.get(s.file)
-    return {
-      ...s,
-      // missing from the theme entirely vs. present but without the override — different problems
-      status: body === undefined ? 'absent' : body.includes(MARKER) ? 'live' : 'missing',
-    }
-  })
+  const surfaces = SURFACES.map(s => ({
+    ...s,
+    // absent from the theme entirely vs. present-but-no-override vs. switched off — different problems
+    status: statusOf(bodies.get(s.file)),
+  }))
 
   return NextResponse.json({
     theme: themeName,
@@ -86,4 +94,31 @@ export async function GET() {
     total: surfaces.length,
     surfaces,
   })
+}
+
+/** Toggle one surface's pre-launch override on/off (see OFF_MARKER above). */
+export async function POST(req: Request) {
+  const user = await getSessionUser()
+  if (!user) return NextResponse.json({ error: 'Unauthorized' }, { status: 401 })
+
+  const { file, on } = (await req.json()) as { file?: string; on?: boolean }
+  if (!file || typeof on !== 'boolean' || !SURFACES.some(s => s.file === file))
+    return NextResponse.json({ error: 'Bad request' }, { status: 400 })
+
+  const client = clientFromEnv()
+  const theme = await mainTheme(client)
+  const body = (await readThemeFiles(client, theme.id, [file])).get(file)
+  if (body === undefined) return NextResponse.json({ error: `${file} is not in the theme` }, { status: 404 })
+
+  // Normalise to "on" first so a mixed file can't end up half-toggled.
+  const enabled = body.split(OFF_MARKER).join(MARKER)
+  if (!enabled.includes(MARKER))
+    return NextResponse.json({ error: `${file} has no pre-launch override to toggle` }, { status: 409 })
+  const next = on ? enabled : enabled.split(MARKER).join(OFF_MARKER)
+
+  if (Buffer.byteLength(next, 'utf8') > SIZE_LIMIT)
+    return NextResponse.json({ error: `${file} would exceed Shopify's 256KB file limit` }, { status: 409 })
+
+  if (next !== body) await writeThemeFile(client, theme.id, file, next)
+  return NextResponse.json({ file, status: statusOf(next) })
 }
