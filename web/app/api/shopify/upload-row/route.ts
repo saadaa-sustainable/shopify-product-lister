@@ -3,7 +3,7 @@ import { clientFromEnv, ShopifyClient } from '@/lib/shopify-client'
 import { getSessionUser } from '@/lib/auth'
 import { logChange } from '@/lib/change-log'
 import { buildMetafieldValue, MetafieldValueError, UnsupportedMetafieldType } from '@/lib/metafield-builder'
-import { buildProductPayload, metafieldColumns } from '@/lib/product-payload'
+import { buildProductPayload, metafieldColumns, DEFAULT_TEMPLATE_SUFFIX } from '@/lib/product-payload'
 import type { ProductRow } from '@/context/wizard'
 import type { UploadOutcome, MetafieldOutcome } from '@/context/wizard'
 
@@ -13,6 +13,8 @@ interface UploadRowBody {
   suggestedCategory: string
   enrichedTags: string[]
   generatedSkuMap: Record<string, string>
+  /** '' = Shopify's default product template. Omitted means pre-launch. */
+  templateSuffix?: string
 }
 
 // Module-level singleton: caches (metafield defs, publications, taxonomy) survive
@@ -25,7 +27,7 @@ function getClient(): ShopifyClient {
 }
 
 export async function POST(req: NextRequest) {
-  const { row, rowIndex, suggestedCategory, enrichedTags, generatedSkuMap } = (await req.json()) as UploadRowBody
+  const { row, rowIndex, suggestedCategory, enrichedTags, generatedSkuMap, templateSuffix } = (await req.json()) as UploadRowBody
   const productName = row.product_name?.trim() || `Row ${rowIndex}`
   // Resolve the caller up front — request cookies aren't available inside the stream.
   const caller = await getSessionUser().catch(() => null)
@@ -44,7 +46,10 @@ export async function POST(req: NextRequest) {
         // Build payload
         let payload: ReturnType<typeof buildProductPayload>
         try {
-          payload = buildProductPayload(row, suggestedCategory, enrichedTags, generatedSkuMap ?? {})
+          payload = buildProductPayload(
+            row, suggestedCategory, enrichedTags, generatedSkuMap ?? {},
+            templateSuffix ?? DEFAULT_TEMPLATE_SUFFIX,
+          )
         } catch (e) {
           const outcome: UploadOutcome = { rowIndex, productName, status: 'error', productError: String(e), metafields: [], channelsPublished: 0, channelsErrors: [], categoryErrors: [] }
           send('outcome', outcome)

@@ -38,6 +38,8 @@ interface WizardState {
   uploadResults: UploadOutcome[] | null
   keptOutcomes: UploadOutcome[]
   generatedSkus: Record<number, Record<string, string>>
+  /** Per-row PDP template, keyed by row index. Absent = the pre-launch default. */
+  templateSuffixes: Record<number, string>
   sheetLogStatus: { kind: 'ok' | 'error' | 'skipped'; msg: string } | null
 }
 
@@ -49,11 +51,13 @@ type Action =
   | { type: 'RETRY_FAILED' }
   | { type: 'SET_GENERATED_SKUS'; skus: Record<number, Record<string, string>> }
   | { type: 'EDIT_SKU'; rowIdx: number; size: string; sku: string }
+  | { type: 'SET_TEMPLATE_SUFFIX'; rowIdx: number; suffix: string }
   | { type: 'RESET' }
 
 const initial: WizardState = {
   filename: null,
   rows: [],
+  templateSuffixes: {},
   validation: null,
   uploadResults: null,
   keptOutcomes: [],
@@ -79,6 +83,11 @@ function reducer(state: WizardState, action: Action): WizardState {
         },
       }
     }
+    case 'SET_TEMPLATE_SUFFIX':
+      return {
+        ...state,
+        templateSuffixes: { ...state.templateSuffixes, [action.rowIdx]: action.suffix },
+      }
     case 'SET_UPLOAD_RESULTS':
       return { ...state, uploadResults: action.results }
     case 'SET_SHEET_LOG':
@@ -87,8 +96,17 @@ function reducer(state: WizardState, action: Action): WizardState {
       const failed = (state.uploadResults ?? []).filter(o => o.status === 'error')
       const kept   = (state.uploadResults ?? []).filter(o => o.status !== 'error')
       const failedIndices = new Set(failed.map(o => o.rowIndex))
+      const survivors = state.rows
+        .map((_, i) => i)
+        .filter(i => failedIndices.has(i + 2))
+      const templateSuffixes: Record<number, string> = {}
+      survivors.forEach((original, next) => {
+        const suffix = state.templateSuffixes[original]
+        if (suffix !== undefined) templateSuffixes[next] = suffix
+      })
       return {
         ...state,
+        templateSuffixes,
         rows: state.rows.filter((_, i) => failedIndices.has(i + 2)),
         validation: [],      // vacuously all-ok → currentStep() returns 3
         uploadResults: null,

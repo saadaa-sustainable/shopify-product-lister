@@ -1,6 +1,6 @@
 'use client';
 
-import { useMemo, useState } from 'react';
+import { useCallback, useMemo, useRef, useState } from 'react';
 import { AnimatePresence, motion } from 'framer-motion';
 import {
   ArrowDown,
@@ -11,6 +11,8 @@ import {
   FilterX,
   Search,
   SlidersHorizontal,
+  Sparkles,
+  WrapText,
   X,
 } from 'lucide-react';
 import type { ProductRow } from '@/context/wizard';
@@ -28,8 +30,32 @@ import { gridContainer, listRow, springSnappy } from '@/lib/motion';
 
 type SortDir = 'asc' | 'desc';
 
+const INDEX_WIDTH = 48;
+const MIN_WIDTH = 72;
+/** Columns that carry long prose get more room before the user resizes anything. */
+const WIDE_COLUMNS: Record<string, number> = {
+  description: 320,
+  meta_description: 260,
+  product_name: 240,
+  product_type: 220,
+  tags: 240,
+  variant_weights: 200,
+  option_values: 180,
+};
+const DEFAULT_WIDTH = 150;
+
+export interface EditableColumn {
+  key: string;
+  options: { value: string; label: string }[];
+  /** Called with the row's index in the original (unfiltered, unsorted) list. */
+  onChange: (rowIndex: number, value: string) => void;
+}
+
 interface PreviewTableProps {
   rows: ProductRow[];
+  /** Columns computed by the lister rather than read from the sheet. */
+  derivedColumns?: string[];
+  editableColumn?: EditableColumn;
 }
 
 /** Numeric when both sides parse cleanly, otherwise locale string compare. */
@@ -60,17 +86,23 @@ function highlight(text: string, term: string) {
 }
 
 /**
- * Interactive preview of the parsed spreadsheet — every column, every row, and
- * every value in full. Search, per-column scoping, sort, column visibility and
- * an incomplete-rows filter all run client-side over the already-parsed rows.
+ * Interactive preview of exactly what will be pushed to Shopify — sheet columns
+ * plus the values the lister derives (product_type, final tags, PDP template).
+ *
+ * Rows are clipped to one line by default, spreadsheet-style, and every column
+ * can be dragged wider from its right edge. Search, per-column scoping, sort,
+ * column visibility and an incomplete-rows filter all run over the parsed rows.
  */
-export default function PreviewTable({ rows }: PreviewTableProps) {
+export default function PreviewTable({ rows, derivedColumns = [], editableColumn }: PreviewTableProps) {
   const [query, setQuery] = useState('');
   const [scope, setScope] = useState('__all__');
   const [sort, setSort] = useState<{ key: string; dir: SortDir } | null>(null);
   const [hidden, setHidden] = useState<Set<string>>(new Set());
   const [incompleteOnly, setIncompleteOnly] = useState(false);
+  const [expanded, setExpanded] = useState(false);
+  const [widths, setWidths] = useState<Record<string, number>>({});
   const term = useDebounced(query, 200);
+  const derived = useMemo(() => new Set(derivedColumns), [derivedColumns]);
 
   // Union of every row's keys, not just row 0's. A blank header cell in one row
   // would otherwise drop a column and shift the rest under the wrong headers.
@@ -82,6 +114,34 @@ export default function PreviewTable({ rows }: PreviewTableProps) {
     () => allColumns.filter(c => !hidden.has(c)),
     [allColumns, hidden],
   );
+
+  const widthOf = useCallback(
+    (key: string) => widths[key] ?? WIDE_COLUMNS[key] ?? DEFAULT_WIDTH,
+    [widths],
+  );
+
+  // Pointer-drag resize. The pointer is captured on the handle so the drag keeps
+  // tracking even when the cursor leaves the (narrow) hit area.
+  const dragRef = useRef<{ key: string; startX: number; startWidth: number } | null>(null);
+
+  const onResizeStart = useCallback((e: React.PointerEvent, key: string) => {
+    e.preventDefault();
+    e.stopPropagation();
+    (e.target as HTMLElement).setPointerCapture(e.pointerId);
+    dragRef.current = { key, startX: e.clientX, startWidth: widthOf(key) };
+  }, [widthOf]);
+
+  const onResizeMove = useCallback((e: React.PointerEvent) => {
+    const drag = dragRef.current;
+    if (!drag) return;
+    const next = Math.max(MIN_WIDTH, drag.startWidth + (e.clientX - drag.startX));
+    setWidths(w => ({ ...w, [drag.key]: next }));
+  }, []);
+
+  const onResizeEnd = useCallback((e: React.PointerEvent) => {
+    if (dragRef.current) (e.target as HTMLElement).releasePointerCapture(e.pointerId);
+    dragRef.current = null;
+  }, []);
 
   const visible = useMemo(() => {
     const needle = term.trim().toLowerCase();
@@ -130,12 +190,14 @@ export default function PreviewTable({ rows }: PreviewTableProps) {
     setSort(null);
     setHidden(new Set());
     setIncompleteOnly(false);
+    setWidths({});
   }
 
   const filtered = visible.length !== rows.length;
-  const dirty = filtered || sort !== null || hidden.size > 0;
+  const dirty = filtered || sort !== null || hidden.size > 0 || Object.keys(widths).length > 0;
   // Scoping to a hidden column would silently match nothing.
   const scopeValid = scope === '__all__' || columns.includes(scope);
+  const tableWidth = INDEX_WIDTH + columns.reduce((sum, c) => sum + widthOf(c), 0);
 
   return (
     <div>
@@ -186,6 +248,18 @@ export default function PreviewTable({ rows }: PreviewTableProps) {
           ))}
         </Select>
 
+        <Button
+          variant={expanded ? 'primary' : 'secondary'}
+          size="sm"
+          className="text-xs"
+          aria-pressed={expanded}
+          onClick={() => setExpanded(v => !v)}
+          title={expanded ? 'Clip each cell to one line' : 'Wrap cells to show the full value'}
+        >
+          <WrapText className="h-3.5 w-3.5" aria-hidden="true" />
+          {expanded ? 'Clip rows' : 'Expand rows'}
+        </Button>
+
         <DropdownMenu>
           <DropdownMenuTrigger asChild>
             <Button variant="secondary" size="sm" className="text-xs">
@@ -212,6 +286,9 @@ export default function PreviewTable({ rows }: PreviewTableProps) {
                     aria-hidden="true"
                   />
                   <span className="font-mono">{c}</span>
+                  {derived.has(c) && (
+                    <Sparkles className="ml-auto h-3 w-3" style={{ color: 'var(--text-link)' }} aria-hidden="true" />
+                  )}
                 </DropdownMenuItem>
               );
             })}
@@ -254,11 +331,19 @@ export default function PreviewTable({ rows }: PreviewTableProps) {
         </AnimatePresence>
       </div>
 
-      <p className="mb-2 text-xs font-mono tabular-nums" style={{ color: 'var(--text-tertiary)' }}>
-        {filtered ? `${visible.length} of ${rows.length}` : `${rows.length}`} rows
-        {' × '}
-        {columns.length} column{columns.length !== 1 ? 's' : ''}
-        {hidden.size > 0 && ` (${hidden.size} hidden)`}
+      <p className="mb-2 flex flex-wrap items-center gap-x-2 text-xs font-mono tabular-nums" style={{ color: 'var(--text-tertiary)' }}>
+        <span>
+          {filtered ? `${visible.length} of ${rows.length}` : `${rows.length}`} rows
+          {' × '}
+          {columns.length} column{columns.length !== 1 ? 's' : ''}
+          {hidden.size > 0 && ` (${hidden.size} hidden)`}
+        </span>
+        {derived.size > 0 && (
+          <span className="inline-flex items-center gap-1" style={{ color: 'var(--text-link)' }}>
+            <Sparkles className="h-3 w-3" aria-hidden="true" />
+            {[...derived].join(', ')} generated by the lister
+          </span>
+        )}
       </p>
 
       {!scopeValid && (
@@ -280,12 +365,19 @@ export default function PreviewTable({ rows }: PreviewTableProps) {
           className="overflow-auto rounded-xl border"
           style={{ borderColor: 'var(--border-primary)', maxHeight: '60vh' }}
         >
-          <table className="text-xs" style={{ minWidth: 'max-content', borderCollapse: 'separate', borderSpacing: 0 }}>
+          <table
+            className="text-xs"
+            style={{ tableLayout: 'fixed', width: tableWidth, borderCollapse: 'separate', borderSpacing: 0 }}
+          >
+            <colgroup>
+              <col style={{ width: INDEX_WIDTH }} />
+              {columns.map(c => <col key={c} style={{ width: widthOf(c) }} />)}
+            </colgroup>
             <thead className="sticky top-0" style={{ zIndex: 2 }}>
               <tr>
                 <th
-                  className="sticky left-0 px-3 py-2.5 text-left font-semibold"
-                  style={{ background: 'var(--bg-muted)', color: 'var(--text-tertiary)', zIndex: 3 }}
+                  className="sticky left-0 bg-[var(--bg-muted)] px-3 py-2.5 text-left font-semibold"
+                  style={{ color: 'var(--text-tertiary)', zIndex: 3 }}
                 >
                   #
                 </th>
@@ -296,22 +388,36 @@ export default function PreviewTable({ rows }: PreviewTableProps) {
                     <th
                       key={k}
                       aria-sort={active ? (sort.dir === 'asc' ? 'ascending' : 'descending') : 'none'}
-                      className="whitespace-nowrap p-0 text-left font-semibold"
-                      style={{ background: 'var(--bg-muted)' }}
+                      className="relative bg-[var(--bg-muted)] p-0 text-left font-semibold"
                     >
                       <button
                         onClick={() => cycleSort(k)}
-                        className="flex w-full items-center gap-1.5 px-3 py-2.5 text-left transition-colors hover:bg-[var(--brand-tint)]"
+                        className="flex w-full items-center gap-1 overflow-hidden px-3 py-2.5 text-left transition-colors hover:bg-[var(--brand-tint)]"
                         style={{ color: active ? 'var(--text-primary)' : 'var(--text-secondary)' }}
                         title={`Sort by ${k}`}
                       >
-                        {k}
+                        {derived.has(k) && (
+                          <Sparkles className="h-3 w-3 flex-shrink-0" style={{ color: 'var(--text-link)' }} aria-hidden="true" />
+                        )}
+                        <span className="truncate">{k}</span>
                         <Icon
-                          className="h-3 w-3 flex-shrink-0"
+                          className="ml-auto h-3 w-3 flex-shrink-0"
                           style={{ opacity: active ? 1 : 0.35 }}
                           aria-hidden="true"
                         />
                       </button>
+                      <div
+                        role="separator"
+                        aria-orientation="vertical"
+                        aria-label={`Resize ${k}`}
+                        onPointerDown={e => onResizeStart(e, k)}
+                        onPointerMove={onResizeMove}
+                        onPointerUp={onResizeEnd}
+                        onPointerCancel={onResizeEnd}
+                        onDoubleClick={() => setWidths(w => { const n = { ...w }; delete n[k]; return n; })}
+                        className="absolute right-0 top-0 h-full w-1.5 cursor-col-resize touch-none hover:bg-[var(--brand-primary)]"
+                        title="Drag to resize · double-click to reset"
+                      />
                     </th>
                   );
                 })}
@@ -339,15 +445,33 @@ export default function PreviewTable({ rows }: PreviewTableProps) {
                   {columns.map(k => {
                     const value = row[k] ?? '';
                     const inScope = scope === '__all__' || scope === k;
+
+                    if (editableColumn && editableColumn.key === k) {
+                      return (
+                        <td key={k} className="px-2 py-1.5 align-top transition-colors group-hover:bg-[var(--bg-muted)]">
+                          <Select
+                            value={value}
+                            onChange={e => editableColumn.onChange(index, e.target.value)}
+                            aria-label={`${k} for row ${index + 1}`}
+                            className="w-full py-1 text-xs"
+                            style={{ minHeight: 0 }}
+                          >
+                            {editableColumn.options.map(o => (
+                              <option key={o.value} value={o.value}>{o.label}</option>
+                            ))}
+                          </Select>
+                        </td>
+                      );
+                    }
+
                     return (
                       <td
                         key={k}
-                        className="whitespace-pre-wrap break-words px-3 py-2 align-top transition-colors group-hover:bg-[var(--bg-muted)]"
-                        style={{
-                          color: value ? 'var(--text-primary)' : 'var(--text-tertiary)',
-                          minWidth: '110px',
-                          maxWidth: '320px',
-                        }}
+                        title={value || undefined}
+                        className={`px-3 py-2 align-top transition-colors group-hover:bg-[var(--bg-muted)] ${
+                          expanded ? 'whitespace-pre-wrap break-words' : 'overflow-hidden text-ellipsis whitespace-nowrap'
+                        }`}
+                        style={{ color: value ? 'var(--text-primary)' : 'var(--text-tertiary)' }}
                       >
                         {value ? (inScope ? highlight(value, term.trim()) : value) : '—'}
                       </td>

@@ -1,7 +1,7 @@
 // Rule-based enrichment — runs client-side without any API call.
 // Claude Haiku is called via /api/enrich when ANTHROPIC_API_KEY is set (server-side only).
 
-const TOPWEAR = new Set(['t-shirt','tshirt','tee','polo','shirt','top','camisole','tank','blouse','hoodie','sweatshirt','sweater','jacket','kurta','kurti','crop','jersey','henley','cardigan','vest'])
+const TOPWEAR = new Set(['t-shirt','tshirt','tee','polo','shirt','top','camisole','tank','blouse','hoodie','sweatshirt','sweater','jacket','kurta','kurti','crop','jersey','henley','cardigan','vest','dress','dresses','gown','jumpsuit','tunic'])
 const BOTTOMWEAR = new Set(['pant','pants','trouser','trousers','jeans','shorts','skirt','palazzo','joggers','legging','leggings','dhoti','salwar','culotte','culottes','churidar'])
 
 export const TOOL_TAG = 'Product Lister Claude Listing'
@@ -33,15 +33,17 @@ export function categoryRule(title: string): string | null {
   if (['t-shirt','tshirt','tee'].some(k => low.includes(k))) return 'T-shirts'
   if (low.includes('polo')) return 'Polo Shirts'
   if (['hoodie','sweatshirt'].some(k => low.includes(k))) return 'Hoodies & Sweatshirts'
+  // Garment nouns first: "Short Kurta" and "Short Dress" describe a length, so
+  // testing for "short" before them would file both under Shorts.
+  if (['kurta','kurti'].some(k => low.includes(k))) return 'Tunics'
+  if (low.includes('dress')) return 'Dresses'
   if (low.includes('shirt')) return 'Shirts'
   if (['top','camisole','tank','blouse'].some(k => low.includes(k))) return 'Tops'
-  if (['pant','trouser'].some(k => low.includes(k))) return 'Pants'
   if (low.includes('jeans')) return 'Jeans'
-  if (low.includes('short')) return 'Shorts'
+  if (['pant','trouser'].some(k => low.includes(k))) return 'Pants'
+  if (/\bshorts\b/.test(low)) return 'Shorts'
   if (low.includes('skirt')) return 'Skirts'
   if (['palazzo','culotte'].some(k => low.includes(k))) return 'Pants'
-  if (low.includes('dress')) return 'Dresses'
-  if (['kurta','kurti'].some(k => low.includes(k))) return 'Tunics'
   return null
 }
 
@@ -84,6 +86,43 @@ const COLOUR_FAMILIES: Array<[RegExp, string]> = [
   [/\bpurple|lilac|lavender\b/i, 'Purple'], [/\bred\b/i, 'Red'],
 ]
 
+// Every shade that appears in a product title, longest first. Used both to strip
+// colour out of the derived product_type and to keep that list in one place.
+const COLOUR_WORDS = [
+  'salmon pink', 'sky blue', 'olive green', 'navy blue', 'light blue', 'dark blue',
+  'mauve pink', 'sea green', 'bottle green', 'dark grey', 'light grey', 'off white',
+  'off-white', 'coffee brown', 'wine red', 'mustard yellow',
+  'black', 'white', 'ecru', 'grey', 'gray', 'green', 'olive', 'sage', 'pink', 'mauve',
+  'blush', 'rose', 'salmon', 'blue', 'navy', 'indigo', 'beige', 'khakhi', 'khaki',
+  'sand', 'taupe', 'brown', 'coffee', 'tan', 'maroon', 'wine', 'burgundy', 'yellow',
+  'mustard', 'purple', 'lilac', 'lavender', 'red', 'cream', 'peach', 'teal', 'charcoal',
+]
+
+/**
+ * product_type is the title with the colour taken out:
+ *   "Men Black Cotton Pant"  -> "Men Cotton Pant"
+ *   "Women Salmon Pink Airy Linen Short Kurta" -> "Women Airy Linen Short Kurta"
+ * Returns '' for a blank title so callers can fall back to their own default.
+ */
+export function productTypeFromTitle(title: string): string {
+  let out = ' ' + title.trim() + ' '
+  if (!out.trim()) return ''
+  for (const colour of COLOUR_WORDS) {
+    // Word-bounded so "Tan" never eats the "tan" inside "Tank".
+    out = out.replace(new RegExp(`\\s${colour.replace(/[.*+?^${}()|[\]\\]/g, '\\$&')}\\s`, 'gi'), ' ')
+  }
+  return out.replace(/\s+/g, ' ').trim()
+}
+
+/** "Dresses" -> "Dress", "T-shirts" -> "T-shirt". Skips compound categories. */
+function singularize(word: string): string {
+  if (word.includes('&')) return ''
+  if (/ies$/i.test(word)) return word.slice(0, -3) + 'y'
+  if (/(s|x|z|ch|sh)es$/i.test(word)) return word.slice(0, -2)
+  if (/s$/i.test(word) && !/ss$/i.test(word)) return word.slice(0, -1)
+  return word
+}
+
 const FIT_CODES: Record<string, string> = {
   'regular fit': 'RGL', 'relaxed fit': 'RLX', 'wide leg': 'WLG', 'straight fit': 'STR',
   'slim fit': 'SLM', 'flared fit': 'FLR', 'oversized fit': 'OVR',
@@ -121,6 +160,10 @@ export function suggestTags(title: string, existingTags = '', enriched?: EnrichR
   if (colour) tags.push(colour)
   tags.push(...fitTags(fit))
   if (r.category) tags.push(r.category)
+  if (['Men','Women','Unisex'].includes(r.gender) && r.category) {
+    const singular = singularize(r.category)
+    if (singular) tags.push(`${r.gender} ${singular}`)
+  }
 
   const existing = existingTags.split(',').map(t => t.trim()).filter(Boolean)
   const seen = new Set(tags)

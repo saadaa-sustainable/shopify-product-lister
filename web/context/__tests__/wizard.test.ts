@@ -5,6 +5,7 @@ type State = Parameters<typeof currentStep>[0]
 const base: State = {
   filename: null,
   rows: [],
+  templateSuffixes: {},
   validation: null,
   uploadResults: null,
   keptOutcomes: [],

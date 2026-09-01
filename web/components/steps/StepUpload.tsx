@@ -1,12 +1,15 @@
 'use client';
 
-import { useCallback, useState } from 'react';
+import { useCallback, useEffect, useMemo, useState } from 'react';
 import { useWizard } from '@/context/wizard';
 import { parseExcel } from '@/lib/excel';
 import FileDropZone from '@/components/ui/FileDropZone';
 import FileInfo from '@/components/ui/FileInfoDisplay';
 import { Badge, EmptyState, StatusPill } from '@/components/ui';
 import PreviewTable from '@/components/steps/PreviewTable';
+import { enrichRule, productTypeFromTitle, suggestTags } from '@/lib/enrichment';
+import type { EnrichResult } from '@/lib/enrichment';
+import { DEFAULT_TEMPLATE_SUFFIX } from '@/lib/product-payload';
 import { motion, AnimatePresence } from 'framer-motion';
 import { stagger } from '@/lib/motion';
 import { AlertCircle, FileText, Download, ClipboardList, Search, CheckCircle2, FileSpreadsheet } from 'lucide-react';
@@ -26,6 +29,47 @@ export default function StepUpload() {
   const [error, setError] = useState('');
   const [loading, setLoading] = useState(false);
   const dragging = dragDepth > 0;
+  const [enriched, setEnriched] = useState<Record<string, EnrichResult>>({});
+
+  // The preview must show the tags the upload will actually create, and those
+  // depend on the same /api/enrich category the upload asks for. Resolve it per
+  // unique title up front; the route caches, so the upload pass costs nothing.
+  useEffect(() => {
+    if (state.rows.length === 0) { setEnriched({}); return; }
+    const titles = [...new Set(
+      state.rows.map(r => r.product_name?.trim()).filter((t): t is string => !!t),
+    )];
+    let cancelled = false;
+    (async () => {
+      const entries = await Promise.all(titles.map(async title => {
+        try {
+          const res = await fetch('/api/enrich', {
+            method: 'POST',
+            headers: { 'Content-Type': 'application/json' },
+            body: JSON.stringify({ title }),
+          });
+          if (!res.ok) throw new Error(`HTTP ${res.status}`);
+          return [title, (await res.json()) as EnrichResult] as const;
+        } catch {
+          return [title, enrichRule(title)] as const;
+        }
+      }));
+      if (!cancelled) setEnriched(Object.fromEntries(entries));
+    })();
+    return () => { cancelled = true };
+  }, [state.rows]);
+
+  // Sheet columns overlaid with what the lister derives, so the preview is the
+  // payload rather than the spreadsheet.
+  const displayRows = useMemo(() => state.rows.map((row, i) => {
+    const title = row.product_name?.trim() ?? '';
+    return {
+      ...row,
+      product_type: productTypeFromTitle(title) || (row.product_type ?? ''),
+      tags: suggestTags(title, row.tags ?? '', enriched[title], row.fit ?? '').join(', '),
+      theme_template: state.templateSuffixes[i] ?? DEFAULT_TEMPLATE_SUFFIX,
+    };
+  }), [state.rows, enriched, state.templateSuffixes]);
 
   const processFile = useCallback(async (file: File) => {
     if (!file.name.endsWith('.xlsx')) { setError('Please upload an .xlsx file'); return }
@@ -149,7 +193,19 @@ export default function StepUpload() {
                 exit={{ opacity: 0 }}
                 transition={{ duration: 0.25, ease: [0.22, 1, 0.36, 1] }}
               >
-                <PreviewTable rows={state.rows} />
+                <PreviewTable
+                  rows={displayRows}
+                  derivedColumns={['product_type', 'tags', 'theme_template']}
+                  editableColumn={{
+                    key: 'theme_template',
+                    options: [
+                      { value: DEFAULT_TEMPLATE_SUFFIX, label: 'Pre-launch' },
+                      { value: '', label: 'Default product' },
+                    ],
+                    onChange: (rowIdx, suffix) =>
+                      dispatch({ type: 'SET_TEMPLATE_SUFFIX', rowIdx, suffix }),
+                  }}
+                />
               </motion.div>
             ) : (
               <motion.div

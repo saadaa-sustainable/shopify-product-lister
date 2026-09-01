@@ -9,7 +9,7 @@ import { Button } from '@/components/ui'
 import { Modal } from '@/components/ui/Modal'
 import PublishProgress from './PublishProgress'
 import VariantRow from './VariantRow'
-import { parseSkuMap } from '@/lib/product-payload'
+import { parseSkuMap, DEFAULT_TEMPLATE_SUFFIX } from '@/lib/product-payload'
 import { motion, AnimatePresence } from 'framer-motion'
 import { AlertTriangle, CheckCircle2, PackageCheck } from 'lucide-react'
 
@@ -123,6 +123,7 @@ export default function StepUploadShopify() {
         const outcome = await uploadRowSSE(
           row, i + 2, suggestedCategory, enrichedTags,
           state.generatedSkus[i] ?? {},
+          state.templateSuffixes[i] ?? DEFAULT_TEMPLATE_SUFFIX,
           signal,
           (phase, message) => { setCurrentPhase(phase); setPhaseMessage(message) },
         )
@@ -369,13 +370,14 @@ async function uploadRowSSE(
   suggestedCategory: string,
   enrichedTags: string[],
   generatedSkuMap: Record<string, string>,
+  templateSuffix: string,
   signal: AbortSignal,
   onProgress: (phase: number, message: string) => void,
 ): Promise<UploadOutcome> {
   const res = await fetch('/api/shopify/upload-row', {
     method: 'POST',
     headers: { 'Content-Type': 'application/json' },
-    body: JSON.stringify({ row, rowIndex, suggestedCategory, enrichedTags, generatedSkuMap }),
+    body: JSON.stringify({ row, rowIndex, suggestedCategory, enrichedTags, generatedSkuMap, templateSuffix }),
     signal,
   })
 
