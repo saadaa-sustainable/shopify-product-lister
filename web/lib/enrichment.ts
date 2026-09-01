@@ -157,11 +157,14 @@ export type SubCategory =
  * carried here for the SKU/master work.
  */
 export const MASTER_CATEGORY_CODES: Record<string, string> = {
-  "Women's Topwear": 'WTW',
-  "Women's Bottomwear": 'WBW',
-  "Men's Topwear": 'MTW',
-  "Men's Bottomwear": 'MBW',
-  'Accessories': 'ACS',
+  'Women Topwear': 'WTW',
+  'Women Bottomwear': 'WBW',
+  'Women Dress': 'WD',
+  'Men Topwear': 'MTW',
+  'Men Bottomwear': 'MBW',
+  'Unisex': 'SU',
+  'Saadaa Accessories': 'ACS',
+  'Saadaa Home': 'SH',
   'All': 'ALL',
 }
 
@@ -192,23 +195,27 @@ export function wearTypeFromSub(sub: SubCategory | null): 'Topwear' | 'Bottomwea
   return 'Topwear'
 }
 
-/** The tag form of the master category, e.g. "Women Topwear" or "Accessories". */
+/**
+ * The master category label, exactly as it exists in the shared master:
+ * "Women Topwear", "Women Dress", "Saadaa Accessories", "Unisex".
+ *
+ * Dresses are their own master category rather than topwear, and accessories
+ * and unisex ignore the gender entirely.
+ */
 export function masterCategoryTag(gender: string, sub: SubCategory | null): string | null {
   const wear = wearTypeFromSub(sub)
   if (!wear) return null
-  if (wear === 'Accessories') return 'Accessories'
-  if (!['Men', 'Women', 'Unisex'].includes(gender)) return null
+  if (wear === 'Accessories') return 'Saadaa Accessories'
+  if (gender === 'Unisex') return 'Unisex'
+  if (gender !== 'Men' && gender !== 'Women') return null
+  if (sub === 'Dress' && gender === 'Women') return 'Women Dress'
   return `${gender} ${wear}`
 }
 
-/** Master Category abbreviation — WTW / WBW / MTW / MBW / ACS / ALL. */
+/** Master Category abbreviation for the same label. */
 export function masterCategoryCode(gender: string, sub: SubCategory | null): string | null {
-  const wear = wearTypeFromSub(sub)
-  if (!wear) return null
-  if (wear === 'Accessories') return MASTER_CATEGORY_CODES['Accessories']
-  if (gender === 'Unisex') return MASTER_CATEGORY_CODES['All']
-  if (gender !== 'Men' && gender !== 'Women') return null
-  return MASTER_CATEGORY_CODES[`${gender}'s ${wear}`] ?? null
+  const label = masterCategoryTag(gender, sub)
+  return label ? MASTER_CATEGORY_CODES[label] ?? null : null
 }
 
 /** The store's sub-category for a title, or null when nothing matches. */

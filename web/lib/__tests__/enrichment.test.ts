@@ -84,8 +84,9 @@ describe('suggestTags', () => {
     'Flared Fit',
   )
 
-  it('classifies a dress as topwear', () => {
-    expect(tags).toContain('Women Topwear')
+  it('files a dress under its own master category', () => {
+    expect(tags).toContain('Women Dress')
+    expect(tags).not.toContain('Women Topwear')
   })
 
   it('adds the gender + sub-category pair', () => {
@@ -153,7 +154,7 @@ describe('size focused axis', () => {
 
 describe('master category axis', () => {
   it.each([
-    ['Women Airy Linen Flared Dress', 'Women Topwear'],
+    ['Women Airy Linen Flared Dress', 'Women Dress'],
     ['Women Airy Linen Nehru Jacket', 'Women Topwear'],
     ['Women Viscose Palazzo Pants', 'Women Bottomwear'],
     ['Men Cotton Shorts', 'Men Bottomwear'],
@@ -164,12 +165,16 @@ describe('master category axis', () => {
   })
 
   it('files accessories without a gender', () => {
-    expect(masterCategoryTag('Women', subCategoryRule('TOTE BAGS'))).toBe('Accessories')
-    expect(masterCategoryTag('', subCategoryRule('Manifestation Diary'))).toBe('Accessories')
+    expect(masterCategoryTag('Women', subCategoryRule('TOTE BAGS'))).toBe('Saadaa Accessories')
+    expect(masterCategoryTag('', subCategoryRule('Manifestation Diary'))).toBe('Saadaa Accessories')
   })
 
-  it('classifies a dress as topwear, which keyword matching got wrong', () => {
-    expect(suggestTags('Women Airy Linen Flared Dress', '')).toContain('Women Topwear')
+  it('files unisex under its own master category', () => {
+    expect(masterCategoryTag('Unisex', subCategoryRule('Unisex Round Neck Sweatshirts'))).toBe('Unisex')
+  })
+
+  it('gives a dress its own master category, not topwear', () => {
+    expect(suggestTags('Women Airy Linen Flared Dress', '')).toContain('Women Dress')
   })
 })
 
@@ -185,7 +190,7 @@ describe('axis abbreviations', () => {
     ['Women', 'Women Viscose Palazzo Pants', 'WBW'],
     ['Men', 'Men Better Cotton Full Sleeve Shirt', 'MTW'],
     ['Men', 'Men Cotton Shorts', 'MBW'],
-    ['Unisex', 'Unisex Round Neck Sweatshirts', 'ALL'],
+    ['Unisex', 'Unisex Round Neck Sweatshirts', 'SU'],
     ['Women', 'TOTE BAGS', 'ACS'],
   ])('%s / %s -> %s', (gender, title, code) => {
     expect(masterCategoryCode(gender, subCategoryRule(title))).toBe(code)
@@ -193,6 +198,6 @@ describe('axis abbreviations', () => {
 
   it('emits all four axis codes for a fully described product', () => {
     const tags = suggestTags('Women White Airy Linen Flared Dress', 'SDAFD', undefined, 'Flared Fit')
-    expect(tags).toEqual(expect.arrayContaining(['WTW', 'DRS', 'ALI', 'FLR']))
+    expect(tags).toEqual(expect.arrayContaining(['WD', 'DRS', 'ALI', 'FLR']))
   })
 })
