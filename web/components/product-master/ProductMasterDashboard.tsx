@@ -204,9 +204,13 @@ export function ProductMasterDashboard({ families: familyRows, taxonomy }: Produ
     return () => { cancelled = true }
   }, [overviewFor])
 
-  const pages = Math.max(1, Math.ceil(families.length / PAGE_SIZE))
+  // The kanban shows every family. Paging it split the board by sort order —
+  // page 1 was all SD* (women) codes, page 2 the men/unisex ones — so columns
+  // looked complete when they weren't and the men's categories only appeared
+  // after "Next". Columns scroll vertically on their own; only the list pages.
+  const pages = view === 'kanban' ? 1 : Math.max(1, Math.ceil(families.length / PAGE_SIZE))
   const safePage = Math.min(page, pages - 1)
-  const visible = families.slice(safePage * PAGE_SIZE, (safePage + 1) * PAGE_SIZE)
+  const visible = view === 'kanban' ? families : families.slice(safePage * PAGE_SIZE, (safePage + 1) * PAGE_SIZE)
 
   const kanbanColumns = useMemo(() => {
     const order: string[] =
