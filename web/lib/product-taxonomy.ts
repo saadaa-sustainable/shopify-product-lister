@@ -55,8 +55,16 @@ export function taxonomyClient(): SupabaseClient {
   const url = process.env.SUPABASE_URL ?? process.env.NEXT_PUBLIC_SUPABASE_URL
   const key = process.env.SUPABASE_SERVICE_ROLE_KEY
   if (!url || !key) {
+    // Name the missing one: a typo in a single variable and a deployment built
+    // before the variables existed look identical otherwise.
+    const missing = [
+      url ? null : 'SUPABASE_URL',
+      key ? null : 'SUPABASE_SERVICE_ROLE_KEY',
+    ].filter(Boolean).join(' and ')
     throw new TaxonomyConfigError(
-      'Product Master is not configured. Set SUPABASE_URL and SUPABASE_SERVICE_ROLE_KEY to the DAM project.',
+      `Product Master is not configured — missing ${missing}. Set it on the DAM project, ` +
+      'then redeploy: Vercel binds environment variables at deploy time, so a build made ' +
+      'before the variable existed will never see it.',
     )
   }
   return createClient(url, key, { auth: { persistSession: false } })
