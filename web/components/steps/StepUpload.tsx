@@ -6,7 +6,9 @@ import { parseExcel } from '@/lib/excel';
 import FileDropZone from '@/components/ui/FileDropZone';
 import FileInfo from '@/components/ui/FileInfoDisplay';
 import { Badge, EmptyState, StatusPill } from '@/components/ui';
+import PreviewTable from '@/components/steps/PreviewTable';
 import { motion, AnimatePresence } from 'framer-motion';
+import { stagger } from '@/lib/motion';
 import { AlertCircle, FileText, Download, ClipboardList, Search, CheckCircle2, FileSpreadsheet } from 'lucide-react';
 
 const TIP_ICON = 'w-4 h-4 flex-shrink-0';
@@ -20,9 +22,10 @@ const UPLOAD_TIPS = [
 
 export default function StepUpload() {
   const { state, dispatch } = useWizard();
-  const [dragging, setDragging] = useState(false);
+  const [dragDepth, setDragDepth] = useState(0);
   const [error, setError] = useState('');
   const [loading, setLoading] = useState(false);
+  const dragging = dragDepth > 0;
 
   const processFile = useCallback(async (file: File) => {
     if (!file.name.endsWith('.xlsx')) { setError('Please upload an .xlsx file'); return }
@@ -37,7 +40,7 @@ export default function StepUpload() {
   }, [dispatch]);
 
   const onDropFile = useCallback((file: File) => {
-    setDragging(false);
+    setDragDepth(0);
     processFile(file);
   }, [processFile]);
 
@@ -62,9 +65,18 @@ export default function StepUpload() {
         <div className="lg:col-span-2 solid-card p-4 sm:p-6 flex flex-col justify-center">
           <AnimatePresence mode="wait">
             {state.filename ? (
-              <FileInfo filename={state.filename} rowCount={state.rows.length} />
+              <FileInfo
+                filename={state.filename}
+                rowCount={state.rows.length}
+                onChangeFile={() => { setError(''); dispatch({ type: 'RESET' }); }}
+              />
             ) : (
-              <div onDragOver={(e) => { e.preventDefault(); setDragging(true); }} onDragLeave={() => setDragging(false)}>
+              <div
+                onDragEnter={(e) => { e.preventDefault(); setDragDepth(d => d + 1); }}
+                onDragOver={(e) => e.preventDefault()}
+                onDragLeave={() => setDragDepth(d => Math.max(0, d - 1))}
+                onDrop={() => setDragDepth(0)}
+              >
                 <FileDropZone onDrop={onDropFile} dragging={dragging} loading={loading} accept=".xlsx" />
               </div>
             )}
@@ -111,26 +123,22 @@ export default function StepUpload() {
 
           <div className="solid-card p-4 flex-1">
             <p className="text-xs font-semibold mb-3" style={{ color: 'var(--text-secondary)' }}>Before you upload</p>
-            <ul className="space-y-2.5">
+            <motion.ul className="space-y-2.5" variants={stagger.container} initial="hidden" animate="visible">
               {UPLOAD_TIPS.map((t, i) => (
-                <li key={i} className="flex items-start gap-2.5 text-xs" style={{ color: 'var(--text-secondary)' }}>
+                <motion.li key={i} variants={stagger.item} className="flex items-start gap-2.5 text-xs" style={{ color: 'var(--text-secondary)' }}>
                   <span className="mt-0.5" style={{ color: 'var(--text-tertiary)' }}>{t.icon}</span>
                   <span className="leading-snug">{t.text}</span>
-                </li>
+                </motion.li>
               ))}
-            </ul>
+            </motion.ul>
           </div>
         </div>
 
         {/* Preview (full width) */}
         <div className="lg:col-span-3 solid-card p-4">
-          <div className="flex items-center justify-between mb-2">
+          <div className="flex items-center justify-between mb-3">
             <p className="text-xs font-semibold uppercase tracking-wide" style={{ color: 'var(--text-secondary)' }}>Preview</p>
-            {state.rows.length > 0 ? (
-              <p className="text-xs tabular-nums font-mono" style={{ color: 'var(--text-tertiary)' }}>{state.rows.length} rows. Scroll horizontally.</p>
-            ) : (
-              <StatusPill status="info" label="No data yet" />
-            )}
+            {state.rows.length === 0 && <StatusPill status="info" label="No data yet" />}
           </div>
           <AnimatePresence mode="wait">
             {state.rows.length > 0 ? (
@@ -140,27 +148,8 @@ export default function StepUpload() {
                 animate={{ opacity: 1, y: 0 }}
                 exit={{ opacity: 0 }}
                 transition={{ duration: 0.25, ease: [0.22, 1, 0.36, 1] }}
-                className="overflow-x-auto rounded-xl border"
-                style={{ borderColor: 'var(--border-primary)', maxHeight: '360px' }}
               >
-                <table className="text-xs" style={{ minWidth: 'max-content' }}>
-                  <thead className="sticky top-0">
-                    <tr style={{ background: 'var(--bg-muted)' }}>
-                      {Object.keys(state.rows[0]).map(k => (
-                        <th key={k} className="px-3 py-2.5 text-left font-semibold whitespace-nowrap" style={{ color: 'var(--text-secondary)' }}>{k}</th>
-                      ))}
-                    </tr>
-                  </thead>
-                  <tbody>
-                    {state.rows.map((row, i) => (
-                      <tr key={i} className="border-t" style={{ borderColor: 'var(--border-soft)' }}>
-                        {Object.values(row).map((v, j) => (
-                          <td key={j} className="px-3 py-2 whitespace-nowrap truncate" style={{ color: 'var(--text-primary)', maxWidth: '200px' }}>{String(v || '-') }</td>
-                        ))}
-                      </tr>
-                    ))}
-                  </tbody>
-                </table>
+                <PreviewTable rows={state.rows} />
               </motion.div>
             ) : (
               <motion.div

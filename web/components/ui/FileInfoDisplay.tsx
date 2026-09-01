@@ -6,9 +6,11 @@ import { FileSpreadsheet } from 'lucide-react';
 interface FileInfoProps {
   filename: string;
   rowCount: number;
+  /** Clears the loaded file so another spreadsheet can be picked. */
+  onChangeFile?: () => void;
 }
 
-export default function FileInfo({ filename, rowCount }: FileInfoProps) {
+export default function FileInfo({ filename, rowCount, onChangeFile }: FileInfoProps) {
   return (
     <motion.div
       initial={{ opacity: 0, y: 10 }}
@@ -28,6 +30,8 @@ export default function FileInfo({ filename, rowCount }: FileInfoProps) {
         </div>
       </div>
       <motion.button
+        type="button"
+        onClick={onChangeFile}
         whileHover={{ scale: 1.02 }}
         whileTap={{ scale: 0.98 }}
         className="btn-secondary flex-shrink-0 text-xs px-3 py-1.5"
