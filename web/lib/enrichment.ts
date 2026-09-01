@@ -65,15 +65,18 @@ export function enrichRule(title: string): EnrichResult {
 // (label + 3-letter code), a colour family (drives Shop By Colour) and a fit (label + code).
 // Longest match first so "Better Cotton" never falls through to plain "Cotton".
 const FABRICS: Array<[RegExp, string[]]> = [
-  [/better cotton/i,  ['Fabric - Better Cotton', 'BCO', 'Behtar Cotton']],
-  [/airy[\s-]?linen/i, ['Fabric - Airy Linen', 'ALI']],
-  [/flowy[\s-]?linen/i, ['Fabric - Flowy Linen', 'FLI']],
-  [/linen blend/i,    ['Fabric - Linen Blend', 'LIB']],
-  [/pure linen|100% linen/i, ['Fabric - Pure Linen', 'PLI']],
-  [/twill/i,          ['Fabric - SAADAA Twill', 'STW']],
-  [/viscose/i,        ['Fabric - Viscose', 'VIS']],
-  [/flat knit|knit/i, ['Fabric - Flat Knit', 'FLK']],
-  [/cotton/i,         ['Fabric - Cotton', 'COT']],
+  [/better cotton/i,          ['Fabric - Better Cotton', 'BCO', 'Behtar Cotton']],
+  [/airy[\s-]?linen/i,        ['Fabric - Airy Linen', 'ALI']],
+  [/flowy[\s-]?linen/i,       ['Fabric - Flowy Linen', 'FLI']],
+  [/linen blend/i,            ['Fabric - Linen Blend', 'LIB']],
+  [/pure linen|100% linen/i,  ['Fabric - Pure Linen', 'PLI']],
+  [/tencel|spandex/i,         ['Fabric - Tencel Spandex', 'TSP']],
+  [/twill/i,                  ['Fabric - SAADAA Twill', 'STW']],
+  [/denim/i,                  ['Fabric - Denim', 'DEN']],
+  [/viscose/i,                ['Fabric - Viscose', 'VIS']],
+  [/flat[\s-]?knit/i,         ['Fabric - Flatknit', 'FKN']],
+  [/knitwear|\bknit\b/i,      ['Fabric - Knitwear', 'KNI']],
+  [/cotton/i,                 ['Fabric - Cotton', 'COT']],
 ]
 
 // Shop By Colour groups shades into families — "Mauve Pink" is Pink, both greys are Grey.
@@ -143,16 +146,76 @@ export type SubCategory =
   | 'Kurta' | 'Top' | 'Shirt' | 'T-Shirt' | 'Pant' | 'Shorts' | 'Coord set'
   | 'Tote Bag' | 'Dress' | 'Winter wear' | 'Jacket' | 'Manifestation Diary'
 
+/**
+ * Master Category axis, and the sub-categories that roll up into each side of
+ * it. Derived from the sub-category rather than scanning the title again: a
+ * dress, a jacket and a coord set are all topwear, which keyword matching on
+ * the title kept getting wrong.
+ *
+ * Tagged as "Women Topwear" (no apostrophe) to match the live catalogue and the
+ * collection rules already built on that tag; the sheet's abbreviations are
+ * carried here for the SKU/master work.
+ */
+export const MASTER_CATEGORY_CODES: Record<string, string> = {
+  "Women's Topwear": 'WTW',
+  "Women's Bottomwear": 'WBW',
+  "Men's Topwear": 'MTW',
+  "Men's Bottomwear": 'MBW',
+  'Accessories': 'ACS',
+  'All': 'ALL',
+}
+
+const ACCESSORY_SUBS: SubCategory[] = ['Tote Bag', 'Manifestation Diary']
+const BOTTOMWEAR_SUBS: SubCategory[] = ['Pant', 'Shorts']
+
+/** 'Topwear' | 'Bottomwear' | 'Accessories', or null when the sub is unknown. */
+export function wearTypeFromSub(sub: SubCategory | null): 'Topwear' | 'Bottomwear' | 'Accessories' | null {
+  if (!sub) return null
+  if (ACCESSORY_SUBS.includes(sub)) return 'Accessories'
+  if (BOTTOMWEAR_SUBS.includes(sub)) return 'Bottomwear'
+  return 'Topwear'
+}
+
+/** The tag form of the master category, e.g. "Women Topwear" or "Accessories". */
+export function masterCategoryTag(gender: string, sub: SubCategory | null): string | null {
+  const wear = wearTypeFromSub(sub)
+  if (!wear) return null
+  if (wear === 'Accessories') return 'Accessories'
+  if (!['Men', 'Women', 'Unisex'].includes(gender)) return null
+  return `${gender} ${wear}`
+}
+
 /** The store's sub-category for a title, or null when nothing matches. */
 export function subCategoryRule(title: string): SubCategory | null {
   for (const [re, sub] of SUB_CATEGORY_RULES) if (re.test(title)) return sub
   return null
 }
 
-const FIT_CODES: Record<string, string> = {
-  'regular fit': 'RGL', 'relaxed fit': 'RLX', 'wide leg': 'WLG', 'straight fit': 'STR',
-  'slim fit': 'SLM', 'flared fit': 'FLR', 'oversized fit': 'OVR',
-}
+/**
+ * The sheet's "Size Focused" axis: fit, body shape and size band. Fits are
+ * tagged "Fit - X" to match the live catalogue; body shapes and size bands are
+ * tagged under their own name. Every code comes straight from the sheet.
+ *
+ * Unlike the other axes a product can match several of these at once — a
+ * "Women Plus Size Straight Fit Formal Pant" is both PLS and STR.
+ */
+const SIZE_FOCUSED: Array<[RegExp, string, string]> = [
+  [/\bslim(\s?fit)?\b/i,             'Fit - Slim Fit', 'SLM'],
+  [/\bregular(\s?fit)?\b/i,          'Fit - Regular Fit', 'RGL'],
+  [/\brelaxed(\s?fit)?\b/i,          'Fit - Relaxed Fit', 'RLX'],
+  [/\boversized?(\s?fit)?\b/i,       'Fit - Oversized Fit', 'OVS'],
+  [/\bstraight(\s?fit)?\b/i,         'Fit - Straight Fit', 'STR'],
+  [/\btapered(\s?fit)?\b/i,          'Fit - Tapered Fit', 'TPR'],
+  [/\bwide[\s-]?leg\b/i,             'Fit - Wide Leg', 'WLG'],
+  [/\bflared(\s?fit)?\b/i,           'Fit - Flared Fit', 'FLR'],
+  [/\bapple\b/i,                     'Apple', 'APP'],
+  [/\bpear\b/i,                      'Pear', 'PER'],
+  [/\bhourglass\b/i,                 'Hourglass', 'HGL'],
+  [/\brectangle\b/i,                 'Rectangle', 'REC'],
+  [/\binverted[\s-]?triangle\b/i,    'Inverted Triangle', 'INV'],
+  [/\bpetite\b/i,                    'Petite', 'PET'],
+  [/\bplus[\s-]?size\b/i,            'Plus Size', 'PLS'],
+]
 
 export function fabricTags(title: string): string[] {
   for (const [re, tags] of FABRICS) if (re.test(title)) return tags
@@ -164,30 +227,35 @@ export function colourTag(title: string): string | null {
   return null
 }
 
-/** "Relaxed Fit" (or "relaxed") -> ['Fit - Relaxed Fit', 'RLX'] */
-export function fitTags(fit: string): string[] {
-  const raw = fit.trim().toLowerCase()
-  if (!raw) return []
-  const key = Object.keys(FIT_CODES).find(k => raw === k || raw === k.replace(' fit', '') || raw.includes(k))
-  if (!key) return []
-  const label = key === 'wide leg' ? 'Fit - Wide Leg' : `Fit - ${key.replace(/\b\w/g, c => c.toUpperCase())}`
-  return [label, FIT_CODES[key]]
+/**
+ * Every Size Focused match across the fit column and the title, as label + code.
+ * "Relaxed Fit" -> ['Fit - Relaxed Fit', 'RLX']; a plus-size straight pant
+ * returns both pairs.
+ */
+export function fitTags(fit: string, title = ''): string[] {
+  const haystack = `${fit} ${title}`.trim()
+  if (!haystack) return []
+  const out: string[] = []
+  for (const [re, label, code] of SIZE_FOCUSED) {
+    if (re.test(haystack)) out.push(label, code)
+  }
+  return out
 }
 
 export function suggestTags(title: string, existingTags = '', enriched?: EnrichResult, fit = ''): string[] {
   const r = enriched ?? enrichRule(title)
+  // Tags follow the four sheet axes: master category, sub category, fabric and
+  // size focused. r.category is a different axis — a Shopify taxonomy name used
+  // only to set the Category field — and must never be tagged.
+  const sub = subCategoryRule(title)
   const tags = [TOOL_TAG]
   if (['Men','Women','Unisex'].includes(r.gender)) tags.push(r.gender)
-  if (['Men','Women','Unisex'].includes(r.gender) && ['Topwear','Bottomwear'].includes(r.wearType)) {
-    tags.push(`${r.gender} ${r.wearType}`)
-  }
+  const master = masterCategoryTag(r.gender, sub)
+  if (master) tags.push(master)
   tags.push(...fabricTags(title))
   const colour = colourTag(title)
   if (colour) tags.push(colour)
-  tags.push(...fitTags(fit))
-  // Tags use the store's sub-category list; r.category stays on the taxonomy
-  // axis and is only used to set the Shopify Category field.
-  const sub = subCategoryRule(title)
+  tags.push(...fitTags(fit, title))
   if (sub) {
     tags.push(sub)
     if (['Men','Women','Unisex'].includes(r.gender)) tags.push(`${r.gender} ${sub}`)

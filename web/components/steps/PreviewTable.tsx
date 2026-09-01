@@ -32,6 +32,11 @@ type SortDir = 'asc' | 'desc';
 
 const INDEX_WIDTH = 48;
 const MIN_WIDTH = 72;
+/** Auto-fit ceiling. A description column fits at ~4000px, which scrolls forever. */
+const MAX_AUTOFIT_WIDTH = 800;
+/** px-3 either side, plus the header's sort and derived icons. */
+const CELL_PADDING = 26;
+const HEADER_PADDING = 46;
 /** Columns that carry long prose get more room before the user resizes anything. */
 const WIDE_COLUMNS: Record<string, number> = {
   description: 320,
@@ -123,6 +128,38 @@ export default function PreviewTable({ rows, derivedColumns = [], editableColumn
   // Pointer-drag resize. The pointer is captured on the handle so the drag keeps
   // tracking even when the cursor leaves the (narrow) hit area.
   const dragRef = useRef<{ key: string; startX: number; startWidth: number } | null>(null);
+  const tableRef = useRef<HTMLTableElement>(null);
+  const measureRef = useRef<CanvasRenderingContext2D | null>(null);
+
+  /**
+   * Double-click auto-fit, spreadsheet-style: widen the column to its longest
+   * value so nothing stays clipped. Cells render on one line when clipped, so
+   * newlines are measured as spaces. Capped — see MAX_AUTOFIT_WIDTH.
+   */
+  const autoFit = useCallback((key: string) => {
+    const table = tableRef.current;
+    if (!table) return;
+    if (!measureRef.current) {
+      measureRef.current = document.createElement('canvas').getContext('2d');
+    }
+    const ctx = measureRef.current;
+    if (!ctx) return;
+
+    const cs = getComputedStyle(table);
+    ctx.font = `${cs.fontWeight} ${cs.fontSize} ${cs.fontFamily}`;
+
+    let widest = ctx.measureText(key).width + HEADER_PADDING;
+    for (const row of rows) {
+      const value = row[key];
+      if (!value) continue;
+      const w = ctx.measureText(value.replace(/\s+/g, ' ')).width + CELL_PADDING;
+      if (w > widest) widest = w;
+    }
+    setWidths(w => ({
+      ...w,
+      [key]: Math.min(MAX_AUTOFIT_WIDTH, Math.max(MIN_WIDTH, Math.ceil(widest))),
+    }));
+  }, [rows]);
 
   const onResizeStart = useCallback((e: React.PointerEvent, key: string) => {
     e.preventDefault();
@@ -366,6 +403,7 @@ export default function PreviewTable({ rows, derivedColumns = [], editableColumn
           style={{ borderColor: 'var(--border-primary)', maxHeight: '60vh' }}
         >
           <table
+            ref={tableRef}
             className="text-xs"
             style={{ tableLayout: 'fixed', width: tableWidth, borderCollapse: 'separate', borderSpacing: 0 }}
           >
@@ -414,9 +452,9 @@ export default function PreviewTable({ rows, derivedColumns = [], editableColumn
                         onPointerMove={onResizeMove}
                         onPointerUp={onResizeEnd}
                         onPointerCancel={onResizeEnd}
-                        onDoubleClick={() => setWidths(w => { const n = { ...w }; delete n[k]; return n; })}
+                        onDoubleClick={() => autoFit(k)}
                         className="absolute right-0 top-0 h-full w-1.5 cursor-col-resize touch-none hover:bg-[var(--brand-primary)]"
-                        title="Drag to resize · double-click to reset"
+                        title="Drag to resize · double-click to fit the widest value"
                       />
                     </th>
                   );

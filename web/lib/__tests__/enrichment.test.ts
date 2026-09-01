@@ -1,4 +1,11 @@
-import { productTypeFromTitle, subCategoryRule, suggestTags } from '../enrichment'
+import {
+  fitTags,
+  fabricTags,
+  masterCategoryTag,
+  productTypeFromTitle,
+  subCategoryRule,
+  suggestTags,
+} from '../enrichment'
 
 // The only sub-categories the merchandising sheet allows.
 const SUB_CATEGORIES = [
@@ -93,5 +100,74 @@ describe('suggestTags', () => {
 
   it('preserves the tag prefix from the sheet', () => {
     expect(tags).toContain('SDAFD')
+  })
+})
+
+
+describe('fabric axis', () => {
+  it.each([
+    ['Women Airy Linen Shirt', 'Fabric - Airy Linen', 'ALI'],
+    ['Women Better Cotton Top', 'Fabric - Better Cotton', 'BCO'],
+    ['Men Flat Knit Polo', 'Fabric - Flatknit', 'FKN'],
+    ['Unisex Knitwear Sweater', 'Fabric - Knitwear', 'KNI'],
+    ['Women Tencel Spandex Pant', 'Fabric - Tencel Spandex', 'TSP'],
+    ['Men Denim Shirt', 'Fabric - Denim', 'DEN'],
+    ['Men SAADAA Twill Pant', 'Fabric - SAADAA Twill', 'STW'],
+  ])('%s -> %s / %s', (title, label, code) => {
+    expect(fabricTags(title)).toEqual(expect.arrayContaining([label, code]))
+  })
+
+  it('prefers Better Cotton over plain Cotton', () => {
+    expect(fabricTags('Women Better Cotton Peplum Top')).not.toContain('COT')
+  })
+
+  it('prefers Flatknit over Knitwear', () => {
+    expect(fabricTags('Men Flat Knit Polo')).not.toContain('KNI')
+  })
+})
+
+describe('size focused axis', () => {
+  it('uses the sheet code for oversized', () => {
+    expect(fitTags('Oversized Fit')).toEqual(['Fit - Oversized Fit', 'OVS'])
+  })
+
+  it('supports tapered', () => {
+    expect(fitTags('Tapered Fit')).toEqual(['Fit - Tapered Fit', 'TPR'])
+  })
+
+  it('returns every match, not just the first', () => {
+    const tags = fitTags('Straight Fit', 'Women Plus Size Straight Fit Formal Pant')
+    expect(tags).toEqual(expect.arrayContaining(['Fit - Straight Fit', 'STR', 'Plus Size', 'PLS']))
+  })
+
+  it('reads body shape and size bands from the title', () => {
+    expect(fitTags('', 'Women Petite Cotton Pant')).toEqual(['Petite', 'PET'])
+    expect(fitTags('', 'Women Hourglass Dress')).toEqual(['Hourglass', 'HGL'])
+  })
+
+  it('does not read "Pear" out of "Pearl"', () => {
+    expect(fitTags('', 'Women Pearl White Top')).toEqual([])
+  })
+})
+
+describe('master category axis', () => {
+  it.each([
+    ['Women Airy Linen Flared Dress', 'Women Topwear'],
+    ['Women Airy Linen Nehru Jacket', 'Women Topwear'],
+    ['Women Viscose Palazzo Pants', 'Women Bottomwear'],
+    ['Men Cotton Shorts', 'Men Bottomwear'],
+    ['Men Better Cotton Full Sleeve Shirt', 'Men Topwear'],
+  ])('%s -> %s', (title, expected) => {
+    const gender = title.startsWith('Men') ? 'Men' : 'Women'
+    expect(masterCategoryTag(gender, subCategoryRule(title))).toBe(expected)
+  })
+
+  it('files accessories without a gender', () => {
+    expect(masterCategoryTag('Women', subCategoryRule('TOTE BAGS'))).toBe('Accessories')
+    expect(masterCategoryTag('', subCategoryRule('Manifestation Diary'))).toBe('Accessories')
+  })
+
+  it('classifies a dress as topwear, which keyword matching got wrong', () => {
+    expect(suggestTags('Women Airy Linen Flared Dress', '')).toContain('Women Topwear')
   })
 })
