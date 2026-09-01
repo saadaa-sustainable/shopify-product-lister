@@ -1,0 +1,144 @@
+import { createClient, type SupabaseClient } from '@supabase/supabase-js'
+
+/**
+ * The nomenclature masters, shared with the DAM (Workflow Optimizer) rather
+ * than copied. Both apps read and write the same `public.product_taxonomy`
+ * table, so a value added or retired in either one is immediately live in both.
+ *
+ * Mirrors the DAM's rules exactly:
+ *  - a code is 2–4 letters/digits, stored upper-case
+ *  - both add and deactivate REQUIRE a reason, stored with the actor
+ *  - removal never deletes a row; is_active flips to false, and re-adding the
+ *    same label reactivates it
+ */
+
+export const TAXONOMY_KINDS = [
+  'master_category', 'sub_category', 'fabric', 'fit', 'core_theme', 'visual_format',
+] as const
+export type TaxonomyKind = (typeof TAXONOMY_KINDS)[number]
+
+export const KIND_LABELS: Record<TaxonomyKind, string> = {
+  master_category: 'Master Category',
+  sub_category: 'Sub Category',
+  fabric: 'Fabric',
+  fit: 'Size Focused',
+  core_theme: 'Core Theme',
+  visual_format: 'Visual Format',
+}
+
+export interface TaxonomyRow {
+  row_id: number
+  kind: TaxonomyKind
+  label: string
+  code: string
+  is_active: boolean
+  added_by: string | null
+  added_reason: string | null
+  deactivated_by: string | null
+  deactivated_reason: string | null
+  deactivated_at: string | null
+  updated_at: string | null
+}
+
+const TABLE = 'product_taxonomy'
+const CODE_RE = /^[A-Z0-9]{2,4}$/
+const MIN_REASON = 5
+
+export class TaxonomyConfigError extends Error {}
+
+/**
+ * Service-role client. The table has RLS with a read policy for authenticated
+ * users only, so writes must go through the service key — which means every
+ * caller has to be gated in our own route handlers.
+ */
+export function taxonomyClient(): SupabaseClient {
+  const url = process.env.SUPABASE_URL ?? process.env.NEXT_PUBLIC_SUPABASE_URL
+  const key = process.env.SUPABASE_SERVICE_ROLE_KEY
+  if (!url || !key) {
+    throw new TaxonomyConfigError(
+      'Product Master is not configured. Set SUPABASE_URL and SUPABASE_SERVICE_ROLE_KEY to the DAM project.',
+    )
+  }
+  return createClient(url, key, { auth: { persistSession: false } })
+}
+
+export function isTaxonomyKind(v: string): v is TaxonomyKind {
+  return (TAXONOMY_KINDS as readonly string[]).includes(v)
+}
+
+export async function listTaxonomy(): Promise<TaxonomyRow[]> {
+  const { data, error } = await taxonomyClient()
+    .from(TABLE)
+    .select('*')
+    .order('kind')
+    .order('is_active', { ascending: false })
+    .order('label')
+  if (error) throw new Error(error.message)
+  return (data ?? []) as TaxonomyRow[]
+}
+
+export interface TaxonomyWrite {
+  kind: string
+  label: string
+  code: string
+  reason: string
+  actor: string
+}
+
+export function validateWrite({ kind, label, code, reason }: Omit<TaxonomyWrite, 'actor'>): string | null {
+  if (!isTaxonomyKind(kind)) return 'Unknown taxonomy kind'
+  if (!label.trim()) return 'Name is required'
+  if (!CODE_RE.test(code.trim().toUpperCase())) return 'Code must be 2–4 letters or digits (e.g. KUR)'
+  if (reason.trim().length < MIN_REASON) return `A reason is required (min ${MIN_REASON} characters)`
+  return null
+}
+
+/** Adds a value, or reactivates it if the label already exists for that kind. */
+export async function addTaxonomyValue(w: TaxonomyWrite): Promise<TaxonomyRow> {
+  const invalid = validateWrite(w)
+  if (invalid) throw new Error(invalid)
+
+  const { data, error } = await taxonomyClient()
+    .from(TABLE)
+    .upsert({
+      kind: w.kind,
+      label: w.label.trim(),
+      code: w.code.trim().toUpperCase(),
+      is_active: true,
+      added_by: w.actor,
+      added_reason: w.reason.trim(),
+      deactivated_by: null,
+      deactivated_reason: null,
+      deactivated_at: null,
+      updated_at: new Date().toISOString(),
+    }, { onConflict: 'kind,label' })
+    .select()
+    .single()
+  if (error) throw new Error(error.message)
+  return data as TaxonomyRow
+}
+
+/** Soft delete. The row and its history stay; dropdowns lose the option. */
+export async function deactivateTaxonomyValue(
+  rowId: number,
+  reason: string,
+  actor: string,
+): Promise<TaxonomyRow> {
+  if (reason.trim().length < MIN_REASON) {
+    throw new Error(`A reason is required (min ${MIN_REASON} characters)`)
+  }
+  const { data, error } = await taxonomyClient()
+    .from(TABLE)
+    .update({
+      is_active: false,
+      deactivated_by: actor,
+      deactivated_reason: reason.trim(),
+      deactivated_at: new Date().toISOString(),
+      updated_at: new Date().toISOString(),
+    })
+    .eq('row_id', rowId)
+    .select()
+    .single()
+  if (error) throw new Error(error.message)
+  return data as TaxonomyRow
+}
