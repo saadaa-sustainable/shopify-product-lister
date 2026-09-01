@@ -28,7 +28,9 @@ export async function POST(req: NextRequest) {
     : []
 
   try {
-    const result = await syncFamilyVariants(clientFromEnv(), code, { includeIds })
+    const dryRun = body.dryRun === true
+    const result = await syncFamilyVariants(clientFromEnv(), code, { includeIds, dryRun })
+    if (dryRun) return NextResponse.json(result)
     void logChange(
       user.name, user.role, 'Colour family synced',
       `${code}: ${result.members} products, ${result.updated} rewritten${result.errors.length ? ` — ${result.errors.join('; ')}` : ''}`,

@@ -25,6 +25,7 @@ export interface FamilyMember {
   status: string
   /** The product's current custom.product_variants list (may be stale/partial). */
   list: string[]
+  title?: string
 }
 
 /**
@@ -54,29 +55,43 @@ export function productGid(id: string | number): string {
   return s.startsWith('gid://') ? s : `gid://shopify/Product/${s}`
 }
 
+export interface FamilySyncItem {
+  id: string
+  title: string
+  status: string
+  /** This product's list differs from the canonical one (would be / was rewritten). */
+  changed: boolean
+}
+
 export interface FamilySyncResult {
   code: string
   /** Live (active + draft) products in the family. */
   members: number
-  /** Products whose list actually changed. */
+  /** Products whose list was rewritten (0 on a dry run). */
   updated: number
-  /** The shared order that now sits on every member. */
+  /** The shared order that sits (or would sit) on every member. */
   order: string[]
+  /** Same order, with titles — what the preview shows. */
+  items: FamilySyncItem[]
+  dryRun: boolean
   errors: string[]
 }
 
 interface ProductNode {
   id: string
+  title: string
   status: string
   createdAt: string
   tags: string[]
   metafield: { value: string } | null
 }
 
+const NODE_FIELDS = 'id title status createdAt tags metafield(namespace: "custom", key: "product_variants") { value }'
+
 const FAMILY_QUERY = `
   query Family($query: String!, $cursor: String) {
     products(first: 250, query: $query, after: $cursor) {
-      edges { node { id status createdAt tags metafield(namespace: "custom", key: "product_variants") { value } } }
+      edges { node { ${NODE_FIELDS} } }
       pageInfo { hasNextPage endCursor }
     }
   }
@@ -84,9 +99,7 @@ const FAMILY_QUERY = `
 
 const NODES_QUERY = `
   query FamilyNodes($ids: [ID!]!) {
-    nodes(ids: $ids) {
-      ... on Product { id status createdAt tags metafield(namespace: "custom", key: "product_variants") { value } }
-    }
+    nodes(ids: $ids) { ... on Product { ${NODE_FIELDS} } }
   }
 `
 
@@ -107,7 +120,7 @@ function parseList(raw: string | null | undefined): string[] {
 }
 
 const toMember = (n: ProductNode): FamilyMember => ({
-  id: n.id, createdAt: n.createdAt, status: n.status, list: parseList(n.metafield?.value),
+  id: n.id, createdAt: n.createdAt, status: n.status, list: parseList(n.metafield?.value), title: n.title,
 })
 
 /**
@@ -118,11 +131,12 @@ const toMember = (n: ProductNode): FamilyMember => ({
  * search index hasn't caught up yet — products created moments ago are not
  * findable by tag for a while, and those are exactly the ones to add. Their
  * order is the preferred order for newcomers (the upload passes sheet order).
+ * `dryRun`: compute and report, write nothing — the preview before applying.
  */
 export async function syncFamilyVariants(
   client: ShopifyClient,
   code: string,
-  opts: { includeIds?: string[] } = {},
+  opts: { includeIds?: string[]; dryRun?: boolean } = {},
 ): Promise<FamilySyncResult> {
   const errors: string[] = []
   const byId = new Map<string, FamilyMember>()
@@ -150,13 +164,19 @@ export async function syncFamilyVariants(
   }
 
   const members = [...byId.values()]
+  const dryRun = opts.dryRun === true
   if (members.length === 0) {
-    return { code, members: 0, updated: 0, order: [], errors: [`No live products carry the tag ${code}`] }
+    return { code, members: 0, updated: 0, order: [], items: [], dryRun, errors: [`No live products carry the tag ${code}`] }
   }
 
   const order = canonicalFamilyOrder(members, preferred)
   const value = JSON.stringify(order)
   const stale = members.filter(m => JSON.stringify(m.list) !== value)
+  const items: FamilySyncItem[] = order.map(id => {
+    const m = byId.get(id)!
+    return { id, title: m.title ?? id, status: m.status, changed: JSON.stringify(m.list) !== value }
+  })
+  if (dryRun) return { code, members: members.length, updated: 0, order, items, dryRun, errors }
 
   for (let i = 0; i < stale.length; i += 25) {
     const chunk = stale.slice(i, i + 25)
@@ -172,5 +192,5 @@ export async function syncFamilyVariants(
     }
   }
 
-  return { code, members: members.length, updated: errors.length ? 0 : stale.length, order, errors }
+  return { code, members: members.length, updated: errors.length ? 0 : stale.length, order, items, dryRun, errors }
 }

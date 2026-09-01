@@ -4,7 +4,7 @@ import { useEffect, useState, useRef } from 'react'
 import { useWizard } from '@/context/wizard'
 import type { UploadOutcome } from '@/context/wizard'
 import { suggestTags } from '@/lib/enrichment'
-import { familyCodeFromTags } from '@/lib/family-variants'
+import { familyCodeFromTags, type FamilySyncResult } from '@/lib/family-variants'
 import { loadTaxonomyIndex, type TaxonomyIndex } from '@/lib/taxonomy-index'
 import Card from '@/components/ui/Card'
 import { Button } from '@/components/ui'
@@ -13,7 +13,20 @@ import PublishProgress from './PublishProgress'
 import VariantRow from './VariantRow'
 import { parseSkuMap, DEFAULT_TEMPLATE_SUFFIX } from '@/lib/product-payload'
 import { motion, AnimatePresence } from 'framer-motion'
-import { AlertTriangle, CheckCircle2, PackageCheck } from 'lucide-react'
+import { AlertTriangle, CheckCircle2, Link2, Loader2, PackageCheck } from 'lucide-react'
+
+/**
+ * One colour family created by the batch: the products it just made (sheet
+ * order) plus, once previewed, the exact list Shopify will carry.
+ */
+interface FamilyPlan {
+  code: string
+  newIds: string[]
+  status: 'loading' | 'ready' | 'running' | 'done' | 'error'
+  preview?: FamilySyncResult
+  result?: FamilySyncResult
+  error?: string
+}
 
 const EASE_OUT: [number, number, number, number] = [0.22, 1, 0.36, 1]
 
@@ -37,6 +50,10 @@ export default function StepUploadShopify() {
   const abortRef = useRef<AbortController | null>(null)
   // Held in a ref so the upload workers read it without re-creating runUpload.
   const taxonomyRef = useRef<TaxonomyIndex | undefined>(undefined)
+  // Colour-family step after the batch: preview popup → Apply (no skip).
+  const [familyPlans, setFamilyPlans] = useState<FamilyPlan[] | null>(null)
+  const [familyApplying, setFamilyApplying] = useState(false)
+  const batchOutcomesRef = useRef<UploadOutcome[]>([])
 
   useEffect(() => {
     let cancelled = false
@@ -146,36 +163,17 @@ export default function StepUploadShopify() {
       }
     }
 
-    // After the batch: one sync per colour family, ids passed explicitly in
-    // sheet order. Shopify's tag search lags creation, and rows upload
-    // concurrently, so syncing inside each row only ever saw a partial family.
-    async function syncFamilies() {
-      const byFamily = new Map<string, UploadOutcome[]>()
+    // After the batch: group the created products by colour family, in sheet
+    // order. The family list can only be written once every product exists in
+    // Shopify — rows upload concurrently and the tag search lags creation — so
+    // this happens here, behind a preview popup, never inside a row.
+    function buildFamilyPlans(): FamilyPlan[] {
+      const byFamily = new Map<string, string[]>()
       for (const o of [...outcomes].sort((a, b) => a.rowIndex - b.rowIndex)) {
         const code = familyByRow.get(o.rowIndex)
-        if (code) byFamily.set(code, [...(byFamily.get(code) ?? []), o])
+        if (code && o.shopifyId) byFamily.set(code, [...(byFamily.get(code) ?? []), o.shopifyId])
       }
-      for (const [code, rows] of byFamily) {
-        setCurrentPhase(5)
-        setPhaseMessage(`Linking colour family ${code} (${rows.length} new)…`)
-        let familySync: UploadOutcome['familySync']
-        try {
-          const res = await fetch('/api/shopify/family-variants', {
-            method: 'POST',
-            headers: { 'Content-Type': 'application/json' },
-            body: JSON.stringify({ code, includeIds: rows.map(o => o.shopifyId) }),
-          })
-          const body = await res.json()
-          if (!res.ok) throw new Error(body.error ?? `HTTP ${res.status}`)
-          familySync = { code, members: body.members, updated: body.updated, error: body.errors?.length ? body.errors.join('; ') : undefined }
-        } catch (e) {
-          familySync = { code, members: 0, updated: 0, error: e instanceof Error ? e.message : String(e) }
-        }
-        for (const o of rows) {
-          o.familySync = familySync
-          if (familySync.error && o.status === 'success') o.status = 'partial'
-        }
-      }
+      return [...byFamily].map(([code, newIds]) => ({ code, newIds, status: 'loading' as const }))
     }
 
     try {
@@ -195,12 +193,17 @@ export default function StepUploadShopify() {
       return
     }
 
-    await syncFamilies()
-
     const merged = [...state.keptOutcomes, ...outcomes].sort((a, b) => a.rowIndex - b.rowIndex)
     dispatch({ type: 'SET_UPLOAD_RESULTS', results: merged })
     notifyDone(outcomes)
     setUploading(false)
+
+    const plans = buildFamilyPlans()
+    if (plans.length > 0) {
+      batchOutcomesRef.current = outcomes
+      setFamilyPlans(plans)
+      void previewFamilies(plans)
+    }
 
     fetch('/api/sheets', {
       method: 'POST',
@@ -219,6 +222,63 @@ export default function StepUploadShopify() {
       .catch(e => {
         dispatch({ type: 'SET_SHEET_LOG', status: { kind: 'error', msg: String(e) } })
       })
+  }
+
+  async function callFamilySync(plan: FamilyPlan, dryRun: boolean): Promise<FamilySyncResult> {
+    const res = await fetch('/api/shopify/family-variants', {
+      method: 'POST',
+      headers: { 'Content-Type': 'application/json' },
+      body: JSON.stringify({ code: plan.code, includeIds: plan.newIds, dryRun }),
+    })
+    const body = await res.json()
+    if (!res.ok) throw new Error(body.error ?? `HTTP ${res.status}`)
+    return body as FamilySyncResult
+  }
+
+  const patchPlan = (code: string, patch: Partial<FamilyPlan>) =>
+    setFamilyPlans(prev => prev?.map(p => (p.code === code ? { ...p, ...patch } : p)) ?? prev)
+
+  /** Dry run per family — the exact list (existing siblings + new, in order) shown before writing. */
+  async function previewFamilies(plans: FamilyPlan[]) {
+    for (const plan of plans) {
+      try {
+        const preview = await callFamilySync(plan, true)
+        patchPlan(plan.code, { status: 'ready', preview, error: preview.errors[0] })
+      } catch (e) {
+        patchPlan(plan.code, { status: 'ready', error: e instanceof Error ? e.message : String(e) })
+      }
+    }
+  }
+
+  /** Writes every family in turn, then folds the results into the row outcomes. */
+  async function applyFamilies() {
+    if (!familyPlans || familyApplying) return
+    setFamilyApplying(true)
+    const results = new Map<string, UploadOutcome['familySync']>()
+    for (const plan of familyPlans) {
+      if (plan.status === 'done') continue
+      patchPlan(plan.code, { status: 'running', error: undefined })
+      try {
+        const result = await callFamilySync(plan, false)
+        const error = result.errors.length ? result.errors.join('; ') : undefined
+        patchPlan(plan.code, { status: error ? 'error' : 'done', result, error })
+        results.set(plan.code, { code: plan.code, members: result.members, updated: result.updated, error })
+      } catch (e) {
+        const error = e instanceof Error ? e.message : String(e)
+        patchPlan(plan.code, { status: 'error', error })
+        results.set(plan.code, { code: plan.code, members: 0, updated: 0, error })
+      }
+    }
+    for (const o of batchOutcomesRef.current) {
+      const plan = familyPlans.find(p => o.shopifyId && p.newIds.includes(o.shopifyId))
+      const r = plan && results.get(plan.code)
+      if (!r) continue
+      o.familySync = r
+      if (r.error && o.status === 'success') o.status = 'partial'
+    }
+    const merged = [...state.keptOutcomes, ...batchOutcomesRef.current].sort((a, b) => a.rowIndex - b.rowIndex)
+    dispatch({ type: 'SET_UPLOAD_RESULTS', results: merged })
+    setFamilyApplying(false)
   }
 
   function notifyDone(outcomes: UploadOutcome[]) {
@@ -372,6 +432,76 @@ export default function StepUploadShopify() {
           >
             Yes, upload now
           </Button>
+        </div>
+      </Modal>
+
+      {/* Colour families — preview, then Apply. No skip: the picker must match on every product. */}
+      <Modal
+        open={familyPlans !== null}
+        onClose={() => { if (familyPlans?.every(p => p.status === 'done')) setFamilyPlans(null) }}
+        width={680}
+        title={
+          <span className="flex items-center gap-2">
+            <Link2 className="w-5 h-5 flex-shrink-0" style={{ color: 'var(--text-link)' }} aria-hidden="true" />
+            Colour families → product variants
+          </span>
+        }
+      >
+        <p className="text-sm mb-3" style={{ color: 'var(--text-secondary)' }}>
+          Every product below receives the same ordered list in{' '}
+          <code className="font-mono text-xs" style={{ color: 'var(--text-primary)' }}>custom.product_variants</code>, so the
+          storefront colour picker shows the whole family, in this sequence, on each of them. Live products already
+          carrying the family tag are included; archived ones are left out.
+        </p>
+        <div className="max-h-[48vh] space-y-3 overflow-y-auto pr-1">
+          {(familyPlans ?? []).map(p => {
+            const items = (p.result ?? p.preview)?.items ?? []
+            return (
+              <div key={p.code} className="rounded-xl border px-4 py-3" style={{ borderColor: 'var(--border-primary)', background: 'var(--bg-white)' }}>
+                <div className="mb-2 flex items-center gap-2">
+                  <span className="font-mono text-sm font-bold" style={{ color: 'var(--text-primary)' }}>{p.code}</span>
+                  <span className="text-xs tabular-nums" style={{ color: 'var(--text-tertiary)' }}>
+                    {items.length ? `${items.length} products` : ''}{p.newIds.length ? ` · ${p.newIds.length} new` : ''}
+                  </span>
+                  <span className="ml-auto inline-flex items-center gap-1 text-xs font-semibold" style={{ color: p.status === 'error' ? 'var(--error-text)' : p.status === 'done' ? 'var(--success-text)' : 'var(--text-tertiary)' }}>
+                    {(p.status === 'loading' || p.status === 'running') && <Loader2 className="h-3.5 w-3.5 animate-spin" aria-hidden="true" />}
+                    {p.status === 'done' && <CheckCircle2 className="h-3.5 w-3.5" aria-hidden="true" />}
+                    {p.status === 'error' && <AlertTriangle className="h-3.5 w-3.5" aria-hidden="true" />}
+                    {p.status === 'loading' ? 'Reading family…' : p.status === 'running' ? 'Writing…' : p.status === 'done' ? `Written to ${p.result?.updated ?? 0}` : p.status === 'error' ? 'Failed' : 'Ready'}
+                  </span>
+                </div>
+                {items.length > 0 && (
+                  <ol className="space-y-1">
+                    {items.map((it, i) => (
+                      <li key={it.id} className="flex items-center gap-2 text-xs" style={{ color: 'var(--text-secondary)' }}>
+                        <span className="w-5 shrink-0 text-right tabular-nums" style={{ color: 'var(--text-tertiary)' }}>{i + 1}.</span>
+                        <span className="min-w-0 truncate" style={{ color: 'var(--text-primary)' }}>{it.title}</span>
+                        {p.newIds.includes(it.id) && (
+                          <span className="rounded-full px-1.5 py-px text-[10px] font-bold" style={{ background: 'var(--brand-tint)', color: 'var(--text-link)' }}>new</span>
+                        )}
+                        {it.status === 'DRAFT' && <span className="text-[10px]" style={{ color: 'var(--text-tertiary)' }}>draft</span>}
+                      </li>
+                    ))}
+                  </ol>
+                )}
+                {p.error && <p className="mt-2 text-xs" style={{ color: 'var(--error-text)' }}>{p.error}</p>}
+              </div>
+            )
+          })}
+        </div>
+        <div className="mt-4 flex gap-3">
+          {familyPlans?.every(p => p.status === 'done') ? (
+            <Button className="flex-1" onClick={() => setFamilyPlans(null)}>Done</Button>
+          ) : (
+            <Button
+              className="flex-1"
+              onClick={applyFamilies}
+              loading={familyApplying}
+              disabled={familyApplying || (familyPlans ?? []).some(p => p.status === 'loading')}
+            >
+              {familyPlans?.some(p => p.status === 'error') ? 'Retry failed families' : 'Apply to Shopify'}
+            </Button>
+          )}
         </div>
       </Modal>
 
