@@ -30,7 +30,7 @@ export default function StepValidate() {
       const { results, generatedSkus }: { results: ValidationResult[]; generatedSkus: Record<number, Record<string, string>> } = await res.json()
       dispatch({ type: 'SET_VALIDATION', results })
       dispatch({ type: 'SET_GENERATED_SKUS', skus: generatedSkus })
-      setCollapsedRows(new Set(results.map((_, i) => i)))
+      setCollapsedRows(new Set())  // SKUs open by default; Collapse all folds them
     } catch (e: unknown) {
       setError(e instanceof Error ? e.message : String(e))
     } finally { setLoading(false) }
