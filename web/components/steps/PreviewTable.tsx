@@ -106,6 +106,9 @@ export default function PreviewTable({ rows, derivedColumns = [], editableColumn
   const [incompleteOnly, setIncompleteOnly] = useState(false);
   const [expanded, setExpanded] = useState(false);
   const [widths, setWidths] = useState<Record<string, number>>({});
+  // Leading columns pinned while scrolling right, like a spreadsheet's freeze
+  // panes. Frozen by position, so hiding a column shifts what is pinned.
+  const [frozen, setFrozen] = useState(1);
   const term = useDebounced(query, 200);
   const derived = useMemo(() => new Set(derivedColumns), [derivedColumns]);
 
@@ -228,10 +231,24 @@ export default function PreviewTable({ rows, derivedColumns = [], editableColumn
     setHidden(new Set());
     setIncompleteOnly(false);
     setWidths({});
+    setFrozen(1);
   }
 
+  // Left offset of each frozen column: the index gutter plus everything pinned
+  // before it.
+  const frozenCount = Math.min(frozen, columns.length);
+  const leftOffsets = useMemo(() => {
+    const out: number[] = [];
+    let x = INDEX_WIDTH;
+    for (let i = 0; i < frozenCount; i++) {
+      out.push(x);
+      x += widthOf(columns[i]);
+    }
+    return out;
+  }, [columns, frozenCount, widthOf]);
+
   const filtered = visible.length !== rows.length;
-  const dirty = filtered || sort !== null || hidden.size > 0 || Object.keys(widths).length > 0;
+  const dirty = filtered || sort !== null || hidden.size > 0 || Object.keys(widths).length > 0 || frozen !== 1;
   // Scoping to a hidden column would silently match nothing.
   const scopeValid = scope === '__all__' || columns.includes(scope);
   const tableWidth = INDEX_WIDTH + columns.reduce((sum, c) => sum + widthOf(c), 0);
@@ -283,6 +300,20 @@ export default function PreviewTable({ rows, derivedColumns = [], editableColumn
           {columns.map(c => (
             <option key={c} value={c}>{c}</option>
           ))}
+        </Select>
+
+        <Select
+          value={String(frozen)}
+          onChange={e => setFrozen(Number(e.target.value))}
+          aria-label="Number of columns to freeze"
+          className="text-xs"
+          style={{ maxWidth: '150px' }}
+          title="Keep the leading columns pinned while scrolling right"
+        >
+          <option value="0">Freeze none</option>
+          <option value="1">Freeze 1 column</option>
+          <option value="2">Freeze 2 columns</option>
+          <option value="3">Freeze 3 columns</option>
         </Select>
 
         <Button
@@ -419,14 +450,16 @@ export default function PreviewTable({ rows, derivedColumns = [], editableColumn
                 >
                   #
                 </th>
-                {columns.map(k => {
+                {columns.map((k, ci) => {
                   const active = sort?.key === k;
                   const Icon = !active ? ArrowUpDown : sort.dir === 'asc' ? ArrowUp : ArrowDown;
+                  const isFrozen = ci < frozenCount;
                   return (
                     <th
                       key={k}
                       aria-sort={active ? (sort.dir === 'asc' ? 'ascending' : 'descending') : 'none'}
-                      className="relative bg-[var(--bg-muted)] p-0 text-left font-semibold"
+                      className={`relative bg-[var(--bg-muted)] p-0 text-left font-semibold ${isFrozen ? 'sticky' : ''}`}
+                      style={isFrozen ? { left: leftOffsets[ci], zIndex: 3 } : undefined}
                     >
                       <button
                         onClick={() => cycleSort(k)}
@@ -480,13 +513,22 @@ export default function PreviewTable({ rows, derivedColumns = [], editableColumn
                   >
                     {index + 1}
                   </td>
-                  {columns.map(k => {
+                  {columns.map((k, ci) => {
                     const value = row[k] ?? '';
                     const inScope = scope === '__all__' || scope === k;
+                    const isFrozen = ci < frozenCount;
+                    // A frozen cell must paint its own background or the
+                    // scrolling columns show through underneath it.
+                    const frozenCls = isFrozen ? 'sticky bg-[var(--bg-white)]' : '';
+                    const frozenStyle = isFrozen ? { left: leftOffsets[ci], zIndex: 1 } : undefined;
 
                     if (editableColumn && editableColumn.key === k) {
                       return (
-                        <td key={k} className="px-2 py-1.5 align-top transition-colors group-hover:bg-[var(--bg-muted)]">
+                        <td
+                          key={k}
+                          className={`px-2 py-1.5 align-top transition-colors group-hover:bg-[var(--bg-muted)] ${frozenCls}`}
+                          style={frozenStyle}
+                        >
                           <Select
                             value={value}
                             onChange={e => editableColumn.onChange(index, e.target.value)}
@@ -506,10 +548,10 @@ export default function PreviewTable({ rows, derivedColumns = [], editableColumn
                       <td
                         key={k}
                         title={value || undefined}
-                        className={`px-3 py-2 align-top transition-colors group-hover:bg-[var(--bg-muted)] ${
+                        className={`px-3 py-2 align-top transition-colors group-hover:bg-[var(--bg-muted)] ${frozenCls} ${
                           expanded ? 'whitespace-pre-wrap break-words' : 'overflow-hidden text-ellipsis whitespace-nowrap'
                         }`}
-                        style={{ color: value ? 'var(--text-primary)' : 'var(--text-tertiary)' }}
+                        style={{ color: value ? 'var(--text-primary)' : 'var(--text-tertiary)', ...frozenStyle }}
                       >
                         {value ? (inScope ? highlight(value, term.trim()) : value) : '—'}
                       </td>
