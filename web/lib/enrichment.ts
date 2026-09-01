@@ -114,13 +114,39 @@ export function productTypeFromTitle(title: string): string {
   return out.replace(/\s+/g, ' ').trim()
 }
 
-/** "Dresses" -> "Dress", "T-shirts" -> "T-shirt". Skips compound categories. */
-function singularize(word: string): string {
-  if (word.includes('&')) return ''
-  if (/ies$/i.test(word)) return word.slice(0, -3) + 'y'
-  if (/(s|x|z|ch|sh)es$/i.test(word)) return word.slice(0, -2)
-  if (/s$/i.test(word) && !/ss$/i.test(word)) return word.slice(0, -1)
-  return word
+/**
+ * SAADAA's own sub-category list — the twelve values the merchandising sheet
+ * allows, and the only ones that may be tagged. This is NOT the same axis as
+ * `categoryRule`, whose value is searched against Shopify's product taxonomy
+ * ("Dresses in Clothing") to set the Category field.
+ *
+ * Order matters: garment nouns that contain another noun as a substring must be
+ * tested first — "Sweatshirt" contains "shirt", "T-Shirt" contains "shirt", and
+ * "Short Kurta" describes a kurta's length, not a pair of shorts.
+ */
+const SUB_CATEGORY_RULES: Array<[RegExp, SubCategory]> = [
+  [/manifestation diary/i,                    'Manifestation Diary'],
+  [/tote\s?bag|\btote\b/i,                    'Tote Bag'],
+  [/co[\s-]?ord/i,                             'Coord set'],
+  [/jacket|waist\s?coat|nehru/i,               'Jacket'],
+  [/hoodie|sweatshirt|sweater|fleece|pullover|winter/i, 'Winter wear'],
+  [/kurta|kurti/i,                             'Kurta'],
+  [/dress/i,                                   'Dress'],
+  [/t[\s-]?shirt|\btee\b|polo/i,              'T-Shirt'],
+  [/shirt|blouse/i,                            'Shirt'],
+  [/\btop\b|camisole|tank|peplum/i,           'Top'],
+  [/\bshorts\b/i,                             'Shorts'],
+  [/pant|trouser|palazzo|culotte|chino|jeans|legging/i, 'Pant'],
+]
+
+export type SubCategory =
+  | 'Kurta' | 'Top' | 'Shirt' | 'T-Shirt' | 'Pant' | 'Shorts' | 'Coord set'
+  | 'Tote Bag' | 'Dress' | 'Winter wear' | 'Jacket' | 'Manifestation Diary'
+
+/** The store's sub-category for a title, or null when nothing matches. */
+export function subCategoryRule(title: string): SubCategory | null {
+  for (const [re, sub] of SUB_CATEGORY_RULES) if (re.test(title)) return sub
+  return null
 }
 
 const FIT_CODES: Record<string, string> = {
@@ -159,10 +185,12 @@ export function suggestTags(title: string, existingTags = '', enriched?: EnrichR
   const colour = colourTag(title)
   if (colour) tags.push(colour)
   tags.push(...fitTags(fit))
-  if (r.category) tags.push(r.category)
-  if (['Men','Women','Unisex'].includes(r.gender) && r.category) {
-    const singular = singularize(r.category)
-    if (singular) tags.push(`${r.gender} ${singular}`)
+  // Tags use the store's sub-category list; r.category stays on the taxonomy
+  // axis and is only used to set the Shopify Category field.
+  const sub = subCategoryRule(title)
+  if (sub) {
+    tags.push(sub)
+    if (['Men','Women','Unisex'].includes(r.gender)) tags.push(`${r.gender} ${sub}`)
   }
 
   const existing = existingTags.split(',').map(t => t.trim()).filter(Boolean)

@@ -1,4 +1,10 @@
-import { productTypeFromTitle, suggestTags } from '../enrichment'
+import { productTypeFromTitle, subCategoryRule, suggestTags } from '../enrichment'
+
+// The only sub-categories the merchandising sheet allows.
+const SUB_CATEGORIES = [
+  'Kurta', 'Top', 'Shirt', 'T-Shirt', 'Pant', 'Shorts', 'Coord set',
+  'Tote Bag', 'Dress', 'Winter wear', 'Jacket', 'Manifestation Diary',
+]
 
 describe('productTypeFromTitle', () => {
   it('strips a single-word colour', () => {
@@ -26,19 +32,39 @@ describe('productTypeFromTitle', () => {
   })
 })
 
-describe('categoryRule ordering', () => {
-  it('reads "Short Kurta" as a kurta, not shorts', () => {
-    const tags = suggestTags('Women Black Airy Linen V-Neck Short Kurta', 'SDAVSK')
-    expect(tags).toContain('Tunics')
-    expect(tags).not.toContain('Shorts')
+describe('subCategoryRule', () => {
+  it.each([
+    ['Women Black Airy Linen V-Neck Short Kurta', 'Kurta'],
+    ['Women Airy Linen Shorts', 'Shorts'],
+    ['Women White Linen Short Dress', 'Dress'],
+    ['Unisex Round Neck Sweatshirts', 'Winter wear'],
+    ['Men Flat Knit Round Neck T-shirt', 'T-Shirt'],
+    ['Men Polo T-shirts', 'T-Shirt'],
+    ['Men Better Cotton Full Sleeve Shirt', 'Shirt'],
+    ['Women Cotton Camisole Top', 'Top'],
+    ['Women Better Cotton Crop Shirt', 'Shirt'],
+    ['Women Viscose Palazzo Pants', 'Pant'],
+    ['Men Airy Linen Nehru Jacket', 'Jacket'],
+    ['Women Linen Blend Waist Coat', 'Jacket'],
+    ['TOTE BAGS', 'Tote Bag'],
+    ['Co-ords', 'Coord set'],
+  ])('%s -> %s', (title, expected) => {
+    expect(subCategoryRule(title)).toBe(expected)
   })
 
-  it('still recognises actual shorts', () => {
-    expect(suggestTags('Women Airy Linen Shorts', '')).toContain('Shorts')
-  })
-
-  it('reads "Short Dress" as a dress', () => {
-    expect(suggestTags('Women White Linen Short Dress', '')).toContain('Dresses')
+  it('never invents a sub-category outside the sheet', () => {
+    const titles = [
+      'Women Black Airy Linen V-Neck Short Kurta',
+      'Women Airy Linen Flared Dress',
+      'Men Cotton Pants',
+      'Unisex Pullover Fleece Hoodies',
+    ]
+    for (const t of titles) {
+      const sub = subCategoryRule(t)
+      expect(SUB_CATEGORIES).toContain(sub)
+      // The Shopify-taxonomy names must not leak into the tag set.
+      expect(suggestTags(t, '')).not.toContain('Tunics')
+    }
   })
 })
 
@@ -54,13 +80,14 @@ describe('suggestTags', () => {
     expect(tags).toContain('Women Topwear')
   })
 
-  it('adds the gender + singular category pair', () => {
+  it('adds the gender + sub-category pair', () => {
     expect(tags).toContain('Women Dress')
+    expect(tags).toContain('Dress')
   })
 
   it('keeps the fabric, colour and fit conventions', () => {
     expect(tags).toEqual(expect.arrayContaining([
-      'Fabric - Airy Linen', 'ALI', 'White', 'Fit - Flared Fit', 'FLR', 'Dresses', 'Women',
+      'Fabric - Airy Linen', 'ALI', 'White', 'Fit - Flared Fit', 'FLR', 'Dress', 'Women',
     ]))
   })
 
