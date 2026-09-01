@@ -32,10 +32,10 @@ export default function DashboardPage() {
       aria-label={`Step ${step} of 4: ${stepLabel}`}
       className="space-y-5 rounded-sm focus:outline-none focus-visible:ring-2 focus-visible:ring-[var(--ring)]"
     >
-      {step === 1 && <StepUpload />}
-      {step === 2 && <StepValidate />}
-      {step === 3 && <StepUploadShopify />}
-      {step === 4 && <StepResults />}
+      {step >= 1 && <StepUpload />}
+      {step >= 2 && <StepValidate />}
+      {step >= 3 && <StepUploadShopify />}
+      {step >= 4 && <StepResults />}
     </section>
   )
 }
