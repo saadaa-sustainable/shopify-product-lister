@@ -4,6 +4,7 @@ import { useEffect, useState, useRef } from 'react'
 import { useWizard } from '@/context/wizard'
 import type { UploadOutcome } from '@/context/wizard'
 import { suggestTags } from '@/lib/enrichment'
+import { familyCodeFromTags } from '@/lib/family-variants'
 import { loadTaxonomyIndex, type TaxonomyIndex } from '@/lib/taxonomy-index'
 import Card from '@/components/ui/Card'
 import { Button } from '@/components/ui'
@@ -95,6 +96,8 @@ export default function StepUploadShopify() {
     setPhaseMessage('')
     setError('')
     const outcomes: UploadOutcome[] = []
+    // rowIndex → style-code tag, for the end-of-batch colour-family sync.
+    const familyByRow = new Map<number, string>()
     abortRef.current = new AbortController()
     const signal = abortRef.current.signal
 
@@ -137,7 +140,41 @@ export default function StepUploadShopify() {
           (phase, message) => { setCurrentPhase(phase); setPhaseMessage(message) },
         )
         outcomes.push(outcome)
+        const familyCode = familyCodeFromTags(enrichedTags)
+        if (familyCode && outcome.shopifyId) familyByRow.set(outcome.rowIndex, familyCode)
         setDoneRows(d => d + 1)
+      }
+    }
+
+    // After the batch: one sync per colour family, ids passed explicitly in
+    // sheet order. Shopify's tag search lags creation, and rows upload
+    // concurrently, so syncing inside each row only ever saw a partial family.
+    async function syncFamilies() {
+      const byFamily = new Map<string, UploadOutcome[]>()
+      for (const o of [...outcomes].sort((a, b) => a.rowIndex - b.rowIndex)) {
+        const code = familyByRow.get(o.rowIndex)
+        if (code) byFamily.set(code, [...(byFamily.get(code) ?? []), o])
+      }
+      for (const [code, rows] of byFamily) {
+        setCurrentPhase(5)
+        setPhaseMessage(`Linking colour family ${code} (${rows.length} new)…`)
+        let familySync: UploadOutcome['familySync']
+        try {
+          const res = await fetch('/api/shopify/family-variants', {
+            method: 'POST',
+            headers: { 'Content-Type': 'application/json' },
+            body: JSON.stringify({ code, includeIds: rows.map(o => o.shopifyId) }),
+          })
+          const body = await res.json()
+          if (!res.ok) throw new Error(body.error ?? `HTTP ${res.status}`)
+          familySync = { code, members: body.members, updated: body.updated, error: body.errors?.length ? body.errors.join('; ') : undefined }
+        } catch (e) {
+          familySync = { code, members: 0, updated: 0, error: e instanceof Error ? e.message : String(e) }
+        }
+        for (const o of rows) {
+          o.familySync = familySync
+          if (familySync.error && o.status === 'success') o.status = 'partial'
+        }
       }
     }
 
@@ -157,6 +194,8 @@ export default function StepUploadShopify() {
       setUploading(false)
       return
     }
+
+    await syncFamilies()
 
     const merged = [...state.keptOutcomes, ...outcomes].sort((a, b) => a.rowIndex - b.rowIndex)
     dispatch({ type: 'SET_UPLOAD_RESULTS', results: merged })

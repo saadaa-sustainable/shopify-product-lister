@@ -30,22 +30,28 @@ export interface FamilyMember {
 /**
  * The shared order for a family: the longest list any member already carries
  * is the base (ties → the older product), trimmed to current members and
- * de-duplicated; members it misses are appended by creation date. Preserves
- * the order the team arranged by hand while never dropping a live sibling.
+ * de-duplicated; members it misses are appended — first the `preferred` ids
+ * in the order given (the upload passes its rows in sheet order), then any
+ * others by creation date. Preserves the order the team arranged by hand
+ * while never dropping a live sibling.
  */
-export function canonicalFamilyOrder(members: FamilyMember[]): string[] {
+export function canonicalFamilyOrder(members: FamilyMember[], preferred: readonly string[] = []): string[] {
   const ids = new Set(members.map(m => m.id))
   const byCreated = [...members].sort((a, b) => a.createdAt.localeCompare(b.createdAt) || a.id.localeCompare(b.id))
   const base = byCreated.reduce<string[]>((best, m) => (m.list.length > best.length ? m.list : best), [])
   const order: string[] = []
   const seen = new Set<string>()
-  for (const id of base) {
-    if (ids.has(id) && !seen.has(id)) { order.push(id); seen.add(id) }
-  }
-  for (const m of byCreated) {
-    if (!seen.has(m.id)) { order.push(m.id); seen.add(m.id) }
-  }
+  const take = (id: string) => { if (ids.has(id) && !seen.has(id)) { order.push(id); seen.add(id) } }
+  for (const id of base) take(id)
+  for (const id of preferred) take(id)
+  for (const m of byCreated) take(m.id)
   return order
+}
+
+/** Accepts a numeric Shopify product id or a full gid; returns the gid. */
+export function productGid(id: string | number): string {
+  const s = String(id).trim()
+  return s.startsWith('gid://') ? s : `gid://shopify/Product/${s}`
 }
 
 export interface FamilySyncResult {
@@ -109,8 +115,9 @@ const toMember = (n: ProductNode): FamilyMember => ({
  * of them carry the same ordered list. Archived products leave the list.
  *
  * `includeIds`: products that must be treated as members even if Shopify's
- * search index hasn't caught up yet — the product a row just created is not
- * findable by tag for a few seconds, and that is exactly the one to add.
+ * search index hasn't caught up yet — products created moments ago are not
+ * findable by tag for a while, and those are exactly the ones to add. Their
+ * order is the preferred order for newcomers (the upload passes sheet order).
  */
 export async function syncFamilyVariants(
   client: ShopifyClient,
@@ -119,6 +126,7 @@ export async function syncFamilyVariants(
 ): Promise<FamilySyncResult> {
   const errors: string[] = []
   const byId = new Map<string, FamilyMember>()
+  const preferred = (opts.includeIds ?? []).map(productGid)
 
   const query = `tag:"${code.replace(/\\/g, '\\\\').replace(/"/g, '\\"')}"`
   let cursor: string | null = null
@@ -133,9 +141,9 @@ export async function syncFamilyVariants(
     cursor = page.products.pageInfo.endCursor
   }
 
-  const missing = (opts.includeIds ?? []).filter(id => !byId.has(id))
-  if (missing.length) {
-    const res: { nodes: (ProductNode | null)[] } = await client.graphql(NODES_QUERY, { ids: missing })
+  const missing = preferred.filter(id => !byId.has(id))
+  for (let i = 0; i < missing.length; i += 50) {
+    const res: { nodes: (ProductNode | null)[] } = await client.graphql(NODES_QUERY, { ids: missing.slice(i, i + 50) })
     for (const node of res.nodes) {
       if (node?.id && node.status !== 'ARCHIVED') byId.set(node.id, toMember(node))
     }
@@ -146,7 +154,7 @@ export async function syncFamilyVariants(
     return { code, members: 0, updated: 0, order: [], errors: [`No live products carry the tag ${code}`] }
   }
 
-  const order = canonicalFamilyOrder(members)
+  const order = canonicalFamilyOrder(members, preferred)
   const value = JSON.stringify(order)
   const stale = members.filter(m => JSON.stringify(m.list) !== value)
 

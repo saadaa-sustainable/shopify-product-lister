@@ -7,7 +7,10 @@ import { FAMILY_TAG_RE, syncFamilyVariants } from '@/lib/family-variants'
 export const runtime = 'nodejs'
 
 /**
- * Manual colour-family sync — the Master Hub's "Sync colour list" action.
+ * Colour-family sync. Called once per family by the Upload step after a batch
+ * (with `includeIds` = the products it just created, in sheet order — Shopify's
+ * tag search lags creation by a while, so ids are passed explicitly), and by
+ * the Master Hub's "Sync colour list" action for existing families.
  * Writes `custom.product_variants` on every live product carrying the code.
  */
 export async function POST(req: NextRequest) {
@@ -20,9 +23,12 @@ export async function POST(req: NextRequest) {
   const body = await req.json().catch(() => ({}))
   const code = String(body.code ?? '').trim().toUpperCase()
   if (!FAMILY_TAG_RE.test(code)) return NextResponse.json({ error: 'Not a style code (e.g. SDCP)' }, { status: 400 })
+  const includeIds = Array.isArray(body.includeIds)
+    ? body.includeIds.map(String).filter((s: string) => /^(gid:\/\/shopify\/Product\/)?\d+$/.test(s.trim())).slice(0, 200)
+    : []
 
   try {
-    const result = await syncFamilyVariants(clientFromEnv(), code)
+    const result = await syncFamilyVariants(clientFromEnv(), code, { includeIds })
     void logChange(
       user.name, user.role, 'Colour family synced',
       `${code}: ${result.members} products, ${result.updated} rewritten${result.errors.length ? ` — ${result.errors.join('; ')}` : ''}`,

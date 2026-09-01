@@ -1,4 +1,4 @@
-import { canonicalFamilyOrder, familyCodeFromTags, type FamilyMember } from '../family-variants'
+import { canonicalFamilyOrder, familyCodeFromTags, productGid, type FamilyMember } from '../family-variants'
 
 const m = (id: string, createdAt: string, list: string[] = []): FamilyMember => ({ id, createdAt, status: 'ACTIVE', list })
 
@@ -36,6 +36,22 @@ describe('canonicalFamilyOrder', () => {
       m('older', '2020-01-01', ['older', 'newer']),
     ])
     expect(order).toEqual(['older', 'newer'])
+  })
+
+  it('appends newcomers in the preferred (sheet) order before falling back to creation date', () => {
+    // Concurrent uploads finish out of row order — createdAt would put "salmon" first.
+    const order = canonicalFamilyOrder([
+      m('salmon', '2026-09-01T21:43:10Z'),
+      m('black', '2026-09-01T21:43:10.5Z'),
+      m('white', '2026-09-01T21:43:11Z'),
+      m('late', '2026-09-01T21:50:00Z'),
+    ], ['black', 'white', 'salmon'])
+    expect(order).toEqual(['black', 'white', 'salmon', 'late'])
+  })
+
+  it('accepts numeric ids or gids for the preferred list', () => {
+    expect(productGid('9513288892662')).toBe('gid://shopify/Product/9513288892662')
+    expect(productGid('gid://shopify/Product/1')).toBe('gid://shopify/Product/1')
   })
 
   it('is idempotent once every member carries the canonical list', () => {
