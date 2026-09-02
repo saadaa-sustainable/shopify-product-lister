@@ -3,6 +3,7 @@ import { getSessionUser } from '@/lib/auth'
 import { logChange } from '@/lib/change-log'
 import { clientFromEnv } from '@/lib/shopify-client'
 import { FAMILY_TAG_RE, syncFamilyVariants } from '@/lib/family-variants'
+import { ensureFamilyView } from '@/lib/family-views'
 
 export const runtime = 'nodejs'
 
@@ -29,11 +30,18 @@ export async function POST(req: NextRequest) {
 
   try {
     const dryRun = body.dryRun === true
-    const result = await syncFamilyVariants(clientFromEnv(), code, { includeIds, dryRun })
+    const client = clientFromEnv()
+    const result = await syncFamilyVariants(client, code, { includeIds, dryRun })
+    // The Products-page view named after the code — checked on a dry run,
+    // created on apply. Its failure is reported, never fatal.
+    if (result.members > 0) result.view = await ensureFamilyView(client, code, { dryRun })
     if (dryRun) return NextResponse.json(result)
     void logChange(
       user.name, user.role, 'Colour family synced',
-      `${code}: ${result.members} products, ${result.updated} rewritten${result.errors.length ? ` — ${result.errors.join('; ')}` : ''}`,
+      `${code}: ${result.members} products, ${result.updated} rewritten` +
+      (result.view?.created ? ', Products view created' : '') +
+      (result.errors.length ? ` — ${result.errors.join('; ')}` : '') +
+      (result.view?.error ? ` — view: ${result.view.error}` : ''),
     )
     return NextResponse.json(result)
   } catch (e) {

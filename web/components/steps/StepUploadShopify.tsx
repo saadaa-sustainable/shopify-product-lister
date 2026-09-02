@@ -451,7 +451,8 @@ export default function StepUploadShopify() {
           Every product below receives the same ordered list in{' '}
           <code className="font-mono text-xs" style={{ color: 'var(--text-primary)' }}>custom.product_variants</code>, so the
           storefront colour picker shows the whole family, in this sequence, on each of them. Live products already
-          carrying the family tag are included; archived ones are left out.
+          carrying the family tag are included; archived ones are left out. Each code also gets its own view on the
+          Shopify Products page (<em>Tag is CODE</em>) if it doesn&apos;t have one yet.
         </p>
         <div className="max-h-[48vh] space-y-3 overflow-y-auto pr-1">
           {(familyPlans ?? []).map(p => {
@@ -484,6 +485,20 @@ export default function StepUploadShopify() {
                     ))}
                   </ol>
                 )}
+                {(() => {
+                  const view = (p.result ?? p.preview)?.view
+                  if (!view) return null
+                  const text = view.error
+                    ? `Products view "${view.name}": ${view.error}`
+                    : view.created ? `Products view "${view.name}" created`
+                    : view.existed ? `Products view "${view.name}" exists`
+                    : `Products view "${view.name}" will be created`
+                  return (
+                    <p className="mt-2 text-xs" style={{ color: view.error ? 'var(--error-text)' : view.created ? 'var(--success-text)' : 'var(--text-tertiary)' }}>
+                      {text}
+                    </p>
+                  )
+                })()}
                 {p.error && <p className="mt-2 text-xs" style={{ color: 'var(--error-text)' }}>{p.error}</p>}
               </div>
             )

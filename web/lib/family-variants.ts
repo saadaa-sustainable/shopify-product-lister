@@ -1,4 +1,5 @@
 import type { ShopifyClient } from '@/lib/shopify-client'
+import type { FamilyViewResult } from '@/lib/family-views'
 
 /**
  * Colour family = every Shopify product carrying the same style-code tag
@@ -75,6 +76,8 @@ export interface FamilySyncResult {
   items: FamilySyncItem[]
   dryRun: boolean
   errors: string[]
+  /** The Products-page saved view for this code (filled in by the route). */
+  view?: FamilyViewResult
 }
 
 interface ProductNode {
