@@ -2,7 +2,7 @@
 
 import { useCallback, useEffect, useState } from 'react'
 import {
-  ChevronDown, ChevronUp, ImagePlus, Layers, Link2, ListTree, Plus, RotateCcw, Trash2, Type,
+  GripVertical, ImagePlus, Layers, Link2, ListTree, Plus, RotateCcw, Trash2, Type, Undo2, UploadCloud,
 } from 'lucide-react'
 import { Button } from '@/components/ui/Button'
 import { Input } from '@/components/ui/Input'
@@ -12,7 +12,13 @@ import { Modal } from '@/components/ui/Modal'
 import { useToast } from '@/components/ui/Toast'
 import { CollectionPicker } from '@/components/ui/CollectionPicker'
 import { convertToWebP } from '@/lib/image-webp'
-import { shopImageUrl, type NavKind, type NavRow } from '@/lib/nav-entries'
+import { moveSpanInOrder, shopImageUrl, type NavKind, type NavRow } from '@/lib/nav-entries'
+
+/** Staged order survives a reload, like the item editor's staged edits. */
+const STASH = 'home-nav-order'
+const loadStash = (): string[] | null => {
+  try { const v = localStorage.getItem(STASH); return v ? (JSON.parse(v) as string[]) : null } catch { return null }
+}
 
 /**
  * The drawer's structure: every block, in order, at the depth the storefront
@@ -48,6 +54,10 @@ export function NavStructure({ onChanged }: Props) {
   const [busy, setBusy] = useState<string | null>(null)
   const [showAdd, setShowAdd] = useState(false)
   const [confirm, setConfirm] = useState<NavRow | null>(null)
+  /** Order being edited by dragging. Null while it matches the theme. */
+  const [draft, setDraft] = useState<string[] | null>(null)
+  const [dragId, setDragId] = useState<string | null>(null)
+  const [dropOn, setDropOn] = useState<string | null>(null)
 
   const [kind, setKind] = useState<NavKind>('secondary_link')
   const [title, setTitle] = useState('')
@@ -63,7 +73,16 @@ export function NavStructure({ onChanged }: Props) {
       const res = await fetch('/api/shopify/home-nav')
       const json = await res.json()
       if (!res.ok) throw new Error(json.error || 'Could not read the drawer menu')
-      setRows(json.rows as NavRow[])
+      const fresh = json.rows as NavRow[]
+      setRows(fresh)
+      // A staged order is only meaningful while it still names exactly the
+      // blocks the theme has; otherwise someone else changed the menu.
+      const staged = loadStash()
+      const same = staged
+        && staged.length === fresh.length
+        && [...staged].sort().join() === fresh.map(r => r.id).sort().join()
+      setDraft(same ? staged : null)
+      if (staged && !same) localStorage.removeItem(STASH)
     } catch (e) {
       toast.show(e instanceof Error ? e.message : 'Load failed', { tone: 'error' })
     } finally {
@@ -141,14 +160,45 @@ export function NavStructure({ onChanged }: Props) {
   const containers = (rows ?? []).filter(r =>
     kind === 'category_item' ? r.kind === 'category_sub' : r.kind === 'category_parent')
 
+  const byId = new Map((rows ?? []).map(r => [r.id, r]))
+  /** The order on screen: the staged one while dragging, else the theme's. */
+  const order = draft ?? (rows ?? []).map(r => r.id)
+  const view = order.map(id => byId.get(id)).filter((r): r is NavRow => !!r)
+  const dirty = draft !== null
+
+  const stage = (next: string[]) => {
+    setDraft(next)
+    try { localStorage.setItem(STASH, JSON.stringify(next)) } catch { /* private mode */ }
+  }
+
+  const discard = () => {
+    setDraft(null)
+    try { localStorage.removeItem(STASH) } catch { /* ignore */ }
+  }
+
+  /** Drops the dragged block (and everything it owns) just before `targetId`. */
+  const dropBefore = (targetId: string) => {
+    const from = order.indexOf(dragId ?? '')
+    const to = order.indexOf(targetId)
+    const me = byId.get(dragId ?? '')
+    if (from === -1 || to === -1 || !me) return
+    stage(moveSpanInOrder(order, from, me.span, to))
+  }
+
+  const submitOrder = async () => {
+    if (!draft) return
+    const ok = await post({ action: 'reorder', order: draft }, 'reorder', 'New order pushed to the theme')
+    if (ok) discard()
+  }
+
   return (
     <section className="overflow-hidden rounded-2xl border border-[var(--border-primary)] bg-[var(--bg-white)]">
       <header className="flex flex-wrap items-center justify-between gap-2 border-b border-[var(--border-soft)] px-4 py-3 sm:px-5">
         <div>
           <h2 className="text-sm font-bold">Structure &amp; order</h2>
           <p className="text-xs text-[var(--text-mid)]">
-            Every row the drawer renders. Arrows reorder within a group and carry whatever the row
-            contains. Changes here go straight to the theme.
+            Every row the drawer renders. Drag the handle to reorder within a group — a group carries
+            whatever it contains. Nothing reaches the storefront until you Submit.
           </p>
         </div>
         <div className="flex gap-2">
@@ -161,21 +211,57 @@ export function NavStructure({ onChanged }: Props) {
         </div>
       </header>
 
+      {dirty && (
+        <div className="flex flex-wrap items-center justify-between gap-2 border-b border-[var(--border-soft)] px-4 py-2.5 sm:px-5"
+          style={{ background: 'var(--warning-bg)', color: 'var(--warning-text)' }}>
+          <span className="text-xs font-semibold">
+            Order changed and saved on this device. The storefront still shows the old order.
+          </span>
+          <div className="flex gap-2">
+            <Button variant="ghost" size="sm" className="text-xs" onClick={discard} disabled={busy !== null}>
+              <Undo2 className="h-3.5 w-3.5" aria-hidden="true" /> Discard
+            </Button>
+            <Button size="sm" className="text-xs" onClick={() => void submitOrder()} loading={busy === 'reorder'} disabled={busy !== null}>
+              <UploadCloud className="h-3.5 w-3.5" aria-hidden="true" /> Submit to theme
+            </Button>
+          </div>
+        </div>
+      )}
+
       {loading && rows === null && <div className="py-10 text-center"><Spinner /></div>}
 
       <ul className="divide-y divide-[var(--border-soft)]">
-        {(rows ?? []).map((r, i, all) => {
-          const prev = all.slice(0, i).reverse().find(x => x.depth <= r.depth)
-          const next = all.slice(i + 1).find(x => x.depth <= r.depth)
-          const canUp = prev?.depth === r.depth
-          const canDown = next?.depth === r.depth
+        {view.map(r => {
           const img = shopImageUrl(r.imageRef)
+          const dragging = dragId === r.id
+          // Only a sibling is a legal target — a drop across depths would change
+          // what contains what, which dragging should never do silently.
+          const canDrop = dragId !== null && !dragging && byId.get(dragId)?.depth === r.depth
           return (
             <li
               key={r.id}
-              className="flex items-center gap-2 px-4 py-2 hover:bg-[var(--bg-page-alt)] sm:px-5"
-              style={{ paddingLeft: `calc(1rem + ${r.depth * 1.25}rem)` }}
+              onDragOver={e => { if (canDrop) { e.preventDefault(); setDropOn(r.id) } }}
+              onDragLeave={() => setDropOn(cur => (cur === r.id ? null : cur))}
+              onDrop={e => { if (canDrop) { e.preventDefault(); dropBefore(r.id) } setDragId(null); setDropOn(null) }}
+              className="flex items-center gap-2 px-4 py-2 sm:px-5"
+              style={{
+                paddingLeft: `calc(1rem + ${r.depth * 1.25}rem)`,
+                opacity: dragging ? 0.4 : 1,
+                boxShadow: dropOn === r.id && canDrop ? 'inset 0 2px 0 0 var(--brand-primary)' : undefined,
+                background: dragging ? 'var(--bg-page-alt)' : undefined,
+              }}
             >
+              <span
+                draggable
+                onDragStart={() => setDragId(r.id)}
+                onDragEnd={() => { setDragId(null); setDropOn(null) }}
+                title={r.span > 1 ? `Drag to reorder — carries ${r.span - 1} nested row(s)` : 'Drag to reorder'}
+                aria-label={`Reorder ${r.title}`}
+                className="flex-shrink-0 cursor-grab p-1 text-[var(--text-mid)] active:cursor-grabbing"
+              >
+                <GripVertical className="h-4 w-4" aria-hidden="true" />
+              </span>
+
               {img
                 ? <img src={img} alt="" className="h-7 w-7 flex-shrink-0 rounded object-cover" />
                 : <span className="h-7 w-7 flex-shrink-0 rounded border border-dashed border-[var(--border-mid)]" aria-hidden="true" />}
@@ -192,25 +278,30 @@ export function NavStructure({ onChanged }: Props) {
               )}
 
               <button
-                type="button" aria-label={`Move ${r.title} up`} title="Move up"
-                disabled={!canUp || busy !== null}
-                onClick={() => void post({ action: 'move', blockId: r.id, dir: 'up' }, r.id, `"${r.title}" moved up`)}
-                className="rounded p-1 disabled:opacity-25 hover:bg-[var(--brand-tint)]"
-              ><ChevronUp className="h-4 w-4" aria-hidden="true" /></button>
-              <button
-                type="button" aria-label={`Move ${r.title} down`} title="Move down"
-                disabled={!canDown || busy !== null}
-                onClick={() => void post({ action: 'move', blockId: r.id, dir: 'down' }, r.id, `"${r.title}" moved down`)}
-                className="rounded p-1 disabled:opacity-25 hover:bg-[var(--brand-tint)]"
-              ><ChevronDown className="h-4 w-4" aria-hidden="true" /></button>
-              <button
                 type="button" aria-label={`Remove ${r.title}`} title="Remove"
-                disabled={busy !== null} onClick={() => setConfirm(r)}
+                disabled={busy !== null || dirty} onClick={() => setConfirm(r)}
                 className="rounded p-1 text-[var(--error-text)] disabled:opacity-25 hover:bg-[var(--error-bg)]"
               ><Trash2 className="h-4 w-4" aria-hidden="true" /></button>
             </li>
           )
         })}
+        {/* Dropping below the last row moves a block to the end of its group. */}
+        {dragId && (
+          <li
+            onDragOver={e => e.preventDefault()}
+            onDrop={e => {
+              e.preventDefault()
+              const from = order.indexOf(dragId)
+              const me = byId.get(dragId)
+              if (from !== -1 && me) stage(moveSpanInOrder(order, from, me.span, order.length))
+              setDragId(null); setDropOn(null)
+            }}
+            className="px-4 py-3 text-center text-xs text-[var(--text-mid)] sm:px-5"
+            style={{ background: 'var(--bg-page-alt)' }}
+          >
+            Drop here to move to the end
+          </li>
+        )}
       </ul>
 
       {/* ── Add ── */}

@@ -6,7 +6,7 @@ import { uploadImageToFiles } from '@/lib/shopify-files'
 import { mainTheme, readThemeFiles, writeThemeFile } from '@/lib/theme-file'
 import {
   SETTINGS_FILE, splitSettings, joinSettings, navSection, navTree, updateItem, removeItem,
-  insertItem, navRows, appendBlock, moveBlock, removeBlockTree,
+  insertItem, navRows, appendBlock, moveBlock, removeBlockTree, applyOrder,
   type NavDraft, type NavKind, type NewBlock,
 } from '@/lib/nav-entries'
 
@@ -56,6 +56,9 @@ type Body =
       badge?: string; content?: string; openByDefault?: boolean; parentId?: string }
   | { action: 'remove-block'; blockId: string }
   | { action: 'move'; blockId: string; dir: 'up' | 'down' }
+  // A whole drag-and-drop session lands in ONE write: the browser sends the
+  // order it built, the server checks it is a permutation before applying it.
+  | { action: 'reorder'; order: string[] }
 
 export async function POST(req: NextRequest) {
   const user = await getSessionUser()
@@ -151,6 +154,17 @@ export async function POST(req: NextRequest) {
       if (!gone.length) return NextResponse.json({ error: 'That block no longer exists' }, { status: 404 })
       note = `drawer "${before?.title ?? body.blockId}" removed`
         + (gone.length > 1 ? ` with ${gone.length - 1} nested block(s)` : '')
+    } else if (body.action === 'reorder') {
+      if (!Array.isArray(body.order) || body.order.length === 0) {
+        return NextResponse.json({ error: 'No order given' }, { status: 400 })
+      }
+      if (!applyOrder(section, body.order)) {
+        return NextResponse.json(
+          { error: 'That order no longer matches the menu — reload and try again.' },
+          { status: 409 },
+        )
+      }
+      note = `drawer order updated (${body.order.length} blocks)`
     } else if (body.action === 'move') {
       const row = navRows(section).find(r => r.id === body.blockId)
       if (!moveBlock(section, body.blockId, body.dir)) {

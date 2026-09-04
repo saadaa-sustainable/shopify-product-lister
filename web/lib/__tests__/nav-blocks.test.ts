@@ -154,3 +154,55 @@ describe('removeBlockTree', () => {
     expect(order(s)).toBe('p_men,s_mtops,i_d,sec_pure,txt_know')
   })
 })
+
+import { applyOrder, moveSpanInOrder } from '../nav-entries'
+
+describe('moveSpanInOrder', () => {
+  const o = ['a', 'b', 'c', 'd', 'e']
+
+  it('moves a single block later', () => {
+    expect(moveSpanInOrder(o, 0, 1, 3)).toEqual(['b', 'c', 'a', 'd', 'e'])
+  })
+
+  it('moves a single block earlier', () => {
+    expect(moveSpanInOrder(o, 3, 1, 1)).toEqual(['a', 'd', 'b', 'c', 'e'])
+  })
+
+  it('carries a whole run', () => {
+    expect(moveSpanInOrder(o, 1, 2, 4)).toEqual(['a', 'd', 'b', 'c', 'e'])
+  })
+
+  it('is a no-op when dropped inside itself', () => {
+    expect(moveSpanInOrder(o, 1, 3, 2)).toEqual(o)
+  })
+
+  it('never loses or duplicates a block', () => {
+    for (let from = 0; from < o.length; from++) {
+      for (let to = 0; to <= o.length; to++) {
+        expect([...moveSpanInOrder(o, from, 1, to)].sort()).toEqual([...o].sort())
+      }
+    }
+  })
+})
+
+describe('applyOrder', () => {
+  it('accepts a permutation', () => {
+    const s = fixture()
+    const next = [...s.block_order].reverse()
+    expect(applyOrder(s, next)).toBe(true)
+    expect(s.block_order).toEqual(next)
+  })
+
+  it('rejects a dropped id, which would orphan a block', () => {
+    const s = fixture()
+    const before = [...s.block_order]
+    expect(applyOrder(s, s.block_order.slice(1))).toBe(false)
+    expect(s.block_order).toEqual(before)
+  })
+
+  it('rejects an invented id', () => {
+    const s = fixture()
+    const bogus = [...s.block_order.slice(1), 'nope']
+    expect(applyOrder(s, bogus)).toBe(false)
+  })
+})

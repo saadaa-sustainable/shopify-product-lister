@@ -404,3 +404,34 @@ export function moveBlock(section: NavSection, blockId: string, dir: 'up' | 'dow
   order.splice(startAt, mine.length + theirs.length, ...swapped)
   return true
 }
+
+/**
+ * Lifts `span` blocks starting at `from` and drops them so they land at `to`,
+ * where `to` is an index in the ORIGINAL array. Pure, so the browser can build
+ * the order a drag produces and the server can apply the very same array.
+ */
+export function moveSpanInOrder(order: string[], from: number, span: number, to: number): string[] {
+  if (from < 0 || span < 1 || from + span > order.length) return order.slice()
+  if (to >= from && to < from + span) return order.slice()   // dropped on itself
+  const moved = order.slice(from, from + span)
+  const rest = [...order.slice(0, from), ...order.slice(from + span)]
+  // Removing the run shifts everything after it left by `span`.
+  const at = to > from ? to - span : to
+  rest.splice(Math.max(0, Math.min(at, rest.length)), 0, ...moved)
+  return rest
+}
+
+/**
+ * Replaces block_order wholesale. Refuses anything that is not a permutation of
+ * the ids already present — a dropped or invented id would orphan blocks or
+ * point the section at nothing, and the theme would render a broken menu.
+ */
+export function applyOrder(section: NavSection, order: string[]): boolean {
+  const now = section.block_order ?? []
+  if (order.length !== now.length) return false
+  const a = [...now].sort()
+  const b = [...order].sort()
+  if (a.some((id, i) => id !== b[i])) return false
+  section.block_order = order.slice()
+  return true
+}
