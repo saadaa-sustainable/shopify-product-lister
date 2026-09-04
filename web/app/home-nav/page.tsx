@@ -1,7 +1,7 @@
 'use client'
 
 import { useCallback, useEffect, useState } from 'react'
-import { RotateCcw, Plus, Trash2, ImagePlus, Save, Tag as TagIcon, AlertTriangle, ChevronDown, ChevronRight, UploadCloud } from 'lucide-react'
+import { RotateCcw, Plus, Trash2, ImagePlus, Save, Tag as TagIcon, AlertTriangle, ChevronDown, ChevronRight, UploadCloud, GripVertical } from 'lucide-react'
 import { Button } from '@/components/ui/Button'
 import { Spinner } from '@/components/ui/Spinner'
 import { EmptyState } from '@/components/ui/EmptyState'
@@ -11,6 +11,8 @@ import { CollectionPicker } from '@/components/ui/CollectionPicker'
 import { convertToWebP } from '@/lib/image-webp'
 import { shopImageUrl } from '@/lib/nav-entries'
 import { NavStructure } from '@/components/home-nav/NavStructure'
+import { useNavOrder } from '@/components/home-nav/useNavOrder'
+import type { NavRow } from '@/lib/nav-entries'
 
 interface NavItemRow {
   id: string
@@ -72,6 +74,11 @@ export default function HomeNavPage() {
   const [confirmRemove, setConfirmRemove] = useState<{ id: string; title: string } | null>(null)
   const [adding, setAdding] = useState<string | null>(null)
   const [addForm, setAddForm] = useState<{ title: string; handle: string; badge: string; imageRef: string; imageUrl: string }>({ title: '', handle: '', badge: 'NEW', imageRef: '', imageUrl: '' })
+  // Item rows drag into the same staged order the structure panel uses, so the
+  // two views on this page can never show a different sequence.
+  const [rows, setRows] = useState<NavRow[]>([])
+  const [dragItem, setDragItem] = useState<string | null>(null)
+  const [dropItem, setDropItem] = useState<string | null>(null)
   const [openParents, setOpenParents] = useState<Set<string>>(new Set())
   const [openGroups, setOpenGroups] = useState<Set<string>>(new Set())
   const [editingItem, setEditingItem] = useState<string | null>(null)
@@ -84,6 +91,7 @@ export default function HomeNavPage() {
       if (!res.ok) throw new Error(json.error ?? 'Failed')
       const t = json.tree as NavNode[]
       setTree(t)
+      setRows((json.rows ?? []) as NavRow[])
       setThemeName(json.theme ?? '')
       // First visit: open the first parent, like the storefront drawer does.
       setOpenParents(prev => (prev.size ? prev : new Set(t.slice(0, 1).map(n => n.parent))))
@@ -93,7 +101,10 @@ export default function HomeNavPage() {
       setLoading(false)
     }
   }, [toast])
+  const navOrder = useNavOrder(() => void load())
+
   useEffect(() => { void load() }, [load])
+  useEffect(() => { if (rows.length) navOrder.adopt(rows) }, [rows])  // eslint-disable-line react-hooks/exhaustive-deps
 
   const post = async (body: object, busyKey: string): Promise<boolean> => {
     setBusy(busyKey)
@@ -215,6 +226,12 @@ export default function HomeNavPage() {
   const allItems = (tree ?? []).flatMap(n => n.items)
   const stagedItems = allItems.filter(dirty).map(item => ({ item, e: edits[item.id] ?? {} }))
 
+  // Items are rendered in the staged order so a drag shows immediately here and
+  // in the structure panel; both read the same navOrder.
+  const orderIndex = new Map(navOrder.effective(rows).map((id, i) => [id, i]))
+  const orderItems = (items: NavNode['items']) =>
+    [...items].sort((a, b) => (orderIndex.get(a.id) ?? 0) - (orderIndex.get(b.id) ?? 0))
+
   return (
     <div className="mx-auto max-w-4xl space-y-5 px-4 py-5 sm:px-6 lg:px-8">
       <div className="flex flex-wrap items-start justify-between gap-3">
@@ -232,7 +249,7 @@ export default function HomeNavPage() {
       {loading && tree === null && <div className="py-10 text-center"><Spinner /></div>}
       {tree !== null && tree.length === 0 && <EmptyState title="No drawer menu found" hint="mobile-app-nav has no groups." />}
 
-      <NavStructure onChanged={() => void load()} />
+      <NavStructure order={navOrder} onChanged={() => void load()} />
 
       {parents.length > 0 && (
         <div className="overflow-hidden rounded-2xl border border-[var(--border-primary)] bg-[var(--bg-white)]">
@@ -306,16 +323,40 @@ export default function HomeNavPage() {
                         </div>
                       )}
 
-                      {gOpen && g.items.map(item => {
+                      {gOpen && orderItems(g.items).map(item => {
                         const e = edits[item.id] ?? {}
                         const thumb = thumbFor(item, e)
                         const isEditing = editingItem === item.id
                         return (
-                          <div key={item.id} className="border-t border-[var(--border-soft)]">
+                          <div
+                            key={item.id}
+                            className="border-t border-[var(--border-soft)]"
+                            onDragOver={e => { if (dragItem && dragItem !== item.id) { e.preventDefault(); setDropItem(item.id) } }}
+                            onDragLeave={() => setDropItem(cur => (cur === item.id ? null : cur))}
+                            onDrop={e => {
+                              if (dragItem && dragItem !== item.id) { e.preventDefault(); navOrder.move(rows, dragItem, item.id) }
+                              setDragItem(null); setDropItem(null)
+                            }}
+                            style={{
+                              opacity: dragItem === item.id ? 0.4 : 1,
+                              boxShadow: dropItem === item.id ? 'inset 0 2px 0 0 var(--brand-primary)' : undefined,
+                            }}
+                          >
+                            <div className="flex items-center">
+                            <span
+                              draggable
+                              onDragStart={() => setDragItem(item.id)}
+                              onDragEnd={() => { setDragItem(null); setDropItem(null) }}
+                              title="Drag to reorder inside this group"
+                              aria-label={`Reorder ${item.title}`}
+                              className="shrink-0 cursor-grab pl-4 text-[var(--text-mid)] active:cursor-grabbing sm:pl-5"
+                            >
+                              <GripVertical className="h-4 w-4" aria-hidden="true" />
+                            </span>
                             {/* ── item row, styled like the drawer's own rows ── */}
                             <button type="button"
                               onClick={() => setEditingItem(isEditing ? null : item.id)}
-                              className={`flex w-full items-center gap-3 px-4 py-2 pl-7 text-left hover:bg-[var(--bg-page-alt)] sm:px-5 sm:pl-9 ${isEditing ? 'bg-[var(--bg-page-alt)]' : ''}`}>
+                              className={`flex w-full items-center gap-3 px-4 py-2 pl-3 text-left hover:bg-[var(--bg-page-alt)] sm:px-5 sm:pl-3 ${isEditing ? 'bg-[var(--bg-page-alt)]' : ''}`}>
                               {thumb
                                 ? <img src={thumb} alt="" className="h-9 w-9 shrink-0 rounded-md object-cover" loading="lazy" />
                                 : <span className="grid h-9 w-9 shrink-0 place-items-center rounded-md bg-[var(--bg-muted)]">
@@ -331,6 +372,7 @@ export default function HomeNavPage() {
                               {dirty(item) && <span className="rounded-full bg-[var(--warning-bg,#fef6e7)] px-2 py-0.5 text-[10px] font-bold text-[var(--warning-mid,#b45309)]">STAGED</span>}
                               {isEditing ? <ChevronDown className="h-4 w-4 shrink-0 text-[var(--text-mid)]" aria-hidden="true" /> : <ChevronRight className="h-4 w-4 shrink-0 text-[var(--text-mid)]" aria-hidden="true" />}
                             </button>
+                            </div>
 
                             {isEditing && (
                               <div className="flex flex-wrap items-center gap-2 border-t border-dashed border-[var(--border-soft)] bg-[var(--bg-page-alt)] px-4 py-3 pl-7 sm:pl-9">

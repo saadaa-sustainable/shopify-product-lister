@@ -12,13 +12,8 @@ import { Modal } from '@/components/ui/Modal'
 import { useToast } from '@/components/ui/Toast'
 import { CollectionPicker } from '@/components/ui/CollectionPicker'
 import { convertToWebP } from '@/lib/image-webp'
-import { moveSpanInOrder, shopImageUrl, type NavKind, type NavRow } from '@/lib/nav-entries'
-
-/** Staged order survives a reload, like the item editor's staged edits. */
-const STASH = 'home-nav-order'
-const loadStash = (): string[] | null => {
-  try { const v = localStorage.getItem(STASH); return v ? (JSON.parse(v) as string[]) : null } catch { return null }
-}
+import { shopImageUrl, type NavKind, type NavRow } from '@/lib/nav-entries'
+import type { NavOrder } from '@/components/home-nav/useNavOrder'
 
 /**
  * The drawer's structure: every block, in order, at the depth the storefront
@@ -45,17 +40,17 @@ const KIND_LABEL = (k: NavKind) => KINDS.find(x => x.kind === k)?.label ?? k
 interface Props {
   /** Called after any structural change so the editor above can reload. */
   onChanged?: () => void
+  /** Shared with the item editor — both drag into the same staged order. */
+  order: NavOrder
 }
 
-export function NavStructure({ onChanged }: Props) {
+export function NavStructure({ onChanged, order: nav }: Props) {
   const toast = useToast()
   const [rows, setRows] = useState<NavRow[] | null>(null)
   const [loading, setLoading] = useState(false)
   const [busy, setBusy] = useState<string | null>(null)
   const [showAdd, setShowAdd] = useState(false)
   const [confirm, setConfirm] = useState<NavRow | null>(null)
-  /** Order being edited by dragging. Null while it matches the theme. */
-  const [draft, setDraft] = useState<string[] | null>(null)
   const [dragId, setDragId] = useState<string | null>(null)
   const [dropOn, setDropOn] = useState<string | null>(null)
 
@@ -75,19 +70,13 @@ export function NavStructure({ onChanged }: Props) {
       if (!res.ok) throw new Error(json.error || 'Could not read the drawer menu')
       const fresh = json.rows as NavRow[]
       setRows(fresh)
-      // A staged order is only meaningful while it still names exactly the
-      // blocks the theme has; otherwise someone else changed the menu.
-      const staged = loadStash()
-      const same = staged
-        && staged.length === fresh.length
-        && [...staged].sort().join() === fresh.map(r => r.id).sort().join()
-      setDraft(same ? staged : null)
-      if (staged && !same) localStorage.removeItem(STASH)
+      nav.adopt(fresh)
     } catch (e) {
       toast.show(e instanceof Error ? e.message : 'Load failed', { tone: 'error' })
     } finally {
       setLoading(false)
     }
+    // eslint-disable-next-line react-hooks/exhaustive-deps
   }, [toast])
 
   useEffect(() => { void load() }, [load])
@@ -160,35 +149,17 @@ export function NavStructure({ onChanged }: Props) {
   const containers = (rows ?? []).filter(r =>
     kind === 'category_item' ? r.kind === 'category_sub' : r.kind === 'category_parent')
 
-  const byId = new Map((rows ?? []).map(r => [r.id, r]))
-  /** The order on screen: the staged one while dragging, else the theme's. */
-  const order = draft ?? (rows ?? []).map(r => r.id)
+  const all = rows ?? []
+  const byId = new Map(all.map(r => [r.id, r]))
+  const order = nav.effective(all)
   const view = order.map(id => byId.get(id)).filter((r): r is NavRow => !!r)
-  const dirty = draft !== null
-
-  const stage = (next: string[]) => {
-    setDraft(next)
-    try { localStorage.setItem(STASH, JSON.stringify(next)) } catch { /* private mode */ }
-  }
-
-  const discard = () => {
-    setDraft(null)
-    try { localStorage.removeItem(STASH) } catch { /* ignore */ }
-  }
-
-  /** Drops the dragged block (and everything it owns) just before `targetId`. */
-  const dropBefore = (targetId: string) => {
-    const from = order.indexOf(dragId ?? '')
-    const to = order.indexOf(targetId)
-    const me = byId.get(dragId ?? '')
-    if (from === -1 || to === -1 || !me) return
-    stage(moveSpanInOrder(order, from, me.span, to))
-  }
+  const dirty = nav.dirty
 
   const submitOrder = async () => {
-    if (!draft) return
-    const ok = await post({ action: 'reorder', order: draft }, 'reorder', 'New order pushed to the theme')
-    if (ok) discard()
+    const ok = await nav.submit()
+    toast.show(ok ? 'New order pushed to the theme' : 'Could not push the new order',
+      { tone: ok ? 'success' : 'error' })
+    if (ok) { await load(); onChanged?.() }
   }
 
   return (
@@ -218,10 +189,10 @@ export function NavStructure({ onChanged }: Props) {
             Order changed and saved on this device. The storefront still shows the old order.
           </span>
           <div className="flex gap-2">
-            <Button variant="ghost" size="sm" className="text-xs" onClick={discard} disabled={busy !== null}>
+            <Button variant="ghost" size="sm" className="text-xs" onClick={nav.discard} disabled={busy !== null || nav.submitting}>
               <Undo2 className="h-3.5 w-3.5" aria-hidden="true" /> Discard
             </Button>
-            <Button size="sm" className="text-xs" onClick={() => void submitOrder()} loading={busy === 'reorder'} disabled={busy !== null}>
+            <Button size="sm" className="text-xs" onClick={() => void submitOrder()} loading={nav.submitting} disabled={busy !== null || nav.submitting}>
               <UploadCloud className="h-3.5 w-3.5" aria-hidden="true" /> Submit to theme
             </Button>
           </div>
@@ -242,7 +213,7 @@ export function NavStructure({ onChanged }: Props) {
               key={r.id}
               onDragOver={e => { if (canDrop) { e.preventDefault(); setDropOn(r.id) } }}
               onDragLeave={() => setDropOn(cur => (cur === r.id ? null : cur))}
-              onDrop={e => { if (canDrop) { e.preventDefault(); dropBefore(r.id) } setDragId(null); setDropOn(null) }}
+              onDrop={e => { if (canDrop && dragId) { e.preventDefault(); nav.move(all, dragId, r.id) } setDragId(null); setDropOn(null) }}
               className="flex items-center gap-2 px-4 py-2 sm:px-5"
               style={{
                 paddingLeft: `calc(1rem + ${r.depth * 1.25}rem)`,
@@ -291,9 +262,7 @@ export function NavStructure({ onChanged }: Props) {
             onDragOver={e => e.preventDefault()}
             onDrop={e => {
               e.preventDefault()
-              const from = order.indexOf(dragId)
-              const me = byId.get(dragId)
-              if (from !== -1 && me) stage(moveSpanInOrder(order, from, me.span, order.length))
+              nav.move(all, dragId, null)
               setDragId(null); setDropOn(null)
             }}
             className="px-4 py-3 text-center text-xs text-[var(--text-mid)] sm:px-5"
