@@ -6,7 +6,8 @@ import { uploadImageToFiles } from '@/lib/shopify-files'
 import { mainTheme, readThemeFiles, writeThemeFile } from '@/lib/theme-file'
 import {
   SETTINGS_FILE, splitSettings, joinSettings, navSection, navTree, updateItem, removeItem,
-  insertItem, type NavDraft,
+  insertItem, navRows, appendBlock, moveBlock, removeBlockTree,
+  type NavDraft, type NavKind, type NewBlock,
 } from '@/lib/nav-entries'
 
 export const runtime = 'nodejs'
@@ -37,7 +38,7 @@ export async function GET() {
   try {
     const client = clientFromEnv()
     const { theme, section } = await readSettings(client)
-    return NextResponse.json({ theme: theme.name, tree: navTree(section) })
+    return NextResponse.json({ theme: theme.name, tree: navTree(section), rows: navRows(section) })
   } catch (e) {
     return NextResponse.json({ error: e instanceof Error ? e.message : 'Read failed' }, { status: 500 })
   }
@@ -49,6 +50,12 @@ type Body =
   | { action: 'remove'; blockId: string }
   | { action: 'add'; target: string; title: string; handle: string; badge: string; imageRef: string }
   | { action: 'image'; filename: string; mimeType: string; base64: string; alt?: string }
+  // The whole block vocabulary, not just items: a parent accordion, a sub
+  // accordion, an in-parent link with an image, or an image-less top-level row.
+  | { action: 'add-block'; kind: NavKind; title: string; url?: string; imageRef?: string
+      badge?: string; content?: string; openByDefault?: boolean; parentId?: string }
+  | { action: 'remove-block'; blockId: string }
+  | { action: 'move'; blockId: string; dir: 'up' | 'down' }
 
 export async function POST(req: NextRequest) {
   const user = await getSessionUser()
@@ -119,13 +126,45 @@ export async function POST(req: NextRequest) {
       insertItem(section, draft)
       const group = navTree(section).find(n => n.id === body.target)
       note = `drawer item "${draft.title}" added under ${group?.path ?? body.target}`
+    } else if (body.action === 'add-block') {
+      const title = body.title?.trim() ?? ''
+      if (!title) return NextResponse.json({ error: 'Needs a label' }, { status: 400 })
+      // A parent or a text accordion has no destination of its own; everything
+      // else points somewhere, and only some kinds carry an image.
+      const needsUrl = body.kind !== 'category_parent' && body.kind !== 'text_accordion'
+      if (needsUrl && !(body.url ?? '').trim()) {
+        return NextResponse.json({ error: 'Needs a collection or link' }, { status: 400 })
+      }
+      const spec: NewBlock = {
+        kind: body.kind, title,
+        url: body.url, imageRef: body.imageRef, badge: body.badge,
+        content: body.content, openByDefault: body.openByDefault,
+      }
+      appendBlock(section, spec, body.parentId)
+      const where = body.parentId
+        ? navRows(section).find(r => r.id === body.parentId)?.title ?? body.parentId
+        : 'the top level'
+      note = `drawer ${body.kind.replace('category_', '').replace('_', ' ')} "${title}" added under ${where}`
+    } else if (body.action === 'remove-block') {
+      const before = navRows(section).find(r => r.id === body.blockId)
+      const gone = removeBlockTree(section, body.blockId)
+      if (!gone.length) return NextResponse.json({ error: 'That block no longer exists' }, { status: 404 })
+      note = `drawer "${before?.title ?? body.blockId}" removed`
+        + (gone.length > 1 ? ` with ${gone.length - 1} nested block(s)` : '')
+    } else if (body.action === 'move') {
+      const row = navRows(section).find(r => r.id === body.blockId)
+      if (!moveBlock(section, body.blockId, body.dir)) {
+        return NextResponse.json(
+          { error: 'That is already the first or last in its group' }, { status: 400 })
+      }
+      note = `drawer "${row?.title ?? body.blockId}" moved ${body.dir}`
     } else {
       return NextResponse.json({ error: 'Unknown action' }, { status: 400 })
     }
 
     await writeThemeFile(client, theme.id, SETTINGS_FILE, joinSettings(banner, doc))
     logChange(user.name, user.role, 'Home Nav — drawer menu', note)
-    return NextResponse.json({ ok: true, tree: navTree(section), note })
+    return NextResponse.json({ ok: true, tree: navTree(section), rows: navRows(section), note })
   } catch (e) {
     return NextResponse.json({ error: e instanceof Error ? e.message : 'Operation failed' }, { status: 500 })
   }

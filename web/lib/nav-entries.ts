@@ -204,3 +204,203 @@ export const removeDraft = (drafts: NavDraft[], id: string) => drafts.filter(d =
 /** The drawer group already says the gender, so the label drops it — like every sibling item. */
 export const labelFromCollection = (title: string) =>
   title.replace(/^\s*(women'?s?|men'?s?|unisex)\s+/i, '').trim()
+
+// ── Full block model ─────────────────────────────────────────────────────────
+//
+// Ownership below is taken from sections/mobile-app-nav.liquid, which decides
+// the tree purely from block order and what each type closes:
+//
+//   category_parent      closes sub + parent, opens a new top-level accordion
+//   category_sub         closes sub only  -> a <details> inside the open parent
+//   category_item        closes nothing   -> a row inside the open sub
+//   category_direct_link closes sub only  -> a row INSIDE the open parent
+//   secondary_link       closes sub + parent -> a row OUTSIDE every parent
+//   text_accordion       same as secondary_link, with HTML content
+//
+// So a block "owns" the run that follows it until something that closes it, and
+// moving a block has to carry that whole run or the menu silently regroups.
+
+export type NavKind =
+  | 'category_parent' | 'category_sub' | 'category_item'
+  | 'category_direct_link' | 'secondary_link' | 'text_accordion'
+
+/** Types that end the open parent accordion. */
+const CLOSES_PARENT: NavKind[] = ['category_parent', 'secondary_link', 'text_accordion']
+/** Types that end the open sub accordion. */
+const CLOSES_SUB: NavKind[] = [...CLOSES_PARENT, 'category_sub', 'category_direct_link']
+
+export interface NavRow {
+  id: string
+  kind: NavKind
+  title: string
+  /** 0 = top level, 1 = inside a parent, 2 = inside a sub. */
+  depth: 0 | 1 | 2
+  index: number
+  /** Blocks this one owns, itself included. 1 for a leaf. */
+  span: number
+  url: string
+  badge: string
+  imageRef: string
+  content: string
+  openByDefault: boolean
+}
+
+const ALL_KINDS: NavKind[] = [
+  'category_parent', 'category_sub', 'category_item',
+  'category_direct_link', 'secondary_link', 'text_accordion',
+]
+const kindOf = (t: unknown): NavKind | null => {
+  const k = String(t ?? '') as NavKind
+  return ALL_KINDS.includes(k) ? k : null
+}
+
+/** How many blocks starting at `from` belong to the block at `from`. */
+export function spanAt(section: NavSection, from: number): number {
+  const order = section.block_order ?? []
+  const self = kindOf(section.blocks?.[order[from]]?.type)
+  if (!self) return 1
+  if (self !== 'category_parent' && self !== 'category_sub') return 1
+
+  let i = from + 1
+  for (; i < order.length; i++) {
+    const k = kindOf(section.blocks?.[order[i]]?.type)
+    if (!k) continue
+    if (self === 'category_parent' && CLOSES_PARENT.includes(k)) break
+    if (self === 'category_sub' && CLOSES_SUB.includes(k)) break
+  }
+  return i - from
+}
+
+/** Every block in order, with its depth and how much of the order it owns. */
+export function navRows(section: NavSection): NavRow[] {
+  const order = section.block_order ?? []
+  const out: NavRow[] = []
+  let inSub = false
+
+  order.forEach((id, index) => {
+    const b = section.blocks?.[id]
+    const kind = kindOf(b?.type)
+    if (!kind) return
+    const st = (b?.settings ?? {}) as Record<string, unknown>
+
+    if (CLOSES_SUB.includes(kind)) inSub = kind === 'category_sub'
+
+    const depth: 0 | 1 | 2 =
+      CLOSES_PARENT.includes(kind) ? 0
+      : kind === 'category_item' ? (inSub ? 2 : 1)
+      : 1
+
+    out.push({
+      id, kind, index, depth,
+      title: String(st.title ?? ''),
+      span: spanAt(section, index),
+      url: String(st.url ?? ''),
+      badge: String(st.badge_text ?? ''),
+      imageRef: String(st.image ?? ''),
+      content: String(st.content ?? ''),
+      openByDefault: st.open_by_default === true,
+    })
+  })
+  return out
+}
+
+export interface NewBlock {
+  kind: NavKind
+  title: string
+  /** Collection handle, or a full / shopify:// url. Unused for parents. */
+  url?: string
+  imageRef?: string
+  badge?: string
+  badgeBg?: string
+  badgeFg?: string
+  content?: string
+  openByDefault?: boolean
+}
+
+/** A handle becomes a collection url; anything already a url is left alone. */
+export const toUrl = (v: string) =>
+  /^(https?:|shopify:|\/)/.test(v.trim()) ? v.trim() : collectionUrl(v.trim())
+
+export function blockFor(b: NewBlock): RawBlock {
+  const settings: Record<string, unknown> = { title: b.title }
+  switch (b.kind) {
+    case 'category_parent':
+      settings.open_by_default = b.openByDefault === true
+      break
+    case 'category_sub':
+      // The live menu has subs with and without an image ("All Dresses" has
+      // none), so a sub with no image is valid, not half-finished.
+      if (b.imageRef) settings.image = b.imageRef
+      break
+    case 'text_accordion':
+      settings.content = b.content ?? ''
+      break
+    default:
+      settings.url = toUrl(b.url ?? '')
+      // secondary_link is the deliberately image-less top-level row.
+      if (b.kind !== 'secondary_link' && b.imageRef) settings.image = b.imageRef
+      settings.badge_text = b.badge ?? ''
+      settings.badge_bg = b.badgeBg ?? BADGE_BG
+      settings.badge_text_color = b.badgeFg ?? BADGE_FG
+  }
+  return { type: b.kind, settings }
+}
+
+const newBlockId = (kind: NavKind) =>
+  `${kind}_${Math.random().toString(36).slice(2, 8)}${Date.now().toString(36).slice(-4)}`
+
+/** Inserts a block at an absolute position in block_order and returns its id. */
+export function insertBlockAt(section: NavSection, b: NewBlock, at: number): string {
+  const id = newBlockId(b.kind)
+  section.blocks[id] = blockFor(b)
+  section.block_order.splice(Math.max(0, Math.min(at, section.block_order.length)), 0, id)
+  return id
+}
+
+/**
+ * Appends as the last child of `parentId`, or at the end of the menu when no
+ * parent is given - which is where a new top-level row belongs.
+ */
+export function appendBlock(section: NavSection, b: NewBlock, parentId?: string): string {
+  if (!parentId) return insertBlockAt(section, b, section.block_order.length)
+  const at = section.block_order.indexOf(parentId)
+  if (at === -1) throw new Error('That nav group no longer exists')
+  return insertBlockAt(section, b, at + spanAt(section, at))
+}
+
+/** Removes a block and everything it owns. Returns the ids removed. */
+export function removeBlockTree(section: NavSection, blockId: string): string[] {
+  const at = section.block_order.indexOf(blockId)
+  if (at === -1) return []
+  const gone = section.block_order.splice(at, spanAt(section, at))
+  for (const id of gone) delete section.blocks[id]
+  return gone
+}
+
+/**
+ * Moves a block one place up or down among its siblings, carrying everything it
+ * owns. A sibling is the nearest block at the same depth; anything shallower is
+ * a boundary, so a row cannot silently escape its group.
+ */
+export function moveBlock(section: NavSection, blockId: string, dir: 'up' | 'down'): boolean {
+  const rows = navRows(section)
+  const meAt = rows.findIndex(r => r.id === blockId)
+  if (meAt === -1) return false
+  const me = rows[meAt]
+
+  const step = dir === 'up' ? -1 : 1
+  let sibling: NavRow | undefined
+  for (let i = meAt + step; i >= 0 && i < rows.length; i += step) {
+    if (rows[i].depth < me.depth) break
+    if (rows[i].depth === me.depth) { sibling = rows[i]; break }
+  }
+  if (!sibling) return false
+
+  const order = section.block_order
+  const mine = order.slice(me.index, me.index + me.span)
+  const theirs = order.slice(sibling.index, sibling.index + sibling.span)
+  const startAt = Math.min(me.index, sibling.index)
+  const swapped = dir === 'up' ? [...mine, ...theirs] : [...theirs, ...mine]
+  order.splice(startAt, mine.length + theirs.length, ...swapped)
+  return true
+}
