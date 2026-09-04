@@ -229,6 +229,10 @@ export default function HomeNavPage() {
   // Items are rendered in the staged order so a drag shows immediately here and
   // in the structure panel; both read the same navOrder.
   const orderIndex = new Map(navOrder.effective(rows).map((id, i) => [id, i]))
+  const liveIndex = new Map(rows.map((r, i) => [r.id, i]))
+  /** A row sitting somewhere other than where the theme has it. */
+  const moved = (id: string) =>
+    navOrder.dirty && orderIndex.get(id) !== liveIndex.get(id)
   const orderItems = (items: NavNode['items']) =>
     [...items].sort((a, b) => (orderIndex.get(a.id) ?? 0) - (orderIndex.get(b.id) ?? 0))
 
@@ -370,6 +374,7 @@ export default function HomeNavPage() {
                                 <span className="block truncate text-xs text-[var(--text-mid)]">/{e.handle ?? handleOf(item.url)}</span>
                               </span>
                               {dirty(item) && <span className="rounded-full bg-[var(--warning-bg,#fef6e7)] px-2 py-0.5 text-[10px] font-bold text-[var(--warning-mid,#b45309)]">STAGED</span>}
+                              {moved(item.id) && <span className="rounded-full bg-[var(--warning-bg,#fef6e7)] px-2 py-0.5 text-[10px] font-bold text-[var(--warning-mid,#b45309)]">MOVED</span>}
                               {isEditing ? <ChevronDown className="h-4 w-4 shrink-0 text-[var(--text-mid)]" aria-hidden="true" /> : <ChevronRight className="h-4 w-4 shrink-0 text-[var(--text-mid)]" aria-hidden="true" />}
                             </button>
                             </div>
@@ -425,21 +430,40 @@ export default function HomeNavPage() {
         </div>
       )}
 
-      {stagedItems.length > 0 && (
+      {(stagedItems.length > 0 || navOrder.dirty) && (
         <div className="sticky bottom-3 z-10 flex flex-wrap items-center justify-between gap-3 rounded-2xl border border-[var(--border-primary)] bg-[var(--bg-white)] px-4 py-3 shadow-lg">
           <p className="text-sm font-semibold">
-            {stagedItems.length} item(s) staged — nothing is live until you push
-            <button type="button" onClick={() => clearEdit(stagedItems.map(x => x.item.id))}
-              className="ml-3 text-xs font-normal text-[var(--text-mid)] underline">Discard all</button>
+            {navOrder.dirty && (
+              <span className="mr-3 inline-flex items-center gap-2">
+                Order changed
+                <button type="button" onClick={navOrder.discard}
+                  className="text-xs font-normal text-[var(--text-mid)] underline">Discard order</button>
+              </span>
+            )}
+            {stagedItems.length > 0 && <>{stagedItems.length} item(s) staged</>} — nothing is live until you push
+            {stagedItems.length > 0 && (
+              <button type="button" onClick={() => clearEdit(stagedItems.map(x => x.item.id))}
+                className="ml-3 text-xs font-normal text-[var(--text-mid)] underline">Discard all</button>
+            )}
           </p>
           <div className="flex gap-2">
-            <Button variant="secondary" disabled={busy !== null} onClick={saveAll}>
-              <Save className="h-4 w-4" aria-hidden="true" /> Save All
-            </Button>
-            <Button disabled={busy !== null} onClick={() => void pushAll()}>
-              {busy === 'push-all' ? <Spinner /> : <UploadCloud className="h-4 w-4" aria-hidden="true" />}
-              Push All ({stagedItems.length})
-            </Button>
+            {navOrder.dirty && (
+              <Button disabled={busy !== null || navOrder.submitting} onClick={() => void navOrder.submit()}>
+                {navOrder.submitting ? <Spinner /> : <UploadCloud className="h-4 w-4" aria-hidden="true" />}
+                Submit order
+              </Button>
+            )}
+            {stagedItems.length > 0 && (
+              <>
+                <Button variant="secondary" disabled={busy !== null} onClick={saveAll}>
+                  <Save className="h-4 w-4" aria-hidden="true" /> Save All
+                </Button>
+                <Button disabled={busy !== null} onClick={() => void pushAll()}>
+                  {busy === 'push-all' ? <Spinner /> : <UploadCloud className="h-4 w-4" aria-hidden="true" />}
+                  Push All ({stagedItems.length})
+                </Button>
+              </>
+            )}
           </div>
         </div>
       )}
