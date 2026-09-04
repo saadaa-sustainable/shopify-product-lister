@@ -10,6 +10,7 @@ import { useToast } from '@/components/ui/Toast'
 import { CollectionPicker } from '@/components/ui/CollectionPicker'
 import { convertToWebP } from '@/lib/image-webp'
 import { shopImageUrl } from '@/lib/nav-entries'
+import { NavStructure } from '@/components/home-nav/NavStructure'
 
 interface NavItemRow {
   id: string
@@ -230,6 +231,8 @@ export default function HomeNavPage() {
 
       {loading && tree === null && <div className="py-10 text-center"><Spinner /></div>}
       {tree !== null && tree.length === 0 && <EmptyState title="No drawer menu found" hint="mobile-app-nav has no groups." />}
+
+      <NavStructure onChanged={() => void load()} />
 
       {parents.length > 0 && (
         <div className="overflow-hidden rounded-2xl border border-[var(--border-primary)] bg-[var(--bg-white)]">
