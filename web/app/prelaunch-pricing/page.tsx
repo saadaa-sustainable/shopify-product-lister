@@ -1171,7 +1171,7 @@ export default function PrelaunchPricingPage() {
 
           {countdowns && countdowns.length > 0 && (
             <div className="overflow-hidden rounded-2xl border border-[var(--border-primary)] bg-[var(--bg-white)]">
-              <div className="hidden lg:grid-cols-[minmax(0,1fr)_184px_184px_92px_84px] items-center gap-x-4 border-b border-[var(--border-soft)] bg-[var(--bg-page-alt)] px-4 py-2.5 text-[11px] font-semibold uppercase tracking-wide text-[var(--text-tertiary)] lg:grid">
+              <div className="hidden lg:grid-cols-[minmax(0,14rem)_200px_262px_104px_84px] items-center gap-x-4 border-b border-[var(--border-soft)] bg-[var(--bg-page-alt)] px-4 py-2.5 text-[11px] font-semibold uppercase tracking-wide text-[var(--text-tertiary)] lg:grid">
                 <span>Page</span>
                 <span>Start (IST)</span>
                 <span>End (IST)</span>
@@ -1187,10 +1187,10 @@ export default function PrelaunchPricingPage() {
                   const dirty = edit.start !== (c.start ?? '') || edit.end !== (c.end ?? '') || edit.hours !== (c.hours === null ? '' : String(c.hours))
                   const valid = (edit.start === '' || LOCAL_TIME.test(edit.start)) && (edit.end === '' || LOCAL_TIME.test(edit.end))
                   const phase = cdPhase(c)
-                  const field = 'w-full rounded-lg border border-[var(--border-primary)] bg-[var(--bg-white)] px-2.5 py-1.5 text-sm tabular-nums'
+                  const field = 'w-full min-w-0 flex-1 rounded-lg border border-[var(--border-primary)] bg-[var(--bg-white)] px-2 py-1.5 text-sm tabular-nums'
                   const cap = 'mb-1 block text-[11px] font-semibold uppercase tracking-wide text-[var(--text-tertiary)] lg:hidden'
                   return (
-                    <li key={k} className={`grid gap-x-4 gap-y-3 px-4 py-3.5 lg:grid-cols-[minmax(0,1fr)_184px_184px_92px_84px] lg:items-center`}>
+                    <li key={k} className={`grid gap-x-4 gap-y-3 overflow-hidden px-4 py-3.5 lg:grid-cols-[minmax(0,14rem)_200px_262px_104px_84px] lg:items-center`}>
                       <div className="min-w-0">
                         <div className="flex flex-wrap items-center gap-x-2 gap-y-1">
                           <span className="font-semibold">{c.page}</span>
@@ -1216,7 +1216,7 @@ export default function PrelaunchPricingPage() {
                             type="button"
                             onClick={() => setEdit({ end: todayNoonIST() })}
                             title="Set the end to today at 12 PM IST"
-                            className="shrink-0 rounded-md border border-[var(--border-primary)] px-1.5 py-1 text-[11px] font-semibold text-[var(--text-mid)] hover:bg-[var(--brand-tint)]"
+                            className="w-[46px] shrink-0 rounded-md border border-[var(--border-primary)] px-1 py-1.5 text-[11px] font-semibold text-[var(--text-mid)] hover:bg-[var(--brand-tint)]"
                           >
                             Now
                           </button>
