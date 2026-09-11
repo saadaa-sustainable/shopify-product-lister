@@ -2,7 +2,7 @@
 
 import { useState, useEffect, useCallback, useRef } from 'react'
 import * as XLSX from 'xlsx'
-import { Search, Tag as TagIcon, Eraser, CheckCircle2, History, RotateCcw, FileCode2, Plus, Trash2, Download, Upload, Layers, LayoutTemplate, AlertTriangle, ClipboardCheck, FileCog, Rocket, Home, Plus as PlusIcon, X, ImagePlus, Eye, EyeOff, Menu as MenuIcon } from 'lucide-react'
+import { Search, Tag as TagIcon, Eraser, CheckCircle2, History, RotateCcw, FileCode2, Plus, Trash2, Download, Upload, Layers, LayoutTemplate, AlertTriangle, ClipboardCheck, FileCog, Rocket, Home, Plus as PlusIcon, X, ImagePlus, Eye, EyeOff, Menu as MenuIcon, Timer } from 'lucide-react'
 import { Button } from '@/components/ui/Button'
 import { Spinner } from '@/components/ui/Spinner'
 import { EmptyState } from '@/components/ui/EmptyState'
@@ -13,6 +13,26 @@ import { groupByTag, STYLE_TAG } from '@/lib/prelaunch'
 import { type NavDraft, type NavNode } from '@/lib/nav-entries'
 import { CollectionPicker } from '@/components/ui/CollectionPicker'
 import { convertToWebP } from '@/lib/image-webp'
+import { type Countdown } from '@/lib/countdowns'
+
+type CdRow = Countdown & { page: string }
+type CdEdit = { start: string; end: string; hours: string }
+const cdKey = (c: CdRow) => c.file + '#' + c.key
+const LOCAL_TIME = /^\d{4}-\d{2}-\d{2}T\d{2}:\d{2}$/
+const todayNoonIST = () => new Date(Date.now() + 330 * 60000).toISOString().slice(0, 10) + 'T12:00'  // IST wall clock via the UTC getters
+const fmtIST = (local: string | null) => local ? local.replace('T', ' ') : '—'
+/** What the storefront timer shows right now for a window (mirrors the engines' eaState). */
+function cdPhase(c: { start: string | null; end: string | null; hours: number | null }): { text: string; tone: 'live' | 'pre' | 'over' } {
+  const ms = (l: string) => new Date(l + ':00+05:30').getTime()
+  const left = (t: number) => { const m = Math.max(0, Math.round((t - Date.now()) / 60000)); return `${Math.floor(m / 60)}h ${String(m % 60).padStart(2, '0')}m` }
+  if (!c.end) return { text: 'No end set', tone: 'over' }
+  const now = Date.now(), end = ms(c.end)
+  if (now >= end) return { text: 'Ended — hidden', tone: 'over' }
+  if (c.start && now < ms(c.start)) return { text: `Starts in ${left(ms(c.start))}`, tone: 'pre' }
+  let cycleEnd = end
+  if (c.start && c.hours) cycleEnd = Math.min(end, ms(c.start) + (Math.floor((now - ms(c.start)) / (c.hours * 3600000)) + 1) * c.hours * 3600000)
+  return { text: `Live · ${left(cycleEnd)} on the timer`, tone: 'live' }
+}
 
 interface TaggedProduct {
   id: string
@@ -215,11 +235,17 @@ export default function PrelaunchPricingPage() {
     | { kind: 'clear'; tag: string }
     | { kind: 'checklist'; action: ChecklistAction; tag: string; ids: string[] }
     | { kind: 'home'; action: 'add' | 'remove'; tag: string; pills: string[] }
+    | { kind: 'countdown'; row: CdRow; edit: CdEdit }
     | null
   >(null)
+  const [countdowns, setCountdowns] = useState<CdRow[] | null>(null)
+  const [cdMeta, setCdMeta] = useState<{ theme: string; errors: string[] } | null>(null)
+  const [cdBusy, setCdBusy] = useState(false)
+  const [cdSaving, setCdSaving] = useState<string | null>(null)
+  const [cdEdits, setCdEdits] = useState<Record<string, CdEdit>>({})
   const [history, setHistory] = useState<HistoryEntry[]>([])
   const [active, setActive] = useState<HistoryEntry[]>([])
-  const [view, setView] = useState<'tool' | 'checklist' | 'code' | 'surfaces'>('tool')
+  const [view, setView] = useState<'tool' | 'checklist' | 'code' | 'surfaces' | 'countdown'>('tool')
   const [surfaces, setSurfaces] = useState<SurfaceRow[] | null>(null)
   const [surfaceMeta, setSurfaceMeta] = useState<{ theme: string; liveCount: number; total: number } | null>(null)
   const [surfacesBusy, setSurfacesBusy] = useState(false)
@@ -416,6 +442,49 @@ export default function PrelaunchPricingPage() {
     }
   }, [toast])
 
+  const loadCountdowns = useCallback(async () => {
+    setCdBusy(true)
+    try {
+      const res = await fetch('/api/shopify/countdowns')
+      const json = await res.json()
+      if (!res.ok) throw new Error(json.error ?? 'Failed')
+      setCountdowns(json.countdowns as CdRow[])
+      setCdMeta({ theme: json.theme, errors: json.errors ?? [] })
+      setCdEdits({})
+    } catch {
+      toast.show('Could not read the live theme', { tone: 'error' })
+    } finally {
+      setCdBusy(false)
+    }
+  }, [toast])
+
+  // Write one window back into its live template file (section settings or the block's script).
+  const runCountdown = useCallback(async (row: CdRow, edit: CdEdit) => {
+    setConfirm(null)
+    const k = cdKey(row)
+    setCdSaving(k)
+    try {
+      const res = await fetch('/api/shopify/countdowns', {
+        method: 'POST',
+        headers: { 'Content-Type': 'application/json' },
+        body: JSON.stringify({
+          file: row.file, key: row.key,
+          start: edit.start || null, end: edit.end || null,
+          hours: row.hours !== null && edit.hours !== '' ? Number(edit.hours) : null,
+        }),
+      })
+      const json = await res.json()
+      if (!res.ok) throw new Error(json.error ?? 'Save failed')
+      setCountdowns(rows => rows ? rows.map(r => (cdKey(r) === k ? json.countdown as CdRow : r)) : rows)
+      setCdEdits(e => { const n = { ...e }; delete n[k]; return n })
+      toast.show(`${row.page} — countdown now ends ${fmtIST(json.countdown.end)} IST`, { tone: 'success' })
+    } catch (e) {
+      toast.show(e instanceof Error ? e.message : 'Save failed', { tone: 'error' })
+    } finally {
+      setCdSaving(null)
+    }
+  }, [toast])
+
   const loadChecklist = useCallback(async () => {
     setCheckBusy(true)
     try {
@@ -524,6 +593,7 @@ export default function PrelaunchPricingPage() {
 
   useEffect(() => { if (view === 'surfaces' && surfaces === null && !surfacesBusy) void loadSurfaces() }, [view, surfaces, surfacesBusy, loadSurfaces])
   useEffect(() => { if (view === 'checklist' && checklist === null && !checkBusy) void loadChecklist() }, [view, checklist, checkBusy, loadChecklist])
+  useEffect(() => { if (view === 'countdown' && countdowns === null && !cdBusy) void loadCountdowns() }, [view, countdowns, cdBusy, loadCountdowns])
 
   const validRows = rows.filter(rowValid)
   const applyLabel = validRows.length > 1 ? `Apply all (${validRows.length} tags)` : 'Apply'
@@ -532,7 +602,7 @@ export default function PrelaunchPricingPage() {
     <div className="mx-auto max-w-[1480px] space-y-5 px-4 py-5 sm:px-6 lg:px-8">
 
       <div className="flex gap-1 rounded-xl border border-[var(--border-soft)] bg-[var(--bg-page-alt)] p-1 sm:w-fit">
-        {([['tool', 'Pricing tool'], ['checklist', 'Pre-launch checklist'], ['surfaces', 'Templates'], ['code', 'Theme changes']] as const).map(([id, label]) => (
+        {([['tool', 'Pricing tool'], ['checklist', 'Pre-launch checklist'], ['countdown', 'Countdown'], ['surfaces', 'Templates'], ['code', 'Theme changes']] as const).map(([id, label]) => (
           <button
             key={id}
             type="button"
@@ -542,6 +612,7 @@ export default function PrelaunchPricingPage() {
             {id === 'code' ? <FileCode2 className="mr-1.5 inline h-4 w-4" aria-hidden="true" /> : null}
             {id === 'surfaces' ? <LayoutTemplate className="mr-1.5 inline h-4 w-4" aria-hidden="true" /> : null}
             {id === 'checklist' ? <ClipboardCheck className="mr-1.5 inline h-4 w-4" aria-hidden="true" /> : null}
+            {id === 'countdown' ? <Timer className="mr-1.5 inline h-4 w-4" aria-hidden="true" /> : null}
             {label}
           </button>
         ))}
@@ -1074,6 +1145,93 @@ export default function PrelaunchPricingPage() {
         </section>
       )}
 
+      {view === 'countdown' && (
+        <section className="space-y-4">
+          <div className="flex flex-wrap items-center justify-between gap-3">
+            <p className="text-sm text-[var(--text-mid)]">
+              Every launch countdown on the live theme{cdMeta ? ` (${cdMeta.theme})` : ''}, read from the template files themselves. All times are <b>IST</b>. The timer repeats every <b>cycle</b> from the start until the end, then hides itself — set the end to bring an ended timer back or to close a live one. Save writes the template file on the live theme.
+            </p>
+            <button
+              type="button"
+              onClick={() => void loadCountdowns()}
+              disabled={cdBusy}
+              className="inline-flex items-center gap-1.5 rounded-lg border border-[var(--border-primary)] bg-[var(--bg-white)] px-3 py-1.5 text-xs font-semibold hover:bg-[var(--brand-tint)]"
+            >
+              {cdBusy ? <Spinner /> : <RotateCcw className="h-3.5 w-3.5" aria-hidden="true" />} Re-read
+            </button>
+          </div>
+
+          {cdMeta?.errors.length ? (
+            <p className="text-sm text-[#b42318]"><AlertTriangle className="mr-1.5 inline h-4 w-4" aria-hidden="true" />{cdMeta.errors.join(' · ')}</p>
+          ) : null}
+
+          {cdBusy && countdowns === null && <div className="py-10 text-center"><Spinner /></div>}
+
+          {countdowns && countdowns.length === 0 && <EmptyState title="No countdowns found" hint="None of the launch templates on the live theme carries a countdown window." />}
+
+          {countdowns && countdowns.length > 0 && (
+            <div className="overflow-x-auto rounded-2xl border border-[var(--border-primary)] bg-[var(--bg-white)]">
+              <table className="w-full min-w-[900px] text-sm">
+                <thead className="border-b border-[var(--border-soft)] text-left text-xs uppercase tracking-wide text-[var(--text-mid)]">
+                  <tr>
+                    <th className="px-4 py-3 font-semibold">Page</th>
+                    <th className="px-4 py-3 font-semibold">On the storefront</th>
+                    <th className="px-4 py-3 font-semibold">Start (IST)</th>
+                    <th className="px-4 py-3 font-semibold">End (IST)</th>
+                    <th className="px-4 py-3 font-semibold">Cycle</th>
+                    <th className="px-4 py-3 font-semibold"></th>
+                  </tr>
+                </thead>
+                <tbody>
+                  {countdowns.map(c => {
+                    const k = cdKey(c)
+                    const edit = cdEdits[k] ?? { start: c.start ?? '', end: c.end ?? '', hours: c.hours === null ? '' : String(c.hours) }
+                    const setEdit = (patch: Partial<CdEdit>) => setCdEdits(e => ({ ...e, [k]: { ...edit, ...patch } }))
+                    const dirty = edit.start !== (c.start ?? '') || edit.end !== (c.end ?? '') || edit.hours !== (c.hours === null ? '' : String(c.hours))
+                    const valid = (edit.start === '' || LOCAL_TIME.test(edit.start)) && (edit.end === '' || LOCAL_TIME.test(edit.end))
+                    const phase = cdPhase(c)
+                    const input = 'rounded-lg border border-[var(--border-primary)] bg-[var(--bg-white)] px-2 py-1.5 text-sm tabular-nums'
+                    return (
+                      <tr key={k} className="border-b border-[var(--border-soft)] last:border-0 align-top">
+                        <td className="px-4 py-3">
+                          <p className="font-semibold">{c.page}</p>
+                          <p className="mt-0.5 font-mono text-xs text-[var(--text-tertiary)]">{c.file.replace('templates/', '')} · {c.label}</p>
+                        </td>
+                        <td className="px-4 py-3">
+                          <span className={`inline-flex items-center gap-1.5 rounded-full px-2.5 py-1 text-xs font-bold ${phase.tone === 'live' ? 'bg-[var(--success-tint,#e8f5ec)] text-[var(--success-mid)]' : phase.tone === 'pre' ? 'bg-[#fff4e5] text-[#b45309]' : 'bg-[var(--bg-muted)] text-[var(--text-mid)]'}`}>
+                            {phase.text}
+                          </span>
+                        </td>
+                        <td className="px-4 py-3">
+                          <input type="datetime-local" value={edit.start} onChange={e => setEdit({ start: e.target.value })} className={input} aria-label={`${c.page} start`} />
+                        </td>
+                        <td className="px-4 py-3">
+                          <input type="datetime-local" value={edit.end} onChange={e => setEdit({ end: e.target.value })} className={input} aria-label={`${c.page} end`} />
+                          <button type="button" onClick={() => setEdit({ end: todayNoonIST() })} className="ml-2 text-xs font-semibold text-[var(--brand)] hover:underline">Today 12 PM</button>
+                        </td>
+                        <td className="px-4 py-3">
+                          {c.hours === null ? <span className="text-[var(--text-tertiary)]">one-shot</span> : (
+                            <span className="inline-flex items-center gap-1">
+                              <input type="number" min={1} max={240} step={1} value={edit.hours} onChange={e => setEdit({ hours: e.target.value })} className={`${input} w-[72px]`} aria-label={`${c.page} cycle hours`} />
+                              <span className="text-xs text-[var(--text-mid)]">h</span>
+                            </span>
+                          )}
+                        </td>
+                        <td className="px-4 py-3">
+                          <Button size="sm" disabled={!dirty || !valid || cdSaving !== null} onClick={() => setConfirm({ kind: 'countdown', row: c, edit })}>
+                            {cdSaving === k ? <Spinner /> : 'Save'}
+                          </Button>
+                        </td>
+                      </tr>
+                    )
+                  })}
+                </tbody>
+              </table>
+            </div>
+          )}
+        </section>
+      )}
+
       {view === 'code' && (
         <section className="space-y-4">
           <p className="text-sm text-[var(--text-mid)]">
@@ -1313,6 +1471,7 @@ export default function PrelaunchPricingPage() {
         onClose={() => setConfirm(null)}
         title={
           confirm?.kind === 'home' ? (confirm.action === 'add' ? 'Add to the home page?' : 'Take off the home page?')
+            : confirm?.kind === 'countdown' ? 'Change the countdown?'
             : confirm?.kind === 'apply-all' ? 'Apply pre-launch prices?'
             : confirm?.kind === 'checklist'
               ? (confirm.action === 'restore-price' ? 'Restore real price?'
@@ -1337,6 +1496,20 @@ export default function PrelaunchPricingPage() {
                 immediately; nothing about the products themselves changes.
               </p>
             )}
+          </div>
+        ) : confirm?.kind === 'countdown' ? (
+          <div className="text-sm">
+            <p>
+              Writes <b>{confirm.row.file}</b> on the live theme — <b>{confirm.row.page}</b> ({confirm.row.label}). Times in IST:
+            </p>
+            <ul className="mt-2 space-y-1 tabular-nums">
+              <li>Start: <s className="text-[var(--text-tertiary)]">{fmtIST(confirm.row.start)}</s> → <b>{fmtIST(confirm.edit.start || null)}</b></li>
+              <li>End: <s className="text-[var(--text-tertiary)]">{fmtIST(confirm.row.end)}</s> → <b>{fmtIST(confirm.edit.end || null)}</b></li>
+              {confirm.row.hours !== null && <li>Cycle: <s className="text-[var(--text-tertiary)]">{confirm.row.hours}h</s> → <b>{confirm.edit.hours || confirm.row.hours}h</b></li>}
+            </ul>
+            <p className="mt-2 text-[var(--text-mid)]">
+              After saving the storefront shows: <b>{cdPhase({ start: confirm.edit.start || null, end: confirm.edit.end || null, hours: confirm.edit.hours ? Number(confirm.edit.hours) : confirm.row.hours }).text}</b>
+            </p>
           </div>
         ) : confirm?.kind === 'checklist' ? (
           <div className="text-sm">
@@ -1381,9 +1554,11 @@ export default function PrelaunchPricingPage() {
             if (confirm.kind === 'apply-all') return applyAll()
             if (confirm.kind === 'home') return runHome(confirm.action, confirm.tag)
             if (confirm.kind === 'checklist') return runChecklist(confirm.action, confirm.tag, confirm.ids)
+            if (confirm.kind === 'countdown') return runCountdown(confirm.row, confirm.edit)
             return clearTag(confirm.tag)
           }}>
             {confirm?.kind === 'home' ? (confirm.action === 'add' ? 'Add to home page' : 'Remove')
+              : confirm?.kind === 'countdown' ? 'Save countdown'
               : confirm?.kind === 'apply-all' ? applyLabel
               : confirm?.kind === 'checklist'
                 ? (confirm.action === 'restore-price' ? 'Restore real price'
