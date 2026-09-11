@@ -53,3 +53,16 @@ test('rejects unknown keys and bad times', () => {
   expect(() => applyCountdown(RAW, { key: 'nope', start: null, end: null, hours: null })).toThrow('not in template')
   expect(() => applyCountdown(RAW, { key: 'launch', start: null, end: '7 Sept', hours: null })).toThrow('Bad time')
 })
+
+test('splitTemplate strips every leading banner, not just the first', () => {
+  // behtar-cotton-3.json carries Shopify's auto-generated banner AND a hand-written one.
+  // Stripping only the first left the second in the JSON and the whole page fell out of the tab.
+  const raw = `/*\n * auto-generated\n */\n/*\n * Behtar Cotton 3 — hand-written note\n */\n${JSON.stringify({
+    sections: { s: { type: 'behtar-cotton-launch', settings: { ea_start: '2026-09-12 12:00', ea_end: '2026-09-15 12:00', ea_hours: 48 } } },
+  }, null, 2)}`
+  const rows = parseCountdowns('templates/collection.behtar-cotton-3.json', raw)
+  expect(rows).toHaveLength(1)
+  expect(rows[0].start).toBe('2026-09-12T12:00')
+  expect(rows[0].end).toBe('2026-09-15T12:00')
+  expect(rows[0].hours).toBe(48)
+})

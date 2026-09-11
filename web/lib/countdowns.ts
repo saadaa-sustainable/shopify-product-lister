@@ -30,12 +30,13 @@ interface Block { type?: string; name?: string; disabled?: boolean; settings?: R
 interface Section { type?: string; disabled?: boolean; settings?: Record<string, unknown>; blocks?: Record<string, Block> }
 interface Template { sections?: Record<string, Section> }
 
-const HEADER = /^\s*\/\*[\s\S]*?\*\/\s*/
+const HEADER = /^(?:\s*\/\*[\s\S]*?\*\/)+\s*/
 const DATE_VAR = /\b(START|startDate|END|endDate|targetDate)(\s*=\s*new Date\()(['"])([^'"]+)\3\)/g
 const CYCLE = /(\bCYCLE\s*=\s*)(\d+)(\s*\*\s*3600000)/
 const ROLE: Record<string, 'start' | 'end'> = { START: 'start', startDate: 'start', END: 'end', endDate: 'end', targetDate: 'end' }
 
-/** Shopify JSON templates carry a leading /* … *​/ banner; keep it verbatim across a rewrite. */
+/** Shopify JSON templates carry one or more leading /* … *​/ banners (the auto-generated one, plus
+ *  any hand-written note); strip them all and keep them verbatim across a rewrite. */
 export function splitTemplate(raw: string): { header: string; body: Template } {
   const header = raw.match(HEADER)?.[0] ?? ''
   return { header, body: JSON.parse(raw.slice(header.length)) as Template }

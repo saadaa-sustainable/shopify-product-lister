@@ -9,6 +9,7 @@ export const runtime = 'nodejs'
 
 /** Template files that carry a launch countdown. Windows are read live from the published theme. */
 const PAGES: { file: string; label: string }[] = [
+  { file: 'templates/collection.airy-linen-collection.json', label: 'Airy Linen page' },
   { file: 'templates/collection.behtar-cotton-3.json', label: 'Behtar Cotton page (v3)' },
   { file: 'templates/collection.behtar-cotton-2.json', label: 'Behtar Cotton page (v2)' },
   { file: 'templates/product.pre-launch.json', label: 'Pre-launch PDP' },
