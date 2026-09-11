@@ -180,6 +180,20 @@ export async function POST(req: NextRequest) {
 
     if (errors.length) return NextResponse.json({ error: errors.join('; ') }, { status: 400 })
 
+    // 2026-09-11: stamp a shop-level epoch on every apply/clear. The storefront bakes prices into a
+    // localStorage pool whose key previously fingerprinted only the theme's own price overrides, so a
+    // metafield change here could not bust it and shoppers kept the old price for up to the 10-minute TTL.
+    // One value, read once per render, covers every product and page.
+    try {
+      const shopRes = await client.graphql<{ shop: { id: string } }>(`{ shop { id } }`)
+      await client.graphql(
+        `mutation($metafields: [MetafieldsSetInput!]!) {
+          metafieldsSet(metafields: $metafields) { userErrors { field message } }
+        }`,
+        { metafields: [{ ownerId: shopRes.shop.id, namespace: NAMESPACE, key: 'prelaunch_epoch', type: 'single_line_text_field', value: String(Date.now()) }] },
+      )
+    } catch { /* best-effort: a missed stamp only costs the old 10-minute TTL */ }
+
     const caller = await getSessionUser()
     const entry: HistoryEntry = {
       ts: new Date().toISOString(),
