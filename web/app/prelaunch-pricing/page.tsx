@@ -1170,46 +1170,63 @@ export default function PrelaunchPricingPage() {
           {countdowns && countdowns.length === 0 && <EmptyState title="No countdowns found" hint="None of the launch templates on the live theme carries a countdown window." />}
 
           {countdowns && countdowns.length > 0 && (
-            <ul className="divide-y divide-[var(--border-soft)] overflow-hidden rounded-2xl border border-[var(--border-primary)] bg-[var(--bg-white)]">
-              {countdowns.map(c => {
-                const k = cdKey(c)
-                const edit = cdEdits[k] ?? { start: c.start ?? '', end: c.end ?? '', hours: c.hours === null ? '' : String(c.hours) }
-                const setEdit = (patch: Partial<CdEdit>) => setCdEdits(e => ({ ...e, [k]: { ...edit, ...patch } }))
-                const dirty = edit.start !== (c.start ?? '') || edit.end !== (c.end ?? '') || edit.hours !== (c.hours === null ? '' : String(c.hours))
-                const valid = (edit.start === '' || LOCAL_TIME.test(edit.start)) && (edit.end === '' || LOCAL_TIME.test(edit.end))
-                const phase = cdPhase(c)
-                const field = 'w-full rounded-lg border border-[var(--border-primary)] bg-[var(--bg-white)] px-2.5 py-1.5 text-sm tabular-nums'
-                const cap = 'mb-1 block text-[11px] font-semibold uppercase tracking-wide text-[var(--text-tertiary)]'
-                return (
-                  <li key={k} className="grid gap-x-5 gap-y-4 p-4 lg:grid-cols-[minmax(0,16rem)_minmax(0,1fr)_auto] lg:items-end">
-                    <div className="min-w-0">
-                      <div className="flex items-center gap-2">
-                        <p className="truncate font-semibold">{c.page}</p>
-                        <span className={`shrink-0 rounded-full px-2 py-0.5 text-[11px] font-bold ${phase.tone === 'live' ? 'bg-[var(--success-tint,#e8f5ec)] text-[var(--success-mid)]' : phase.tone === 'pre' ? 'bg-[#fff4e5] text-[#b45309]' : 'bg-[var(--bg-muted)] text-[var(--text-mid)]'}`}>
-                          {phase.text}
-                        </span>
-                      </div>
-                      <p className="mt-1 truncate font-mono text-xs text-[var(--text-tertiary)]" title={`${c.file} · ${c.label}`}>
-                        {c.file.replace('templates/', '')} · {c.label}
-                      </p>
-                    </div>
+            <div className="overflow-hidden rounded-2xl border border-[var(--border-primary)] bg-[var(--bg-white)]">
+              <div className="hidden lg:grid-cols-[minmax(0,1fr)_184px_184px_92px_84px] items-center gap-x-4 border-b border-[var(--border-soft)] bg-[var(--bg-page-alt)] px-4 py-2.5 text-[11px] font-semibold uppercase tracking-wide text-[var(--text-tertiary)] lg:grid">
+                <span>Page</span>
+                <span>Start (IST)</span>
+                <span>End (IST)</span>
+                <span>Cycle</span>
+                <span className="sr-only">Save</span>
+              </div>
 
-                    <div className="grid gap-3 sm:grid-cols-[1fr_1fr_auto]">
+              <ul className="divide-y divide-[var(--border-soft)]">
+                {countdowns.map(c => {
+                  const k = cdKey(c)
+                  const edit = cdEdits[k] ?? { start: c.start ?? '', end: c.end ?? '', hours: c.hours === null ? '' : String(c.hours) }
+                  const setEdit = (patch: Partial<CdEdit>) => setCdEdits(e => ({ ...e, [k]: { ...edit, ...patch } }))
+                  const dirty = edit.start !== (c.start ?? '') || edit.end !== (c.end ?? '') || edit.hours !== (c.hours === null ? '' : String(c.hours))
+                  const valid = (edit.start === '' || LOCAL_TIME.test(edit.start)) && (edit.end === '' || LOCAL_TIME.test(edit.end))
+                  const phase = cdPhase(c)
+                  const field = 'w-full rounded-lg border border-[var(--border-primary)] bg-[var(--bg-white)] px-2.5 py-1.5 text-sm tabular-nums'
+                  const cap = 'mb-1 block text-[11px] font-semibold uppercase tracking-wide text-[var(--text-tertiary)] lg:hidden'
+                  return (
+                    <li key={k} className={`grid gap-x-4 gap-y-3 px-4 py-3.5 lg:grid-cols-[minmax(0,1fr)_184px_184px_92px_84px] lg:items-center`}>
+                      <div className="min-w-0">
+                        <div className="flex flex-wrap items-center gap-x-2 gap-y-1">
+                          <span className="font-semibold">{c.page}</span>
+                          <span className={`shrink-0 rounded-full px-2 py-0.5 text-[11px] font-bold ${phase.tone === 'live' ? 'bg-[var(--success-tint,#e8f5ec)] text-[var(--success-mid)]' : phase.tone === 'pre' ? 'bg-[#fff4e5] text-[#b45309]' : 'bg-[var(--bg-muted)] text-[var(--text-mid)]'}`}>
+                            {phase.text}
+                          </span>
+                        </div>
+                        <p className="mt-0.5 truncate font-mono text-xs text-[var(--text-tertiary)]" title={`${c.file} · ${c.label}`}>
+                          {c.file.replace('templates/', '')} · {c.label}
+                        </p>
+                      </div>
+
                       <div className="min-w-0">
                         <label className={cap} htmlFor={`${k}-start`}>Start (IST)</label>
                         <input id={`${k}-start`} type="datetime-local" value={edit.start} onChange={e => setEdit({ start: e.target.value })} className={field} />
                       </div>
+
                       <div className="min-w-0">
                         <label className={cap} htmlFor={`${k}-end`}>End (IST)</label>
-                        <input id={`${k}-end`} type="datetime-local" value={edit.end} onChange={e => setEdit({ end: e.target.value })} className={field} />
-                        <button type="button" onClick={() => setEdit({ end: todayNoonIST() })} className="mt-1 text-[11px] font-semibold text-[var(--brand)] hover:underline">
-                          Today 12 PM
-                        </button>
+                        <div className="flex items-center gap-1.5">
+                          <input id={`${k}-end`} type="datetime-local" value={edit.end} onChange={e => setEdit({ end: e.target.value })} className={field} />
+                          <button
+                            type="button"
+                            onClick={() => setEdit({ end: todayNoonIST() })}
+                            title="Set the end to today at 12 PM IST"
+                            className="shrink-0 rounded-md border border-[var(--border-primary)] px-1.5 py-1 text-[11px] font-semibold text-[var(--text-mid)] hover:bg-[var(--brand-tint)]"
+                          >
+                            Now
+                          </button>
+                        </div>
                       </div>
-                      <div className="sm:w-[110px]">
+
+                      <div className="min-w-0">
                         <label className={cap} htmlFor={`${k}-cycle`}>Cycle</label>
                         {c.hours === null ? (
-                          <p className="py-1.5 text-sm text-[var(--text-tertiary)]">one-shot</p>
+                          <span className="text-sm text-[var(--text-tertiary)]">one-shot</span>
                         ) : (
                           <div className="flex items-center gap-1.5">
                             <input id={`${k}-cycle`} type="number" min={1} max={240} step={1} value={edit.hours} onChange={e => setEdit({ hours: e.target.value })} className={field} />
@@ -1217,15 +1234,17 @@ export default function PrelaunchPricingPage() {
                           </div>
                         )}
                       </div>
-                    </div>
 
-                    <Button size="sm" disabled={!dirty || !valid || cdSaving !== null} onClick={() => setConfirm({ kind: 'countdown', row: c, edit })}>
-                      {cdSaving === k ? <Spinner /> : 'Save'}
-                    </Button>
-                  </li>
-                )
-              })}
-            </ul>
+                      <div className="lg:justify-self-end">
+                        <Button size="sm" disabled={!dirty || !valid || cdSaving !== null} onClick={() => setConfirm({ kind: 'countdown', row: c, edit })}>
+                          {cdSaving === k ? <Spinner /> : 'Save'}
+                        </Button>
+                      </div>
+                    </li>
+                  )
+                })}
+              </ul>
+            </div>
           )}
         </section>
       )}
