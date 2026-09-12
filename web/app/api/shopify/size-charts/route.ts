@@ -5,8 +5,8 @@ import { logChange } from '@/lib/change-log'
 import { mainTheme, readThemeFiles, writeThemeFile } from '@/lib/theme-file'
 import {
   SEED_FILE, SEED_SIZE_LIMIT, DRAFTS_METAFIELD,
-  parseSeed, serialiseSeed, validateChart, ruleQuery,
-  type ChartMap, type ChartTable, type ChartRule,
+  parseSeed, serialiseSeed, validateChart, ruleTerm,
+  type ChartMap, type ChartTable, type ChartRule, type MatchMode,
 } from '@/lib/size-charts'
 
 export const runtime = 'nodejs'
@@ -19,6 +19,7 @@ export interface ChartRow {
   sizes: string[]
   table: ChartTable
   rules: ChartRule[]
+  match: MatchMode
   /** ACTIVE products whose metafield points at this chart. */
   products: number
   /** An unpublished edit is waiting for this chart. */
@@ -26,7 +27,7 @@ export interface ChartRow {
 }
 
 interface ProductNode { id: string; title: string; metafield: { value: string } | null }
-type DraftEntry = ChartTable & { rules?: ChartRule[] }
+type DraftEntry = ChartTable & { rules?: ChartRule[]; match?: MatchMode }
 type DraftMap = Record<string, DraftEntry>
 
 const PRODUCTS_WITH_CHART_ID = `
@@ -103,49 +104,113 @@ async function readSeed(client: ShopifyClient, themeId: string): Promise<ChartMa
   return parseSeed(raw)
 }
 
-/** Products a rule set selects. Collections resolve by handle; tags and types go through search. */
-async function matchProducts(client: ShopifyClient, rules: ChartRule[]): Promise<{ id: string; title: string }[]> {
-  const seen = new Map<string, { id: string; title: string }>()
-
-  const searchable = rules.filter(r => r.kind !== 'collection' && r.value.trim())
-  if (searchable.length) {
-    const q = ruleQuery(searchable)
-    let cursor: string | null = null
-    for (;;) {
-      const d: { products: { pageInfo: { hasNextPage: boolean; endCursor: string }; nodes: { id: string; title: string }[] } } =
-        await client.graphql(
-          `query($q: String!, $a: String) {
-             products(first: 250, query: $q, after: $a) {
-               pageInfo { hasNextPage endCursor } nodes { id title }
-             }
-           }`, { q, a: cursor })
-      for (const p of d.products.nodes) seen.set(p.id, p)
-      if (!d.products.pageInfo.hasNextPage) break
-      cursor = d.products.pageInfo.endCursor
+/** The PDP renders from each product's own copy, so a product can silently fall out of step with
+ *  the published chart — a hand-edit in Shopify, a half-finished batch, a publish that raced an edit.
+ *  This finds those, and resync repairs them. */
+async function findDrift(client: ShopifyClient, charts: ChartMap): Promise<{ id: string; title: string; chartId: string; reason: string }[]> {
+  const out: { id: string; title: string; chartId: string; reason: string }[] = []
+  let cursor: string | null = null
+  for (;;) {
+    const d: { products: { pageInfo: { hasNextPage: boolean; endCursor: string }; nodes: {
+      id: string; title: string
+      chartId: { value: string } | null
+      copy: { value: string } | null
+    }[] } } = await client.graphql(
+      `query($a: String) {
+         products(first: 250, after: $a, query: "status:ACTIVE") {
+           pageInfo { hasNextPage endCursor }
+           nodes {
+             id title
+             chartId: metafield(namespace: "custom", key: "data_sizing_id_kiwi") { value }
+             copy: metafield(namespace: "custom", key: "size_chart_json") { value }
+           }
+         }
+       }`, { a: cursor })
+    for (const p of d.products.nodes) {
+      const cid = (p.chartId?.value ?? '').trim()
+      if (!cid) continue
+      const chart = charts[cid]
+      if (!chart) { out.push({ id: p.id, title: p.title, chartId: cid, reason: 'chart is not in the file' }); continue }
+      if (!p.copy?.value) { out.push({ id: p.id, title: p.title, chartId: cid, reason: 'no copy on the product' }); continue }
+      let same = false
+      try {
+        const copy = JSON.parse(p.copy.value)
+        same = JSON.stringify(copy.headers) === JSON.stringify(chart.headers)
+          && JSON.stringify(copy.rows) === JSON.stringify(chart.rows)
+      } catch { same = false }
+      if (!same) out.push({ id: p.id, title: p.title, chartId: cid, reason: 'copy differs from the published chart' })
     }
+    if (!d.products.pageInfo.hasNextPage) break
+    cursor = d.products.pageInfo.endCursor
   }
+  return out
+}
 
-  for (const r of rules.filter(x => x.kind === 'collection' && x.value.trim())) {
-    let cursor: string | null = null
-    for (;;) {
-      const d: { collectionByHandle: { products: { pageInfo: { hasNextPage: boolean; endCursor: string }; nodes: { id: string; title: string; status: string }[] } } | null } =
-        await client.graphql(
-          `query($h: String!, $a: String) {
-             collectionByHandle(handle: $h) {
-               products(first: 250, after: $a) {
-                 pageInfo { hasNextPage endCursor } nodes { id title status }
+/** Products a rule set selects. Tags/types/vendors go through search; collections and single
+ *  products resolve by handle. ANY unions the sets, ALL intersects them. */
+async function matchProducts(client: ShopifyClient, rules: ChartRule[], mode: MatchMode): Promise<{ id: string; title: string; image: string | null }[]> {
+  const sets: Map<string, { id: string; title: string; image: string | null }>[] = []
+
+  for (const r of rules) {
+    const found = new Map<string, { id: string; title: string; image: string | null }>()
+
+    if (r.kind === 'collection') {
+      let cursor: string | null = null
+      for (;;) {
+        const d: { collectionByHandle: { products: { pageInfo: { hasNextPage: boolean; endCursor: string }; nodes: { id: string; title: string; status: string; featuredImage: { url: string } | null }[] } } | null } =
+          await client.graphql(
+            `query($h: String!, $a: String) {
+               collectionByHandle(handle: $h) {
+                 products(first: 250, after: $a) {
+                   pageInfo { hasNextPage endCursor }
+                   nodes { id title status featuredImage { url } }
+                 }
                }
-             }
-           }`, { h: r.value.trim(), a: cursor })
-      const page = d.collectionByHandle?.products
-      if (!page) break
-      for (const p of page.nodes) if (p.status === 'ACTIVE') seen.set(p.id, { id: p.id, title: p.title })
-      if (!page.pageInfo.hasNextPage) break
-      cursor = page.pageInfo.endCursor
+             }`, { h: r.value.trim(), a: cursor })
+        const page = d.collectionByHandle?.products
+        if (!page) break
+        for (const p of page.nodes) {
+          if (p.status === 'ACTIVE') found.set(p.id, { id: p.id, title: p.title, image: p.featuredImage?.url ?? null })
+        }
+        if (!page.pageInfo.hasNextPage) break
+        cursor = page.pageInfo.endCursor
+      }
+    } else if (r.kind === 'product') {
+      const d = await client.graphql<{ productByHandle: { id: string; title: string; status: string; featuredImage: { url: string } | null } | null }>(
+        `query($h: String!) { productByHandle(handle: $h) { id title status featuredImage { url } } }`,
+        { h: r.value.trim() })
+      const p = d.productByHandle
+      if (p && p.status === 'ACTIVE') found.set(p.id, { id: p.id, title: p.title, image: p.featuredImage?.url ?? null })
+    } else {
+      const term = ruleTerm(r)
+      if (!term) { sets.push(found); continue }
+      const q = r.kind === 'all' ? 'status:ACTIVE' : `status:ACTIVE AND ${term}`
+      let cursor: string | null = null
+      for (;;) {
+        const d: { products: { pageInfo: { hasNextPage: boolean; endCursor: string }; nodes: { id: string; title: string; featuredImage: { url: string } | null }[] } } =
+          await client.graphql(
+            `query($q: String!, $a: String) {
+               products(first: 250, query: $q, after: $a) {
+                 pageInfo { hasNextPage endCursor }
+                 nodes { id title featuredImage { url } }
+               }
+             }`, { q, a: cursor })
+        for (const p of d.products.nodes) found.set(p.id, { id: p.id, title: p.title, image: p.featuredImage?.url ?? null })
+        if (!d.products.pageInfo.hasNextPage) break
+        cursor = d.products.pageInfo.endCursor
+      }
     }
+    sets.push(found)
   }
 
-  return [...seen.values()]
+  if (!sets.length) return []
+  if (mode === 'all') {
+    const [first, ...rest] = sets
+    return [...first.values()].filter(p => rest.every(s => s.has(p.id)))
+  }
+  const union = new Map<string, { id: string; title: string; image: string | null }>()
+  for (const s of sets) for (const [k, v] of s) union.set(k, v)
+  return [...union.values()]
 }
 
 export async function GET() {
@@ -184,6 +249,7 @@ export async function GET() {
       sizes: Object.keys(table?.rows ?? {}),
       table: table ?? { headers: [], rows: {} },
       rules: draft?.rules ?? live?.rules ?? [],
+      match: draft?.match ?? live?.match ?? 'any',
       products: byChart.get(id) ?? 0,
       hasDraft: !!draft,
     }
@@ -206,21 +272,22 @@ export async function POST(req: Request) {
   const user = await getSessionUser()
   if (!user) return NextResponse.json({ error: 'Unauthorized' }, { status: 401 })
 
-  const body = (await req.json()) as { action?: unknown; id?: unknown; table?: unknown; rules?: unknown }
+  const body = (await req.json()) as { action?: unknown; id?: unknown; table?: unknown; rules?: unknown; match?: unknown }
   const action = typeof body.action === 'string' ? body.action : 'save'
   const id = typeof body.id === 'string' ? body.id.trim() : ''
+  const mode: MatchMode = body.match === 'all' ? 'all' : 'any'
   const rules = Array.isArray(body.rules)
     ? (body.rules as ChartRule[]).filter(r => r?.kind && typeof r.value === 'string' && r.value.trim())
     : []
-  if (!id) return NextResponse.json({ error: 'Missing chart id' }, { status: 400 })
+  if (!id && action !== 'drift' && action !== 'resync') return NextResponse.json({ error: 'Missing chart id' }, { status: 400 })
 
   const client = clientFromEnv()
 
   /* match — preview which products a rule set selects. No writes. */
   if (action === 'match') {
     if (!rules.length) return NextResponse.json({ count: 0, products: [] })
-    const matched = await matchProducts(client, rules)
-    return NextResponse.json({ count: matched.length, products: matched.slice(0, 12) })
+    const matched = await matchProducts(client, rules, mode)
+    return NextResponse.json({ count: matched.length, products: matched.slice(0, 60) })
   }
 
   const theme = await mainTheme(client)
@@ -232,7 +299,7 @@ export async function POST(req: Request) {
     const errs = validateChart(id, table)
     if (errs.length) return NextResponse.json({ error: errs.join('; ') }, { status: 400 })
     const drafts = await readDrafts(client)
-    drafts[id] = { ...table, ...(rules.length ? { rules } : {}) }
+    drafts[id] = { ...table, ...(rules.length ? { rules, match: mode } : {}) }
     await writeDrafts(client, drafts)
     void logChange(user.name, user.role, `Size chart ${id} saved as draft`, `${table.headers.join(', ')} · not live yet`)
     return NextResponse.json({ ok: true, id, draft: true })
@@ -250,7 +317,7 @@ export async function POST(req: Request) {
     try { charts = await readSeed(client, theme.id) } catch (e) {
       return NextResponse.json({ error: e instanceof Error ? e.message : 'Could not read the chart file' }, { status: 502 })
     }
-    charts[id] = { ...table, ...(rules.length ? { rules } : {}) } as ChartTable
+    charts[id] = { ...table, ...(rules.length ? { rules, match: mode } : {}) } as ChartTable
 
     const out = serialiseSeed(charts)
     if (Buffer.byteLength(out) > SEED_SIZE_LIMIT) {
@@ -276,19 +343,44 @@ export async function POST(req: Request) {
     const table = charts[id]
     if (!table) return NextResponse.json({ error: `Publish chart ${id} before assigning products to it` }, { status: 400 })
 
-    const matched = await matchProducts(client, rules)
+    const matched = await matchProducts(client, rules, mode)
     const tableValue = JSON.stringify(table)
     await setProductMetafields(client, matched.flatMap(p => ([
       { ownerId: p.id, namespace: 'custom', key: 'data_sizing_id_kiwi', type: 'multi_line_text_field', value: id },
       { ownerId: p.id, namespace: 'custom', key: 'size_chart_json', type: 'json', value: tableValue },
     ])))
 
-    charts[id] = { ...table, rules } as ChartTable
+    charts[id] = { ...table, rules, match: mode } as ChartTable
     await writeThemeFile(client, theme.id, SEED_FILE, serialiseSeed(charts))
 
     void logChange(user.name, user.role, `Size chart ${id} applied to ${matched.length} products`,
       rules.map(r => `${r.kind}:${r.value}`).join(', '))
     return NextResponse.json({ ok: true, id, applied: matched.length })
+  }
+
+  /* drift — which products no longer match their published chart. Read only. */
+  if (action === 'drift') {
+    let charts: ChartMap
+    try { charts = await readSeed(client, theme.id) } catch (e) {
+      return NextResponse.json({ error: e instanceof Error ? e.message : 'Could not read the chart file' }, { status: 502 })
+    }
+    const rows = await findDrift(client, charts)
+    return NextResponse.json({ count: rows.length, products: rows.slice(0, 100) })
+  }
+
+  /* resync — rewrite every drifted product's copy from the published chart. */
+  if (action === 'resync') {
+    let charts: ChartMap
+    try { charts = await readSeed(client, theme.id) } catch (e) {
+      return NextResponse.json({ error: e instanceof Error ? e.message : 'Could not read the chart file' }, { status: 502 })
+    }
+    const rows = (await findDrift(client, charts)).filter(r => charts[r.chartId])
+    await setProductMetafields(client, rows.map(r => ({
+      ownerId: r.id, namespace: 'custom', key: 'size_chart_json', type: 'json',
+      value: JSON.stringify(charts[r.chartId]),
+    })))
+    void logChange(user.name, user.role, `Size charts re-synced`, `${rows.length} products repaired`)
+    return NextResponse.json({ ok: true, repaired: rows.length })
   }
 
   /* delete — out of the live file and out of drafts. */

@@ -1,13 +1,17 @@
 'use client'
 
 import { useEffect, useMemo, useState } from 'react'
-import { Search, Plus, Save, Trash2, AlertTriangle, RotateCcw, X, Upload, Users } from 'lucide-react'
+import { Search, Plus, Save, Trash2, AlertTriangle, RotateCcw, X, Upload, Copy, ArrowLeft, Wrench } from 'lucide-react'
 import { Spinner } from '@/components/ui/Spinner'
 import { EmptyState } from '@/components/ui/EmptyState'
 import { useToast } from '@/components/ui/Toast'
 import { Button } from '@/components/ui/Button'
 import { Modal } from '@/components/ui/Modal'
-import { inchesToCm, orderSizes, normaliseHeader, normaliseSize, RULE_LABELS, type ChartTable, type ChartRule, type RuleKind } from '@/lib/size-charts'
+import {
+  inchesToCm, orderSizes, normaliseHeader, normaliseSize, newChartId,
+  RULE_LABELS, RULE_PLACEHOLDERS,
+  type ChartTable, type ChartRule, type RuleKind, type MatchMode,
+} from '@/lib/size-charts'
 
 interface ChartRow {
   id: string
@@ -17,6 +21,7 @@ interface ChartRow {
   sizes: string[]
   table: ChartTable
   rules: ChartRule[]
+  match: MatchMode
   products: number
   hasDraft: boolean
 }
@@ -29,7 +34,6 @@ interface Payload {
   productsUnassigned: number
 }
 
-/** The editor works on plain strings so a half-typed row never throws; it is shaped on save. */
 interface Draft {
   id: string
   name: string
@@ -38,8 +42,11 @@ interface Draft {
   headers: string
   cells: Record<string, Record<string, string>>
   rules: ChartRule[]
+  match: MatchMode
   isNew: boolean
 }
+
+type Matched = { count: number; products: { id: string; title: string; image: string | null }[] }
 
 const draftFrom = (c: ChartRow): Draft => ({
   id: c.id,
@@ -49,14 +56,18 @@ const draftFrom = (c: ChartRow): Draft => ({
   headers: c.headers.join(', '),
   cells: c.table.rows,
   rules: c.rules ?? [],
+  match: c.match ?? 'any',
   isNew: false,
 })
 
 const blankDraft = (): Draft => ({
-  id: '', name: '', note: '', sizes: 'S, M, L, XL, 2XL', headers: 'BUST, HIP, LENGTH', cells: {}, rules: [], isNew: true,
+  id: newChartId(), name: '', note: 'NOTE - This Size chart is according to body measurement.',
+  sizes: 'S, M, L, XL, 2XL', headers: 'BUST, HIP, LENGTH',
+  cells: {}, rules: [{ kind: 'tag', value: '' }], match: 'any', isNew: true,
 })
 
 const splitList = (s: string) => s.split(',').map(x => x.trim()).filter(Boolean)
+const ruleSummary = (r: ChartRule) => r.kind === 'all' ? 'All products' : `${RULE_LABELS[r.kind]}: ${r.value}`
 
 export default function SizeChartsPage() {
   const { show } = useToast()
@@ -65,9 +76,12 @@ export default function SizeChartsPage() {
   const [q, setQ] = useState('')
   const [draft, setDraft] = useState<Draft | null>(null)
   const [unit, setUnit] = useState<'IN' | 'CM'>('IN')
-  const [saving, setSaving] = useState<null | 'save' | 'publish' | 'apply' | 'delete'>(null)
-  const [match, setMatch] = useState<{ count: number; products: { id: string; title: string }[] } | null>(null)
+  const [busy, setBusy] = useState<null | 'save' | 'publish' | 'apply' | 'delete' | 'drift' | 'resync'>(null)
   const [confirmDelete, setConfirmDelete] = useState<string | null>(null)
+  const [matched, setMatched] = useState<Matched | null>(null)
+  const [showMatched, setShowMatched] = useState(false)
+  const [drift, setDrift] = useState<{ count: number; products: { id: string; title: string; chartId: string; reason: string }[] } | null>(null)
+  const [showDrift, setShowDrift] = useState(false)
 
   const load = () => {
     setData(null); setError(null)
@@ -85,353 +99,276 @@ export default function SizeChartsPage() {
     return data.charts.filter(c =>
       c.id.includes(needle) ||
       (c.name ?? '').toLowerCase().includes(needle) ||
+      c.rules.some(r => r.value.toLowerCase().includes(needle)) ||
       c.headers.some(h => h.toLowerCase().includes(needle)))
   }, [data, q])
 
   const headers = draft ? splitList(draft.headers).map(normaliseHeader) : []
   const sizes = draft ? splitList(draft.sizes).map(normaliseSize) : []
+  const cell = (s: string, h: string) => draft?.cells[s]?.[h] ?? ''
+  const setCell = (s: string, h: string, v: string) =>
+    setDraft(d => d && ({ ...d, cells: { ...d.cells, [s]: { ...(d.cells[s] ?? {}), [h]: v } } }))
+  const fmt = (v: string) => (unit === 'CM' && v ? inchesToCm(v) : v)
 
-  const cell = (size: string, header: string) => draft?.cells[size]?.[header] ?? ''
-  const setCell = (size: string, header: string, v: string) =>
-    setDraft(d => d && ({ ...d, cells: { ...d.cells, [size]: { ...(d.cells[size] ?? {}), [header]: v } } }))
-
-  const tableFromDraft = (): ChartTable | null => {
-    if (!draft) return null
-    return {
-      headers,
-      rows: Object.fromEntries(sizes.map(s => [s, Object.fromEntries(headers.map(h => [h, cell(s, h)]))])),
-      ...(draft.name.trim() ? { name: draft.name.trim() } : {}),
-      ...(draft.note.trim() ? { note: draft.note.trim() } : {}),
-    }
+  const open = (c?: ChartRow) => {
+    setDraft(c ? draftFrom(c) : blankDraft())
+    setUnit('IN'); setMatched(null); setShowMatched(false)
   }
 
-  /** save = draft only, publish = what shoppers see. */
+  const tableFromDraft = (): ChartTable => ({
+    headers,
+    rows: Object.fromEntries(sizes.map(s => [s, Object.fromEntries(headers.map(h => [h, cell(s, h)]))])),
+    ...(draft?.name.trim() ? { name: draft.name.trim() } : {}),
+    ...(draft?.note.trim() ? { note: draft.note.trim() } : {}),
+  })
+
+  async function post(body: Record<string, unknown>) {
+    const r = await fetch('/api/shopify/size-charts', {
+      method: 'POST', headers: { 'Content-Type': 'application/json' }, body: JSON.stringify(body),
+    })
+    const j = await r.json()
+    if (!r.ok) throw new Error(j.error || 'Failed')
+    return j
+  }
+
   async function submit(action: 'save' | 'publish') {
     if (!draft) return
-    if (!/^[0-9]{3,12}$/.test(draft.id.trim())) { show('Chart id must be 3-12 digits — the value products carry in their metafield', { tone: 'error' }); return }
     if (!headers.length || !sizes.length) { show('Add at least one size and one measurement', { tone: 'error' }); return }
-    const table = tableFromDraft()
-    setSaving(action)
+    setBusy(action)
     try {
-      const r = await fetch('/api/shopify/size-charts', {
-        method: 'POST', headers: { 'Content-Type': 'application/json' },
-        body: JSON.stringify({ action, id: draft.id.trim(), table, rules: draft.rules }),
-      })
-      const j = await r.json()
-      if (!r.ok) throw new Error(j.error || 'Failed')
+      const j = await post({ action, id: draft.id, table: tableFromDraft(), rules: draft.rules, match: draft.match })
       show(action === 'save'
-        ? 'Saved as a draft — nothing has changed on the site yet'
+        ? 'Saved — the site is unchanged until you publish'
         : `Published · ${j.productsRestamped} product${j.productsRestamped === 1 ? '' : 's'} updated`,
         { tone: 'success' })
       if (action === 'publish') setDraft(null)
       load()
-    } catch (e) {
-      show(e instanceof Error ? e.message : 'Failed', { tone: 'error' })
-    } finally { setSaving(null) }
+    } catch (e) { show(e instanceof Error ? e.message : 'Failed', { tone: 'error' }) }
+    finally { setBusy(null) }
   }
 
   async function preview() {
     if (!draft?.rules.length) return
-    setMatch(null)
-    const r = await fetch('/api/shopify/size-charts', {
-      method: 'POST', headers: { 'Content-Type': 'application/json' },
-      body: JSON.stringify({ action: 'match', id: draft.id.trim() || '000', rules: draft.rules }),
-    })
-    const j = await r.json()
-    if (r.ok) setMatch({ count: j.count, products: j.products })
-    else show(j.error || 'Could not preview', { tone: 'error' })
+    setMatched(null)
+    try {
+      const j = await post({ action: 'match', id: draft.id, rules: draft.rules, match: draft.match })
+      setMatched(j)
+    } catch (e) { show(e instanceof Error ? e.message : 'Could not match', { tone: 'error' }) }
   }
 
-  /** Point every product the rules select at this chart. */
   async function applyRules() {
-    if (!draft) return
-    if (!draft.rules.length) { show('Add at least one rule first', { tone: 'error' }); return }
-    setSaving('apply')
+    if (!draft?.rules.length) { show('Add a condition first', { tone: 'error' }); return }
+    setBusy('apply')
     try {
-      const r = await fetch('/api/shopify/size-charts', {
-        method: 'POST', headers: { 'Content-Type': 'application/json' },
-        body: JSON.stringify({ action: 'apply', id: draft.id.trim(), rules: draft.rules }),
-      })
-      const j = await r.json()
-      if (!r.ok) throw new Error(j.error || 'Apply failed')
+      const j = await post({ action: 'apply', id: draft.id, rules: draft.rules, match: draft.match })
       show(`${j.applied} product${j.applied === 1 ? '' : 's'} now use this chart`, { tone: 'success' })
       load()
-    } catch (e) {
-      show(e instanceof Error ? e.message : 'Apply failed', { tone: 'error' })
-    } finally { setSaving(null) }
+    } catch (e) { show(e instanceof Error ? e.message : 'Apply failed', { tone: 'error' }) }
+    finally { setBusy(null) }
   }
 
   async function remove(id: string) {
-    setSaving('delete')
+    setBusy('delete')
     try {
-      const r = await fetch('/api/shopify/size-charts', {
-        method: 'POST', headers: { 'Content-Type': 'application/json' },
-        body: JSON.stringify({ action: 'delete', id }),
-      })
-      const j = await r.json()
-      if (!r.ok) throw new Error(j.error || 'Delete failed')
+      await post({ action: 'delete', id })
       show('Chart deleted', { tone: 'success' })
       setConfirmDelete(null); setDraft(null); load()
-    } catch (e) {
-      show(e instanceof Error ? e.message : 'Delete failed', { tone: 'error' })
-    } finally { setSaving(null) }
+    } catch (e) { show(e instanceof Error ? e.message : 'Delete failed', { tone: 'error' }) }
+    finally { setBusy(null) }
   }
 
-  /** inches are what we store; CM is a read-only preview */
-  const fmt = (v: string) => (unit === 'CM' && v ? inchesToCm(v) : v)
+  async function checkDrift() {
+    setBusy('drift')
+    try {
+      const j = await post({ action: 'drift', id: 'check' })
+      setDrift(j); setShowDrift(true)
+      if (j.count === 0) show('Every product matches its published chart', { tone: 'success' })
+    } catch (e) { show(e instanceof Error ? e.message : 'Check failed', { tone: 'error' }) }
+    finally { setBusy(null) }
+  }
 
-  return (
-    <div className="mx-auto max-w-[1480px] space-y-4 px-2 py-3 sm:px-4 sm:py-4 lg:px-6">
-      <header className="flex flex-wrap items-center gap-3">
-        <p className="mr-auto text-sm text-neutral-500">
-          {data
-            ? <>{data.charts.length} charts on {data.theme} · {data.productsTotal - data.productsUnassigned} of {data.productsTotal} products assigned</>
-            : 'Loading…'}
-        </p>
-        <Button variant="secondary" onClick={load} disabled={!data}><RotateCcw className="h-4 w-4" /> Refresh</Button>
-        <Button onClick={() => { setDraft(blankDraft()); setUnit('IN'); setMatch(null) }}><Plus className="h-4 w-4" /> New chart</Button>
-      </header>
+  async function resync() {
+    setBusy('resync')
+    try {
+      const j = await post({ action: 'resync', id: 'repair' })
+      show(`${j.repaired} product${j.repaired === 1 ? '' : 's'} repaired`, { tone: 'success' })
+      setShowDrift(false); setDrift(null); load()
+    } catch (e) { show(e instanceof Error ? e.message : 'Re-sync failed', { tone: 'error' }) }
+    finally { setBusy(null) }
+  }
 
-      {data && data.dangling.length > 0 && (
-        <div className="flex gap-2 rounded-md border border-amber-300 bg-amber-50 p-3 text-sm text-amber-900">
-          <AlertTriangle className="h-4 w-4 shrink-0 mt-0.5" />
-          <div>
-            <strong>{data.dangling.length} chart id{data.dangling.length === 1 ? '' : 's'} used by products but missing from the file.</strong>{' '}
-            Those PDPs fall back to the Kiwi app instead of rendering instantly:{' '}
-            {data.dangling.map(d => `${d.id} (${d.products})`).join(', ')}
-          </div>
-        </div>
-      )}
-
-      {data && data.productsUnassigned > 0 && (
-        <p className="text-sm text-neutral-500">
-          {data.productsUnassigned} active products carry no chart id — bundles, bags and gift boxes mostly, but check for real garments.
-        </p>
-      )}
-
-      <div className="relative max-w-md">
-        <Search className="pointer-events-none absolute left-3 top-1/2 h-4 w-4 -translate-y-1/2 text-neutral-400" />
-        <input
-          value={q} onChange={e => setQ(e.target.value)}
-          placeholder="Filter by id, name or measurement"
-          className="w-full rounded-md border border-neutral-300 py-2 pl-9 pr-3 text-sm"
-        />
+  /* ─────────────────────────── editor ─────────────────────────── */
+  if (draft) return (
+    <div className="mx-auto max-w-[1480px] px-2 py-3 sm:px-4 sm:py-4 lg:px-6">
+      <div className="mb-4 flex flex-wrap items-center gap-2">
+        <Button variant="secondary" onClick={() => setDraft(null)}><ArrowLeft className="h-4 w-4" /> All charts</Button>
+        <span className="ml-auto" />
+        <Button variant="secondary" onClick={() => submit('save')} disabled={!!busy}>
+          {busy === 'save' ? <Spinner /> : <Save className="h-4 w-4" />} Save
+        </Button>
+        <Button onClick={() => submit('publish')} disabled={!!busy}>
+          {busy === 'publish' ? <Spinner /> : <Upload className="h-4 w-4" />} Publish to site
+        </Button>
+        {!draft.isNew && (
+          <Button variant="secondary" className="text-red-600" onClick={() => setConfirmDelete(draft.id)} disabled={!!busy}>
+            <Trash2 className="h-4 w-4" /> Delete
+          </Button>
+        )}
       </div>
 
-      {error && <EmptyState title="Could not load charts" hint={error} />}
-      {!data && !error && <div className="flex justify-center py-16"><Spinner /></div>}
+      <input
+        value={draft.name} onChange={e => setDraft(d => d && ({ ...d, name: e.target.value }))}
+        placeholder="Size Chart - Women Airy Linen Shorts"
+        className="mb-1 w-full max-w-xl rounded-xl border border-[var(--border-primary)] bg-[var(--bg-white)] px-3 py-2 text-[15px] font-semibold"
+      />
+      <p className="mb-4 text-[11px] text-[var(--text-mid)]">
+        Internal id <code>{draft.id}</code> — the key products are joined by. You never type it; the conditions on the right do the assigning.
+      </p>
 
-      {data && (
-        <div className="overflow-hidden rounded-md border border-neutral-200">
-          <table className="w-full text-sm">
-            <thead className="bg-neutral-50 text-left text-xs uppercase tracking-wide text-neutral-500">
-              <tr>
-                <th className="px-4 py-2">Chart</th>
-                <th className="px-4 py-2">Measurements</th>
-                <th className="px-4 py-2">Sizes</th>
-                <th className="px-4 py-2 text-right">Products</th>
-                <th className="px-4 py-2" />
-              </tr>
-            </thead>
-            <tbody>
-              {rows.map(c => (
-                <tr key={c.id} className="border-t border-neutral-100 hover:bg-neutral-50">
-                  <td className="px-4 py-2">
-                    <div className="flex items-center gap-2 font-medium">
-                      {c.name || <span className="text-neutral-400">Unnamed chart</span>}
-                      {c.hasDraft && <span className="rounded bg-amber-100 px-1.5 py-0.5 text-[11px] font-semibold text-amber-800">Unpublished draft</span>}
-                    </div>
-                    <div className="font-mono text-xs text-neutral-400">{c.id}</div>
-                  </td>
-                  <td className="px-4 py-2 text-neutral-600">{c.headers.join(' · ')}</td>
-                  <td className="px-4 py-2 text-neutral-600">{orderSizes(c.sizes).join(', ')}</td>
-                  <td className="px-4 py-2 text-right tabular-nums">
-                    <span className={c.products === 0 ? 'text-neutral-400' : ''}>{c.products}</span>
-                  </td>
-                  <td className="px-4 py-2 text-right">
-                    <Button variant="secondary" onClick={() => { setDraft(draftFrom(c)); setUnit('IN'); setMatch(null) }}>Edit</Button>
-                  </td>
-                </tr>
-              ))}
-              {rows.length === 0 && (
-                <tr><td colSpan={5} className="px-4 py-10 text-center text-neutral-500">No charts match “{q}”.</td></tr>
-              )}
-            </tbody>
-          </table>
-        </div>
-      )}
+      <div className="grid gap-4 lg:grid-cols-2">
+        {/* ── left: the table ── */}
+        <section className="rounded-xl border border-[var(--border-primary)] bg-[var(--bg-white)] p-4">
+          <h2 className="mb-1 text-[15px] font-semibold">Size chart layout</h2>
+          <p className="mb-4 text-[12.5px] text-[var(--text-mid)]">This is what the shopper sees on the product page.</p>
 
-      {draft && (
-        <Modal open onClose={() => setDraft(null)} title={draft.isNew ? 'New size chart' : `Edit chart ${draft.id}`}>
-          <div className="space-y-4">
-            <div className="grid gap-3 sm:grid-cols-2">
-              <label className="text-sm">
-                <span className="mb-1 block text-neutral-600">Chart id</span>
-                <input
-                  value={draft.id} onChange={e => setDraft(d => d && ({ ...d, id: e.target.value }))}
-                  disabled={!draft.isNew} placeholder="89208534"
-                  className="w-full rounded-md border border-neutral-300 px-3 py-2 font-mono text-sm disabled:bg-neutral-100"
-                />
-                <span className="mt-1 block text-xs text-neutral-500">
-                  {draft.isNew
-                    ? 'Must match the value products carry in custom.data_sizing_id_kiwi — the Kiwi permalink id.'
-                    : 'Fixed: products are joined to the chart by this id.'}
-                </span>
-              </label>
-              <label className="text-sm">
-                <span className="mb-1 block text-neutral-600">Name (for this list only)</span>
-                <input
-                  value={draft.name} onChange={e => setDraft(d => d && ({ ...d, name: e.target.value }))}
-                  placeholder="Women Airy Linen V-Neck Short Kurta"
-                  className="w-full rounded-md border border-neutral-300 px-3 py-2 text-sm"
-                />
-              </label>
-            </div>
-
-            <div className="grid gap-3 sm:grid-cols-2">
-              <label className="text-sm">
-                <span className="mb-1 block text-neutral-600">Sizes (comma separated)</span>
-                <input
-                  value={draft.sizes} onChange={e => setDraft(d => d && ({ ...d, sizes: e.target.value }))}
-                  className="w-full rounded-md border border-neutral-300 px-3 py-2 text-sm"
-                />
-              </label>
-              <label className="text-sm">
-                <span className="mb-1 block text-neutral-600">Measurements (comma separated)</span>
-                <input
-                  value={draft.headers} onChange={e => setDraft(d => d && ({ ...d, headers: e.target.value }))}
-                  className="w-full rounded-md border border-neutral-300 px-3 py-2 text-sm uppercase"
-                />
-                <span className="mt-1 block text-xs text-neutral-500">
-                  Stored upper case — the storefront matches BUST / CHEST / WAIST / HIP / LENGTH case-sensitively.
-                </span>
-              </label>
-            </div>
-
-            <div className="flex items-center gap-2">
-              <span className="text-sm text-neutral-600">Preview</span>
-              <div className="inline-flex overflow-hidden rounded-md border border-neutral-300 text-xs">
-                {(['IN', 'CM'] as const).map(u => (
-                  <button key={u} onClick={() => setUnit(u)}
-                    className={`px-3 py-1 ${unit === u ? 'bg-neutral-900 text-white' : 'bg-white text-neutral-600'}`}>{u}</button>
-                ))}
-              </div>
-              {unit === 'CM' && <span className="text-xs text-neutral-500">converted for preview; inches are what is saved</span>}
-            </div>
-
-            <div className="overflow-x-auto rounded-md border border-neutral-200">
-              <table className="w-full text-sm">
-                <thead className="bg-neutral-50">
-                  <tr>
-                    <th className="px-3 py-2 text-left text-xs uppercase text-neutral-500">Size</th>
-                    {headers.map(h => <th key={h} className="px-3 py-2 text-left text-xs uppercase text-neutral-500">{h}</th>)}
-                  </tr>
-                </thead>
-                <tbody>
-                  {sizes.map(s => (
-                    <tr key={s} className="border-t border-neutral-100">
-                      <td className="px-3 py-1 font-medium">{s}</td>
-                      {headers.map(h => (
-                        <td key={h} className="px-1 py-1">
-                          {unit === 'IN'
-                            ? <input
-                                value={cell(s, h)} onChange={e => setCell(s, h, e.target.value)}
-                                placeholder={'35" - 36"'}
-                                className="w-full rounded border border-transparent px-2 py-1 text-sm hover:border-neutral-300 focus:border-neutral-400 focus:outline-none"
-                              />
-                            : <span className="block px-2 py-1 text-neutral-500">{fmt(cell(s, h))}</span>}
-                        </td>
-                      ))}
-                    </tr>
-                  ))}
-                  {!sizes.length && (
-                    <tr><td colSpan={headers.length + 1} className="px-3 py-6 text-center text-neutral-500">Add sizes above to build the table.</td></tr>
-                  )}
-                </tbody>
-              </table>
-            </div>
-
-            <div className="rounded-md border border-[var(--border-soft)] p-3">
-              <div className="mb-1 flex items-center gap-2">
-                <Users className="h-4 w-4 text-neutral-500" />
-                <span className="text-sm font-medium">Apply to products</span>
-              </div>
-              <p className="mb-3 text-xs text-neutral-500">
-                Every product a rule selects is pointed at this chart. Publish the chart first — a product cannot
-                use a chart that is not on the site yet.
-              </p>
-
-              {draft.rules.map((r, i) => (
-                <div key={i} className="mb-2 flex flex-wrap items-center gap-2">
-                  <select
-                    value={r.kind}
-                    onChange={e => setDraft(d => d && ({ ...d, rules: d.rules.map((x, j) => j === i ? { ...x, kind: e.target.value as RuleKind } : x) }))}
-                    className="rounded-md border border-neutral-300 px-2 py-1.5 text-sm"
-                  >
-                    {(Object.keys(RULE_LABELS) as RuleKind[]).map(k => <option key={k} value={k}>{RULE_LABELS[k]}</option>)}
-                  </select>
-                  <input
-                    value={r.value}
-                    onChange={e => setDraft(d => d && ({ ...d, rules: d.rules.map((x, j) => j === i ? { ...x, value: e.target.value } : x) }))}
-                    placeholder={r.kind === 'collection' ? 'airy-linen-collection' : r.kind === 'type' ? 'Women Airy Linen Shorts' : 'SDAS'}
-                    className="min-w-[14rem] flex-1 rounded-md border border-neutral-300 px-2 py-1.5 text-sm"
-                  />
-                  <button
-                    onClick={() => setDraft(d => d && ({ ...d, rules: d.rules.filter((_, j) => j !== i) }))}
-                    className="rounded p-1.5 text-neutral-400 hover:bg-neutral-100 hover:text-red-600" aria-label="Remove rule"
-                  ><X className="h-4 w-4" /></button>
-                </div>
-              ))}
-
-              <div className="mt-2 flex flex-wrap items-center gap-2">
-                <Button variant="secondary" onClick={() => setDraft(d => d && ({ ...d, rules: [...d.rules, { kind: 'tag', value: '' }] }))}>
-                  <Plus className="h-4 w-4" /> Add condition
-                </Button>
-                <Button variant="secondary" onClick={preview} disabled={!draft.rules.length || !!saving}>
-                  Preview match
-                </Button>
-                <Button onClick={applyRules} disabled={!draft.rules.length || !!saving}>
-                  {saving === 'apply' ? <Spinner /> : <Users className="h-4 w-4" />} Apply to matched products
-                </Button>
-              </div>
-
-              {match && (
-                <p className="mt-2 text-xs text-neutral-600">
-                  Matched <strong>{match.count}</strong> active product{match.count === 1 ? '' : 's'}
-                  {match.products.length > 0 && <> — {match.products.map(p => p.title).slice(0, 4).join(', ')}{match.count > 4 ? ' …' : ''}</>}
-                </p>
-              )}
-            </div>
-
-            <label className="block text-sm">
-              <span className="mb-1 block text-neutral-600">Note under the table</span>
-              <input
-                value={draft.note} onChange={e => setDraft(d => d && ({ ...d, note: e.target.value }))}
-                placeholder="NOTE - This size chart is according to body measurement."
-                className="w-full rounded-md border border-neutral-300 px-3 py-2 text-sm"
-              />
+          <div className="mb-3 grid gap-3 sm:grid-cols-2">
+            <label className="text-sm">
+              <span className="mb-1 block text-[var(--text-mid)]">Size range</span>
+              <input value={draft.sizes} onChange={e => setDraft(d => d && ({ ...d, sizes: e.target.value }))}
+                className="w-full rounded-md border border-neutral-300 px-3 py-2 text-sm" />
+              <span className="mt-1 block text-[11px] text-[var(--text-mid)]">Separated by commas</span>
             </label>
+            <label className="text-sm">
+              <span className="mb-1 block text-[var(--text-mid)]">Measurements</span>
+              <input value={draft.headers} onChange={e => setDraft(d => d && ({ ...d, headers: e.target.value }))}
+                className="w-full rounded-md border border-neutral-300 px-3 py-2 text-sm uppercase" />
+              <span className="mt-1 block text-[11px] text-[var(--text-mid)]">
+                Upper case — the storefront matches BUST / CHEST / WAIST / HIP / LENGTH case-sensitively
+              </span>
+            </label>
+          </div>
 
-            <p className="rounded-md bg-neutral-50 p-3 text-xs text-neutral-600">
-              <strong>Save</strong> keeps your work as a draft — the site is untouched.{' '}
-              <strong>Publish to site</strong> writes <code>assets/kiwi-charts.json</code> on the live theme and
-              re-stamps every product using this chart, so the PDP copy never drifts from the file.
-            </p>
-
-            <div className="sticky bottom-0 -mx-4 -mb-4 flex flex-wrap items-center gap-2 border-t border-[var(--border-soft)] bg-[var(--bg-white)] px-4 py-3">
-              <Button variant="secondary" onClick={() => submit('save')} disabled={!!saving}>
-                {saving === 'save' ? <Spinner /> : <Save className="h-4 w-4" />} Save
-              </Button>
-              <Button onClick={() => submit('publish')} disabled={!!saving}>
-                {saving === 'publish' ? <Spinner /> : <Upload className="h-4 w-4" />} Publish to site
-              </Button>
-              <Button variant="secondary" onClick={() => setDraft(null)} disabled={!!saving}><X className="h-4 w-4" /> Close</Button>
-              {!draft.isNew && (
-                <Button variant="secondary" className="ml-auto text-red-600" onClick={() => setConfirmDelete(draft.id)} disabled={!!saving}>
-                  <Trash2 className="h-4 w-4" /> Delete
-                </Button>
-              )}
+          <div className="mb-2 flex items-center gap-2">
+            <span className="text-[12.5px] text-[var(--text-mid)]">Unit</span>
+            <div className="inline-flex overflow-hidden rounded-md border border-neutral-300 text-xs">
+              {(['IN', 'CM'] as const).map(u => (
+                <button key={u} onClick={() => setUnit(u)}
+                  className={`px-3 py-1 ${unit === u ? 'bg-neutral-900 text-white' : 'bg-white text-neutral-600'}`}>{u}</button>
+              ))}
             </div>
+            {unit === 'CM' && <span className="text-[11px] text-[var(--text-mid)]">preview only — inches are stored</span>}
+          </div>
+
+          <div className="overflow-x-auto rounded-md border border-neutral-200">
+            <table className="w-full text-sm">
+              <thead className="bg-neutral-50">
+                <tr>
+                  <th className="px-3 py-2 text-left text-[11px] uppercase text-neutral-500">Size</th>
+                  {headers.map(h => <th key={h} className="px-3 py-2 text-left text-[11px] uppercase text-neutral-500">{h}</th>)}
+                </tr>
+              </thead>
+              <tbody>
+                {sizes.map(s => (
+                  <tr key={s} className="border-t border-neutral-100">
+                    <td className="px-3 py-1 font-semibold">{s}</td>
+                    {headers.map(h => (
+                      <td key={h} className="px-1 py-1">
+                        {unit === 'IN'
+                          ? <input value={cell(s, h)} onChange={e => setCell(s, h, e.target.value)} placeholder={'35" - 36"'}
+                              className="w-full rounded border border-transparent px-2 py-1 text-sm hover:border-neutral-300 focus:border-neutral-400 focus:outline-none" />
+                          : <span className="block px-2 py-1 text-neutral-500">{fmt(cell(s, h))}</span>}
+                      </td>
+                    ))}
+                  </tr>
+                ))}
+                {!sizes.length && <tr><td colSpan={headers.length + 1} className="px-3 py-6 text-center text-neutral-500">Add sizes above.</td></tr>}
+              </tbody>
+            </table>
+          </div>
+
+          <label className="mt-3 block text-sm">
+            <span className="mb-1 block text-[var(--text-mid)]">Note under the table</span>
+            <input value={draft.note} onChange={e => setDraft(d => d && ({ ...d, note: e.target.value }))}
+              className="w-full rounded-md border border-neutral-300 px-3 py-2 text-sm" />
+          </label>
+        </section>
+
+        {/* ── right: who gets it ── */}
+        <section className="rounded-xl border border-[var(--border-primary)] bg-[var(--bg-white)] p-4">
+          <h2 className="mb-1 text-[15px] font-semibold">Apply to products</h2>
+          <p className="mb-4 text-[12.5px] text-[var(--text-mid)]">Select the products that should show this size chart on your store.</p>
+
+          <div className="mb-4 space-y-2">
+            {(['any', 'all'] as MatchMode[]).map(m => (
+              <label key={m} className="flex items-center gap-2 text-sm">
+                <input type="radio" checked={draft.match === m} onChange={() => { setDraft(d => d && ({ ...d, match: m })); setMatched(null) }} />
+                Products matching {m === 'any' ? 'ANY' : 'ALL'} of the condition{m === 'all' ? 's' : ''}
+              </label>
+            ))}
+          </div>
+
+          {draft.rules.map((r, i) => (
+            <div key={i} className="mb-2 flex flex-wrap items-center gap-2 rounded-lg bg-[var(--bg-page-alt)] p-2">
+              <select
+                value={r.kind}
+                onChange={e => { setDraft(d => d && ({ ...d, rules: d.rules.map((x, j) => j === i ? { ...x, kind: e.target.value as RuleKind } : x) })); setMatched(null) }}
+                className="rounded-md border border-neutral-300 bg-white px-2 py-1.5 text-sm"
+              >
+                {(Object.keys(RULE_LABELS) as RuleKind[]).map(k => <option key={k} value={k}>{RULE_LABELS[k]}</option>)}
+              </select>
+              {r.kind !== 'all' && (
+                <input
+                  value={r.value}
+                  onChange={e => { setDraft(d => d && ({ ...d, rules: d.rules.map((x, j) => j === i ? { ...x, value: e.target.value } : x) })); setMatched(null) }}
+                  placeholder={RULE_PLACEHOLDERS[r.kind]}
+                  className="min-w-[12rem] flex-1 rounded-md border border-neutral-300 px-2 py-1.5 text-sm"
+                />
+              )}
+              <button onClick={() => { setDraft(d => d && ({ ...d, rules: d.rules.filter((_, j) => j !== i) })); setMatched(null) }}
+                className="rounded p-1.5 text-neutral-400 hover:bg-neutral-100 hover:text-red-600" aria-label="Remove condition">
+                <X className="h-4 w-4" />
+              </button>
+            </div>
+          ))}
+
+          {matched && (
+            <button onClick={() => setShowMatched(true)} className="mb-2 text-sm text-blue-600 underline">
+              Matched with {matched.count} product{matched.count === 1 ? '' : 's'}
+            </button>
+          )}
+
+          <div className="mt-2 flex flex-wrap gap-2">
+            <Button variant="secondary" onClick={() => setDraft(d => d && ({ ...d, rules: [...d.rules, { kind: 'tag', value: '' }] }))}>
+              <Plus className="h-4 w-4" /> Add new matching condition
+            </Button>
+            <Button variant="secondary" onClick={preview} disabled={!draft.rules.length}>Check match</Button>
+            <Button onClick={applyRules} disabled={!draft.rules.length || !!busy}>
+              {busy === 'apply' ? <Spinner /> : <Copy className="h-4 w-4" />} Apply to matched products
+            </Button>
+          </div>
+
+          <p className="mt-4 rounded-md bg-[var(--bg-page-alt)] p-3 text-[11.5px] text-[var(--text-mid)]">
+            <strong>Save</strong> keeps a draft; the site is untouched. <strong>Publish to site</strong> writes the chart to
+            the live theme and refreshes every product already using it. <strong>Apply</strong> points the matched products
+            at this chart — publish first, a product cannot use a chart that is not live yet.
+          </p>
+        </section>
+      </div>
+
+      {showMatched && matched && (
+        <Modal open onClose={() => setShowMatched(false)} title={`Matched with ${matched.count} products`}>
+          <div className="max-h-[60vh] space-y-1 overflow-y-auto">
+            {matched.products.map(p => (
+              <div key={p.id} className="flex items-center gap-3 rounded-lg border border-[var(--border-soft)] p-2">
+                {p.image
+                  ? <img src={p.image} alt="" className="h-12 w-12 rounded object-cover" />
+                  : <div className="h-12 w-12 rounded bg-neutral-100" />}
+                <span className="text-sm">{p.title}</span>
+              </div>
+            ))}
+            {matched.count > matched.products.length && (
+              <p className="pt-2 text-xs text-neutral-500">…and {matched.count - matched.products.length} more</p>
+            )}
           </div>
         </Modal>
       )}
@@ -439,16 +376,131 @@ export default function SizeChartsPage() {
       {confirmDelete && (
         <Modal open onClose={() => setConfirmDelete(null)} title="Delete this chart?">
           <p className="text-sm text-neutral-600">
-            Chart <code>{confirmDelete}</code> will be removed from the theme file. Products still pointing at it keep
-            their own copy until they are reassigned, but any new visitor to a product without a copy falls back to the
-            Kiwi app.
+            Removed from the theme file. Products still pointing at it keep their own copy until reassigned.
           </p>
           <div className="mt-4 flex gap-2">
-            <Button className="bg-red-600 hover:bg-red-700" onClick={() => remove(confirmDelete)} disabled={!!saving}>
-              {saving === 'delete' ? <Spinner /> : <Trash2 className="h-4 w-4" />} Delete
+            <Button className="bg-red-600 hover:bg-red-700" onClick={() => remove(confirmDelete)} disabled={!!busy}>
+              {busy === 'delete' ? <Spinner /> : <Trash2 className="h-4 w-4" />} Delete
             </Button>
-            <Button variant="secondary" onClick={() => setConfirmDelete(null)} disabled={!!saving}>Cancel</Button>
+            <Button variant="secondary" onClick={() => setConfirmDelete(null)} disabled={!!busy}>Cancel</Button>
           </div>
+        </Modal>
+      )}
+    </div>
+  )
+
+  /* ─────────────────────────── list ─────────────────────────── */
+  return (
+    <div className="mx-auto max-w-[1480px] space-y-4 px-2 py-3 sm:px-4 sm:py-4 lg:px-6">
+      <header className="flex flex-wrap items-center gap-2">
+        <p className="mr-auto text-sm text-[var(--text-mid)]">
+          {data
+            ? <>{data.charts.length} charts on {data.theme} · {data.productsTotal - data.productsUnassigned} of {data.productsTotal} products assigned</>
+            : 'Loading…'}
+        </p>
+        <Button variant="secondary" onClick={checkDrift} disabled={!data || !!busy}>
+          {busy === 'drift' ? <Spinner /> : <Wrench className="h-4 w-4" />} Check for drift
+        </Button>
+        <Button variant="secondary" onClick={load} disabled={!data}><RotateCcw className="h-4 w-4" /> Refresh</Button>
+        <Button onClick={() => open()}><Plus className="h-4 w-4" /> New chart</Button>
+      </header>
+
+      {data && data.dangling.length > 0 && (
+        <div className="flex gap-2 rounded-md border border-amber-300 bg-amber-50 p-3 text-sm text-amber-900">
+          <AlertTriangle className="mt-0.5 h-4 w-4 shrink-0" />
+          <div>
+            <strong>{data.dangling.length} chart id{data.dangling.length === 1 ? '' : 's'} used by products but missing from the file.</strong>{' '}
+            Those PDPs fall back to the Kiwi app: {data.dangling.map(d => `${d.id} (${d.products})`).join(', ')}
+          </div>
+        </div>
+      )}
+
+      {data && data.productsUnassigned > 0 && (
+        <p className="text-sm text-[var(--text-mid)]">
+          {data.productsUnassigned} active products carry no chart — bundles, bags and gift boxes mostly, but worth a look.
+        </p>
+      )}
+
+      <div className="relative max-w-md">
+        <Search className="pointer-events-none absolute left-3 top-1/2 h-4 w-4 -translate-y-1/2 text-neutral-400" />
+        <input value={q} onChange={e => setQ(e.target.value)} placeholder="Filter size charts"
+          className="w-full rounded-md border border-neutral-300 py-2 pl-9 pr-3 text-sm" />
+      </div>
+
+      {error && <EmptyState title="Could not load charts" hint={error} />}
+      {!data && !error && <div className="flex justify-center py-16"><Spinner /></div>}
+
+      {data && (
+        <div className="overflow-hidden rounded-xl border border-[var(--border-primary)]">
+          <table className="w-full text-sm">
+            <thead className="bg-[var(--bg-page-alt)] text-left text-[11px] uppercase tracking-wide text-[var(--text-mid)]">
+              <tr>
+                <th className="px-4 py-2">Size chart</th>
+                <th className="px-4 py-2">Applies to</th>
+                <th className="px-4 py-2">Sizes</th>
+                <th className="px-4 py-2 text-right">Products</th>
+                <th className="px-4 py-2" />
+              </tr>
+            </thead>
+            <tbody>
+              {rows.map(c => (
+                <tr key={c.id} className="border-t border-[var(--border-soft)] hover:bg-[var(--bg-page-alt)]">
+                  <td className="px-4 py-2">
+                    <div className="flex items-center gap-2 font-medium">
+                      {c.name || <span className="text-neutral-400">Unnamed chart</span>}
+                      {c.hasDraft && <span className="rounded bg-amber-100 px-1.5 py-0.5 text-[11px] font-semibold text-amber-800">Unpublished draft</span>}
+                    </div>
+                    <div className="text-[11px] text-neutral-400">{c.headers.join(' · ')}</div>
+                  </td>
+                  <td className="px-4 py-2">
+                    {c.rules.length
+                      ? <div className="flex flex-wrap gap-1">
+                          {c.rules.map((r, i) => (
+                            <span key={i} className="rounded bg-[var(--bg-page-alt)] px-1.5 py-0.5 text-[11px]">{ruleSummary(r)}</span>
+                          ))}
+                        </div>
+                      : <span className="text-[11px] text-neutral-400">assigned by hand</span>}
+                  </td>
+                  <td className="px-4 py-2 text-[var(--text-mid)]">{orderSizes(c.sizes).join(', ')}</td>
+                  <td className="px-4 py-2 text-right tabular-nums">
+                    <span className={c.products === 0 ? 'text-neutral-400' : ''}>{c.products}</span>
+                  </td>
+                  <td className="px-4 py-2 text-right">
+                    <Button variant="secondary" onClick={() => open(c)}>Edit</Button>
+                  </td>
+                </tr>
+              ))}
+              {rows.length === 0 && <tr><td colSpan={5} className="px-4 py-10 text-center text-neutral-500">No charts match “{q}”.</td></tr>}
+            </tbody>
+          </table>
+        </div>
+      )}
+
+      {showDrift && drift && (
+        <Modal open onClose={() => setShowDrift(false)} title={drift.count ? `${drift.count} products out of step` : 'Everything is in sync'}>
+          {drift.count === 0
+            ? <p className="text-sm text-neutral-600">Every product&rsquo;s copy matches its published chart.</p>
+            : <>
+                <p className="mb-3 text-sm text-neutral-600">
+                  The product page renders from each product&rsquo;s own copy of the table. These have fallen out of step
+                  with the published chart — a hand-edit in Shopify, an interrupted publish, or a chart edited while a
+                  save was in flight.
+                </p>
+                <div className="max-h-[45vh] space-y-1 overflow-y-auto">
+                  {drift.products.map(p => (
+                    <div key={p.id} className="rounded-lg border border-[var(--border-soft)] p-2 text-sm">
+                      <div className="font-medium">{p.title}</div>
+                      <div className="text-[11px] text-neutral-500">chart {p.chartId} — {p.reason}</div>
+                    </div>
+                  ))}
+                </div>
+                <div className="mt-4 flex gap-2">
+                  <Button onClick={resync} disabled={!!busy}>
+                    {busy === 'resync' ? <Spinner /> : <Wrench className="h-4 w-4" />} Re-sync all
+                  </Button>
+                  <Button variant="secondary" onClick={() => setShowDrift(false)} disabled={!!busy}>Close</Button>
+                </div>
+              </>}
         </Modal>
       )}
     </div>

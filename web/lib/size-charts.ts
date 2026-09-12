@@ -107,31 +107,53 @@ export function orderSizes(sizes: string[]): string[] {
 
 export const DRAFTS_METAFIELD = { namespace: 'custom', key: 'size_chart_drafts', type: 'json' } as const
 
-export type RuleKind = 'tag' | 'collection' | 'type'
+export type RuleKind = 'tag' | 'collection' | 'type' | 'vendor' | 'product' | 'all'
+export type MatchMode = 'any' | 'all'
 
 export interface ChartRule {
   kind: RuleKind
   value: string
 }
 
-/** Shopify product-search syntax for a rule, so the match preview and the apply agree. */
-export function ruleQuery(rules: ChartRule[]): string {
-  const parts = rules
-    .map(r => r.value.trim())
-    .filter(Boolean)
-    .map((v, i) => {
-      const kind = rules[i].kind
-      const q = v.replace(/"/g, '\\"')
-      if (kind === 'tag') return `tag:"${q}"`
-      if (kind === 'type') return `product_type:"${q}"`
-      return `` // collections are not searchable by handle; resolved separately
-    })
-    .filter(Boolean)
-  return parts.length ? `status:ACTIVE AND (${parts.join(' OR ')})` : ''
-}
-
 export const RULE_LABELS: Record<RuleKind, string> = {
-  tag: 'Tag is',
+  tag: 'Product tag is',
   collection: 'In collection',
   type: 'Product type is',
+  vendor: 'Product vendor is',
+  product: 'Product is',
+  all: 'All products',
+}
+
+export const RULE_PLACEHOLDERS: Record<RuleKind, string> = {
+  tag: 'SDAS',
+  collection: 'airy-linen-collection',
+  type: 'Women Airy Linen Shorts',
+  vendor: 'SAADAA',
+  product: 'women-ecru-airy-linen-shorts',
+  all: '—',
+}
+
+/** Shopify product-search syntax for one rule. Collections and products resolve separately. */
+export function ruleTerm(r: ChartRule): string {
+  const v = r.value.trim().replace(/"/g, '\\"')
+  if (r.kind === 'all') return 'status:ACTIVE'
+  if (!v) return ''
+  if (r.kind === 'tag') return `tag:"${v}"`
+  if (r.kind === 'type') return `product_type:"${v}"`
+  if (r.kind === 'vendor') return `vendor:"${v}"`
+  return ''
+}
+
+/** A chart is stored with the rules that assign it, so they can be re-run. */
+export interface ChartMeta {
+  name?: string
+  note?: string
+  rules?: ChartRule[]
+  match?: MatchMode
+  published?: boolean
+}
+
+/** Chart ids are an internal join key — nobody should have to invent one. */
+export function newChartId(): string {
+  return String(Date.now()).slice(-9)
 }
