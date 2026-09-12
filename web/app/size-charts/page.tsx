@@ -47,7 +47,7 @@ interface Draft {
   isNew: boolean
 }
 
-type Matched = { count: number; products: { id: string; title: string; image: string | null }[] }
+type Matched = { count: number; products: { id: string; title: string; image: string | null; adminUrl: string | null }[] }
 
 const draftFrom = (c: ChartRow): Draft => ({
   id: c.id,
@@ -107,6 +107,29 @@ export default function SizeChartsPage() {
       .catch(e => setError(e instanceof Error ? e.message : 'Load failed'))
   }
   useEffect(load, [])
+
+  /* The match count is live, not something you ask for. Debounced so typing a tag does not
+     fire a catalogue scan on every keystroke. */
+  const ruleKey = draft ? JSON.stringify([draft.rules, draft.match]) : ''
+  useEffect(() => {
+    if (!draft) return
+    const usable = draft.rules.filter(r => r.kind === 'all' || r.value.trim())
+    if (!usable.length) { setMatched(null); return }
+    let live = true
+    setMatching(true)
+    const t = setTimeout(() => {
+      fetch('/api/shopify/size-charts', {
+        method: 'POST', headers: { 'Content-Type': 'application/json' },
+        body: JSON.stringify({ action: 'match', id: draft.id, rules: usable, match: draft.match }),
+      })
+        .then(r => r.json())
+        .then(j => { if (live && j.products) setMatched(j) })
+        .catch(() => {})
+        .finally(() => { if (live) setMatching(false) })
+    }, 500)
+    return () => { live = false; clearTimeout(t) }
+    // eslint-disable-next-line react-hooks/exhaustive-deps
+  }, [ruleKey])
 
   const rows = useMemo(() => {
     if (!data) return []
@@ -173,14 +196,7 @@ export default function SizeChartsPage() {
     finally { setBusy(null) }
   }
 
-  async function preview() {
-    if (!draft?.rules.length) return
-    setMatched(null)
-    try {
-      const j = await post({ action: 'match', id: draft.id, rules: draft.rules, match: draft.match })
-      setMatched(j)
-    } catch (e) { show(e instanceof Error ? e.message : 'Could not match', { tone: 'error' }) }
-  }
+  const [matching, setMatching] = useState(false)
 
   async function applyRules() {
     if (!draft?.rules.length) { show('Add a condition first', { tone: 'error' }); return }
@@ -367,17 +383,20 @@ export default function SizeChartsPage() {
             </div>
           ))}
 
-          {matched && (
-            <button onClick={() => setShowMatched(true)} className="mb-2 text-sm text-blue-600 underline">
-              Matched with {matched.count} product{matched.count === 1 ? '' : 's'}
-            </button>
-          )}
+          <div className="mb-3 min-h-[1.25rem] text-sm">
+            {matching
+              ? <span className="text-[var(--text-mid)]">Matching…</span>
+              : matched
+                ? <button onClick={() => setShowMatched(true)} className="text-blue-600 hover:underline">
+                    Matched with {matched.count} product{matched.count === 1 ? '' : 's'}
+                  </button>
+                : <span className="text-[var(--text-mid)]">Add a condition to see what it matches</span>}
+          </div>
 
           <div className="mt-2 flex flex-wrap gap-2">
             <Button variant="secondary" onClick={() => setDraft(d => d && ({ ...d, rules: [...d.rules, { kind: 'tag', value: '' }] }))}>
               <Plus className="h-4 w-4" /> Add new matching condition
             </Button>
-            <Button variant="secondary" onClick={preview} disabled={!draft.rules.length}>Check match</Button>
             <Button onClick={applyRules} disabled={!draft.rules.length || !!busy}>
               {busy === 'apply' ? <Spinner /> : <Copy className="h-4 w-4" />} Apply to matched products
             </Button>
@@ -399,7 +418,10 @@ export default function SizeChartsPage() {
                 {p.image
                   ? <img src={p.image} alt="" className="h-12 w-12 rounded object-cover" />
                   : <div className="h-12 w-12 rounded bg-neutral-100" />}
-                <span className="text-sm">{p.title}</span>
+                <span className="min-w-0 flex-1 truncate text-sm">{p.title}</span>
+                {p.adminUrl && (
+                  <a href={p.adminUrl} target="_blank" rel="noreferrer" className="shrink-0 text-sm text-blue-600 hover:underline">View</a>
+                )}
               </div>
             ))}
             {matched.count > matched.products.length && (

@@ -149,6 +149,12 @@ async function findDrift(client: ShopifyClient, charts: ChartMap): Promise<{ id:
 
 /** Products a rule set selects. Tags/types/vendors go through search; collections and single
  *  products resolve by handle. ANY unions the sets, ALL intersects them. */
+/** admin.shopify.com wants the store handle, which is the myshopify subdomain. */
+function adminBase(): string {
+  const store = (process.env.SHOPIFY_STORE ?? '').replace(/^https?:\/\//, '').replace(/\.myshopify\.com.*$/, '')
+  return store ? `https://admin.shopify.com/store/${store}/products/` : ''
+}
+
 async function matchProducts(client: ShopifyClient, rules: ChartRule[], mode: MatchMode): Promise<{ id: string; title: string; image: string | null }[]> {
   const sets: Map<string, { id: string; title: string; image: string | null }>[] = []
 
@@ -271,8 +277,12 @@ export async function GET() {
 }
 
 export async function POST(req: Request) {
-  const user = await getSessionUser()
-  if (!user) return NextResponse.json({ error: 'Unauthorized' }, { status: 401 })
+  /* The nightly job has no session; it presents CRON_SECRET instead and may only re-apply. */
+  const cronKey = req.headers.get('x-cron-key')
+  const isCron = !!process.env.CRON_SECRET && cronKey === process.env.CRON_SECRET
+  const sessionUser = await getSessionUser()
+  if (!sessionUser && !isCron) return NextResponse.json({ error: 'Unauthorized' }, { status: 401 })
+  const user = sessionUser ?? { name: 'Nightly job', role: 'system' }
 
   const body = (await req.json()) as { action?: unknown; id?: unknown; table?: unknown; rules?: unknown; match?: unknown }
   const action = typeof body.action === 'string' ? body.action : 'save'
@@ -281,7 +291,9 @@ export async function POST(req: Request) {
   const rules = Array.isArray(body.rules)
     ? (body.rules as ChartRule[]).filter(r => r?.kind && typeof r.value === 'string' && r.value.trim())
     : []
-  if (!id && action !== 'drift' && action !== 'resync') return NextResponse.json({ error: 'Missing chart id' }, { status: 400 })
+  if (!id && action !== 'drift' && action !== 'resync' && action !== 'reapply') return NextResponse.json({ error: 'Missing chart id' }, { status: 400 })
+
+  if (isCron && action !== 'reapply') return NextResponse.json({ error: 'The scheduled job may only re-apply' }, { status: 403 })
 
   const client = clientFromEnv()
 
@@ -289,7 +301,11 @@ export async function POST(req: Request) {
   if (action === 'match') {
     if (!rules.length) return NextResponse.json({ count: 0, products: [] })
     const matched = await matchProducts(client, rules, mode)
-    return NextResponse.json({ count: matched.length, products: matched.slice(0, 60) })
+    const base = adminBase()
+    return NextResponse.json({
+      count: matched.length,
+      products: matched.slice(0, 60).map(p => ({ ...p, adminUrl: base ? base + p.id.split('/').pop() : null })),
+    })
   }
 
   const theme = await mainTheme(client)
@@ -383,6 +399,64 @@ export async function POST(req: Request) {
     })))
     void logChange(user.name, user.role, `Size charts re-synced`, `${rows.length} products repaired`)
     return NextResponse.json({ ok: true, repaired: rows.length })
+  }
+
+  /* reapply — re-run every chart's stored conditions. A product added today picks up its chart
+     without anyone opening the editor. Safe to run on a schedule: it only writes where the
+     product's chart id or copy is actually wrong. */
+  if (action === 'reapply') {
+    let charts: ChartMap
+    try { charts = await readSeed(client, theme.id) } catch (e) {
+      return NextResponse.json({ error: e instanceof Error ? e.message : 'Could not read the chart file' }, { status: 502 })
+    }
+    const current = new Map<string, { chartId: string; copy: string | null }>()
+    let cursor: string | null = null
+    for (;;) {
+      const d: { products: { pageInfo: { hasNextPage: boolean; endCursor: string }; nodes: {
+        id: string; chartId: { value: string } | null; copy: { value: string } | null }[] } } =
+        await client.graphql(
+          `query($a: String) {
+             products(first: 250, after: $a, query: "status:ACTIVE") {
+               pageInfo { hasNextPage endCursor }
+               nodes {
+                 id
+                 chartId: metafield(namespace: "custom", key: "data_sizing_id_kiwi") { value }
+                 copy: metafield(namespace: "custom", key: "size_chart_json") { value }
+               }
+             }
+           }`, { a: cursor })
+      for (const p of d.products.nodes) {
+        current.set(p.id, { chartId: (p.chartId?.value ?? '').trim(), copy: p.copy?.value ?? null })
+      }
+      if (!d.products.pageInfo.hasNextPage) break
+      cursor = d.products.pageInfo.endCursor
+    }
+
+    const writes: { ownerId: string; namespace: string; key: string; type: string; value: string }[] = []
+    const touched: string[] = []
+    for (const [chartId, chart] of Object.entries(charts)) {
+      const rules = (chart as ChartTable).rules ?? []
+      if (!rules.length) continue
+      const wanted = JSON.stringify(chart)
+      const matched = await matchProducts(client, rules, (chart as ChartTable).match ?? 'any')
+      for (const p of matched) {
+        const now = current.get(p.id)
+        if (!now) continue
+        /* Never steal a product from a chart someone assigned by hand or by another rule. */
+        if (now.chartId && now.chartId !== chartId) continue
+        if (!now.chartId) {
+          writes.push({ ownerId: p.id, namespace: 'custom', key: 'data_sizing_id_kiwi', type: 'multi_line_text_field', value: chartId })
+        }
+        if (now.copy !== wanted) {
+          writes.push({ ownerId: p.id, namespace: 'custom', key: 'size_chart_json', type: 'json', value: wanted })
+        }
+        if (!now.chartId || now.copy !== wanted) touched.push(p.id)
+      }
+    }
+    await setProductMetafields(client, writes)
+    const n = new Set(touched).size
+    if (n) void logChange(user.name, user.role, 'Size charts re-applied', `${n} products updated from stored conditions`)
+    return NextResponse.json({ ok: true, productsUpdated: n, writes: writes.length })
   }
 
   /* duplicate — a copy under a fresh id, left as a draft so it cannot go live by accident. */
