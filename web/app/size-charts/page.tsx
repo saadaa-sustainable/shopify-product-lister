@@ -1,7 +1,7 @@
 'use client'
 
 import { useEffect, useMemo, useState } from 'react'
-import { Search, Plus, Save, Trash2, Ruler, AlertTriangle, RotateCcw, X } from 'lucide-react'
+import { Search, Plus, Save, Trash2, AlertTriangle, RotateCcw, X } from 'lucide-react'
 import { Spinner } from '@/components/ui/Spinner'
 import { EmptyState } from '@/components/ui/EmptyState'
 import { useToast } from '@/components/ui/Toast'
@@ -135,17 +135,13 @@ export default function SizeChartsPage() {
   const fmt = (v: string) => (unit === 'CM' && v ? inchesToCm(v) : v)
 
   return (
-    <div className="p-6 space-y-6">
+    <div className="mx-auto max-w-[1480px] space-y-4 px-2 py-3 sm:px-4 sm:py-4 lg:px-6">
       <header className="flex flex-wrap items-center gap-3">
-        <Ruler className="h-6 w-6 text-neutral-500" />
-        <div className="mr-auto">
-          <h1 className="text-xl font-semibold">Size charts</h1>
-          <p className="text-sm text-neutral-500">
-            {data
-              ? <>{data.charts.length} charts on {data.theme} · {data.productsTotal - data.productsUnassigned} of {data.productsTotal} products assigned</>
-              : 'Loading…'}
-          </p>
-        </div>
+        <p className="mr-auto text-sm text-neutral-500">
+          {data
+            ? <>{data.charts.length} charts on {data.theme} · {data.productsTotal - data.productsUnassigned} of {data.productsTotal} products assigned</>
+            : 'Loading…'}
+        </p>
         <Button variant="secondary" onClick={load} disabled={!data}><RotateCcw className="h-4 w-4" /> Refresh</Button>
         <Button onClick={() => { setDraft(blankDraft()); setUnit('IN') }}><Plus className="h-4 w-4" /> New chart</Button>
       </header>
