@@ -455,11 +455,19 @@ export default function SizeChartsPage() {
                   <td className="px-4 py-2">
                     {c.rules.length
                       ? <div className="flex flex-wrap gap-1">
-                          {c.rules.map((r, i) => (
+                          {c.rules.length > 1 && (
+                            <span className="rounded bg-[var(--bg-page-alt)] px-1.5 py-0.5 text-[11px] font-semibold">
+                              Match {c.match === 'all' ? 'ALL' : 'ANY'}
+                            </span>
+                          )}
+                          {c.rules.slice(0, 4).map((r, i) => (
                             <span key={i} className="rounded bg-[var(--bg-page-alt)] px-1.5 py-0.5 text-[11px]">{ruleSummary(r)}</span>
                           ))}
+                          {c.rules.length > 4 && (
+                            <span className="px-1 py-0.5 text-[11px] text-neutral-400">+{c.rules.length - 4} more</span>
+                          )}
                         </div>
-                      : <span className="text-[11px] text-neutral-400">assigned by hand</span>}
+                      : <span className="text-[11px] text-neutral-400">no conditions — assigned directly</span>}
                   </td>
                   <td className="px-4 py-2 text-[var(--text-mid)]">{orderSizes(c.sizes).join(', ')}</td>
                   <td className="px-4 py-2 text-right tabular-nums">
