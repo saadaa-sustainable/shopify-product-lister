@@ -24,6 +24,8 @@ export interface ChartTable {
   note?: string
   rules?: ChartRule[]
   match?: MatchMode
+  /** ISO timestamp of the last save or publish. */
+  updatedAt?: string
 }
 
 export type ChartMap = Record<string, ChartTable>
@@ -42,6 +44,7 @@ export function parseSeed(raw: string): ChartMap {
       ...(c.note ? { note: String(c.note) } : {}),
       ...(Array.isArray(c.rules) ? { rules: c.rules } : {}),
       ...(c.match === 'all' || c.match === 'any' ? { match: c.match } : {}),
+      ...(c.updatedAt ? { updatedAt: String(c.updatedAt) } : {}),
     }
   }
   return out

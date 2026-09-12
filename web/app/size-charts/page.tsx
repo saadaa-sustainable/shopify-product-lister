@@ -22,6 +22,7 @@ interface ChartRow {
   table: ChartTable
   rules: ChartRule[]
   match: MatchMode
+  updatedAt: string | null
   products: number
   hasDraft: boolean
 }
@@ -69,6 +70,19 @@ const blankDraft = (): Draft => ({
 const splitList = (s: string) => s.split(',').map(x => x.trim()).filter(Boolean)
 const ruleSummary = (r: ChartRule) => r.kind === 'all' ? 'All products' : `${RULE_LABELS[r.kind]}: ${r.value}`
 
+const ago = (iso: string | null) => {
+  if (!iso) return null
+  const mins = Math.round((Date.now() - new Date(iso).getTime()) / 60000)
+  if (mins < 1) return 'updated just now'
+  if (mins < 60) return `updated ${mins} minute${mins === 1 ? '' : 's'} ago`
+  const hrs = Math.round(mins / 60)
+  if (hrs < 24) return `updated ${hrs} hour${hrs === 1 ? '' : 's'} ago`
+  const days = Math.round(hrs / 24)
+  return `updated ${days} day${days === 1 ? '' : 's'} ago`
+}
+
+type SortKey = 'updated' | 'products' | 'name'
+
 export default function SizeChartsPage() {
   const { show } = useToast()
   const [data, setData] = useState<Payload | null>(null)
@@ -82,6 +96,8 @@ export default function SizeChartsPage() {
   const [showMatched, setShowMatched] = useState(false)
   const [drift, setDrift] = useState<{ count: number; products: { id: string; title: string; chartId: string; reason: string }[] } | null>(null)
   const [showDrift, setShowDrift] = useState(false)
+  const [selected, setSelected] = useState<Set<string>>(new Set())
+  const [sort, setSort] = useState<SortKey>('updated')
 
   const load = () => {
     setData(null); setError(null)
@@ -102,6 +118,16 @@ export default function SizeChartsPage() {
       c.rules.some(r => r.value.toLowerCase().includes(needle)) ||
       c.headers.some(h => h.toLowerCase().includes(needle)))
   }, [data, q])
+
+  const sorted = useMemo(() => [...rows].sort((a, b) => {
+    if (sort === 'products') return b.products - a.products
+    if (sort === 'name') return (a.name ?? '').localeCompare(b.name ?? '')
+    return (b.updatedAt ?? '').localeCompare(a.updatedAt ?? '')
+  }), [rows, sort])
+
+  const toggle = (id: string) => setSelected(s => {
+    const n = new Set(s); n.has(id) ? n.delete(id) : n.add(id); return n
+  })
 
   const headers = draft ? splitList(draft.headers).map(normaliseHeader) : []
   const sizes = draft ? splitList(draft.sizes).map(normaliseSize) : []
@@ -174,6 +200,16 @@ export default function SizeChartsPage() {
       show('Chart deleted', { tone: 'success' })
       setConfirmDelete(null); setDraft(null); load()
     } catch (e) { show(e instanceof Error ? e.message : 'Delete failed', { tone: 'error' }) }
+    finally { setBusy(null) }
+  }
+
+  async function rowAction(action: 'duplicate' | 'unpublish' | 'delete', ids: string[]) {
+    setBusy(action === 'delete' ? 'delete' : 'apply')
+    try {
+      for (const id of ids) await post({ action, id })
+      show(`${ids.length} chart${ids.length === 1 ? '' : 's'} ${action}d`, { tone: 'success' })
+      setSelected(new Set()); setConfirmDelete(null); load()
+    } catch (e) { show(e instanceof Error ? e.message : 'Failed', { tone: 'error' }) }
     finally { setBusy(null) }
   }
 
@@ -431,57 +467,81 @@ export default function SizeChartsPage() {
       {!data && !error && <div className="flex justify-center py-16"><Spinner /></div>}
 
       {data && (
-        <div className="overflow-hidden rounded-xl border border-[var(--border-primary)]">
-          <table className="w-full text-sm">
-            <thead className="bg-[var(--bg-page-alt)] text-left text-[11px] uppercase tracking-wide text-[var(--text-mid)]">
-              <tr>
-                <th className="px-4 py-2">Size chart</th>
-                <th className="px-4 py-2">Applies to</th>
-                <th className="px-4 py-2">Sizes</th>
-                <th className="px-4 py-2 text-right">Products</th>
-                <th className="px-4 py-2" />
-              </tr>
-            </thead>
-            <tbody>
-              {rows.map(c => (
-                <tr key={c.id} className="border-t border-[var(--border-soft)] hover:bg-[var(--bg-page-alt)]">
-                  <td className="px-4 py-2">
-                    <div className="flex items-center gap-2 font-medium">
-                      {c.name || <span className="text-neutral-400">Unnamed chart</span>}
-                      {c.hasDraft && <span className="rounded bg-amber-100 px-1.5 py-0.5 text-[11px] font-semibold text-amber-800">Unpublished draft</span>}
-                    </div>
-                    <div className="text-[11px] text-neutral-400">{c.headers.join(' · ')}</div>
-                  </td>
-                  <td className="px-4 py-2">
-                    {c.rules.length
-                      ? <div className="flex flex-wrap gap-1">
-                          {c.rules.length > 1 && (
-                            <span className="rounded bg-[var(--bg-page-alt)] px-1.5 py-0.5 text-[11px] font-semibold">
-                              Match {c.match === 'all' ? 'ALL' : 'ANY'}
-                            </span>
-                          )}
-                          {c.rules.slice(0, 4).map((r, i) => (
-                            <span key={i} className="rounded bg-[var(--bg-page-alt)] px-1.5 py-0.5 text-[11px]">{ruleSummary(r)}</span>
-                          ))}
-                          {c.rules.length > 4 && (
-                            <span className="px-1 py-0.5 text-[11px] text-neutral-400">+{c.rules.length - 4} more</span>
-                          )}
-                        </div>
-                      : <span className="text-[11px] text-neutral-400">no conditions — assigned directly</span>}
-                  </td>
-                  <td className="px-4 py-2 text-[var(--text-mid)]">{orderSizes(c.sizes).join(', ')}</td>
-                  <td className="px-4 py-2 text-right tabular-nums">
-                    <span className={c.products === 0 ? 'text-neutral-400' : ''}>{c.products}</span>
-                  </td>
-                  <td className="px-4 py-2 text-right">
-                    <Button variant="secondary" onClick={() => open(c)}>Edit</Button>
-                  </td>
-                </tr>
-              ))}
-              {rows.length === 0 && <tr><td colSpan={5} className="px-4 py-10 text-center text-neutral-500">No charts match “{q}”.</td></tr>}
-            </tbody>
-          </table>
+        <div className="overflow-hidden rounded-xl border border-[var(--border-primary)] bg-[var(--bg-white)]">
+          {/* header row / bulk bar — swaps in place, like Kiwi */}
+          {selected.size > 0 ? (
+            <div className="flex items-center gap-2 border-b border-[var(--border-soft)] bg-[var(--bg-page-alt)] px-4 py-2">
+              <input type="checkbox" checked readOnly onClick={() => setSelected(new Set())} />
+              <span className="text-sm font-semibold">{selected.size} selected</span>
+              <Button variant="secondary" className="text-red-600" onClick={() => setConfirmDelete('__bulk__')} disabled={!!busy}>Delete</Button>
+              <Button variant="secondary" onClick={() => rowAction('unpublish', [...selected])} disabled={!!busy}>Unpublish</Button>
+            </div>
+          ) : (
+            <div className="flex items-center gap-2 border-b border-[var(--border-soft)] bg-[var(--bg-page-alt)] px-4 py-2">
+              <input type="checkbox" checked={false} onChange={() => setSelected(new Set(sorted.map(c => c.id)))} />
+              <span className="text-sm text-[var(--text-mid)]">Showing {sorted.length} size charts</span>
+              <select value={sort} onChange={e => setSort(e.target.value as SortKey)}
+                className="ml-auto rounded-md border border-neutral-300 bg-white px-2 py-1 text-sm">
+                <option value="updated">Sort by Newest update</option>
+                <option value="products">Sort by Most products</option>
+                <option value="name">Sort by Name</option>
+              </select>
+            </div>
+          )}
+
+          {sorted.map(c => (
+            <div key={c.id}
+              className={`flex items-start gap-3 border-b border-[var(--border-soft)] px-4 py-3 last:border-b-0 ${selected.has(c.id) ? 'bg-[var(--bg-page-alt)]' : 'hover:bg-[var(--bg-page-alt)]'}`}>
+              <input type="checkbox" className="mt-1" checked={selected.has(c.id)} onChange={() => toggle(c.id)} />
+
+              <div className="min-w-0 flex-1">
+                <div className="flex flex-wrap items-center gap-2">
+                  <span className="text-[15px] font-semibold">{c.name || 'Unnamed chart'}</span>
+                  {c.hasDraft && <span className="rounded bg-amber-100 px-1.5 py-0.5 text-[11px] font-semibold text-amber-800">Unpublished draft</span>}
+                </div>
+
+                <div className="mt-1 flex flex-wrap gap-1.5">
+                  {c.rules.length > 1 && (
+                    <span className="rounded-full bg-[var(--bg-page-alt)] px-2 py-0.5 text-[12px]">Match {c.match === 'all' ? 'ALL' : 'ANY'}</span>
+                  )}
+                  {c.rules.slice(0, 5).map((r, i) => (
+                    <span key={i} className="rounded-full bg-[var(--bg-page-alt)] px-2 py-0.5 text-[12px]">{ruleSummary(r)}</span>
+                  ))}
+                  {c.rules.length > 5 && <span className="px-1 py-0.5 text-[12px] text-neutral-400">+{c.rules.length - 5} more</span>}
+                  {!c.rules.length && <span className="text-[12px] text-neutral-400">no conditions — assigned directly</span>}
+                </div>
+
+                <div className="mt-1 text-[12px] text-[var(--text-mid)]">
+                  {[ago(c.updatedAt), `${c.products} product${c.products === 1 ? '' : 's'}`, c.sizes.length ? orderSizes(c.sizes).join(', ') : null]
+                    .filter(Boolean).join(' · ')}
+                </div>
+              </div>
+
+              <div className="flex shrink-0 items-center gap-3 text-sm">
+                <button onClick={() => open(c)} className="text-blue-600 hover:underline">Edit</button>
+                <button onClick={() => rowAction('duplicate', [c.id])} disabled={!!busy} className="text-blue-600 hover:underline disabled:opacity-50">Duplicate</button>
+                <button onClick={() => setConfirmDelete(c.id)} disabled={!!busy} className="text-blue-600 hover:underline disabled:opacity-50">Delete</button>
+              </div>
+            </div>
+          ))}
+
+          {sorted.length === 0 && <p className="px-4 py-10 text-center text-neutral-500">No charts match “{q}”.</p>}
         </div>
+      )}
+
+      {confirmDelete && (
+        <Modal open onClose={() => setConfirmDelete(null)} title={confirmDelete === '__bulk__' ? `Delete ${selected.size} charts?` : 'Delete this chart?'}>
+          <p className="text-sm text-neutral-600">
+            Removed from the theme file. Products still pointing at it keep their own copy until reassigned.
+          </p>
+          <div className="mt-4 flex gap-2">
+            <Button className="bg-red-600 hover:bg-red-700" disabled={!!busy}
+              onClick={() => rowAction('delete', confirmDelete === '__bulk__' ? [...selected] : [confirmDelete])}>
+              {busy === 'delete' ? <Spinner /> : <Trash2 className="h-4 w-4" />} Delete
+            </Button>
+            <Button variant="secondary" onClick={() => setConfirmDelete(null)} disabled={!!busy}>Cancel</Button>
+          </div>
+        </Modal>
       )}
 
       {showDrift && drift && (

@@ -20,6 +20,7 @@ export interface ChartRow {
   table: ChartTable
   rules: ChartRule[]
   match: MatchMode
+  updatedAt: string | null
   /** ACTIVE products whose metafield points at this chart. */
   products: number
   /** An unpublished edit is waiting for this chart. */
@@ -250,6 +251,7 @@ export async function GET() {
       table: table ?? { headers: [], rows: {} },
       rules: draft?.rules ?? live?.rules ?? [],
       match: draft?.match ?? live?.match ?? 'any',
+      updatedAt: draft?.updatedAt ?? live?.updatedAt ?? null,
       products: byChart.get(id) ?? 0,
       hasDraft: !!draft,
     }
@@ -299,7 +301,7 @@ export async function POST(req: Request) {
     const errs = validateChart(id, table)
     if (errs.length) return NextResponse.json({ error: errs.join('; ') }, { status: 400 })
     const drafts = await readDrafts(client)
-    drafts[id] = { ...table, ...(rules.length ? { rules, match: mode } : {}) }
+    drafts[id] = { ...table, ...(rules.length ? { rules, match: mode } : {}), updatedAt: new Date().toISOString() }
     await writeDrafts(client, drafts)
     void logChange(user.name, user.role, `Size chart ${id} saved as draft`, `${table.headers.join(', ')} · not live yet`)
     return NextResponse.json({ ok: true, id, draft: true })
@@ -317,7 +319,7 @@ export async function POST(req: Request) {
     try { charts = await readSeed(client, theme.id) } catch (e) {
       return NextResponse.json({ error: e instanceof Error ? e.message : 'Could not read the chart file' }, { status: 502 })
     }
-    charts[id] = { ...table, ...(rules.length ? { rules, match: mode } : {}) } as ChartTable
+    charts[id] = { ...table, ...(rules.length ? { rules, match: mode } : {}), updatedAt: new Date().toISOString() } as ChartTable
 
     const out = serialiseSeed(charts)
     if (Buffer.byteLength(out) > SEED_SIZE_LIMIT) {
@@ -350,7 +352,7 @@ export async function POST(req: Request) {
       { ownerId: p.id, namespace: 'custom', key: 'size_chart_json', type: 'json', value: tableValue },
     ])))
 
-    charts[id] = { ...table, rules, match: mode } as ChartTable
+    charts[id] = { ...table, rules, match: mode, updatedAt: new Date().toISOString() } as ChartTable
     await writeThemeFile(client, theme.id, SEED_FILE, serialiseSeed(charts))
 
     void logChange(user.name, user.role, `Size chart ${id} applied to ${matched.length} products`,
@@ -381,6 +383,39 @@ export async function POST(req: Request) {
     })))
     void logChange(user.name, user.role, `Size charts re-synced`, `${rows.length} products repaired`)
     return NextResponse.json({ ok: true, repaired: rows.length })
+  }
+
+  /* duplicate — a copy under a fresh id, left as a draft so it cannot go live by accident. */
+  if (action === 'duplicate') {
+    let charts: ChartMap
+    try { charts = await readSeed(client, theme.id) } catch (e) {
+      return NextResponse.json({ error: e instanceof Error ? e.message : 'Could not read the chart file' }, { status: 502 })
+    }
+    const drafts = await readDrafts(client)
+    const src = charts[id] ?? drafts[id]
+    if (!src) return NextResponse.json({ error: `Chart ${id} does not exist` }, { status: 404 })
+    const copyId = String(Date.now()).slice(-9)
+    drafts[copyId] = { ...src, name: `${src.name ?? 'Chart'} (copy)`, updatedAt: new Date().toISOString() }
+    await writeDrafts(client, drafts)
+    void logChange(user.name, user.role, `Size chart ${id} duplicated`, `new draft ${copyId}`)
+    return NextResponse.json({ ok: true, id: copyId, duplicated: true })
+  }
+
+  /* unpublish — off the site, kept as a draft. Products keep their copy until reassigned. */
+  if (action === 'unpublish') {
+    let charts: ChartMap
+    try { charts = await readSeed(client, theme.id) } catch (e) {
+      return NextResponse.json({ error: e instanceof Error ? e.message : 'Could not read the chart file' }, { status: 502 })
+    }
+    const live = charts[id]
+    if (!live) return NextResponse.json({ error: `Chart ${id} is not live` }, { status: 404 })
+    const drafts = await readDrafts(client)
+    drafts[id] = { ...live, updatedAt: new Date().toISOString() }
+    delete charts[id]
+    await writeThemeFile(client, theme.id, SEED_FILE, serialiseSeed(charts))
+    await writeDrafts(client, drafts)
+    void logChange(user.name, user.role, `Size chart ${id} unpublished`, 'kept as a draft')
+    return NextResponse.json({ ok: true, id, unpublished: true })
   }
 
   /* delete — out of the live file and out of drafts. */
