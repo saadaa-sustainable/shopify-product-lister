@@ -191,7 +191,7 @@ export default function SizeChartsPage() {
               {rows.map(c => (
                 <tr key={c.id} className="border-t border-neutral-100 hover:bg-neutral-50">
                   <td className="px-4 py-2">
-                    <div className="font-medium">{c.name || `Chart ${c.id}`}</div>
+                    <div className="font-medium">{c.name || <span className="text-neutral-400">Unnamed chart</span>}</div>
                     <div className="font-mono text-xs text-neutral-400">{c.id}</div>
                   </td>
                   <td className="px-4 py-2 text-neutral-600">{c.headers.join(' · ')}</td>
@@ -316,7 +316,7 @@ export default function SizeChartsPage() {
               using this chart, so the PDP copy never drifts from the file.
             </p>
 
-            <div className="flex items-center gap-2">
+            <div className="sticky bottom-0 -mx-4 -mb-4 flex items-center gap-2 border-t border-[var(--border-soft)] bg-[var(--bg-white)] px-4 py-3">
               <Button onClick={save} disabled={saving}>{saving ? <Spinner /> : <Save className="h-4 w-4" />} Save to live theme</Button>
               <Button variant="secondary" onClick={() => setDraft(null)} disabled={saving}><X className="h-4 w-4" /> Cancel</Button>
               {!draft.isNew && (
