@@ -83,6 +83,11 @@ const ago = (iso: string | null) => {
 
 type SortKey = 'updated' | 'products' | 'name'
 
+const CHIP = 'rounded-full border border-[var(--border-soft)] bg-[var(--bg-page-alt)] px-2.5 py-1 text-[12px] text-[var(--text-secondary)]'
+const LINK = 'rounded-md px-2 py-1 text-[13px] font-medium text-[var(--text-secondary)] hover:bg-[var(--brand-tint)] hover:text-[var(--text-primary)] disabled:opacity-40'
+const LINK_DANGER = 'rounded-md px-2 py-1 text-[13px] font-medium text-[var(--error-text)] hover:bg-[var(--error-bg)] disabled:opacity-40'
+const FIELD = 'w-full rounded-lg border border-[var(--border-primary)] bg-[var(--bg-white)] px-3 py-2 text-sm text-[var(--text-primary)] placeholder:text-[var(--text-tertiary)] focus:border-[var(--brand-primary)] focus:outline-none'
+
 export default function SizeChartsPage() {
   const { show } = useToast()
   const [data, setData] = useState<Payload | null>(null)
@@ -271,7 +276,7 @@ export default function SizeChartsPage() {
       <input
         value={draft.name} onChange={e => setDraft(d => d && ({ ...d, name: e.target.value }))}
         placeholder="Size Chart - Women Airy Linen Shorts"
-        className="mb-1 w-full max-w-xl rounded-xl border border-[var(--border-primary)] bg-[var(--bg-white)] px-3 py-2 text-[15px] font-semibold"
+        className="mb-1 w-full max-w-xl rounded-xl border border-[var(--border-primary)] bg-[var(--bg-white)] px-4 py-2.5 text-[16px] font-semibold text-[var(--text-primary)] focus:border-[var(--brand-primary)] focus:outline-none"
       />
       <p className="mb-4 text-[11px] text-[var(--text-mid)]">
         Internal id <code>{draft.id}</code> — the key products are joined by. You never type it; the conditions on the right do the assigning.
@@ -279,21 +284,21 @@ export default function SizeChartsPage() {
 
       <div className="grid gap-4 lg:grid-cols-2">
         {/* ── left: the table ── */}
-        <section className="rounded-xl border border-[var(--border-primary)] bg-[var(--bg-white)] p-4">
-          <h2 className="mb-1 text-[15px] font-semibold">Size chart layout</h2>
+        <section className="rounded-2xl border border-[var(--border-primary)] bg-[var(--bg-white)] p-5 shadow-[0_1px_2px_rgba(0,0,0,0.03)]">
+          <h2 className="mb-1 text-[15px] font-semibold text-[var(--text-primary)]">Size chart layout</h2>
           <p className="mb-4 text-[12.5px] text-[var(--text-mid)]">This is what the shopper sees on the product page.</p>
 
           <div className="mb-3 grid gap-3 sm:grid-cols-2">
             <label className="text-sm">
               <span className="mb-1 block text-[var(--text-mid)]">Size range</span>
               <input value={draft.sizes} onChange={e => setDraft(d => d && ({ ...d, sizes: e.target.value }))}
-                className="w-full rounded-md border border-neutral-300 px-3 py-2 text-sm" />
+                className={FIELD} />
               <span className="mt-1 block text-[11px] text-[var(--text-mid)]">Separated by commas</span>
             </label>
             <label className="text-sm">
               <span className="mb-1 block text-[var(--text-mid)]">Measurements</span>
               <input value={draft.headers} onChange={e => setDraft(d => d && ({ ...d, headers: e.target.value }))}
-                className="w-full rounded-md border border-neutral-300 px-3 py-2 text-sm uppercase" />
+                className={FIELD + ' uppercase'} />
               <span className="mt-1 block text-[11px] text-[var(--text-mid)]">
                 Upper case — the storefront matches BUST / CHEST / WAIST / HIP / LENGTH case-sensitively
               </span>
@@ -302,38 +307,40 @@ export default function SizeChartsPage() {
 
           <div className="mb-2 flex items-center gap-2">
             <span className="text-[12.5px] text-[var(--text-mid)]">Unit</span>
-            <div className="inline-flex overflow-hidden rounded-md border border-neutral-300 text-xs">
+            <div className="inline-flex overflow-hidden rounded-lg border border-[var(--border-primary)] text-xs">
               {(['IN', 'CM'] as const).map(u => (
                 <button key={u} onClick={() => setUnit(u)}
-                  className={`px-3 py-1 ${unit === u ? 'bg-neutral-900 text-white' : 'bg-white text-neutral-600'}`}>{u}</button>
+                  className={`px-3.5 py-1.5 font-medium transition-colors ${unit === u
+                    ? 'bg-[var(--brand-primary)] text-[var(--primary-foreground)]'
+                    : 'bg-[var(--bg-white)] text-[var(--text-secondary)] hover:bg-[var(--brand-tint)]'}`}>{u}</button>
               ))}
             </div>
             {unit === 'CM' && <span className="text-[11px] text-[var(--text-mid)]">preview only — inches are stored</span>}
           </div>
 
-          <div className="overflow-x-auto rounded-md border border-neutral-200">
+          <div className="overflow-x-auto rounded-xl border border-[var(--border-soft)]">
             <table className="w-full text-sm">
-              <thead className="bg-neutral-50">
+              <thead className="bg-[var(--bg-page-alt)]">
                 <tr>
-                  <th className="px-3 py-2 text-left text-[11px] uppercase text-neutral-500">Size</th>
-                  {headers.map(h => <th key={h} className="px-3 py-2 text-left text-[11px] uppercase text-neutral-500">{h}</th>)}
+                  <th className="px-3 py-2.5 text-left text-[11px] font-semibold uppercase tracking-wide text-[var(--text-mid)]">Size</th>
+                  {headers.map(h => <th key={h} className="px-3 py-2.5 text-left text-[11px] font-semibold uppercase tracking-wide text-[var(--text-mid)]">{h}</th>)}
                 </tr>
               </thead>
               <tbody>
                 {sizes.map(s => (
-                  <tr key={s} className="border-t border-neutral-100">
-                    <td className="px-3 py-1 font-semibold">{s}</td>
+                  <tr key={s} className="border-t border-[var(--border-soft)]">
+                    <td className="px-3 py-1.5 font-semibold text-[var(--text-primary)]">{s}</td>
                     {headers.map(h => (
                       <td key={h} className="px-1 py-1">
                         {unit === 'IN'
                           ? <input value={cell(s, h)} onChange={e => setCell(s, h, e.target.value)} placeholder={'35" - 36"'}
-                              className="w-full rounded border border-transparent px-2 py-1 text-sm hover:border-neutral-300 focus:border-neutral-400 focus:outline-none" />
-                          : <span className="block px-2 py-1 text-neutral-500">{fmt(cell(s, h))}</span>}
+                              className="w-full rounded-md border border-transparent bg-transparent px-2 py-1.5 text-sm text-[var(--text-primary)] hover:border-[var(--border-soft)] focus:border-[var(--brand-primary)] focus:bg-[var(--bg-white)] focus:outline-none" />
+                          : <span className="block px-2 py-1.5 text-[var(--text-mid)]">{fmt(cell(s, h))}</span>}
                       </td>
                     ))}
                   </tr>
                 ))}
-                {!sizes.length && <tr><td colSpan={headers.length + 1} className="px-3 py-6 text-center text-neutral-500">Add sizes above.</td></tr>}
+                {!sizes.length && <tr><td colSpan={headers.length + 1} className="px-3 py-8 text-center text-[var(--text-tertiary)]">Add sizes above.</td></tr>}
               </tbody>
             </table>
           </div>
@@ -341,30 +348,30 @@ export default function SizeChartsPage() {
           <label className="mt-3 block text-sm">
             <span className="mb-1 block text-[var(--text-mid)]">Note under the table</span>
             <input value={draft.note} onChange={e => setDraft(d => d && ({ ...d, note: e.target.value }))}
-              className="w-full rounded-md border border-neutral-300 px-3 py-2 text-sm" />
+              className={FIELD} />
           </label>
         </section>
 
         {/* ── right: who gets it ── */}
-        <section className="rounded-xl border border-[var(--border-primary)] bg-[var(--bg-white)] p-4">
-          <h2 className="mb-1 text-[15px] font-semibold">Apply to products</h2>
+        <section className="rounded-2xl border border-[var(--border-primary)] bg-[var(--bg-white)] p-5 shadow-[0_1px_2px_rgba(0,0,0,0.03)]">
+          <h2 className="mb-1 text-[15px] font-semibold text-[var(--text-primary)]">Apply to products</h2>
           <p className="mb-4 text-[12.5px] text-[var(--text-mid)]">Select the products that should show this size chart on your store.</p>
 
           <div className="mb-4 space-y-2">
             {(['any', 'all'] as MatchMode[]).map(m => (
               <label key={m} className="flex items-center gap-2 text-sm">
-                <input type="radio" checked={draft.match === m} onChange={() => { setDraft(d => d && ({ ...d, match: m })); setMatched(null) }} />
+                <input type="radio" className="h-4 w-4 accent-[var(--brand-primary)]" checked={draft.match === m} onChange={() => { setDraft(d => d && ({ ...d, match: m })); setMatched(null) }} />
                 Products matching {m === 'any' ? 'ANY' : 'ALL'} of the condition{m === 'all' ? 's' : ''}
               </label>
             ))}
           </div>
 
           {draft.rules.map((r, i) => (
-            <div key={i} className="mb-2 flex flex-wrap items-center gap-2 rounded-lg bg-[var(--bg-page-alt)] p-2">
+            <div key={i} className="mb-2 flex flex-wrap items-center gap-2 rounded-xl border border-[var(--border-soft)] bg-[var(--bg-page-alt)] p-2.5">
               <select
                 value={r.kind}
                 onChange={e => { setDraft(d => d && ({ ...d, rules: d.rules.map((x, j) => j === i ? { ...x, kind: e.target.value as RuleKind } : x) })); setMatched(null) }}
-                className="rounded-md border border-neutral-300 bg-white px-2 py-1.5 text-sm"
+                className="rounded-lg border border-[var(--border-primary)] bg-[var(--bg-white)] px-2.5 py-2 text-sm text-[var(--text-primary)]"
               >
                 {(Object.keys(RULE_LABELS) as RuleKind[]).map(k => <option key={k} value={k}>{RULE_LABELS[k]}</option>)}
               </select>
@@ -373,11 +380,11 @@ export default function SizeChartsPage() {
                   value={r.value}
                   onChange={e => { setDraft(d => d && ({ ...d, rules: d.rules.map((x, j) => j === i ? { ...x, value: e.target.value } : x) })); setMatched(null) }}
                   placeholder={RULE_PLACEHOLDERS[r.kind]}
-                  className="min-w-[12rem] flex-1 rounded-md border border-neutral-300 px-2 py-1.5 text-sm"
+                  className={FIELD + ' min-w-[12rem] flex-1'}
                 />
               )}
               <button onClick={() => { setDraft(d => d && ({ ...d, rules: d.rules.filter((_, j) => j !== i) })); setMatched(null) }}
-                className="rounded p-1.5 text-neutral-400 hover:bg-neutral-100 hover:text-red-600" aria-label="Remove condition">
+                className="rounded-md p-1.5 text-[var(--text-tertiary)] transition-colors hover:bg-[var(--error-bg)] hover:text-[var(--error-text)]" aria-label="Remove condition">
                 <X className="h-4 w-4" />
               </button>
             </div>
@@ -387,7 +394,7 @@ export default function SizeChartsPage() {
             {matching
               ? <span className="text-[var(--text-mid)]">Matching…</span>
               : matched
-                ? <button onClick={() => setShowMatched(true)} className="text-blue-600 hover:underline">
+                ? <button onClick={() => setShowMatched(true)} className="font-medium text-[var(--text-link)] hover:underline">
                     Matched with {matched.count} product{matched.count === 1 ? '' : 's'}
                   </button>
                 : <span className="text-[var(--text-mid)]">Add a condition to see what it matches</span>}
@@ -402,7 +409,7 @@ export default function SizeChartsPage() {
             </Button>
           </div>
 
-          <p className="mt-4 rounded-md bg-[var(--bg-page-alt)] p-3 text-[11.5px] text-[var(--text-mid)]">
+          <p className="mt-4 rounded-xl border border-[var(--border-soft)] bg-[var(--bg-page-alt)] p-3.5 text-[11.5px] leading-relaxed text-[var(--text-mid)]">
             <strong>Save</strong> keeps a draft; the site is untouched. <strong>Publish to site</strong> writes the chart to
             the live theme and refreshes every product already using it. <strong>Apply</strong> points the matched products
             at this chart — publish first, a product cannot use a chart that is not live yet.
@@ -414,18 +421,18 @@ export default function SizeChartsPage() {
         <Modal open onClose={() => setShowMatched(false)} title={`Matched with ${matched.count} products`}>
           <div className="max-h-[60vh] space-y-1 overflow-y-auto">
             {matched.products.map(p => (
-              <div key={p.id} className="flex items-center gap-3 rounded-lg border border-[var(--border-soft)] p-2">
+              <div key={p.id} className="flex items-center gap-3 rounded-xl border border-[var(--border-soft)] p-2 transition-colors hover:bg-[var(--bg-page-alt)]">
                 {p.image
                   ? <img src={p.image} alt="" className="h-12 w-12 rounded object-cover" />
                   : <div className="h-12 w-12 rounded bg-neutral-100" />}
                 <span className="min-w-0 flex-1 truncate text-sm">{p.title}</span>
                 {p.adminUrl && (
-                  <a href={p.adminUrl} target="_blank" rel="noreferrer" className="shrink-0 text-sm text-blue-600 hover:underline">View</a>
+                  <a href={p.adminUrl} target="_blank" rel="noreferrer" className="shrink-0 rounded-md px-2 py-1 text-sm font-medium text-[var(--text-link)] hover:bg-[var(--brand-tint)]">View</a>
                 )}
               </div>
             ))}
             {matched.count > matched.products.length && (
-              <p className="pt-2 text-xs text-neutral-500">…and {matched.count - matched.products.length} more</p>
+              <p className="pt-2 text-xs text-[var(--text-mid)]">…and {matched.count - matched.products.length} more</p>
             )}
           </div>
         </Modal>
@@ -433,11 +440,11 @@ export default function SizeChartsPage() {
 
       {confirmDelete && (
         <Modal open onClose={() => setConfirmDelete(null)} title="Delete this chart?">
-          <p className="text-sm text-neutral-600">
+          <p className="text-sm text-[var(--text-secondary)]">
             Removed from the theme file. Products still pointing at it keep their own copy until reassigned.
           </p>
           <div className="mt-4 flex gap-2">
-            <Button className="bg-red-600 hover:bg-red-700" onClick={() => remove(confirmDelete)} disabled={!!busy}>
+            <Button variant="danger" onClick={() => remove(confirmDelete)} disabled={!!busy}>
               {busy === 'delete' ? <Spinner /> : <Trash2 className="h-4 w-4" />} Delete
             </Button>
             <Button variant="secondary" onClick={() => setConfirmDelete(null)} disabled={!!busy}>Cancel</Button>
@@ -480,9 +487,9 @@ export default function SizeChartsPage() {
       )}
 
       <div className="relative max-w-md">
-        <Search className="pointer-events-none absolute left-3 top-1/2 h-4 w-4 -translate-y-1/2 text-neutral-400" />
+        <Search className="pointer-events-none absolute left-3 top-1/2 h-4 w-4 -translate-y-1/2 text-[var(--text-tertiary)]" />
         <input value={q} onChange={e => setQ(e.target.value)} placeholder="Filter size charts"
-          className="w-full rounded-md border border-neutral-300 py-2 pl-9 pr-3 text-sm" />
+          className={FIELD + ' py-2.5 pl-9'} />
       </div>
 
       {error && <EmptyState title="Could not load charts" hint={error} />}
@@ -493,17 +500,17 @@ export default function SizeChartsPage() {
           {/* header row / bulk bar — swaps in place, like Kiwi */}
           {selected.size > 0 ? (
             <div className="flex items-center gap-2 border-b border-[var(--border-soft)] bg-[var(--bg-page-alt)] px-4 py-2">
-              <input type="checkbox" checked readOnly onClick={() => setSelected(new Set())} />
+              <input type="checkbox" checked readOnly onClick={() => setSelected(new Set())} className="h-4 w-4 accent-[var(--brand-primary)]" />
               <span className="text-sm font-semibold">{selected.size} selected</span>
-              <Button variant="secondary" className="text-red-600" onClick={() => setConfirmDelete('__bulk__')} disabled={!!busy}>Delete</Button>
-              <Button variant="secondary" onClick={() => rowAction('unpublish', [...selected])} disabled={!!busy}>Unpublish</Button>
+              <Button variant="danger" size="sm" onClick={() => setConfirmDelete('__bulk__')} disabled={!!busy}>Delete</Button>
+              <Button variant="secondary" size="sm" onClick={() => rowAction('unpublish', [...selected])} disabled={!!busy}>Unpublish</Button>
             </div>
           ) : (
             <div className="flex items-center gap-2 border-b border-[var(--border-soft)] bg-[var(--bg-page-alt)] px-4 py-2">
-              <input type="checkbox" checked={false} onChange={() => setSelected(new Set(sorted.map(c => c.id)))} />
+              <input type="checkbox" checked={false} onChange={() => setSelected(new Set(sorted.map(c => c.id)))} className="h-4 w-4 accent-[var(--brand-primary)]" />
               <span className="text-sm text-[var(--text-mid)]">Showing {sorted.length} size charts</span>
               <select value={sort} onChange={e => setSort(e.target.value as SortKey)}
-                className="ml-auto rounded-md border border-neutral-300 bg-white px-2 py-1 text-sm">
+                className="ml-auto rounded-lg border border-[var(--border-primary)] bg-[var(--bg-white)] px-2.5 py-1.5 text-sm text-[var(--text-secondary)]">
                 <option value="updated">Sort by Newest update</option>
                 <option value="products">Sort by Most products</option>
                 <option value="name">Sort by Name</option>
@@ -513,24 +520,24 @@ export default function SizeChartsPage() {
 
           {sorted.map(c => (
             <div key={c.id}
-              className={`flex items-start gap-3 border-b border-[var(--border-soft)] px-4 py-3 last:border-b-0 ${selected.has(c.id) ? 'bg-[var(--bg-page-alt)]' : 'hover:bg-[var(--bg-page-alt)]'}`}>
-              <input type="checkbox" className="mt-1" checked={selected.has(c.id)} onChange={() => toggle(c.id)} />
+              className={`flex items-start gap-3 border-b border-[var(--border-soft)] px-4 py-3.5 transition-colors last:border-b-0 ${selected.has(c.id) ? 'bg-[var(--brand-tint)]' : 'hover:bg-[var(--bg-page-alt)]'}`}>
+              <input type="checkbox" className="mt-1.5 h-4 w-4 accent-[var(--brand-primary)]" checked={selected.has(c.id)} onChange={() => toggle(c.id)} />
 
               <div className="min-w-0 flex-1">
                 <div className="flex flex-wrap items-center gap-2">
                   <span className="text-[15px] font-semibold">{c.name || 'Unnamed chart'}</span>
-                  {c.hasDraft && <span className="rounded bg-amber-100 px-1.5 py-0.5 text-[11px] font-semibold text-amber-800">Unpublished draft</span>}
+                  {c.hasDraft && <span className="rounded-full border border-[var(--warning-border)] bg-[var(--warning-bg)] px-2 py-0.5 text-[11px] font-semibold text-[var(--warning-text)]">Unpublished draft</span>}
                 </div>
 
                 <div className="mt-1 flex flex-wrap gap-1.5">
                   {c.rules.length > 1 && (
-                    <span className="rounded-full bg-[var(--bg-page-alt)] px-2 py-0.5 text-[12px]">Match {c.match === 'all' ? 'ALL' : 'ANY'}</span>
+                    <span className={CHIP + ' font-semibold'}>Match {c.match === 'all' ? 'ALL' : 'ANY'}</span>
                   )}
                   {c.rules.slice(0, 5).map((r, i) => (
-                    <span key={i} className="rounded-full bg-[var(--bg-page-alt)] px-2 py-0.5 text-[12px]">{ruleSummary(r)}</span>
+                    <span key={i} className={CHIP}>{ruleSummary(r)}</span>
                   ))}
-                  {c.rules.length > 5 && <span className="px-1 py-0.5 text-[12px] text-neutral-400">+{c.rules.length - 5} more</span>}
-                  {!c.rules.length && <span className="text-[12px] text-neutral-400">no conditions — assigned directly</span>}
+                  {c.rules.length > 5 && <span className="self-center text-[12px] text-[var(--text-tertiary)]">+{c.rules.length - 5} more</span>}
+                  {!c.rules.length && <span className="text-[12px] text-[var(--text-tertiary)]">no conditions — assigned directly</span>}
                 </div>
 
                 <div className="mt-1 text-[12px] text-[var(--text-mid)]">
@@ -539,25 +546,25 @@ export default function SizeChartsPage() {
                 </div>
               </div>
 
-              <div className="flex shrink-0 items-center gap-3 text-sm">
-                <button onClick={() => open(c)} className="text-blue-600 hover:underline">Edit</button>
-                <button onClick={() => rowAction('duplicate', [c.id])} disabled={!!busy} className="text-blue-600 hover:underline disabled:opacity-50">Duplicate</button>
-                <button onClick={() => setConfirmDelete(c.id)} disabled={!!busy} className="text-blue-600 hover:underline disabled:opacity-50">Delete</button>
+              <div className="flex shrink-0 items-center gap-1">
+                <button onClick={() => open(c)} className={LINK}>Edit</button>
+                <button onClick={() => rowAction('duplicate', [c.id])} disabled={!!busy} className={LINK}>Duplicate</button>
+                <button onClick={() => setConfirmDelete(c.id)} disabled={!!busy} className={LINK_DANGER}>Delete</button>
               </div>
             </div>
           ))}
 
-          {sorted.length === 0 && <p className="px-4 py-10 text-center text-neutral-500">No charts match “{q}”.</p>}
+          {sorted.length === 0 && <p className="px-4 py-12 text-center text-[var(--text-tertiary)]">No charts match “{q}”.</p>}
         </div>
       )}
 
       {confirmDelete && (
         <Modal open onClose={() => setConfirmDelete(null)} title={confirmDelete === '__bulk__' ? `Delete ${selected.size} charts?` : 'Delete this chart?'}>
-          <p className="text-sm text-neutral-600">
+          <p className="text-sm text-[var(--text-secondary)]">
             Removed from the theme file. Products still pointing at it keep their own copy until reassigned.
           </p>
           <div className="mt-4 flex gap-2">
-            <Button className="bg-red-600 hover:bg-red-700" disabled={!!busy}
+            <Button variant="danger" disabled={!!busy}
               onClick={() => rowAction('delete', confirmDelete === '__bulk__' ? [...selected] : [confirmDelete])}>
               {busy === 'delete' ? <Spinner /> : <Trash2 className="h-4 w-4" />} Delete
             </Button>
@@ -569,18 +576,18 @@ export default function SizeChartsPage() {
       {showDrift && drift && (
         <Modal open onClose={() => setShowDrift(false)} title={drift.count ? `${drift.count} products out of step` : 'Everything is in sync'}>
           {drift.count === 0
-            ? <p className="text-sm text-neutral-600">Every product&rsquo;s copy matches its published chart.</p>
+            ? <p className="text-sm text-[var(--text-secondary)]">Every product&rsquo;s copy matches its published chart.</p>
             : <>
-                <p className="mb-3 text-sm text-neutral-600">
+                <p className="mb-3 text-sm text-[var(--text-secondary)]">
                   The product page renders from each product&rsquo;s own copy of the table. These have fallen out of step
                   with the published chart — a hand-edit in Shopify, an interrupted publish, or a chart edited while a
                   save was in flight.
                 </p>
                 <div className="max-h-[45vh] space-y-1 overflow-y-auto">
                   {drift.products.map(p => (
-                    <div key={p.id} className="rounded-lg border border-[var(--border-soft)] p-2 text-sm">
+                    <div key={p.id} className="rounded-xl border border-[var(--border-soft)] p-2.5 text-sm">
                       <div className="font-medium">{p.title}</div>
-                      <div className="text-[11px] text-neutral-500">chart {p.chartId} — {p.reason}</div>
+                      <div className="text-[11px] text-[var(--text-mid)]">chart {p.chartId} — {p.reason}</div>
                     </div>
                   ))}
                 </div>
