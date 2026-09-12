@@ -18,9 +18,12 @@ export const CHART_METAFIELD = { namespace: 'custom', key: 'data_sizing_id_kiwi'
 export interface ChartTable {
   headers: string[]
   rows: Record<string, Record<string, string>>
-  /** Optional, ignored by the storefront; carried so the editor can show something human. */
+  /** Everything below is ignored by the storefront and kept for the editor. It must survive a
+   *  parse/serialise round trip — dropping it here silently wipes it on the next publish. */
   name?: string
   note?: string
+  rules?: ChartRule[]
+  match?: MatchMode
 }
 
 export type ChartMap = Record<string, ChartTable>
@@ -37,6 +40,8 @@ export function parseSeed(raw: string): ChartMap {
       rows: c.rows as ChartTable['rows'],
       ...(c.name ? { name: String(c.name) } : {}),
       ...(c.note ? { note: String(c.note) } : {}),
+      ...(Array.isArray(c.rules) ? { rules: c.rules } : {}),
+      ...(c.match === 'all' || c.match === 'any' ? { match: c.match } : {}),
     }
   }
   return out
