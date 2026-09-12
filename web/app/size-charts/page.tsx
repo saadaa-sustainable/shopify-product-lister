@@ -1,7 +1,7 @@
 'use client'
 
 import { useEffect, useMemo, useState } from 'react'
-import { Search, Plus, Save, Trash2, AlertTriangle, RotateCcw, X, Upload, Copy, ArrowLeft, Wrench } from 'lucide-react'
+import { Search, Plus, Save, Trash2, AlertTriangle, RotateCcw, X, Upload, Copy, ArrowLeft, Wrench, History as HistoryIcon } from 'lucide-react'
 import { Spinner } from '@/components/ui/Spinner'
 import { EmptyState } from '@/components/ui/EmptyState'
 import { useToast } from '@/components/ui/Toast'
@@ -45,6 +45,15 @@ interface Draft {
   rules: ChartRule[]
   match: MatchMode
   isNew: boolean
+}
+
+interface HistoryEntry {
+  at: string
+  by: string
+  action: string
+  changes: string[]
+  before: { headers: string[]; rows: Record<string, Record<string, string>> } | null
+  after: { headers: string[]; rows: Record<string, Record<string, string>> } | null
 }
 
 type Matched = { count: number; products: { id: string; title: string; image: string | null; adminUrl: string | null }[] }
@@ -101,6 +110,8 @@ export default function SizeChartsPage() {
   const [showMatched, setShowMatched] = useState(false)
   const [drift, setDrift] = useState<{ count: number; products: { id: string; title: string; chartId: string; reason: string }[] } | null>(null)
   const [showDrift, setShowDrift] = useState(false)
+  const [history, setHistory] = useState<HistoryEntry[] | null>(null)
+  const [showHistory, setShowHistory] = useState(false)
   const [selected, setSelected] = useState<Set<string>>(new Set())
   const [sort, setSort] = useState<SortKey>('updated')
 
@@ -234,6 +245,15 @@ export default function SizeChartsPage() {
     finally { setBusy(null) }
   }
 
+  async function openHistory() {
+    if (!draft) return
+    setShowHistory(true); setHistory(null)
+    try {
+      const j = await post({ action: 'history', id: draft.id })
+      setHistory(j.entries)
+    } catch (e) { show(e instanceof Error ? e.message : 'Could not load history', { tone: 'error' }) }
+  }
+
   async function checkDrift() {
     setBusy('drift')
     try {
@@ -260,6 +280,9 @@ export default function SizeChartsPage() {
       <div className="mb-4 flex flex-wrap items-center gap-2">
         <Button variant="secondary" onClick={() => setDraft(null)}><ArrowLeft className="h-4 w-4" /> All charts</Button>
         <span className="ml-auto" />
+        {!draft.isNew && (
+          <Button variant="secondary" onClick={openHistory} disabled={!!busy}><HistoryIcon className="h-4 w-4" /> History</Button>
+        )}
         <Button variant="secondary" onClick={() => submit('save')} disabled={!!busy}>
           {busy === 'save' ? <Spinner /> : <Save className="h-4 w-4" />} Save
         </Button>
@@ -417,6 +440,72 @@ export default function SizeChartsPage() {
         </section>
       </div>
 
+      {showHistory && (
+        <Modal open onClose={() => setShowHistory(false)} title="History">
+          {!history && <div className="flex justify-center py-10"><Spinner /></div>}
+          {history && history.length === 0 && (
+            <p className="text-sm text-[var(--text-secondary)]">
+              Nothing recorded yet. History starts from the first publish — a draft save is not a change to the site,
+              so it is not logged.
+            </p>
+          )}
+          {history && history.length > 0 && (
+            <div className="max-h-[60vh] space-y-3 overflow-y-auto pr-1">
+              {history.map((h, i) => (
+                <div key={i} className="rounded-xl border border-[var(--border-soft)] p-3">
+                  <div className="flex flex-wrap items-baseline gap-2">
+                    <span className={CHIP + ' font-semibold capitalize'}>{h.action}</span>
+                    <span className="text-sm font-medium text-[var(--text-primary)]">{h.by}</span>
+                    <span className="ml-auto text-[11.5px] text-[var(--text-mid)]" title={new Date(h.at).toLocaleString()}>
+                      {ago(h.at)}
+                    </span>
+                  </div>
+
+                  {h.changes.length > 0 && (
+                    <ul className="mt-2 space-y-0.5">
+                      {h.changes.map((c, j) => (
+                        <li key={j} className="text-[12.5px] leading-relaxed text-[var(--text-secondary)]">· {c}</li>
+                      ))}
+                    </ul>
+                  )}
+
+                  {h.before && h.after && (
+                    <details className="mt-2">
+                      <summary className="cursor-pointer text-[12px] text-[var(--text-link)]">Before and after</summary>
+                      <div className="mt-2 grid gap-3 sm:grid-cols-2">
+                        {([['Before', h.before], ['After', h.after]] as const).map(([label, tbl]) => (
+                          <div key={label}>
+                            <div className="mb-1 text-[11px] font-semibold uppercase tracking-wide text-[var(--text-mid)]">{label}</div>
+                            <div className="overflow-x-auto rounded-lg border border-[var(--border-soft)]">
+                              <table className="w-full text-[12px]">
+                                <thead className="bg-[var(--bg-page-alt)]">
+                                  <tr>
+                                    <th className="px-2 py-1 text-left text-[10px] uppercase text-[var(--text-mid)]">Size</th>
+                                    {tbl.headers.map(x => <th key={x} className="px-2 py-1 text-left text-[10px] uppercase text-[var(--text-mid)]">{x}</th>)}
+                                  </tr>
+                                </thead>
+                                <tbody>
+                                  {Object.keys(tbl.rows).map(s => (
+                                    <tr key={s} className="border-t border-[var(--border-soft)]">
+                                      <td className="px-2 py-1 font-semibold">{s}</td>
+                                      {tbl.headers.map(x => <td key={x} className="px-2 py-1 text-[var(--text-secondary)]">{tbl.rows[s]?.[x] ?? '—'}</td>)}
+                                    </tr>
+                                  ))}
+                                </tbody>
+                              </table>
+                            </div>
+                          </div>
+                        ))}
+                      </div>
+                    </details>
+                  )}
+                </div>
+              ))}
+            </div>
+          )}
+        </Modal>
+      )}
+
       {showMatched && matched && (
         <Modal open onClose={() => setShowMatched(false)} title={`Matched with ${matched.count} products`}>
           <div className="max-h-[60vh] space-y-1 overflow-y-auto">
@@ -519,9 +608,11 @@ export default function SizeChartsPage() {
           )}
 
           {sorted.map(c => (
-            <div key={c.id}
-              className={`flex items-start gap-3 border-b border-[var(--border-soft)] px-4 py-3.5 transition-colors last:border-b-0 ${selected.has(c.id) ? 'bg-[var(--brand-tint)]' : 'hover:bg-[var(--bg-page-alt)]'}`}>
-              <input type="checkbox" className="mt-1.5 h-4 w-4 accent-[var(--brand-primary)]" checked={selected.has(c.id)} onChange={() => toggle(c.id)} />
+            <div key={c.id} role="button" tabIndex={0}
+              onClick={() => open(c)}
+              onKeyDown={e => { if (e.key === 'Enter') open(c) }}
+              className={`flex cursor-pointer items-start gap-3 border-b border-[var(--border-soft)] px-4 py-3.5 transition-colors last:border-b-0 ${selected.has(c.id) ? 'bg-[var(--brand-tint)]' : 'hover:bg-[var(--bg-page-alt)]'}`}>
+              <input type="checkbox" className="mt-1.5 h-4 w-4 accent-[var(--brand-primary)]" checked={selected.has(c.id)} onClick={e => e.stopPropagation()} onChange={() => toggle(c.id)} />
 
               <div className="min-w-0 flex-1">
                 <div className="flex flex-wrap items-center gap-2">
@@ -546,7 +637,7 @@ export default function SizeChartsPage() {
                 </div>
               </div>
 
-              <div className="flex shrink-0 items-center gap-1">
+              <div className="flex shrink-0 items-center gap-1" onClick={e => e.stopPropagation()}>
                 <button onClick={() => open(c)} className={LINK}>Edit</button>
                 <button onClick={() => rowAction('duplicate', [c.id])} disabled={!!busy} className={LINK}>Duplicate</button>
                 <button onClick={() => setConfirmDelete(c.id)} disabled={!!busy} className={LINK_DANGER}>Delete</button>

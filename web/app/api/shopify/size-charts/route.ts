@@ -8,6 +8,10 @@ import {
   parseSeed, serialiseSeed, validateChart, ruleTerm,
   type ChartMap, type ChartTable, type ChartRule, type MatchMode,
 } from '@/lib/size-charts'
+import {
+  HISTORY_METAFIELD, appendEntry, describe,
+  type HistoryMap, type HistoryAction,
+} from '@/lib/size-chart-history'
 
 export const runtime = 'nodejs'
 
@@ -71,6 +75,34 @@ async function writeDrafts(client: ShopifyClient, drafts: DraftMap): Promise<voi
     { m: [{ ownerId: await shopId(client), ...DRAFTS_METAFIELD, value: JSON.stringify(drafts) }] })
   const errs = d.metafieldsSet.userErrors
   if (errs.length) throw new Error(errs.map(e => e.message).join('; '))
+}
+
+async function readHistory(client: ShopifyClient): Promise<HistoryMap> {
+  const d = await client.graphql<{ shop: { metafield: { value: string } | null } }>(
+    `{ shop { metafield(namespace: "${HISTORY_METAFIELD.namespace}", key: "${HISTORY_METAFIELD.key}") { value } } }`)
+  const raw = d.shop.metafield?.value
+  if (!raw) return {}
+  try { return JSON.parse(raw) as HistoryMap } catch { return {} }
+}
+
+async function writeHistory(client: ShopifyClient, history: HistoryMap): Promise<void> {
+  const d = await client.graphql<{ metafieldsSet: { userErrors: { message: string }[] } }>(
+    `mutation($m: [MetafieldsSetInput!]!) { metafieldsSet(metafields: $m) { userErrors { message } } }`,
+    { m: [{ ownerId: await shopId(client), ...HISTORY_METAFIELD, value: JSON.stringify(history) }] })
+  const errs = d.metafieldsSet.userErrors
+  if (errs.length) throw new Error(errs.map(e => e.message).join('; '))
+}
+
+/** Before/after snapshots are kept for publishes only — a draft save is not a change to the site,
+ *  and storing a full table on every keystroke-level save would blow the metafield budget. */
+async function record(
+  client: ShopifyClient, chartId: string,
+  entry: { by: string; action: HistoryAction; before?: ChartTable | null; after?: ChartTable | null; changes?: string[] },
+): Promise<void> {
+  try {
+    const history = await readHistory(client)
+    await writeHistory(client, appendEntry(history, chartId, entry))
+  } catch { /* history is a nicety; never fail the actual edit over it */ }
 }
 
 async function setProductMetafields(
@@ -297,6 +329,12 @@ export async function POST(req: Request) {
 
   const client = clientFromEnv()
 
+  /* history — the timeline for one chart. Read only, needs no theme. */
+  if (action === 'history') {
+    const history = await readHistory(client)
+    return NextResponse.json({ entries: history[id] ?? [] })
+  }
+
   /* match — preview which products a rule set selects. No writes. */
   if (action === 'match') {
     if (!rules.length) return NextResponse.json({ count: 0, products: [] })
@@ -335,6 +373,7 @@ export async function POST(req: Request) {
     try { charts = await readSeed(client, theme.id) } catch (e) {
       return NextResponse.json({ error: e instanceof Error ? e.message : 'Could not read the chart file' }, { status: 502 })
     }
+    const previous = charts[id] ? { ...charts[id] } : null
     charts[id] = { ...table, ...(rules.length ? { rules, match: mode } : {}), updatedAt: new Date().toISOString() } as ChartTable
 
     const out = serialiseSeed(charts)
@@ -346,6 +385,7 @@ export async function POST(req: Request) {
 
     if (drafts[id]) { delete drafts[id]; await writeDrafts(client, drafts) }
 
+    await record(client, id, { by: user.name, action: previous ? 'published' : 'created', before: previous ?? null, after: charts[id] })
     void logChange(user.name, user.role, `Size chart ${id} published`,
       `${table.headers.join(', ')} · ${Object.keys(table.rows).join(', ')} · ${stamped} products restamped`)
     return NextResponse.json({ ok: true, id, published: true, productsRestamped: stamped })
@@ -371,6 +411,7 @@ export async function POST(req: Request) {
     charts[id] = { ...table, rules, match: mode, updatedAt: new Date().toISOString() } as ChartTable
     await writeThemeFile(client, theme.id, SEED_FILE, serialiseSeed(charts))
 
+    await record(client, id, { by: user.name, action: 'applied', changes: [`Applied to ${matched.length} products · ${rules.map(r => `${r.kind}:${r.value}`).join(', ')}`] })
     void logChange(user.name, user.role, `Size chart ${id} applied to ${matched.length} products`,
       rules.map(r => `${r.kind}:${r.value}`).join(', '))
     return NextResponse.json({ ok: true, id, applied: matched.length })
@@ -488,6 +529,7 @@ export async function POST(req: Request) {
     delete charts[id]
     await writeThemeFile(client, theme.id, SEED_FILE, serialiseSeed(charts))
     await writeDrafts(client, drafts)
+    await record(client, id, { by: user.name, action: 'unpublished', changes: ['Taken off the site, kept as a draft'] })
     void logChange(user.name, user.role, `Size chart ${id} unpublished`, 'kept as a draft')
     return NextResponse.json({ ok: true, id, unpublished: true })
   }
@@ -503,6 +545,7 @@ export async function POST(req: Request) {
     delete charts[id]
     if (drafts[id]) { delete drafts[id]; await writeDrafts(client, drafts) }
     await writeThemeFile(client, theme.id, SEED_FILE, serialiseSeed(charts))
+    await record(client, id, { by: user.name, action: 'deleted', changes: ['Chart deleted'] })
     void logChange(user.name, user.role, `Size chart ${id} deleted`, `${Object.keys(charts).length} charts left`)
     return NextResponse.json({ ok: true, id, deleted: true })
   }
