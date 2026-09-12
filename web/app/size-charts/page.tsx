@@ -1,13 +1,13 @@
 'use client'
 
 import { useEffect, useMemo, useState } from 'react'
-import { Search, Plus, Save, Trash2, AlertTriangle, RotateCcw, X } from 'lucide-react'
+import { Search, Plus, Save, Trash2, AlertTriangle, RotateCcw, X, Upload, Users } from 'lucide-react'
 import { Spinner } from '@/components/ui/Spinner'
 import { EmptyState } from '@/components/ui/EmptyState'
 import { useToast } from '@/components/ui/Toast'
 import { Button } from '@/components/ui/Button'
 import { Modal } from '@/components/ui/Modal'
-import { inchesToCm, orderSizes, normaliseHeader, normaliseSize, type ChartTable } from '@/lib/size-charts'
+import { inchesToCm, orderSizes, normaliseHeader, normaliseSize, RULE_LABELS, type ChartTable, type ChartRule, type RuleKind } from '@/lib/size-charts'
 
 interface ChartRow {
   id: string
@@ -16,7 +16,9 @@ interface ChartRow {
   headers: string[]
   sizes: string[]
   table: ChartTable
+  rules: ChartRule[]
   products: number
+  hasDraft: boolean
 }
 
 interface Payload {
@@ -35,6 +37,7 @@ interface Draft {
   sizes: string
   headers: string
   cells: Record<string, Record<string, string>>
+  rules: ChartRule[]
   isNew: boolean
 }
 
@@ -45,11 +48,12 @@ const draftFrom = (c: ChartRow): Draft => ({
   sizes: orderSizes(c.sizes).join(', '),
   headers: c.headers.join(', '),
   cells: c.table.rows,
+  rules: c.rules ?? [],
   isNew: false,
 })
 
 const blankDraft = (): Draft => ({
-  id: '', name: '', note: '', sizes: 'S, M, L, XL, 2XL', headers: 'BUST, HIP, LENGTH', cells: {}, isNew: true,
+  id: '', name: '', note: '', sizes: 'S, M, L, XL, 2XL', headers: 'BUST, HIP, LENGTH', cells: {}, rules: [], isNew: true,
 })
 
 const splitList = (s: string) => s.split(',').map(x => x.trim()).filter(Boolean)
@@ -61,7 +65,8 @@ export default function SizeChartsPage() {
   const [q, setQ] = useState('')
   const [draft, setDraft] = useState<Draft | null>(null)
   const [unit, setUnit] = useState<'IN' | 'CM'>('IN')
-  const [saving, setSaving] = useState(false)
+  const [saving, setSaving] = useState<null | 'save' | 'publish' | 'apply' | 'delete'>(null)
+  const [match, setMatch] = useState<{ count: number; products: { id: string; title: string }[] } | null>(null)
   const [confirmDelete, setConfirmDelete] = useState<string | null>(null)
 
   const load = () => {
@@ -90,37 +95,78 @@ export default function SizeChartsPage() {
   const setCell = (size: string, header: string, v: string) =>
     setDraft(d => d && ({ ...d, cells: { ...d.cells, [size]: { ...(d.cells[size] ?? {}), [header]: v } } }))
 
-  async function save() {
-    if (!draft) return
-    if (!/^[0-9]{3,12}$/.test(draft.id.trim())) { show('Chart id must be 3-12 digits — the value products carry in their metafield', { tone: 'error' }); return }
-    if (!headers.length || !sizes.length) { show('Add at least one size and one measurement', { tone: 'error' }); return }
-    const table: ChartTable = {
+  const tableFromDraft = (): ChartTable | null => {
+    if (!draft) return null
+    return {
       headers,
       rows: Object.fromEntries(sizes.map(s => [s, Object.fromEntries(headers.map(h => [h, cell(s, h)]))])),
       ...(draft.name.trim() ? { name: draft.name.trim() } : {}),
       ...(draft.note.trim() ? { note: draft.note.trim() } : {}),
     }
-    setSaving(true)
+  }
+
+  /** save = draft only, publish = what shoppers see. */
+  async function submit(action: 'save' | 'publish') {
+    if (!draft) return
+    if (!/^[0-9]{3,12}$/.test(draft.id.trim())) { show('Chart id must be 3-12 digits — the value products carry in their metafield', { tone: 'error' }); return }
+    if (!headers.length || !sizes.length) { show('Add at least one size and one measurement', { tone: 'error' }); return }
+    const table = tableFromDraft()
+    setSaving(action)
     try {
       const r = await fetch('/api/shopify/size-charts', {
         method: 'POST', headers: { 'Content-Type': 'application/json' },
-        body: JSON.stringify({ id: draft.id.trim(), table }),
+        body: JSON.stringify({ action, id: draft.id.trim(), table, rules: draft.rules }),
       })
       const j = await r.json()
-      if (!r.ok) throw new Error(j.error || 'Save failed')
-      show(`Saved · ${j.productsRestamped} product${j.productsRestamped === 1 ? '' : 's'} updated`, { tone: 'success' })
-      setDraft(null); load()
+      if (!r.ok) throw new Error(j.error || 'Failed')
+      show(action === 'save'
+        ? 'Saved as a draft — nothing has changed on the site yet'
+        : `Published · ${j.productsRestamped} product${j.productsRestamped === 1 ? '' : 's'} updated`,
+        { tone: 'success' })
+      if (action === 'publish') setDraft(null)
+      load()
     } catch (e) {
-      show(e instanceof Error ? e.message : 'Save failed', { tone: 'error' })
-    } finally { setSaving(false) }
+      show(e instanceof Error ? e.message : 'Failed', { tone: 'error' })
+    } finally { setSaving(null) }
+  }
+
+  async function preview() {
+    if (!draft?.rules.length) return
+    setMatch(null)
+    const r = await fetch('/api/shopify/size-charts', {
+      method: 'POST', headers: { 'Content-Type': 'application/json' },
+      body: JSON.stringify({ action: 'match', id: draft.id.trim() || '000', rules: draft.rules }),
+    })
+    const j = await r.json()
+    if (r.ok) setMatch({ count: j.count, products: j.products })
+    else show(j.error || 'Could not preview', { tone: 'error' })
+  }
+
+  /** Point every product the rules select at this chart. */
+  async function applyRules() {
+    if (!draft) return
+    if (!draft.rules.length) { show('Add at least one rule first', { tone: 'error' }); return }
+    setSaving('apply')
+    try {
+      const r = await fetch('/api/shopify/size-charts', {
+        method: 'POST', headers: { 'Content-Type': 'application/json' },
+        body: JSON.stringify({ action: 'apply', id: draft.id.trim(), rules: draft.rules }),
+      })
+      const j = await r.json()
+      if (!r.ok) throw new Error(j.error || 'Apply failed')
+      show(`${j.applied} product${j.applied === 1 ? '' : 's'} now use this chart`, { tone: 'success' })
+      load()
+    } catch (e) {
+      show(e instanceof Error ? e.message : 'Apply failed', { tone: 'error' })
+    } finally { setSaving(null) }
   }
 
   async function remove(id: string) {
-    setSaving(true)
+    setSaving('delete')
     try {
       const r = await fetch('/api/shopify/size-charts', {
         method: 'POST', headers: { 'Content-Type': 'application/json' },
-        body: JSON.stringify({ id, remove: true }),
+        body: JSON.stringify({ action: 'delete', id }),
       })
       const j = await r.json()
       if (!r.ok) throw new Error(j.error || 'Delete failed')
@@ -128,7 +174,7 @@ export default function SizeChartsPage() {
       setConfirmDelete(null); setDraft(null); load()
     } catch (e) {
       show(e instanceof Error ? e.message : 'Delete failed', { tone: 'error' })
-    } finally { setSaving(false) }
+    } finally { setSaving(null) }
   }
 
   /** inches are what we store; CM is a read-only preview */
@@ -143,7 +189,7 @@ export default function SizeChartsPage() {
             : 'Loading…'}
         </p>
         <Button variant="secondary" onClick={load} disabled={!data}><RotateCcw className="h-4 w-4" /> Refresh</Button>
-        <Button onClick={() => { setDraft(blankDraft()); setUnit('IN') }}><Plus className="h-4 w-4" /> New chart</Button>
+        <Button onClick={() => { setDraft(blankDraft()); setUnit('IN'); setMatch(null) }}><Plus className="h-4 w-4" /> New chart</Button>
       </header>
 
       {data && data.dangling.length > 0 && (
@@ -191,7 +237,10 @@ export default function SizeChartsPage() {
               {rows.map(c => (
                 <tr key={c.id} className="border-t border-neutral-100 hover:bg-neutral-50">
                   <td className="px-4 py-2">
-                    <div className="font-medium">{c.name || <span className="text-neutral-400">Unnamed chart</span>}</div>
+                    <div className="flex items-center gap-2 font-medium">
+                      {c.name || <span className="text-neutral-400">Unnamed chart</span>}
+                      {c.hasDraft && <span className="rounded bg-amber-100 px-1.5 py-0.5 text-[11px] font-semibold text-amber-800">Unpublished draft</span>}
+                    </div>
                     <div className="font-mono text-xs text-neutral-400">{c.id}</div>
                   </td>
                   <td className="px-4 py-2 text-neutral-600">{c.headers.join(' · ')}</td>
@@ -200,7 +249,7 @@ export default function SizeChartsPage() {
                     <span className={c.products === 0 ? 'text-neutral-400' : ''}>{c.products}</span>
                   </td>
                   <td className="px-4 py-2 text-right">
-                    <Button variant="secondary" onClick={() => { setDraft(draftFrom(c)); setUnit('IN') }}>Edit</Button>
+                    <Button variant="secondary" onClick={() => { setDraft(draftFrom(c)); setUnit('IN'); setMatch(null) }}>Edit</Button>
                   </td>
                 </tr>
               ))}
@@ -302,6 +351,58 @@ export default function SizeChartsPage() {
               </table>
             </div>
 
+            <div className="rounded-md border border-[var(--border-soft)] p-3">
+              <div className="mb-1 flex items-center gap-2">
+                <Users className="h-4 w-4 text-neutral-500" />
+                <span className="text-sm font-medium">Apply to products</span>
+              </div>
+              <p className="mb-3 text-xs text-neutral-500">
+                Every product a rule selects is pointed at this chart. Publish the chart first — a product cannot
+                use a chart that is not on the site yet.
+              </p>
+
+              {draft.rules.map((r, i) => (
+                <div key={i} className="mb-2 flex flex-wrap items-center gap-2">
+                  <select
+                    value={r.kind}
+                    onChange={e => setDraft(d => d && ({ ...d, rules: d.rules.map((x, j) => j === i ? { ...x, kind: e.target.value as RuleKind } : x) }))}
+                    className="rounded-md border border-neutral-300 px-2 py-1.5 text-sm"
+                  >
+                    {(Object.keys(RULE_LABELS) as RuleKind[]).map(k => <option key={k} value={k}>{RULE_LABELS[k]}</option>)}
+                  </select>
+                  <input
+                    value={r.value}
+                    onChange={e => setDraft(d => d && ({ ...d, rules: d.rules.map((x, j) => j === i ? { ...x, value: e.target.value } : x) }))}
+                    placeholder={r.kind === 'collection' ? 'airy-linen-collection' : r.kind === 'type' ? 'Women Airy Linen Shorts' : 'SDAS'}
+                    className="min-w-[14rem] flex-1 rounded-md border border-neutral-300 px-2 py-1.5 text-sm"
+                  />
+                  <button
+                    onClick={() => setDraft(d => d && ({ ...d, rules: d.rules.filter((_, j) => j !== i) }))}
+                    className="rounded p-1.5 text-neutral-400 hover:bg-neutral-100 hover:text-red-600" aria-label="Remove rule"
+                  ><X className="h-4 w-4" /></button>
+                </div>
+              ))}
+
+              <div className="mt-2 flex flex-wrap items-center gap-2">
+                <Button variant="secondary" onClick={() => setDraft(d => d && ({ ...d, rules: [...d.rules, { kind: 'tag', value: '' }] }))}>
+                  <Plus className="h-4 w-4" /> Add condition
+                </Button>
+                <Button variant="secondary" onClick={preview} disabled={!draft.rules.length || !!saving}>
+                  Preview match
+                </Button>
+                <Button onClick={applyRules} disabled={!draft.rules.length || !!saving}>
+                  {saving === 'apply' ? <Spinner /> : <Users className="h-4 w-4" />} Apply to matched products
+                </Button>
+              </div>
+
+              {match && (
+                <p className="mt-2 text-xs text-neutral-600">
+                  Matched <strong>{match.count}</strong> active product{match.count === 1 ? '' : 's'}
+                  {match.products.length > 0 && <> — {match.products.map(p => p.title).slice(0, 4).join(', ')}{match.count > 4 ? ' …' : ''}</>}
+                </p>
+              )}
+            </div>
+
             <label className="block text-sm">
               <span className="mb-1 block text-neutral-600">Note under the table</span>
               <input
@@ -312,15 +413,21 @@ export default function SizeChartsPage() {
             </label>
 
             <p className="rounded-md bg-neutral-50 p-3 text-xs text-neutral-600">
-              Saving writes <code>assets/kiwi-charts.json</code> on the live theme <em>and</em> re-stamps every product
-              using this chart, so the PDP copy never drifts from the file.
+              <strong>Save</strong> keeps your work as a draft — the site is untouched.{' '}
+              <strong>Publish to site</strong> writes <code>assets/kiwi-charts.json</code> on the live theme and
+              re-stamps every product using this chart, so the PDP copy never drifts from the file.
             </p>
 
-            <div className="sticky bottom-0 -mx-4 -mb-4 flex items-center gap-2 border-t border-[var(--border-soft)] bg-[var(--bg-white)] px-4 py-3">
-              <Button onClick={save} disabled={saving}>{saving ? <Spinner /> : <Save className="h-4 w-4" />} Save to live theme</Button>
-              <Button variant="secondary" onClick={() => setDraft(null)} disabled={saving}><X className="h-4 w-4" /> Cancel</Button>
+            <div className="sticky bottom-0 -mx-4 -mb-4 flex flex-wrap items-center gap-2 border-t border-[var(--border-soft)] bg-[var(--bg-white)] px-4 py-3">
+              <Button variant="secondary" onClick={() => submit('save')} disabled={!!saving}>
+                {saving === 'save' ? <Spinner /> : <Save className="h-4 w-4" />} Save
+              </Button>
+              <Button onClick={() => submit('publish')} disabled={!!saving}>
+                {saving === 'publish' ? <Spinner /> : <Upload className="h-4 w-4" />} Publish to site
+              </Button>
+              <Button variant="secondary" onClick={() => setDraft(null)} disabled={!!saving}><X className="h-4 w-4" /> Close</Button>
               {!draft.isNew && (
-                <Button variant="secondary" className="ml-auto text-red-600" onClick={() => setConfirmDelete(draft.id)} disabled={saving}>
+                <Button variant="secondary" className="ml-auto text-red-600" onClick={() => setConfirmDelete(draft.id)} disabled={!!saving}>
                   <Trash2 className="h-4 w-4" /> Delete
                 </Button>
               )}
@@ -337,10 +444,10 @@ export default function SizeChartsPage() {
             Kiwi app.
           </p>
           <div className="mt-4 flex gap-2">
-            <Button className="bg-red-600 hover:bg-red-700" onClick={() => remove(confirmDelete)} disabled={saving}>
-              {saving ? <Spinner /> : <Trash2 className="h-4 w-4" />} Delete
+            <Button className="bg-red-600 hover:bg-red-700" onClick={() => remove(confirmDelete)} disabled={!!saving}>
+              {saving === 'delete' ? <Spinner /> : <Trash2 className="h-4 w-4" />} Delete
             </Button>
-            <Button variant="secondary" onClick={() => setConfirmDelete(null)} disabled={saving}>Cancel</Button>
+            <Button variant="secondary" onClick={() => setConfirmDelete(null)} disabled={!!saving}>Cancel</Button>
           </div>
         </Modal>
       )}

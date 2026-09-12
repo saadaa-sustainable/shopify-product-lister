@@ -4,8 +4,9 @@ import { getSessionUser } from '@/lib/auth'
 import { logChange } from '@/lib/change-log'
 import { mainTheme, readThemeFiles, writeThemeFile } from '@/lib/theme-file'
 import {
-  SEED_FILE, SEED_SIZE_LIMIT,
-  parseSeed, serialiseSeed, validateChart, type ChartMap, type ChartTable,
+  SEED_FILE, SEED_SIZE_LIMIT, DRAFTS_METAFIELD,
+  parseSeed, serialiseSeed, validateChart, ruleQuery,
+  type ChartMap, type ChartTable, type ChartRule,
 } from '@/lib/size-charts'
 
 export const runtime = 'nodejs'
@@ -17,70 +18,81 @@ export interface ChartRow {
   headers: string[]
   sizes: string[]
   table: ChartTable
+  rules: ChartRule[]
   /** ACTIVE products whose metafield points at this chart. */
   products: number
+  /** An unpublished edit is waiting for this chart. */
+  hasDraft: boolean
 }
 
 interface ProductNode { id: string; title: string; metafield: { value: string } | null }
+type DraftEntry = ChartTable & { rules?: ChartRule[] }
+type DraftMap = Record<string, DraftEntry>
 
-/** Every ACTIVE product with its chart id, so the UI can show usage and find the orphans. */
-async function productUsage(client: ShopifyClient): Promise<{ byChart: Map<string, number>; unassigned: number; total: number }> {
-  const byChart = new Map<string, number>()
-  let unassigned = 0, total = 0, cursor: string | null = null
-  for (;;) {
-    const d: { products: { pageInfo: { hasNextPage: boolean; endCursor: string }; nodes: ProductNode[] } } =
-      await client.graphql(
-        `query($a: String) {
-           products(first: 250, after: $a, query: "status:ACTIVE") {
-             pageInfo { hasNextPage endCursor }
-             nodes { id title metafield(namespace: "custom", key: "data_sizing_id_kiwi") { value } }
-           }
-         }`, { a: cursor })
-    for (const p of d.products.nodes) {
-      total++
-      const v = (p.metafield?.value ?? '').trim()
-      if (!v) { unassigned++; continue }
-      byChart.set(v, (byChart.get(v) ?? 0) + 1)
+const PRODUCTS_WITH_CHART_ID = `
+  query($a: String) {
+    products(first: 250, after: $a, query: "status:ACTIVE") {
+      pageInfo { hasNextPage endCursor }
+      nodes { id title metafield(namespace: "custom", key: "data_sizing_id_kiwi") { value } }
     }
-    if (!d.products.pageInfo.hasNextPage) break
-    cursor = d.products.pageInfo.endCursor
-  }
-  return { byChart, unassigned, total }
-}
+  }`
 
-/** Products are joined to a chart by `data_sizing_id_kiwi`; each also carries the table itself in
- *  `size_chart_json` so the PDP can render it without a fetch. Rewrite that copy after an edit. */
-async function restampProducts(client: ShopifyClient, chartId: string, table: ChartTable): Promise<number> {
-  const ids: string[] = []
+async function allProducts(client: ShopifyClient): Promise<ProductNode[]> {
+  const out: ProductNode[] = []
   let cursor: string | null = null
   for (;;) {
     const d: { products: { pageInfo: { hasNextPage: boolean; endCursor: string }; nodes: ProductNode[] } } =
-      await client.graphql(
-        `query($a: String) {
-           products(first: 250, after: $a, query: "status:ACTIVE") {
-             pageInfo { hasNextPage endCursor }
-             nodes { id title metafield(namespace: "custom", key: "data_sizing_id_kiwi") { value } }
-           }
-         }`, { a: cursor })
-    for (const p of d.products.nodes) {
-      if ((p.metafield?.value ?? '').trim() === chartId) ids.push(p.id)
-    }
+      await client.graphql(PRODUCTS_WITH_CHART_ID, { a: cursor })
+    out.push(...d.products.nodes)
     if (!d.products.pageInfo.hasNextPage) break
     cursor = d.products.pageInfo.endCursor
   }
-  const value = JSON.stringify(table)
-  for (let i = 0; i < ids.length; i += 25) {
-    const metafields = ids.slice(i, i + 25).map(ownerId => ({
-      ownerId, namespace: 'custom', key: 'size_chart_json', type: 'json', value,
-    }))
-    const d: { metafieldsSet: { userErrors: { field: string[]; message: string }[] } } =
-      await client.graphql(
-        `mutation($m: [MetafieldsSetInput!]!) {
-           metafieldsSet(metafields: $m) { metafields { id } userErrors { field message } }
-         }`, { m: metafields })
+  return out
+}
+
+async function shopId(client: ShopifyClient): Promise<string> {
+  const d = await client.graphql<{ shop: { id: string } }>(`{ shop { id } }`)
+  return d.shop.id
+}
+
+async function readDrafts(client: ShopifyClient): Promise<DraftMap> {
+  const d = await client.graphql<{ shop: { metafield: { value: string } | null } }>(
+    `{ shop { metafield(namespace: "${DRAFTS_METAFIELD.namespace}", key: "${DRAFTS_METAFIELD.key}") { value } } }`)
+  const raw = d.shop.metafield?.value
+  if (!raw) return {}
+  try { return JSON.parse(raw) as DraftMap } catch { return {} }
+}
+
+async function writeDrafts(client: ShopifyClient, drafts: DraftMap): Promise<void> {
+  const d = await client.graphql<{ metafieldsSet: { userErrors: { message: string }[] } }>(
+    `mutation($m: [MetafieldsSetInput!]!) { metafieldsSet(metafields: $m) { userErrors { message } } }`,
+    { m: [{ ownerId: await shopId(client), ...DRAFTS_METAFIELD, value: JSON.stringify(drafts) }] })
+  const errs = d.metafieldsSet.userErrors
+  if (errs.length) throw new Error(errs.map(e => e.message).join('; '))
+}
+
+async function setProductMetafields(
+  client: ShopifyClient,
+  entries: { ownerId: string; namespace: string; key: string; type: string; value: string }[],
+): Promise<void> {
+  for (let i = 0; i < entries.length; i += 25) {
+    const d = await client.graphql<{ metafieldsSet: { userErrors: { message: string }[] } }>(
+      `mutation($m: [MetafieldsSetInput!]!) { metafieldsSet(metafields: $m) { userErrors { message } } }`,
+      { m: entries.slice(i, i + 25) })
     const errs = d.metafieldsSet.userErrors
     if (errs.length) throw new Error(errs.map(e => e.message).join('; '))
   }
+}
+
+/** Each product carries its own copy of the table so the PDP renders without a fetch. */
+async function restampProducts(client: ShopifyClient, chartId: string, table: ChartTable): Promise<number> {
+  const ids = (await allProducts(client))
+    .filter(p => (p.metafield?.value ?? '').trim() === chartId)
+    .map(p => p.id)
+  const value = JSON.stringify(table)
+  await setProductMetafields(client, ids.map(ownerId => ({
+    ownerId, namespace: 'custom', key: 'size_chart_json', type: 'json', value,
+  })))
   return ids.length
 }
 
@@ -91,97 +103,208 @@ async function readSeed(client: ShopifyClient, themeId: string): Promise<ChartMa
   return parseSeed(raw)
 }
 
+/** Products a rule set selects. Collections resolve by handle; tags and types go through search. */
+async function matchProducts(client: ShopifyClient, rules: ChartRule[]): Promise<{ id: string; title: string }[]> {
+  const seen = new Map<string, { id: string; title: string }>()
+
+  const searchable = rules.filter(r => r.kind !== 'collection' && r.value.trim())
+  if (searchable.length) {
+    const q = ruleQuery(searchable)
+    let cursor: string | null = null
+    for (;;) {
+      const d: { products: { pageInfo: { hasNextPage: boolean; endCursor: string }; nodes: { id: string; title: string }[] } } =
+        await client.graphql(
+          `query($q: String!, $a: String) {
+             products(first: 250, query: $q, after: $a) {
+               pageInfo { hasNextPage endCursor } nodes { id title }
+             }
+           }`, { q, a: cursor })
+      for (const p of d.products.nodes) seen.set(p.id, p)
+      if (!d.products.pageInfo.hasNextPage) break
+      cursor = d.products.pageInfo.endCursor
+    }
+  }
+
+  for (const r of rules.filter(x => x.kind === 'collection' && x.value.trim())) {
+    let cursor: string | null = null
+    for (;;) {
+      const d: { collectionByHandle: { products: { pageInfo: { hasNextPage: boolean; endCursor: string }; nodes: { id: string; title: string; status: string }[] } } | null } =
+        await client.graphql(
+          `query($h: String!, $a: String) {
+             collectionByHandle(handle: $h) {
+               products(first: 250, after: $a) {
+                 pageInfo { hasNextPage endCursor } nodes { id title status }
+               }
+             }
+           }`, { h: r.value.trim(), a: cursor })
+      const page = d.collectionByHandle?.products
+      if (!page) break
+      for (const p of page.nodes) if (p.status === 'ACTIVE') seen.set(p.id, { id: p.id, title: p.title })
+      if (!page.pageInfo.hasNextPage) break
+      cursor = page.pageInfo.endCursor
+    }
+  }
+
+  return [...seen.values()]
+}
+
 export async function GET() {
   const user = await getSessionUser()
   if (!user) return NextResponse.json({ error: 'Unauthorized' }, { status: 401 })
 
   const client = clientFromEnv()
   let theme
-  try {
-    theme = await mainTheme(client)
-  } catch {
-    return NextResponse.json({ error: 'No published theme found' }, { status: 502 })
-  }
+  try { theme = await mainTheme(client) } catch { return NextResponse.json({ error: 'No published theme found' }, { status: 502 }) }
 
   let charts: ChartMap
-  try {
-    charts = await readSeed(client, theme.id)
-  } catch (e) {
+  try { charts = await readSeed(client, theme.id) } catch (e) {
     return NextResponse.json({ error: e instanceof Error ? e.message : 'Could not read the chart file' }, { status: 502 })
   }
 
-  const usage = await productUsage(client)
-  const rows: ChartRow[] = Object.entries(charts).map(([id, table]) => ({
-    id,
-    name: table.name ?? null,
-    note: table.note ?? null,
-    headers: table.headers,
-    sizes: Object.keys(table.rows),
-    table,
-    products: usage.byChart.get(id) ?? 0,
-  })).sort((a, b) => b.products - a.products || a.id.localeCompare(b.id))
+  const [drafts, products] = await Promise.all([readDrafts(client), allProducts(client)])
 
-  /** Chart ids products point at that the file has no entry for — those PDPs fall back to Kiwi. */
-  const dangling = [...usage.byChart.keys()].filter(id => !(id in charts))
-    .map(id => ({ id, products: usage.byChart.get(id) ?? 0 }))
+  const byChart = new Map<string, number>()
+  let unassigned = 0
+  for (const p of products) {
+    const v = (p.metafield?.value ?? '').trim()
+    if (!v) { unassigned++; continue }
+    byChart.set(v, (byChart.get(v) ?? 0) + 1)
+  }
+
+  const ids = new Set([...Object.keys(charts), ...Object.keys(drafts)])
+  const rows: ChartRow[] = [...ids].map(id => {
+    const live = charts[id] as DraftEntry | undefined
+    const draft = drafts[id]
+    const table = draft ?? live
+    return {
+      id,
+      name: table?.name ?? null,
+      note: table?.note ?? null,
+      headers: table?.headers ?? [],
+      sizes: Object.keys(table?.rows ?? {}),
+      table: table ?? { headers: [], rows: {} },
+      rules: draft?.rules ?? live?.rules ?? [],
+      products: byChart.get(id) ?? 0,
+      hasDraft: !!draft,
+    }
+  }).sort((a, b) => Number(b.hasDraft) - Number(a.hasDraft) || b.products - a.products || a.id.localeCompare(b.id))
+
+  const dangling = [...byChart.keys()].filter(id => !(id in charts))
+    .map(id => ({ id, products: byChart.get(id) ?? 0 }))
 
   return NextResponse.json({
     theme: theme.name,
     checkedAt: new Date().toISOString(),
     charts: rows,
     dangling,
-    productsTotal: usage.total,
-    productsUnassigned: usage.unassigned,
+    productsTotal: products.length,
+    productsUnassigned: unassigned,
   })
 }
 
-/** Save one chart back into the theme's chart file. */
 export async function POST(req: Request) {
   const user = await getSessionUser()
   if (!user) return NextResponse.json({ error: 'Unauthorized' }, { status: 401 })
 
-  const body = (await req.json()) as { id?: unknown; table?: unknown; remove?: unknown }
+  const body = (await req.json()) as { action?: unknown; id?: unknown; table?: unknown; rules?: unknown }
+  const action = typeof body.action === 'string' ? body.action : 'save'
   const id = typeof body.id === 'string' ? body.id.trim() : ''
+  const rules = Array.isArray(body.rules)
+    ? (body.rules as ChartRule[]).filter(r => r?.kind && typeof r.value === 'string' && r.value.trim())
+    : []
   if (!id) return NextResponse.json({ error: 'Missing chart id' }, { status: 400 })
 
   const client = clientFromEnv()
-  const theme = await mainTheme(client)
-  let charts: ChartMap
-  try {
-    charts = await readSeed(client, theme.id)
-  } catch (e) {
-    return NextResponse.json({ error: e instanceof Error ? e.message : 'Could not read the chart file' }, { status: 502 })
+
+  /* match — preview which products a rule set selects. No writes. */
+  if (action === 'match') {
+    if (!rules.length) return NextResponse.json({ count: 0, products: [] })
+    const matched = await matchProducts(client, rules)
+    return NextResponse.json({ count: matched.length, products: matched.slice(0, 12) })
   }
 
-  const before = charts[id]
-  if (body.remove === true) {
-    if (!before) return NextResponse.json({ error: `Chart ${id} is not in the file` }, { status: 404 })
-    delete charts[id]
-  } else {
+  const theme = await mainTheme(client)
+
+  /* save — drafts only. Nothing on the storefront changes. */
+  if (action === 'save') {
     const table = body.table as ChartTable | undefined
-    if (!table || !Array.isArray(table.headers) || !table.rows) {
-      return NextResponse.json({ error: 'Missing table' }, { status: 400 })
-    }
+    if (!table) return NextResponse.json({ error: 'Missing table' }, { status: 400 })
     const errs = validateChart(id, table)
     if (errs.length) return NextResponse.json({ error: errs.join('; ') }, { status: 400 })
-    charts[id] = table
+    const drafts = await readDrafts(client)
+    drafts[id] = { ...table, ...(rules.length ? { rules } : {}) }
+    await writeDrafts(client, drafts)
+    void logChange(user.name, user.role, `Size chart ${id} saved as draft`, `${table.headers.join(', ')} · not live yet`)
+    return NextResponse.json({ ok: true, id, draft: true })
   }
 
-  const out = serialiseSeed(charts)
-  if (Buffer.byteLength(out) > SEED_SIZE_LIMIT) {
-    return NextResponse.json({ error: `Chart file would be ${Buffer.byteLength(out)} bytes, over the ${SEED_SIZE_LIMIT} limit` }, { status: 400 })
+  /* publish — the draft becomes what shoppers see. */
+  if (action === 'publish') {
+    const drafts = await readDrafts(client)
+    const table = (body.table as ChartTable | undefined) ?? drafts[id]
+    if (!table) return NextResponse.json({ error: 'Nothing to publish for this chart' }, { status: 400 })
+    const errs = validateChart(id, table)
+    if (errs.length) return NextResponse.json({ error: errs.join('; ') }, { status: 400 })
+
+    let charts: ChartMap
+    try { charts = await readSeed(client, theme.id) } catch (e) {
+      return NextResponse.json({ error: e instanceof Error ? e.message : 'Could not read the chart file' }, { status: 502 })
+    }
+    charts[id] = { ...table, ...(rules.length ? { rules } : {}) } as ChartTable
+
+    const out = serialiseSeed(charts)
+    if (Buffer.byteLength(out) > SEED_SIZE_LIMIT) {
+      return NextResponse.json({ error: `Chart file would be ${Buffer.byteLength(out)} bytes, over the ${SEED_SIZE_LIMIT} limit` }, { status: 400 })
+    }
+    await writeThemeFile(client, theme.id, SEED_FILE, out)
+    const stamped = await restampProducts(client, id, charts[id])
+
+    if (drafts[id]) { delete drafts[id]; await writeDrafts(client, drafts) }
+
+    void logChange(user.name, user.role, `Size chart ${id} published`,
+      `${table.headers.join(', ')} · ${Object.keys(table.rows).join(', ')} · ${stamped} products restamped`)
+    return NextResponse.json({ ok: true, id, published: true, productsRestamped: stamped })
   }
-  await writeThemeFile(client, theme.id, SEED_FILE, out)
 
-  /* Every product using this chart carries its own copy in custom.size_chart_json — that is what the
-     PDP renders from, so it has to move with the file or the two drift apart. */
-  const stamped = body.remove === true ? 0 : await restampProducts(client, id, charts[id])
+  /* apply — point the matching products at this chart. */
+  if (action === 'apply') {
+    if (!rules.length) return NextResponse.json({ error: 'Add at least one rule' }, { status: 400 })
+    let charts: ChartMap
+    try { charts = await readSeed(client, theme.id) } catch (e) {
+      return NextResponse.json({ error: e instanceof Error ? e.message : 'Could not read the chart file' }, { status: 502 })
+    }
+    const table = charts[id]
+    if (!table) return NextResponse.json({ error: `Publish chart ${id} before assigning products to it` }, { status: 400 })
 
-  const action = body.remove === true ? `Size chart ${id} deleted` : `Size chart ${id} ${before ? 'updated' : 'created'}`
-  const detail = body.remove === true
-    ? `${Object.keys(charts).length} charts left in ${SEED_FILE}`
-    : `${(body.table as ChartTable).headers.join(', ')} · ${Object.keys((body.table as ChartTable).rows).join(', ')} · ${stamped} products restamped`
-  await logChange(user.name, user.role, action, detail)
+    const matched = await matchProducts(client, rules)
+    const tableValue = JSON.stringify(table)
+    await setProductMetafields(client, matched.flatMap(p => ([
+      { ownerId: p.id, namespace: 'custom', key: 'data_sizing_id_kiwi', type: 'multi_line_text_field', value: id },
+      { ownerId: p.id, namespace: 'custom', key: 'size_chart_json', type: 'json', value: tableValue },
+    ])))
 
-  return NextResponse.json({ ok: true, id, bytes: Buffer.byteLength(out), charts: Object.keys(charts).length, productsRestamped: stamped })
+    charts[id] = { ...table, rules } as ChartTable
+    await writeThemeFile(client, theme.id, SEED_FILE, serialiseSeed(charts))
+
+    void logChange(user.name, user.role, `Size chart ${id} applied to ${matched.length} products`,
+      rules.map(r => `${r.kind}:${r.value}`).join(', '))
+    return NextResponse.json({ ok: true, id, applied: matched.length })
+  }
+
+  /* delete — out of the live file and out of drafts. */
+  if (action === 'delete') {
+    let charts: ChartMap
+    try { charts = await readSeed(client, theme.id) } catch (e) {
+      return NextResponse.json({ error: e instanceof Error ? e.message : 'Could not read the chart file' }, { status: 502 })
+    }
+    const drafts = await readDrafts(client)
+    if (!charts[id] && !drafts[id]) return NextResponse.json({ error: `Chart ${id} does not exist` }, { status: 404 })
+    delete charts[id]
+    if (drafts[id]) { delete drafts[id]; await writeDrafts(client, drafts) }
+    await writeThemeFile(client, theme.id, SEED_FILE, serialiseSeed(charts))
+    void logChange(user.name, user.role, `Size chart ${id} deleted`, `${Object.keys(charts).length} charts left`)
+    return NextResponse.json({ ok: true, id, deleted: true })
+  }
+
+  return NextResponse.json({ error: `Unknown action "${action}"` }, { status: 400 })
 }

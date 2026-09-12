@@ -97,3 +97,41 @@ export function orderSizes(sizes: string[]): string[] {
     return ia - ib
   })
 }
+
+/* ── Drafts and product rules ──────────────────────────────────────────────
+ *  A chart lives in two places on purpose:
+ *    drafts  — shop metafield `custom.size_chart_drafts`, invisible to shoppers
+ *    live    — assets/kiwi-charts.json + each product's custom.size_chart_json
+ *  "Save" only touches the first; "Publish" moves it to the second.
+ */
+
+export const DRAFTS_METAFIELD = { namespace: 'custom', key: 'size_chart_drafts', type: 'json' } as const
+
+export type RuleKind = 'tag' | 'collection' | 'type'
+
+export interface ChartRule {
+  kind: RuleKind
+  value: string
+}
+
+/** Shopify product-search syntax for a rule, so the match preview and the apply agree. */
+export function ruleQuery(rules: ChartRule[]): string {
+  const parts = rules
+    .map(r => r.value.trim())
+    .filter(Boolean)
+    .map((v, i) => {
+      const kind = rules[i].kind
+      const q = v.replace(/"/g, '\\"')
+      if (kind === 'tag') return `tag:"${q}"`
+      if (kind === 'type') return `product_type:"${q}"`
+      return `` // collections are not searchable by handle; resolved separately
+    })
+    .filter(Boolean)
+  return parts.length ? `status:ACTIVE AND (${parts.join(' OR ')})` : ''
+}
+
+export const RULE_LABELS: Record<RuleKind, string> = {
+  tag: 'Tag is',
+  collection: 'In collection',
+  type: 'Product type is',
+}
