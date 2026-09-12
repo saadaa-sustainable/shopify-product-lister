@@ -191,7 +191,7 @@ export function TaxonomyBoard({ kind, title, hint, linked, overviewField, values
 
   return (
     <div className="flex flex-col gap-3">
-      <div className="flex flex-wrap items-center gap-2 rounded-[12px] border border-[#E7E2D2] bg-white px-3 py-2.5">
+      <div className="hscroll flex flex-wrap items-center gap-2 rounded-[12px] border border-[#E7E2D2] bg-white px-3 py-2.5">
         <div className="inline-flex items-center gap-1 rounded-full border border-[#E7E2D2] bg-[#FBFAF6] p-0.5" role="group" aria-label="Board view">
           {(['cards', 'list', 'kanban'] as const).map(m => (
             <button
@@ -226,7 +226,7 @@ export function TaxonomyBoard({ kind, title, hint, linked, overviewField, values
 
       {/* Add form — reason mandatory */}
       {canManage && (
-        <div className="flex flex-wrap items-center gap-2 rounded-[12px] border border-[#E7E2D2] bg-[#FBFAF6] px-3 py-2.5">
+        <div className="hscroll flex flex-wrap items-center gap-2 rounded-[12px] border border-[#E7E2D2] bg-[#FBFAF6] px-3 py-2.5">
           <span className="text-[11px] font-bold uppercase tracking-[0.06em] text-[#6E695E]">Add value</span>
           <input value={label} onChange={e => setLabel(e.target.value)} placeholder="Name (e.g. Free Size)" disabled={pending} className={`${inputCls} w-[170px]`} />
           <input value={code} onChange={e => setCode(e.target.value.toUpperCase())} placeholder="CODE" maxLength={4} disabled={pending} className={`${inputCls} w-[70px] font-bold text-[#8C5A2B]`} />

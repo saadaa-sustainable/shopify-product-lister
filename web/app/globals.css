@@ -715,3 +715,33 @@ button, a, label, [role="button"], input, select, textarea {
 .pl-safe { padding-left: max(1rem, env(safe-area-inset-left)); }
 .pr-safe { padding-right: max(1rem, env(safe-area-inset-right)); }
 .fixed-bar-spacer { height: calc(8rem + env(safe-area-inset-bottom)); }
+
+/* ─────────────────────────────────────────────────────────────────────────
+   Mobile: one-line scrollers instead of wrapped stacks.
+
+   Tab bars and filter rows were built to wrap. On a phone that turns four
+   tabs into three lines and six filters into a 400px-tall column, so the
+   content everyone actually came for starts below the fold. These rows scroll
+   sideways instead — the same move Shopify admin and Kiwi both make.
+   ───────────────────────────────────────────────────────────────────────── */
+@media (max-width: 639px) {
+  .hscroll {
+    display: flex;
+    flex-wrap: nowrap !important;
+    overflow-x: auto;
+    overscroll-behavior-x: contain;
+    -webkit-overflow-scrolling: touch;
+    scrollbar-width: none;
+    /* bleed to the screen edge so a half-visible chip signals "more this way" */
+    margin-inline: calc(var(--hscroll-bleed, 0px) * -1);
+    padding-inline: var(--hscroll-bleed, 0px);
+  }
+  .hscroll::-webkit-scrollbar { display: none; }
+  .hscroll > * {
+    flex: 0 0 auto !important;
+    white-space: nowrap;
+  }
+  /* Selects and inputs inside a scroller must not stretch to the row width. */
+  .hscroll select,
+  .hscroll input { width: auto; min-width: 9rem; }
+}

@@ -237,7 +237,7 @@ export default function HomeNavPage() {
     [...items].sort((a, b) => (orderIndex.get(a.id) ?? 0) - (orderIndex.get(b.id) ?? 0))
 
   return (
-    <div className="mx-auto max-w-4xl space-y-5 px-4 py-5 sm:px-6 lg:px-8">
+    <div className="mx-auto max-w-4xl space-y-5 px-3 py-4 sm:px-6 sm:py-5 lg:px-8">
       <div className="flex flex-wrap items-start justify-between gap-3">
         <p className="max-w-2xl text-sm text-[var(--text-mid)]">
           The drawer menu behind the storefront hamburger, edited in place{themeName ? ` on ${themeName}` : ''}.
@@ -296,7 +296,7 @@ export default function HomeNavPage() {
                       </div>
 
                       {gOpen && adding === g.id && (
-                        <div className="flex flex-wrap items-center gap-2 border-t border-[var(--border-soft)] bg-[var(--brand-tint)] px-4 py-3 pl-7 sm:pl-9">
+                        <div className="hscroll flex flex-wrap items-center gap-2 border-t border-[var(--border-soft)] bg-[var(--brand-tint)] px-4 py-3 pl-7 sm:pl-9">
                           <label className="relative grid h-10 w-10 shrink-0 cursor-pointer place-items-center overflow-hidden rounded-lg border border-dashed border-[var(--border-primary)] bg-[var(--bg-white)]">
                             {addForm.imageUrl
                               ? <img src={addForm.imageUrl} alt="" className="h-full w-full object-cover" />
@@ -380,7 +380,7 @@ export default function HomeNavPage() {
                             </div>
 
                             {isEditing && (
-                              <div className="flex flex-wrap items-center gap-2 border-t border-dashed border-[var(--border-soft)] bg-[var(--bg-page-alt)] px-4 py-3 pl-7 sm:pl-9">
+                              <div className="hscroll flex flex-wrap items-center gap-2 border-t border-dashed border-[var(--border-soft)] bg-[var(--bg-page-alt)] px-4 py-3 pl-7 sm:pl-9">
                                 <label className="relative grid h-10 w-10 shrink-0 cursor-pointer place-items-center overflow-hidden rounded-lg border border-[var(--border-soft)] bg-[var(--bg-white)]">
                                   {thumb
                                     ? <img src={thumb} alt="" className="h-full w-full object-cover" />

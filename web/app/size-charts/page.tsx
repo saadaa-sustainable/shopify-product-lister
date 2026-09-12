@@ -287,8 +287,8 @@ export default function SizeChartsPage() {
 
   /* ─────────────────────────── editor ─────────────────────────── */
   if (draft) return (
-    <div className="mx-auto max-w-[1480px] px-2 py-3 sm:px-4 sm:py-4 lg:px-6">
-      <div className="mb-4 flex flex-wrap items-center gap-2">
+    <div className="mx-auto max-w-[1480px] px-3 py-3 sm:px-4 sm:py-4 lg:px-6">
+      <div className="hscroll mb-4 flex flex-wrap items-center gap-2">
         <Button variant="secondary" onClick={() => setDraft(null)}><ArrowLeft className="h-4 w-4" /> All charts</Button>
         <span className="ml-auto" />
         {!draft.isNew && (
@@ -316,9 +316,9 @@ export default function SizeChartsPage() {
         Internal id <code>{draft.id}</code> — the key products are joined by. You never type it; the conditions on the right do the assigning.
       </p>
 
-      <div className="grid gap-4 lg:grid-cols-2">
+      <div className="grid gap-3 sm:gap-4 lg:grid-cols-2">
         {/* ── left: the table ── */}
-        <section className="rounded-2xl border border-[var(--border-primary)] bg-[var(--bg-white)] p-5 shadow-[0_1px_2px_rgba(0,0,0,0.03)]">
+        <section className="rounded-2xl border border-[var(--border-primary)] bg-[var(--bg-white)] p-4 shadow-[0_1px_2px_rgba(0,0,0,0.03)] sm:p-5">
           <h2 className="mb-1 text-[15px] font-semibold text-[var(--text-primary)]">Size chart layout</h2>
           <p className="mb-4 text-[12.5px] text-[var(--text-mid)]">This is what the shopper sees on the product page.</p>
 
@@ -387,7 +387,7 @@ export default function SizeChartsPage() {
         </section>
 
         {/* ── right: who gets it ── */}
-        <section className="rounded-2xl border border-[var(--border-primary)] bg-[var(--bg-white)] p-5 shadow-[0_1px_2px_rgba(0,0,0,0.03)]">
+        <section className="rounded-2xl border border-[var(--border-primary)] bg-[var(--bg-white)] p-4 shadow-[0_1px_2px_rgba(0,0,0,0.03)] sm:p-5">
           <h2 className="mb-1 text-[15px] font-semibold text-[var(--text-primary)]">Apply to products</h2>
           <p className="mb-4 text-[12.5px] text-[var(--text-mid)]">Select the products that should show this size chart on your store.</p>
 
@@ -556,7 +556,7 @@ export default function SizeChartsPage() {
 
   /* ─────────────────────────── list ─────────────────────────── */
   return (
-    <div className="mx-auto max-w-[1480px] space-y-4 px-2 py-3 sm:px-4 sm:py-4 lg:px-6">
+    <div className="mx-auto max-w-[1480px] space-y-4 px-3 py-3 sm:px-4 sm:py-4 lg:px-6">
       <header className="flex flex-wrap items-center gap-2">
         <p className="mr-auto text-sm text-[var(--text-mid)]">
           {data
@@ -599,14 +599,14 @@ export default function SizeChartsPage() {
         <div className="overflow-hidden rounded-xl border border-[var(--border-primary)] bg-[var(--bg-white)]">
           {/* header row / bulk bar — swaps in place, like Kiwi */}
           {selected.size > 0 ? (
-            <div className="flex items-center gap-2 border-b border-[var(--border-soft)] bg-[var(--bg-page-alt)] px-4 py-2">
+            <div className="flex flex-wrap items-center gap-2 border-b border-[var(--border-soft)] bg-[var(--bg-page-alt)] px-3 py-2 sm:px-4">
               <input type="checkbox" checked readOnly onClick={() => setSelected(new Set())} className="h-4 w-4 accent-[var(--brand-primary)]" />
               <span className="text-sm font-semibold">{selected.size} selected</span>
               <Button variant="danger" size="sm" onClick={() => setConfirmDelete('__bulk__')} disabled={!!busy}>Delete</Button>
               <Button variant="secondary" size="sm" onClick={() => rowAction('unpublish', [...selected])} disabled={!!busy}>Unpublish</Button>
             </div>
           ) : (
-            <div className="flex items-center gap-2 border-b border-[var(--border-soft)] bg-[var(--bg-page-alt)] px-4 py-2">
+            <div className="flex flex-wrap items-center gap-2 border-b border-[var(--border-soft)] bg-[var(--bg-page-alt)] px-3 py-2 sm:px-4">
               <input type="checkbox" checked={false} onChange={() => setSelected(new Set(sorted.map(c => c.id)))} className="h-4 w-4 accent-[var(--brand-primary)]" />
               <span className="text-sm text-[var(--text-mid)]">Showing {sorted.length} size charts</span>
               <select value={sort} onChange={e => setSort(e.target.value as SortKey)}
@@ -622,16 +622,16 @@ export default function SizeChartsPage() {
             <div key={c.id} role="button" tabIndex={0}
               onClick={() => open(c)}
               onKeyDown={e => { if (e.key === 'Enter') open(c) }}
-              className={`group flex cursor-pointer items-start gap-3 border-b border-[var(--border-soft)] border-l-[3px] px-4 py-4 transition-colors last:border-b-0 ${
+              className={`group flex cursor-pointer flex-col gap-2 border-b border-[var(--border-soft)] border-l-[3px] px-3 py-3.5 transition-colors last:border-b-0 sm:flex-row sm:items-start sm:gap-3 sm:px-4 sm:py-4 ${
                 selected.has(c.id)
                   ? 'border-l-[var(--brand-primary)] bg-[var(--brand-tint)]'
                   : c.hasDraft
                     ? 'border-l-[var(--warning-mid)] hover:bg-[var(--bg-page-alt)]'
                     : 'border-l-transparent hover:border-l-[var(--brand-primary)] hover:bg-[var(--bg-page-alt)]'
               }`}>
-              <input type="checkbox" className="mt-1.5 h-4 w-4 accent-[var(--brand-primary)]" checked={selected.has(c.id)} onClick={e => e.stopPropagation()} onChange={() => toggle(c.id)} />
-
-              <div className="min-w-0 flex-1">
+              <div className="flex min-w-0 flex-1 items-start gap-3">
+                <input type="checkbox" className="mt-1 h-4 w-4 shrink-0 accent-[var(--brand-primary)]" checked={selected.has(c.id)} onClick={e => e.stopPropagation()} onChange={() => toggle(c.id)} />
+                <div className="min-w-0 flex-1">
                 <div className="flex flex-wrap items-center gap-2">
                   <span className="text-[15.5px] font-semibold text-[var(--text-primary)] group-hover:text-[var(--brand-primary)]">{c.name || 'Unnamed chart'}</span>
                   {c.hasDraft && <span className="rounded-full border border-[var(--warning-border)] bg-[var(--warning-bg)] px-2 py-0.5 text-[11px] font-semibold text-[var(--warning-text)]">Unpublished draft</span>}
@@ -642,7 +642,7 @@ export default function SizeChartsPage() {
                     <span className="rounded-full border border-[var(--border-mid)] bg-[var(--bg-white)] px-2.5 py-1 text-[11px] font-bold uppercase tracking-wide text-[var(--text-mid)]">Match {c.match === 'all' ? 'ALL' : 'ANY'}</span>
                   )}
                   {c.rules.slice(0, 5).map((r, i) => (
-                    <span key={i} className={chipFor(r.kind)}>{ruleSummary(r)}</span>
+                    <span key={i} className={chipFor(r.kind) + ' max-w-full truncate'} title={ruleSummary(r)}>{ruleSummary(r)}</span>
                   ))}
                   {c.rules.length > 5 && <span className="self-center text-[12px] text-[var(--text-tertiary)]">+{c.rules.length - 5} more</span>}
                   {!c.rules.length && <span className="text-[12px] text-[var(--text-tertiary)]">no conditions — assigned directly</span>}
@@ -657,9 +657,10 @@ export default function SizeChartsPage() {
                   {c.sizes.length > 0 && <span className="text-[var(--text-mid)]">{orderSizes(c.sizes).join(', ')}</span>}
                   {ago(c.updatedAt) && <span className="text-[var(--text-tertiary)]">· {ago(c.updatedAt)}</span>}
                 </div>
+                </div>
               </div>
 
-              <div className="flex shrink-0 items-center gap-1" onClick={e => e.stopPropagation()}>
+              <div className="flex shrink-0 items-center gap-1 self-end sm:self-auto" onClick={e => e.stopPropagation()}>
                 <button onClick={() => open(c)} className="rounded-md border border-[var(--border-primary)] bg-[var(--bg-white)] px-2.5 py-1 text-[13px] font-semibold text-[var(--text-primary)] transition-colors hover:border-[var(--brand-primary)] hover:bg-[var(--brand-tint)]">Edit</button>
                 <button onClick={() => rowAction('duplicate', [c.id])} disabled={!!busy} className={LINK}>Duplicate</button>
                 <button onClick={() => setConfirmDelete(c.id)} disabled={!!busy} className={LINK_DANGER}>Delete</button>

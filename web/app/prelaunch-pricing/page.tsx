@@ -599,15 +599,15 @@ export default function PrelaunchPricingPage() {
   const applyLabel = validRows.length > 1 ? `Apply all (${validRows.length} tags)` : 'Apply'
 
   return (
-    <div className="mx-auto max-w-[1480px] space-y-5 px-4 py-5 sm:px-6 lg:px-8">
+    <div className="mx-auto max-w-[1480px] space-y-4 px-3 py-4 sm:space-y-5 sm:px-6 sm:py-5 lg:px-8">
 
-      <div className="flex gap-1 rounded-xl border border-[var(--border-soft)] bg-[var(--bg-page-alt)] p-1 sm:w-fit">
+      <div className="hscroll flex gap-1 rounded-xl border border-[var(--border-soft)] bg-[var(--bg-page-alt)] p-1 sm:w-fit">
         {([['tool', 'Pricing tool'], ['checklist', 'Pre-launch checklist'], ['countdown', 'Countdown'], ['surfaces', 'Templates'], ['code', 'Theme changes']] as const).map(([id, label]) => (
           <button
             key={id}
             type="button"
             onClick={() => setView(id)}
-            className={`flex-1 rounded-lg px-4 py-2 text-sm font-semibold transition-colors sm:flex-none ${view === id ? 'bg-[var(--bg-white)] shadow-sm' : 'text-[var(--text-mid)] hover:text-[var(--text-primary)]'}`}
+            className={`rounded-lg px-3.5 py-2 text-[13px] font-semibold transition-colors sm:px-4 sm:text-sm ${view === id ? 'bg-[var(--bg-white)] shadow-sm' : 'text-[var(--text-mid)] hover:text-[var(--text-primary)]'}`}
           >
             {id === 'code' ? <FileCode2 className="mr-1.5 inline h-4 w-4" aria-hidden="true" /> : null}
             {id === 'surfaces' ? <LayoutTemplate className="mr-1.5 inline h-4 w-4" aria-hidden="true" /> : null}
@@ -687,7 +687,7 @@ export default function PrelaunchPricingPage() {
             {checkBusy && checklist === null && <div className="py-10 text-center"><Spinner /></div>}
 
             {checklist !== null && (
-              <div className="flex gap-1 rounded-xl border border-[var(--border-soft)] bg-[var(--bg-page-alt)] p-1 sm:w-fit">
+              <div className="hscroll flex gap-1 rounded-xl border border-[var(--border-soft)] bg-[var(--bg-page-alt)] p-1 sm:w-fit">
                 {([
                   ['price', 'Restore pre-launch price', priced.length],
                   ['template', 'Switch to default template', templated.length],

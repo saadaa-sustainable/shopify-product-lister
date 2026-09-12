@@ -298,7 +298,7 @@ export function ProductMasterDashboard({ families: familyRows, taxonomy }: Produ
       </div>
 
       {/* Filter bar */}
-      <div className="flex flex-wrap items-center gap-2 rounded-[12px] border border-[#E7E2D2] bg-white px-3 py-2.5">
+      <div className="hscroll flex flex-wrap items-center gap-2 rounded-[12px] border border-[#E7E2D2] bg-white px-3 py-2.5">
         <div className="inline-flex items-center gap-1 rounded-full border border-[#E7E2D2] bg-[#FBFAF6] p-0.5" role="group" aria-label="Board view">
           {toggleBtn('list', <LayoutList size={12} aria-hidden />, 'List')}
           {toggleBtn('kanban', <SquareKanban size={12} aria-hidden />, 'Kanban')}
