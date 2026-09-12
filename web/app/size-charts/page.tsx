@@ -93,6 +93,17 @@ const ago = (iso: string | null) => {
 type SortKey = 'updated' | 'products' | 'name'
 
 const CHIP = 'rounded-full border border-[var(--border-soft)] bg-[var(--bg-page-alt)] px-2.5 py-1 text-[12px] text-[var(--text-secondary)]'
+
+/** Colour by condition kind, so a row can be read at a glance instead of word by word. */
+const RULE_CHIP: Record<RuleKind, string> = {
+  tag:        'border-[#F5D98B] bg-[#FEF6E0] text-[#8A5A12]',
+  collection: 'border-[#BBD9F5] bg-[#EAF3FC] text-[#1B5E9E]',
+  product:    'border-[#D9CDF5] bg-[#F3F0FF] text-[#5B3FA8]',
+  type:       'border-[#B7E3C8] bg-[#E7F6EC] text-[#1C7C46]',
+  vendor:     'border-[#F2C9D9] bg-[#FCEEF4] text-[#A03462]',
+  all:        'border-[var(--border-mid)] bg-[var(--bg-muted)] text-[var(--text-secondary)]',
+}
+const chipFor = (k: RuleKind) => `rounded-full border px-2.5 py-1 text-[12px] font-medium ${RULE_CHIP[k]}`
 const LINK = 'rounded-md px-2 py-1 text-[13px] font-medium text-[var(--text-secondary)] hover:bg-[var(--brand-tint)] hover:text-[var(--text-primary)] disabled:opacity-40'
 const LINK_DANGER = 'rounded-md px-2 py-1 text-[13px] font-medium text-[var(--error-text)] hover:bg-[var(--error-bg)] disabled:opacity-40'
 const FIELD = 'w-full rounded-lg border border-[var(--border-primary)] bg-[var(--bg-white)] px-3 py-2 text-sm text-[var(--text-primary)] placeholder:text-[var(--text-tertiary)] focus:border-[var(--brand-primary)] focus:outline-none'
@@ -611,34 +622,45 @@ export default function SizeChartsPage() {
             <div key={c.id} role="button" tabIndex={0}
               onClick={() => open(c)}
               onKeyDown={e => { if (e.key === 'Enter') open(c) }}
-              className={`flex cursor-pointer items-start gap-3 border-b border-[var(--border-soft)] px-4 py-3.5 transition-colors last:border-b-0 ${selected.has(c.id) ? 'bg-[var(--brand-tint)]' : 'hover:bg-[var(--bg-page-alt)]'}`}>
+              className={`group flex cursor-pointer items-start gap-3 border-b border-[var(--border-soft)] border-l-[3px] px-4 py-4 transition-colors last:border-b-0 ${
+                selected.has(c.id)
+                  ? 'border-l-[var(--brand-primary)] bg-[var(--brand-tint)]'
+                  : c.hasDraft
+                    ? 'border-l-[var(--warning-mid)] hover:bg-[var(--bg-page-alt)]'
+                    : 'border-l-transparent hover:border-l-[var(--brand-primary)] hover:bg-[var(--bg-page-alt)]'
+              }`}>
               <input type="checkbox" className="mt-1.5 h-4 w-4 accent-[var(--brand-primary)]" checked={selected.has(c.id)} onClick={e => e.stopPropagation()} onChange={() => toggle(c.id)} />
 
               <div className="min-w-0 flex-1">
                 <div className="flex flex-wrap items-center gap-2">
-                  <span className="text-[15px] font-semibold">{c.name || 'Unnamed chart'}</span>
+                  <span className="text-[15.5px] font-semibold text-[var(--text-primary)] group-hover:text-[var(--brand-primary)]">{c.name || 'Unnamed chart'}</span>
                   {c.hasDraft && <span className="rounded-full border border-[var(--warning-border)] bg-[var(--warning-bg)] px-2 py-0.5 text-[11px] font-semibold text-[var(--warning-text)]">Unpublished draft</span>}
                 </div>
 
                 <div className="mt-1 flex flex-wrap gap-1.5">
                   {c.rules.length > 1 && (
-                    <span className={CHIP + ' font-semibold'}>Match {c.match === 'all' ? 'ALL' : 'ANY'}</span>
+                    <span className="rounded-full border border-[var(--border-mid)] bg-[var(--bg-white)] px-2.5 py-1 text-[11px] font-bold uppercase tracking-wide text-[var(--text-mid)]">Match {c.match === 'all' ? 'ALL' : 'ANY'}</span>
                   )}
                   {c.rules.slice(0, 5).map((r, i) => (
-                    <span key={i} className={CHIP}>{ruleSummary(r)}</span>
+                    <span key={i} className={chipFor(r.kind)}>{ruleSummary(r)}</span>
                   ))}
                   {c.rules.length > 5 && <span className="self-center text-[12px] text-[var(--text-tertiary)]">+{c.rules.length - 5} more</span>}
                   {!c.rules.length && <span className="text-[12px] text-[var(--text-tertiary)]">no conditions — assigned directly</span>}
                 </div>
 
-                <div className="mt-1 text-[12px] text-[var(--text-mid)]">
-                  {[ago(c.updatedAt), `${c.products} product${c.products === 1 ? '' : 's'}`, c.sizes.length ? orderSizes(c.sizes).join(', ') : null]
-                    .filter(Boolean).join(' · ')}
+                <div className="mt-2 flex flex-wrap items-center gap-x-2 gap-y-1 text-[12px] text-[var(--text-mid)]">
+                  <span className={`rounded-md px-1.5 py-0.5 font-semibold ${c.products
+                    ? 'bg-[var(--success-bg)] text-[var(--success-text)]'
+                    : 'bg-[var(--bg-muted)] text-[var(--text-tertiary)]'}`}>
+                    {c.products} product{c.products === 1 ? '' : 's'}
+                  </span>
+                  {c.sizes.length > 0 && <span className="text-[var(--text-mid)]">{orderSizes(c.sizes).join(', ')}</span>}
+                  {ago(c.updatedAt) && <span className="text-[var(--text-tertiary)]">· {ago(c.updatedAt)}</span>}
                 </div>
               </div>
 
               <div className="flex shrink-0 items-center gap-1" onClick={e => e.stopPropagation()}>
-                <button onClick={() => open(c)} className={LINK}>Edit</button>
+                <button onClick={() => open(c)} className="rounded-md border border-[var(--border-primary)] bg-[var(--bg-white)] px-2.5 py-1 text-[13px] font-semibold text-[var(--text-primary)] transition-colors hover:border-[var(--brand-primary)] hover:bg-[var(--brand-tint)]">Edit</button>
                 <button onClick={() => rowAction('duplicate', [c.id])} disabled={!!busy} className={LINK}>Duplicate</button>
                 <button onClick={() => setConfirmDelete(c.id)} disabled={!!busy} className={LINK_DANGER}>Delete</button>
               </div>
