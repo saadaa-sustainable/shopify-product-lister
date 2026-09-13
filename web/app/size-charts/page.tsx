@@ -599,17 +599,17 @@ export default function SizeChartsPage() {
 
           {/* Grid, not wrap: the remove button used to drop onto its own line and leave a hole. */}
           {draft.rules.map((r, i) => (
-            <div key={i} className="mb-2 grid grid-cols-[1fr_auto] items-start gap-2 rounded-xl border border-[var(--border-soft)] bg-[var(--bg-page-alt)] p-2.5 sm:grid-cols-[minmax(8.5rem,auto)_minmax(0,1fr)_auto]">
+            <div key={i} className="mb-2 flex flex-col gap-2 rounded-xl border border-[var(--border-soft)] bg-[var(--bg-page-alt)] p-2.5 sm:flex-row sm:items-start">
               <select
                 aria-label={`Condition ${i + 1} type`}
                 value={r.kind}
                 onChange={e => { setDraft(d => d && ({ ...d, rules: d.rules.map((x, j) => j === i ? { ...x, kind: e.target.value as RuleKind, value: '' } : x) })); setMatched(null) }}
-                className="min-h-[42px] w-full rounded-lg border border-[var(--border-primary)] bg-[var(--bg-white)] px-2.5 py-2 text-sm text-[var(--text-primary)]"
+                className="min-h-[42px] w-full shrink-0 rounded-lg border border-[var(--border-primary)] bg-[var(--bg-white)] px-2.5 py-2 text-sm text-[var(--text-primary)] sm:w-[9.5rem]"
               >
                 {(Object.keys(RULE_LABELS) as RuleKind[]).map(k => <option key={k} value={k}>{RULE_LABELS[k]}</option>)}
               </select>
               {r.kind !== 'all'
-                ? <div className="col-span-2 flex items-start gap-1.5 sm:col-span-1">
+                ? <div className="flex min-w-0 flex-1 items-start gap-1.5">
                     <RuleValueInput
                       kind={r.kind}
                       value={r.value}
@@ -621,9 +621,9 @@ export default function SizeChartsPage() {
                       <Button size="sm" variant="secondary" className={TOOLBTN + ' shrink-0'} onClick={() => setPickerFor(i)}>Browse</Button>
                     )}
                   </div>
-                : <div className="hidden sm:block" />}
+                : <div className="flex-1" />}
               <button onClick={() => { setDraft(d => d && ({ ...d, rules: d.rules.filter((_, j) => j !== i) })); setMatched(null) }}
-                className="flex min-h-[42px] min-w-[42px] items-center justify-center self-start rounded-md text-[var(--text-tertiary)] transition-colors hover:bg-[var(--error-bg)] hover:text-[var(--error-text)]" aria-label={`Remove condition ${i + 1}`}>
+                className="flex min-h-[42px] w-[42px] shrink-0 items-center justify-center self-end rounded-md text-[var(--text-tertiary)] transition-colors hover:bg-[var(--error-bg)] hover:text-[var(--error-text)] sm:self-start" aria-label={`Remove condition ${i + 1}`}>
                 <X className="h-4 w-4" />
               </button>
             </div>
