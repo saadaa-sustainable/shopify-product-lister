@@ -3,7 +3,7 @@
   "rootDirectory": "web",
   "crons": [
     {
-      "path": "/api/cron/size-charts",
+      "path": "/api/cron/nightly",
       "schedule": "30 20 * * *"
     }
   ]
