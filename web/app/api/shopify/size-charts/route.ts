@@ -33,7 +33,7 @@ export interface ChartRow {
   hasDraft: boolean
 }
 
-interface ProductNode { id: string; title: string; status: string; metafield: { value: string } | null }
+interface ProductNode { id: string; title: string; status: string; featuredImage: { url: string } | null; metafield: { value: string } | null }
 type DraftEntry = ChartTable & { rules?: ChartRule[]; match?: MatchMode }
 type DraftMap = Record<string, DraftEntry>
 
@@ -45,7 +45,7 @@ const PRODUCTS_WITH_CHART_ID = `
   query($a: String) {
     products(first: 250, after: $a, query: "status:ACTIVE OR status:DRAFT") {
       pageInfo { hasNextPage endCursor }
-      nodes { id title status metafield(namespace: "custom", key: "data_sizing_id_kiwi") { value } }
+      nodes { id title status featuredImage { url } metafield(namespace: "custom", key: "data_sizing_id_kiwi") { value } }
     }
   }`
 
@@ -398,6 +398,23 @@ export async function POST(req: Request) {
     } catch (e) {
       return NextResponse.json({ error: e instanceof Error ? e.message : 'Could not load suggestions' }, { status: 502 })
     }
+  }
+
+  /* assigned — the products actually carrying this chart id. Not the same question as `match`,
+     which previews what the rules would select: a product keeps its chart until something
+     reassigns it, so the two can legitimately disagree and the row count reflects this one. */
+  if (action === 'assigned') {
+    const base = adminBase()
+    const rows = (await allProducts(client))
+      .filter(p => (p.metafield?.value ?? '').trim() === id)
+      .map(p => ({
+        id: p.id,
+        title: p.title,
+        status: p.status,
+        image: p.featuredImage?.url ?? null,
+        adminUrl: base ? base + p.id.split('/').pop() : null,
+      }))
+    return NextResponse.json({ count: rows.length, products: rows.slice(0, 250) })
   }
 
   /* history — the timeline for one chart. Read only, needs no theme. */

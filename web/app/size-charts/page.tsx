@@ -1,7 +1,7 @@
 'use client'
 
 import { useEffect, useMemo, useState } from 'react'
-import { Search, Plus, Save, Trash2, AlertTriangle, RotateCcw, X, Upload, Copy, ArrowLeft, Wrench, Pencil, Maximize2, Minimize2, Download, FileSpreadsheet, ClipboardPaste, History as HistoryIcon } from 'lucide-react'
+import { Search, Plus, Save, Trash2, AlertTriangle, RotateCcw, X, Upload, Copy, ArrowLeft, Wrench, Pencil, Maximize2, Minimize2, Download, FileSpreadsheet, ClipboardPaste, Eye, History as HistoryIcon } from 'lucide-react'
 import { Spinner } from '@/components/ui/Spinner'
 import { EmptyState } from '@/components/ui/EmptyState'
 import { useToast } from '@/components/ui/Toast'
@@ -62,6 +62,7 @@ interface HistoryEntry {
   after: { headers: string[]; rows: Record<string, Record<string, string>> } | null
 }
 
+type AssignedProduct = { id: string; title: string; status: string; image: string | null; adminUrl: string | null }
 type Matched = { count: number; products: { id: string; title: string; image: string | null; adminUrl: string | null }[] }
 
 const draftFrom = (c: ChartRow): Draft => ({
@@ -132,6 +133,9 @@ export default function SizeChartsPage() {
   const [pickerFor, setPickerFor] = useState<number | null>(null)
   /** Right-click menu over the grid: which cell it was opened on, and where to draw it. */
   const [gridMenu, setGridMenu] = useState<{ x: number; y: number; row: number; col: number } | null>(null)
+  /** The products actually carrying a chart, opened from a row. */
+  const [viewing, setViewing] = useState<{ name: string; count: number; products: AssignedProduct[] } | null>(null)
+  const [viewingId, setViewingId] = useState<string | null>(null)
   const [statusFilter, setStatusFilter] = useState<'all' | 'draft' | 'assigned' | 'unassigned'>('all')
   const [busy, setBusy] = useState<null | 'save' | 'publish' | 'apply' | 'delete' | 'drift' | 'resync'>(null)
   const [confirmDelete, setConfirmDelete] = useState<string | null>(null)
@@ -433,6 +437,21 @@ export default function SizeChartsPage() {
         </div>
       </div>
     )
+  }
+
+  async function viewProducts(c: ChartRow) {
+    setViewingId(c.id)
+    try {
+      const res = await fetch('/api/shopify/size-charts', {
+        method: 'POST', headers: { 'Content-Type': 'application/json' },
+        body: JSON.stringify({ action: 'assigned', id: c.id }),
+      })
+      const j = await res.json()
+      if (!res.ok) { show(j.error || 'Could not load products', { tone: 'error' }); return }
+      setViewing({ name: c.name || 'Unnamed chart', count: j.count, products: j.products ?? [] })
+    } catch (e) {
+      show(e instanceof Error ? e.message : 'Could not load products', { tone: 'error' })
+    } finally { setViewingId(null) }
   }
 
   const open = (c?: ChartRow) => {
@@ -970,6 +989,32 @@ export default function SizeChartsPage() {
         )
       })()}
 
+      {viewing && (
+        <Modal open onClose={() => setViewing(null)} title={`${viewing.count} product${viewing.count === 1 ? '' : 's'} using ${viewing.name}`} width={620}>
+          {!viewing.products.length
+            ? <p className="py-6 text-center text-sm text-[var(--text-tertiary)]">Nothing is pointing at this chart yet.</p>
+            : <div className="max-h-[60vh] space-y-1 overflow-y-auto">
+                {viewing.products.map(p => (
+                  <div key={p.id} className="flex items-center gap-3 rounded-xl border border-[var(--border-soft)] p-2 transition-colors hover:bg-[var(--bg-page-alt)]">
+                    {p.image
+                      ? <img src={p.image} alt="" className="h-12 w-12 shrink-0 rounded object-cover" />
+                      : <div className="h-12 w-12 shrink-0 rounded bg-[var(--bg-muted)]" />}
+                    <span className="min-w-0 flex-1">
+                      <span className="block truncate text-sm text-[var(--text-primary)]">{p.title}</span>
+                      {p.status !== 'ACTIVE' && (
+                        <span className="mt-0.5 inline-block rounded-md bg-[var(--warning-bg)] px-1.5 py-0.5 text-[10px] font-semibold uppercase text-[var(--warning-text)]">{p.status}</span>
+                      )}
+                    </span>
+                    {p.adminUrl && (
+                      <a href={p.adminUrl} target="_blank" rel="noreferrer"
+                        className="shrink-0 rounded-md px-2 py-1 text-sm font-medium text-[var(--text-link)] hover:bg-[var(--brand-tint)]">Open</a>
+                    )}
+                  </div>
+                ))}
+              </div>}
+        </Modal>
+      )}
+
       {confirmDelete && (
         <Modal open onClose={() => setConfirmDelete(null)} title="Delete this chart?">
           <p className="text-sm text-[var(--text-secondary)]">
@@ -1122,6 +1167,11 @@ export default function SizeChartsPage() {
               <div className="-mx-3 flex items-center gap-1 border-t border-[var(--border-soft)] px-3 pt-2 sm:mx-0 sm:shrink-0 sm:border-0 sm:px-0 sm:pt-0"
                 onClick={e => e.stopPropagation()}>
                 <Button size="sm" variant="secondary" className={TOOLBTN + ' flex-1 sm:flex-none'} onClick={() => open(c)}>Edit chart</Button>
+                <Button size="sm" variant="secondary" className={TOOLBTN + ' flex-1 sm:flex-none'}
+                  disabled={(!c.products && !c.productsDraft) || viewingId === c.id}
+                  onClick={() => viewProducts(c)}>
+                  {viewingId === c.id ? <Spinner /> : <Eye className="h-4 w-4" />} <span>View<span className="hidden sm:inline"> products</span></span>
+                </Button>
                 {/* Icon-only on a phone so Edit chart gets the width; labelled from sm up. */}
                 <button onClick={() => setConfirmWrite({ title: 'Duplicate this chart?', detail: 'Create a separate draft copy in Shopify. No products will be reassigned.', run: () => rowAction('duplicate', [c.id]) })} disabled={!!busy} className={LINK} title="Duplicate">
                   <Copy className="h-4 w-4 sm:hidden" /><span className="hidden sm:inline">Duplicate</span>
