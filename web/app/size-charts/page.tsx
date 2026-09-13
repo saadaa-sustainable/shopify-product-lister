@@ -701,12 +701,19 @@ export default function SizeChartsPage() {
                 <>
                   {/* Click anywhere else, or scroll, and the menu goes — same as a native context menu. */}
                   <div className="fixed inset-0 z-[70]" onClick={() => setGridMenu(null)} onContextMenu={e => { e.preventDefault(); setGridMenu(null) }} />
-                  <div role="menu" className="fixed z-[71] max-h-[70vh] w-56 overflow-y-auto overscroll-contain rounded-xl border border-[var(--border-primary)] bg-[var(--bg-white)] py-1 shadow-[var(--shadow-sm)]"
-                    style={{
-                      left: Math.min(gridMenu.x, window.innerWidth - 240),
-                      // never let the menu run off the bottom — it is taller than a short viewport
-                      top: Math.max(8, Math.min(gridMenu.y, window.innerHeight - Math.min(window.innerHeight * 0.7, 520) - 8)),
-                    }}>
+                  <div role="menu" className="fixed z-[71] w-56 overflow-y-auto overscroll-contain rounded-xl border border-[var(--border-primary)] bg-[var(--bg-white)] py-1 shadow-[var(--shadow-sm)]"
+                    style={(() => {
+                      /* Fit the menu to the room below the cursor rather than guessing a cap: a
+                         fixed max-height still overflowed a short viewport, and the clipped items
+                         were unreachable. Start no lower than mid-screen, then take whatever height
+                         is left and scroll inside it. */
+                      const top = Math.max(8, Math.min(gridMenu.y, window.innerHeight * 0.5))
+                      return {
+                        left: Math.min(gridMenu.x, window.innerWidth - 240),
+                        top,
+                        maxHeight: window.innerHeight - top - 12,
+                      }
+                    })()}>
                     {item('Insert row above', () => insertRow(row), !hasRow)}
                     {item('Insert row below', () => insertRow(row + 1), !hasRow)}
                     {item('Insert column left', () => insertCol(col), !hasCol)}
