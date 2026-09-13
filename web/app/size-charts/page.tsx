@@ -109,6 +109,9 @@ const RULE_CHIP: Record<RuleKind, string> = {
 const chipFor = (k: RuleKind) => `rounded-full border px-2.5 py-1 text-[12px] font-medium ${RULE_CHIP[k]}`
 const LINK = 'min-h-[44px] rounded-md px-2 py-1 text-[13px] font-medium text-[var(--text-secondary)] hover:bg-[var(--brand-tint)] hover:text-[var(--text-primary)] disabled:opacity-40'
 const LINK_DANGER = 'min-h-[44px] rounded-md px-2 py-1 text-[13px] font-medium text-[var(--error-text)] hover:bg-[var(--error-bg)] disabled:opacity-40'
+/* Buttons on this page run in rows of three to five. Below `sm` they drop to a 36px pill with a
+   12px label so the row fits a 320px phone; from `sm` they return to the standard 44px control. */
+const TOOLBTN = 'min-h-[36px] gap-1.5 px-2 text-[12px] sm:min-h-[44px] sm:gap-2 sm:px-3 sm:text-sm'
 const FIELD = 'w-full rounded-lg border border-[var(--border-primary)] bg-[var(--bg-white)] px-3 py-2 text-sm text-[var(--text-primary)] placeholder:text-[var(--text-tertiary)] focus:border-[var(--brand-primary)] focus:outline-none'
 
 export default function SizeChartsPage() {
@@ -307,20 +310,24 @@ export default function SizeChartsPage() {
     <div className="mx-auto max-w-[1480px] px-3 py-3 sm:px-4 sm:py-4 lg:px-6">
       {writeDialog}
       <div className="top-0 z-20 mb-4 flex flex-wrap items-center gap-1.5 rounded-xl border border-[var(--border-primary)] bg-[var(--bg-white)] p-2 shadow-[var(--shadow-sm)] sm:mb-6 sm:gap-2 sm:p-3 sm:sticky">
-        <Button size="sm" variant="secondary" onClick={() => setDraft(null)}><ArrowLeft className="h-4 w-4" /> All charts</Button>
+        <Button size="sm" variant="secondary" className={TOOLBTN} onClick={() => setDraft(null)} title="Back to all charts">
+          <ArrowLeft className="h-4 w-4" /> <span className="sm:hidden">All</span><span className="hidden sm:inline">All charts</span>
+        </Button>
         <span className="ml-auto" />
         {!draft.isNew && (
-          <Button size="sm" variant="secondary" onClick={openHistory} disabled={!!busy}><HistoryIcon className="h-4 w-4" /> History</Button>
+          <Button size="sm" variant="secondary" className={TOOLBTN} onClick={openHistory} disabled={!!busy} title="History">
+            <HistoryIcon className="h-4 w-4" /> <span className="hidden sm:inline">History</span>
+          </Button>
         )}
-        <Button size="sm" variant="secondary" onClick={() => setConfirmWrite({ title: 'Save this draft?', detail: 'Save these measurements and conditions in Shopify. The storefront stays unchanged.', run: () => submit('save') })} disabled={!!busy}>
-          {busy === 'save' ? <Spinner /> : <Save className="h-4 w-4" />} Save draft
+        <Button size="sm" variant="secondary" className={TOOLBTN} onClick={() => setConfirmWrite({ title: 'Save this draft?', detail: 'Save these measurements and conditions in Shopify. The storefront stays unchanged.', run: () => submit('save') })} disabled={!!busy}>
+          {busy === 'save' ? <Spinner /> : <Save className="h-4 w-4" />} Save<span className="hidden sm:inline"> draft</span>
         </Button>
-        <Button size="sm" onClick={() => setConfirmWrite({ title: 'Publish this size chart?', detail: `Update the chart in ${data?.theme || 'the configured theme'} and refresh every product already using it. Shoppers will see these measurements.`, run: () => submit('publish') })} disabled={!!busy}>
-          {busy === 'publish' ? <Spinner /> : <Upload className="h-4 w-4" />} Publish to site
+        <Button size="sm" className={TOOLBTN} onClick={() => setConfirmWrite({ title: 'Publish this size chart?', detail: `Update the chart in ${data?.theme || 'the configured theme'} and refresh every product already using it. Shoppers will see these measurements.`, run: () => submit('publish') })} disabled={!!busy}>
+          {busy === 'publish' ? <Spinner /> : <Upload className="h-4 w-4" />} Publish<span className="hidden sm:inline"> to site</span>
         </Button>
         {!draft.isNew && (
-          <Button size="sm" variant="secondary" className="text-red-600" onClick={() => setConfirmDelete(draft.id)} disabled={!!busy}>
-            <Trash2 className="h-4 w-4" /> Delete
+          <Button size="sm" variant="secondary" className={TOOLBTN + ' text-red-600'} onClick={() => setConfirmDelete(draft.id)} disabled={!!busy}>
+            <Trash2 className="h-4 w-4" /> <span className="hidden sm:inline">Delete</span>
           </Button>
         )}
       </div>
@@ -331,7 +338,7 @@ export default function SizeChartsPage() {
       <input id="chart-name"
         value={draft.name} onChange={e => setDraft(d => d && ({ ...d, name: e.target.value }))}
         placeholder="Size Chart - Women Airy Linen Shorts"
-        className="mb-1 w-full max-w-xl rounded-xl border border-[var(--border-primary)] bg-[var(--bg-white)] px-4 py-2.5 text-[16px] font-semibold text-[var(--text-primary)] focus:border-[var(--brand-primary)] focus:outline-none"
+        className="mb-1 w-full max-w-xl rounded-xl border border-[var(--border-primary)] bg-[var(--bg-white)] px-3 py-2 text-[15px] font-semibold sm:px-4 sm:py-2.5 sm:text-[16px] text-[var(--text-primary)] focus:border-[var(--brand-primary)] focus:outline-none"
       />
       <details className="mt-2 text-xs text-[var(--text-secondary)]"><summary className="cursor-pointer">Chart reference</summary><code className="break-all">{draft.id}</code></details>
       </div>
@@ -341,7 +348,7 @@ export default function SizeChartsPage() {
         <div className="min-w-0 space-y-5">
         {/* ── left: the table ── */}
         <section className="rounded-2xl border border-[var(--border-primary)] bg-[var(--bg-white)] p-4 shadow-[0_1px_2px_rgba(0,0,0,0.03)] sm:p-5">
-          <h2 className="mb-1 text-lg font-semibold text-[var(--text-primary)]">Measurements</h2>
+          <h2 className="mb-1 text-base font-semibold text-[var(--text-primary)] sm:text-lg">Measurements</h2>
           <p className="mb-4 text-[13px] text-[var(--text-secondary)] sm:mb-5 sm:text-sm">All values in inches. The storefront shows centimetres too, converted automatically.</p>
 
           <div className="mb-3 grid gap-3 sm:grid-cols-2">
@@ -399,7 +406,7 @@ export default function SizeChartsPage() {
         </div>
         {/* ── right: who gets it ── */}
         <section className="rounded-2xl border border-[var(--border-primary)] bg-[var(--bg-white)] p-4 shadow-[0_1px_2px_rgba(0,0,0,0.03)] sm:p-5">
-          <h2 className="mb-1 text-lg font-semibold text-[var(--text-primary)]">Product assignment</h2>
+          <h2 className="mb-1 text-base font-semibold text-[var(--text-primary)] sm:text-lg">Product assignment</h2>
           <p className="mb-4 text-[12.5px] text-[var(--text-mid)]">Select the products that should show this size chart on your store.</p>
 
           <div className="mb-4 space-y-2">
@@ -573,15 +580,17 @@ export default function SizeChartsPage() {
       {writeDialog}
       <header className="flex flex-wrap items-center gap-1.5 sm:gap-2">
         <div className="mr-auto py-1 sm:py-2">
-          <h2 className="font-display text-2xl font-semibold tracking-tight sm:text-3xl">A better fit, every product.</h2>
-          <p className="mt-2 max-w-xl text-sm text-[var(--text-secondary)]">Build measurement tables, preview the fit guide, and keep product assignments in sync.</p>
+          <h2 className="font-display text-xl font-semibold tracking-tight sm:text-3xl">A better fit, every product.</h2>
+          <p className="mt-1.5 max-w-xl text-[13px] text-[var(--text-secondary)] sm:mt-2 sm:text-sm">Build measurement tables, preview the fit guide, and keep product assignments in sync.</p>
           {data && <p className="mt-1 text-xs text-[var(--text-secondary)]">Publishing target: {data.theme}</p>}
         </div>
-        <Button size="sm" variant="secondary" onClick={checkDrift} disabled={!data || !!busy}>
-          {busy === 'drift' ? <Spinner /> : <Wrench className="h-4 w-4" />} <span className="hidden sm:inline">Check for </span>Drift
-        </Button>
-        <Button size="sm" variant="secondary" onClick={load} disabled={!data}><RotateCcw className="h-4 w-4" /> Refresh</Button>
-        <Button size="sm" onClick={() => open()}><Plus className="h-4 w-4" /> New chart</Button>
+        <div className="flex w-full items-center gap-1.5 sm:w-auto sm:gap-2">
+          <Button size="sm" variant="secondary" className={TOOLBTN + ' flex-1 sm:flex-none'} onClick={checkDrift} disabled={!data || !!busy}>
+            {busy === 'drift' ? <Spinner /> : <Wrench className="h-4 w-4" />} <span className="hidden sm:inline">Check for </span>Drift
+          </Button>
+          <Button size="sm" variant="secondary" className={TOOLBTN + ' flex-1 sm:flex-none'} onClick={load} disabled={!data}><RotateCcw className="h-4 w-4" /> Refresh</Button>
+          <Button size="sm" className={TOOLBTN + ' flex-1 sm:flex-none'} onClick={() => open()}><Plus className="h-4 w-4" /> New chart</Button>
+        </div>
       </header>
       {data && <section aria-label="Size chart overview" className="grid grid-cols-2 divide-x divide-[var(--border-soft)] overflow-hidden rounded-2xl border border-[var(--border-primary)] bg-[var(--bg-white)] sm:grid-cols-4">
         {[
@@ -589,7 +598,7 @@ export default function SizeChartsPage() {
           ['Products assigned', data.productsTotal - data.productsUnassigned],
           ['Products without charts', data.productsUnassigned],
           ['Unpublished drafts', data.charts.filter(c => c.hasDraft).length],
-        ].map(([label, value]) => <div key={label} className="p-4 sm:p-5"><p className="text-sm text-[var(--text-secondary)]">{label}</p><p className="mt-2 font-display text-3xl font-semibold tabular-nums">{value}</p></div>)}
+        ].map(([label, value]) => <div key={label} className="p-3 sm:p-5"><p className="text-[12px] text-[var(--text-secondary)] sm:text-sm">{label}</p><p className="mt-1 font-display text-2xl font-semibold tabular-nums sm:mt-2 sm:text-3xl">{value}</p></div>)}
       </section>}
 
       {data && data.dangling.length > 0 && (
@@ -603,7 +612,7 @@ export default function SizeChartsPage() {
       )}
 
       {data && data.productsUnassigned > 0 && (
-        <p className="text-sm text-[var(--text-mid)]">
+        <p className="text-[12.5px] text-[var(--text-mid)] sm:text-sm">
           {data.productsUnassigned} active products carry no chart — bundles, bags and gift boxes mostly, but worth a look.
         </p>
       )}
@@ -616,7 +625,8 @@ export default function SizeChartsPage() {
       </div>
 
       <div className="max-w-full overflow-x-auto"><Tabs compact active={statusFilter} onChange={value => { setStatusFilter(value); setSelected(new Set()) }} tabs={[
-        { id: 'all', label: 'All charts' }, { id: 'draft', label: 'Drafts' },
+        { id: 'all', label: <><span className="sm:hidden">All</span><span className="hidden sm:inline">All charts</span></> },
+        { id: 'draft', label: 'Drafts' },
         { id: 'assigned', label: 'Assigned' }, { id: 'unassigned', label: 'Unassigned' },
       ]} /></div>
       </div>
@@ -636,7 +646,7 @@ export default function SizeChartsPage() {
           ) : (
             <div className="flex flex-wrap items-center gap-2 border-b border-[var(--border-soft)] bg-[var(--bg-page-alt)] px-3 py-2 sm:px-4">
               <Checkbox aria-label="Select all visible charts" checked={false} onChange={() => setSelected(new Set(sorted.map(c => c.id)))} />
-              <span className="text-sm text-[var(--text-mid)]">Showing {sorted.length} size charts</span>
+              <span className="text-[12.5px] text-[var(--text-mid)] sm:text-sm">Showing {sorted.length} size charts</span>
               <select aria-label="Sort size charts" value={sort} onChange={e => setSort(e.target.value as SortKey)}
                 className="ml-auto rounded-lg border border-[var(--border-primary)] bg-[var(--bg-white)] px-2.5 py-1.5 text-sm text-[var(--text-secondary)]">
                 <option value="updated">Sort by Newest update</option>
@@ -697,8 +707,9 @@ export default function SizeChartsPage() {
                 </div>
               </div>
 
-              <div className="flex w-full shrink-0 items-center gap-1 sm:w-auto sm:self-auto" onClick={e => e.stopPropagation()}>
-                <Button size="sm" variant="secondary" className="flex-1 sm:flex-none" onClick={() => open(c)}>Edit chart</Button>
+              <div className="-mx-3 flex items-center gap-1 border-t border-[var(--border-soft)] px-3 pt-2 sm:mx-0 sm:shrink-0 sm:border-0 sm:px-0 sm:pt-0"
+                onClick={e => e.stopPropagation()}>
+                <Button size="sm" variant="secondary" className={TOOLBTN + ' flex-1 sm:flex-none'} onClick={() => open(c)}>Edit chart</Button>
                 <button onClick={() => setConfirmWrite({ title: 'Duplicate this chart?', detail: 'Create a separate draft copy in Shopify. No products will be reassigned.', run: () => rowAction('duplicate', [c.id]) })} disabled={!!busy} className={LINK}>Duplicate</button>
                 <button onClick={() => setConfirmDelete(c.id)} disabled={!!busy} className={LINK_DANGER}>Delete</button>
               </div>
