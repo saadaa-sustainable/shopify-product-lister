@@ -1,7 +1,7 @@
 'use client'
 
 import { useEffect, useMemo, useState } from 'react'
-import { Search, Plus, Save, Trash2, AlertTriangle, RotateCcw, X, Upload, Copy, ArrowLeft, Wrench, Pencil, Maximize2, Download, History as HistoryIcon } from 'lucide-react'
+import { Search, Plus, Save, Trash2, AlertTriangle, RotateCcw, X, Upload, Copy, ArrowLeft, Wrench, Pencil, Maximize2, Minimize2, Download, FileSpreadsheet, ClipboardPaste, History as HistoryIcon } from 'lucide-react'
 import { Spinner } from '@/components/ui/Spinner'
 import { EmptyState } from '@/components/ui/EmptyState'
 import { useToast } from '@/components/ui/Toast'
@@ -11,6 +11,7 @@ import { Tabs } from '@/components/ui/Tabs'
 import { Checkbox } from '@/components/ui/Checkbox'
 import { Sheet } from '@/components/ui/Sheet'
 import { RuleValueInput } from '@/components/size-charts/RuleValueInput'
+import { ResourcePicker } from '@/components/size-charts/ResourcePicker'
 import {
   orderSizes, normaliseHeader, normaliseSize, newChartId,
   RULE_LABELS, RULE_PLACEHOLDERS,
@@ -126,6 +127,9 @@ export default function SizeChartsPage() {
   const [bigEditor, setBigEditor] = useState(false)
   const [importOpen, setImportOpen] = useState(false)
   const [importText, setImportText] = useState('')
+  const [importPaste, setImportPaste] = useState(false)
+  /** Index of the condition whose picker is open — collections and products are browsed, not typed. */
+  const [pickerFor, setPickerFor] = useState<number | null>(null)
   const [statusFilter, setStatusFilter] = useState<'all' | 'draft' | 'assigned' | 'unassigned'>('all')
   const [busy, setBusy] = useState<null | 'save' | 'publish' | 'apply' | 'delete' | 'drift' | 'resync'>(null)
   const [confirmDelete, setConfirmDelete] = useState<string | null>(null)
@@ -502,7 +506,7 @@ export default function SizeChartsPage() {
           {draft.note && <p className="mt-3 text-[13px] font-medium text-[var(--text-secondary)]">{draft.note}</p>}
         </section>
 
-        <Sheet open={tableOpen} onOpenChange={setTableOpen} side="right" width={620} label="Edit the size table">
+        <Sheet open={tableOpen} onOpenChange={setTableOpen} side="right" width={bigEditor ? 1180 : 620} label="Edit the size table">
           <div className="flex h-full flex-col">
             <div className="flex items-start justify-between gap-3 border-b border-[var(--border-soft)] px-4 py-3 sm:px-5 sm:py-4">
               <div className="min-w-0">
@@ -543,14 +547,15 @@ export default function SizeChartsPage() {
 
             <div className="border-t border-[var(--border-soft)] px-4 py-3 sm:px-5">
               <div className="mb-2 flex items-center gap-1.5">
-                <Button size="sm" variant="secondary" className={TOOLBTN + ' flex-1'} onClick={() => setBigEditor(true)}>
-                  <Maximize2 className="h-4 w-4" /> Enlarge
+                <Button size="sm" variant="secondary" className={TOOLBTN + ' flex-1'} onClick={() => setBigEditor(v => !v)}>
+                  {bigEditor ? <Minimize2 className="h-4 w-4" /> : <Maximize2 className="h-4 w-4" />}
+                  <span>{bigEditor ? 'Back to normal size' : 'Enlarge editor'}</span>
                 </Button>
-                <Button size="sm" variant="secondary" className={TOOLBTN + ' flex-1'} onClick={() => { setImportText(''); setImportOpen(true) }}>
+                <Button size="sm" variant="secondary" className={TOOLBTN + ' flex-1'} onClick={() => { setImportText(''); setImportPaste(false); setImportOpen(true) }}>
                   <Download className="h-4 w-4" /> Import table
                 </Button>
               </div>
-              <Button size="sm" className={TOOLBTN + ' w-full'} onClick={() => setTableOpen(false)}>Done</Button>
+              <Button size="sm" className={TOOLBTN + ' w-full'} onClick={() => { setTableOpen(false); setBigEditor(false) }}>Done</Button>
               <p className="mt-2 text-[11px] text-[var(--text-mid)]">Changes are kept here. Use Save or Publish at the top to write them to Shopify.</p>
             </div>
           </div>
@@ -571,6 +576,27 @@ export default function SizeChartsPage() {
             ))}
           </div>
 
+          {pickerFor !== null && (draft.rules[pickerFor]?.kind === 'collection' || draft.rules[pickerFor]?.kind === 'product') && (
+            <ResourcePicker
+              kind={draft.rules[pickerFor].kind as 'collection' | 'product'}
+              open
+              selected={draft.rules[pickerFor].value ? [draft.rules[pickerFor].value] : []}
+              onClose={() => setPickerFor(null)}
+              onSelect={values => {
+                /* The first pick fills this condition; the rest become conditions of their own,
+                   which is what selecting three collections is asking for. */
+                const kind = draft.rules[pickerFor!].kind
+                setDraft(d => {
+                  if (!d) return d
+                  const rules = d.rules.map((x, j) => j === pickerFor ? { ...x, value: values[0] } : x)
+                  values.slice(1).forEach(v => rules.push({ kind, value: v }))
+                  return { ...d, rules }
+                })
+                setMatched(null)
+              }}
+            />
+          )}
+
           {/* Grid, not wrap: the remove button used to drop onto its own line and leave a hole. */}
           {draft.rules.map((r, i) => (
             <div key={i} className="mb-2 grid grid-cols-[1fr_auto] items-start gap-2 rounded-xl border border-[var(--border-soft)] bg-[var(--bg-page-alt)] p-2.5 sm:grid-cols-[minmax(8.5rem,auto)_minmax(0,1fr)_auto]">
@@ -583,7 +609,7 @@ export default function SizeChartsPage() {
                 {(Object.keys(RULE_LABELS) as RuleKind[]).map(k => <option key={k} value={k}>{RULE_LABELS[k]}</option>)}
               </select>
               {r.kind !== 'all'
-                ? <div className="col-span-2 sm:col-span-1">
+                ? <div className="col-span-2 flex items-start gap-1.5 sm:col-span-1">
                     <RuleValueInput
                       kind={r.kind}
                       value={r.value}
@@ -591,6 +617,9 @@ export default function SizeChartsPage() {
                       className={FIELD + ' min-h-[42px] w-full'}
                       onChange={v => { setDraft(d => d && ({ ...d, rules: d.rules.map((x, j) => j === i ? { ...x, value: v } : x) })); setMatched(null) }}
                     />
+                    {(r.kind === 'collection' || r.kind === 'product') && (
+                      <Button size="sm" variant="secondary" className={TOOLBTN + ' shrink-0'} onClick={() => setPickerFor(i)}>Browse</Button>
+                    )}
                   </div>
                 : <div className="hidden sm:block" />}
               <button onClick={() => { setDraft(d => d && ({ ...d, rules: d.rules.filter((_, j) => j !== i) })); setMatched(null) }}
@@ -714,56 +743,60 @@ export default function SizeChartsPage() {
         </Modal>
       )}
 
-      {bigEditor && (
-        <Modal open onClose={() => setBigEditor(false)} title="Size table" width={1100}>
-          <p className="mb-3 text-[13px] text-[var(--text-secondary)]">
-            The same grid with room to work. Paste a block from Excel or Sheets into any cell and it fills from there.
-          </p>
-          <div className="mb-3 grid gap-3 sm:grid-cols-2">
-            <label className="block text-sm">
-              <span className="mb-1 block text-[var(--text-mid)]">Size range</span>
-              <input value={draft.sizes} onChange={e => setDraft(d => d && ({ ...d, sizes: e.target.value }))} className={FIELD} />
-            </label>
-            <label className="block text-sm">
-              <span className="mb-1 block text-[var(--text-mid)]">Measurements</span>
-              <input value={draft.headers} onChange={e => setDraft(d => d && ({ ...d, headers: e.target.value }))} className={FIELD + ' uppercase'} />
-            </label>
-          </div>
-          {measureGrid()}
-          <div className="mt-4 flex justify-end">
-            <Button size="sm" className={TOOLBTN} onClick={() => setBigEditor(false)}>Back to normal size</Button>
-          </div>
-        </Modal>
-      )}
-
       {importOpen && (
-        <Modal open onClose={() => setImportOpen(false)} title="Import a table" width={640}>
+        <Modal open onClose={() => setImportOpen(false)} title="Import a table" width={720}>
           <p className="text-[13px] text-[var(--text-secondary)]">
-            Upload a CSV, or paste the block straight out of Excel, Sheets or Numbers. The first row is
-            read as the measurement names and the first column as the sizes, so paste the whole table
-            including its headings. This replaces the current grid.
+            Only one table is imported, and it replaces the current grid. The first row is read as the
+            measurement names and the first column as the sizes, so include the headings.
           </p>
-          <label className="mt-4 block text-sm">
-            <span className="mb-1 block text-[var(--text-mid)]">CSV or TSV file</span>
-            <input type="file" accept=".csv,.tsv,.txt,text/csv,text/tab-separated-values,text/plain"
-              onChange={async e => {
-                const f = e.target.files?.[0]
-                if (f) setImportText(await f.text())
-              }}
-              className="block w-full text-[13px] text-[var(--text-secondary)] file:mr-3 file:rounded-lg file:border file:border-[var(--border-primary)] file:bg-[var(--bg-white)] file:px-3 file:py-1.5 file:text-[13px] file:font-semibold" />
-          </label>
-          <label className="mt-4 block text-sm">
-            <span className="mb-1 block text-[var(--text-mid)]">…or paste it here</span>
-            <textarea value={importText} onChange={e => setImportText(e.target.value)} rows={8}
-              placeholder={'SIZE\tWAIST\tHIP\nS\t29" - 31"\t35" - 36"'}
-              className={FIELD + ' font-mono text-[12px]'} />
-          </label>
-          <div className="mt-4 flex flex-wrap gap-2">
-            <Button size="sm" className={TOOLBTN} disabled={!importText.trim()} onClick={() => {
-              if (importTable(importText)) { setImportOpen(false); setImportText('') }
-            }}>Import</Button>
-            <Button size="sm" variant="secondary" className={TOOLBTN} onClick={() => setImportOpen(false)}>Cancel</Button>
+
+          <div className="mt-4 grid gap-3 sm:grid-cols-2">
+            <label className="flex cursor-pointer flex-col items-center gap-2 rounded-xl border border-[var(--border-primary)] bg-[var(--bg-white)] p-5 text-center transition-colors hover:border-[var(--brand-primary)] hover:bg-[var(--brand-tint)]">
+              <FileSpreadsheet className="h-8 w-8 text-[var(--text-mid)]" />
+              <span className="text-sm font-semibold text-[var(--text-primary)]">From a CSV file</span>
+              <span className="text-[12px] text-[var(--text-secondary)]">Upload a CSV or TSV export of your size chart.</span>
+              <input type="file" className="sr-only" accept=".csv,.tsv,.txt,text/csv,text/tab-separated-values,text/plain"
+                onChange={async e => {
+                  const f = e.target.files?.[0]
+                  if (!f) return
+                  const text = await f.text()
+                  if (importTable(text)) { setImportOpen(false); setImportText('') }
+                  e.target.value = ''
+                }} />
+              <span className="mt-1 rounded-lg border border-[var(--border-primary)] px-3 py-1.5 text-[12px] font-semibold">Choose file</span>
+            </label>
+
+            <button type="button" onClick={() => setImportPaste(v => !v)}
+              className={`flex flex-col items-center gap-2 rounded-xl border p-5 text-center transition-colors ${
+                importPaste ? 'border-[var(--brand-primary)] bg-[var(--brand-tint)]' : 'border-[var(--border-primary)] bg-[var(--bg-white)] hover:border-[var(--brand-primary)] hover:bg-[var(--brand-tint)]'}`}>
+              <ClipboardPaste className="h-8 w-8 text-[var(--text-mid)]" />
+              <span className="text-sm font-semibold text-[var(--text-primary)]">Paste a table</span>
+              <span className="text-[12px] text-[var(--text-secondary)]">Copy the block out of Excel, Sheets or Numbers.</span>
+              <span className="mt-1 rounded-lg border border-[var(--border-primary)] px-3 py-1.5 text-[12px] font-semibold">
+                {importPaste ? 'Hide the box' : 'Paste it in'}
+              </span>
+            </button>
           </div>
+
+          {importPaste && (
+            <label className="mt-4 block text-sm">
+              <span className="mb-1 block text-[var(--text-mid)]">Paste the table here</span>
+              <textarea value={importText} onChange={e => setImportText(e.target.value)} rows={8} autoFocus
+                placeholder={'SIZE\tWAIST\tHIP\nS\t29" - 31"\t35" - 36"'}
+                className={FIELD + ' font-mono text-[12px]'} />
+              <div className="mt-3 flex flex-wrap gap-2">
+                <Button size="sm" className={TOOLBTN} disabled={!importText.trim()} onClick={() => {
+                  if (importTable(importText)) { setImportOpen(false); setImportText('') }
+                }}>Import</Button>
+                <Button size="sm" variant="secondary" className={TOOLBTN} onClick={() => setImportOpen(false)}>Cancel</Button>
+              </div>
+            </label>
+          )}
+
+          <p className="mt-4 text-[11px] text-[var(--text-mid)]">
+            Kiwi also reads a chart out of an image, a PDF or a web page. That needs an extraction
+            service and is not built here — export or copy the table instead.
+          </p>
         </Modal>
       )}
 

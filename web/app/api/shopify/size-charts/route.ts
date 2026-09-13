@@ -373,18 +373,26 @@ export async function POST(req: Request) {
         const values = await allDistinct(client, field)
         return NextResponse.json({ options: values.filter(Boolean).map(v => ({ value: v, label: v })) })
       }
+      // Both carry a thumbnail and a count so the picker looks like Shopify's own resource list.
       if (kind === 'collection') {
-        const d = await client.graphql<{ collections: { nodes: { handle: string; title: string }[] } }>(
-          `query($q: String) { collections(first: 100, query: $q, sortKey: TITLE) { nodes { handle title } } }`,
+        const d = await client.graphql<{ collections: { nodes: { handle: string; title: string; productsCount: { count: number } | null; image: { url: string } | null }[] } }>(
+          `query($q: String) { collections(first: 100, query: $q, sortKey: TITLE) {
+             nodes { handle title productsCount { count } image { url } } } }`,
           { q: term ? `title:*${term}*` : null })
         // The rule stores a handle; the editor shows the title, which is what people recognise.
-        return NextResponse.json({ options: d.collections.nodes.map(c => ({ value: c.handle, label: c.title })) })
+        return NextResponse.json({ options: d.collections.nodes.map(c => ({
+          value: c.handle, label: c.title, image: c.image?.url ?? null,
+          detail: c.productsCount ? `${c.productsCount.count} products` : null,
+        })) })
       }
       if (kind === 'product') {
-        const d = await client.graphql<{ products: { nodes: { handle: string; title: string }[] } }>(
-          `query($q: String) { products(first: 100, query: $q, sortKey: TITLE) { nodes { handle title } } }`,
+        const d = await client.graphql<{ products: { nodes: { handle: string; title: string; featuredImage: { url: string } | null }[] } }>(
+          `query($q: String) { products(first: 100, query: $q, sortKey: TITLE) {
+             nodes { handle title featuredImage { url } } } }`,
           { q: term ? `status:ACTIVE AND title:*${term}*` : 'status:ACTIVE' })
-        return NextResponse.json({ options: d.products.nodes.map(c => ({ value: c.handle, label: c.title })) })
+        return NextResponse.json({ options: d.products.nodes.map(c => ({
+          value: c.handle, label: c.title, image: c.featuredImage?.url ?? null, detail: null,
+        })) })
       }
       return NextResponse.json({ options: [] })
     } catch (e) {
