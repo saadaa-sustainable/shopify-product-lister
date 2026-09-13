@@ -16,6 +16,7 @@ describe('navigation contract', () => {
       { id: 'pdp-categories', href: '/pdp-categories', label: 'PDP Cats' },
       { id: 'home-nav', href: '/home-nav', label: 'Home Nav' },
       { id: 'product-master', href: '/product-master', label: 'Master Hub' },
+      { id: 'size-charts', href: '/size-charts', label: 'Size Charts' },
       { id: 'admin', href: '/admin', label: 'Admin' },
     ])
   })
@@ -24,7 +25,7 @@ describe('navigation contract', () => {
     expect(navItemsForRole('admin')).toHaveLength(NAV_ITEMS.length)
     expect(navItemsForRole('uploader').map(item => item.id)).toEqual([
       'home', 'dashboard', 'duplicate', 'collections', 'colors',
-      'prelaunch-pricing', 'pdp-categories', 'home-nav', 'product-master',
+      'prelaunch-pricing', 'pdp-categories', 'home-nav', 'product-master', 'size-charts',
     ])
     expect(navItemsForRole('graphic').map(item => item.id)).toEqual(['home', 'colors', 'graphic'])
   })

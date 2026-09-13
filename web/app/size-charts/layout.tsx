@@ -11,7 +11,7 @@ export default async function SizeChartsLayout({ children }: { children: React.R
   return (
     <AppShell
       title="Size Charts"
-      subtitle="The tables the PDP renders — edited here, not in Kiwi"
+      subtitle="Measurement guides and product assignments"
       user={user}
       current="size-charts"
     >

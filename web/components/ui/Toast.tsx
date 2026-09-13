@@ -4,6 +4,7 @@ import type { ReactNode } from 'react';
 import { AnimatePresence, motion } from 'framer-motion';
 import { CheckCircle2, XCircle, Info } from 'lucide-react';
 import { listRow } from '@/lib/motion';
+import { celebrateSuccess } from '@/lib/celebration';
 
 type Tone = 'success' | 'error' | 'info';
 
@@ -15,7 +16,7 @@ interface ToastItem {
 }
 
 interface ToastCtxValue {
-  show: (message: string, opts?: { tone?: Tone; action?: ToastItem['action']; duration?: number }) => void;
+  show: (message: string, opts?: { tone?: Tone; action?: ToastItem['action']; duration?: number; celebrate?: boolean }) => void;
 }
 
 const ToastCtx = createContext<ToastCtxValue | null>(null);
@@ -57,6 +58,7 @@ export function ToastProvider({ children }: { children: ReactNode }) {
     setToasts((prev) => [...prev, { id, message, tone: opts?.tone ?? 'info', action: opts?.action }]);
     const ms = opts?.duration ?? 4000;
     timers.current.set(id, setTimeout(() => dismiss(id), ms));
+    if (opts?.tone === 'success' && opts.celebrate) void celebrateSuccess();
   }, [dismiss]);
 
   return (

@@ -8,6 +8,7 @@ import { Button } from '@/components/ui/Button'
 import { Spinner } from '@/components/ui/Spinner'
 import { useToast } from '@/components/ui/Toast'
 import { colorAbbr, extractTagPrefix } from '@/lib/sku-generator'
+import { celebrateSuccess } from '@/lib/celebration'
 import { ProductFilter } from '@/components/duplicate/ProductFilter'
 import { DuplicatorView } from '@/components/duplicate/DuplicatorView'
 import { ColorLaunchView } from '@/components/duplicate/ColorLaunchView'
@@ -56,17 +57,6 @@ function genId() {
 
 function newColorRow(): ColorRow {
   return { id: genId(), colorName: '', colorValue: '', skuSuffix: '', editedSkus: {} }
-}
-
-function fireConfetti() {
-  import('canvas-confetti').then(({ default: confetti }) => {
-    const end = Date.now() + 900
-    ;(function frame() {
-      confetti({ particleCount: 4, angle: 60, spread: 55, startVelocity: 45, scalar: 0.75, origin: { x: 0.02, y: 0.9 } })
-      confetti({ particleCount: 4, angle: 120, spread: 55, startVelocity: 45, scalar: 0.75, origin: { x: 0.98, y: 0.9 } })
-      if (Date.now() < end) requestAnimationFrame(frame)
-    })()
-  }).catch(() => {})
 }
 
 function parseRgbPreview(val: string): string | null {
@@ -336,7 +326,7 @@ export default function DuplicatePage() {
             setCurrentPhase(DUPE_TOTAL_PHASES)
             setDoneProducts(total)
             if (data.success > 0) {
-              setSelected(new Set()); setShowTransform(false); fireConfetti()
+              setSelected(new Set()); setShowTransform(false); void celebrateSuccess()
               toast.show(`Duplicated ${data.success} product(s) as draft${data.failed > 0 ? `, ${data.failed} failed` : ''}`, { tone: 'success' })
             } else if (data.failed > 0) {
               toast.show(`Duplicate failed for ${data.failed} product(s)`, { tone: 'error' })
@@ -431,7 +421,7 @@ export default function DuplicatePage() {
             setNcPhase(COLOR_TOTAL_PHASES)
             setNcDoneProducts(total)
             if (data.success > 0) {
-              setNcSelected(new Set()); setShowColorForm(false); fireConfetti()
+              setNcSelected(new Set()); setShowColorForm(false); void celebrateSuccess()
               toast.show(`Created ${data.success} product(s) as draft${data.failed > 0 ? `, ${data.failed} failed` : ''}`, { tone: 'success' })
             } else if (data.failed > 0) {
               toast.show(`Launch failed for ${data.failed} product(s)`, { tone: 'error' })

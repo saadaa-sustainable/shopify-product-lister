@@ -3,7 +3,7 @@ import { MotionConfig, m } from 'framer-motion';
 import type { Variants, Transition } from 'framer-motion';
 import { ReactNode } from 'react';
 
-/* Quiet Grove motion: short, restrained, and reduced-motion aware. */
+/* SAADAA interaction motion: short springs, never ambient loops. */
 
 // ── Provider + re-exports (unchanged API) ────────────────────
 export function MotionProvider({ children }: { children: ReactNode }) {
@@ -18,21 +18,21 @@ export function MotionProvider({ children }: { children: ReactNode }) {
 }
 export { m };
 
-// Named presets are retained for source compatibility.
+// Duration-based springs keep app-wide interactions quick and interruptible.
 export const springSoft: Transition = {
-  type: 'tween',
-  duration: 0.22,
-  ease: [0.22, 1, 0.36, 1],
+  type: 'spring',
+  duration: 0.28,
+  bounce: 0.08,
 };
 export const springPop: Transition = {
-  type: 'tween',
-  duration: 0.2,
-  ease: [0.22, 1, 0.36, 1],
+  type: 'spring',
+  duration: 0.32,
+  bounce: 0.16,
 };
 export const springSnappy: Transition = {
-  type: 'tween',
-  duration: 0.14,
-  ease: [0.22, 1, 0.36, 1],
+  type: 'spring',
+  duration: 0.2,
+  bounce: 0.06,
 };
 
 // Legacy ease tokens (kept for any code still referencing them)
