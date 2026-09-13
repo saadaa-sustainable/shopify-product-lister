@@ -65,15 +65,26 @@ export function RuleValueInput({ kind, value, placeholder, className, onChange }
   }, [])
 
   // The remote kinds are already filtered by the server; filtering again would fight the search.
+  // Rank the local ones so the value typed comes first: an exact hit, then a prefix, then anywhere.
+  // Without this, typing SDAS put "pick any 3 sdask" above SDAS itself.
   const shown = useMemo(() => {
     if (!options) return []
     if (remote) return options.slice(0, 50)
     const term = value.trim().toLowerCase()
-    const list = term ? options.filter(o => o.label.toLowerCase().includes(term)) : options
-    return list.slice(0, 50)
+    if (!term) return options.slice(0, 50)
+    const rank = (o: Option) => {
+      const v = o.value.toLowerCase()
+      if (v === term) return 0
+      if (v.startsWith(term)) return 1
+      return 2
+    }
+    return options
+      .filter(o => o.label.toLowerCase().includes(term) || o.value.toLowerCase().includes(term))
+      .sort((a, b) => rank(a) - rank(b) || a.label.localeCompare(b.label))
+      .slice(0, 50)
   }, [options, value, remote])
 
-  const exact = !!options?.some(o => o.value.toLowerCase() === value.trim().toLowerCase())
+  const exact = !!options?.some(o => o.value.trim().toLowerCase() === value.trim().toLowerCase())
   const current = options?.find(o => o.value === value)
 
   return (
@@ -87,7 +98,7 @@ export function RuleValueInput({ kind, value, placeholder, className, onChange }
         className={className}
         autoComplete="off"
       />
-      {supported && value.trim() && !loading && (
+      {supported && value.trim() && !loading && !openList && (
         exact
           ? <p className="mt-1 text-[11px] text-[var(--success-text)]">
               Matches {current && current.label !== current.value ? `“${current.label}”` : 'an existing value'}

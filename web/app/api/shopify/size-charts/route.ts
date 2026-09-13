@@ -62,6 +62,26 @@ async function allProducts(client: ShopifyClient): Promise<ProductNode[]> {
   return out
 }
 
+/** Every distinct value, not the first page of them.
+ *  These connections cap at 250 per request and cut alphabetically, so a single page silently
+ *  drops the tail — the tag SDAS sat past the cut while SDAFD and SDALP did not, which would have
+ *  told the editor that a tag on six live products does not exist. */
+async function allDistinct(client: ShopifyClient, field: 'productTags' | 'productTypes' | 'productVendors'): Promise<string[]> {
+  const out: string[] = []
+  let cursor: string | null = null
+  for (let page = 0; page < 12; page++) {
+    const d: Record<string, { pageInfo: { hasNextPage: boolean; endCursor: string }; nodes: string[] }> =
+      await client.graphql(
+        `query($a: String) { ${field}(first: 250, after: $a) { pageInfo { hasNextPage endCursor } nodes } }`,
+        { a: cursor })
+    const conn = d[field]
+    out.push(...conn.nodes)
+    if (!conn.pageInfo.hasNextPage) break
+    cursor = conn.pageInfo.endCursor
+  }
+  return out
+}
+
 async function shopId(client: ShopifyClient): Promise<string> {
   const d = await client.graphql<{ shop: { id: string } }>(`{ shop { id } }`)
   return d.shop.id
@@ -348,17 +368,10 @@ export async function POST(req: Request) {
     const kind = typeof body.kind === 'string' ? body.kind : ''
     const term = typeof body.q === 'string' ? body.q.trim() : ''
     try {
-      if (kind === 'tag') {
-        const d = await client.graphql<{ productTags: { nodes: string[] } }>(`{ productTags(first: 250) { nodes } }`)
-        return NextResponse.json({ options: d.productTags.nodes.map(v => ({ value: v, label: v })) })
-      }
-      if (kind === 'type') {
-        const d = await client.graphql<{ productTypes: { nodes: string[] } }>(`{ productTypes(first: 250) { nodes } }`)
-        return NextResponse.json({ options: d.productTypes.nodes.filter(Boolean).map(v => ({ value: v, label: v })) })
-      }
-      if (kind === 'vendor') {
-        const d = await client.graphql<{ productVendors: { nodes: string[] } }>(`{ productVendors(first: 250) { nodes } }`)
-        return NextResponse.json({ options: d.productVendors.nodes.filter(Boolean).map(v => ({ value: v, label: v })) })
+      if (kind === 'tag' || kind === 'type' || kind === 'vendor') {
+        const field = kind === 'tag' ? 'productTags' : kind === 'type' ? 'productTypes' : 'productVendors'
+        const values = await allDistinct(client, field)
+        return NextResponse.json({ options: values.filter(Boolean).map(v => ({ value: v, label: v })) })
       }
       if (kind === 'collection') {
         const d = await client.graphql<{ collections: { nodes: { handle: string; title: string }[] } }>(
