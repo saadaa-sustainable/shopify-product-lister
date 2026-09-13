@@ -12,13 +12,15 @@ interface SheetProps {
   children: ReactNode;
   side?: 'left' | 'right';
   width?: number;
+  /** Announced to screen readers. Defaults to the nav drawer wording this started as. */
+  label?: string;
 }
 
 /**
  * Radix-backed slide-in sheet (used for the mobile nav drawer).
  * Flat surface, spring slide, backdrop dim + blur.
  */
-export function Sheet({ open, onOpenChange, children, side = 'left', width = 280 }: SheetProps) {
+export function Sheet({ open, onOpenChange, children, side = 'left', width = 280, label = 'Navigation drawer' }: SheetProps) {
   const isLeft = side === 'left';
   return (
     <DialogPrimitive.Root open={open} onOpenChange={onOpenChange}>
@@ -50,7 +52,7 @@ export function Sheet({ open, onOpenChange, children, side = 'left', width = 280
               boxShadow: 'var(--shadow-sm)',
             }}
           >
-            <DialogPrimitive.Description className="sr-only">Navigation drawer</DialogPrimitive.Description>
+            <DialogPrimitive.Description className="sr-only">{label}</DialogPrimitive.Description>
             {children}
           </motion.div>
         </DialogPrimitive.Content>
