@@ -647,14 +647,14 @@ export default function SizeChartsPage() {
           {draft.note && <p className="mt-3 text-[13px] font-medium text-[var(--text-secondary)]">{draft.note}</p>}
         </section>
 
-        <Sheet open={tableOpen} onOpenChange={setTableOpen} side="right" width={bigEditor ? 1180 : 620} label="Edit the size table">
+        <Sheet open={tableOpen} onOpenChange={o => { setTableOpen(o); if (!o) setGridMenu(null) }} side="right" width={bigEditor ? 1180 : 620} label="Edit the size table">
           <div className="flex h-full flex-col">
             <div className="flex items-start justify-between gap-3 border-b border-[var(--border-soft)] px-4 py-3 sm:px-5 sm:py-4">
               <div className="min-w-0">
                 <h2 className="text-base font-semibold text-[var(--text-primary)] sm:text-lg">Size table</h2>
                 <p className="mt-0.5 text-[12.5px] text-[var(--text-secondary)]">Set the sizes, the measurements and their values.</p>
               </div>
-              <button onClick={() => setTableOpen(false)} aria-label="Close the size table panel"
+              <button onClick={() => { setTableOpen(false); setGridMenu(null) }} aria-label="Close the size table panel"
                 className="shrink-0 rounded-md p-1.5 text-[var(--text-secondary)] hover:bg-[var(--bg-page-alt)]">
                 <X className="h-5 w-5" />
               </button>
@@ -686,6 +686,58 @@ export default function SizeChartsPage() {
               </label>
             </div>
 
+
+            {gridMenu && (() => {
+              const { row, col } = gridMenu
+              const hasRow = row >= 0, hasCol = col >= 0
+              const item = (label: string, run: () => void, disabled = false) => (
+                <button key={label} type="button" disabled={disabled}
+                  onClick={() => { run(); setGridMenu(null) }}
+                  className="block w-full px-3 py-1.5 text-left text-[13px] text-[var(--text-primary)] hover:bg-[var(--brand-tint)] disabled:cursor-not-allowed disabled:text-[var(--text-tertiary)] disabled:hover:bg-transparent">
+                  {label}
+                </button>
+              )
+              return (
+                <>
+                  {/* Click anywhere else, or scroll, and the menu goes — same as a native context menu. */}
+                  <div className="fixed inset-0 z-[70]" onClick={() => setGridMenu(null)} onContextMenu={e => { e.preventDefault(); setGridMenu(null) }} />
+                  <div role="menu" className="fixed z-[71] max-h-[70vh] w-56 overflow-y-auto overscroll-contain rounded-xl border border-[var(--border-primary)] bg-[var(--bg-white)] py-1 shadow-[var(--shadow-sm)]"
+                    style={{
+                      left: Math.min(gridMenu.x, window.innerWidth - 240),
+                      // never let the menu run off the bottom — it is taller than a short viewport
+                      top: Math.max(8, Math.min(gridMenu.y, window.innerHeight - Math.min(window.innerHeight * 0.7, 520) - 8)),
+                    }}>
+                    {item('Insert row above', () => insertRow(row), !hasRow)}
+                    {item('Insert row below', () => insertRow(row + 1), !hasRow)}
+                    {item('Insert column left', () => insertCol(col), !hasCol)}
+                    {item('Insert column right', () => insertCol(col + 1), !hasCol)}
+                    <div className="my-1 border-t border-[var(--border-soft)]" />
+                    {item('Move row up', () => swapRows(row, row - 1), !hasRow || row === 0)}
+                    {item('Move row down', () => swapRows(row, row + 1), !hasRow || row === sizes.length - 1)}
+                    {item('Move column left', () => swapCols(col, col - 1), !hasCol || col === 0)}
+                    {item('Move column right', () => swapCols(col, col + 1), !hasCol || col === headers.length - 1)}
+                    <div className="my-1 border-t border-[var(--border-soft)]" />
+                    {item('Clear values in this row', () => clearValues('row', row), !hasRow)}
+                    {item('Clear values in this column', () => clearValues('col', col), !hasCol)}
+                    {item('Clear every value', () => clearValues('all', 0))}
+                    <div className="my-1 border-t border-[var(--border-soft)]" />
+                    {item('Copy entire table', copyTable)}
+                    {item('Paste entire table', pasteWholeTable)}
+                    <div className="my-1 border-t border-[var(--border-soft)]" />
+                    <button type="button" disabled={!hasRow || sizes.length <= 1}
+                      onClick={() => { deleteRow(row); setGridMenu(null) }}
+                      className="block w-full px-3 py-1.5 text-left text-[13px] text-[var(--error-text)] hover:bg-[var(--error-bg)] disabled:cursor-not-allowed disabled:text-[var(--text-tertiary)] disabled:hover:bg-transparent">
+                      Delete row
+                    </button>
+                    <button type="button" disabled={!hasCol || headers.length <= 1}
+                      onClick={() => { deleteCol(col); setGridMenu(null) }}
+                      className="block w-full px-3 py-1.5 text-left text-[13px] text-[var(--error-text)] hover:bg-[var(--error-bg)] disabled:cursor-not-allowed disabled:text-[var(--text-tertiary)] disabled:hover:bg-transparent">
+                      Delete column
+                    </button>
+                  </div>
+                </>
+              )
+            })()}
             <div className="border-t border-[var(--border-soft)] px-4 py-3 sm:px-5">
               <div className="mb-2 flex items-center gap-1.5">
                 <Button size="sm" variant="secondary" className={TOOLBTN + ' flex-1'} onClick={() => setBigEditor(v => !v)}>
@@ -696,7 +748,7 @@ export default function SizeChartsPage() {
                   <Download className="h-4 w-4" /> Import table
                 </Button>
               </div>
-              <Button size="sm" className={TOOLBTN + ' w-full'} onClick={() => { setTableOpen(false); setBigEditor(false) }}>Done</Button>
+              <Button size="sm" className={TOOLBTN + ' w-full'} onClick={() => { setTableOpen(false); setBigEditor(false); setGridMenu(null) }}>Done</Button>
               <p className="mt-2 text-[11px] text-[var(--text-mid)]">Changes are kept here. Use Save or Publish at the top to write them to Shopify.</p>
             </div>
           </div>
@@ -941,54 +993,28 @@ export default function SizeChartsPage() {
         </Modal>
       )}
 
-      {gridMenu && (() => {
-        const { row, col } = gridMenu
-        const hasRow = row >= 0, hasCol = col >= 0
-        const item = (label: string, run: () => void, disabled = false) => (
-          <button key={label} type="button" disabled={disabled}
-            onClick={() => { run(); setGridMenu(null) }}
-            className="block w-full px-3 py-1.5 text-left text-[13px] text-[var(--text-primary)] hover:bg-[var(--brand-tint)] disabled:cursor-not-allowed disabled:text-[var(--text-tertiary)] disabled:hover:bg-transparent">
-            {label}
-          </button>
-        )
-        return (
-          <>
-            {/* Click anywhere else, or scroll, and the menu goes — same as a native context menu. */}
-            <div className="fixed inset-0 z-[70]" onClick={() => setGridMenu(null)} onContextMenu={e => { e.preventDefault(); setGridMenu(null) }} />
-            <div role="menu" className="fixed z-[71] w-56 rounded-xl border border-[var(--border-primary)] bg-[var(--bg-white)] py-1 shadow-[var(--shadow-sm)]"
-              style={{ left: Math.min(gridMenu.x, window.innerWidth - 240), top: Math.min(gridMenu.y, window.innerHeight - 330) }}>
-              {item('Insert row above', () => insertRow(row), !hasRow)}
-              {item('Insert row below', () => insertRow(row + 1), !hasRow)}
-              {item('Insert column left', () => insertCol(col), !hasCol)}
-              {item('Insert column right', () => insertCol(col + 1), !hasCol)}
-              <div className="my-1 border-t border-[var(--border-soft)]" />
-              {item('Move row up', () => swapRows(row, row - 1), !hasRow || row === 0)}
-              {item('Move row down', () => swapRows(row, row + 1), !hasRow || row === sizes.length - 1)}
-              {item('Move column left', () => swapCols(col, col - 1), !hasCol || col === 0)}
-              {item('Move column right', () => swapCols(col, col + 1), !hasCol || col === headers.length - 1)}
-              <div className="my-1 border-t border-[var(--border-soft)]" />
-              {item('Clear values in this row', () => clearValues('row', row), !hasRow)}
-              {item('Clear values in this column', () => clearValues('col', col), !hasCol)}
-              {item('Clear every value', () => clearValues('all', 0))}
-              <div className="my-1 border-t border-[var(--border-soft)]" />
-              {item('Copy entire table', copyTable)}
-              {item('Paste entire table', pasteWholeTable)}
-              <div className="my-1 border-t border-[var(--border-soft)]" />
-              <button type="button" disabled={!hasRow || sizes.length <= 1}
-                onClick={() => { deleteRow(row); setGridMenu(null) }}
-                className="block w-full px-3 py-1.5 text-left text-[13px] text-[var(--error-text)] hover:bg-[var(--error-bg)] disabled:cursor-not-allowed disabled:text-[var(--text-tertiary)] disabled:hover:bg-transparent">
-                Delete row
-              </button>
-              <button type="button" disabled={!hasCol || headers.length <= 1}
-                onClick={() => { deleteCol(col); setGridMenu(null) }}
-                className="block w-full px-3 py-1.5 text-left text-[13px] text-[var(--error-text)] hover:bg-[var(--error-bg)] disabled:cursor-not-allowed disabled:text-[var(--text-tertiary)] disabled:hover:bg-transparent">
-                Delete column
-              </button>
-            </div>
-          </>
-        )
-      })()}
 
+
+      {confirmDelete && (
+        <Modal open onClose={() => setConfirmDelete(null)} title="Delete this chart?">
+          <p className="text-sm text-[var(--text-secondary)]">
+            Removed from the theme file. Products still pointing at it keep their own copy until reassigned.
+          </p>
+          <div className="mt-4 flex gap-2">
+            <Button variant="danger" onClick={() => remove(confirmDelete)} disabled={!!busy}>
+              {busy === 'delete' ? <Spinner /> : <Trash2 className="h-4 w-4" />} Delete
+            </Button>
+            <Button variant="secondary" onClick={() => setConfirmDelete(null)} disabled={!!busy}>Cancel</Button>
+          </div>
+        </Modal>
+      )}
+    </div>
+  )
+
+  /* ─────────────────────────── list ─────────────────────────── */
+  return (
+    <div className="mx-auto max-w-[1480px] space-y-4 px-3 py-3 sm:px-4 sm:py-4 lg:px-6">
+      {writeDialog}
       {viewing && (
         <Modal open onClose={() => setViewing(null)} title={`${viewing.count} product${viewing.count === 1 ? '' : 's'} using ${viewing.name}`} width={620}>
           {!viewing.products.length
@@ -1014,27 +1040,6 @@ export default function SizeChartsPage() {
               </div>}
         </Modal>
       )}
-
-      {confirmDelete && (
-        <Modal open onClose={() => setConfirmDelete(null)} title="Delete this chart?">
-          <p className="text-sm text-[var(--text-secondary)]">
-            Removed from the theme file. Products still pointing at it keep their own copy until reassigned.
-          </p>
-          <div className="mt-4 flex gap-2">
-            <Button variant="danger" onClick={() => remove(confirmDelete)} disabled={!!busy}>
-              {busy === 'delete' ? <Spinner /> : <Trash2 className="h-4 w-4" />} Delete
-            </Button>
-            <Button variant="secondary" onClick={() => setConfirmDelete(null)} disabled={!!busy}>Cancel</Button>
-          </div>
-        </Modal>
-      )}
-    </div>
-  )
-
-  /* ─────────────────────────── list ─────────────────────────── */
-  return (
-    <div className="mx-auto max-w-[1480px] space-y-4 px-3 py-3 sm:px-4 sm:py-4 lg:px-6">
-      {writeDialog}
       <header className="flex flex-wrap items-center gap-1.5 sm:gap-2">
         <div className="mr-auto py-1 sm:py-2">
           <h2 className="font-display text-xl font-semibold tracking-tight sm:text-3xl">A better fit, every product.</h2>
