@@ -1,7 +1,7 @@
 'use client'
 
 import { useEffect, useMemo, useState } from 'react'
-import { Search, Plus, Save, Trash2, AlertTriangle, RotateCcw, X, Upload, Copy, ArrowLeft, Wrench, Pencil, History as HistoryIcon } from 'lucide-react'
+import { Search, Plus, Save, Trash2, AlertTriangle, RotateCcw, X, Upload, Copy, ArrowLeft, Wrench, Pencil, Maximize2, Download, History as HistoryIcon } from 'lucide-react'
 import { Spinner } from '@/components/ui/Spinner'
 import { EmptyState } from '@/components/ui/EmptyState'
 import { useToast } from '@/components/ui/Toast'
@@ -10,6 +10,7 @@ import { Modal } from '@/components/ui/Modal'
 import { Tabs } from '@/components/ui/Tabs'
 import { Checkbox } from '@/components/ui/Checkbox'
 import { Sheet } from '@/components/ui/Sheet'
+import { RuleValueInput } from '@/components/size-charts/RuleValueInput'
 import {
   orderSizes, normaliseHeader, normaliseSize, newChartId,
   RULE_LABELS, RULE_PLACEHOLDERS,
@@ -122,6 +123,9 @@ export default function SizeChartsPage() {
   const [q, setQ] = useState('')
   const [draft, setDraft] = useState<Draft | null>(null)
   const [tableOpen, setTableOpen] = useState(false)
+  const [bigEditor, setBigEditor] = useState(false)
+  const [importOpen, setImportOpen] = useState(false)
+  const [importText, setImportText] = useState('')
   const [statusFilter, setStatusFilter] = useState<'all' | 'draft' | 'assigned' | 'unassigned'>('all')
   const [busy, setBusy] = useState<null | 'save' | 'publish' | 'apply' | 'delete' | 'drift' | 'resync'>(null)
   const [confirmDelete, setConfirmDelete] = useState<string | null>(null)
@@ -235,6 +239,74 @@ export default function SizeChartsPage() {
     })
     show(`Pasted ${body.length} row${body.length === 1 ? '' : 's'} × ${widest} column${widest === 1 ? '' : 's'}`)
     return true
+  }
+
+  /** Replace the whole grid from a pasted or uploaded table. Unlike pasteBlock, which fills from
+   *  one cell, this reads the first row as the measurement names and the first column as the sizes,
+   *  because that is the shape of any table someone exports. Tabs or commas both work — a CSV and a
+   *  spreadsheet copy differ only in the separator. */
+  function importTable(text: string): boolean {
+    const lines = text.replace(/\r\n?/g, '\n').trim().split('\n').filter(l => l.trim())
+    if (lines.length < 2) { show('Need a heading row and at least one size row', { tone: 'error' }); return false }
+    const sep = lines[0].includes('\t') ? '\t' : ','
+    const split = (l: string) => l.split(sep).map(c => c.trim().replace(/^"|"$/g, ''))
+
+    const head = split(lines[0])
+    const newHeaders = head.slice(1).map(normaliseHeader).filter(Boolean)
+    if (!newHeaders.length) { show('No measurement names in the first row', { tone: 'error' }); return false }
+
+    const newSizes: string[] = []
+    const cells: Record<string, Record<string, string>> = {}
+    for (const line of lines.slice(1)) {
+      const row = split(line)
+      const size = normaliseSize(row[0] ?? '')
+      if (!size) continue
+      newSizes.push(size)
+      cells[size] = Object.fromEntries(newHeaders.map((h, k) => [h, (row[k + 1] ?? '').trim()]))
+    }
+    if (!newSizes.length) { show('No size rows found', { tone: 'error' }); return false }
+
+    setDraft(d => d && ({ ...d, sizes: newSizes.join(', '), headers: newHeaders.join(', '), cells }))
+    show(`Imported ${newSizes.length} sizes × ${newHeaders.length} measurements`)
+    return true
+  }
+
+  /** The editable grid. Rendered both in the side panel and in the enlarged editor, so the two
+   *  can never drift apart. */
+  function measureGrid() {
+    return (
+      <div className="overflow-x-auto rounded-xl border border-[var(--border-soft)]">
+        <table className="w-full text-[13px] tabular-nums">
+          <caption className="sr-only">Edit size measurements in inches</caption>
+          <thead className="bg-[var(--bg-page-alt)]">
+            <tr>
+              <th className="whitespace-nowrap px-2 py-2 text-left text-[10px] font-semibold uppercase tracking-wide text-[var(--text-mid)]">Size</th>
+              {headers.map(h => <th key={h} className="px-2 py-2 text-left text-[10px] font-semibold uppercase tracking-wide text-[var(--text-mid)]">{h}</th>)}
+            </tr>
+          </thead>
+          <tbody>
+            {sizes.map((sz, rowIdx) => (
+              <tr key={sz} className="border-t border-[var(--border-soft)]">
+                <td className="whitespace-nowrap px-2 py-1 font-semibold text-[var(--text-primary)]">{sz}</td>
+                {headers.map((h, colIdx) => (
+                  <td key={h} className="px-1 py-1">
+                    <input aria-label={`${sz} ${h} in inches`} value={cell(sz, h)}
+                      onChange={e => setCell(sz, h, e.target.value)}
+                      onPaste={e => {
+                        const text = e.clipboardData.getData('text/plain')
+                        if (pasteBlock(text, rowIdx, colIdx)) e.preventDefault()
+                      }}
+                      placeholder={'35" - 36"'}
+                      className="min-h-[40px] w-full min-w-[92px] rounded-md border border-transparent bg-transparent px-1.5 py-1.5 text-[13px] text-[var(--text-primary)] hover:border-[var(--border-soft)] focus:border-[var(--brand-primary)] focus:bg-[var(--brand-tint)] focus:outline-none" />
+                  </td>
+                ))}
+              </tr>
+            ))}
+            {!sizes.length && <tr><td colSpan={headers.length + 1} className="px-3 py-8 text-center text-[var(--text-tertiary)]">Add sizes above.</td></tr>}
+          </tbody>
+        </table>
+      </div>
+    )
   }
 
   const open = (c?: ChartRow) => {
@@ -352,7 +424,7 @@ export default function SizeChartsPage() {
       {writeDialog}
       <div className="top-0 z-20 mb-4 flex flex-wrap items-center gap-1.5 rounded-xl border border-[var(--border-primary)] bg-[var(--bg-white)] p-2 shadow-[var(--shadow-sm)] sm:mb-6 sm:gap-2 sm:p-3 sm:sticky">
         <Button size="sm" variant="secondary" className={TOOLBTN} onClick={() => setDraft(null)} title="Back to all charts">
-          <ArrowLeft className="h-4 w-4" /> <span className="sm:hidden">All</span><span className="hidden sm:inline">All charts</span>
+          <ArrowLeft className="h-4 w-4" /> <span>{'All'}<span className="hidden sm:inline"> charts</span></span>
         </Button>
         <span className="ml-auto" />
         {!draft.isNew && (
@@ -361,10 +433,10 @@ export default function SizeChartsPage() {
           </Button>
         )}
         <Button size="sm" variant="secondary" className={TOOLBTN} onClick={() => setConfirmWrite({ title: 'Save this draft?', detail: 'Save these measurements and conditions in Shopify. The storefront stays unchanged.', run: () => submit('save') })} disabled={!!busy}>
-          {busy === 'save' ? <Spinner /> : <Save className="h-4 w-4" />} Save<span className="hidden sm:inline"> draft</span>
+          {busy === 'save' ? <Spinner /> : <Save className="h-4 w-4" />} <span>Save<span className="hidden sm:inline"> draft</span></span>
         </Button>
         <Button size="sm" className={TOOLBTN} onClick={() => setConfirmWrite({ title: 'Publish this size chart?', detail: `Update the chart in ${data?.theme || 'the configured theme'} and refresh every product already using it. Shoppers will see these measurements.`, run: () => submit('publish') })} disabled={!!busy}>
-          {busy === 'publish' ? <Spinner /> : <Upload className="h-4 w-4" />} Publish<span className="hidden sm:inline"> to site</span>
+          {busy === 'publish' ? <Spinner /> : <Upload className="h-4 w-4" />} <span>Publish<span className="hidden sm:inline"> to site</span></span>
         </Button>
         {!draft.isNew && (
           <Button size="sm" variant="secondary" className={TOOLBTN + ' text-red-600'} onClick={() => setConfirmDelete(draft.id)} disabled={!!busy}>
@@ -398,7 +470,7 @@ export default function SizeChartsPage() {
               </p>
             </div>
             {/* Always reachable on touch; on a pointer device it fades in with the section. */}
-            <Button size="sm" variant="secondary" className={TOOLBTN + ' opacity-100 transition-opacity sm:opacity-0 sm:group-hover:opacity-100 sm:group-focus-within:opacity-100'}
+            <Button size="sm" variant="secondary" className={TOOLBTN + ''}
               onClick={() => setTableOpen(true)}>
               <Pencil className="h-4 w-4" /> Edit table
             </Button>
@@ -417,7 +489,7 @@ export default function SizeChartsPage() {
               <tbody>
                 {sizes.map(sz => (
                   <tr key={sz} className="border-t border-[var(--border-soft)]">
-                    <td className="px-2 py-2 font-semibold text-[var(--text-primary)] sm:px-3">{sz}</td>
+                    <td className="whitespace-nowrap px-2 py-2 font-semibold text-[var(--text-primary)] sm:px-3">{sz}</td>
                     {headers.map(h => (
                       <td key={h} className="px-2 py-2 text-[var(--text-secondary)] sm:px-3">{cell(sz, h) || <span className="text-[var(--text-tertiary)]">—</span>}</td>
                     ))}
@@ -443,7 +515,7 @@ export default function SizeChartsPage() {
               </button>
             </div>
 
-            <div className="min-h-0 flex-1 space-y-4 overflow-y-auto px-4 py-4 sm:px-5">
+            <div className="min-h-0 flex-1 space-y-4 overflow-y-auto px-4 pb-6 pt-4 sm:px-5">
               <label className="block text-sm">
                 <span className="mb-1 block text-[var(--text-mid)]">Size range</span>
                 <input value={draft.sizes} onChange={e => setDraft(d => d && ({ ...d, sizes: e.target.value }))} className={FIELD} />
@@ -460,37 +532,7 @@ export default function SizeChartsPage() {
                   Values are in inches; the storefront converts to centimetres on its own.
                   <span className="ml-1 text-[var(--text-mid)]">Paste a block straight from Excel or Sheets and it fills the grid.</span>
                 </p>
-                <div className="overflow-x-auto rounded-xl border border-[var(--border-soft)]">
-                  <table className="w-full text-[13px] tabular-nums">
-                    <caption className="sr-only">Edit size measurements in inches</caption>
-                    <thead className="bg-[var(--bg-page-alt)]">
-                      <tr>
-                        <th className="px-2 py-2 text-left text-[10px] font-semibold uppercase tracking-wide text-[var(--text-mid)]">Size</th>
-                        {headers.map(h => <th key={h} className="px-2 py-2 text-left text-[10px] font-semibold uppercase tracking-wide text-[var(--text-mid)]">{h}</th>)}
-                      </tr>
-                    </thead>
-                    <tbody>
-                      {sizes.map((sz, rowIdx) => (
-                        <tr key={sz} className="border-t border-[var(--border-soft)]">
-                          <td className="px-2 py-1 font-semibold text-[var(--text-primary)]">{sz}</td>
-                          {headers.map((h, colIdx) => (
-                            <td key={h} className="px-1 py-1">
-                              <input aria-label={`${sz} ${h} in inches`} value={cell(sz, h)}
-                                onChange={e => setCell(sz, h, e.target.value)}
-                                onPaste={e => {
-                                  const text = e.clipboardData.getData('text/plain')
-                                  if (pasteBlock(text, rowIdx, colIdx)) e.preventDefault()
-                                }}
-                                placeholder={'35" - 36"'}
-                                className="min-h-[40px] w-full min-w-[92px] rounded-md border border-transparent bg-transparent px-1.5 py-1.5 text-[13px] text-[var(--text-primary)] hover:border-[var(--border-soft)] focus:border-[var(--brand-primary)] focus:bg-[var(--brand-tint)] focus:outline-none" />
-                            </td>
-                          ))}
-                        </tr>
-                      ))}
-                      {!sizes.length && <tr><td colSpan={headers.length + 1} className="px-3 py-8 text-center text-[var(--text-tertiary)]">Add sizes above.</td></tr>}
-                    </tbody>
-                  </table>
-                </div>
+                {measureGrid()}
               </div>
 
               <label className="block text-sm">
@@ -500,6 +542,14 @@ export default function SizeChartsPage() {
             </div>
 
             <div className="border-t border-[var(--border-soft)] px-4 py-3 sm:px-5">
+              <div className="mb-2 flex items-center gap-1.5">
+                <Button size="sm" variant="secondary" className={TOOLBTN + ' flex-1'} onClick={() => setBigEditor(true)}>
+                  <Maximize2 className="h-4 w-4" /> Enlarge
+                </Button>
+                <Button size="sm" variant="secondary" className={TOOLBTN + ' flex-1'} onClick={() => { setImportText(''); setImportOpen(true) }}>
+                  <Download className="h-4 w-4" /> Import table
+                </Button>
+              </div>
               <Button size="sm" className={TOOLBTN + ' w-full'} onClick={() => setTableOpen(false)}>Done</Button>
               <p className="mt-2 text-[11px] text-[var(--text-mid)]">Changes are kept here. Use Save or Publish at the top to write them to Shopify.</p>
             </div>
@@ -521,27 +571,30 @@ export default function SizeChartsPage() {
             ))}
           </div>
 
+          {/* Grid, not wrap: the remove button used to drop onto its own line and leave a hole. */}
           {draft.rules.map((r, i) => (
-            <div key={i} className="mb-2 flex flex-wrap items-center gap-2 rounded-xl border border-[var(--border-soft)] bg-[var(--bg-page-alt)] p-2.5">
+            <div key={i} className="mb-2 grid grid-cols-[1fr_auto] items-start gap-2 rounded-xl border border-[var(--border-soft)] bg-[var(--bg-page-alt)] p-2.5 sm:grid-cols-[minmax(8.5rem,auto)_minmax(0,1fr)_auto]">
               <select
                 aria-label={`Condition ${i + 1} type`}
                 value={r.kind}
-                onChange={e => { setDraft(d => d && ({ ...d, rules: d.rules.map((x, j) => j === i ? { ...x, kind: e.target.value as RuleKind } : x) })); setMatched(null) }}
-                className="rounded-lg border border-[var(--border-primary)] bg-[var(--bg-white)] px-2.5 py-2 text-sm text-[var(--text-primary)]"
+                onChange={e => { setDraft(d => d && ({ ...d, rules: d.rules.map((x, j) => j === i ? { ...x, kind: e.target.value as RuleKind, value: '' } : x) })); setMatched(null) }}
+                className="min-h-[42px] w-full rounded-lg border border-[var(--border-primary)] bg-[var(--bg-white)] px-2.5 py-2 text-sm text-[var(--text-primary)]"
               >
                 {(Object.keys(RULE_LABELS) as RuleKind[]).map(k => <option key={k} value={k}>{RULE_LABELS[k]}</option>)}
               </select>
-              {r.kind !== 'all' && (
-                <input
-                  aria-label={`Condition ${i + 1} value`}
-                  value={r.value}
-                  onChange={e => { setDraft(d => d && ({ ...d, rules: d.rules.map((x, j) => j === i ? { ...x, value: e.target.value } : x) })); setMatched(null) }}
-                  placeholder={RULE_PLACEHOLDERS[r.kind]}
-                  className={FIELD + ' min-w-[12rem] flex-1'}
-                />
-              )}
+              {r.kind !== 'all'
+                ? <div className="col-span-2 sm:col-span-1">
+                    <RuleValueInput
+                      kind={r.kind}
+                      value={r.value}
+                      placeholder={RULE_PLACEHOLDERS[r.kind]}
+                      className={FIELD + ' min-h-[42px] w-full'}
+                      onChange={v => { setDraft(d => d && ({ ...d, rules: d.rules.map((x, j) => j === i ? { ...x, value: v } : x) })); setMatched(null) }}
+                    />
+                  </div>
+                : <div className="hidden sm:block" />}
               <button onClick={() => { setDraft(d => d && ({ ...d, rules: d.rules.filter((_, j) => j !== i) })); setMatched(null) }}
-                className="flex min-h-[44px] min-w-[44px] items-center justify-center rounded-md text-[var(--text-tertiary)] transition-colors hover:bg-[var(--error-bg)] hover:text-[var(--error-text)]" aria-label={`Remove condition ${i + 1}`}>
+                className="flex min-h-[42px] min-w-[42px] items-center justify-center self-start rounded-md text-[var(--text-tertiary)] transition-colors hover:bg-[var(--error-bg)] hover:text-[var(--error-text)]" aria-label={`Remove condition ${i + 1}`}>
                 <X className="h-4 w-4" />
               </button>
             </div>
@@ -661,6 +714,59 @@ export default function SizeChartsPage() {
         </Modal>
       )}
 
+      {bigEditor && (
+        <Modal open onClose={() => setBigEditor(false)} title="Size table" width={1100}>
+          <p className="mb-3 text-[13px] text-[var(--text-secondary)]">
+            The same grid with room to work. Paste a block from Excel or Sheets into any cell and it fills from there.
+          </p>
+          <div className="mb-3 grid gap-3 sm:grid-cols-2">
+            <label className="block text-sm">
+              <span className="mb-1 block text-[var(--text-mid)]">Size range</span>
+              <input value={draft.sizes} onChange={e => setDraft(d => d && ({ ...d, sizes: e.target.value }))} className={FIELD} />
+            </label>
+            <label className="block text-sm">
+              <span className="mb-1 block text-[var(--text-mid)]">Measurements</span>
+              <input value={draft.headers} onChange={e => setDraft(d => d && ({ ...d, headers: e.target.value }))} className={FIELD + ' uppercase'} />
+            </label>
+          </div>
+          {measureGrid()}
+          <div className="mt-4 flex justify-end">
+            <Button size="sm" className={TOOLBTN} onClick={() => setBigEditor(false)}>Back to normal size</Button>
+          </div>
+        </Modal>
+      )}
+
+      {importOpen && (
+        <Modal open onClose={() => setImportOpen(false)} title="Import a table" width={640}>
+          <p className="text-[13px] text-[var(--text-secondary)]">
+            Upload a CSV, or paste the block straight out of Excel, Sheets or Numbers. The first row is
+            read as the measurement names and the first column as the sizes, so paste the whole table
+            including its headings. This replaces the current grid.
+          </p>
+          <label className="mt-4 block text-sm">
+            <span className="mb-1 block text-[var(--text-mid)]">CSV or TSV file</span>
+            <input type="file" accept=".csv,.tsv,.txt,text/csv,text/tab-separated-values,text/plain"
+              onChange={async e => {
+                const f = e.target.files?.[0]
+                if (f) setImportText(await f.text())
+              }}
+              className="block w-full text-[13px] text-[var(--text-secondary)] file:mr-3 file:rounded-lg file:border file:border-[var(--border-primary)] file:bg-[var(--bg-white)] file:px-3 file:py-1.5 file:text-[13px] file:font-semibold" />
+          </label>
+          <label className="mt-4 block text-sm">
+            <span className="mb-1 block text-[var(--text-mid)]">…or paste it here</span>
+            <textarea value={importText} onChange={e => setImportText(e.target.value)} rows={8}
+              placeholder={'SIZE\tWAIST\tHIP\nS\t29" - 31"\t35" - 36"'}
+              className={FIELD + ' font-mono text-[12px]'} />
+          </label>
+          <div className="mt-4 flex flex-wrap gap-2">
+            <Button size="sm" className={TOOLBTN} disabled={!importText.trim()} onClick={() => {
+              if (importTable(importText)) { setImportOpen(false); setImportText('') }
+            }}>Import</Button>
+            <Button size="sm" variant="secondary" className={TOOLBTN} onClick={() => setImportOpen(false)}>Cancel</Button>
+          </div>
+        </Modal>
+      )}
+
       {confirmDelete && (
         <Modal open onClose={() => setConfirmDelete(null)} title="Delete this chart?">
           <p className="text-sm text-[var(--text-secondary)]">
@@ -689,7 +795,7 @@ export default function SizeChartsPage() {
         </div>
         <div className="flex w-full items-center gap-1.5 sm:w-auto sm:gap-2">
           <Button size="sm" variant="secondary" className={TOOLBTN + ' flex-1 sm:flex-none'} onClick={checkDrift} disabled={!data || !!busy}>
-            {busy === 'drift' ? <Spinner /> : <Wrench className="h-4 w-4" />} <span className="hidden sm:inline">Check for </span>Drift
+            {busy === 'drift' ? <Spinner /> : <Wrench className="h-4 w-4" />} <span><span className="hidden sm:inline">Check for </span>Drift</span>
           </Button>
           <Button size="sm" variant="secondary" className={TOOLBTN + ' flex-1 sm:flex-none'} onClick={load} disabled={!data}><RotateCcw className="h-4 w-4" /> Refresh</Button>
           <Button size="sm" className={TOOLBTN + ' flex-1 sm:flex-none'} onClick={() => open()}><Plus className="h-4 w-4" /> New chart</Button>

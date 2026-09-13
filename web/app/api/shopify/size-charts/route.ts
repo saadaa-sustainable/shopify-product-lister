@@ -328,18 +328,56 @@ export async function POST(req: Request) {
   if (!sessionUser && !isCron) return NextResponse.json({ error: 'Unauthorized' }, { status: 401 })
   const user = sessionUser ?? { name: 'Nightly job', role: 'system' }
 
-  const body = (await req.json()) as { action?: unknown; id?: unknown; table?: unknown; rules?: unknown; match?: unknown }
+  const body = (await req.json()) as { action?: unknown; id?: unknown; table?: unknown; rules?: unknown; match?: unknown; kind?: unknown; q?: unknown }
   const action = typeof body.action === 'string' ? body.action : 'save'
   const id = typeof body.id === 'string' ? body.id.trim() : ''
   const mode: MatchMode = body.match === 'all' ? 'all' : 'any'
   const rules = Array.isArray(body.rules)
     ? (body.rules as ChartRule[]).filter(r => r?.kind && typeof r.value === 'string' && r.value.trim())
     : []
-  if (!id && action !== 'drift' && action !== 'resync' && action !== 'reapply') return NextResponse.json({ error: 'Missing chart id' }, { status: 400 })
+  if (!id && action !== 'drift' && action !== 'resync' && action !== 'reapply' && action !== 'suggest') return NextResponse.json({ error: 'Missing chart id' }, { status: 400 })
 
   if (isCron && action !== 'reapply') return NextResponse.json({ error: 'The scheduled job may only re-apply' }, { status: 403 })
 
   const client = clientFromEnv()
+
+  /* suggest — the real values a condition can take, so nobody has to guess a tag's exact spelling.
+     Read only. Tags, types and vendors come from Shopify's own distinct-value queries; collections
+     and products are searched by title because there are too many to list. */
+  if (action === 'suggest') {
+    const kind = typeof body.kind === 'string' ? body.kind : ''
+    const term = typeof body.q === 'string' ? body.q.trim() : ''
+    try {
+      if (kind === 'tag') {
+        const d = await client.graphql<{ productTags: { nodes: string[] } }>(`{ productTags(first: 250) { nodes } }`)
+        return NextResponse.json({ options: d.productTags.nodes.map(v => ({ value: v, label: v })) })
+      }
+      if (kind === 'type') {
+        const d = await client.graphql<{ productTypes: { nodes: string[] } }>(`{ productTypes(first: 250) { nodes } }`)
+        return NextResponse.json({ options: d.productTypes.nodes.filter(Boolean).map(v => ({ value: v, label: v })) })
+      }
+      if (kind === 'vendor') {
+        const d = await client.graphql<{ productVendors: { nodes: string[] } }>(`{ productVendors(first: 250) { nodes } }`)
+        return NextResponse.json({ options: d.productVendors.nodes.filter(Boolean).map(v => ({ value: v, label: v })) })
+      }
+      if (kind === 'collection') {
+        const d = await client.graphql<{ collections: { nodes: { handle: string; title: string }[] } }>(
+          `query($q: String) { collections(first: 100, query: $q, sortKey: TITLE) { nodes { handle title } } }`,
+          { q: term ? `title:*${term}*` : null })
+        // The rule stores a handle; the editor shows the title, which is what people recognise.
+        return NextResponse.json({ options: d.collections.nodes.map(c => ({ value: c.handle, label: c.title })) })
+      }
+      if (kind === 'product') {
+        const d = await client.graphql<{ products: { nodes: { handle: string; title: string }[] } }>(
+          `query($q: String) { products(first: 100, query: $q, sortKey: TITLE) { nodes { handle title } } }`,
+          { q: term ? `status:ACTIVE AND title:*${term}*` : 'status:ACTIVE' })
+        return NextResponse.json({ options: d.products.nodes.map(c => ({ value: c.handle, label: c.title })) })
+      }
+      return NextResponse.json({ options: [] })
+    } catch (e) {
+      return NextResponse.json({ error: e instanceof Error ? e.message : 'Could not load suggestions' }, { status: 502 })
+    }
+  }
 
   /* history — the timeline for one chart. Read only, needs no theme. */
   if (action === 'history') {

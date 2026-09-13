@@ -1,0 +1,117 @@
+'use client'
+
+import { useEffect, useMemo, useRef, useState } from 'react'
+import { Spinner } from '@/components/ui/Spinner'
+import type { RuleKind } from '@/lib/size-charts'
+
+interface Option { value: string; label: string }
+
+/** Values that exist in the shop, so a condition is never a guess at a tag's exact spelling.
+ *
+ *  Tags, types and vendors are a fixed list Shopify can hand over whole, so they are fetched once
+ *  and filtered here. Collections and products are far too many for that, so each keystroke is
+ *  searched server-side, debounced. The rule stores a handle for those two but shows the title,
+ *  because a handle is not what anyone recognises.
+ */
+const LOCAL_KINDS: RuleKind[] = ['tag', 'type', 'vendor']
+const REMOTE_KINDS: RuleKind[] = ['collection', 'product']
+
+export function RuleValueInput({ kind, value, placeholder, className, onChange }: {
+  kind: RuleKind
+  value: string
+  placeholder?: string
+  className?: string
+  onChange: (v: string) => void
+}) {
+  const [options, setOptions] = useState<Option[] | null>(null)
+  const [loading, setLoading] = useState(false)
+  const [openList, setOpenList] = useState(false)
+  const [error, setError] = useState<string | null>(null)
+  const box = useRef<HTMLDivElement>(null)
+
+  const supported = LOCAL_KINDS.includes(kind) || REMOTE_KINDS.includes(kind)
+  const remote = REMOTE_KINDS.includes(kind)
+
+  // Refetch when the kind changes; for the remote kinds, also as the term changes.
+  useEffect(() => {
+    if (!supported) { setOptions(null); return }
+    let cancelled = false
+    const run = async () => {
+      setLoading(true); setError(null)
+      try {
+        const res = await fetch('/api/shopify/size-charts', {
+          method: 'POST',
+          headers: { 'Content-Type': 'application/json' },
+          body: JSON.stringify({ action: 'suggest', id: 'suggest', kind, q: remote ? value : '' }),
+        })
+        const j = await res.json()
+        if (cancelled) return
+        if (!res.ok) { setError(j.error || 'Could not load values'); setOptions([]); return }
+        setOptions(j.options ?? [])
+      } catch (e) {
+        if (!cancelled) { setError(e instanceof Error ? e.message : 'Could not load values'); setOptions([]) }
+      } finally {
+        if (!cancelled) setLoading(false)
+      }
+    }
+    const t = setTimeout(run, remote ? 250 : 0)
+    return () => { cancelled = true; clearTimeout(t) }
+  }, [kind, supported, remote, remote ? value : ''])
+
+  useEffect(() => {
+    const away = (e: MouseEvent) => { if (box.current && !box.current.contains(e.target as Node)) setOpenList(false) }
+    document.addEventListener('mousedown', away)
+    return () => document.removeEventListener('mousedown', away)
+  }, [])
+
+  // The remote kinds are already filtered by the server; filtering again would fight the search.
+  const shown = useMemo(() => {
+    if (!options) return []
+    if (remote) return options.slice(0, 50)
+    const term = value.trim().toLowerCase()
+    const list = term ? options.filter(o => o.label.toLowerCase().includes(term)) : options
+    return list.slice(0, 50)
+  }, [options, value, remote])
+
+  const exact = !!options?.some(o => o.value.toLowerCase() === value.trim().toLowerCase())
+  const current = options?.find(o => o.value === value)
+
+  return (
+    <div ref={box} className="relative min-w-[12rem] flex-1">
+      <input
+        aria-label={`Condition value`}
+        value={value}
+        onChange={e => { onChange(e.target.value); setOpenList(true) }}
+        onFocus={() => setOpenList(true)}
+        placeholder={placeholder}
+        className={className}
+        autoComplete="off"
+      />
+      {supported && value.trim() && !loading && (
+        exact
+          ? <p className="mt-1 text-[11px] text-[var(--success-text)]">
+              Matches {current && current.label !== current.value ? `“${current.label}”` : 'an existing value'}
+            </p>
+          : <p className="mt-1 text-[11px] text-[var(--warning-text)]">No match found — nothing in the shop uses this exact value</p>
+      )}
+      {error && <p className="mt-1 text-[11px] text-[var(--error-text)]">{error}</p>}
+
+      {supported && openList && (
+        <div className="absolute left-0 right-0 top-full z-30 mt-1 max-h-64 overflow-y-auto rounded-xl border border-[var(--border-primary)] bg-[var(--bg-white)] py-1 shadow-[var(--shadow-sm)]">
+          {loading && <div className="flex items-center gap-2 px-3 py-2 text-[12px] text-[var(--text-mid)]"><Spinner /> Loading…</div>}
+          {!loading && !shown.length && (
+            <p className="px-3 py-2 text-[12px] text-[var(--text-mid)]">No match found</p>
+          )}
+          {!loading && shown.map(o => (
+            <button key={o.value} type="button"
+              onClick={() => { onChange(o.value); setOpenList(false) }}
+              className="block w-full truncate px-3 py-2 text-left text-[13px] text-[var(--text-primary)] hover:bg-[var(--brand-tint)]">
+              {o.label}
+              {o.label !== o.value && <span className="ml-2 text-[11px] text-[var(--text-tertiary)]">{o.value}</span>}
+            </button>
+          ))}
+        </div>
+      )}
+    </div>
+  )
+}
