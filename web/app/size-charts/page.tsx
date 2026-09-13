@@ -813,8 +813,13 @@ export default function SizeChartsPage() {
               <div className="-mx-3 flex items-center gap-1 border-t border-[var(--border-soft)] px-3 pt-2 sm:mx-0 sm:shrink-0 sm:border-0 sm:px-0 sm:pt-0"
                 onClick={e => e.stopPropagation()}>
                 <Button size="sm" variant="secondary" className={TOOLBTN + ' flex-1 sm:flex-none'} onClick={() => open(c)}>Edit chart</Button>
-                <button onClick={() => setConfirmWrite({ title: 'Duplicate this chart?', detail: 'Create a separate draft copy in Shopify. No products will be reassigned.', run: () => rowAction('duplicate', [c.id]) })} disabled={!!busy} className={LINK}>Duplicate</button>
-                <button onClick={() => setConfirmDelete(c.id)} disabled={!!busy} className={LINK_DANGER}>Delete</button>
+                {/* Icon-only on a phone so Edit chart gets the width; labelled from sm up. */}
+                <button onClick={() => setConfirmWrite({ title: 'Duplicate this chart?', detail: 'Create a separate draft copy in Shopify. No products will be reassigned.', run: () => rowAction('duplicate', [c.id]) })} disabled={!!busy} className={LINK} title="Duplicate">
+                  <Copy className="h-4 w-4 sm:hidden" /><span className="hidden sm:inline">Duplicate</span>
+                </button>
+                <button onClick={() => setConfirmDelete(c.id)} disabled={!!busy} className={LINK_DANGER} title="Delete">
+                  <Trash2 className="h-4 w-4 sm:hidden" /><span className="hidden sm:inline">Delete</span>
+                </button>
               </div>
             </div>
           ))}
