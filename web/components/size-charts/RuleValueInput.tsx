@@ -88,7 +88,7 @@ export function RuleValueInput({ kind, value, placeholder, className, onChange }
   const current = options?.find(o => o.value === value)
 
   return (
-    <div ref={box} className="relative min-w-[12rem] flex-1">
+    <div ref={box} className="relative min-w-0 flex-1">
       <input
         aria-label={`Condition value`}
         value={value}

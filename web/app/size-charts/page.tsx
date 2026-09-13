@@ -130,6 +130,8 @@ export default function SizeChartsPage() {
   const [importPaste, setImportPaste] = useState(false)
   /** Index of the condition whose picker is open — collections and products are browsed, not typed. */
   const [pickerFor, setPickerFor] = useState<number | null>(null)
+  /** Right-click menu over the grid: which cell it was opened on, and where to draw it. */
+  const [gridMenu, setGridMenu] = useState<{ x: number; y: number; row: number; col: number } | null>(null)
   const [statusFilter, setStatusFilter] = useState<'all' | 'draft' | 'assigned' | 'unassigned'>('all')
   const [busy, setBusy] = useState<null | 'save' | 'publish' | 'apply' | 'delete' | 'drift' | 'resync'>(null)
   const [confirmDelete, setConfirmDelete] = useState<string | null>(null)
@@ -264,7 +266,7 @@ export default function SizeChartsPage() {
     for (const line of lines.slice(1)) {
       const row = split(line)
       const size = normaliseSize(row[0] ?? '')
-      if (!size) continue
+      if (!size || size === '-') continue   // an empty corner cell exports as a dash
       newSizes.push(size)
       cells[size] = Object.fromEntries(newHeaders.map((h, k) => [h, (row[k + 1] ?? '').trim()]))
     }
@@ -275,40 +277,160 @@ export default function SizeChartsPage() {
     return true
   }
 
-  /** The editable grid. Rendered both in the side panel and in the enlarged editor, so the two
-   *  can never drift apart. */
+  /* ── grid structure ────────────────────────────────────────────────────────
+   *  Sizes and measurements are stored as comma-separated strings, so every structural edit
+   *  rewrites those two strings and moves the affected cells. Renaming is the fiddly one: the cell
+   *  map is keyed by name, so a rename has to carry the values across or they are orphaned. */
+
+  function applyGrid(nextSizes: string[], nextHeaders: string[], nextCells: Record<string, Record<string, string>>) {
+    setDraft(d => d && ({ ...d, sizes: nextSizes.join(', '), headers: nextHeaders.join(', '), cells: nextCells }))
+  }
+  const cellsNow = () => (draft?.cells ?? {}) as Record<string, Record<string, string>>
+
+  /** A name nothing else is using, so a new row or column never collides with an existing key. */
+  function freshName(base: string, taken: string[]) {
+    if (!taken.includes(base)) return base
+    for (let n = 2; ; n++) if (!taken.includes(`${base} ${n}`)) return `${base} ${n}`
+  }
+
+  function insertRow(at: number) {
+    const name = freshName('NEW SIZE', sizes)
+    const next = [...sizes]; next.splice(at, 0, name)
+    applyGrid(next, headers, { ...cellsNow(), [name]: Object.fromEntries(headers.map(h => [h, ''])) })
+  }
+  function deleteRow(idx: number) {
+    const gone = sizes[idx]
+    const cells = { ...cellsNow() }; delete cells[gone]
+    applyGrid(sizes.filter((_, i) => i !== idx), headers, cells)
+  }
+  function insertCol(at: number) {
+    const name = freshName('MEASURE', headers)
+    const next = [...headers]; next.splice(at, 0, name)
+    const cells = Object.fromEntries(Object.entries(cellsNow()).map(([k, row]) => [k, { ...row, [name]: '' }]))
+    applyGrid(sizes, next, cells)
+  }
+  function deleteCol(idx: number) {
+    const gone = headers[idx]
+    const cells = Object.fromEntries(Object.entries(cellsNow()).map(([k, row]) => {
+      const copy = { ...row }; delete copy[gone]; return [k, copy]
+    }))
+    applyGrid(sizes, headers.filter((_, i) => i !== idx), cells)
+  }
+  function renameSize(idx: number, raw: string) {
+    const name = normaliseSize(raw)
+    const old = sizes[idx]
+    if (!name || name === old) return
+    const next = sizes.map((s2, i) => i === idx ? name : s2)
+    const cells = { ...cellsNow() }
+    cells[name] = cells[old] ?? {}
+    delete cells[old]
+    applyGrid(next, headers, cells)
+  }
+  function renameHeader(idx: number, raw: string) {
+    const name = normaliseHeader(raw)
+    const old = headers[idx]
+    if (!name || name === old) return
+    const next = headers.map((h, i) => i === idx ? name : h)
+    const cells = Object.fromEntries(Object.entries(cellsNow()).map(([k, row]) => {
+      const copy = { ...row }; copy[name] = copy[old] ?? ''; delete copy[old]; return [k, copy]
+    }))
+    applyGrid(sizes, next, cells)
+  }
+  function swapRows(a: number, b: number) {
+    if (b < 0 || b >= sizes.length) return
+    const next = [...sizes]; [next[a], next[b]] = [next[b], next[a]]
+    applyGrid(next, headers, cellsNow())
+  }
+  function swapCols(a: number, b: number) {
+    if (b < 0 || b >= headers.length) return
+    const next = [...headers]; [next[a], next[b]] = [next[b], next[a]]
+    applyGrid(sizes, next, cellsNow())
+  }
+  function clearValues(scope: 'row' | 'col' | 'all', idx: number) {
+    const cells = { ...cellsNow() }
+    if (scope === 'all') applyGrid(sizes, headers, Object.fromEntries(sizes.map(s2 => [s2, Object.fromEntries(headers.map(h => [h, '']))])))
+    else if (scope === 'row') { cells[sizes[idx]] = Object.fromEntries(headers.map(h => [h, ''])); applyGrid(sizes, headers, cells) }
+    else {
+      const h = headers[idx]
+      applyGrid(sizes, headers, Object.fromEntries(Object.entries(cells).map(([k, row]) => [k, { ...row, [h]: '' }])))
+    }
+  }
+  /** The whole table as TSV, so it round-trips through a spreadsheet or another chart. */
+  async function copyTable() {
+    const lines = [['SIZE', ...headers].join('\t'), ...sizes.map(s2 => [s2, ...headers.map(h => cell(s2, h))].join('\t'))]
+    try { await navigator.clipboard.writeText(lines.join('\n')); show('Table copied') }
+    catch { show('Could not reach the clipboard', { tone: 'error' }) }
+  }
+  async function pasteWholeTable() {
+    try {
+      const text = await navigator.clipboard.readText()
+      if (!text.trim()) { show('Clipboard is empty', { tone: 'error' }); return }
+      importTable(text)
+    } catch { show('Could not read the clipboard — paste into a cell instead', { tone: 'error' }) }
+  }
+
+  /** The editable grid. Rendered both in the side panel and enlarged, so the two cannot drift.
+   *  Headers and size labels are inputs, not text: renaming a column in Kiwi is a click, and the
+   *  comma fields above are for bulk edits, not for fixing one typo. */
   function measureGrid() {
+    const headCell = 'px-2 py-1 text-left text-[10px] font-semibold uppercase tracking-wide text-[var(--text-mid)]'
+    const nameInput = 'w-full min-w-[80px] rounded-md border border-transparent bg-transparent px-1.5 py-1 text-[11px] font-semibold uppercase text-[var(--text-mid)] hover:border-[var(--border-soft)] focus:border-[var(--brand-primary)] focus:bg-[var(--brand-tint)] focus:outline-none'
+    const openMenu = (e: React.MouseEvent, row: number, col: number) => {
+      e.preventDefault()
+      setGridMenu({ x: e.clientX, y: e.clientY, row, col })
+    }
     return (
-      <div className="overflow-x-auto rounded-xl border border-[var(--border-soft)]">
-        <table className="w-full text-[13px] tabular-nums">
-          <caption className="sr-only">Edit size measurements in inches</caption>
-          <thead className="bg-[var(--bg-page-alt)]">
-            <tr>
-              <th className="whitespace-nowrap px-2 py-2 text-left text-[10px] font-semibold uppercase tracking-wide text-[var(--text-mid)]">Size</th>
-              {headers.map(h => <th key={h} className="px-2 py-2 text-left text-[10px] font-semibold uppercase tracking-wide text-[var(--text-mid)]">{h}</th>)}
-            </tr>
-          </thead>
-          <tbody>
-            {sizes.map((sz, rowIdx) => (
-              <tr key={sz} className="border-t border-[var(--border-soft)]">
-                <td className="whitespace-nowrap px-2 py-1 font-semibold text-[var(--text-primary)]">{sz}</td>
+      <div>
+        <div className="overflow-x-auto rounded-xl border border-[var(--border-soft)]">
+          <table className="w-full text-[13px] tabular-nums">
+            <caption className="sr-only">Edit size measurements in inches. Right click a cell for row and column actions.</caption>
+            <thead className="bg-[var(--bg-page-alt)]">
+              <tr>
+                <th className={headCell + ' whitespace-nowrap'}>Size</th>
                 {headers.map((h, colIdx) => (
-                  <td key={h} className="px-1 py-1">
-                    <input aria-label={`${sz} ${h} in inches`} value={cell(sz, h)}
-                      onChange={e => setCell(sz, h, e.target.value)}
-                      onPaste={e => {
-                        const text = e.clipboardData.getData('text/plain')
-                        if (pasteBlock(text, rowIdx, colIdx)) e.preventDefault()
-                      }}
-                      placeholder={'35" - 36"'}
-                      className="min-h-[40px] w-full min-w-[92px] rounded-md border border-transparent bg-transparent px-1.5 py-1.5 text-[13px] text-[var(--text-primary)] hover:border-[var(--border-soft)] focus:border-[var(--brand-primary)] focus:bg-[var(--brand-tint)] focus:outline-none" />
-                  </td>
+                  <th key={colIdx} className={headCell} onContextMenu={e => openMenu(e, -1, colIdx)}>
+                    <input aria-label={`Measurement ${colIdx + 1} name`} defaultValue={h} key={h}
+                      onBlur={e => renameHeader(colIdx, e.target.value)}
+                      onKeyDown={e => { if (e.key === 'Enter') (e.target as HTMLInputElement).blur() }}
+                      className={nameInput} />
+                  </th>
                 ))}
               </tr>
-            ))}
-            {!sizes.length && <tr><td colSpan={headers.length + 1} className="px-3 py-8 text-center text-[var(--text-tertiary)]">Add sizes above.</td></tr>}
-          </tbody>
-        </table>
+            </thead>
+            <tbody>
+              {sizes.map((sz, rowIdx) => (
+                <tr key={rowIdx} className="border-t border-[var(--border-soft)]">
+                  <td className="px-1 py-1" onContextMenu={e => openMenu(e, rowIdx, -1)}>
+                    <input aria-label={`Size ${rowIdx + 1} name`} defaultValue={sz} key={sz}
+                      onBlur={e => renameSize(rowIdx, e.target.value)}
+                      onKeyDown={e => { if (e.key === 'Enter') (e.target as HTMLInputElement).blur() }}
+                      className={nameInput + ' text-[var(--text-primary)]'} />
+                  </td>
+                  {headers.map((h, colIdx) => (
+                    <td key={colIdx} className="px-1 py-1" onContextMenu={e => openMenu(e, rowIdx, colIdx)}>
+                      <input aria-label={`${sz} ${h} in inches`} value={cell(sz, h)}
+                        onChange={e => setCell(sz, h, e.target.value)}
+                        onPaste={e => {
+                          const text = e.clipboardData.getData('text/plain')
+                          if (pasteBlock(text, rowIdx, colIdx)) e.preventDefault()
+                        }}
+                        placeholder={'35" - 36"'}
+                        className="min-h-[38px] w-full min-w-[92px] rounded-md border border-transparent bg-transparent px-1.5 py-1.5 text-[13px] text-[var(--text-primary)] hover:border-[var(--border-soft)] focus:border-[var(--brand-primary)] focus:bg-[var(--brand-tint)] focus:outline-none" />
+                    </td>
+                  ))}
+                </tr>
+              ))}
+              {!sizes.length && <tr><td colSpan={headers.length + 1} className="px-3 py-8 text-center text-[var(--text-tertiary)]">No sizes yet — add a row.</td></tr>}
+            </tbody>
+          </table>
+        </div>
+
+        <div className="mt-2 flex flex-wrap items-center gap-1.5">
+          <Button size="sm" variant="secondary" className={TOOLBTN} onClick={() => insertRow(sizes.length)}><Plus className="h-4 w-4" /> row</Button>
+          <Button size="sm" variant="secondary" className={TOOLBTN} onClick={() => insertCol(headers.length)}><Plus className="h-4 w-4" /> column</Button>
+          <Button size="sm" variant="secondary" className={TOOLBTN} onClick={copyTable}><Copy className="h-4 w-4" /> Copy table</Button>
+          <span className="ml-auto text-[11px] text-[var(--text-mid)]">Right click a cell for row and column actions</span>
+        </div>
       </div>
     )
   }
@@ -799,6 +921,54 @@ export default function SizeChartsPage() {
           </p>
         </Modal>
       )}
+
+      {gridMenu && (() => {
+        const { row, col } = gridMenu
+        const hasRow = row >= 0, hasCol = col >= 0
+        const item = (label: string, run: () => void, disabled = false) => (
+          <button key={label} type="button" disabled={disabled}
+            onClick={() => { run(); setGridMenu(null) }}
+            className="block w-full px-3 py-1.5 text-left text-[13px] text-[var(--text-primary)] hover:bg-[var(--brand-tint)] disabled:cursor-not-allowed disabled:text-[var(--text-tertiary)] disabled:hover:bg-transparent">
+            {label}
+          </button>
+        )
+        return (
+          <>
+            {/* Click anywhere else, or scroll, and the menu goes — same as a native context menu. */}
+            <div className="fixed inset-0 z-[70]" onClick={() => setGridMenu(null)} onContextMenu={e => { e.preventDefault(); setGridMenu(null) }} />
+            <div role="menu" className="fixed z-[71] w-56 rounded-xl border border-[var(--border-primary)] bg-[var(--bg-white)] py-1 shadow-[var(--shadow-sm)]"
+              style={{ left: Math.min(gridMenu.x, window.innerWidth - 240), top: Math.min(gridMenu.y, window.innerHeight - 330) }}>
+              {item('Insert row above', () => insertRow(row), !hasRow)}
+              {item('Insert row below', () => insertRow(row + 1), !hasRow)}
+              {item('Insert column left', () => insertCol(col), !hasCol)}
+              {item('Insert column right', () => insertCol(col + 1), !hasCol)}
+              <div className="my-1 border-t border-[var(--border-soft)]" />
+              {item('Move row up', () => swapRows(row, row - 1), !hasRow || row === 0)}
+              {item('Move row down', () => swapRows(row, row + 1), !hasRow || row === sizes.length - 1)}
+              {item('Move column left', () => swapCols(col, col - 1), !hasCol || col === 0)}
+              {item('Move column right', () => swapCols(col, col + 1), !hasCol || col === headers.length - 1)}
+              <div className="my-1 border-t border-[var(--border-soft)]" />
+              {item('Clear values in this row', () => clearValues('row', row), !hasRow)}
+              {item('Clear values in this column', () => clearValues('col', col), !hasCol)}
+              {item('Clear every value', () => clearValues('all', 0))}
+              <div className="my-1 border-t border-[var(--border-soft)]" />
+              {item('Copy entire table', copyTable)}
+              {item('Paste entire table', pasteWholeTable)}
+              <div className="my-1 border-t border-[var(--border-soft)]" />
+              <button type="button" disabled={!hasRow || sizes.length <= 1}
+                onClick={() => { deleteRow(row); setGridMenu(null) }}
+                className="block w-full px-3 py-1.5 text-left text-[13px] text-[var(--error-text)] hover:bg-[var(--error-bg)] disabled:cursor-not-allowed disabled:text-[var(--text-tertiary)] disabled:hover:bg-transparent">
+                Delete row
+              </button>
+              <button type="button" disabled={!hasCol || headers.length <= 1}
+                onClick={() => { deleteCol(col); setGridMenu(null) }}
+                className="block w-full px-3 py-1.5 text-left text-[13px] text-[var(--error-text)] hover:bg-[var(--error-bg)] disabled:cursor-not-allowed disabled:text-[var(--text-tertiary)] disabled:hover:bg-transparent">
+                Delete column
+              </button>
+            </div>
+          </>
+        )
+      })()}
 
       {confirmDelete && (
         <Modal open onClose={() => setConfirmDelete(null)} title="Delete this chart?">
