@@ -27,19 +27,25 @@ export interface ChartRow {
   updatedAt: string | null
   /** ACTIVE products whose metafield points at this chart. */
   products: number
+  /** Unpublished products pointing at it — assigned, just not live yet. */
+  productsDraft: number
   /** An unpublished edit is waiting for this chart. */
   hasDraft: boolean
 }
 
-interface ProductNode { id: string; title: string; metafield: { value: string } | null }
+interface ProductNode { id: string; title: string; status: string; metafield: { value: string } | null }
 type DraftEntry = ChartTable & { rules?: ChartRule[]; match?: MatchMode }
 type DraftMap = Record<string, DraftEntry>
 
+/* Drafts are included on purpose. A chart whose products are all unpublished is still assigned —
+   counting ACTIVE only made it read as "Unassigned", which is how SDLCT looked with 5 draft
+   products pointing straight at it. The two counts stay separate so the headline stats keep
+   meaning "live on the storefront". */
 const PRODUCTS_WITH_CHART_ID = `
   query($a: String) {
-    products(first: 250, after: $a, query: "status:ACTIVE") {
+    products(first: 250, after: $a, query: "status:ACTIVE OR status:DRAFT") {
       pageInfo { hasNextPage endCursor }
-      nodes { id title metafield(namespace: "custom", key: "data_sizing_id_kiwi") { value } }
+      nodes { id title status metafield(namespace: "custom", key: "data_sizing_id_kiwi") { value } }
     }
   }`
 
@@ -268,11 +274,16 @@ export async function GET() {
   const [drafts, products] = await Promise.all([readDrafts(client), allProducts(client)])
 
   const byChart = new Map<string, number>()
+  const byChartDraft = new Map<string, number>()
   let unassigned = 0
+  let activeTotal = 0
   for (const p of products) {
+    const isDraft = p.status !== 'ACTIVE'
+    if (!isDraft) activeTotal++
     const v = (p.metafield?.value ?? '').trim()
-    if (!v) { unassigned++; continue }
-    byChart.set(v, (byChart.get(v) ?? 0) + 1)
+    if (!v) { if (!isDraft) unassigned++; continue }
+    const m = isDraft ? byChartDraft : byChart
+    m.set(v, (m.get(v) ?? 0) + 1)
   }
 
   const ids = new Set([...Object.keys(charts), ...Object.keys(drafts)])
@@ -291,6 +302,7 @@ export async function GET() {
       match: draft?.match ?? live?.match ?? 'any',
       updatedAt: draft?.updatedAt ?? live?.updatedAt ?? null,
       products: byChart.get(id) ?? 0,
+      productsDraft: byChartDraft.get(id) ?? 0,
       hasDraft: !!draft,
     }
   }).sort((a, b) => Number(b.hasDraft) - Number(a.hasDraft) || b.products - a.products || a.id.localeCompare(b.id))
@@ -303,7 +315,7 @@ export async function GET() {
     checkedAt: new Date().toISOString(),
     charts: rows,
     dangling,
-    productsTotal: products.length,
+    productsTotal: activeTotal,
     productsUnassigned: unassigned,
   })
 }
