@@ -72,7 +72,10 @@ export default function SizeChartsPage() {
 
   /* ── editor ── */
   const [draft, setDraft] = useState<Draft | null>(null)
+  /** The draft as it was when opened, so Save and Publish know whether there is anything to write. */
+  const [baseline, setBaseline] = useState<string>('')
   const patch = (p: Partial<Draft>) => setDraft(d => d && ({ ...d, ...p }))
+  const dirty = !!draft && JSON.stringify(draft) !== baseline
   const [tableOpen, setTableOpen] = useState(false)
   const [pickerFor, setPickerFor] = useState<number | null>(null)
   const [matched, setMatched] = useState<Matched | null>(null)
@@ -107,7 +110,10 @@ export default function SizeChartsPage() {
     // eslint-disable-next-line react-hooks/exhaustive-deps
   }, [ruleKey])
 
-  const open = (c?: ChartRow) => { setDraft(c ? draftFrom(c) : blankDraft()); setMatched(null); setShowMatched(false) }
+  const open = (c?: ChartRow) => {
+    const d = c ? draftFrom(c) : blankDraft()
+    setDraft(d); setBaseline(JSON.stringify(d)); setMatched(null); setShowMatched(false)
+  }
   const close = () => { setDraft(null); setTableOpen(false) }
 
   const tableFromDraft = (d: Draft): ChartTable => {
@@ -137,7 +143,12 @@ export default function SizeChartsPage() {
     if (!g.headers.length || !g.sizes.length) { show('Add at least one size and one measurement', { tone: 'error' }); return }
     setConfirmWrite(action === 'save'
       ? { title: 'Save this draft?', detail: 'Save these measurements and conditions in Shopify. The storefront stays unchanged.',
-          run: run('save', async () => { await post({ action, id: draft.id, table: tableFromDraft(draft), rules: draft.rules, match: draft.match }); return 'Saved — the site is unchanged until you publish' }, 'Save failed') }
+          run: run('save', async () => {
+            await post({ action, id: draft.id, table: tableFromDraft(draft), rules: draft.rules, match: draft.match })
+            // What is on screen is now what is saved, so Save goes quiet until the next edit.
+            setBaseline(JSON.stringify({ ...draft, isNew: false })); patch({ isNew: false })
+            return 'Saved — the site is unchanged until you publish'
+          }, 'Save failed') }
       : { title: 'Publish this size chart?', detail: `Update the chart in ${data?.theme || 'the theme'} and refresh every product already using it. Shoppers will see these measurements.`,
           run: run('publish', async () => {
             const j = await post<{ productsRestamped: number }>({ action, id: draft.id, table: tableFromDraft(draft), rules: draft.rules, match: draft.match })
@@ -213,7 +224,7 @@ export default function SizeChartsPage() {
     return (
       <div className="mx-auto max-w-[1480px] px-3 pb-6 sm:px-4 lg:px-6">
         {overlays}
-        <EditorHeader draft={draft} busy={busy} hasDraft={!!current?.hasDraft} productCount={(current?.products ?? 0) + (current?.productsDraft ?? 0)}
+        <EditorHeader draft={draft} busy={busy} dirty={dirty} hasDraft={!!current?.hasDraft} productCount={(current?.products ?? 0) + (current?.productsDraft ?? 0)}
           onBack={close} onName={v => patch({ name: v })}
           onSave={() => submit('save')} onPublish={() => submit('publish')}
           onHistory={openHistory} onDuplicate={() => duplicate(draft.id)} onDelete={() => setConfirmDelete([draft.id])} />

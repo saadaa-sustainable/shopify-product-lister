@@ -9,6 +9,8 @@ import { type Draft, type Busy, TOOLBTN } from './model'
 interface Props {
   draft: Draft
   busy: Busy
+  /** True when what is on screen differs from what was opened or last saved. */
+  dirty: boolean
   /** True when a saved draft exists on top of the published chart. */
   hasDraft: boolean
   productCount: number
@@ -24,12 +26,18 @@ interface Props {
 /** Sticky bar: where you are, what this chart is called, its state, and the two writes.
  *  The name is edited in place — a chart's title is the first thing anyone changes, and a
  *  separate field for it pushed the actual chart below the fold. */
-export function EditorHeader({ draft, busy, hasDraft, productCount, onBack, onName, onSave, onPublish, onHistory, onDuplicate, onDelete }: Props) {
+export function EditorHeader({ draft, busy, dirty, hasDraft, productCount, onBack, onName, onSave, onPublish, onHistory, onDuplicate, onDelete }: Props) {
+  /* Save only when something changed; Publish when something changed OR a saved draft is
+     waiting. A published chart with nothing pending has nothing to write, so both go quiet. */
+  const canSave = draft.isNew || dirty
+  const canPublish = draft.isNew || dirty || hasDraft
   const status = draft.isNew
     ? { label: 'New · not saved', cls: 'bg-[var(--bg-muted)] text-[var(--text-secondary)]' }
-    : hasDraft
-      ? { label: 'Unpublished changes', cls: 'bg-[var(--warning-bg)] text-[var(--warning-text)]' }
-      : { label: 'Published', cls: 'bg-[var(--success-bg)] text-[var(--success-text)]' }
+    : dirty
+      ? { label: 'Unsaved changes', cls: 'bg-[var(--warning-bg)] text-[var(--warning-text)]' }
+      : hasDraft
+        ? { label: 'Draft saved · not published', cls: 'bg-[var(--warning-bg)] text-[var(--warning-text)]' }
+        : { label: 'Published', cls: 'bg-[var(--success-bg)] text-[var(--success-text)]' }
 
   return (
     <div className="top-0 z-20 -mx-3 mb-4 border-b border-[var(--border-primary)] bg-[var(--bg-white)]/95 px-3 py-2.5 backdrop-blur sm:sticky sm:-mx-4 sm:mb-6 sm:px-4 sm:py-3 lg:-mx-6 lg:px-6">
@@ -54,10 +62,12 @@ export function EditorHeader({ draft, busy, hasDraft, productCount, onBack, onNa
         </div>
 
         <div className="flex w-full items-center gap-1.5 sm:w-auto sm:gap-2">
-          <Button size="sm" variant="secondary" className={TOOLBTN + ' flex-1 sm:flex-none'} onClick={onSave} disabled={!!busy}>
+          <Button size="sm" variant="secondary" className={TOOLBTN + ' flex-1 sm:flex-none'} onClick={onSave} disabled={!!busy || !canSave}
+            title={canSave ? undefined : 'Nothing to save — no changes since it was opened'}>
             {busy === 'save' ? <Spinner /> : <Save className="h-4 w-4" />} <span>Save<span className="hidden sm:inline"> draft</span></span>
           </Button>
-          <Button size="sm" className={TOOLBTN + ' flex-1 sm:flex-none'} onClick={onPublish} disabled={!!busy}>
+          <Button size="sm" className={TOOLBTN + ' flex-1 sm:flex-none'} onClick={onPublish} disabled={!!busy || !canPublish}
+            title={canPublish ? undefined : 'Already published — edit something to publish again'}>
             {busy === 'publish' ? <Spinner /> : <Upload className="h-4 w-4" />} <span>Publish</span>
           </Button>
           <DropdownMenu>
