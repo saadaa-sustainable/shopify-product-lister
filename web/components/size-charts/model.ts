@@ -17,6 +17,8 @@ export interface ChartRow {
   /** Unpublished products carrying it — assigned, not live yet. */
   productsDraft: number
   hasDraft: boolean
+  /** Set when the chart is gone from the theme and only its history remains. */
+  deleted?: { at: string; by: string } | null
 }
 
 export interface Payload {
@@ -54,11 +56,12 @@ export interface HistoryEntry {
 }
 
 export interface ProductLite { id: string; title: string; image: string | null; adminUrl: string | null; status?: string }
-export type Matched = { count: number; products: ProductLite[] }
+export type Conflict = { id: string; title: string; chartId: string; chartName: string; adminUrl: string | null }
+export type Matched = { count: number; products: ProductLite[]; conflicts: Conflict[] }
 export type DriftReport = { count: number; products: { id: string; title: string; chartId: string; reason: string }[] }
 
 export type Busy = null | 'save' | 'publish' | 'apply' | 'delete' | 'drift' | 'resync' | 'duplicate' | 'unpublish'
-export type StatusFilter = 'all' | 'draft' | 'assigned' | 'unassigned'
+export type StatusFilter = 'all' | 'draft' | 'assigned' | 'unassigned' | 'deleted'
 export type SortKey = 'updated' | 'products' | 'name'
 
 /** A write that must be confirmed before it runs — every Shopify mutation goes through one. */

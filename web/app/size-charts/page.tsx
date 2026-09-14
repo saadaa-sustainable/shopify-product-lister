@@ -66,10 +66,11 @@ function SizeChartsScreen() {
     const needle = q.trim().toLowerCase()
     return data.charts
       .filter(c =>
-        statusFilter === 'all' || (statusFilter === 'draft' && c.hasDraft) ||
+        (statusFilter === 'all') || (statusFilter === 'deleted' && !!c.deleted) ||
+        (!c.deleted && statusFilter === 'draft' && c.hasDraft) ||
         // A chart whose only products are unpublished is still assigned — it is not "Unassigned".
-        (statusFilter === 'assigned' && (c.products > 0 || c.productsDraft > 0)) ||
-        (statusFilter === 'unassigned' && !c.products && !c.productsDraft))
+        (!c.deleted && statusFilter === 'assigned' && (c.products > 0 || c.productsDraft > 0)) ||
+        (!c.deleted && statusFilter === 'unassigned' && !c.products && !c.productsDraft))
       .filter(c => !needle || c.id.includes(needle) || (c.name ?? '').toLowerCase().includes(needle) ||
         c.rules.some(r => r.value.toLowerCase().includes(needle)) || c.headers.some(h => h.toLowerCase().includes(needle)))
       .sort((a, b) => sort === 'products' ? b.products - a.products
@@ -123,7 +124,8 @@ function SizeChartsScreen() {
      to the list, and the sidebar link — which points at the bare path — closes it. */
   const [chartParam, setChartParam] = useUrlParam('chart')
   const open = (c?: ChartRow, template?: ChartTemplate) => {
-    const d = c ? draftFrom(c) : { ...blankDraft(), ...(template ? { sizes: template.sizes, headers: template.headers, note: template.note } : {}) }
+    // A deleted chart opens as "new" so Publish is live: publishing it is the restore.
+    const d = c ? { ...draftFrom(c), isNew: !!c.deleted } : { ...blankDraft(), ...(template ? { sizes: template.sizes, headers: template.headers, note: template.note } : {}) }
     setDraft(d); setBaseline(JSON.stringify(d)); setMatched(null); setShowMatched(false)
     setChartParam(c ? c.id : 'new', { push: true })
   }
@@ -136,7 +138,7 @@ function SizeChartsScreen() {
     if (draft && (draft.id === chartParam || (chartParam === 'new' && draft.isNew))) return
     const c = chartParam === 'new' ? undefined : data.charts.find(x => x.id === chartParam)
     if (chartParam !== 'new' && !c) { setChartParam(null); return }
-    const d = c ? draftFrom(c) : blankDraft()
+    const d = c ? { ...draftFrom(c), isNew: !!c.deleted } : blankDraft()
     setDraft(d); setBaseline(JSON.stringify(d)); setMatched(null); setShowMatched(false)
     // eslint-disable-next-line react-hooks/exhaustive-deps
   }, [chartParam, data])
@@ -162,10 +164,14 @@ function SizeChartsScreen() {
     finally { setBusy(null) }
   }
 
+  const conflicts = matched?.conflicts ?? []
+  const blocked = conflicts.length ? `${plural(conflicts.length, 'matching product')} already on another chart — fix the conditions first` : undefined
+
   const submit = (action: 'save' | 'publish') => {
     if (!draft) return
     const g = gridFromStrings(draft.sizes, draft.headers, draft.cells)
     if (!g.headers.length || !g.sizes.length) { show('Add at least one size and one measurement', { tone: 'error' }); return }
+    if (action === 'publish' && blocked) { show(blocked, { tone: 'error' }); return }
     // A draft lives in the app's own store and touches nothing shoppers see, so it saves straight
     // away. Only publish and apply — the storefront writes — go through the confirm dialog.
     if (action === 'save') {
@@ -198,10 +204,15 @@ function SizeChartsScreen() {
       }, 'Publish failed') })
   }
 
-  const applyRules = () => draft && setConfirmWrite({
+  const forget = (id: string) => setConfirmWrite({
+    title: 'Remove this deleted chart from the list?', detail: 'Its history goes too. Nothing on the site changes — the chart is already gone.',
+    run: run('delete', async () => { await post({ action: 'forget', id }); return 'Removed from the list' }, 'Could not remove'),
+  })
+
+  const applyRules = () => draft && (blocked ? show(blocked, { tone: 'error' }) : setConfirmWrite({
     title: 'Apply product assignments?', detail: 'Point every matching product in Shopify at this published chart. Existing assignments may be replaced.',
     run: run('apply', async () => { const j = await post<{ applied: number }>({ action: 'apply', id: draft.id, rules: draft.rules, match: draft.match }); return `${plural(j.applied, 'product')} now use this chart` }, 'Apply failed'),
-  })
+  }))
 
   const deleteCharts = run('delete', async () => {
     const ids = confirmDelete ?? []
@@ -277,14 +288,14 @@ function SizeChartsScreen() {
     return (
       <div className="mx-auto max-w-[1480px] px-3 pb-6 sm:px-4 lg:px-6">
         {overlays}
-        <EditorHeader draft={draft} busy={busy} dirty={dirty} hasDraft={!!current?.hasDraft} productCount={(current?.products ?? 0) + (current?.productsDraft ?? 0)}
+        <EditorHeader draft={draft} busy={busy} dirty={dirty} hasDraft={!!current?.hasDraft} blocked={blocked} deleted={!!current?.deleted} productCount={(current?.products ?? 0) + (current?.productsDraft ?? 0)}
           onBack={close} onName={v => patch({ name: v })}
           onSave={() => submit('save')} onPublish={() => submit('publish')}
           onHistory={openHistory} onDuplicate={() => duplicate(draft.id)} onDelete={() => setConfirmDelete([draft.id])} />
 
         <div className="grid items-start gap-4 sm:gap-5 xl:grid-cols-[minmax(0,1.55fr)_minmax(340px,1fr)]">
           <LayoutPreview grid={grid} name={draft.name} note={draft.note} onEdit={() => setTableOpen(true)} />
-          <AssignmentPanel rules={draft.rules} match={draft.match} matched={matched} matching={matching} busy={busy}
+          <AssignmentPanel rules={draft.rules} match={draft.match} matched={matched} matching={matching} busy={busy} blocked={blocked}
             onRules={rules => patch({ rules })}
             onMatch={m => patch({ match: m })}
             onBrowse={setPickerFor} onShowMatched={() => setShowMatched(true)} onApply={applyRules} />
@@ -329,7 +340,7 @@ function SizeChartsScreen() {
         onSelectAll={() => setSelected(new Set(rows.map(c => c.id)))}
         onClearSelection={() => setSelected(new Set())}
         onOpen={c => open(c)} onView={viewProducts} onReapply={reapply} onUncovered={showUncovered} onNewFromTemplate={t => open(undefined, t)}
-        onDuplicate={c => duplicate(c.id)} onDelete={id => setConfirmDelete([id])}
+        onDuplicate={c => duplicate(c.id)} onDelete={id => setConfirmDelete([id])} onForget={forget}
         onBulkDelete={() => setConfirmDelete([...selected])} onBulkUnpublish={bulkUnpublish}
         onDrift={checkDrift} onRefresh={load} />
     </>

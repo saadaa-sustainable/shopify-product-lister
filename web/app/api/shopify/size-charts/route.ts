@@ -163,6 +163,22 @@ async function unstampProducts(client: ShopifyClient, chartId: string): Promise<
   return hit
 }
 
+/** A product belongs to one chart. These are the matched products already carrying a different
+ *  chart — the editor shows them in red and publish/apply refuse until the overlap is resolved. */
+async function conflictsFor(client: ShopifyClient, chartId: string, matched: { id: string; title: string }[]) {
+  if (!matched.length) return []
+  const owner = new Map((await allProducts(client)).map(p => [p.id, (p.metafield?.value ?? '').trim()]))
+  const hits = matched.filter(p => owner.get(p.id) && owner.get(p.id) !== chartId)
+  if (!hits.length) return []
+  let names: Record<string, { name?: string }> = {}
+  try { names = await readSeed(client, (await mainTheme(client)).id) as Record<string, { name?: string }> } catch { /* names are a nicety */ }
+  const base = adminBase()
+  return hits.map(p => {
+    const cid = owner.get(p.id)!
+    return { id: p.id, title: p.title, chartId: cid, chartName: names[cid]?.name || cid, adminUrl: base ? base + p.id.split('/').pop() : null }
+  })
+}
+
 /** Each product carries its own copy of the table so the PDP renders without a fetch. */
 async function restampProducts(client: ShopifyClient, chartId: string, table: ChartTable): Promise<number> {
   const ids = (await allProducts(client))
@@ -332,6 +348,21 @@ export async function GET() {
   }
 
   const ids = new Set([...Object.keys(charts), ...Object.keys(drafts)])
+  /* Charts that were deleted live on in the history log; they are listed so a deletion can be
+     seen and undone (restore = publish the last snapshot), not silently gone. */
+  const history = await readHistory(client).catch(() => ({} as HistoryMap))
+  const deletedRows: ChartRow[] = Object.entries(history)
+    .filter(([hid, entries]) => !ids.has(hid) && entries[0]?.action === 'deleted')
+    .map(([hid, entries]) => {
+      const last = entries.find(e => e.after)?.after
+      const table = last ? { headers: last.headers, rows: last.rows, name: last.name, note: last.note, rules: last.rules, match: last.match } as ChartTable : null
+      return {
+        id: hid, name: table?.name ?? null, note: table?.note ?? null,
+        headers: table?.headers ?? [], sizes: Object.keys(table?.rows ?? {}), table: table ?? { headers: [], rows: {} },
+        rules: table?.rules ?? [], match: table?.match ?? 'any', updatedAt: entries[0].at,
+        products: 0, productsDraft: 0, hasDraft: false, deleted: { at: entries[0].at, by: entries[0].by },
+      }
+    })
   const rows: ChartRow[] = [...ids].map(id => {
     const live = charts[id] as DraftEntry | undefined
     const draft = drafts[id]
@@ -351,6 +382,7 @@ export async function GET() {
       hasDraft: !!draft,
     }
   }).sort((a, b) => Number(b.hasDraft) - Number(a.hasDraft) || b.products - a.products || a.id.localeCompare(b.id))
+  rows.push(...deletedRows)
 
   const dangling = [...byChart.keys()].filter(id => !(id in charts))
     .map(id => ({ id, products: byChart.get(id) ?? 0 }))
@@ -469,13 +501,22 @@ export async function POST(req: Request) {
 
   /* match — preview which products a rule set selects. No writes. */
   if (action === 'match') {
-    if (!rules.length) return NextResponse.json({ count: 0, products: [] })
+    if (!rules.length) return NextResponse.json({ count: 0, products: [], conflicts: [] })
     const matched = await matchProducts(client, rules, mode)
     const base = adminBase()
     return NextResponse.json({
       count: matched.length,
       products: matched.slice(0, 60).map(p => ({ ...p, adminUrl: base ? base + p.id.split('/').pop() : null })),
+      conflicts: await conflictsFor(client, id, matched),
     })
+  }
+
+  /* forget — drop a deleted chart's history so it leaves the Deleted list for good. */
+  if (action === 'forget') {
+    const history = await readHistory(client)
+    if (history[id]?.[0]?.action !== 'deleted') return NextResponse.json({ error: 'Only a deleted chart can be removed from the list' }, { status: 400 })
+    delete history[id]; await writeHistory(client, history)
+    return NextResponse.json({ ok: true, id })
   }
 
   const theme = await mainTheme(client)
@@ -501,6 +542,10 @@ export async function POST(req: Request) {
     const errs = validateChart(id, table)
     if (errs.length) return NextResponse.json({ error: errs.join('; ') }, { status: 400 })
 
+    if (rules.length) {
+      const clash = await conflictsFor(client, id, await matchProducts(client, rules, mode))
+      if (clash.length) return NextResponse.json({ error: `${clash.length} matching product${clash.length === 1 ? ' is' : 's are'} already on another chart: ${clash.slice(0, 3).map(c => `${c.title} (${c.chartName})`).join(', ')}${clash.length > 3 ? '…' : ''}. A product can only have one chart — change the conditions first.`, conflicts: clash }, { status: 409 })
+    }
     let charts: ChartMap
     try { charts = await readSeed(client, theme.id) } catch (e) {
       return NextResponse.json({ error: e instanceof Error ? e.message : 'Could not read the chart file' }, { status: 502 })
@@ -552,6 +597,8 @@ export async function POST(req: Request) {
     if (!table) return NextResponse.json({ error: `Publish chart ${id} before assigning products to it` }, { status: 400 })
 
     const matched = await matchProducts(client, rules, mode)
+    const clash = await conflictsFor(client, id, matched)
+    if (clash.length) return NextResponse.json({ error: `${clash.length} matching product${clash.length === 1 ? ' is' : 's are'} already on another chart. A product can only have one chart — change the conditions first.`, conflicts: clash }, { status: 409 })
     const tableValue = JSON.stringify(table)
     await setProductMetafields(client, matched.flatMap(p => ([
       { ownerId: p.id, namespace: 'custom', key: 'data_sizing_id_kiwi', type: 'multi_line_text_field', value: id },

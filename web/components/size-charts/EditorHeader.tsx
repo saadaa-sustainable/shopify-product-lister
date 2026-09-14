@@ -13,6 +13,8 @@ interface Props {
   dirty: boolean
   /** True when a saved draft exists on top of the published chart. */
   hasDraft: boolean
+  blocked?: string
+  deleted?: boolean
   productCount: number
   onBack: () => void
   onName: (v: string) => void
@@ -26,12 +28,14 @@ interface Props {
 /** Sticky bar: where you are, what this chart is called, its state, and the two writes.
  *  The name is edited in place — a chart's title is the first thing anyone changes, and a
  *  separate field for it pushed the actual chart below the fold. */
-export function EditorHeader({ draft, busy, dirty, hasDraft, productCount, onBack, onName, onSave, onPublish, onHistory, onDuplicate, onDelete }: Props) {
+export function EditorHeader({ draft, busy, dirty, hasDraft, blocked, deleted, productCount, onBack, onName, onSave, onPublish, onHistory, onDuplicate, onDelete }: Props) {
   /* Save only when something changed; Publish when something changed OR a saved draft is
      waiting. A published chart with nothing pending has nothing to write, so both go quiet. */
   const canSave = draft.isNew || dirty
-  const canPublish = draft.isNew || dirty || hasDraft
-  const status = draft.isNew
+  const canPublish = (draft.isNew || dirty || hasDraft) && !blocked
+  const status = deleted
+    ? { label: 'Deleted — publish to restore', cls: 'bg-[var(--error-bg)] text-[var(--error-text)]' }
+    : draft.isNew
     ? { label: 'New · not saved', cls: 'bg-[var(--bg-muted)] text-[var(--text-secondary)]' }
     : dirty
       ? { label: 'Unsaved changes', cls: 'bg-[var(--warning-bg)] text-[var(--warning-text)]' }
@@ -67,7 +71,7 @@ export function EditorHeader({ draft, busy, dirty, hasDraft, productCount, onBac
             {busy === 'save' ? <Spinner /> : <Save className="h-4 w-4" />} <span>Save<span className="hidden sm:inline"> draft</span></span>
           </Button>
           <Button size="sm" className={TOOLBTN + ' flex-1 sm:flex-none'} onClick={onPublish} disabled={!!busy || !canPublish}
-            title={canPublish ? undefined : 'Already published — edit something to publish again'}>
+            title={blocked ?? (canPublish ? undefined : 'Already published — edit something to publish again')}>
             {busy === 'publish' ? <Spinner /> : <Upload className="h-4 w-4" />} <span>Publish</span>
           </Button>
           <DropdownMenu>

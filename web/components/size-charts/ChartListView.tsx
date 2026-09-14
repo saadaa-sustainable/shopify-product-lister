@@ -40,6 +40,7 @@ interface Props {
   onReapply: () => void
   onUncovered: () => void
   onNewFromTemplate: (t: ChartTemplate) => void
+  onForget: (id: string) => void
 }
 
 /** "New chart" with a template picker hanging off it: blank, or one of the size runs we use. */
@@ -75,9 +76,10 @@ export function ChartListView(p: Props) {
   const { data } = p
   const counts = data ? {
     all: data.charts.length,
-    draft: data.charts.filter(c => c.hasDraft).length,
-    assigned: data.charts.filter(c => c.products > 0 || c.productsDraft > 0).length,
-    unassigned: data.charts.filter(c => !c.products && !c.productsDraft).length,
+    draft: data.charts.filter(c => !c.deleted && c.hasDraft).length,
+    assigned: data.charts.filter(c => !c.deleted && (c.products > 0 || c.productsDraft > 0)).length,
+    unassigned: data.charts.filter(c => !c.deleted && !c.products && !c.productsDraft).length,
+    deleted: data.charts.filter(c => !!c.deleted).length,
   } : null
   const tab = (id: StatusFilter, label: string, short = label) => ({
     id,
@@ -133,7 +135,7 @@ export function ChartListView(p: Props) {
         </div>
         <div className="max-w-full overflow-x-auto">
           <Tabs compact active={p.statusFilter} onChange={p.onFilter} tabs={[
-            tab('all', 'All charts', 'All'), tab('draft', 'Drafts'), tab('assigned', 'Assigned'), tab('unassigned', 'Unassigned'),
+            tab('all', 'All charts', 'All'), tab('draft', 'Drafts'), tab('assigned', 'Assigned'), tab('unassigned', 'Unassigned'), tab('deleted', 'Deleted'),
           ]} />
         </div>
         <select aria-label="Sort size charts" value={p.sort} onChange={e => p.onSort(e.target.value as SortKey)}
@@ -181,7 +183,7 @@ export function ChartListView(p: Props) {
             <ChartListRow key={c.id} chart={c}
               selected={p.selected.has(c.id)} viewing={p.viewingId === c.id} busy={!!p.busy}
               onToggle={() => p.onToggle(c.id)} onOpen={() => p.onOpen(c)} onView={() => p.onView(c)}
-              onDuplicate={() => p.onDuplicate(c)} onDelete={() => p.onDelete(c.id)} />
+              onDuplicate={() => p.onDuplicate(c)} onDelete={() => p.onDelete(c.id)} onForget={() => p.onForget(c.id)} />
           ))}
 
           {p.rows.length === 0 && (

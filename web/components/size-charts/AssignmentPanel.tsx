@@ -11,6 +11,7 @@ interface Props {
   rules: ChartRule[]
   match: MatchMode
   matched: Matched | null
+  blocked?: string
   matching: boolean
   busy: Busy
   onRules: (rules: ChartRule[]) => void
@@ -22,7 +23,7 @@ interface Props {
 
 /** Who gets this chart. Conditions are the same shape Kiwi uses — kind + value, ANY or ALL —
  *  and the match count is live so you see what a rule catches before you commit to it. */
-export function AssignmentPanel({ rules, match, matched, matching, busy, onRules, onMatch, onBrowse, onShowMatched, onApply }: Props) {
+export function AssignmentPanel({ rules, match, matched, matching, busy, blocked, onRules, onMatch, onBrowse, onShowMatched, onApply }: Props) {
   const update = (i: number, patch: Partial<ChartRule>) => onRules(rules.map((r, j) => j === i ? { ...r, ...patch } : r))
 
   return (
@@ -92,8 +93,20 @@ export function AssignmentPanel({ rules, match, matched, matching, busy, onRules
           </span>
         </div>
 
+        {matched && matched.conflicts.length > 0 && (
+          <div role="alert" className="mt-3 rounded-xl border border-[var(--error-text)]/40 bg-[var(--error-bg)] px-3.5 py-3 text-[12.5px] text-[var(--error-text)]">
+            <p className="font-semibold">A product can only have one chart. {matched.conflicts.length === 1 ? 'This product is' : `These ${matched.conflicts.length} products are`} already on another chart:</p>
+            <ul className="mt-1.5 space-y-0.5">
+              {matched.conflicts.slice(0, 8).map(c => (
+                <li key={c.id}>· {c.adminUrl ? <a href={c.adminUrl} target="_blank" rel="noreferrer" className="underline">{c.title}</a> : c.title} <span className="opacity-80">→ {c.chartName}</span></li>
+              ))}
+              {matched.conflicts.length > 8 && <li className="opacity-80">… and {matched.conflicts.length - 8} more</li>}
+            </ul>
+            <p className="mt-1.5 opacity-90">Publish and Apply stay off until the conditions no longer overlap.</p>
+          </div>
+        )}
         <div className="mt-4 border-t border-[var(--border-soft)] pt-4">
-          <Button size="sm" className={TOOLBTN + ' w-full sm:w-auto'} onClick={onApply} disabled={!rules.length || !!busy}>
+          <Button size="sm" className={TOOLBTN + ' w-full sm:w-auto'} onClick={onApply} disabled={!rules.length || !!busy || !!blocked} title={blocked}>
             {busy === 'apply' ? <Spinner /> : <Copy className="h-4 w-4" />} Apply to matched products
           </Button>
           <p className="mt-2.5 text-[11.5px] leading-relaxed text-[var(--text-tertiary)]">
