@@ -23,7 +23,7 @@ export function LayoutPreview({ grid, note, onEdit }: { grid: Grid; note: string
 
       <div className="p-3 sm:p-4">
         <button type="button" onClick={onEdit}
-          className="block w-full overflow-x-auto rounded-xl border border-[var(--border-soft)] text-left transition-[border-color,box-shadow] hover:border-[var(--brand-primary)] hover:shadow-[var(--shadow-glow)] focus-visible:outline-none focus-visible:ring-2 focus-visible:ring-[var(--ring)]">
+          className="block w-full overflow-x-auto rounded-xl border border-[var(--border-soft)] text-left transition-[border-color,box-shadow] hover:border-[var(--border-mid)] hover:shadow-[var(--shadow-sm)] focus-visible:outline-none focus-visible:ring-2 focus-visible:ring-[var(--ring)]">
           <table className="w-full text-[13px] tabular-nums sm:text-sm">
             <caption className="sr-only">Size measurements in inches. Select to edit.</caption>
             <thead className="bg-[var(--bg-page-alt)]">

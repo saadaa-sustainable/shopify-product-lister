@@ -1,8 +1,10 @@
 import type { UserRole } from './auth'
 
 const AUTH_USERS_TAB = 'auth_users'
-// Columns: email | name | role | password | position | added_at
-const COLS = { email: 0, name: 1, role: 2, password: 3, position: 4, added_at: 5 }
+// Columns: email | name | role | password | position | added_at | invited_by | last_login | picture
+// `password` stays so older sheets still line up; sign-in is Google now, so it is never read.
+const COLS = { email: 0, name: 1, role: 2, password: 3, position: 4, added_at: 5, invited_by: 6, last_login: 7, picture: 8 }
+const HEADER = ['email', 'name', 'role', 'password', 'position', 'added_at', 'invited_by', 'last_login', 'picture']
 
 export interface SheetUser {
   email: string
@@ -11,6 +13,10 @@ export interface SheetUser {
   password: string
   position: number
   addedAt: string
+  invitedBy: string
+  /** ISO timestamp of the last Google sign-in. Empty means invited but never signed in. */
+  lastLogin: string
+  picture: string
 }
 
 // ── Google Sheets client ─────────────────────────────────────────────────────
@@ -61,13 +67,36 @@ async function ensureTab(client: Awaited<ReturnType<typeof getSheetsClient>>) {
     })
     await client.sheets.spreadsheets.values.update({
       spreadsheetId: client.sheetId,
-      range: `${AUTH_USERS_TAB}!A1:F1`,
+      range: `${AUTH_USERS_TAB}!A1:I1`,
       valueInputOption: 'USER_ENTERED',
-      requestBody: { values: [['email', 'name', 'role', 'password', 'position', 'added_at']] },
+      requestBody: { values: [HEADER] },
     })
     return true // newly created
   }
+  // An older sheet has six columns; write the full header so the new ones are labelled.
+  await client.sheets.spreadsheets.values.update({
+    spreadsheetId: client.sheetId,
+    range: `${AUTH_USERS_TAB}!A1:I1`,
+    valueInputOption: 'USER_ENTERED',
+    requestBody: { values: [HEADER] },
+  })
   return false
+}
+
+/** Row number (1-based, header is row 1) of a member, or 0 if absent. */
+async function rowOf(client: NonNullable<Awaited<ReturnType<typeof getSheetsClient>>>, email: string): Promise<number> {
+  const res = await client.sheets.spreadsheets.values.get({ spreadsheetId: client.sheetId, range: `${AUTH_USERS_TAB}!A:A` })
+  const rows: string[][] = (res.data.values ?? []) as string[][]
+  const i = rows.findIndex((r, k) => k > 0 && r[0]?.toLowerCase() === email.toLowerCase())
+  return i < 1 ? 0 : i + 1
+}
+
+async function writeCell(client: NonNullable<Awaited<ReturnType<typeof getSheetsClient>>>, row: number, col: number, value: string) {
+  const letter = String.fromCharCode(65 + col)
+  await client.sheets.spreadsheets.values.update({
+    spreadsheetId: client.sheetId, range: `${AUTH_USERS_TAB}!${letter}${row}`,
+    valueInputOption: 'USER_ENTERED', requestBody: { values: [[value]] },
+  })
 }
 
 // ── Public API ───────────────────────────────────────────────────────────────
@@ -82,7 +111,7 @@ export async function getAuthUsers(): Promise<SheetUser[]> {
 
   const res = await client.sheets.spreadsheets.values.get({
     spreadsheetId: client.sheetId,
-    range: `${AUTH_USERS_TAB}!A:F`,
+    range: `${AUTH_USERS_TAB}!A:I`,
   })
   const rows: string[][] = (res.data.values ?? []) as string[][]
 
@@ -91,12 +120,15 @@ export async function getAuthUsers(): Promise<SheetUser[]> {
     .slice(1)
     .filter(r => r[COLS.email])
     .map((r, i) => ({
-      email:    r[COLS.email]    ?? '',
-      name:     r[COLS.name]     ?? '',
-      role:     (r[COLS.role]    ?? 'uploader') as UserRole,
-      password: r[COLS.password] ?? '',
-      position: Number(r[COLS.position]) || i + 1,
-      addedAt:  r[COLS.added_at] ?? '',
+      email:     (r[COLS.email] ?? '').trim().toLowerCase(),
+      name:      r[COLS.name]       ?? '',
+      role:      (r[COLS.role]      ?? 'uploader') as UserRole,
+      password:  r[COLS.password]   ?? '',
+      position:  Number(r[COLS.position]) || i + 1,
+      addedAt:   r[COLS.added_at]   ?? '',
+      invitedBy: r[COLS.invited_by] ?? '',
+      lastLogin: r[COLS.last_login] ?? '',
+      picture:   r[COLS.picture]    ?? '',
     }))
     .sort((a, b) => a.position - b.position)
 
@@ -125,14 +157,15 @@ async function seedFromEnv(client: Awaited<ReturnType<typeof getSheetsClient>>, 
   })
 }
 
-export async function addAuthUser(user: Omit<SheetUser, 'position' | 'addedAt'>): Promise<void> {
+export async function addAuthUser(user: { email: string; name: string; role: UserRole; invitedBy?: string }): Promise<void> {
   const client = await getSheetsClient()
   if (!client) throw new Error('Google Sheets not configured')
 
   await ensureTab(client)
   const existing = await getAuthUsers()
   const position = (existing.length > 0 ? Math.max(...existing.map(u => u.position)) : 0) + 1
-  const newRow   = [user.email, user.name, user.role, user.password, String(position), new Date().toISOString()]
+  // No password: the member signs in with Google, and the sheet only says they are allowed to.
+  const newRow   = [user.email.trim().toLowerCase(), user.name, user.role, '', String(position), new Date().toISOString(), user.invitedBy ?? '', '', '']
 
   await client.sheets.spreadsheets.values.append({
     spreadsheetId: client.sheetId,
@@ -210,6 +243,27 @@ export async function updateAuthUserRole(email: string, role: UserRole): Promise
     valueInputOption: 'USER_ENTERED',
     requestBody: { values: [[role]] },
   })
+  invalidateCache()
+}
+
+export async function updateAuthUserName(email: string, name: string): Promise<void> {
+  const client = await getSheetsClient()
+  if (!client) throw new Error('Google Sheets not configured')
+  const row = await rowOf(client, email)
+  if (!row) return
+  await writeCell(client, row, COLS.name, name)
+  invalidateCache()
+}
+
+/** Record a sign-in. Called after the session cookie is already set, so a sheet hiccup here
+ *  never costs anyone their login. */
+export async function touchLogin(email: string, picture: string | null): Promise<void> {
+  const client = await getSheetsClient()
+  if (!client) return
+  const row = await rowOf(client, email)
+  if (!row) return
+  await writeCell(client, row, COLS.last_login, new Date().toISOString())
+  if (picture) await writeCell(client, row, COLS.picture, picture)
   invalidateCache()
 }
 

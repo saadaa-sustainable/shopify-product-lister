@@ -1,5 +1,8 @@
 'use client'
 
+import { Suspense } from 'react'
+import { useUrlParam } from '@/lib/use-url-param'
+
 import { useState, useEffect, useCallback, useRef } from 'react'
 import * as XLSX from 'xlsx'
 import { Search, Tag as TagIcon, Eraser, CheckCircle2, History, RotateCcw, FileCode2, Plus, Trash2, Download, Upload, Layers, LayoutTemplate, AlertTriangle, ClipboardCheck, FileCog, Rocket, Home, Plus as PlusIcon, X, ImagePlus, Eye, EyeOff, Menu as MenuIcon, Timer } from 'lucide-react'
@@ -222,7 +225,7 @@ function ChecklistTile({ p, picked, onPick }: { p: ChecklistProduct; picked: boo
   )
 }
 
-export default function PrelaunchPricingPage() {
+function PrelaunchPricingScreen() {
   const toast = useToast()
   const idRef = useRef(1)
   const fileRef = useRef<HTMLInputElement>(null)
@@ -245,7 +248,10 @@ export default function PrelaunchPricingPage() {
   const [cdEdits, setCdEdits] = useState<Record<string, CdEdit>>({})
   const [history, setHistory] = useState<HistoryEntry[]>([])
   const [active, setActive] = useState<HistoryEntry[]>([])
-  const [view, setView] = useState<'tool' | 'checklist' | 'code' | 'surfaces' | 'countdown'>('tool')
+  // The active tab lives in the URL, so refresh, Back and the sidebar link all land on the tab
+  // you were on rather than snapping to the first one.
+  const [viewParam, setView] = useUrlParam('view', 'tool')
+  const view = (['tool', 'checklist', 'code', 'surfaces', 'countdown'].includes(viewParam) ? viewParam : 'tool') as 'tool' | 'checklist' | 'code' | 'surfaces' | 'countdown'
   const [surfaces, setSurfaces] = useState<SurfaceRow[] | null>(null)
   const [surfaceMeta, setSurfaceMeta] = useState<{ theme: string; liveCount: number; total: number } | null>(null)
   const [surfacesBusy, setSurfacesBusy] = useState(false)
@@ -1587,4 +1593,9 @@ export default function PrelaunchPricingPage() {
       </Modal>
     </div>
   )
+}
+
+/** useSearchParams (via useUrlParam) needs a Suspense boundary above it. */
+export default function PrelaunchPricingPage() {
+  return <Suspense fallback={null}><PrelaunchPricingScreen /></Suspense>
 }

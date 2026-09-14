@@ -1,7 +1,8 @@
 'use client'
 
-import { useEffect, useMemo, useState } from 'react'
+import { Suspense, useEffect, useMemo, useState } from 'react'
 import { useToast } from '@/components/ui/Toast'
+import { useUrlParam } from '@/lib/use-url-param'
 import { gridFromStrings, cellOf } from '@/lib/size-chart-grid'
 import type { ChartTable } from '@/lib/size-charts'
 import { ChartListView } from '@/components/size-charts/ChartListView'
@@ -29,9 +30,14 @@ async function post<T = Record<string, unknown>>(body: Record<string, unknown>):
   return j as T
 }
 
+/** useSearchParams needs a Suspense boundary above it; this is the only reason for the wrapper. */
+export default function SizeChartsPage() {
+  return <Suspense fallback={null}><SizeChartsScreen /></Suspense>
+}
+
 /** The screen has two states: the list of charts, and one chart open. All state and every
  *  network call live here; the components under components/size-charts are presentational. */
-export default function SizeChartsPage() {
+function SizeChartsScreen() {
   const { show } = useToast()
   const fail = (e: unknown, fallback: string) => show(e instanceof Error ? e.message : fallback, { tone: 'error' })
 
@@ -110,11 +116,27 @@ export default function SizeChartsPage() {
     // eslint-disable-next-line react-hooks/exhaustive-deps
   }, [ruleKey])
 
+  /* The open chart lives in the URL (?chart=<id>, or ?chart=new). Refresh keeps it, Back returns
+     to the list, and the sidebar link — which points at the bare path — closes it. */
+  const [chartParam, setChartParam] = useUrlParam('chart')
   const open = (c?: ChartRow) => {
     const d = c ? draftFrom(c) : blankDraft()
     setDraft(d); setBaseline(JSON.stringify(d)); setMatched(null); setShowMatched(false)
+    setChartParam(c ? c.id : 'new', { push: true })
   }
-  const close = () => { setDraft(null); setTableOpen(false) }
+  const close = () => { setDraft(null); setTableOpen(false); setChartParam(null) }
+
+  // Follow the URL: on first load with ?chart=, and whenever it changes underneath us.
+  useEffect(() => {
+    if (!data) return
+    if (!chartParam) { if (draft) { setDraft(null); setTableOpen(false) } ; return }
+    if (draft && (draft.id === chartParam || (chartParam === 'new' && draft.isNew))) return
+    const c = chartParam === 'new' ? undefined : data.charts.find(x => x.id === chartParam)
+    if (chartParam !== 'new' && !c) { setChartParam(null); return }
+    const d = c ? draftFrom(c) : blankDraft()
+    setDraft(d); setBaseline(JSON.stringify(d)); setMatched(null); setShowMatched(false)
+    // eslint-disable-next-line react-hooks/exhaustive-deps
+  }, [chartParam, data])
 
   const tableFromDraft = (d: Draft): ChartTable => {
     const g = gridFromStrings(d.sizes, d.headers, d.cells)

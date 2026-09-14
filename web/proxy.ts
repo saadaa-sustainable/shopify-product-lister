@@ -1,7 +1,7 @@
 import { NextRequest, NextResponse } from 'next/server'
 
 // /brand is public so next/image can fetch the sidebar logo without a session cookie.
-const PUBLIC_PATHS = ['/login', '/api/auth/login', '/products_template.xlsx', '/brand/']
+const PUBLIC_PATHS = ['/login', '/api/auth/login', '/api/auth/google', '/products_template.xlsx', '/brand/']
 const VALID_ROLES = new Set(['admin', 'uploader', 'graphic'])
 
 const ROUTE_ROLES: [string, string[]][] = [
