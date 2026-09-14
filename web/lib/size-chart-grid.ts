@@ -121,6 +121,19 @@ export interface PasteResult { grid: Grid; rows: number; cols: number }
  *  The grid grows if the block runs past its edge, because a chart is often pasted before its
  *  sizes have been typed. A copied chart usually carries its size column: if the first pasted
  *  column matches the size labels from this row down, it is treated as that column and skipped. */
+/** Clipboard text from Excel and Sheets wraps a cell that contains a quote in quotes and doubles
+ *  the inner ones, so 27" arrives as "27""". Unwrap that, then give bare numbers and ranges the
+ *  inch mark the rest of the table carries: 27 -> 27", 35 - 36 -> 35" - 36". */
+export function cleanCell(raw: string): string {
+  let v = raw.trim()
+  if (v.length >= 2 && v.startsWith('"') && v.endsWith('"')) v = v.slice(1, -1).replace(/""/g, '"').trim()
+  const num = '\\d+(?:\\.\\d+)?'
+  if (new RegExp(`^${num}$`).test(v)) return `${v}"`
+  const range = v.match(new RegExp(`^(${num})\\s*[-–]\\s*(${num})$`))
+  if (range) return `${range[1]}" - ${range[2]}"`
+  return v
+}
+
 export function pasteBlock(g: Grid, text: string, rowIdx: number, colIdx: number): PasteResult | null {
   const rows = text.replace(/\r\n?/g, '\n').replace(/\n+$/, '').split('\n').map(r => r.split('\t'))
   if (!rows.length || (rows.length === 1 && rows[0].length === 1)) return null
@@ -140,7 +153,7 @@ export function pasteBlock(g: Grid, text: string, rowIdx: number, colIdx: number
     const sz = sizes[rowIdx + r]
     if (!sz) return
     const line = { ...(cells[sz] ?? {}) }
-    row.forEach((v, c) => { const h = headers[colIdx + c]; if (h) line[h] = v.trim() })
+    row.forEach((v, c) => { const h = headers[colIdx + c]; if (h) line[h] = cleanCell(v) })
     cells[sz] = line
   })
   return { grid: { sizes, headers, cells }, rows: body.length, cols: widest }
@@ -157,9 +170,8 @@ export function importTable(text: string): ImportResult {
   const sep = lines[0].includes('\t') ? '\t' : ','
   /* Unwrap CSV quoting only when a cell is actually wrapped in it. A bare trailing quote is an
      inch mark — 35" - 36" — and stripping it corrupts every measurement in the file. */
-  const unquote = (c: string) => c.length >= 2 && c.startsWith('"') && c.endsWith('"')
-    ? c.slice(1, -1).replace(/""/g, '"') : c
-  const split = (l: string) => l.split(sep).map(c => unquote(c.trim()))
+  const unwrap = (c: string) => c.length >= 2 && c.startsWith('"') && c.endsWith('"') ? c.slice(1, -1).replace(/""/g, '"') : c
+  const split = (l: string) => l.split(sep).map(c => unwrap(c.trim()))
 
   const headers = split(lines[0]).slice(1).map(normaliseHeader).filter(Boolean)
   if (!headers.length) return { ok: false, error: 'No measurement names in the first row' }
@@ -171,7 +183,7 @@ export function importTable(text: string): ImportResult {
     const size = normaliseSize(row[0] ?? '')
     if (!size || size === '-' || sizes.includes(size)) continue   // an empty corner cell exports as a dash
     sizes.push(size)
-    cells[size] = Object.fromEntries(headers.map((h, k) => [h, (row[k + 1] ?? '').trim()]))
+    cells[size] = Object.fromEntries(headers.map((h, k) => [h, cleanCell(row[k + 1] ?? '')]))
   }
   if (!sizes.length) return { ok: false, error: 'No size rows found' }
   return { ok: true, grid: { sizes, headers, cells } }

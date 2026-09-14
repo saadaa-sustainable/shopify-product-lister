@@ -1,4 +1,4 @@
-import {
+import { cleanCell,
   gridFromStrings, cellOf, insertRow, deleteRow, insertCol, deleteCol,
   renameSize, renameHeader, swapRows, swapCols, clearValues, toTsv, pasteBlock, importTable,
 } from '@/lib/size-chart-grid'
@@ -58,16 +58,16 @@ describe('size-chart grid', () => {
     expect(r.grid.headers).toEqual(['WAIST', 'HIP', 'MEASURE 3', 'MEASURE 4'])
     // anchored at row 1 with four rows: rows 1-4, so two new sizes
     expect(r.grid.sizes).toEqual(['S', 'M', 'L', 'SIZE 4', 'SIZE 5'])
-    expect(cellOf(r.grid, 'M', 'HIP')).toBe('1')
-    expect(cellOf(r.grid, 'SIZE 5', 'MEASURE 4')).toBe('12')
+    expect(cellOf(r.grid, 'M', 'HIP')).toBe('1"')
+    expect(cellOf(r.grid, 'SIZE 5', 'MEASURE 4')).toBe('12"')
     expect(cellOf(r.grid, 'S', 'WAIST')).toBe('29" - 31"')   // untouched
   })
 
   test('paste that carries the size column skips it', () => {
     const r = pasteBlock(base(), 'S\t1\t2\nM\t3\t4', 0, 0)!
     expect(r.cols).toBe(2)
-    expect(cellOf(r.grid, 'S', 'WAIST')).toBe('1')
-    expect(cellOf(r.grid, 'M', 'HIP')).toBe('4')
+    expect(cellOf(r.grid, 'S', 'WAIST')).toBe('1"')
+    expect(cellOf(r.grid, 'M', 'HIP')).toBe('4"')
     expect(r.grid.headers).toEqual(['WAIST', 'HIP'])
   })
 
@@ -81,7 +81,7 @@ describe('size-chart grid', () => {
     expect(tsv.ok && tsv.grid.headers).toEqual(['BUST', 'LENGTH'])
     const csv = importTable('SIZE,BUST,HIP\nM,"34",35" - 36"\n-,x,y')
     expect(csv.ok && csv.grid.sizes).toEqual(['M'])
-    expect(csv.ok && cellOf(csv.grid, 'M', 'BUST')).toBe('34')
+    expect(csv.ok && cellOf(csv.grid, 'M', 'BUST')).toBe('34"')
     expect(csv.ok && cellOf(csv.grid, 'M', 'HIP')).toBe('35" - 36"')   // inch marks survive
     expect(importTable('just one line').ok).toBe(false)
   })
@@ -89,5 +89,23 @@ describe('size-chart grid', () => {
   test('tsv round-trips through import', () => {
     const r = importTable(toTsv(base()))
     expect(r.ok && r.grid).toEqual(base())
+  })
+})
+
+describe('cleanCell', () => {
+  it('unwraps the clipboard quoting Excel and Sheets put around a cell holding an inch mark', () => {
+    expect(cleanCell('"27"""')).toBe('27"')
+    expect(cleanCell('"35"" - 36"""')).toBe('35" - 36"')
+  })
+  it('gives bare numbers and ranges the inch mark', () => {
+    expect(cleanCell('27')).toBe('27"')
+    expect(cleanCell('33.5')).toBe('33.5"')
+    expect(cleanCell('35 - 36')).toBe('35" - 36"')
+    expect(cleanCell('35–36')).toBe('35" - 36"')
+  })
+  it('leaves already-marked or non-numeric values alone', () => {
+    expect(cleanCell('27"')).toBe('27"')
+    expect(cleanCell('Free size')).toBe('Free size')
+    expect(cleanCell('')).toBe('')
   })
 })
