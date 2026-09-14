@@ -8,8 +8,8 @@ import { type Member, ROLE_LABEL } from '@/lib/member-view'
  * role pill or a status pill looks the same in every one of them. */
 
 export const DAY = 86_400_000
-export const FIELD = 'w-full rounded-xl border border-[var(--border-primary)] bg-[var(--bg-white)] px-4 py-3 text-[15px] text-[var(--text-primary)] placeholder:text-[var(--text-tertiary)] focus:border-[var(--brand-primary)] focus:shadow-[var(--shadow-glow)] focus:outline-none'
-export const LABEL = 'mb-1.5 block text-[11px] font-bold uppercase tracking-[0.1em] text-[var(--text-tertiary)]'
+export const FIELD = 'w-full rounded-lg border border-[var(--border-primary)] bg-[var(--bg-white)] px-3 py-2 text-[13.5px] text-[var(--text-primary)] placeholder:text-[var(--text-tertiary)] focus:border-[var(--brand-primary)] focus:shadow-[var(--shadow-glow)] focus:outline-none'
+export const LABEL = 'mb-1 block text-[10.5px] font-bold uppercase tracking-[0.1em] text-[var(--text-tertiary)]'
 export const CARD = 'rounded-2xl border border-[var(--border-primary)] bg-[var(--bg-white)] shadow-[var(--shadow-xs)]'
 
 export function ago(iso: string): string {
@@ -42,14 +42,14 @@ export function Avatar({ m, size = 44, className = '' }: { m: Pick<Member, 'name
 
 export function RolePill({ role, size = 'md' }: { role: UserRole; size?: 'sm' | 'md' }) {
   return (
-    <span className={`inline-flex items-center gap-1 rounded-full border border-[var(--success-mid)]/40 bg-[var(--success-bg)] font-semibold text-[var(--success-text)] ${size === 'sm' ? 'px-2 py-0.5 text-[11px]' : 'px-2.5 py-1 text-[12px]'}`}>
+    <span className={`inline-flex items-center gap-1 rounded-full border border-[var(--success-mid)]/40 bg-[var(--success-bg)] font-semibold text-[var(--success-text)] ${size === 'sm' ? 'px-2 py-0.5 text-[10.5px]' : 'px-2.5 py-0.5 text-[11.5px]'}`}>
       <ShieldCheck className={size === 'sm' ? 'h-3 w-3' : 'h-3.5 w-3.5'} /> {ROLE_LABEL[role]}
     </span>
   )
 }
 
 export function StatusPill({ m, size = 'md' }: { m: Pick<Member, 'status' | 'lastLogin'>; size?: 'sm' | 'md' }) {
-  const cls = size === 'sm' ? 'px-2 py-0.5 text-[11px]' : 'px-2.5 py-1 text-[12px]'
+  const cls = size === 'sm' ? 'px-2 py-0.5 text-[10.5px]' : 'px-2.5 py-0.5 text-[11.5px]'
   if (m.status === 'deactivated') {
     return <span className={`inline-flex items-center gap-1.5 rounded-full border border-[var(--border-mid)] bg-[var(--bg-muted)] font-semibold text-[var(--text-secondary)] ${cls}`}><span className="h-1.5 w-1.5 rounded-full bg-[var(--border-strong)]" /> Deactivated</span>
   }
@@ -62,16 +62,16 @@ export function StatusPill({ m, size = 'md' }: { m: Pick<Member, 'status' | 'las
 }
 
 /** Thirty tiny bars — one per day — that fill up with the member's sign-ins. */
-export function ActivityBar({ count, width = 120 }: { count: number; width?: number }) {
+export function ActivityBar({ count, width = 96 }: { count: number; width?: number }) {
   const lit = Math.min(30, count)
   return (
     <span className="inline-flex items-center gap-2">
       <span className="inline-flex items-end gap-px" style={{ width }} aria-hidden="true">
         {Array.from({ length: 30 }, (_, i) => (
-          <span key={i} className={`flex-1 rounded-sm ${i < lit ? 'bg-[var(--success-mid)]' : 'bg-[var(--border-soft)]'}`} style={{ height: i < lit ? 10 : 4 }} />
+          <span key={i} className={`flex-1 rounded-sm ${i < lit ? 'bg-[var(--success-mid)]' : 'bg-[var(--border-soft)]'}`} style={{ height: i < lit ? 8 : 3 }} />
         ))}
       </span>
-      <span className="text-[12.5px] font-semibold tabular-nums text-[var(--text-primary)]">{count}</span>
+      <span className="text-[12px] font-semibold tabular-nums text-[var(--text-primary)]">{count}</span>
     </span>
   )
 }

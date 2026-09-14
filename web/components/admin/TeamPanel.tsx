@@ -15,7 +15,7 @@ import { RolesMatrix } from './RolesMatrix'
 import { Avatar, RolePill, StatusPill, ActivityBar, ago, fmtDate, DAY, CARD, FIELD, LABEL } from './member-ui'
 import { InviteModal, EditModal, RemoveModal, type InviteValues, type EditValues } from './MemberModals'
 
-const SEG = 'inline-flex items-center gap-1.5 rounded-full px-3.5 py-2 text-[13px] font-semibold transition-colors'
+const SEG = 'inline-flex items-center gap-1.5 rounded-full px-3 py-1.5 text-[12.5px] font-semibold transition-colors'
 
 /** Team & access — modelled on the Creator Hub user panel so every Saadaa tool reads the same.
  *  The sheet is the source of truth; Google proves identity; this decides who is on the list. */
@@ -110,8 +110,8 @@ export function TeamPanel({ currentEmail }: { currentEmail: string }) {
     <DropdownMenu>
       <DropdownMenuTrigger asChild>
         <button type="button" aria-label={`More actions for ${m.name || m.email}`} disabled={busy === m.email}
-          className="flex h-9 w-9 items-center justify-center rounded-lg text-[var(--text-secondary)] transition-colors hover:bg-[var(--bg-muted)] hover:text-[var(--text-primary)] disabled:opacity-40">
-          <MoreHorizontal className="h-4 w-4" />
+          className="flex h-8 w-8 items-center justify-center rounded-lg text-[var(--text-secondary)] transition-colors hover:bg-[var(--bg-muted)] hover:text-[var(--text-primary)] disabled:opacity-40">
+          <MoreHorizontal className="h-3.5 w-3.5" />
         </button>
       </DropdownMenuTrigger>
       <DropdownMenuContent align="end">
@@ -132,21 +132,21 @@ export function TeamPanel({ currentEmail }: { currentEmail: string }) {
   return (
     <div className="space-y-5">
       {/* ── hero ── */}
-      <section className={`${CARD} relative overflow-hidden p-5 sm:p-6`}>
+      <section className={`${CARD} relative overflow-hidden p-4 sm:p-5`}>
         <div aria-hidden className="pointer-events-none absolute -right-24 -top-24 h-64 w-64 rounded-full bg-[var(--brand-tint)] blur-3xl" />
         <div className="relative flex items-center gap-4">
-          <span className="flex h-14 w-14 shrink-0 items-center justify-center rounded-2xl bg-[var(--brand-tint)] text-[var(--text-link)]"><Users className="h-7 w-7" /></span>
+          <span className="flex h-11 w-11 shrink-0 items-center justify-center rounded-xl bg-[var(--brand-tint)] text-[var(--text-link)]"><Users className="h-5 w-5" /></span>
           <div className="min-w-0">
-            <h2 className="font-display text-[26px] font-bold leading-tight text-[var(--text-primary)] sm:text-[30px]">Team &amp; access</h2>
-            <p className="text-[13.5px] text-[var(--text-secondary)]">{stats.members} members · 3 roles · <b className="font-semibold text-[var(--text-primary)]">Saadaa workspace</b></p>
+            <h2 className="font-display text-[20px] font-bold leading-tight text-[var(--text-primary)] sm:text-[22px]">Team &amp; access</h2>
+            <p className="text-[12.5px] text-[var(--text-secondary)]">{stats.members} members · 3 roles · <b className="font-semibold text-[var(--text-primary)]">Saadaa workspace</b></p>
           </div>
         </div>
-        <div className="relative mt-5 grid grid-cols-2 gap-3 sm:grid-cols-5">
+        <div className="relative mt-4 grid grid-cols-2 gap-2.5 sm:grid-cols-5">
           {tiles.map(t => { const Icon = t.icon; return (
-            <div key={t.label} className="rounded-2xl border border-[var(--border-primary)] bg-[var(--bg-white)] p-4">
-              <span className={`flex h-9 w-9 items-center justify-center rounded-xl ${t.cls}`}><Icon className="h-4 w-4" /></span>
-              <div className="mt-3 font-display text-[30px] font-bold leading-none tabular-nums text-[var(--text-primary)]">{members ? t.value : '—'}</div>
-              <div className="mt-1.5 text-[11px] font-bold uppercase tracking-[0.1em] text-[var(--text-tertiary)]">{t.label}</div>
+            <div key={t.label} className="rounded-xl border border-[var(--border-primary)] bg-[var(--bg-white)] p-3">
+              <span className={`flex h-7 w-7 items-center justify-center rounded-lg ${t.cls}`}><Icon className="h-3.5 w-3.5" /></span>
+              <div className="mt-2.5 font-display text-[22px] font-bold leading-none tabular-nums text-[var(--text-primary)]">{members ? t.value : '—'}</div>
+              <div className="mt-1 text-[10px] font-bold uppercase tracking-[0.1em] text-[var(--text-tertiary)]">{t.label}</div>
             </div>) })}
         </div>
       </section>
@@ -172,7 +172,7 @@ export function TeamPanel({ currentEmail }: { currentEmail: string }) {
           )}
 
           {/* ── filters ── */}
-          <section className={`${CARD} grid gap-4 p-4 sm:grid-cols-4 sm:p-5`}>
+          <section className={`${CARD} grid gap-3 p-3 sm:grid-cols-4 sm:p-4`}>
             <label className="block"><span className={LABEL}><Search className="mr-1 inline h-3 w-3" />Search</span>
               <input aria-label="Search members" value={q} onChange={e => setQ(e.target.value)} placeholder="Name, email or notes…" className={FIELD} /></label>
             <label className="block"><span className={LABEL}><Circle className="mr-1 inline h-3 w-3" />Role</span>
@@ -195,11 +195,11 @@ export function TeamPanel({ currentEmail }: { currentEmail: string }) {
             <button type="button" onClick={load} disabled={!members} className={`${SEG} border border-[var(--border-primary)] bg-[var(--bg-white)] text-[var(--text-primary)] hover:bg-[var(--bg-page-alt)] disabled:opacity-50`}><RefreshCw className="h-3.5 w-3.5" /> Refresh</button>
             <button type="button" onClick={exportCsv} disabled={!rows.length} className={`${SEG} border border-[var(--border-primary)] bg-[var(--bg-white)] text-[var(--text-primary)] hover:bg-[var(--bg-page-alt)] disabled:opacity-50`}><Download className="h-3.5 w-3.5" /> CSV</button>
             <button type="button" onClick={() => setInvite(true)}
-              className="ml-auto inline-flex items-center gap-2 rounded-full bg-[var(--text-primary)] px-5 py-3 text-[15px] font-bold text-[var(--bg-white)] shadow-[var(--shadow-md)] transition-transform hover:-translate-y-0.5 active:scale-[0.98] sm:absolute sm:right-0 sm:top-1/2 sm:-translate-y-1/2">
-              <UserPlus className="h-5 w-5" /> Invite member
+              className="ml-auto inline-flex items-center gap-2 rounded-full bg-[var(--text-primary)] px-4 py-2.5 text-[13.5px] font-bold text-[var(--bg-white)] shadow-[var(--shadow-md)] transition-transform hover:-translate-y-0.5 active:scale-[0.98] sm:absolute sm:right-0 sm:top-1/2 sm:-translate-y-1/2">
+              <UserPlus className="h-4 w-4" /> Invite member
             </button>
           </div>
-          <p className="-mt-2 text-[13px] text-[var(--text-secondary)]">Showing <b className="text-[var(--text-primary)]">{rows.length}</b> of {stats.members} members</p>
+          <p className="-mt-2 text-[12.5px] text-[var(--text-secondary)]">Showing <b className="text-[var(--text-primary)]">{rows.length}</b> of {stats.members} members</p>
 
           {error && <EmptyState icon={<AlertTriangle className="h-6 w-6 text-[var(--error-text)]" />} title="Could not load the team" hint={error} action={<Button variant="secondary" onClick={load}>Try again</Button>} />}
           {!members && !error && <div className={`${CARD} divide-y divide-[var(--border-soft)]`}>{[0, 1, 2, 3].map(i => <div key={i} className="flex items-center gap-3 px-4 py-4"><Skeleton width="44px" height="44px" borderRadius="999px" /><div className="flex-1 space-y-2"><Skeleton width="30%" height="13px" /><Skeleton width="45%" height="10px" /></div></div>)}</div>}
@@ -208,28 +208,28 @@ export function TeamPanel({ currentEmail }: { currentEmail: string }) {
           {members && layout !== 'cards' && (
             <div className={`${CARD} overflow-hidden`}>
               <div className="overflow-x-auto">
-                <table className="w-full text-[13.5px]">
+                <table className="w-full text-[13px]">
                   <thead>
-                    <tr className="border-b border-[var(--border-soft)]">{['Member', 'Role', 'Status', 'Last active', '30-day activity', 'Invited by', 'Actions'].map((h, i) => <th key={h} className={`whitespace-nowrap px-5 py-3.5 text-[11px] font-bold uppercase tracking-[0.1em] text-[var(--text-tertiary)] ${i === 6 ? 'text-right' : 'text-left'}`}>{h}</th>)}</tr>
+                    <tr className="border-b border-[var(--border-soft)]">{['Member', 'Role', 'Status', 'Last active', '30-day activity', 'Invited by', 'Actions'].map((h, i) => <th key={h} className={`whitespace-nowrap px-4 py-3 text-[10.5px] font-bold uppercase tracking-[0.1em] text-[var(--text-tertiary)] ${i === 6 ? 'text-right' : 'text-left'}`}>{h}</th>)}</tr>
                   </thead>
                   <tbody>
                     {rows.map(m => (
                       <tr key={m.email} className={`border-b border-[var(--border-soft)] transition-colors last:border-b-0 hover:bg-[var(--bg-page-alt)] ${m.status === 'deactivated' ? 'opacity-60' : ''}`}>
-                        <td className="px-5 py-3.5">
+                        <td className="px-4 py-3">
                           <Link href={`/admin/users/${encodeURIComponent(m.email)}`} className="flex items-center gap-3">
-                            <Avatar m={m} size={48} />
-                            <span className="min-w-0"><span className="block truncate text-[15px] font-bold text-[var(--text-primary)]">{m.name || 'Unnamed'}{m.email === currentEmail && <span className="ml-1.5 text-[11px] font-medium text-[var(--text-tertiary)]">(you)</span>}</span><span className="block truncate text-[12.5px] text-[var(--text-tertiary)]">{m.email}</span></span>
+                            <Avatar m={m} size={40} />
+                            <span className="min-w-0"><span className="block truncate text-[14px] font-bold text-[var(--text-primary)]">{m.name || 'Unnamed'}{m.email === currentEmail && <span className="ml-1.5 text-[11px] font-medium text-[var(--text-tertiary)]">(you)</span>}</span><span className="block truncate text-[12px] text-[var(--text-tertiary)]">{m.email}</span></span>
                           </Link>
                         </td>
-                        <td className="px-5 py-3.5"><RolePill role={m.role} /></td>
-                        <td className="px-5 py-3.5"><StatusPill m={m} /></td>
-                        <td className="whitespace-nowrap px-5 py-3.5 text-[var(--text-primary)]" title={m.lastLogin}>{ago(m.lastLogin)}</td>
-                        <td className="px-5 py-3.5"><ActivityBar count={m.logins30} /></td>
-                        <td className="whitespace-nowrap px-5 py-3.5 text-[13px] text-[var(--text-secondary)]">{m.invitedBy || '—'}</td>
-                        <td className="px-3 py-3.5">
+                        <td className="px-4 py-3"><RolePill role={m.role} /></td>
+                        <td className="px-4 py-3"><StatusPill m={m} /></td>
+                        <td className="whitespace-nowrap px-4 py-3 text-[13px] text-[var(--text-primary)]" title={m.lastLogin}>{ago(m.lastLogin)}</td>
+                        <td className="px-4 py-3"><ActivityBar count={m.logins30} /></td>
+                        <td className="whitespace-nowrap px-4 py-3 text-[12.5px] text-[var(--text-secondary)]">{m.invitedBy || '—'}</td>
+                        <td className="px-2 py-3">
                           <div className="flex items-center justify-end gap-0.5">
-                            <button type="button" onClick={() => copyEmail(m)} title="Copy email" className="flex h-9 w-9 items-center justify-center rounded-lg text-[var(--text-secondary)] hover:bg-[var(--bg-muted)] hover:text-[var(--text-primary)]"><ClipboardCopy className="h-4 w-4" /></button>
-                            <button type="button" onClick={() => setEditing(m)} title="Edit" className="flex h-9 w-9 items-center justify-center rounded-lg text-[var(--text-secondary)] hover:bg-[var(--bg-muted)] hover:text-[var(--text-primary)]"><Pencil className="h-4 w-4" /></button>
+                            <button type="button" onClick={() => copyEmail(m)} title="Copy email" className="flex h-8 w-8 items-center justify-center rounded-lg text-[var(--text-secondary)] hover:bg-[var(--bg-muted)] hover:text-[var(--text-primary)]"><ClipboardCopy className="h-3.5 w-3.5" /></button>
+                            <button type="button" onClick={() => setEditing(m)} title="Edit" className="flex h-8 w-8 items-center justify-center rounded-lg text-[var(--text-secondary)] hover:bg-[var(--bg-muted)] hover:text-[var(--text-primary)]"><Pencil className="h-3.5 w-3.5" /></button>
                             {rowMenu(m)}
                           </div>
                         </td>
@@ -244,29 +244,29 @@ export function TeamPanel({ currentEmail }: { currentEmail: string }) {
 
           {/* ── cards ── */}
           {members && layout === 'cards' && (
-            <div className="grid gap-4 sm:grid-cols-2 xl:grid-cols-3">
+            <div className="grid gap-3 sm:grid-cols-2 xl:grid-cols-3">
               {rows.map(m => (
-                <div key={m.email} className={`${CARD} relative overflow-hidden p-5 pl-6 ${m.status === 'deactivated' ? 'opacity-70' : ''}`}>
+                <div key={m.email} className={`${CARD} relative overflow-hidden p-4 pl-5 ${m.status === 'deactivated' ? 'opacity-70' : ''}`}>
                   <span aria-hidden className={`absolute inset-y-0 left-0 w-1 ${m.status === 'deactivated' ? 'bg-[var(--border-strong)]' : 'bg-[var(--success-mid)]'}`} />
                   <div className="flex items-start gap-3">
-                    <Avatar m={m} size={56} />
+                    <Avatar m={m} size={44} />
                     <div className="min-w-0 flex-1">
-                      <div className="truncate text-[17px] font-bold text-[var(--text-primary)]">{m.name || 'Unnamed'}</div>
+                      <div className="truncate text-[15px] font-bold text-[var(--text-primary)]">{m.name || 'Unnamed'}</div>
                       <div className="truncate text-[12.5px] text-[var(--text-tertiary)]">{m.email}</div>
                       <div className="mt-2"><RolePill role={m.role} size="sm" /></div>
                     </div>
                   </div>
-                  <dl className="mt-4 grid grid-cols-2 gap-x-4 gap-y-3">
+                  <dl className="mt-3 grid grid-cols-2 gap-x-3 gap-y-2.5">
                     <div><dt className={LABEL + ' mb-1'}>Status</dt><dd><StatusPill m={m} size="sm" /></dd></div>
-                    <div><dt className={LABEL + ' mb-1'}>Last seen</dt><dd className="text-[13px] font-semibold text-[var(--text-primary)]">{ago(m.lastLogin)}</dd></div>
-                    <div><dt className={LABEL + ' mb-1'}>30-day</dt><dd><ActivityBar count={m.logins30} width={72} /></dd></div>
-                    <div><dt className={LABEL + ' mb-1'}>Joined</dt><dd className="text-[13px] font-semibold text-[var(--text-primary)]">{fmtDate(m.addedAt)}</dd></div>
+                    <div><dt className={LABEL + ' mb-1'}>Last seen</dt><dd className="text-[12.5px] font-semibold text-[var(--text-primary)]">{ago(m.lastLogin)}</dd></div>
+                    <div><dt className={LABEL + ' mb-1'}>30-day</dt><dd><ActivityBar count={m.logins30} width={64} /></dd></div>
+                    <div><dt className={LABEL + ' mb-1'}>Joined</dt><dd className="text-[12.5px] font-semibold text-[var(--text-primary)]">{fmtDate(m.addedAt)}</dd></div>
                   </dl>
                   {m.notes && <p className="mt-4 rounded-xl border border-[var(--border-soft)] bg-[var(--bg-page-alt)] px-3 py-2 text-[12.5px] text-[var(--text-secondary)]">{m.notes}</p>}
-                  <div className="mt-4 flex items-center gap-2">
-                    <Link href={`/admin/users/${encodeURIComponent(m.email)}`} className="inline-flex min-h-[40px] flex-1 items-center justify-center gap-2 rounded-xl border border-[var(--border-primary)] bg-[var(--bg-white)] text-[13.5px] font-semibold text-[var(--text-primary)] hover:bg-[var(--bg-page-alt)]"><User className="h-4 w-4" /> Profile</Link>
-                    <button type="button" onClick={() => setEditing(m)} aria-label="Edit" className="flex h-10 w-10 items-center justify-center rounded-full border border-[var(--border-primary)] text-[var(--text-secondary)] hover:bg-[var(--bg-page-alt)] hover:text-[var(--text-primary)]"><Pencil className="h-4 w-4" /></button>
-                    <button type="button" onClick={() => setRemoving(m)} disabled={m.email === currentEmail} aria-label="Remove" className="flex h-10 w-10 items-center justify-center rounded-full border border-[var(--error-bg)] bg-[var(--error-bg)]/60 text-[var(--error-text)] hover:bg-[var(--error-bg)] disabled:opacity-40"><Trash2 className="h-4 w-4" /></button>
+                  <div className="mt-3 flex items-center gap-2">
+                    <Link href={`/admin/users/${encodeURIComponent(m.email)}`} className="inline-flex min-h-[36px] flex-1 items-center justify-center gap-2 rounded-lg border border-[var(--border-primary)] bg-[var(--bg-white)] text-[13px] font-semibold text-[var(--text-primary)] hover:bg-[var(--bg-page-alt)]"><User className="h-4 w-4" /> Profile</Link>
+                    <button type="button" onClick={() => setEditing(m)} aria-label="Edit" className="flex h-9 w-9 items-center justify-center rounded-full border border-[var(--border-primary)] text-[var(--text-secondary)] hover:bg-[var(--bg-page-alt)] hover:text-[var(--text-primary)]"><Pencil className="h-3.5 w-3.5" /></button>
+                    <button type="button" onClick={() => setRemoving(m)} disabled={m.email === currentEmail} aria-label="Remove" className="flex h-9 w-9 items-center justify-center rounded-full border border-[var(--error-bg)] bg-[var(--error-bg)]/60 text-[var(--error-text)] hover:bg-[var(--error-bg)] disabled:opacity-40"><Trash2 className="h-3.5 w-3.5" /></button>
                   </div>
                 </div>
               ))}

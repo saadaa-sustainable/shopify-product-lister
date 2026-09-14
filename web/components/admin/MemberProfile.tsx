@@ -10,7 +10,7 @@ import { type Member, ROLE_LABEL } from '@/lib/member-view'
 import { Avatar, RolePill, StatusPill, ActivityBar, fmtDate, ago, CARD, LABEL } from './member-ui'
 import { EditModal, RemoveModal, type EditValues } from './MemberModals'
 
-const BTN = 'inline-flex min-h-[40px] items-center gap-1.5 rounded-full border px-4 text-[13.5px] font-semibold transition-colors disabled:opacity-40'
+const BTN = 'inline-flex min-h-[36px] items-center gap-1.5 rounded-full border px-3.5 text-[13px] font-semibold transition-colors disabled:opacity-40'
 
 /** One member, in full — the page the row's Profile button opens. Mirrors the Creator Hub
  *  profile: identity card, 30-day activity, and the permissions the role actually grants. */
@@ -47,19 +47,19 @@ export function MemberProfile({ initial, currentEmail, mailOk }: { initial: Memb
   return (
     <div className="space-y-5">
       <div className="flex flex-wrap items-center gap-3">
-        <span className="flex h-14 w-14 items-center justify-center rounded-2xl bg-[var(--brand-tint)] text-[var(--text-link)]"><Users className="h-7 w-7" /></span>
-        <h2 className="font-display text-[30px] font-bold leading-tight text-[var(--text-primary)] sm:text-[36px]">{m.name || m.email}</h2>
-        <span className="inline-flex items-center gap-1.5 rounded-full border border-[var(--border-primary)] bg-[var(--bg-white)] px-3 py-1.5 text-[12.5px] font-semibold text-[var(--text-secondary)]"><Sparkles className="h-3.5 w-3.5" /> {ROLE_LABEL[m.role]}</span>
+        <span className="flex h-11 w-11 items-center justify-center rounded-xl bg-[var(--brand-tint)] text-[var(--text-link)]"><Users className="h-5 w-5" /></span>
+        <h2 className="font-display text-[22px] font-bold leading-tight text-[var(--text-primary)] sm:text-[26px]">{m.name || m.email}</h2>
+        <span className="inline-flex items-center gap-1.5 rounded-full border border-[var(--border-primary)] bg-[var(--bg-white)] px-2.5 py-1 text-[12px] font-semibold text-[var(--text-secondary)]"><Sparkles className="h-3.5 w-3.5" /> {ROLE_LABEL[m.role]}</span>
       </div>
-      <Link href="/admin" className="inline-flex items-center gap-1.5 text-[14px] font-medium text-[var(--text-secondary)] hover:text-[var(--text-primary)]"><ArrowLeft className="h-4 w-4" /> Back to all users</Link>
+      <Link href="/admin" className="inline-flex items-center gap-1.5 text-[13px] font-medium text-[var(--text-secondary)] hover:text-[var(--text-primary)]"><ArrowLeft className="h-4 w-4" /> Back to all users</Link>
 
       {/* ── identity ── */}
-      <section className={`${CARD} p-5 sm:p-6`}>
-        <div className="flex flex-wrap items-start gap-5">
-          <Avatar m={m} size={80} />
+      <section className={`${CARD} p-4 sm:p-5`}>
+        <div className="flex flex-wrap items-start gap-4">
+          <Avatar m={m} size={64} />
           <div className="min-w-0 flex-1">
-            <div className="text-[22px] font-bold text-[var(--text-primary)]">{m.name || 'Unnamed'}</div>
-            <div className="text-[14px] text-[var(--text-tertiary)]">{m.email}</div>
+            <div className="text-[18px] font-bold text-[var(--text-primary)]">{m.name || 'Unnamed'}</div>
+            <div className="text-[13px] text-[var(--text-tertiary)]">{m.email}</div>
             <div className="mt-2 flex flex-wrap items-center gap-2"><RolePill role={m.role} /><StatusPill m={m} /></div>
             <div className="mt-4 flex flex-wrap gap-2">
               <button type="button" onClick={toggleStatus} disabled={busy || me} title={me ? 'You cannot deactivate yourself' : undefined}
@@ -75,31 +75,31 @@ export function MemberProfile({ initial, currentEmail, mailOk }: { initial: Memb
             </div>
           </div>
         </div>
-        <dl className="mt-6 grid grid-cols-2 gap-4 border-t border-[var(--border-soft)] pt-5 sm:grid-cols-4">
-          <div><dt className={LABEL}>Last active</dt><dd className="text-[14px] font-semibold text-[var(--text-primary)]" title={m.lastLogin}>{m.lastLogin ? fmtDate(m.lastLogin) : 'Never'} <span className="text-[12px] font-normal text-[var(--text-tertiary)]">{m.lastLogin ? `· ${ago(m.lastLogin)}` : ''}</span></dd></div>
-          <div><dt className={LABEL}>Joined</dt><dd className="text-[14px] font-semibold text-[var(--text-primary)]">{fmtDate(m.addedAt)}</dd></div>
-          <div><dt className={LABEL}>Invited by</dt><dd className="truncate text-[14px] font-semibold text-[var(--text-primary)]">{m.invitedBy || '—'}</dd></div>
-          <div><dt className={LABEL}>Permissions</dt><dd className="text-[14px] font-semibold text-[var(--text-primary)]">{m.pages}/{m.pagesTotal} pages</dd></div>
+        <dl className="mt-5 grid grid-cols-2 gap-3 border-t border-[var(--border-soft)] pt-4 sm:grid-cols-4">
+          <div><dt className={LABEL}>Last active</dt><dd className="text-[13px] font-semibold text-[var(--text-primary)]" title={m.lastLogin}>{m.lastLogin ? fmtDate(m.lastLogin) : 'Never'} <span className="text-[12px] font-normal text-[var(--text-tertiary)]">{m.lastLogin ? `· ${ago(m.lastLogin)}` : ''}</span></dd></div>
+          <div><dt className={LABEL}>Joined</dt><dd className="text-[13px] font-semibold text-[var(--text-primary)]">{fmtDate(m.addedAt)}</dd></div>
+          <div><dt className={LABEL}>Invited by</dt><dd className="truncate text-[13px] font-semibold text-[var(--text-primary)]">{m.invitedBy || '—'}</dd></div>
+          <div><dt className={LABEL}>Permissions</dt><dd className="text-[13px] font-semibold text-[var(--text-primary)]">{m.pages}/{m.pagesTotal} pages</dd></div>
         </dl>
         {m.notes && <p className="mt-4 rounded-xl border border-[var(--border-soft)] bg-[var(--bg-page-alt)] px-4 py-3 text-[13.5px] text-[var(--text-secondary)]"><b className="text-[var(--text-primary)]">Notes:</b> {m.notes}</p>}
       </section>
 
       {/* ── activity ── */}
-      <section className={`${CARD} p-5 sm:p-6`}>
+      <section className={`${CARD} p-4 sm:p-5`}>
         <div className="flex items-center justify-between gap-3">
-          <h3 className="flex items-center gap-2 font-display text-[19px] font-bold text-[var(--text-primary)]"><Sparkles className="h-5 w-5" /> 30-day activity</h3>
+          <h3 className="flex items-center gap-2 font-display text-[16px] font-bold text-[var(--text-primary)]"><Sparkles className="h-4 w-4" /> 30-day activity</h3>
           <span className="text-[13px] text-[var(--text-tertiary)]">{m.logins30} sign-in{m.logins30 === 1 ? '' : 's'}</span>
         </div>
-        <div className="mt-5 flex justify-center"><ActivityBar count={m.logins30} width={520} /></div>
+        <div className="mt-4 flex justify-center"><ActivityBar count={m.logins30} width={420} /></div>
         <p className="mt-4 text-[13px] text-[var(--text-secondary)]">
           {m.logins30 ? `Signed in ${m.logins30} time${m.logins30 === 1 ? '' : 's'} in the last 30 days.` : 'No sign-ins in the last 30 days.'} Activity is captured from Google sign-ins to this tool.
         </p>
       </section>
 
       {/* ── permissions ── */}
-      <section className={`${CARD} p-5 sm:p-6`}>
+      <section className={`${CARD} p-4 sm:p-5`}>
         <div className="flex flex-wrap items-center justify-between gap-3">
-          <h3 className="flex items-center gap-2 font-display text-[19px] font-bold text-[var(--text-primary)]"><ShieldCheck className="h-5 w-5" /> Permissions</h3>
+          <h3 className="flex items-center gap-2 font-display text-[16px] font-bold text-[var(--text-primary)]"><ShieldCheck className="h-4 w-4" /> Permissions</h3>
           <span className="text-[13px] text-[var(--text-tertiary)]">Effective from role <b className="text-[var(--text-primary)]">{ROLE_LABEL[m.role]}</b></span>
         </div>
         <div className="mt-4 grid gap-3 sm:grid-cols-2">
@@ -108,7 +108,7 @@ export function MemberProfile({ initial, currentEmail, mailOk }: { initial: Memb
             return (
               <div key={i.id} className={`flex items-start gap-3 rounded-xl border p-3.5 ${ok ? 'border-[var(--success-mid)]/30 bg-[var(--success-bg)]/40' : 'border-[var(--border-soft)] bg-[var(--bg-page-alt)]/50 opacity-70'}`}>
                 <span className={`flex h-7 w-7 shrink-0 items-center justify-center rounded-full ${ok ? 'bg-[var(--success-bg)] text-[var(--success-text)]' : 'bg-[var(--bg-muted)] text-[var(--text-tertiary)]'}`}>{ok ? <Check className="h-4 w-4" /> : <Minus className="h-4 w-4" />}</span>
-                <span className="min-w-0"><span className="flex items-center gap-1.5 text-[14px] font-semibold text-[var(--text-primary)]"><Icon className="h-3.5 w-3.5 text-[var(--text-tertiary)]" /> {i.label}</span><span className="block text-[12px] text-[var(--text-tertiary)]">{i.href} · {i.group}</span></span>
+                <span className="min-w-0"><span className="flex items-center gap-1.5 text-[13px] font-semibold text-[var(--text-primary)]"><Icon className="h-3.5 w-3.5 text-[var(--text-tertiary)]" /> {i.label}</span><span className="block text-[12px] text-[var(--text-tertiary)]">{i.href} · {i.group}</span></span>
               </div>
             )
           })}
