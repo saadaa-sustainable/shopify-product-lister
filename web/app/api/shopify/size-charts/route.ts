@@ -373,7 +373,7 @@ export async function POST(req: Request) {
   if (!sessionUser && !isCron) return NextResponse.json({ error: 'Unauthorized' }, { status: 401 })
   const user = sessionUser ?? { name: 'Nightly job', role: 'system' }
 
-  const body = (await req.json()) as { action?: unknown; id?: unknown; table?: unknown; rules?: unknown; match?: unknown; kind?: unknown; q?: unknown }
+  const body = (await req.json()) as { action?: unknown; id?: unknown; table?: unknown; rules?: unknown; match?: unknown; kind?: unknown; q?: unknown; media?: unknown; mediaType?: unknown }
   const action = typeof body.action === 'string' ? body.action : 'save'
   const id = typeof body.id === 'string' ? body.id.trim() : ''
   const mode: MatchMode = body.match === 'all' ? 'all' : 'any'
@@ -381,6 +381,35 @@ export async function POST(req: Request) {
     ? (body.rules as ChartRule[]).filter(r => r?.kind && typeof r.value === 'string' && r.value.trim())
     : []
   if (!id && action !== 'drift' && action !== 'resync' && action !== 'reapply' && action !== 'suggest') return NextResponse.json({ error: 'Missing chart id' }, { status: 400 })
+
+  /* ocr — read a photo or PDF of a chart into TSV. Nothing is written; the text comes back to the
+     import box so it can be checked before it replaces the grid. */
+  if (action === 'ocr') {
+    const key = process.env.ANTHROPIC_API_KEY
+    if (!key) return NextResponse.json({ error: 'Image import is not set up on this deployment (ANTHROPIC_API_KEY missing)' }, { status: 501 })
+    const media = typeof body.media === 'string' ? body.media : ''
+    const mediaType = typeof body.mediaType === 'string' ? body.mediaType : ''
+    if (!media || !mediaType) return NextResponse.json({ error: 'No file received' }, { status: 400 })
+    if (media.length > 14_000_000) return NextResponse.json({ error: 'File too large — keep it under 10 MB' }, { status: 400 })
+    const part = mediaType === 'application/pdf'
+      ? { type: 'document', source: { type: 'base64', media_type: mediaType, data: media } }
+      : { type: 'image', source: { type: 'base64', media_type: mediaType, data: media } }
+    const r = await fetch('https://api.anthropic.com/v1/messages', {
+      method: 'POST',
+      headers: { 'x-api-key': key, 'anthropic-version': '2023-06-01', 'content-type': 'application/json' },
+      body: JSON.stringify({
+        model: 'claude-sonnet-5', max_tokens: 2000,
+        messages: [{ role: 'user', content: [part, { type: 'text', text:
+          'This is a garment size chart. Return ONLY the table as tab-separated text: first row "SIZE" then the measurement names in upper case (e.g. WAIST, HIP, LENGTH); one row per size. Keep values exactly as printed, including inch marks and ranges like 35" - 36". If the chart is in cm, convert to inches to one decimal and add the inch mark. No commentary, no code fences.' }] }],
+      }),
+    })
+    const j = await r.json().catch(() => ({})) as { content?: { type: string; text?: string }[]; error?: { message?: string } }
+    if (!r.ok) return NextResponse.json({ error: j.error?.message || 'Claude could not read the file' }, { status: 502 })
+    const text = (j.content ?? []).filter(c => c.type === 'text').map(c => c.text ?? '').join('\n').replace(/```[a-z]*\n?|```/g, '').trim()
+    if (!text.includes('\t')) return NextResponse.json({ error: 'No table found in that file' }, { status: 422 })
+    return NextResponse.json({ text })
+  }
+
 
   if (isCron && action !== 'reapply') return NextResponse.json({ error: 'The scheduled job may only re-apply' }, { status: 403 })
 
@@ -423,6 +452,15 @@ export async function POST(req: Request) {
     } catch (e) {
       return NextResponse.json({ error: e instanceof Error ? e.message : 'Could not load suggestions' }, { status: 502 })
     }
+  }
+
+  /* uncovered — active products with no chart at all, so the gap is a list, not a number. */
+  if (action === 'uncovered') {
+    const base = adminBase()
+    const rows = (await allProducts(client))
+      .filter(p => p.status === 'ACTIVE' && !(p.metafield?.value ?? '').trim())
+      .map(p => ({ id: p.id, title: p.title, status: p.status, image: p.featuredImage?.url ?? null, adminUrl: base ? base + p.id.split('/').pop() : null }))
+    return NextResponse.json({ count: rows.length, products: rows.slice(0, 250) })
   }
 
   /* assigned — the products actually carrying this chart id. Not the same question as `match`,
@@ -496,12 +534,30 @@ export async function POST(req: Request) {
     await writeThemeFile(client, theme.id, SEED_FILE, out)
     const stamped = await restampProducts(client, id, charts[id])
 
+    /* Publish also runs the chart's own conditions, but only onto products that have no chart or
+       already carry this one — never off another chart, which stays an explicit Apply. */
+    let applied = 0, skipped = 0
+    const chartRules = charts[id].rules ?? []
+    if (chartRules.length) {
+      const owner = new Map((await allProducts(client)).map(p => [p.id, (p.metafield?.value ?? '').trim()]))
+      const matched = await matchProducts(client, chartRules, charts[id].match ?? 'any')
+      const free = matched.filter(p => !owner.get(p.id))
+      skipped = matched.filter(p => owner.get(p.id) && owner.get(p.id) !== id).length
+      const value = JSON.stringify(charts[id])
+      await setProductMetafields(client, free.flatMap(p => ([
+        { ownerId: p.id, namespace: 'custom', key: 'data_sizing_id_kiwi', type: 'multi_line_text_field', value: id },
+        { ownerId: p.id, namespace: 'custom', key: 'size_chart_json', type: 'json', value },
+      ])))
+      applied = free.length
+      if (applied) await record(client, id, { by: user.name, action: 'applied', products: withAdmin(free), changes: [`Applied on publish to ${applied} product${applied === 1 ? '' : 's'}${skipped ? ` · ${skipped} left on their current chart` : ''}`] })
+    }
+
     if (drafts[id]) { delete drafts[id]; await writeDrafts(client, drafts) }
 
     await record(client, id, { by: user.name, action: previous ? 'published' : 'created', before: previous ?? null, after: charts[id] })
     void logChange(user.name, user.role, `Size chart ${id} published`,
-      `${table.headers.join(', ')} · ${Object.keys(table.rows).join(', ')} · ${stamped} products restamped`)
-    return NextResponse.json({ ok: true, id, published: true, productsRestamped: stamped })
+      `${table.headers.join(', ')} · ${Object.keys(table.rows).join(', ')} · ${stamped} restamped · ${applied} newly applied · ${skipped} skipped`)
+    return NextResponse.json({ ok: true, id, published: true, productsRestamped: stamped, applied, skipped })
   }
 
   /* apply — point the matching products at this chart. */

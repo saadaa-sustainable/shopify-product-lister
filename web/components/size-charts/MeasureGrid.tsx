@@ -29,6 +29,21 @@ const blurOnEnter = (e: React.KeyboardEvent<HTMLInputElement>) => { if (e.key ==
 /** The editable grid. Headers and size labels are inputs, not text — renaming a column in Kiwi
  *  is a click, and the comma fields above are for bulk edits, not for fixing one typo. Rendered
  *  the same way in the panel and enlarged, so the two can never drift. */
+/** Enter and the arrow keys walk the grid like a spreadsheet. Left/right only leave a cell when
+ *  the caret is already at its edge, so editing inside a value still works. */
+function navigate(e: React.KeyboardEvent<HTMLInputElement>, row: number, col: number) {
+  const el = e.currentTarget
+  let r = row, c = col
+  if (e.key === 'Enter' || e.key === 'ArrowDown') r++
+  else if (e.key === 'ArrowUp') r--
+  else if (e.key === 'ArrowRight' && el.selectionStart === el.value.length) c++
+  else if (e.key === 'ArrowLeft' && el.selectionStart === 0) c--
+  else return
+  const next = el.closest('table')?.querySelector<HTMLInputElement>(`input[data-cell="${r}:${c}"]`)
+  if (!next) return
+  e.preventDefault(); next.focus(); next.select()
+}
+
 export function MeasureGrid({ grid, onCell, onRenameSize, onRenameHeader, onPaste, onContextMenu, onAddRow, onAddCol, onCopy }: Props) {
   const { sizes, headers } = grid
   const menu = (e: React.MouseEvent, row: number, col: number) => {
@@ -62,8 +77,8 @@ export function MeasureGrid({ grid, onCell, onRenameSize, onRenameHeader, onPast
                 </td>
                 {headers.map((h, col) => (
                   <td key={col} className="px-1 py-1" onContextMenu={e => menu(e, row, col)}>
-                    <input aria-label={`${sz} ${h} in inches`} value={cellOf(grid, sz, h)}
-                      onChange={e => onCell(sz, h, e.target.value)}
+                    <input aria-label={`${sz} ${h} in inches`} value={cellOf(grid, sz, h)} data-cell={`${row}:${col}`}
+                      onChange={e => onCell(sz, h, e.target.value)} onKeyDown={e => navigate(e, row, col)}
                       onPaste={e => { if (onPaste(e.clipboardData.getData('text/plain'), row, col)) e.preventDefault() }}
                       placeholder={'35" - 36"'} className={CELL} />
                   </td>
@@ -79,7 +94,7 @@ export function MeasureGrid({ grid, onCell, onRenameSize, onRenameHeader, onPast
         <Button size="sm" variant="secondary" className={TOOLBTN} onClick={onAddRow}><Plus className="h-3.5 w-3.5" /> Row</Button>
         <Button size="sm" variant="secondary" className={TOOLBTN} onClick={onAddCol}><Plus className="h-3.5 w-3.5" /> Column</Button>
         <Button size="sm" variant="secondary" className={TOOLBTN} onClick={onCopy}><Copy className="h-3.5 w-3.5" /> Copy table</Button>
-        <span className="ml-auto text-[11px] text-[var(--text-tertiary)]">Right-click a cell for more</span>
+        <span className="ml-auto text-[11px] text-[var(--text-tertiary)]">Right-click a cell for more · ⌘Z undo</span>
       </div>
     </div>
   )

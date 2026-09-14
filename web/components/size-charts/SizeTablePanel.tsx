@@ -1,6 +1,6 @@
 'use client'
 
-import { useState } from 'react'
+import { useEffect, useRef, useState } from 'react'
 import { X, Maximize2, Minimize2, Download } from 'lucide-react'
 import { Sheet } from '@/components/ui/Sheet'
 import { Button } from '@/components/ui/Button'
@@ -28,7 +28,29 @@ export function SizeTablePanel({ open, draft, onOpenChange, onDraft }: Props) {
   const [importOpen, setImportOpen] = useState(false)
 
   const grid = G.gridFromStrings(draft.sizes, draft.headers, draft.cells)
-  const commit = (g: G.Grid) => onDraft({ sizes: g.sizes.join(', '), headers: g.headers.join(', '), cells: g.cells })
+  type Snap = Pick<Draft, 'sizes' | 'headers' | 'cells'>
+  const snap = (): Snap => ({ sizes: draft.sizes, headers: draft.headers, cells: draft.cells })
+  /* Undo history for the table: every commit pushes the state it replaced. Cmd/Ctrl+Z walks
+     back, Shift+Cmd/Ctrl+Z forward. Kept in refs so keystrokes do not re-render the panel. */
+  const past = useRef<Snap[]>([]), future = useRef<Snap[]>([])
+  const commit = (g: G.Grid) => {
+    past.current = [...past.current.slice(-49), snap()]; future.current = []
+    onDraft({ sizes: g.sizes.join(', '), headers: g.headers.join(', '), cells: g.cells })
+  }
+  const draftRef = useRef(draft); draftRef.current = draft
+  useEffect(() => {
+    if (!open) return
+    const onKey = (e: KeyboardEvent) => {
+      if (!(e.metaKey || e.ctrlKey) || e.key.toLowerCase() !== 'z') return
+      const d = draftRef.current
+      const now: Snap = { sizes: d.sizes, headers: d.headers, cells: d.cells }
+      const from = e.shiftKey ? future : past, to = e.shiftKey ? past : future
+      const s = from.current.pop(); if (!s) return
+      e.preventDefault(); to.current.push(now); onDraft(s)
+    }
+    document.addEventListener('keydown', onKey); return () => document.removeEventListener('keydown', onKey)
+    // eslint-disable-next-line react-hooks/exhaustive-deps
+  }, [open])
 
   const close = () => { onOpenChange(false); setWide(false); setMenu(null) }
 

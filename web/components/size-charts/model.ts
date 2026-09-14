@@ -62,7 +62,16 @@ export type StatusFilter = 'all' | 'draft' | 'assigned' | 'unassigned'
 export type SortKey = 'updated' | 'products' | 'name'
 
 /** A write that must be confirmed before it runs — every Shopify mutation goes through one. */
-export interface PendingWrite { title: string; detail: string; run: () => Promise<void> | void }
+export interface PendingWrite { title: string; detail: string; run: () => Promise<void> | void; diff?: string[] }
+
+/** Starting points for a new chart: the size runs and measurements Saadaa actually uses. */
+export interface ChartTemplate { id: string; label: string; hint: string; sizes: string; headers: string; note: string }
+export const TEMPLATES: ChartTemplate[] = [
+  { id: 'women-bottoms', label: 'Women bottoms', hint: 'WAIST · HIP · LENGTH', sizes: 'XS, S, M, L, XL, 2XL, 3XL', headers: 'WAIST, HIP, LENGTH', note: 'NOTE - This Size chart is according to the body measurement.' },
+  { id: 'women-tops', label: 'Women tops', hint: 'BUST · WAIST · HIP · LENGTH', sizes: 'XS, S, M, L, XL, 2XL, 3XL', headers: 'BUST, WAIST, HIP, LENGTH', note: 'NOTE - This Size chart is according to the body measurement.' },
+  { id: 'men-tops', label: 'Men tops', hint: 'CHEST · SHOULDER · LENGTH · SLEEVE', sizes: 'S, M, L, XL, 2XL, 3XL', headers: 'CHEST, SHOULDER, LENGTH, SLEEVE', note: 'NOTE - This Size chart is according to the body measurement.' },
+  { id: 'men-bottoms', label: 'Men bottoms', hint: 'WAIST · HIP · LENGTH · INSEAM', sizes: 'S, M, L, XL, 2XL, 3XL', headers: 'WAIST, HIP, LENGTH, INSEAM', note: 'NOTE - This Size chart is according to the body measurement.' },
+]
 
 export const draftFrom = (c: ChartRow): Draft => ({
   id: c.id,

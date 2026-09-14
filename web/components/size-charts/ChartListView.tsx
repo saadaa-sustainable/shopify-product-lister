@@ -1,12 +1,14 @@
 'use client'
 
-import { Search, Plus, RotateCcw, Wrench, AlertTriangle, Ruler } from 'lucide-react'
+import { useEffect, useRef, useState } from 'react'
+import { Search, Plus, RotateCcw, Wrench, AlertTriangle, Ruler, Repeat, ChevronDown, LayoutTemplate } from 'lucide-react'
 import { Button } from '@/components/ui/Button'
 import { Checkbox } from '@/components/ui/Checkbox'
 import { Spinner } from '@/components/ui/Spinner'
 import { Tabs } from '@/components/ui/Tabs'
 import { EmptyState } from '@/components/ui/EmptyState'
 import Skeleton from '@/components/ui/Skeleton'
+import { type ChartTemplate, TEMPLATES } from './model'
 import { StatTiles } from './StatTiles'
 import { ChartListRow } from './ChartListRow'
 import { type ChartRow, type Payload, type StatusFilter, type SortKey, type Busy, CARD, FIELD, TOOLBTN, plural } from './model'
@@ -35,6 +37,38 @@ interface Props {
   onBulkUnpublish: () => void
   onDrift: () => void
   onRefresh: () => void
+  onReapply: () => void
+  onUncovered: () => void
+  onNewFromTemplate: (t: ChartTemplate) => void
+}
+
+/** "New chart" with a template picker hanging off it: blank, or one of the size runs we use. */
+function NewChartMenu({ onBlank, onTemplate }: { onBlank: () => void; onTemplate: (t: ChartTemplate) => void }) {
+  const [open, setOpen] = useState(false)
+  const ref = useRef<HTMLDivElement>(null)
+  useEffect(() => {
+    if (!open) return
+    const off = (e: MouseEvent) => { if (!ref.current?.contains(e.target as Node)) setOpen(false) }
+    document.addEventListener('mousedown', off); return () => document.removeEventListener('mousedown', off)
+  }, [open])
+  return (
+    <div ref={ref} className="relative flex flex-1 sm:flex-none">
+      <Button size="sm" className={TOOLBTN + ' flex-1 rounded-r-none sm:flex-none'} onClick={onBlank}><Plus className="h-4 w-4" /> New chart</Button>
+      <Button size="sm" className={TOOLBTN + ' rounded-l-none border-l border-black/15 px-2'} onClick={() => setOpen(v => !v)} aria-haspopup="menu" aria-expanded={open} aria-label="New chart from a template"><ChevronDown className="h-4 w-4" /></Button>
+      {open && (
+        <div role="menu" className="absolute right-0 top-full z-30 mt-1 w-64 overflow-hidden rounded-xl border border-[var(--border-primary)] bg-[var(--bg-white)] py-1 shadow-[var(--shadow-lg)]">
+          <p className="px-3 py-1.5 text-[10.5px] font-bold uppercase tracking-[0.1em] text-[var(--text-tertiary)]">Start from a template</p>
+          {TEMPLATES.map(t => (
+            <button key={t.id} type="button" role="menuitem" onClick={() => { setOpen(false); onTemplate(t) }}
+              className="flex w-full items-start gap-2.5 px-3 py-2 text-left hover:bg-[var(--bg-page-alt)]">
+              <LayoutTemplate className="mt-0.5 h-4 w-4 shrink-0 text-[var(--text-tertiary)]" />
+              <span className="min-w-0"><span className="block text-[13px] font-semibold text-[var(--text-primary)]">{t.label}</span><span className="block text-[11.5px] text-[var(--text-tertiary)]">{t.sizes.split(',').length} sizes · {t.hint}</span></span>
+            </button>
+          ))}
+        </div>
+      )}
+    </div>
+  )
 }
 
 export function ChartListView(p: Props) {
@@ -65,14 +99,15 @@ export function ChartListView(p: Props) {
           <Button size="sm" variant="secondary" className={TOOLBTN + ' flex-1 sm:flex-none'} onClick={p.onRefresh} disabled={!data}>
             <RotateCcw className="h-4 w-4" /> Refresh
           </Button>
-          <Button size="sm" className={TOOLBTN + ' flex-1 sm:flex-none'} onClick={() => p.onOpen()}>
-            <Plus className="h-4 w-4" /> New chart
+          <Button size="sm" variant="secondary" className={TOOLBTN + ' flex-1 sm:flex-none'} onClick={p.onReapply} disabled={!data || !!p.busy} title="Run every chart's conditions now instead of waiting for tonight">
+            {p.busy === 'apply' ? <Spinner /> : <Repeat className="h-4 w-4" />} <span><span className="hidden sm:inline">Re-apply </span>rules</span>
           </Button>
+          <NewChartMenu onBlank={() => p.onOpen()} onTemplate={p.onNewFromTemplate} />
         </div>
       </header>
 
       {data
-        ? <StatTiles data={data} onFilter={p.onFilter} />
+        ? <StatTiles data={data} onFilter={p.onFilter} onUncovered={p.onUncovered} />
         : !p.error && (
           <div className={`${CARD} grid grid-cols-2 gap-px overflow-hidden sm:grid-cols-4`}>
             {[0, 1, 2, 3].map(i => <div key={i} className="space-y-2 p-4 sm:p-5"><Skeleton width="60%" height="12px" /><Skeleton width="40%" height="28px" /><Skeleton width="80%" height="10px" /></div>)}

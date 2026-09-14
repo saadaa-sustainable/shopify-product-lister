@@ -5,6 +5,7 @@ import { useToast } from '@/components/ui/Toast'
 import { useUrlParam } from '@/lib/use-url-param'
 import { gridFromStrings, cellOf } from '@/lib/size-chart-grid'
 import type { ChartTable } from '@/lib/size-charts'
+import { describe as describeDiff } from '@/lib/size-chart-history'
 import { ChartListView } from '@/components/size-charts/ChartListView'
 import { EditorHeader } from '@/components/size-charts/EditorHeader'
 import { LayoutPreview } from '@/components/size-charts/LayoutPreview'
@@ -18,7 +19,7 @@ import { ConfirmWriteModal, ConfirmDeleteModal } from '@/components/size-charts/
 import {
   type ChartRow, type Payload, type Draft, type HistoryEntry, type Matched, type DriftReport,
   type Busy, type StatusFilter, type SortKey, type PendingWrite, type ProductLite,
-  draftFrom, blankDraft, plural,
+  draftFrom, blankDraft, plural, type ChartTemplate,
 } from '@/components/size-charts/model'
 
 const API = '/api/shopify/size-charts'
@@ -121,8 +122,8 @@ function SizeChartsScreen() {
   /* The open chart lives in the URL (?chart=<id>, or ?chart=new). Refresh keeps it, Back returns
      to the list, and the sidebar link — which points at the bare path — closes it. */
   const [chartParam, setChartParam] = useUrlParam('chart')
-  const open = (c?: ChartRow) => {
-    const d = c ? draftFrom(c) : blankDraft()
+  const open = (c?: ChartRow, template?: ChartTemplate) => {
+    const d = c ? draftFrom(c) : { ...blankDraft(), ...(template ? { sizes: template.sizes, headers: template.headers, note: template.note } : {}) }
     setDraft(d); setBaseline(JSON.stringify(d)); setMatched(null); setShowMatched(false)
     setChartParam(c ? c.id : 'new', { push: true })
   }
@@ -176,11 +177,24 @@ function SizeChartsScreen() {
       }, 'Save failed')()
       return
     }
-    setConfirmWrite({ title: 'Publish this size chart?', detail: `Update the chart in ${data?.theme || 'the theme'} and refresh every product already using it. Shoppers will see these measurements.`,
+    const next = tableFromDraft(draft)
+    const live = current ? tableFromDraft(draftFrom(current)) : null
+    const diff = describeDiff(live, next)
+    const onProducts = (current?.products ?? 0) + (current?.productsDraft ?? 0)
+    const hasRules = draft.rules.some(r => r.kind === 'all' || r.value.trim())
+    setConfirmWrite({
+      title: current ? 'Publish these changes?' : 'Publish this size chart?',
+      detail: current
+        ? `${diff.length ? `${diff.length} change${diff.length === 1 ? '' : 's'} go live` : 'No table changes'} in ${data?.theme || 'the theme'} · ${plural(onProducts, 'product')} already on this chart get the new values${hasRules ? ' · matching products with no chart yet are assigned' : ''}.`
+        : `Add the chart to ${data?.theme || 'the theme'}${hasRules ? ' and assign it to matching products that have no chart yet' : ''}. Shoppers will see these measurements.`,
+      diff,
       run: run('publish', async () => {
-        const j = await post<{ productsRestamped: number }>({ action, id: draft.id, table: tableFromDraft(draft), rules: draft.rules, match: draft.match })
+        const j = await post<{ productsRestamped: number; applied: number; skipped: number }>({ action, id: draft.id, table: next, rules: draft.rules, match: draft.match })
         close()
-        return `Published · ${plural(j.productsRestamped, 'product')} updated`
+        const bits = [`${plural(j.productsRestamped, 'product')} refreshed`]
+        if (j.applied) bits.push(`${j.applied} newly assigned`)
+        if (j.skipped) bits.push(`${j.skipped} left on another chart`)
+        return `Published · ${bits.join(' · ')}`
       }, 'Publish failed') })
   }
 
@@ -206,6 +220,18 @@ function SizeChartsScreen() {
     title: `Unpublish ${selected.size} charts?`, detail: 'Remove these charts from the theme. Assigned products keep their existing measurements until reassigned.',
     run: run('unpublish', async () => { for (const id of selected) await post({ action: 'unpublish', id }); setSelected(new Set()); return `${plural(selected.size, 'chart')} unpublished` }, 'Unpublish failed'),
   })
+
+  const reapply = () => setConfirmWrite({
+    title: 'Re-apply every chart\'s conditions now?', detail: 'Runs what the nightly job does: products with no chart that match a chart\'s conditions get it, and stale copies are refreshed. Nothing is taken off a chart it already has.',
+    run: run('apply', async () => { const j = await post<{ productsUpdated: number }>({ action: 'reapply' }); return j.productsUpdated ? `${plural(j.productsUpdated, 'product')} updated` : 'Everything already matched its conditions' }, 'Re-apply failed'),
+  })
+
+  const showUncovered = async () => {
+    try {
+      const j = await post<{ count: number; products: ProductLite[] }>({ action: 'uncovered', id: 'list' })
+      setViewing({ name: 'no chart', count: j.count, products: j.products ?? [] })
+    } catch (e) { fail(e, 'Could not load products') }
+  }
 
   const checkDrift = run('drift', async () => {
     const j = await post<DriftReport>({ action: 'drift', id: 'check' })
@@ -240,7 +266,7 @@ function SizeChartsScreen() {
       {confirmWrite && <ConfirmWriteModal write={confirmWrite} onCancel={() => setConfirmWrite(null)} />}
       {confirmDelete && <ConfirmDeleteModal count={confirmDelete.length} busy={busy} onConfirm={deleteCharts} onCancel={() => setConfirmDelete(null)} />}
       {drift && <DriftModal drift={drift} busy={busy} onResync={resync} onClose={() => setDrift(null)} />}
-      {viewing && <ProductListModal title={`${plural(viewing.count, 'product')} using ${viewing.name}`} products={viewing.products} empty="Nothing is pointing at this chart yet." onClose={() => setViewing(null)} />}
+      {viewing && <ProductListModal title={viewing.name === 'no chart' ? `${plural(viewing.count, 'product')} without a chart` : `${plural(viewing.count, 'product')} using ${viewing.name}`} products={viewing.products} empty="Nothing is pointing at this chart yet." onClose={() => setViewing(null)} />}
     </>
   )
 
@@ -257,7 +283,7 @@ function SizeChartsScreen() {
           onHistory={openHistory} onDuplicate={() => duplicate(draft.id)} onDelete={() => setConfirmDelete([draft.id])} />
 
         <div className="grid items-start gap-4 sm:gap-5 xl:grid-cols-[minmax(0,1.55fr)_minmax(340px,1fr)]">
-          <LayoutPreview grid={grid} note={draft.note} onEdit={() => setTableOpen(true)} />
+          <LayoutPreview grid={grid} name={draft.name} note={draft.note} onEdit={() => setTableOpen(true)} />
           <AssignmentPanel rules={draft.rules} match={draft.match} matched={matched} matching={matching} busy={busy}
             onRules={rules => patch({ rules })}
             onMatch={m => patch({ match: m })}
@@ -302,7 +328,7 @@ function SizeChartsScreen() {
         onToggle={id => setSelected(s => { const n = new Set(s); n.has(id) ? n.delete(id) : n.add(id); return n })}
         onSelectAll={() => setSelected(new Set(rows.map(c => c.id)))}
         onClearSelection={() => setSelected(new Set())}
-        onOpen={open} onView={viewProducts}
+        onOpen={c => open(c)} onView={viewProducts} onReapply={reapply} onUncovered={showUncovered} onNewFromTemplate={t => open(undefined, t)}
         onDuplicate={c => duplicate(c.id)} onDelete={id => setConfirmDelete([id])}
         onBulkDelete={() => setConfirmDelete([...selected])} onBulkUnpublish={bulkUnpublish}
         onDrift={checkDrift} onRefresh={load} />
