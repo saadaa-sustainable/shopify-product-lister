@@ -108,7 +108,9 @@ export function RuleValueInput({ kind, value, placeholder, className, onChange }
       {error && <p className="mt-1 text-[11px] text-[var(--error-text)]">{error}</p>}
 
       {supported && openList && (
-        <div className="absolute left-0 right-0 top-full z-30 mt-1 max-h-64 overflow-y-auto rounded-xl border border-[var(--border-primary)] bg-[var(--bg-white)] py-1 shadow-[var(--shadow-sm)]">
+        {/* Wider than the field it hangs from: the field can be squeezed to 90px in a narrow
+            column, and a collection title needs room to be read. */}
+        <div className="absolute left-0 top-full z-30 mt-1 max-h-64 w-max min-w-[17rem] max-w-[min(90vw,26rem)] overflow-y-auto rounded-xl border border-[var(--border-primary)] bg-[var(--bg-white)] py-1 shadow-[var(--shadow-md)]">
           {loading && <div className="flex items-center gap-2 px-3 py-2 text-[12px] text-[var(--text-mid)]"><Spinner /> Loading…</div>}
           {!loading && !shown.length && (
             <p className="px-3 py-2 text-[12px] text-[var(--text-mid)]">No match found</p>
@@ -116,7 +118,7 @@ export function RuleValueInput({ kind, value, placeholder, className, onChange }
           {!loading && shown.map(o => (
             <button key={o.value} type="button"
               onClick={() => { onChange(o.value); setOpenList(false) }}
-              className="block w-full truncate px-3 py-2 text-left text-[13px] text-[var(--text-primary)] hover:bg-[var(--brand-tint)]">
+              className="block w-full px-3 py-2 text-left text-[13px] text-[var(--text-primary)] hover:bg-[var(--brand-tint)]">
               {o.label}
               {o.label !== o.value && <span className="ml-2 text-[11px] text-[var(--text-tertiary)]">{o.value}</span>}
             </button>

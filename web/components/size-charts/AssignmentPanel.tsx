@@ -56,9 +56,10 @@ export function AssignmentPanel({ rules, match, matched, matching, busy, onRules
                     <RuleValueInput kind={r.kind} value={r.value} placeholder={RULE_PLACEHOLDERS[r.kind]}
                       className={FIELD + ' min-h-[40px]'} onChange={v => update(i, { value: v })} />
                     {(r.kind === 'collection' || r.kind === 'product') && (
-                      <Button size="sm" variant="secondary" className={TOOLBTN + ' shrink-0'} onClick={() => onBrowse(i)}>
-                        <Search className="h-3.5 w-3.5" /> Browse
-                      </Button>
+                      <button type="button" onClick={() => onBrowse(i)} aria-label={`Browse ${r.kind === 'collection' ? 'collections' : 'products'}`} title="Browse"
+                        className="flex h-10 w-10 shrink-0 items-center justify-center rounded-lg border border-[var(--border-primary)] bg-[var(--bg-white)] text-[var(--text-secondary)] transition-colors hover:border-[var(--brand-primary)] hover:text-[var(--text-primary)]">
+                        <Search className="h-4 w-4" />
+                      </button>
                     )}
                   </div>
                 : <div className="flex-1 self-center text-[12.5px] text-[var(--text-secondary)]">Every active product in the shop.</div>}
