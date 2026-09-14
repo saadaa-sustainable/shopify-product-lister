@@ -31,7 +31,7 @@ export const NAV_ITEMS: NavItem[] = [
   { href: '/home-nav',         label: 'Home Nav', id: 'home-nav',       roles: ['admin', 'uploader'],   group: 'Catalog',   icon: Menu },
   { href: '/product-master',   label: 'Master Hub', id: 'product-master', roles: ['admin', 'uploader'],   group: 'Catalog',   icon: Boxes },
   { href: '/size-charts',      label: 'Size Charts', id: 'size-charts',   roles: ['admin', 'uploader'],   group: 'Catalog',   icon: Ruler },
-  { href: '/admin',           label: 'Admin',         id: 'admin',           roles: ['admin'],                        group: 'Settings',  icon: Settings },
+  { href: '/admin',           label: 'User Panel',    id: 'admin',           roles: ['admin'],                        group: 'Settings',  icon: Users },
 ]
 
 export function navItemsForRole(role: string): NavItem[] {

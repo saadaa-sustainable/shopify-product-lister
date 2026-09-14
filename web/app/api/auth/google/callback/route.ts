@@ -30,6 +30,7 @@ export async function GET(req: NextRequest) {
 
   const member = (await getAuthUsers()).find(u => u.email.toLowerCase() === identity.email)
   if (!member) return fail('not_invited')
+  if (member.status === 'deactivated') return fail('deactivated')
 
   const token = await signToken({ email: member.email, name: member.name || identity.name, role: member.role, picture: identity.picture ?? undefined })
   const res = NextResponse.redirect(new URL(homeForRole(member.role), req.url))

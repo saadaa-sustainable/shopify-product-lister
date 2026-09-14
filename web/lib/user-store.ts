@@ -3,8 +3,11 @@ import type { UserRole } from './auth'
 const AUTH_USERS_TAB = 'auth_users'
 // Columns: email | name | role | password | position | added_at | invited_by | last_login | picture
 // `password` stays so older sheets still line up; sign-in is Google now, so it is never read.
-const COLS = { email: 0, name: 1, role: 2, password: 3, position: 4, added_at: 5, invited_by: 6, last_login: 7, picture: 8 }
-const HEADER = ['email', 'name', 'role', 'password', 'position', 'added_at', 'invited_by', 'last_login', 'picture']
+const COLS = { email: 0, name: 1, role: 2, password: 3, position: 4, added_at: 5, invited_by: 6, last_login: 7, picture: 8, notes: 9, logins: 10, status: 11 }
+const HEADER = ['email', 'name', 'role', 'password', 'position', 'added_at', 'invited_by', 'last_login', 'picture', 'notes', 'logins', 'status']
+export type MemberStatus = 'active' | 'deactivated'
+/** How many sign-in timestamps to keep per member — enough for a 30-day count, not a log. */
+const LOGIN_HISTORY = 60
 
 export interface SheetUser {
   email: string
@@ -17,6 +20,12 @@ export interface SheetUser {
   /** ISO timestamp of the last Google sign-in. Empty means invited but never signed in. */
   lastLogin: string
   picture: string
+  /** Free text an admin leaves about the member — why they were added, what they need. */
+  notes: string
+  /** Recent sign-in timestamps, newest last. */
+  logins: string[]
+  /** Deactivated members stay on the sheet for the record but cannot sign in. */
+  status: MemberStatus
 }
 
 // ── Google Sheets client ─────────────────────────────────────────────────────
@@ -67,7 +76,7 @@ async function ensureTab(client: Awaited<ReturnType<typeof getSheetsClient>>) {
     })
     await client.sheets.spreadsheets.values.update({
       spreadsheetId: client.sheetId,
-      range: `${AUTH_USERS_TAB}!A1:I1`,
+      range: `${AUTH_USERS_TAB}!A1:L1`,
       valueInputOption: 'USER_ENTERED',
       requestBody: { values: [HEADER] },
     })
@@ -76,7 +85,7 @@ async function ensureTab(client: Awaited<ReturnType<typeof getSheetsClient>>) {
   // An older sheet has six columns; write the full header so the new ones are labelled.
   await client.sheets.spreadsheets.values.update({
     spreadsheetId: client.sheetId,
-    range: `${AUTH_USERS_TAB}!A1:I1`,
+    range: `${AUTH_USERS_TAB}!A1:L1`,
     valueInputOption: 'USER_ENTERED',
     requestBody: { values: [HEADER] },
   })
@@ -111,7 +120,7 @@ export async function getAuthUsers(): Promise<SheetUser[]> {
 
   const res = await client.sheets.spreadsheets.values.get({
     spreadsheetId: client.sheetId,
-    range: `${AUTH_USERS_TAB}!A:I`,
+    range: `${AUTH_USERS_TAB}!A:L`,
   })
   const rows: string[][] = (res.data.values ?? []) as string[][]
 
@@ -129,6 +138,9 @@ export async function getAuthUsers(): Promise<SheetUser[]> {
       invitedBy: r[COLS.invited_by] ?? '',
       lastLogin: r[COLS.last_login] ?? '',
       picture:   r[COLS.picture]    ?? '',
+      notes:     r[COLS.notes]      ?? '',
+      logins:    (r[COLS.logins] ?? '').split(',').map(s => s.trim()).filter(Boolean),
+      status:    (r[COLS.status] === 'deactivated' ? 'deactivated' : 'active') as MemberStatus,
     }))
     .sort((a, b) => a.position - b.position)
 
@@ -157,7 +169,7 @@ async function seedFromEnv(client: Awaited<ReturnType<typeof getSheetsClient>>, 
   })
 }
 
-export async function addAuthUser(user: { email: string; name: string; role: UserRole; invitedBy?: string }): Promise<void> {
+export async function addAuthUser(user: { email: string; name: string; role: UserRole; invitedBy?: string; notes?: string; status?: MemberStatus }): Promise<void> {
   const client = await getSheetsClient()
   if (!client) throw new Error('Google Sheets not configured')
 
@@ -165,7 +177,8 @@ export async function addAuthUser(user: { email: string; name: string; role: Use
   const existing = await getAuthUsers()
   const position = (existing.length > 0 ? Math.max(...existing.map(u => u.position)) : 0) + 1
   // No password: the member signs in with Google, and the sheet only says they are allowed to.
-  const newRow   = [user.email.trim().toLowerCase(), user.name, user.role, '', String(position), new Date().toISOString(), user.invitedBy ?? '', '', '']
+  const newRow   = [user.email.trim().toLowerCase(), user.name, user.role, '', String(position), new Date().toISOString(),
+                    user.invitedBy ?? '', '', '', user.notes ?? '', '', user.status ?? 'active']
 
   await client.sheets.spreadsheets.values.append({
     spreadsheetId: client.sheetId,
@@ -262,8 +275,30 @@ export async function touchLogin(email: string, picture: string | null): Promise
   if (!client) return
   const row = await rowOf(client, email)
   if (!row) return
-  await writeCell(client, row, COLS.last_login, new Date().toISOString())
+  const now = new Date().toISOString()
+  const member = (await getAuthUsers()).find(u => u.email === email.toLowerCase())
+  const logins = [...(member?.logins ?? []), now].slice(-LOGIN_HISTORY)
+  await writeCell(client, row, COLS.last_login, now)
+  await writeCell(client, row, COLS.logins, logins.join(','))
   if (picture) await writeCell(client, row, COLS.picture, picture)
+  invalidateCache()
+}
+
+export async function updateAuthUserNotes(email: string, notes: string): Promise<void> {
+  const client = await getSheetsClient()
+  if (!client) throw new Error('Google Sheets not configured')
+  const row = await rowOf(client, email)
+  if (!row) return
+  await writeCell(client, row, COLS.notes, notes)
+  invalidateCache()
+}
+
+export async function updateAuthUserStatus(email: string, status: MemberStatus): Promise<void> {
+  const client = await getSheetsClient()
+  if (!client) throw new Error('Google Sheets not configured')
+  const row = await rowOf(client, email)
+  if (!row) return
+  await writeCell(client, row, COLS.status, status)
   invalidateCache()
 }
 

@@ -10,7 +10,7 @@ export default async function AdminLayout({ children }: { children: React.ReactN
 
   return (
     <AppShell
-      title="Team & access"
+      title="User Panel"
       subtitle="Who can sign in, and what each role can reach"
       user={user}
       current="admin"

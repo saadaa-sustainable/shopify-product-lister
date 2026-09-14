@@ -8,6 +8,7 @@ import { stagger, springPop } from '@/lib/motion'
 /** What each failure code from /api/auth/google/callback means to a person. */
 const ERRORS: Record<string, string> = {
   not_invited: 'That Google account isn\'t on the team list yet. Ask an admin to invite you.',
+  deactivated: 'This account has been deactivated. Ask an admin if you think that\'s a mistake.',
   domain: 'Please use your work Google account.',
   cancelled: 'Sign-in was cancelled.',
   state: 'That sign-in link expired. Try again.',
