@@ -47,10 +47,10 @@ export interface HistoryEntry {
   action: string
   changes: string[]
   before: { headers: string[]; rows: Record<string, Record<string, string>>
-  products?: { id: string; title: string; adminUrl?: string | null }[]
+  products?: { id: string; title: string; adminUrl?: string | null; image?: string | null }[]
 } | null
   after: { headers: string[]; rows: Record<string, Record<string, string>> } | null
-  products?: { id: string; title: string; adminUrl?: string | null }[]
+  products?: { id: string; title: string; adminUrl?: string | null; image?: string | null }[]
 }
 
 export interface ProductLite { id: string; title: string; image: string | null; adminUrl: string | null; status?: string }

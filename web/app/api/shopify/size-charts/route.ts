@@ -123,7 +123,7 @@ async function writeHistory(client: ShopifyClient, history: HistoryMap): Promise
  *  and storing a full table on every keystroke-level save would blow the metafield budget. */
 async function record(
   client: ShopifyClient, chartId: string,
-  entry: { by: string; action: HistoryAction; before?: ChartTable | null; after?: ChartTable | null; changes?: string[]; products?: { id: string; title: string; adminUrl?: string | null }[] },
+  entry: { by: string; action: HistoryAction; before?: ChartTable | null; after?: ChartTable | null; changes?: string[]; products?: { id: string; title: string; adminUrl?: string | null; image?: string | null }[] },
 ): Promise<void> {
   try {
     const history = await readHistory(client)
@@ -145,10 +145,10 @@ async function setProductMetafields(
 }
 
 /** Take a chart off every product that carries it, so a deleted chart disappears from the PDP too. */
-async function unstampProducts(client: ShopifyClient, chartId: string): Promise<{ id: string; title: string }[]> {
+async function unstampProducts(client: ShopifyClient, chartId: string): Promise<{ id: string; title: string; image: string | null }[]> {
   const hit = (await allProducts(client))
     .filter(p => (p.metafield?.value ?? '').trim() === chartId)
-    .map(p => ({ id: p.id, title: p.title }))
+    .map(p => ({ id: p.id, title: p.title, image: p.featuredImage?.url ?? null }))
   const ids = hit.map(p => p.id)
   for (let i = 0; i < ids.length; i += 25) {
     const d = await client.graphql<{ metafieldsDelete: { userErrors: { message: string }[] } }>(

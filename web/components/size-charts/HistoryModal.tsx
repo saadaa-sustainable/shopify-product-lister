@@ -68,10 +68,13 @@ export function HistoryModal({ entries, onClose }: { entries: HistoryEntry[] | n
               {h.products && h.products.length > 0 && (
                 <ul className="mt-2 flex flex-wrap gap-1.5">
                   {h.products.map(p => {
-                    const cls = 'inline-flex items-center gap-1 rounded-md border border-[var(--border-soft)] bg-[var(--bg-page-alt)] px-2 py-0.5 text-[12px] text-[var(--text-primary)]'
+                    const cls = 'inline-flex items-center gap-1.5 rounded-md border border-[var(--border-soft)] bg-[var(--bg-page-alt)] py-0.5 pl-0.5 pr-2 text-[12px] text-[var(--text-primary)]'
+                    const thumb = p.image
+                      ? <img src={p.image} alt="" className="h-6 w-6 rounded object-cover" />
+                      : <span className="h-6 w-6 rounded bg-[var(--bg-muted)]" />
                     return p.adminUrl
-                      ? <li key={p.id}><a href={p.adminUrl} target="_blank" rel="noreferrer" className={cls + ' hover:border-[var(--border-mid)]'}>{p.title} <ExternalLink className="h-3 w-3 text-[var(--text-tertiary)]" /></a></li>
-                      : <li key={p.id} className={cls}>{p.title}</li>
+                      ? <li key={p.id}><a href={p.adminUrl} target="_blank" rel="noreferrer" className={cls + ' hover:border-[var(--border-mid)]'}>{thumb}{p.title} <ExternalLink className="h-3 w-3 text-[var(--text-tertiary)]" /></a></li>
+                      : <li key={p.id} className={cls}>{thumb}{p.title}</li>
                   })}
                 </ul>
               )}
