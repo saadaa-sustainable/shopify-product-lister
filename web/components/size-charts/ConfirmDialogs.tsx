@@ -26,8 +26,8 @@ export function ConfirmDeleteModal({ count, busy, onConfirm, onCancel }: { count
   return (
     <Modal open onClose={onCancel} title={count > 1 ? `Delete ${count} charts?` : 'Delete this chart?'}>
       <p className="text-[13.5px] leading-relaxed text-[var(--text-secondary)]">
-        Removed from the theme file. Products still pointing at {count > 1 ? 'them' : 'it'} keep their own copy of the
-        measurements until they are reassigned.
+        Removed from the theme file, and taken off every product using {count > 1 ? 'them' : 'it'} — those
+        products show no size chart until another chart is applied.
       </p>
       <div className="mt-5 flex gap-2">
         <Button variant="danger" onClick={onConfirm} disabled={!!busy}>{busy === 'delete' ? <Spinner /> : <Trash2 className="h-4 w-4" />} Delete</Button>

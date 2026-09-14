@@ -144,6 +144,24 @@ async function setProductMetafields(
   }
 }
 
+/** Take a chart off every product that carries it, so a deleted chart disappears from the PDP too. */
+async function unstampProducts(client: ShopifyClient, chartId: string): Promise<number> {
+  const ids = (await allProducts(client))
+    .filter(p => (p.metafield?.value ?? '').trim() === chartId)
+    .map(p => p.id)
+  for (let i = 0; i < ids.length; i += 25) {
+    const d = await client.graphql<{ metafieldsDelete: { userErrors: { message: string }[] } }>(
+      `mutation($m: [MetafieldIdentifierInput!]!) { metafieldsDelete(metafields: $m) { userErrors { message } } }`,
+      { m: ids.slice(i, i + 25).flatMap(ownerId => [
+        { ownerId, namespace: 'custom', key: 'data_sizing_id_kiwi' },
+        { ownerId, namespace: 'custom', key: 'size_chart_json' },
+      ]) })
+    const errs = d.metafieldsDelete.userErrors
+    if (errs.length) throw new Error(errs.map(e => e.message).join('; '))
+  }
+  return ids.length
+}
+
 /** Each product carries its own copy of the table so the PDP renders without a fetch. */
 async function restampProducts(client: ShopifyClient, chartId: string, table: ChartTable): Promise<number> {
   const ids = (await allProducts(client))
@@ -633,9 +651,10 @@ export async function POST(req: Request) {
     delete charts[id]
     if (drafts[id]) { delete drafts[id]; await writeDrafts(client, drafts) }
     await writeThemeFile(client, theme.id, SEED_FILE, serialiseSeed(charts))
-    await record(client, id, { by: user.name, action: 'deleted', changes: ['Chart deleted'] })
-    void logChange(user.name, user.role, `Size chart ${id} deleted`, `${Object.keys(charts).length} charts left`)
-    return NextResponse.json({ ok: true, id, deleted: true })
+    const cleared = await unstampProducts(client, id)
+    await record(client, id, { by: user.name, action: 'deleted', changes: [`Chart deleted · cleared from ${cleared} products`] })
+    void logChange(user.name, user.role, `Size chart ${id} deleted`, `${Object.keys(charts).length} charts left · cleared from ${cleared} products`)
+    return NextResponse.json({ ok: true, id, deleted: true, cleared })
   }
 
   return NextResponse.json({ error: `Unknown action "${action}"` }, { status: 400 })
