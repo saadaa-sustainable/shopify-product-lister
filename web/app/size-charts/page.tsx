@@ -99,7 +99,9 @@ function SizeChartsScreen() {
   const current = draft && data ? data.charts.find(c => c.id === draft.id) : undefined
 
   /* The match count is live, not something you ask for. Debounced so typing a tag does not fire
-     a catalogue scan on every keystroke. */
+     a catalogue scan on every keystroke. This effect is the only owner of `matched`: handlers
+     must not clear it, because re-emitting an identical rule (picking the suggestion you already
+     typed) leaves the key unchanged, and a cleared count would then never come back. */
   const ruleKey = draft ? JSON.stringify([draft.rules, draft.match]) : ''
   useEffect(() => {
     if (!draft) return
@@ -254,8 +256,8 @@ function SizeChartsScreen() {
         <div className="grid items-start gap-4 sm:gap-5 xl:grid-cols-[minmax(0,1.55fr)_minmax(340px,1fr)]">
           <LayoutPreview grid={grid} note={draft.note} onEdit={() => setTableOpen(true)} />
           <AssignmentPanel rules={draft.rules} match={draft.match} matched={matched} matching={matching} busy={busy}
-            onRules={rules => { patch({ rules }); setMatched(null) }}
-            onMatch={m => { patch({ match: m }); setMatched(null) }}
+            onRules={rules => patch({ rules })}
+            onMatch={m => patch({ match: m })}
             onBrowse={setPickerFor} onShowMatched={() => setShowMatched(true)} onApply={applyRules} />
         </div>
 
@@ -274,7 +276,6 @@ function SizeChartsScreen() {
                 values.slice(1).forEach(v => rules.push({ kind, value: v }))
                 return { ...d, rules }
               })
-              setMatched(null)
             }} />
         )}
 
