@@ -373,7 +373,7 @@ export async function POST(req: Request) {
   if (!sessionUser && !isCron) return NextResponse.json({ error: 'Unauthorized' }, { status: 401 })
   const user = sessionUser ?? { name: 'Nightly job', role: 'system' }
 
-  const body = (await req.json()) as { action?: unknown; id?: unknown; table?: unknown; rules?: unknown; match?: unknown; kind?: unknown; q?: unknown; media?: unknown; mediaType?: unknown }
+  const body = (await req.json()) as { action?: unknown; id?: unknown; table?: unknown; rules?: unknown; match?: unknown; kind?: unknown; q?: unknown }
   const action = typeof body.action === 'string' ? body.action : 'save'
   const id = typeof body.id === 'string' ? body.id.trim() : ''
   const mode: MatchMode = body.match === 'all' ? 'all' : 'any'
@@ -381,34 +381,6 @@ export async function POST(req: Request) {
     ? (body.rules as ChartRule[]).filter(r => r?.kind && typeof r.value === 'string' && r.value.trim())
     : []
   if (!id && action !== 'drift' && action !== 'resync' && action !== 'reapply' && action !== 'suggest') return NextResponse.json({ error: 'Missing chart id' }, { status: 400 })
-
-  /* ocr — read a photo or PDF of a chart into TSV. Nothing is written; the text comes back to the
-     import box so it can be checked before it replaces the grid. */
-  if (action === 'ocr') {
-    const key = process.env.ANTHROPIC_API_KEY
-    if (!key) return NextResponse.json({ error: 'Image import is not set up on this deployment (ANTHROPIC_API_KEY missing)' }, { status: 501 })
-    const media = typeof body.media === 'string' ? body.media : ''
-    const mediaType = typeof body.mediaType === 'string' ? body.mediaType : ''
-    if (!media || !mediaType) return NextResponse.json({ error: 'No file received' }, { status: 400 })
-    if (media.length > 14_000_000) return NextResponse.json({ error: 'File too large — keep it under 10 MB' }, { status: 400 })
-    const part = mediaType === 'application/pdf'
-      ? { type: 'document', source: { type: 'base64', media_type: mediaType, data: media } }
-      : { type: 'image', source: { type: 'base64', media_type: mediaType, data: media } }
-    const r = await fetch('https://api.anthropic.com/v1/messages', {
-      method: 'POST',
-      headers: { 'x-api-key': key, 'anthropic-version': '2023-06-01', 'content-type': 'application/json' },
-      body: JSON.stringify({
-        model: 'claude-sonnet-5', max_tokens: 2000,
-        messages: [{ role: 'user', content: [part, { type: 'text', text:
-          'This is a garment size chart. Return ONLY the table as tab-separated text: first row "SIZE" then the measurement names in upper case (e.g. WAIST, HIP, LENGTH); one row per size. Keep values exactly as printed, including inch marks and ranges like 35" - 36". If the chart is in cm, convert to inches to one decimal and add the inch mark. No commentary, no code fences.' }] }],
-      }),
-    })
-    const j = await r.json().catch(() => ({})) as { content?: { type: string; text?: string }[]; error?: { message?: string } }
-    if (!r.ok) return NextResponse.json({ error: j.error?.message || 'Claude could not read the file' }, { status: 502 })
-    const text = (j.content ?? []).filter(c => c.type === 'text').map(c => c.text ?? '').join('\n').replace(/```[a-z]*\n?|```/g, '').trim()
-    if (!text.includes('\t')) return NextResponse.json({ error: 'No table found in that file' }, { status: 422 })
-    return NextResponse.json({ text })
-  }
 
 
   if (isCron && action !== 'reapply') return NextResponse.json({ error: 'The scheduled job may only re-apply' }, { status: 403 })
