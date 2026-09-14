@@ -18,19 +18,33 @@ describe('SaaS workspace interaction contracts', () => {
     expect(html).toMatch(/aria-label="Show archived charts"|aria-labelledby="[^"]+"/)
   })
 
-  it('separates converted preview from editable inch values', () => {
-    const page = source('app/size-charts/page.tsx')
-    const preview = source('components/size-charts/ChartPreview.tsx')
-    expect(page).toContain('<ChartPreview')
-    expect(preview).toContain('inchesToCm')
-    expect(page).not.toMatch(/unit === 'IN'\s*\?\s*<input/)
-    expect(page).toMatch(/aria-label=\{[^\n]*(?:s|size)[^\n]*(?:h|header)[^\n]*\}/)
+  it('keeps the read-only rendering and the editable grid apart', () => {
+    // The page shows the chart as a shopper sees it; editing happens only in the side panel.
+    const preview = source('components/size-charts/LayoutPreview.tsx')
+    expect(preview).not.toContain('<input')
+    expect(preview).toContain('onEdit')
+    // Every editable cell is labelled with its size and measurement for assistive tech.
+    const grid = source('components/size-charts/MeasureGrid.tsx')
+    expect(grid).toMatch(/aria-label=\{`\$\{sz\} \$\{h\} in inches`\}/)
+    expect(grid).toMatch(/aria-label=\{`Size \$\{row \+ 1\} name`\}/)
+    expect(grid).toMatch(/aria-label=\{`Measurement \$\{col \+ 1\} name`\}/)
   })
 
   it('provides named search and status filtering without nested row buttons', () => {
-    const page = source('app/size-charts/page.tsx')
-    expect(page).toMatch(/aria-label="Search[^\"]*"/)
-    expect(page).toMatch(/statusFilter|filterStatus/)
-    expect(page).not.toContain('role="button"')
+    const list = source('components/size-charts/ChartListView.tsx')
+    expect(list).toMatch(/aria-label="Search[^"]*"/)
+    expect(list).toMatch(/statusFilter/)
+    // A row is a clickable div with a real <button> title inside it — never a div with
+    // role="button" wrapping other controls, which is invalid for assistive tech.
+    const row = source('components/size-charts/ChartListRow.tsx')
+    expect(row).not.toContain('role="button"')
+    expect(row).toMatch(/<button type="button"[^>]*onClick=\{e => \{ e\.stopPropagation\(\); onOpen\(\) \}\}/)
+  })
+
+  it('grid structure is pure and tested, not tangled in a component', () => {
+    const grid = source('lib/size-chart-grid.ts')
+    expect(grid).not.toMatch(/from 'react'/)
+    expect(grid).toContain('export function renameSize')
+    expect(source('lib/__tests__/size-chart-grid.test.ts')).toContain('rename carries values across')
   })
 })
