@@ -455,7 +455,16 @@ export async function POST(req: Request) {
   /* history — the timeline for one chart. Read only, needs no theme. */
   if (action === 'history') {
     const history = await readHistory(client)
-    return NextResponse.json({ entries: history[id] ?? [] })
+    const entries = history[id] ?? []
+    /* Entries written before thumbnails were stored have no image; look those up once here. */
+    const missing = [...new Set(entries.flatMap(e => (e.products ?? []).filter(p => !p.image).map(p => p.id)))]
+    if (missing.length) {
+      const d = await client.graphql<{ nodes: ({ id: string; featuredImage: { url: string } | null } | null)[] }>(
+        'query($ids: [ID!]!) { nodes(ids: $ids) { ... on Product { id featuredImage { url } } } }', { ids: missing.slice(0, 250) })
+      const img = new Map(d.nodes.filter(Boolean).map(n => [n!.id, n!.featuredImage?.url ?? null]))
+      for (const e of entries) for (const p of e.products ?? []) if (!p.image && img.get(p.id)) p.image = img.get(p.id)
+    }
+    return NextResponse.json({ entries })
   }
 
   /* match — preview which products a rule set selects. No writes. */
