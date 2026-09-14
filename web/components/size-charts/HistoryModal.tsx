@@ -2,7 +2,10 @@
 
 import { Modal } from '@/components/ui/Modal'
 import { Spinner } from '@/components/ui/Spinner'
+import { ExternalLink } from 'lucide-react'
 import { type HistoryEntry, ago } from './model'
+
+const stamp = (iso: string) => new Date(iso).toLocaleString('en-IN', { day: '2-digit', month: 'short', year: 'numeric', hour: '2-digit', minute: '2-digit', hour12: true, timeZone: 'Asia/Kolkata' })
 
 const TONE: Record<string, string> = {
   published: 'bg-[var(--success-bg)] text-[var(--success-text)]',
@@ -11,7 +14,9 @@ const TONE: Record<string, string> = {
   deleted: 'bg-[var(--error-bg)] text-[var(--error-text)]',
 }
 
-function MiniTable({ tbl }: { tbl: NonNullable<HistoryEntry['before']> }) {
+/** `other` is the snapshot on the opposite side of the diff; a cell that differs from it is tinted. */
+function MiniTable({ tbl, other }: { tbl: NonNullable<HistoryEntry['before']>; other: NonNullable<HistoryEntry['before']> | null }) {
+  const changed = (s: string, x: string) => !!other && (other.rows[s]?.[x] ?? '') !== (tbl.rows[s]?.[x] ?? '')
   return (
     <div className="overflow-x-auto rounded-lg border border-[var(--border-soft)]">
       <table className="w-full text-[12px] tabular-nums">
@@ -25,7 +30,7 @@ function MiniTable({ tbl }: { tbl: NonNullable<HistoryEntry['before']> }) {
           {Object.keys(tbl.rows).map(s => (
             <tr key={s} className="border-t border-[var(--border-soft)]">
               <td className="px-2 py-1 font-semibold">{s}</td>
-              {tbl.headers.map(x => <td key={x} className="px-2 py-1 text-[var(--text-secondary)]">{tbl.rows[s]?.[x] ?? '—'}</td>)}
+              {tbl.headers.map(x => <td key={x} className={`px-2 py-1 ${changed(s, x) ? 'bg-[var(--warning-bg)] font-semibold text-[var(--warning-text)]' : 'text-[var(--text-secondary)]'}`}>{tbl.rows[s]?.[x] ?? '—'}</td>)}
             </tr>
           ))}
         </tbody>
@@ -51,19 +56,31 @@ export function HistoryModal({ entries, onClose }: { entries: HistoryEntry[] | n
               <div className="flex flex-wrap items-baseline gap-x-2 gap-y-1">
                 <span className={`rounded-full px-2 py-0.5 text-[11px] font-semibold capitalize ${TONE[h.action] ?? 'bg-[var(--bg-muted)] text-[var(--text-secondary)]'}`}>{h.action}</span>
                 <span className="text-[13px] font-medium text-[var(--text-primary)]">{h.by}</span>
-                <span className="ml-auto text-[11.5px] text-[var(--text-tertiary)]" title={new Date(h.at).toLocaleString()}>{ago(h.at)}</span>
+                <span className="ml-auto text-right text-[11.5px] tabular-nums text-[var(--text-tertiary)]">
+                  {stamp(h.at)} <span className="text-[var(--text-tertiary)]/70">IST · {ago(h.at)}</span>
+                </span>
               </div>
               {h.changes.length > 0 && (
                 <ul className="mt-1.5 space-y-0.5">
                   {h.changes.map((c, j) => <li key={j} className="text-[12.5px] leading-relaxed text-[var(--text-secondary)]">· {c}</li>)}
                 </ul>
               )}
+              {h.products && h.products.length > 0 && (
+                <ul className="mt-2 flex flex-wrap gap-1.5">
+                  {h.products.map(p => {
+                    const cls = 'inline-flex items-center gap-1 rounded-md border border-[var(--border-soft)] bg-[var(--bg-page-alt)] px-2 py-0.5 text-[12px] text-[var(--text-primary)]'
+                    return p.adminUrl
+                      ? <li key={p.id}><a href={p.adminUrl} target="_blank" rel="noreferrer" className={cls + ' hover:border-[var(--border-mid)]'}>{p.title} <ExternalLink className="h-3 w-3 text-[var(--text-tertiary)]" /></a></li>
+                      : <li key={p.id} className={cls}>{p.title}</li>
+                  })}
+                </ul>
+              )}
               {h.before && h.after && (
                 <details className="mt-2">
                   <summary className="cursor-pointer text-[12px] font-medium text-[var(--text-link)]">Before and after</summary>
                   <div className="mt-2 grid gap-3 sm:grid-cols-2">
-                    <div><div className="mb-1 text-[10.5px] font-semibold uppercase tracking-wide text-[var(--text-tertiary)]">Before</div><MiniTable tbl={h.before} /></div>
-                    <div><div className="mb-1 text-[10.5px] font-semibold uppercase tracking-wide text-[var(--text-tertiary)]">After</div><MiniTable tbl={h.after} /></div>
+                    <div><div className="mb-1 text-[10.5px] font-semibold uppercase tracking-wide text-[var(--text-tertiary)]">Before</div><MiniTable tbl={h.before} other={h.after} /></div>
+                    <div><div className="mb-1 text-[10.5px] font-semibold uppercase tracking-wide text-[var(--text-tertiary)]">After</div><MiniTable tbl={h.after} other={h.before} /></div>
                   </div>
                 </details>
               )}

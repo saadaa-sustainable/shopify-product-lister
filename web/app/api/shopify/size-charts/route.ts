@@ -123,7 +123,7 @@ async function writeHistory(client: ShopifyClient, history: HistoryMap): Promise
  *  and storing a full table on every keystroke-level save would blow the metafield budget. */
 async function record(
   client: ShopifyClient, chartId: string,
-  entry: { by: string; action: HistoryAction; before?: ChartTable | null; after?: ChartTable | null; changes?: string[] },
+  entry: { by: string; action: HistoryAction; before?: ChartTable | null; after?: ChartTable | null; changes?: string[]; products?: { id: string; title: string; adminUrl?: string | null }[] },
 ): Promise<void> {
   try {
     const history = await readHistory(client)
@@ -145,10 +145,11 @@ async function setProductMetafields(
 }
 
 /** Take a chart off every product that carries it, so a deleted chart disappears from the PDP too. */
-async function unstampProducts(client: ShopifyClient, chartId: string): Promise<number> {
-  const ids = (await allProducts(client))
+async function unstampProducts(client: ShopifyClient, chartId: string): Promise<{ id: string; title: string }[]> {
+  const hit = (await allProducts(client))
     .filter(p => (p.metafield?.value ?? '').trim() === chartId)
-    .map(p => p.id)
+    .map(p => ({ id: p.id, title: p.title }))
+  const ids = hit.map(p => p.id)
   for (let i = 0; i < ids.length; i += 25) {
     const d = await client.graphql<{ metafieldsDelete: { userErrors: { message: string }[] } }>(
       `mutation($m: [MetafieldIdentifierInput!]!) { metafieldsDelete(metafields: $m) { userErrors { message } } }`,
@@ -159,7 +160,7 @@ async function unstampProducts(client: ShopifyClient, chartId: string): Promise<
     const errs = d.metafieldsDelete.userErrors
     if (errs.length) throw new Error(errs.map(e => e.message).join('; '))
   }
-  return ids.length
+  return hit
 }
 
 /** Each product carries its own copy of the table so the PDP renders without a fetch. */
@@ -226,6 +227,12 @@ async function findDrift(client: ShopifyClient, charts: ChartMap): Promise<{ id:
 /** Products a rule set selects. Tags/types/vendors go through search; collections and single
  *  products resolve by handle. ANY unions the sets, ALL intersects them. */
 /** admin.shopify.com wants the store handle, which is the myshopify subdomain. */
+/** History names the products it touched; the admin link is what makes the name useful. */
+function withAdmin<T extends { id: string }>(list: T[]): (T & { adminUrl: string | null })[] {
+  const base = adminBase()
+  return list.map(p => ({ ...p, adminUrl: base ? base + p.id.split('/').pop() : null }))
+}
+
 function adminBase(): string {
   const store = (process.env.SHOPIFY_STORE ?? '').replace(/^https?:\/\//, '').replace(/\.myshopify\.com.*$/, '')
   return store ? `https://admin.shopify.com/store/${store}/products/` : ''
@@ -517,7 +524,8 @@ export async function POST(req: Request) {
     charts[id] = { ...table, rules, match: mode, updatedAt: new Date().toISOString() } as ChartTable
     await writeThemeFile(client, theme.id, SEED_FILE, serialiseSeed(charts))
 
-    await record(client, id, { by: user.name, action: 'applied', changes: [`Applied to ${matched.length} products · ${rules.map(r => `${r.kind}:${r.value}`).join(', ')}`] })
+    await record(client, id, { by: user.name, action: 'applied', products: withAdmin(matched),
+      changes: [`Applied to ${matched.length} product${matched.length === 1 ? '' : 's'} · ${rules.map(r => `${r.kind}:${r.value}`).join(', ')}`] })
     void logChange(user.name, user.role, `Size chart ${id} applied to ${matched.length} products`,
       rules.map(r => `${r.kind}:${r.value}`).join(', '))
     return NextResponse.json({ ok: true, id, applied: matched.length })
@@ -652,9 +660,10 @@ export async function POST(req: Request) {
     if (drafts[id]) { delete drafts[id]; await writeDrafts(client, drafts) }
     await writeThemeFile(client, theme.id, SEED_FILE, serialiseSeed(charts))
     const cleared = await unstampProducts(client, id)
-    await record(client, id, { by: user.name, action: 'deleted', changes: [`Chart deleted · cleared from ${cleared} products`] })
-    void logChange(user.name, user.role, `Size chart ${id} deleted`, `${Object.keys(charts).length} charts left · cleared from ${cleared} products`)
-    return NextResponse.json({ ok: true, id, deleted: true, cleared })
+    await record(client, id, { by: user.name, action: 'deleted', products: withAdmin(cleared),
+      changes: [`Chart deleted · cleared from ${cleared.length} product${cleared.length === 1 ? '' : 's'}`] })
+    void logChange(user.name, user.role, `Size chart ${id} deleted`, `${Object.keys(charts).length} charts left · cleared from ${cleared.length} products`)
+    return NextResponse.json({ ok: true, id, deleted: true, cleared: cleared.length })
   }
 
   return NextResponse.json({ error: `Unknown action "${action}"` }, { status: 400 })

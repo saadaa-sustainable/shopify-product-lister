@@ -31,6 +31,8 @@ export interface HistoryEntry {
   changes: string[]
   before: HistorySnapshot | null
   after: HistorySnapshot | null
+  /** The products an apply / delete touched, so the timeline names them instead of counting them. */
+  products?: { id: string; title: string; adminUrl?: string | null }[]
 }
 
 export type HistoryMap = Record<string, HistoryEntry[]>
@@ -90,7 +92,7 @@ export function describe(before: ChartTable | null | undefined, after: ChartTabl
 export function appendEntry(
   history: HistoryMap,
   chartId: string,
-  entry: { by: string; action: HistoryAction; before?: ChartTable | null; after?: ChartTable | null; changes?: string[] },
+  entry: { by: string; action: HistoryAction; before?: ChartTable | null; after?: ChartTable | null; changes?: string[]; products?: { id: string; title: string; adminUrl?: string | null }[] },
 ): HistoryMap {
   const changes = entry.changes ?? describe(entry.before, entry.after)
   const list = history[chartId] ?? []
@@ -101,6 +103,7 @@ export function appendEntry(
     changes,
     before: snap(entry.before),
     after: snap(entry.after),
+    ...(entry.products?.length ? { products: entry.products.slice(0, 100).map(x => ({ id: x.id, title: x.title, ...(x.adminUrl ? { adminUrl: x.adminUrl } : {}) })) } : {}),
   })
   history[chartId] = list.slice(0, HISTORY_PER_CHART)
   return history
