@@ -12,6 +12,8 @@ export const maxDuration = 300
  *  2. most-loved-tabs `publish` — rebuilds assets/saw-tabs.json from the last 30 days of sales and
  *     current stock, so Top Rated / Best Sellers / Price Drop follow the catalogue instead of a
  *     hand-maintained tag list.
+ *  3. discover-map `publish` — rebuilds assets/discover-map.json, the category browser behind
+ *     "Discover more" on the lean collection template, so new product types appear by themselves.
  *
  *  The two are independent: one failing must not skip the other, so both run and both report.
  *  Vercel Cron can only issue a GET, so this hands off to the real endpoints with the shared secret.
@@ -37,11 +39,12 @@ export async function GET(req: Request) {
     }
   }
 
-  const [sizeCharts, tabs] = await Promise.all([
+  const [sizeCharts, tabs, discover] = await Promise.all([
     run('/api/shopify/size-charts', 'reapply'),
     run('/api/shopify/most-loved-tabs', 'publish'),
+    run('/api/shopify/discover-map', 'publish'),
   ])
 
-  const allOk = sizeCharts.ok && tabs.ok
-  return NextResponse.json({ ranAt: new Date().toISOString(), sizeCharts, tabs }, { status: allOk ? 200 : 502 })
+  const allOk = sizeCharts.ok && tabs.ok && discover.ok
+  return NextResponse.json({ ranAt: new Date().toISOString(), sizeCharts, tabs, discover }, { status: allOk ? 200 : 502 })
 }
