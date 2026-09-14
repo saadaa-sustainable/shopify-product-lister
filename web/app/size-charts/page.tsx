@@ -165,20 +165,23 @@ function SizeChartsScreen() {
     if (!draft) return
     const g = gridFromStrings(draft.sizes, draft.headers, draft.cells)
     if (!g.headers.length || !g.sizes.length) { show('Add at least one size and one measurement', { tone: 'error' }); return }
-    setConfirmWrite(action === 'save'
-      ? { title: 'Save this draft?', detail: 'Save these measurements and conditions in Shopify. The storefront stays unchanged.',
-          run: run('save', async () => {
-            await post({ action, id: draft.id, table: tableFromDraft(draft), rules: draft.rules, match: draft.match })
-            // What is on screen is now what is saved, so Save goes quiet until the next edit.
-            setBaseline(JSON.stringify({ ...draft, isNew: false })); patch({ isNew: false })
-            return 'Saved — the site is unchanged until you publish'
-          }, 'Save failed') }
-      : { title: 'Publish this size chart?', detail: `Update the chart in ${data?.theme || 'the theme'} and refresh every product already using it. Shoppers will see these measurements.`,
-          run: run('publish', async () => {
-            const j = await post<{ productsRestamped: number }>({ action, id: draft.id, table: tableFromDraft(draft), rules: draft.rules, match: draft.match })
-            close()
-            return `Published · ${plural(j.productsRestamped, 'product')} updated`
-          }, 'Publish failed') })
+    // A draft lives in the app's own store and touches nothing shoppers see, so it saves straight
+    // away. Only publish and apply — the storefront writes — go through the confirm dialog.
+    if (action === 'save') {
+      void run('save', async () => {
+        await post({ action, id: draft.id, table: tableFromDraft(draft), rules: draft.rules, match: draft.match })
+        // What is on screen is now what is saved, so Save goes quiet until the next edit.
+        setBaseline(JSON.stringify({ ...draft, isNew: false })); patch({ isNew: false })
+        return 'Draft saved — the site is unchanged until you publish'
+      }, 'Save failed')()
+      return
+    }
+    setConfirmWrite({ title: 'Publish this size chart?', detail: `Update the chart in ${data?.theme || 'the theme'} and refresh every product already using it. Shoppers will see these measurements.`,
+      run: run('publish', async () => {
+        const j = await post<{ productsRestamped: number }>({ action, id: draft.id, table: tableFromDraft(draft), rules: draft.rules, match: draft.match })
+        close()
+        return `Published · ${plural(j.productsRestamped, 'product')} updated`
+      }, 'Publish failed') })
   }
 
   const applyRules = () => draft && setConfirmWrite({
