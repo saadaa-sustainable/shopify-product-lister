@@ -17,7 +17,7 @@ describe('navigation contract', () => {
       { id: 'home-nav', href: '/home-nav', label: 'Home Nav' },
       { id: 'product-master', href: '/product-master', label: 'Master Hub' },
       { id: 'size-charts', href: '/size-charts', label: 'Size Charts' },
-      { id: 'admin', href: '/admin', label: 'Admin' },
+      { id: 'admin', href: '/admin', label: 'User Panel' },
     ])
   })
 
