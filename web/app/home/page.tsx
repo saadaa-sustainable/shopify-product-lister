@@ -19,7 +19,7 @@ type Tool = {
 
 const TOOLS: Tool[] = [
   { href: '/duplicate', label: 'Duplicate products', description: 'Clone products with updated titles, tags, and prices.', icon: Copy, roles: ['admin', 'uploader'], group: 'create', accent: 'var(--accent-violet)' },
-  { href: '/duplicate?mode=color-launch', label: 'Launch a new color', description: 'Create a colorway across a selected product family.', icon: Sparkles, roles: ['admin', 'uploader'], group: 'create', accent: 'var(--accent-pink)' },
+  { href: '/color-launch', label: 'Launch a new color', description: 'Create a colorway across a selected product family.', icon: Sparkles, roles: ['admin', 'uploader'], group: 'create', accent: 'var(--accent-pink)' },
   { href: '/collections', label: 'Collections', description: 'Create collections and maintain their metafields.', icon: Library, roles: ['admin', 'uploader'], group: 'catalog', accent: 'var(--accent-amber)' },
   { href: '/colors', label: 'Color library', description: 'Compare Shopify swatches with colors sampled from product images.', icon: Palette, roles: ['admin', 'uploader', 'graphic'], group: 'catalog', accent: 'var(--accent-sky)' },
   { href: '/graphic', label: 'Product images', description: 'Upload, reorder, rename, and remove product imagery.', icon: ImageIcon, roles: ['admin', 'graphic'], group: 'catalog', accent: 'var(--success-mid)' },

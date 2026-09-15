@@ -3,6 +3,8 @@ import { clientFromEnv } from '@/lib/shopify-client'
 import { getSessionUser } from '@/lib/auth'
 import { logChange } from '@/lib/change-log'
 import { colorGroup, COLOR_GROUP_NAMES } from '@/lib/color'
+import { appendLaunchRun, type LaunchRun } from '@/lib/color-launch-history'
+import { extractTagPrefix } from '@/lib/sku-generator'
 
 export const runtime = 'nodejs'
 
@@ -59,6 +61,10 @@ export async function POST(req: NextRequest) {
         let failed = 0
         const errors: string[] = []
         const duplicatedIds: string[] = []
+        const runCreated: LaunchRun['created'] = []
+        const runSources: LaunchRun['sources'] = []
+        let runFamily: string | null = null
+        let familyUpdatedIds: string[] = []
 
         // One source per colour family. Family members share `custom.product_variants`, and
         // every member gets the new colours via that list at the end — so duplicating each
@@ -291,6 +297,10 @@ export async function POST(req: NextRequest) {
               }
 
               const source = sourceData.product
+              if (ci === 0) {
+                runSources.push({ id: gid, title: source.title, handle: source.handle })
+                runFamily ??= extractTagPrefix(source.tags.join(', ')) || null
+              }
               const oldColorName = source.metafield?.value?.trim() || ''
               const newTitle = oldColorName
                 ? replaceColorInTitle(source.title, oldColorName, colorName.trim())
@@ -442,6 +452,7 @@ export async function POST(req: NextRequest) {
               }
 
               duplicatedIds.push(newProduct.id)
+              runCreated.push({ id: newProduct.id, title: newTitle, handle: slugify(newTitle), color: colorName.trim(), sourceId: gid })
               success++
             } catch (e) {
               errors.push(`[${colorName}] ${gid}: ${e instanceof Error ? e.message : 'Unknown error'}`)
@@ -483,6 +494,7 @@ export async function POST(req: NextRequest) {
             for (const id of sourceIds) seen.add(id)
             for (const id of duplicatedIds) seen.add(id)
             const masterList = Array.from(seen)
+            familyUpdatedIds = masterList
 
             const allToUpdate = masterList
             const chunks: string[][] = []
@@ -505,6 +517,30 @@ export async function POST(req: NextRequest) {
           } catch (e) {
             errors.push(`product_variants family update failed: ${e instanceof Error ? e.message : 'Unknown'}`)
           }
+        }
+
+        // Persist the run so the page can show what it created and which existing products it touched.
+        try {
+          let familyUpdated: LaunchRun['familyUpdated'] = []
+          if (familyUpdatedIds.length) {
+            const d = await client.graphql<{ nodes: ({ id: string; title: string } | null)[] }>(
+              `query($ids: [ID!]!) { nodes(ids: $ids) { ... on Product { id title } } }`, { ids: familyUpdatedIds.slice(0, 100) })
+            familyUpdated = d.nodes.filter((n): n is { id: string; title: string } => !!n?.id)
+          }
+          await appendLaunchRun(client, {
+            id: `${Date.now().toString(36)}${Math.random().toString(36).slice(2, 6)}`,
+            ts: new Date().toISOString(),
+            user: caller?.name ?? 'Unknown',
+            family: runFamily,
+            colors: colors.map(c => ({ name: c.colorName.trim(), value: c.colorValue.trim(), group: colorGroup(c.colorName, c.colorValue), skus: Object.keys(c.skus ?? {}).length })),
+            sources: runSources,
+            skippedSameFamily,
+            created: runCreated,
+            familyUpdated,
+            success, failed, errors,
+          })
+        } catch (e) {
+          errors.push(`History not saved: ${e instanceof Error ? e.message : 'Unknown'}`)
         }
 
         send(controller, 'done', { success, failed, errors })

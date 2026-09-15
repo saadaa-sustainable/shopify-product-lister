@@ -1,9 +1,9 @@
-import { Home, Upload, Copy, Library, Palette, ImageIcon, Users, Settings, BadgePercent, ListTree, Menu, Boxes, Ruler, type LucideIcon } from 'lucide-react'
+import { Home, Upload, Copy, Sparkles, Library, Palette, ImageIcon, Users, Settings, BadgePercent, ListTree, Menu, Boxes, Ruler, type LucideIcon } from 'lucide-react'
 
 export type NavId =
   | 'home' | 'dashboard' | 'duplicate' | 'collections'
   | 'colors' | 'graphic' | 'customer-tagger' | 'prelaunch-pricing' | 'pdp-categories' | 'home-nav'
-  | 'product-master' | 'size-charts' | 'admin'
+  | 'product-master' | 'size-charts' | 'admin' | 'color-launch'
 
 export const NAV_GROUPS = ['Home', 'Create', 'Catalog', 'Customers', 'Settings'] as const
 export type NavGroup = (typeof NAV_GROUPS)[number]
@@ -22,6 +22,7 @@ export const NAV_ITEMS: NavItem[] = [
   { href: '/home',            label: 'Home',          id: 'home',            roles: ['admin', 'uploader', 'graphic'], group: 'Home',      icon: Home },
   { href: '/dashboard',       label: 'Upload',        id: 'dashboard',       roles: ['admin', 'uploader'],            group: 'Create',    icon: Upload },
   { href: '/duplicate',       label: 'Duplicate',     id: 'duplicate',       roles: ['admin', 'uploader'],            group: 'Create',    icon: Copy },
+  { href: '/color-launch',    label: 'New Color Launch Listing', id: 'color-launch', roles: ['admin', 'uploader'],   group: 'Create',    icon: Sparkles },
   { href: '/collections',     label: 'Collections',   id: 'collections',     roles: ['admin', 'uploader'],            group: 'Catalog',   icon: Library },
   { href: '/colors',          label: 'Colors',        id: 'colors',          roles: ['admin', 'uploader', 'graphic'], group: 'Catalog',   icon: Palette },
   { href: '/graphic',         label: 'Images',        id: 'graphic',         roles: ['admin', 'graphic'],             group: 'Catalog',   icon: ImageIcon },
