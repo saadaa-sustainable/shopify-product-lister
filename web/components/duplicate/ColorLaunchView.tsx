@@ -1,5 +1,6 @@
 'use client'
 
+import { useMemo } from 'react'
 import { motion, AnimatePresence } from 'framer-motion'
 import { X, Check, Palette, ChevronUp, ChevronDown, Pencil } from 'lucide-react'
 import { Button } from '@/components/ui/Button'
@@ -8,6 +9,7 @@ import { Input } from '@/components/ui/Input'
 import { EmptyState } from '@/components/ui/EmptyState'
 import { colorAbbr } from '@/lib/sku-generator'
 import { COLOR_GROUP_LIST, colorGroup } from '@/lib/color'
+import { ColorCombobox, type ColorOption } from './ColorCombobox'
 import { ProductGrid } from './ProductGrid'
 import { ProgressPanel } from './ProgressPanel'
 import type { Product, ColorRow } from './types'
@@ -40,6 +42,8 @@ interface Props {
   parseRgbPreview: (val: string) => string | null
   /** Colour name (lower-cased) → rgb, from the colours already used in the shop. */
   library: Record<string, string>
+  /** Picking an existing colour fills its rgb in; the page owns that. */
+  onPickLibraryColor: (rowId: string, o: ColorOption) => void
   getRowFinalSkus: (row: ColorRow) => Record<string, string>
   // handlers
   onToggleSelect: (gid: string) => void
@@ -79,6 +83,7 @@ export function ColorLaunchView({
   parseRgbPreview,
   getRowFinalSkus,
   library,
+  onPickLibraryColor,
   onToggleSelect,
   onToggleSelectAll,
   onToggleShowColorForm,
@@ -89,6 +94,14 @@ export function ColorLaunchView({
   onSetEditingSkuCell,
   onLaunchSubmit,
 }: Props) {
+  // The library arrives keyed by the lower-cased name; the picker shows it title-cased.
+  const libraryOptions: ColorOption[] = useMemo(
+    () => Object.entries(library)
+      .map(([name, rgb]) => ({ name: name.replace(/\b\w/g, c => c.toUpperCase()), rgb }))
+      .sort((a, b) => a.name.localeCompare(b.name)),
+    [library]
+  )
+
   return (
     <>
       {ncError && (
@@ -166,10 +179,6 @@ export function ColorLaunchView({
                     </div>
                   </div>
 
-                  <datalist id="saadaa-colour-library">
-                    {Object.keys(library).map(k => <option key={k} value={k.replace(/\b\w/g, c => c.toUpperCase())} />)}
-                  </datalist>
-
                   {/* Color rows */}
                   <div className="space-y-2">
                     {colorRows.map((row, rowIdx) => {
@@ -200,24 +209,23 @@ export function ColorLaunchView({
                               }}
                             />
 
-                            {/* Color name */}
-                            <Input
-                              type="text"
-                              value={row.colorName}
-                              onChange={e => {
-                                const name = e.target.value
-                                onUpdateColorRow(row.id, {
+                            {/* Color name — searches the colours already on file, each with
+                                its swatch, and takes a brand-new name just as happily. */}
+                            <span className="relative flex-1 min-w-0">
+                              <ColorCombobox
+                                value={row.colorName}
+                                options={libraryOptions}
+                                placeholder="Search or type a colour…"
+                                className="w-full text-xs rounded-lg border transition-colors focus:outline-none focus-visible:ring-2 focus-visible:ring-[var(--ring)]"
+                                style={{ padding: '5px 8px', borderColor: 'var(--border-soft)', background: 'var(--bg-white)', color: 'var(--text-primary)' }}
+                                onType={name => onUpdateColorRow(row.id, {
                                   colorName: name,
                                   skuSuffix: name.trim() ? colorAbbr(name) : row.skuSuffix,
                                   editedSkus: name.trim() !== row.colorName.trim() ? {} : row.editedSkus,
-                                })
-                              }}
-                              placeholder="Color name…"
-                              className="flex-1 min-w-0 text-xs"
-                              style={{ padding: '4px 8px' }}
-                              aria-label="Color name"
-                              list="saadaa-colour-library"
-                            />
+                                })}
+                                onPick={o => onPickLibraryColor(row.id, o)}
+                              />
+                            </span>
 
                             {/* RGB value — filled from the colour library when the name is one
                                 we already sell, and editable either way. */}

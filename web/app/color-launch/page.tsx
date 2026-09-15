@@ -5,7 +5,7 @@ import { Check, Palette, Tag, Droplet, Bookmark, Rocket, Search } from 'lucide-r
 import { Modal } from '@/components/ui/Modal'
 import { Button } from '@/components/ui/Button'
 import { useToast } from '@/components/ui/Toast'
-import { extractTagPrefix } from '@/lib/sku-generator'
+import { extractTagPrefix, colorAbbr } from '@/lib/sku-generator'
 import { celebrateSuccess } from '@/lib/celebration'
 import { ProductFilter } from '@/components/duplicate/ProductFilter'
 import { ColorLaunchView } from '@/components/duplicate/ColorLaunchView'
@@ -203,7 +203,9 @@ export default function ColorLaunchPage() {
       if (r.id !== id) return r
       const next = { ...r, ...updates }
       // Typing the value by hand wins for good; the library never overwrites it again.
-      if (updates.colorValue !== undefined) next.valueAuto = false
+      // An explicit valueAuto (set when a library colour is picked) is left alone.
+      if (updates.valueAuto !== undefined) { /* caller decided */ }
+      else if (updates.colorValue !== undefined) next.valueAuto = false
       else if (updates.colorName !== undefined) {
         const known = library[updates.colorName.trim().toLowerCase()]
         if (known && (r.valueAuto || !r.colorValue.trim())) { next.colorValue = known; next.valueAuto = true }
@@ -480,6 +482,13 @@ export default function ColorLaunchPage() {
           parseRgbPreview={parseRgbPreview}
           getRowFinalSkus={getRowFinalSkus}
           library={library}
+          onPickLibraryColor={(rowId, o) => updateColorRow(rowId, {
+            colorName: o.name,
+            colorValue: o.rgb,
+            valueAuto: true,
+            skuSuffix: colorAbbr(o.name),
+            editedSkus: {},
+          })}
           onToggleSelect={ncToggleSelect}
           onToggleSelectAll={ncToggleSelectAll}
           onToggleShowColorForm={() => setShowColorForm(s => !s)}
