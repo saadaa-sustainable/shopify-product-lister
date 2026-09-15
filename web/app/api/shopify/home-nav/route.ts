@@ -6,9 +6,11 @@ import { uploadImageToFiles } from '@/lib/shopify-files'
 import { mainTheme, readThemeFiles, writeThemeFile } from '@/lib/theme-file'
 import {
   SETTINGS_FILE, splitSettings, joinSettings, navSection, navTree, updateItem, removeItem,
-  insertItem, navRows, appendBlock, moveBlock, removeBlockTree, applyOrder,
+  insertItem, navRows, appendBlock, moveBlock, removeBlockTree, applyOrder, updateBlock,
   type NavDraft, type NavKind, type NewBlock,
 } from '@/lib/nav-entries'
+import { appendNavPush, readNavHistory, type NavPush } from '@/lib/nav-history'
+import type { NavStage } from '@/lib/nav-stage'
 
 export const runtime = 'nodejs'
 
@@ -38,7 +40,10 @@ export async function GET() {
   try {
     const client = clientFromEnv()
     const { theme, section } = await readSettings(client)
-    return NextResponse.json({ theme: theme.name, tree: navTree(section), rows: navRows(section) })
+    const history = await readNavHistory(client).then(h => h.history).catch(() => [])
+    // The signed-in email scopes the browser's staging stash, so two people never adopt
+    // each other's half-finished drawer.
+    return NextResponse.json({ theme: theme.name, tree: navTree(section), rows: navRows(section), history, owner: user.email })
   } catch (e) {
     return NextResponse.json({ error: e instanceof Error ? e.message : 'Read failed' }, { status: 500 })
   }
@@ -59,6 +64,13 @@ type Body =
   // A whole drag-and-drop session lands in ONE write: the browser sends the
   // order it built, the server checks it is a permutation before applying it.
   | { action: 'reorder'; order: string[] }
+  | { action: 'update-block'; blockId: string; title?: string; url?: string; badge?: string
+      imageRef?: string; content?: string; openByDefault?: boolean }
+  // The whole staged session in ONE theme write: removes, then adds, then edits, then order.
+  | { action: 'push'; stage: NavStage }
+  // Which collection handles in the drawer no longer resolve — a dead row is invisible
+  // until a shopper taps it.
+  | { action: 'check-links'; handles: string[] }
 
 export async function POST(req: NextRequest) {
   const user = await getSessionUser()
@@ -69,6 +81,22 @@ export async function POST(req: NextRequest) {
 
     // Image upload stands alone: it only puts a file in Shopify Files and hands back the
     // shopify:// reference — the nav itself does not change until the caller saves the item.
+    if (body.action === 'check-links') {
+      const handles = Array.from(new Set((body.handles ?? []).map(h => h.trim()).filter(Boolean))).slice(0, 200)
+      const missing: string[] = []
+      for (let i = 0; i < handles.length; i += 20) {
+        const chunk = handles.slice(i, i + 20)
+        const q = chunk.map(h => `handle:${JSON.stringify(h)}`).join(' OR ')
+        try {
+          const d = await client.graphql<{ collections: { nodes: { handle: string }[] } }>(
+            `query($q: String) { collections(first: 250, query: $q) { nodes { handle } } }`, { q })
+          const found = new Set(d.collections.nodes.map(n => n.handle))
+          for (const h of chunk) if (!found.has(h)) missing.push(h)
+        } catch { /* a lookup failure must not block editing */ }
+      }
+      return NextResponse.json({ missing })
+    }
+
     if (body.action === 'image') {
       if (!ALLOWED_MIME.includes(body.mimeType)) {
         return NextResponse.json({ error: `Use ${ALLOWED_MIME.join(', ')}` }, { status: 400 })
@@ -154,6 +182,67 @@ export async function POST(req: NextRequest) {
       if (!gone.length) return NextResponse.json({ error: 'That block no longer exists' }, { status: 404 })
       note = `drawer "${before?.title ?? body.blockId}" removed`
         + (gone.length > 1 ? ` with ${gone.length - 1} nested block(s)` : '')
+    } else if (body.action === 'update-block') {
+      if (!updateBlock(section, body.blockId, body)) {
+        return NextResponse.json({ error: 'That row is no longer in the menu — reload and try again.' }, { status: 409 })
+      }
+      note = `drawer "${body.title ?? body.blockId}" updated`
+    } else if (body.action === 'push') {
+      // One read, one write: a staged session must not half-apply.
+      const stage = body.stage
+      const changes: string[] = []
+      const titleOf = (id: string) => navRows(section).find(r => r.id === id)?.title || id
+
+      for (const id of stage.removes ?? []) {
+        const title = titleOf(id)
+        const gone = removeBlockTree(section, id)
+        if (gone.length) changes.push(`removed "${title}"${gone.length > 1 ? ` and ${gone.length - 1} nested row(s)` : ''}`)
+      }
+
+      // Temp ids become real ids here, so the staged order can be translated afterwards.
+      const realId = new Map<string, string>()
+      for (const a of stage.adds ?? []) {
+        const created = appendBlock(section, {
+          kind: a.kind, title: a.title, url: a.url, imageRef: a.imageRef,
+          badge: a.badge, content: a.content,
+        } as NewBlock, a.parentId && !a.parentId.startsWith('staged:') ? a.parentId : undefined)
+        realId.set(a.tempId, created)
+        changes.push(`added ${a.kind.replace(/_/g, ' ')} "${a.title}"`)
+      }
+
+      for (const [id, patch] of Object.entries(stage.edits ?? {})) {
+        const target = realId.get(id) ?? id
+        if (updateBlock(section, target, patch)) changes.push(`edited "${patch.title ?? titleOf(target)}"`)
+      }
+
+      if (stage.order) {
+        const translated = stage.order.map(id => realId.get(id) ?? id).filter(id => section.blocks[id])
+        if (translated.length && !applyOrder(section, translated)) {
+          return NextResponse.json(
+            { error: 'The menu changed while you were editing — reload, then push again.' }, { status: 409 })
+        }
+        if (translated.length) changes.push('reordered the menu')
+      }
+
+      if (!changes.length) return NextResponse.json({ error: 'Nothing staged to push' }, { status: 400 })
+      note = `drawer push — ${changes.join('; ')}`
+
+      const push: NavPush = {
+        id: `${Date.now().toString(36)}${Math.random().toString(36).slice(2, 6)}`,
+        ts: new Date().toISOString(),
+        user: user.name || user.email,
+        theme: theme.name,
+        changes,
+        edited: Object.keys(stage.edits ?? {}).length,
+        added: (stage.adds ?? []).length,
+        removed: (stage.removes ?? []).length,
+        reordered: !!stage.order,
+      }
+      await writeThemeFile(client, theme.id, SETTINGS_FILE, joinSettings(banner, doc))
+      void appendNavPush(client, push).catch(() => {})
+      logChange(user.name, user.role, 'Home Nav — drawer menu', note)
+      const history = await readNavHistory(client).then(h => h.history).catch(() => [])
+      return NextResponse.json({ ok: true, tree: navTree(section), rows: navRows(section), note, history })
     } else if (body.action === 'reorder') {
       if (!Array.isArray(body.order) || body.order.length === 0) {
         return NextResponse.json({ error: 'No order given' }, { status: 400 })

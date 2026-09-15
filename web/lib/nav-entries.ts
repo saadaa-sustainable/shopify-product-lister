@@ -156,6 +156,43 @@ export function updateItem(
   return true
 }
 
+/**
+ * Patches any block's settings, whatever its kind. `updateItem` only ever touched
+ * category_item, which left parents, subs, links and text accordions uneditable — a quarter
+ * of the live drawer — with no way to rename them short of editing the theme by hand.
+ */
+export function updateBlock(
+  section: NavSection,
+  blockId: string,
+  patch: { title?: string; url?: string; badge?: string; imageRef?: string; content?: string; openByDefault?: boolean },
+): boolean {
+  const b = section.blocks[blockId]
+  if (!b) return false
+  const kind = kindOf(b.type)
+  if (!kind) return false
+  const st = (b.settings ?? {}) as Record<string, unknown>
+  b.settings = st
+
+  if (patch.title !== undefined) st.title = patch.title
+  if (patch.content !== undefined && kind === 'text_accordion') st.content = patch.content
+  if (patch.openByDefault !== undefined) st.open_by_default = patch.openByDefault
+
+  if (patch.url !== undefined && kind !== 'category_parent' && kind !== 'text_accordion') {
+    const v = patch.url.trim()
+    st.url = v === '' ? '' : /^(https?:|shopify:)/.test(v) ? v : collectionUrl(v)
+  }
+  if (patch.badge !== undefined && kind !== 'category_parent' && kind !== 'text_accordion') {
+    st.badge_text = patch.badge
+    st.badge_bg = st.badge_bg ?? BADGE_BG
+    st.badge_text_color = st.badge_text_color ?? BADGE_FG
+  }
+  // secondary_link is the deliberately image-less top-level row.
+  if (patch.imageRef !== undefined && kind !== 'secondary_link' && kind !== 'category_parent' && kind !== 'text_accordion') {
+    st.image = patch.imageRef
+  }
+  return true
+}
+
 export function removeItem(section: NavSection, blockId: string): boolean {
   const at = section.block_order.indexOf(blockId)
   if (at === -1) return false
