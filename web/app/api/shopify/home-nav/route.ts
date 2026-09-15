@@ -70,7 +70,7 @@ type Body =
   | { action: 'push'; stage: NavStage }
   // Which collection handles in the drawer no longer resolve — a dead row is invisible
   // until a shopper taps it.
-  | { action: 'check-links'; handles: string[] }
+  | { action: 'check-links'; collections: string[]; pages: string[] }
 
 export async function POST(req: NextRequest) {
   const user = await getSessionUser()
@@ -82,18 +82,24 @@ export async function POST(req: NextRequest) {
     // Image upload stands alone: it only puts a file in Shopify Files and hands back the
     // shopify:// reference — the nav itself does not change until the caller saves the item.
     if (body.action === 'check-links') {
-      const handles = Array.from(new Set((body.handles ?? []).map(h => h.trim()).filter(Boolean))).slice(0, 200)
+      // Collections and pages are different resources. Checking every non-http target against
+      // collections flagged all seven shopify://pages rows in the drawer as dead.
       const missing: string[] = []
-      for (let i = 0; i < handles.length; i += 20) {
-        const chunk = handles.slice(i, i + 20)
-        const q = chunk.map(h => `handle:${JSON.stringify(h)}`).join(' OR ')
-        try {
-          const d = await client.graphql<{ collections: { nodes: { handle: string }[] } }>(
-            `query($q: String) { collections(first: 250, query: $q) { nodes { handle } } }`, { q })
-          const found = new Set(d.collections.nodes.map(n => n.handle))
-          for (const h of chunk) if (!found.has(h)) missing.push(h)
-        } catch { /* a lookup failure must not block editing */ }
+      const lookup = async (handles: string[], field: 'collections' | 'pages') => {
+        const wanted = Array.from(new Set(handles.map(h => h.trim()).filter(Boolean))).slice(0, 250)
+        for (let i = 0; i < wanted.length; i += 20) {
+          const chunk = wanted.slice(i, i + 20)
+          const q = chunk.map(h => `handle:${JSON.stringify(h)}`).join(' OR ')
+          try {
+            const d = await client.graphql<Record<string, { nodes: { handle: string }[] }>>(
+              `query($q: String) { ${field}(first: 250, query: $q) { nodes { handle } } }`, { q })
+            const found = new Set((d[field]?.nodes ?? []).map(n => n.handle))
+            for (const h of chunk) if (!found.has(h)) missing.push(h)
+          } catch { /* a lookup failure must never mark a live row dead */ }
+        }
       }
+      await lookup(body.collections ?? [], 'collections')
+      await lookup(body.pages ?? [], 'pages')
       return NextResponse.json({ missing })
     }
 

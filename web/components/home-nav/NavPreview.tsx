@@ -2,6 +2,7 @@
 
 import { ChevronDown } from 'lucide-react'
 import { shopImageUrl, BADGE_BG, BADGE_FG, type NavRow } from '@/lib/nav-entries'
+import { accordionLinks } from '@/lib/nav-link'
 
 /** The staged menu drawn the way the storefront drawer draws it, so a change can be judged
  *  before it is pushed rather than after. */
@@ -17,12 +18,22 @@ export function NavPreview({ rows }: { rows: NavRow[] }) {
           const img = shopImageUrl(r.imageRef)
           if (r.kind === 'category_parent' || r.kind === 'text_accordion' || r.kind === 'category_sub') {
             const top = r.kind !== 'category_sub'
+            // A text accordion's links live in its HTML, so the preview draws them the way
+            // the drawer does once it is open.
+            const links = r.kind === 'text_accordion' ? accordionLinks(r.content) : []
             return (
-              <div key={r.id} className="flex items-center justify-between border-b px-4 py-3"
-                style={{ borderColor: '#f2f2f2', paddingLeft: top ? 16 : 28, background: top ? '#fff' : '#fcfcfc' }}>
-                <span className={top ? 'text-[13px] font-bold uppercase tracking-wide' : 'text-[13px] font-semibold'}
-                  style={{ color: '#111' }}>{r.title || 'untitled'}</span>
-                <ChevronDown className="h-4 w-4" style={{ color: '#999' }} aria-hidden="true" />
+              <div key={r.id}>
+                <div className="flex items-center justify-between border-b px-4 py-3"
+                  style={{ borderColor: '#f2f2f2', paddingLeft: top ? 16 : 28, background: top ? '#fff' : '#fcfcfc' }}>
+                  <span className={top ? 'text-[13px] font-bold uppercase tracking-wide' : 'text-[13px] font-semibold'}
+                    style={{ color: '#111' }}>{r.title || 'untitled'}</span>
+                  <ChevronDown className="h-4 w-4" style={{ color: '#999' }} aria-hidden="true" />
+                </div>
+                {links.map((l, i) => (
+                  <div key={i} className="border-b py-2 text-[12.5px]" style={{ borderColor: '#f7f7f7', paddingLeft: 28, paddingRight: 16, color: '#444' }}>
+                    {l.label}
+                  </div>
+                ))}
               </div>
             )
           }

@@ -3,7 +3,7 @@
 import { useCallback, useEffect, useMemo, useState } from 'react'
 import {
   RotateCcw, Plus, Trash2, Search, UploadCloud, Undo2, GripVertical, ChevronUp, ChevronDown,
-  Eye, EyeOff, AlertTriangle, Pencil, CornerUpRight, Link2Off,
+  Eye, EyeOff, AlertTriangle, Pencil, CornerUpRight, Link2Off, FileText,
 } from 'lucide-react'
 import { Button } from '@/components/ui/Button'
 import { Input } from '@/components/ui/Input'
@@ -16,6 +16,7 @@ import { CollectionPicker } from '@/components/ui/CollectionPicker'
 import { convertToWebP } from '@/lib/image-webp'
 import { shopImageUrl, type NavKind, type NavRow } from '@/lib/nav-entries'
 import { canDrop, filterRows } from '@/lib/nav-stage'
+import { parseNavUrl, accordionLinks } from '@/lib/nav-link'
 import type { NavPush } from '@/lib/nav-history'
 import { useNavStage } from '@/components/home-nav/useNavStage'
 import { NavRowEditor } from '@/components/home-nav/NavRowEditor'
@@ -34,8 +35,6 @@ const KIND_LABEL = (k: NavKind) => KINDS.find(x => x.kind === k)?.label ?? k
 /** Kinds that sit inside something, so the add form has to ask where. */
 const NEEDS_PARENT: NavKind[] = ['category_sub', 'category_item', 'category_direct_link']
 
-const handleOf = (url: string) => url.replace(/^.*\/collections\//, '').replace(/^shopify:\/\/collections\//, '')
-
 export default function HomeNavPage() {
   const toast = useToast()
   const [live, setLive] = useState<NavRow[]>([])
@@ -51,6 +50,8 @@ export default function HomeNavPage() {
   const [showPreview, setShowPreview] = useState(false)
   const [showAdd, setShowAdd] = useState(false)
   const [moveTarget, setMoveTarget] = useState<NavRow | null>(null)
+  /** The accordion whose own + button was pressed — the add dialog opens scoped to it. */
+  const [addInto, setAddInto] = useState<NavRow | null>(null)
   const [deadLinks, setDeadLinks] = useState<string[]>([])
 
   const stage = useNavStage(live, owner, theme)
@@ -74,16 +75,17 @@ export default function HomeNavPage() {
 
   useEffect(() => { void load() }, [load])
 
-  // Which collection links no longer resolve. Advisory: a dead row is invisible until tapped.
+  // Which links no longer resolve. Collections and pages are checked separately, and
+  // anything the editor cannot verify (an app url, a product) is left alone.
   useEffect(() => {
     if (!live.length) return
-    const handles = live
-      .map(r => handleOf(r.url))
-      .filter(h => h && !/^https?:/.test(h))
-    if (!handles.length) return
+    const targets = live.map(r => parseNavUrl(r.url))
+    const collections = targets.filter(t => t.kind === 'collection').map(t => t.handle)
+    const pages = targets.filter(t => t.kind === 'page').map(t => t.handle)
+    if (!collections.length && !pages.length) return
     fetch('/api/shopify/home-nav', {
       method: 'POST', headers: { 'Content-Type': 'application/json' },
-      body: JSON.stringify({ action: 'check-links', handles }),
+      body: JSON.stringify({ action: 'check-links', collections, pages }),
     }).then(r => r.json()).then(d => setDeadLinks(d.missing ?? [])).catch(() => {})
   }, [live])
 
@@ -192,7 +194,9 @@ export default function HomeNavPage() {
               const removed = stage.isRemoved(r.id)
               const dragging = dragId === r.id
               const droppable = dragId !== null && canDrop(rows, dragId, r.id)
-              const dead = !!handleOf(r.url) && deadLinks.includes(handleOf(r.url))
+              const target = parseNavUrl(r.url)
+              const dead = (target.kind === 'collection' || target.kind === 'page') && deadLinks.includes(target.handle)
+              const links = r.kind === 'text_accordion' ? accordionLinks(r.content) : []
               return (
                 <li key={r.id}>
                   <div
@@ -237,8 +241,16 @@ export default function HomeNavPage() {
 
                     {dead && (
                       <span className="inline-flex flex-shrink-0 items-center gap-1 rounded px-1.5 py-0.5 text-[10px] font-semibold"
-                        style={{ background: 'var(--error-bg)', color: 'var(--error-text)' }} title={`Collection "${handleOf(r.url)}" no longer exists`}>
-                        <Link2Off className="h-3 w-3" aria-hidden="true" /> dead link
+                        style={{ background: 'var(--error-bg)', color: 'var(--error-text)' }}
+                        title={`The ${target.kind} "${target.handle}" no longer exists in Shopify`}>
+                        <Link2Off className="h-3 w-3" aria-hidden="true" /> dead {target.kind}
+                      </span>
+                    )}
+                    {links.length > 0 && (
+                      <span className="inline-flex flex-shrink-0 items-center gap-1 rounded px-1.5 py-0.5 text-[10px] font-semibold"
+                        style={{ background: 'var(--bg-muted)', color: 'var(--text-mid)' }}
+                        title={links.map(l => `${l.label} → ${l.href}`).join('\n')}>
+                        <FileText className="h-3 w-3" aria-hidden="true" /> {links.length} link{links.length === 1 ? '' : 's'}
                       </span>
                     )}
                     {r.badge && <span className="flex-shrink-0 rounded bg-[#06c167] px-1.5 py-0.5 text-[10px] font-bold uppercase text-white">{r.badge}</span>}
@@ -247,6 +259,12 @@ export default function HomeNavPage() {
                     </span>
                     {r.span > 1 && <span className="flex-shrink-0 font-mono text-[10px]" style={{ color: 'var(--text-mid)' }}>+{r.span - 1}</span>}
 
+                    {(r.kind === 'category_parent' || r.kind === 'category_sub') && !removed && (
+                      <button type="button" title={`Add inside ${r.title}`} aria-label={`Add inside ${r.title}`}
+                        onClick={() => setAddInto(r)} className="rounded p-1" style={{ color: 'var(--text-link)' }}>
+                        <Plus className="h-3.5 w-3.5" aria-hidden="true" />
+                      </button>
+                    )}
                     {r.depth > 0 && !removed && (
                       <button type="button" title="Move into another group" aria-label={`Move ${r.title} into another group`}
                         onClick={() => setMoveTarget(r)} className="rounded p-1" style={{ color: 'var(--text-mid)' }}>
@@ -298,9 +316,16 @@ export default function HomeNavPage() {
       <NavHistory history={history} />
 
       <AddDialog
-        open={showAdd} rows={rows} onClose={() => setShowAdd(false)}
+        open={showAdd || !!addInto}
+        rows={rows}
+        into={addInto}
+        onClose={() => { setShowAdd(false); setAddInto(null) }}
         onUploadImage={uploadImage}
-        onAdd={a => { stage.add(a); setShowAdd(false); toast.show(`${KIND_LABEL(a.kind)} staged`, { tone: 'success' }) }}
+        onAdd={a => {
+          stage.add(a)
+          setShowAdd(false); setAddInto(null)
+          toast.show(`${KIND_LABEL(a.kind)} staged`, { tone: 'success' })
+        }}
       />
 
       <Modal open={!!moveTarget} onClose={() => setMoveTarget(null)} title={`Move “${moveTarget?.title ?? ''}” into…`}>
@@ -329,9 +354,11 @@ export default function HomeNavPage() {
 }
 
 /** Adds one staged row. Its wording follows the kind, so "inside" never asks for the wrong thing. */
-function AddDialog({ open, rows, onClose, onAdd, onUploadImage }: {
+function AddDialog({ open, rows, into, onClose, onAdd, onUploadImage }: {
   open: boolean
   rows: NavRow[]
+  /** Opened from an accordion's own + button: the container is fixed and the kind defaults to it. */
+  into: NavRow | null
   onClose: () => void
   onAdd: (a: { kind: NavKind; title: string; url?: string; badge?: string; imageRef?: string; content?: string; parentId?: string }) => void
   onUploadImage: (file: File) => Promise<string | null>
@@ -344,6 +371,13 @@ function AddDialog({ open, rows, onClose, onAdd, onUploadImage }: {
   const [parentId, setParentId] = useState('')
   const [imageRef, setImageRef] = useState('')
   const [uploading, setUploading] = useState(false)
+
+  // Opening from a parent offers what a parent holds; from a sub, only items.
+  useEffect(() => {
+    if (!into) return
+    setKind(into.kind === 'category_sub' ? 'category_item' : 'category_sub')
+    setParentId(into.id)
+  }, [into])
 
   const needsParent = NEEDS_PARENT.includes(kind)
   // An item lives in a sub accordion; a sub or an in-parent link lives in a parent.
@@ -370,7 +404,11 @@ function AddDialog({ open, rows, onClose, onAdd, onUploadImage }: {
           <Input value={title} onChange={e => setTitle(e.target.value)} className="w-full text-sm" placeholder="e.g. PURE LINEN" />
         </label>
 
-        {needsParent && (
+        {needsParent && into && parentId === into.id ? (
+          <p className="rounded-lg px-3 py-2 text-xs" style={{ background: 'var(--brand-tint)', color: 'var(--text-link)' }}>
+            Adding inside <b>{into.title || 'untitled'}</b>.
+          </p>
+        ) : needsParent && (
           <label className="block">
             <span className="mb-1 block text-xs font-semibold">{containerLabel}</span>
             <Select value={parentId} onChange={e => setParentId(e.target.value)} className="w-full text-sm">
