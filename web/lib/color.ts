@@ -47,3 +47,6 @@ export function colorGroup(name: string, value: string): string | null {
   if (h < 260) return 'Blue'
   return l > 0.65 ? 'Pink' : 'Purple'
 }
+
+/** Ordered for a picker — same order the storefront's FAMILY_GROUPS uses. */
+export const COLOR_GROUP_LIST = ['Black', 'White', 'Neutral', 'Grey', 'Blue', 'Green', 'Yellow', 'Pink', 'Maroon', 'Brown', 'Purple'] as const

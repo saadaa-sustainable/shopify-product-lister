@@ -1,8 +1,9 @@
 'use client'
 
-import { useState } from 'react'
-import { ChevronDown, ChevronUp, ExternalLink, History, AlertTriangle, Users, Sparkles } from 'lucide-react'
+import { useRef, useState } from 'react'
+import { ChevronDown, ChevronUp, ExternalLink, History, AlertTriangle, Users, Sparkles, Undo2, Rocket, ImagePlus } from 'lucide-react'
 import { Spinner } from '@/components/ui/Spinner'
+import { Button } from '@/components/ui/Button'
 import type { LaunchRun } from '@/lib/color-launch-history'
 import type { LiveProduct } from '@/app/api/shopify/color-launch-history/route'
 
@@ -20,11 +21,15 @@ interface Props {
   products: Record<string, LiveProduct>
   storeBase: string
   loading: boolean
+  busyRun: string | null
+  onUndo: (run: LaunchRun) => void
+  onActivate: (run: LaunchRun) => void
+  onUploadImage: (productId: string, file: File) => Promise<void>
 }
 
 /** Every launch run, newest first: colours added, sources used, products created (with their
  *  live status), and the existing family members whose product_variants got rewritten. */
-export function ColorLaunchHistory({ history, products, storeBase, loading }: Props) {
+export function ColorLaunchHistory({ history, products, storeBase, loading, busyRun, onUndo, onActivate, onUploadImage }: Props) {
   const [open, setOpen] = useState<string | null>(history[0]?.id ?? null)
 
   return (
@@ -65,6 +70,19 @@ export function ColorLaunchHistory({ history, products, storeBase, loading }: Pr
 
                 {isOpen && (
                   <div className="border-t px-3 pb-3 pt-3 space-y-4" style={{ borderColor: 'var(--border-soft)' }}>
+                    {/* run actions */}
+                    <div className="flex flex-wrap items-center gap-2">
+                      <Button variant="secondary" size="sm" disabled={busyRun === run.id || !!run.undoneAt || !run.created.length} onClick={() => onActivate(run)}>
+                        {busyRun === run.id ? <Spinner size={14} /> : <Rocket className="w-3.5 h-3.5" />} Set live
+                      </Button>
+                      <Button variant="ghost" size="sm" disabled={busyRun === run.id || !!run.undoneAt || !run.created.length} onClick={() => onUndo(run)}>
+                        <Undo2 className="w-3.5 h-3.5" /> Undo run
+                      </Button>
+                      {run.activatedAt && <span className="text-[11px]" style={{ color: 'var(--success-text)' }}>Set live {stamp(run.activatedAt)}{run.activatedBy ? ` by ${run.activatedBy}` : ''}</span>}
+                      {run.undoneAt && <span className="text-[11px]" style={{ color: 'var(--error-text)' }}>Undone {stamp(run.undoneAt)}{run.undoneBy ? ` by ${run.undoneBy}` : ''}</span>}
+                      <span className="text-[11px]" style={{ color: 'var(--text-tertiary)' }}>Set live publishes the drafts and drops the PAUSE tag. Undo deletes them — empty drafts only.</span>
+                    </div>
+
                     {/* colours */}
                     <div>
                       <p className="text-[11px] font-semibold uppercase tracking-wide mb-1.5" style={{ color: 'var(--text-tertiary)' }}>Colours added</p>
@@ -109,6 +127,7 @@ export function ColorLaunchHistory({ history, products, storeBase, loading }: Pr
                                     <span className="text-[11px]" style={{ color: 'var(--text-tertiary)' }}>{c.color}</span>
                                   </span>
                                 </span>
+                                {c.live && <ImageDrop productId={c.id} onUpload={onUploadImage} />}
                                 {c.live?.adminUrl && <a href={c.live.adminUrl} target="_blank" rel="noopener noreferrer" title="Open in Shopify admin" className="p-1" style={{ color: 'var(--text-link)' }}><ExternalLink className="w-3.5 h-3.5" /></a>}
                               </div>
                             )
@@ -140,5 +159,38 @@ export function ColorLaunchHistory({ history, products, storeBase, loading }: Pr
         </div>
       )}
     </section>
+  )
+}
+
+/** Drop or pick an image straight onto a product the run created — the launch removes the
+ *  source's media, so every new colour needs its own shots before it can go live. */
+function ImageDrop({ productId, onUpload }: { productId: string; onUpload: (id: string, file: File) => Promise<void> }) {
+  const ref = useRef<HTMLInputElement>(null)
+  const [busy, setBusy] = useState(false)
+
+  const send = async (files: FileList | null) => {
+    const list = Array.from(files ?? []).filter(f => f.type.startsWith('image/'))
+    if (!list.length) return
+    setBusy(true)
+    try { for (const f of list) await onUpload(productId, f) } finally { setBusy(false) }
+  }
+
+  return (
+    <>
+      <button
+        type="button"
+        onClick={() => ref.current?.click()}
+        onDragOver={e => e.preventDefault()}
+        onDrop={e => { e.preventDefault(); void send(e.dataTransfer.files) }}
+        title="Add images (click or drop)"
+        aria-label="Add images to this product"
+        className="p-1 rounded-md"
+        style={{ color: busy ? 'var(--text-tertiary)' : 'var(--text-link)' }}
+        disabled={busy}
+      >
+        {busy ? <Spinner size={14} /> : <ImagePlus className="w-3.5 h-3.5" />}
+      </button>
+      <input ref={ref} type="file" accept="image/*" multiple hidden onChange={e => { void send(e.target.files); e.target.value = '' }} />
+    </>
   )
 }

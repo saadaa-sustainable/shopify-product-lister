@@ -24,6 +24,12 @@ export interface LaunchRun {
   success: number
   failed: number
   errors: string[]
+  /** Set when the run's drafts were deleted again from the history row. */
+  undoneAt?: string
+  undoneBy?: string
+  /** Set when the run's drafts were published from the history row. */
+  activatedAt?: string
+  activatedBy?: string
 }
 
 export async function readLaunchHistory(client: ShopifyClient): Promise<{ shopId: string; history: LaunchRun[] }> {
@@ -32,6 +38,19 @@ export async function readLaunchHistory(client: ShopifyClient): Promise<{ shopId
   let history: LaunchRun[] = []
   try { history = d.shop.mf ? JSON.parse(d.shop.mf.value) : [] } catch { history = [] }
   return { shopId: d.shop.id, history }
+}
+
+/** Replaces one run in place (used by undo/activate). No-op if the id is gone. */
+export async function updateLaunchRun(client: ShopifyClient, id: string, patch: Partial<LaunchRun>): Promise<LaunchRun | null> {
+  const { shopId, history } = await readLaunchHistory(client)
+  const i = history.findIndex(r => r.id === id)
+  if (i < 0) return null
+  const next = [...history]
+  next[i] = { ...next[i], ...patch }
+  await client.graphql(
+    `mutation($m: [MetafieldsSetInput!]!) { metafieldsSet(metafields: $m) { userErrors { message } } }`,
+    { m: [{ ownerId: shopId, namespace: NAMESPACE, key: KEY, type: 'json', value: JSON.stringify(next) }] })
+  return next[i]
 }
 
 export async function appendLaunchRun(client: ShopifyClient, run: LaunchRun): Promise<void> {

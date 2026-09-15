@@ -4,6 +4,7 @@ import { getSessionUser } from '@/lib/auth'
 import { logChange } from '@/lib/change-log'
 import { colorGroup, COLOR_GROUP_NAMES } from '@/lib/color'
 import { appendLaunchRun, type LaunchRun } from '@/lib/color-launch-history'
+import { notifyLaunch } from '@/lib/launch-notify'
 import { extractTagPrefix } from '@/lib/sku-generator'
 
 export const runtime = 'nodejs'
@@ -12,6 +13,10 @@ interface ColorEntry {
   colorName: string
   colorValue: string
   skus: Record<string, string>
+  /** Storefront colour-family tag. Omitted → guessed from the name/value. */
+  group?: string
+  /** Opening on-hand stock per size. Missing sizes start at 0. */
+  stock?: Record<string, number>
 }
 
 interface RequestBody {
@@ -176,6 +181,7 @@ export async function POST(req: NextRequest) {
               variants(first: 100) {
                 edges {
                   node {
+                    selectedOptions { name value }
                     inventoryItem {
                       id
                       inventoryLevels(first: 10) {
@@ -259,6 +265,7 @@ export async function POST(req: NextRequest) {
             variants: {
               edges: {
                 node: {
+                  selectedOptions: { name: string; value: string }[]
                   inventoryItem: {
                     id: string
                     inventoryLevels: { edges: { node: { location: { id: string } } }[] }
@@ -277,7 +284,7 @@ export async function POST(req: NextRequest) {
         }
 
         for (let ci = 0; ci < colors.length; ci++) {
-          const { colorName, colorValue, skus } = colors[ci]
+          const { colorName, colorValue, skus, stock } = colors[ci]
 
           for (let i = 0; i < sourceIds.length; i++) {
             const gid = sourceIds[i]
@@ -353,7 +360,7 @@ export async function POST(req: NextRequest) {
 
               try {
                 // Drop the source colour's group tag (Black/Green/…) and add the new colour's group.
-                const group = colorGroup(colorName, colorValue)
+                const group = colors[ci].group?.trim() || colorGroup(colorName, colorValue)
                 const tags = Array.from(new Set([
                   ...source.tags.filter(t => !COLOR_GROUP_NAMES.has(t)),
                   ...(group ? [group] : []),
@@ -429,14 +436,17 @@ export async function POST(req: NextRequest) {
                 }
               }
 
-              // Zero out all inventory — new color launch products start with no stock
+              // Seed inventory: the opening stock entered for each size, 0 for anything unset.
               try {
                 const invData = await client.graphql<InventoryResult>(inventoryQuery, { id: newProduct.id })
                 const setQuantities: { inventoryItemId: string; locationId: string; quantity: number }[] = []
                 for (const edge of invData.product?.variants?.edges ?? []) {
                   const itemId = edge.node.inventoryItem.id
+                  const sizeOpt = edge.node.selectedOptions?.find(o => o.name.toLowerCase() === 'size') ?? edge.node.selectedOptions?.[0]
+                  const size = sizeOpt?.value ?? ''
+                  const qty = Number(stock?.[size] ?? stock?.[size.toUpperCase()] ?? 0) || 0
                   for (const lvl of edge.node.inventoryItem.inventoryLevels.edges) {
-                    setQuantities.push({ inventoryItemId: itemId, locationId: lvl.node.location.id, quantity: 0 })
+                    setQuantities.push({ inventoryItemId: itemId, locationId: lvl.node.location.id, quantity: qty })
                   }
                 }
                 if (setQuantities.length > 0) {
@@ -542,6 +552,16 @@ export async function POST(req: NextRequest) {
         } catch (e) {
           errors.push(`History not saved: ${e instanceof Error ? e.message : 'Unknown'}`)
         }
+
+        void notifyLaunch({
+          user: caller?.name ?? 'Unknown',
+          colors: colors.map(c => c.colorName.trim()),
+          created: success,
+          failed,
+          family: runFamily,
+          products: runCreated.map(c => ({ title: c.title })),
+          errors,
+        })
 
         send(controller, 'done', { success, failed, errors })
         logChange(

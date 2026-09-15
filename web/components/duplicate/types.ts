@@ -50,6 +50,10 @@ export interface ColorRow {
   colorValue: string
   skuSuffix: string
   editedSkus: Record<string, string>
+  /** Storefront colour-family tag. Empty → guessed from the name and rgb value. */
+  group?: string
+  /** Opening on-hand stock per size. Blank/missing sizes launch at 0. */
+  stock?: Record<string, string>
 }
 
 export const FIELDS: { value: FilterField; label: string }[] = [

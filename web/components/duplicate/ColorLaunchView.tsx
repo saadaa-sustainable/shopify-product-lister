@@ -7,6 +7,7 @@ import { Checkbox } from '@/components/ui/Checkbox'
 import { Input } from '@/components/ui/Input'
 import { EmptyState } from '@/components/ui/EmptyState'
 import { colorAbbr } from '@/lib/sku-generator'
+import { COLOR_GROUP_LIST, colorGroup } from '@/lib/color'
 import { ProductGrid } from './ProductGrid'
 import { ProgressPanel } from './ProgressPanel'
 import type { Product, ColorRow } from './types'
@@ -154,6 +155,7 @@ export function ColorLaunchView({
                       <p className="text-xs mt-1" style={{ color: 'var(--text-tertiary)', fontVariantNumeric: 'tabular-nums' }}>
                         {colorRows.length} color(s) × {ncSelected.size} product(s) = <strong style={{ color: 'var(--text-link)' }}>{colorRows.length * ncSelected.size} duplicates</strong>
                         {tagPrefix && <span>, prefix: <span className="font-mono" style={{ color: 'var(--text-link)' }}>{tagPrefix}</span></span>}
+                        <span className="block mt-0.5">Expand SKUs to set the colour tag and opening stock per size (blank = 0).</span>
                       </p>
                     </div>
                   </div>
@@ -232,6 +234,21 @@ export function ColorLaunchView({
                               aria-label="SKU suffix"
                             />
 
+                            {/* Colour-family tag (guessed, overridable) */}
+                            <select
+                              value={row.group ?? ''}
+                              onChange={e => onUpdateColorRow(row.id, { group: e.target.value })}
+                              className="text-xs rounded-md border flex-shrink-0"
+                              style={{ padding: '4px 6px', borderColor: 'var(--border-soft)', background: 'var(--bg-white)', color: 'var(--text-primary)' }}
+                              aria-label="Colour family tag"
+                              title="The storefront colour filter tag this product gets"
+                            >
+                              <option value="">
+                                {`auto${row.colorName || row.colorValue ? ` · ${colorGroup(row.colorName, row.colorValue) ?? '?'}` : ''}`}
+                              </option>
+                              {COLOR_GROUP_LIST.map(g => <option key={g} value={g}>{g}</option>)}
+                            </select>
+
                             {/* SKU toggle */}
                             {skuCount > 0 && (
                               <button
@@ -298,6 +315,17 @@ export function ColorLaunchView({
                                           {sku || 'Not set'}
                                         </button>
                                       )}
+                                      <input
+                                        type="number"
+                                        min={0}
+                                        value={row.stock?.[size] ?? ''}
+                                        onChange={e => onUpdateColorRow(row.id, { stock: { ...(row.stock ?? {}), [size]: e.target.value.replace(/[^0-9]/g, '') } })}
+                                        placeholder="0"
+                                        className="w-12 text-xs text-right bg-transparent outline-none focus-visible:ring-2 focus-visible:ring-[var(--ring)] rounded"
+                                        style={{ color: 'var(--text-secondary)', fontVariantNumeric: 'tabular-nums' }}
+                                        aria-label={`Opening stock for size ${size}`}
+                                        title="Opening stock for this size"
+                                      />
                                       <button
                                         onClick={() => onSetEditingSkuCell({ rowId: row.id, size })}
                                         className="flex-shrink-0 opacity-40 hover:opacity-100 transition"
