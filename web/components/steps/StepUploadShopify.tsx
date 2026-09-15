@@ -50,6 +50,8 @@ export default function StepUploadShopify() {
   // One id per batch, so the family step can rewrite the same history entry later.
   const runIdRef = useRef<string>('')
   const [conflicts, setConflicts] = useState<Array<{ title: string; conflictingSku: string; reason: 'sku_and_title' | 'title_only' }>>([])
+  // Advisory notes from past uploads — a repeated file or a product name seen before.
+  const [historyWarnings, setHistoryWarnings] = useState<string[]>([])
   const abortRef = useRef<AbortController | null>(null)
   // Held in a ref so the upload workers read it without re-creating runUpload.
   const taxonomyRef = useRef<TaxonomyIndex | undefined>(undefined)
@@ -75,7 +77,38 @@ export default function StepUploadShopify() {
   async function runDuplicateCheck() {
     setChecking(true)
     setConflicts([])
+    setHistoryWarnings([])
     try {
+      // Shopify only knows what exists now. Past uploads catch the other mistake — the same
+      // sheet being run twice — including rows whose products have since been deleted.
+      void (async () => {
+        try {
+          const r = await fetch('/api/shopify/upload-history', { cache: 'no-store' })
+          if (!r.ok) return
+          const { history } = await r.json() as { history: UploadRun[] }
+          const warnings: string[] = []
+          const sameFile = state.filename
+            ? history.find(h => h.filename === state.filename && Date.now() - new Date(h.ts).getTime() < 7 * 864e5)
+            : undefined
+          if (sameFile) {
+            warnings.push(`"${state.filename}" was already uploaded on ${new Date(sameFile.ts).toLocaleString('en-IN', { day: '2-digit', month: 'short', hour: '2-digit', minute: '2-digit', hour12: true, timeZone: 'Asia/Kolkata' })} by ${sameFile.user || 'someone'} — ${sameFile.created} product(s) created.`)
+          }
+          const seen = new Map<string, UploadRun>()
+          for (const h of history) for (const p of h.products) {
+            const t = p.title.trim().toLowerCase()
+            if (t && !seen.has(t)) seen.set(t, h)
+          }
+          const repeats = state.rows
+            .map(row => row.product_name?.trim() ?? '')
+            .filter(Boolean)
+            .filter(t => seen.has(t.toLowerCase()))
+          if (repeats.length) {
+            warnings.push(`${repeats.length} row(s) share a name with an earlier upload: ${repeats.slice(0, 4).join(', ')}${repeats.length > 4 ? '…' : ''}`)
+          }
+          setHistoryWarnings(warnings)
+        } catch { /* advisory only */ }
+      })()
+
       const products = state.rows.map((row, rowIdx) => {
         const skuRaw = row.sku?.trim()
         const genSkus = state.generatedSkus[rowIdx]
@@ -124,7 +157,7 @@ export default function StepUploadShopify() {
         id: o.shopifyId ? `gid://shopify/Product/${o.shopifyId}` : '',
         title: o.productName,
         handle: o.handle ?? '',
-        row: o.rowIndex + 2,
+        row: o.rowIndex,
         status: o.status,
         family: familyByRow.get(o.rowIndex),
         metafieldsOk: o.metafields.filter(m => m.status === 'ok').length,
@@ -144,6 +177,10 @@ export default function StepUploadShopify() {
       partial: outcomes.filter(o => o.status === 'partial').length,
       failed: outcomes.filter(o => o.status === 'error').length,
       products,
+      failedRows: outcomes
+        .filter(o => o.status === 'error' || o.status === 'partial')
+        .map(o => ({ row: o.rowIndex, data: state.rows[o.rowIndex - 2] }))
+        .filter(r => !!r.data),
       families: (plans ?? []).map(p => ({
         code: p.code,
         members: p.result?.members ?? p.preview?.members ?? p.newIds.length,
@@ -395,6 +432,17 @@ export default function StepUploadShopify() {
               <Button variant="secondary" onClick={() => dispatch({ type: 'RESET' })} disabled={checking}>
                 Choose another file
               </Button>
+            </div>
+          )}
+
+          {/* Advisory, never blocking: the same file or product name has come through before. */}
+          {checkDone && historyWarnings.length > 0 && (
+            <div className="rounded-xl border p-3.5" style={{ borderColor: 'color-mix(in srgb, var(--warning-mid) 45%, transparent)', background: 'var(--warning-bg)' }}>
+              <p className="text-sm font-semibold mb-1" style={{ color: 'var(--warning-text)' }}>Seen before</p>
+              <ul className="list-disc list-inside space-y-0.5 text-xs" style={{ color: 'var(--warning-text)' }}>
+                {historyWarnings.map((w, i) => <li key={i}>{w}</li>)}
+              </ul>
+              <p className="mt-1.5 text-[11px]" style={{ color: 'var(--text-tertiary)' }}>Upload history only — carry on if this is deliberate.</p>
             </div>
           )}
 

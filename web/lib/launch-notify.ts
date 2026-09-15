@@ -44,3 +44,43 @@ export async function notifyLaunch(opts: {
     ], preview ? `<div style="margin-top:14px;text-align:center">${preview}</div>` : undefined)
   } catch { /* best-effort */ }
 }
+
+/** Announces a finished spreadsheet upload. Same best-effort path as a colour launch. */
+export async function notifyUpload(opts: {
+  user: string
+  filename: string | null
+  created: number
+  partial: number
+  failed: number
+  products: { title: string; status: string }[]
+  families: string[]
+}): Promise<void> {
+  const title = `Product upload — ${opts.created} created${opts.failed ? `, ${opts.failed} failed` : ''}`
+  const line = `${opts.filename ?? 'spreadsheet'} uploaded by ${opts.user}`
+  const bad = opts.products.filter(p => p.status !== 'success')
+
+  const hook = process.env.SLACK_WEBHOOK_URL
+  if (hook) {
+    try {
+      await fetch(hook, {
+        method: 'POST',
+        headers: { 'Content-Type': 'application/json' },
+        body: JSON.stringify({
+          text: `*${title}*\n${line}${opts.families.length ? `\nFamilies: ${opts.families.join(', ')}` : ''}${bad.length ? `\nNeeds attention:\n${bad.slice(0, 10).map(p => `• ${p.title} (${p.status})`).join('\n')}` : ''}`,
+        }),
+      })
+    } catch { /* best-effort */ }
+  }
+
+  try {
+    await sendEmail(title, 'Product Upload', [
+      { label: 'File', value: opts.filename ?? '—' },
+      { label: 'Created', value: String(opts.created) },
+      ...(opts.partial ? [{ label: 'Partial', value: String(opts.partial) }] : []),
+      ...(opts.failed ? [{ label: 'Failed', value: String(opts.failed) }] : []),
+      { label: 'By', value: opts.user },
+      ...(opts.families.length ? [{ label: 'Colour families', value: opts.families.join(', ') }] : []),
+      ...(bad.length ? [{ label: 'Needs attention', value: bad.map(p => `${p.title} (${p.status})`).join(', ').slice(0, 900) }] : []),
+    ])
+  } catch { /* best-effort */ }
+}

@@ -3,6 +3,7 @@ import { clientFromEnv } from '@/lib/shopify-client'
 import { getSessionUser } from '@/lib/auth'
 import { logChange } from '@/lib/change-log'
 import { readUploadHistory, saveUploadRun, updateUploadRun, type UploadRun } from '@/lib/upload-history'
+import { notifyUpload } from '@/lib/launch-notify'
 
 export const runtime = 'nodejs'
 export const dynamic = 'force-dynamic'
@@ -53,8 +54,32 @@ export async function POST(req: Request) {
   if (body.action === 'record') {
     const run = body.run
     if (!run?.id) return NextResponse.json({ error: 'No run supplied' }, { status: 400 })
+    const { history } = await readUploadHistory(client)
+    const first = !history.some(r => r.id === run.id)
     await saveUploadRun(client, { ...run, user: user.name || user.email, ts: run.ts || new Date().toISOString() })
+    // Announce once per batch — the family step rewrites the same entry later.
+    if (first) {
+      void notifyUpload({
+        user: user.name || user.email,
+        filename: run.filename,
+        created: run.created,
+        partial: run.partial,
+        failed: run.failed,
+        products: run.products.map(p => ({ title: p.title, status: p.status })),
+        families: run.families.map(f => f.code),
+      })
+    }
     return NextResponse.json({ ok: true })
+  }
+
+  if (body.action === 'pin') {
+    const { runId } = body
+    if (!runId) return NextResponse.json({ error: 'No run supplied' }, { status: 400 })
+    const { history } = await readUploadHistory(client)
+    const run = history.find(r => r.id === runId)
+    if (!run) return NextResponse.json({ error: 'Run not found' }, { status: 404 })
+    const updated = await updateUploadRun(client, runId, { pinned: !run.pinned })
+    return NextResponse.json({ ok: true, run: updated })
   }
 
   const { action, runId } = body

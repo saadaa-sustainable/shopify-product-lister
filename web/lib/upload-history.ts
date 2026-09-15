@@ -9,6 +9,9 @@ import type { ShopifyClient } from '@/lib/shopify-client'
 const NAMESPACE = 'custom'
 const KEY = 'upload_history'
 const CAP = 60
+/** Raw sheet rows kept per run so a failed row can be re-run later, without letting one
+ *  enormous batch fill the metafield. */
+const ROWS_CAP = 40
 
 export interface UploadRunProduct {
   id: string
@@ -40,6 +43,12 @@ export interface UploadRun {
   products: UploadRunProduct[]
   families: { code: string; members: number; updated: number; error?: string }[]
   sheetLog?: string
+  /** Raw sheet rows for the entries that failed or came out partial, keyed by sheet row
+   *  number, so "re-run failed rows" works in a later session. */
+  failedRows?: { row: number; data: Record<string, string> }[]
+  failedRowsTruncated?: boolean
+  /** Pinned runs are kept past the cap and sort first. */
+  pinned?: boolean
   undoneAt?: string
   undoneBy?: string
   activatedAt?: string
@@ -60,11 +69,28 @@ async function write(client: ShopifyClient, shopId: string, runs: UploadRun[]): 
     { m: [{ ownerId: shopId, namespace: NAMESPACE, key: KEY, type: 'json', value: JSON.stringify(runs) }] })
 }
 
+/** Drops the oldest unpinned runs once the log is over the cap. A pinned run never ages out. */
+export function trim(runs: UploadRun[]): UploadRun[] {
+  if (runs.length <= CAP) return runs
+  const pinned = runs.filter(r => r.pinned)
+  const rest = runs.filter(r => !r.pinned).slice(0, Math.max(0, CAP - pinned.length))
+  const keep = new Set([...pinned, ...rest].map(r => r.id))
+  return runs.filter(r => keep.has(r.id))
+}
+
 /** Adds a run, or replaces one already stored under the same id (the family step lands later). */
 export async function saveUploadRun(client: ShopifyClient, run: UploadRun): Promise<void> {
   const { shopId, history } = await readUploadHistory(client)
+  const previous = history.find(r => r.id === run.id)
   const rest = history.filter(r => r.id !== run.id)
-  await write(client, shopId, [run, ...rest].slice(0, CAP))
+  const capped: UploadRun = {
+    ...run,
+    // A rewrite after the colour-family step must not lose the pin or the stored rows.
+    pinned: run.pinned ?? previous?.pinned,
+    failedRows: (run.failedRows ?? previous?.failedRows ?? []).slice(0, ROWS_CAP),
+    failedRowsTruncated: (run.failedRows ?? previous?.failedRows ?? []).length > ROWS_CAP,
+  }
+  await write(client, shopId, trim([capped, ...rest]))
 }
 
 export async function updateUploadRun(client: ShopifyClient, id: string, patch: Partial<UploadRun>): Promise<UploadRun | null> {
