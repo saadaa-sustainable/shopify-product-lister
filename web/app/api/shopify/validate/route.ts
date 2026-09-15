@@ -1,8 +1,9 @@
 import { NextRequest, NextResponse } from 'next/server'
 import { clientFromEnv, ShopifyClient } from '@/lib/shopify-client'
 import { buildMetafieldValue, MetafieldValueError, UnsupportedMetafieldType } from '@/lib/metafield-builder'
-import { metafieldColumns, parseWeightMap } from '@/lib/product-payload'
+import { metafieldColumns, parseWeightMap, parseSkuMap } from '@/lib/product-payload'
 import { generateSkus, resolveColorName } from '@/lib/sku-generator'
+import { findConflicts, type ExistingVariant } from '@/app/api/shopify/check-duplicates/conflict-checker'
 import type { ProductRow } from '@/context/wizard'
 
 interface ValidateBody {
@@ -81,7 +82,32 @@ export async function POST(req: NextRequest) {
       }
     }
 
-    return NextResponse.json({ results, generatedSkus })
+    // Does this product already exist? The sheet can be perfectly formed and still be a
+    // re-upload of something live, which the Publish step would refuse — say so here, where
+    // the summary claims the batch is ready.
+    let existing: number[] = []
+    try {
+      const checks = rows.map((row, i) => {
+        const skuRaw = row.sku?.trim()
+        const values = (row.option_values?.trim() ?? '').split(',').map(v => v.trim()).filter(Boolean)
+        const skus = skuRaw
+          ? Object.values(parseSkuMap(skuRaw, values))
+          : Object.values(generatedSkus[i] ?? {})
+        return { title: row.product_name?.trim() ?? '', skus }
+      })
+      const allSkus = checks.flatMap(c => c.skus).filter(Boolean)
+      const allTitles = checks.map(c => c.title).filter(Boolean)
+      const [variants, titles] = await Promise.all([
+        allSkus.length ? client.findVariantsBySku(allSkus) : Promise.resolve([] as ExistingVariant[]),
+        client.findProductsByTitle(allTitles),
+      ])
+      const clash = new Set(findConflicts(checks, variants, titles).map(c => c.title.toLowerCase()))
+      existing = checks
+        .map((c, i) => (c.title && clash.has(c.title.toLowerCase()) ? i + 2 : -1))
+        .filter(n => n > 0)
+    } catch { /* advisory: the Publish step still runs the blocking check */ }
+
+    return NextResponse.json({ results, generatedSkus, existing })
   } catch (e) {
     return NextResponse.json({ error: String(e) }, { status: 500 })
   }

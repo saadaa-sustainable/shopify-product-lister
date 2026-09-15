@@ -17,6 +17,9 @@ export default function StepValidate() {
   const [collapsedRows, setCollapsedRows] = useState<Set<number>>(new Set())
   const [editingCell, setEditingCell] = useState<{ rowIdx: number; size: string } | null>(null)
   const [editValue, setEditValue] = useState('')
+  // Sheet rows whose product already exists in Shopify. The sheet can be flawless and still
+  // be a re-upload, which the Publish step refuses — so it is surfaced here, not one step later.
+  const [existing, setExisting] = useState<number[]>([])
 
   async function runValidation() {
     setLoading(true); setError('')
@@ -27,7 +30,12 @@ export default function StepValidate() {
         body: JSON.stringify({ rows: state.rows }),
       })
       if (!res.ok) { const e = await res.json(); throw new Error(e.error ?? `HTTP ${res.status}`) }
-      const { results, generatedSkus }: { results: ValidationResult[]; generatedSkus: Record<number, Record<string, string>> } = await res.json()
+      const { results, generatedSkus, existing: already }: {
+        results: ValidationResult[]
+        generatedSkus: Record<number, Record<string, string>>
+        existing?: number[]
+      } = await res.json()
+      setExisting(already ?? [])
       dispatch({ type: 'SET_VALIDATION', results })
       dispatch({ type: 'SET_GENERATED_SKUS', skus: generatedSkus })
       setCollapsedRows(new Set())  // SKUs open by default; Collapse all folds them
@@ -135,12 +143,18 @@ export default function StepValidate() {
               animate={{ opacity: 1, scale: 1 }}
               transition={{ duration: 0.2, ease: EASE_OUT }}
               className="flex items-center gap-2.5 px-4 py-3 rounded-xl border mb-6 text-sm"
-              style={{ background: 'var(--success-bg)', borderColor: 'color-mix(in srgb, var(--success-mid) 35%, transparent)', color: 'var(--success-text)' }}
+              style={existing.length
+                ? { background: 'var(--warning-bg)', borderColor: 'color-mix(in srgb, var(--warning-mid) 45%, transparent)', color: 'var(--warning-text)' }
+                : { background: 'var(--success-bg)', borderColor: 'color-mix(in srgb, var(--success-mid) 35%, transparent)', color: 'var(--success-text)' }}
             >
               <svg viewBox="0 0 24 24" fill="none" stroke="currentColor" strokeWidth={2.5} strokeLinecap="round" strokeLinejoin="round" className="w-4 h-4 flex-shrink-0" aria-hidden="true">
                 <path d="M20 6L9 17l-5-5" />
               </svg>
-              All {val.length} product{val.length !== 1 ? 's' : ''} passed. Ready to publish.
+              {existing.length === 0
+                ? `All ${val.length} product${val.length !== 1 ? 's' : ''} passed. Ready to publish.`
+                : existing.length === val.length
+                  ? `All ${val.length} row${val.length !== 1 ? 's' : ''} are well formed, but every one already exists in Shopify.`
+                  : `${val.length} row${val.length !== 1 ? 's' : ''} passed. ${existing.length} already exist${existing.length === 1 ? 's' : ''} in Shopify.`}
             </motion.div>
           )}
 
@@ -150,6 +164,8 @@ export default function StepValidate() {
               { label: 'Valid',  value: okCount,    tone: okCount  > 0 ? 'success' : 'neutral' },
               // Zero issues is good news — colouring it red reads as an alarm.
               { label: 'Issues', value: errCount,   tone: errCount > 0 ? 'error' : 'neutral' },
+              // Already in Shopify: the Publish step blocks on these, so they are not "valid to upload".
+              { label: 'Already in Shopify', value: existing.length, tone: existing.length > 0 ? 'warning' : 'neutral' },
               { label: 'Total',  value: val.length, tone: 'neutral' },
             ].map(({ label, value, tone }, idx) => (
               <motion.div
@@ -159,17 +175,19 @@ export default function StepValidate() {
                 transition={{ delay: idx * 0.04, duration: 0.2, ease: EASE_OUT }}
                 className="inline-flex items-baseline gap-2 rounded-lg border px-3 py-1.5"
                 style={{
-                  background: tone === 'success' ? 'var(--success-bg)' : tone === 'error' ? 'var(--error-bg)' : 'var(--bg-muted)',
+                  background: tone === 'success' ? 'var(--success-bg)' : tone === 'error' ? 'var(--error-bg)' : tone === 'warning' ? 'var(--warning-bg)' : 'var(--bg-muted)',
                   borderColor: tone === 'success'
                     ? 'color-mix(in srgb, var(--success-mid) 25%, transparent)'
                     : tone === 'error'
                       ? 'color-mix(in srgb, var(--error-mid) 25%, transparent)'
-                      : 'var(--border-primary)',
+                      : tone === 'warning'
+                        ? 'color-mix(in srgb, var(--warning-mid) 35%, transparent)'
+                        : 'var(--border-primary)',
                 }}
               >
                 <span
                   className="font-mono text-base font-bold tabular-nums"
-                  style={{ color: tone === 'success' ? 'var(--success-text)' : tone === 'error' ? 'var(--error-text)' : 'var(--text-primary)' }}
+                  style={{ color: tone === 'success' ? 'var(--success-text)' : tone === 'error' ? 'var(--error-text)' : tone === 'warning' ? 'var(--warning-text)' : 'var(--text-primary)' }}
                 >
                   {value}
                 </span>
@@ -213,7 +231,9 @@ export default function StepValidate() {
                     </div>
                     {r.issues.length
                       ? <StatusPill status="error" label={`${r.issues.length} issue${r.issues.length > 1 ? 's' : ''}`} />
-                      : <StatusPill status="success" label="OK" />}
+                      : existing.includes(r.row)
+                        ? <StatusPill status="warning" label="Already exists" />
+                        : <StatusPill status="success" label="OK" />}
                   </div>
                   {r.issues.map((issue, j) => (
                     <p key={j} className="text-xs mt-1.5 flex items-start gap-1" style={{ color: 'var(--error-text)' }}>
