@@ -26,8 +26,8 @@ import { NavHistory } from '@/components/home-nav/NavHistory'
 const KINDS: { kind: NavKind; label: string; hint: string }[] = [
   { kind: 'category_parent', label: 'Parent accordion', hint: 'A top-level group like SHOP WOMEN.' },
   { kind: 'category_sub', label: 'Sub accordion', hint: 'A dropdown inside a parent, like All Tops.' },
-  { kind: 'category_item', label: 'Item', hint: 'A product row inside a sub accordion.' },
-  { kind: 'category_direct_link', label: 'Link with image', hint: 'A row inside a parent that carries a thumbnail.' },
+  { kind: 'category_item', label: 'Item', hint: 'A row inside a sub accordion, with an image, a link and a badge.' },
+  { kind: 'category_direct_link', label: 'Link with image', hint: 'A row directly under a parent (not inside a dropdown) that carries a thumbnail.' },
   { kind: 'secondary_link', label: 'Link without image', hint: 'A top-level row like PURE LINEN.' },
   { kind: 'text_accordion', label: 'Text accordion', hint: 'A top-level accordion of HTML links.' },
 ]
@@ -531,6 +531,15 @@ function AddDialog({ open, rows, into, onClose, onAdd, onUploadImage }: {
     setParentId(into.id)
   }, [into])
 
+  // The theme has one image-carrying row per level: an Item inside a sub accordion, a Link with
+  // image directly under a parent. Offering the wrong one for where you are only produced a
+  // container list that looked broken, so the Type list follows the container.
+  const kindsHere = into?.kind === 'category_sub'
+    ? KINDS.filter(k => k.kind === 'category_item')
+    : into?.kind === 'category_parent'
+      ? KINDS.filter(k => k.kind === 'category_sub' || k.kind === 'category_direct_link')
+      : KINDS
+
   const needsParent = NEEDS_PARENT.includes(kind)
   // An item lives in a sub accordion; a sub or an in-parent link lives in a parent.
   const containerKind: NavKind = kind === 'category_item' ? 'category_sub' : 'category_parent'
@@ -545,10 +554,21 @@ function AddDialog({ open, rows, into, onClose, onAdd, onUploadImage }: {
       <div className="space-y-3">
         <label className="block">
           <span className="mb-1 block text-xs font-semibold">Type</span>
-          <Select value={kind} onChange={e => { setKind(e.target.value as NavKind); setParentId(''); setImageRef('') }} className="w-full text-sm">
-            {KINDS.map(k => <option key={k.kind} value={k.kind}>{k.label}</option>)}
+          <Select value={kind} onChange={e => { setKind(e.target.value as NavKind); if (!into) setParentId(''); setImageRef('') }} className="w-full text-sm">
+            {kindsHere.map(k => <option key={k.kind} value={k.kind}>{k.label}</option>)}
           </Select>
           <span className="mt-1 block text-xs" style={{ color: 'var(--text-mid)' }}>{KINDS.find(k => k.kind === kind)?.hint}</span>
+          {kind === 'category_direct_link' && !into && (
+            <span className="mt-1 block text-xs" style={{ color: 'var(--warning-text)' }}>
+              A link with image sits directly under a parent such as SHOP WOMEN. To put an image row inside a
+              dropdown like All Bottoms, add an <b>Item</b> instead — items carry an image too.
+            </span>
+          )}
+          {into?.kind === 'category_sub' && (
+            <span className="mt-1 block text-xs" style={{ color: 'var(--text-mid)' }}>
+              Rows inside a dropdown are items. An item has an image, a link and a badge — the same as a link with image.
+            </span>
+          )}
         </label>
 
         <label className="block">
