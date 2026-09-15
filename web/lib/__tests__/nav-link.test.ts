@@ -1,4 +1,4 @@
-import { parseNavUrl, collectionHandleOf, accordionLinks } from '../nav-link'
+import { parseNavUrl, collectionHandleOf, accordionLinks, linksToHtml } from '../nav-link'
 
 describe('parseNavUrl', () => {
   // The bug this replaces: every shopify://pages/... row was checked as a collection
@@ -44,5 +44,26 @@ describe('accordionLinks', () => {
 
   it('returns nothing for empty content', () => {
     expect(accordionLinks('')).toEqual([])
+  })
+})
+
+describe('linksToHtml', () => {
+  it('round-trips the links a drawer accordion holds', () => {
+    const links = [
+      { label: 'About Us', href: '/pages/about-us' },
+      { label: 'Contact Us', href: '/pages/contact-us' },
+    ]
+    expect(accordionLinks(linksToHtml(links))).toEqual(links)
+  })
+
+  it('escapes a label or href that carries markup', () => {
+    const html = linksToHtml([{ label: 'Tom & "Jerry"', href: '/pages/a?b=1&c=2' }])
+    expect(html).not.toContain('"Jerry"')
+    expect(accordionLinks(html)[0]).toEqual({ label: 'Tom & "Jerry"', href: '/pages/a?b=1&c=2' })
+  })
+
+  it('drops blank rows and yields nothing for an empty list', () => {
+    expect(linksToHtml([])).toBe('')
+    expect(accordionLinks(linksToHtml([{ label: '', href: '' }, { label: 'X', href: '/x' }]))).toHaveLength(1)
   })
 })

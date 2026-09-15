@@ -1,13 +1,13 @@
 'use client'
 
 import { useState } from 'react'
-import { ImagePlus, Trash2, X } from 'lucide-react'
+import { ImagePlus, Plus, Trash2, X } from 'lucide-react'
 import { Input } from '@/components/ui/Input'
 import { Button } from '@/components/ui/Button'
 import { Spinner } from '@/components/ui/Spinner'
 import { CollectionPicker } from '@/components/ui/CollectionPicker'
 import { shopImageUrl, type NavKind, type NavRow } from '@/lib/nav-entries'
-import { accordionLinks, collectionHandleOf, parseNavUrl } from '@/lib/nav-link'
+import { accordionLinks, collectionHandleOf, linksToHtml, parseNavUrl } from '@/lib/nav-link'
 import type { BlockPatch } from '@/lib/nav-stage'
 
 /** Which fields a kind actually carries, so the form never offers a setting the theme ignores. */
@@ -29,6 +29,7 @@ interface Props {
 export function NavRowEditor({ row, busy, onPatch, onUploadImage, onRemove, onClose }: Props) {
   const [uploading, setUploading] = useState(false)
   const img = shopImageUrl(row.imageRef)
+  const links = accordionLinks(row.content)
 
   const pick = async (file: File) => {
     setUploading(true)
@@ -88,32 +89,44 @@ export function NavRowEditor({ row, busy, onPatch, onUploadImage, onRemove, onCl
             </label>
           )}
 
-          {TAKES_CONTENT.includes(row.kind) && accordionLinks(row.content).length > 0 && (
-            <div>
-              <span className="mb-1 block text-[11px] font-semibold" style={{ color: 'var(--text-tertiary)' }}>
-                Links inside this accordion ({accordionLinks(row.content).length})
-              </span>
-              <ul className="space-y-1 rounded-lg border p-2" style={{ borderColor: 'var(--border-soft)', background: 'var(--bg-white)' }}>
-                {accordionLinks(row.content).map((l, i) => (
-                  <li key={i} className="flex items-baseline justify-between gap-3 text-xs">
-                    <span className="truncate" style={{ color: 'var(--text-primary)' }}>{l.label}</span>
-                    <a href={l.href} target="_blank" rel="noopener noreferrer" className="flex-shrink-0 truncate font-mono text-[11px] hover:underline" style={{ color: 'var(--text-link)' }}>{l.href}</a>
-                  </li>
-                ))}
-              </ul>
-              <span className="mt-1 block text-[11px]" style={{ color: 'var(--text-tertiary)' }}>
-                Edit the HTML below to change them.
-              </span>
-            </div>
-          )}
-
           {TAKES_CONTENT.includes(row.kind) && (
-            <label className="block">
-              <span className="mb-1 block text-[11px] font-semibold" style={{ color: 'var(--text-tertiary)' }}>Content (HTML)</span>
-              <textarea value={row.content} onChange={e => onPatch({ content: e.target.value })} rows={4}
-                className="w-full rounded-lg border px-2.5 py-2 font-mono text-xs"
-                style={{ borderColor: 'var(--border-primary)', background: 'var(--bg-white)' }} />
-            </label>
+            <div className="space-y-2">
+              <div className="flex items-center justify-between gap-2">
+                <span className="text-[11px] font-semibold" style={{ color: 'var(--text-tertiary)' }}>
+                  Links inside this accordion ({links.length})
+                </span>
+                <Button size="sm" variant="secondary" className="text-xs"
+                  onClick={() => onPatch({ content: linksToHtml([...links, { label: 'New link', href: '/pages/' }]) })}>
+                  <Plus className="h-3.5 w-3.5" aria-hidden="true" /> Add link
+                </Button>
+              </div>
+
+              {links.length === 0
+                ? <p className="text-[11px]" style={{ color: 'var(--text-tertiary)' }}>No links yet. Add one above.</p>
+                : links.map((l, i) => (
+                  <div key={i} className="grid gap-2 rounded-lg border p-2 sm:grid-cols-[1fr_1fr_auto]"
+                    style={{ borderColor: 'var(--border-soft)', background: 'var(--bg-white)' }}>
+                    <Input value={l.label} placeholder="Text shown" className="w-full text-sm"
+                      onChange={e => onPatch({ content: linksToHtml(links.map((x, j) => (j === i ? { ...x, label: e.target.value } : x))) })} />
+                    <Input value={l.href} placeholder="/pages/about-us" className="w-full font-mono text-xs"
+                      onChange={e => onPatch({ content: linksToHtml(links.map((x, j) => (j === i ? { ...x, href: e.target.value } : x))) })} />
+                    <button type="button" aria-label={`Remove ${l.label}`} title="Remove this link"
+                      onClick={() => onPatch({ content: linksToHtml(links.filter((_, j) => j !== i)) })}
+                      className="justify-self-start rounded p-1.5" style={{ color: 'var(--error-text)' }}>
+                      <Trash2 className="h-3.5 w-3.5" aria-hidden="true" />
+                    </button>
+                  </div>
+                ))}
+
+              {/* The markup stays reachable for anyone who needs it, and out of the way of
+                  everyone who does not. */}
+              <details>
+                <summary className="cursor-pointer text-[11px]" style={{ color: 'var(--text-tertiary)' }}>Edit the raw HTML</summary>
+                <textarea value={row.content} onChange={e => onPatch({ content: e.target.value })} rows={4}
+                  className="mt-1.5 w-full rounded-lg border px-2.5 py-2 font-mono text-xs"
+                  style={{ borderColor: 'var(--border-primary)', background: 'var(--bg-white)' }} />
+              </details>
+            </div>
           )}
 
           {(row.kind === 'category_parent' || row.kind === 'category_sub' || row.kind === 'text_accordion') && (

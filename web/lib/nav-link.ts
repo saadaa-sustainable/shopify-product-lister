@@ -55,14 +55,37 @@ export const collectionHandleOf = (url: string): string => {
 
 export interface AccordionLink { label: string; href: string }
 
-/** The links inside a text accordion's HTML, so the row can say what it contains. */
+/** Turns the entities the theme stores back into the text a person typed. */
+const decode = (v: string) => v
+  .replace(/&lt;/g, '<').replace(/&gt;/g, '>').replace(/&quot;/g, '"')
+  .replace(/&#0?39;|&apos;/g, "'").replace(/&nbsp;/g, ' ').replace(/&amp;/g, '&')
+
+/** The links inside a text accordion's HTML, so they can be listed and edited as rows. */
 export function accordionLinks(html: string): AccordionLink[] {
   const out: AccordionLink[] = []
   const re = /<a\b[^>]*href=["']([^"']*)["'][^>]*>([\s\S]*?)<\/a>/gi
   let m: RegExpExecArray | null
   while ((m = re.exec(html ?? '')) !== null) {
-    const label = m[2].replace(/<[^>]*>/g, '').replace(/&nbsp;/g, ' ').trim()
-    out.push({ label: label || m[1], href: m[1] })
+    const href = decode(m[1])
+    const label = decode(m[2].replace(/<[^>]*>/g, '')).trim()
+    out.push({ label: label || href, href })
   }
   return out
+}
+
+const esc = (v: string) => v
+  .replace(/&/g, '&amp;').replace(/</g, '&lt;').replace(/>/g, '&gt;').replace(/"/g, '&quot;')
+
+/**
+ * Writes the links back into the shape the theme already uses: one paragraph of anchors
+ * separated by line breaks. Keeping the existing markup means a round trip through the editor
+ * never reformats a block nobody asked it to touch.
+ */
+export function linksToHtml(links: AccordionLink[]): string {
+  const clean = links.filter(l => l.label.trim() || l.href.trim())
+  if (!clean.length) return ''
+  const body = clean
+    .map(l => `<a href="${esc(l.href.trim())}" title="${esc(l.label.trim())}">${esc(l.label.trim())}</a>`)
+    .join('<br/>')
+  return `<p>${body}</p>`
 }

@@ -3,7 +3,7 @@
 import { useCallback, useEffect, useMemo, useState } from 'react'
 import {
   RotateCcw, Plus, Trash2, Search, UploadCloud, Undo2, GripVertical, ChevronUp, ChevronDown,
-  Eye, EyeOff, AlertTriangle, Pencil, CornerUpRight, Link2Off, FileText,
+  Eye, EyeOff, AlertTriangle, Pencil, CornerUpRight, Link2Off, FileText, Link2,
 } from 'lucide-react'
 import { Button } from '@/components/ui/Button'
 import { Input } from '@/components/ui/Input'
@@ -16,7 +16,7 @@ import { CollectionPicker } from '@/components/ui/CollectionPicker'
 import { convertToWebP } from '@/lib/image-webp'
 import { shopImageUrl, type NavKind, type NavRow } from '@/lib/nav-entries'
 import { canDrop, filterRows } from '@/lib/nav-stage'
-import { parseNavUrl, accordionLinks } from '@/lib/nav-link'
+import { parseNavUrl, accordionLinks, linksToHtml, type AccordionLink } from '@/lib/nav-link'
 import type { NavPush } from '@/lib/nav-history'
 import { useNavStage } from '@/components/home-nav/useNavStage'
 import { NavRowEditor } from '@/components/home-nav/NavRowEditor'
@@ -246,10 +246,9 @@ export default function HomeNavPage() {
                         <Link2Off className="h-3 w-3" aria-hidden="true" /> dead {target.kind}
                       </span>
                     )}
-                    {links.length > 0 && (
+                    {r.kind === 'text_accordion' && (
                       <span className="inline-flex flex-shrink-0 items-center gap-1 rounded px-1.5 py-0.5 text-[10px] font-semibold"
-                        style={{ background: 'var(--bg-muted)', color: 'var(--text-mid)' }}
-                        title={links.map(l => `${l.label} → ${l.href}`).join('\n')}>
+                        style={{ background: 'var(--bg-muted)', color: 'var(--text-mid)' }}>
                         <FileText className="h-3 w-3" aria-hidden="true" /> {links.length} link{links.length === 1 ? '' : 's'}
                       </span>
                     )}
@@ -259,9 +258,15 @@ export default function HomeNavPage() {
                     </span>
                     {r.span > 1 && <span className="flex-shrink-0 font-mono text-[10px]" style={{ color: 'var(--text-mid)' }}>+{r.span - 1}</span>}
 
-                    {(r.kind === 'category_parent' || r.kind === 'category_sub') && !removed && (
+                    {(r.kind === 'category_parent' || r.kind === 'category_sub' || r.kind === 'text_accordion') && !removed && (
                       <button type="button" title={`Add inside ${r.title}`} aria-label={`Add inside ${r.title}`}
-                        onClick={() => setAddInto(r)} className="rounded p-1" style={{ color: 'var(--text-link)' }}>
+                        onClick={() => {
+                          if (r.kind === 'text_accordion') {
+                            stage.edit(r.id, { content: linksToHtml([...accordionLinks(r.content), { label: 'New link', href: '/pages/' }]) })
+                            setEditing(r.id)
+                          } else setAddInto(r)
+                        }}
+                        className="rounded p-1" style={{ color: 'var(--text-link)' }}>
                         <Plus className="h-3.5 w-3.5" aria-hidden="true" />
                       </button>
                     )}
@@ -286,6 +291,26 @@ export default function HomeNavPage() {
                           <Trash2 className="h-4 w-4" aria-hidden="true" />
                         </button>}
                   </div>
+
+                  {/* A text accordion's links are not theme blocks, but they are rows to a
+                      reader, so the tree draws them as rows and edits them as rows. */}
+                  {r.kind === 'text_accordion' && !removed && links.map((l, i) => (
+                    <AccordionLinkRow
+                      key={`${r.id}-${i}`}
+                      link={l}
+                      first={i === 0}
+                      last={i === links.length - 1}
+                      onChange={next => stage.edit(r.id, { content: linksToHtml(links.map((x, j) => (j === i ? next : x))) })}
+                      onRemove={() => stage.edit(r.id, { content: linksToHtml(links.filter((_, j) => j !== i)) })}
+                      onMove={dir => {
+                        const to = dir === 'up' ? i - 1 : i + 1
+                        if (to < 0 || to >= links.length) return
+                        const next = [...links]
+                        ;[next[i], next[to]] = [next[to], next[i]]
+                        stage.edit(r.id, { content: linksToHtml(next) })
+                      }}
+                    />
+                  ))}
 
                   {editing === r.id && !removed && (
                     <NavRowEditor
@@ -353,6 +378,72 @@ export default function HomeNavPage() {
   )
 }
 
+/**
+ * One link inside a text accordion, drawn and edited like any other row. The links live in a
+ * blob of HTML in the theme, which nobody outside engineering should have to read or type.
+ */
+function AccordionLinkRow({ link, first, last, onChange, onRemove, onMove }: {
+  link: AccordionLink
+  first: boolean
+  last: boolean
+  onChange: (next: AccordionLink) => void
+  onRemove: () => void
+  onMove: (dir: 'up' | 'down') => void
+}) {
+  const [open, setOpen] = useState(false)
+  return (
+    <>
+      <div className="flex items-center gap-2 border-t px-4 py-1.5 sm:px-5"
+        style={{ borderColor: 'var(--border-soft)', paddingLeft: 'calc(1rem + 1.25rem)', background: 'var(--bg-page-alt)' }}>
+        <span className="flex flex-shrink-0 flex-col">
+          <button type="button" aria-label={`Move ${link.label} up`} title="Move up" disabled={first}
+            onClick={() => onMove('up')} className="p-0.5 disabled:opacity-25" style={{ color: 'var(--text-mid)' }}>
+            <ChevronUp className="h-3 w-3" aria-hidden="true" />
+          </button>
+          <button type="button" aria-label={`Move ${link.label} down`} title="Move down" disabled={last}
+            onClick={() => onMove('down')} className="p-0.5 disabled:opacity-25" style={{ color: 'var(--text-mid)' }}>
+            <ChevronDown className="h-3 w-3" aria-hidden="true" />
+          </button>
+        </span>
+
+        <Link2 className="h-3.5 w-3.5 flex-shrink-0" style={{ color: 'var(--text-tertiary)' }} aria-hidden="true" />
+
+        <button type="button" onClick={() => setOpen(o => !o)} className="min-w-0 flex-1 truncate text-left text-[13px]"
+          style={{ color: 'var(--text-primary)' }}>
+          {link.label || <em style={{ color: 'var(--text-mid)' }}>untitled link</em>}
+        </button>
+
+        <span className="hidden max-w-[16rem] flex-shrink-0 truncate font-mono text-[11px] sm:inline" style={{ color: 'var(--text-tertiary)' }}>
+          {link.href}
+        </span>
+
+        <button type="button" title="Edit" aria-label={`Edit ${link.label}`} onClick={() => setOpen(o => !o)}
+          className="rounded p-1" style={{ color: 'var(--text-mid)' }}>
+          <Pencil className="h-3.5 w-3.5" aria-hidden="true" />
+        </button>
+        <button type="button" title="Remove" aria-label={`Remove ${link.label}`} onClick={onRemove}
+          className="rounded p-1" style={{ color: 'var(--error-text)' }}>
+          <Trash2 className="h-3.5 w-3.5" aria-hidden="true" />
+        </button>
+      </div>
+
+      {open && (
+        <div className="grid gap-2 border-t px-4 py-3 sm:grid-cols-2 sm:px-5"
+          style={{ borderColor: 'var(--border-soft)', paddingLeft: 'calc(1rem + 2.5rem)', background: 'var(--bg-page-alt)' }}>
+          <label className="block">
+            <span className="mb-1 block text-[11px] font-semibold" style={{ color: 'var(--text-tertiary)' }}>Text shown</span>
+            <Input value={link.label} onChange={e => onChange({ ...link, label: e.target.value })} className="w-full text-sm" placeholder="About Us" />
+          </label>
+          <label className="block">
+            <span className="mb-1 block text-[11px] font-semibold" style={{ color: 'var(--text-tertiary)' }}>Goes to</span>
+            <Input value={link.href} onChange={e => onChange({ ...link, href: e.target.value })} className="w-full font-mono text-xs" placeholder="/pages/about-us" />
+          </label>
+        </div>
+      )}
+    </>
+  )
+}
+
 /** Adds one staged row. Its wording follows the kind, so "inside" never asks for the wrong thing. */
 function AddDialog({ open, rows, into, onClose, onAdd, onUploadImage }: {
   open: boolean
@@ -367,7 +458,6 @@ function AddDialog({ open, rows, into, onClose, onAdd, onUploadImage }: {
   const [title, setTitle] = useState('')
   const [url, setUrl] = useState('')
   const [badge, setBadge] = useState('')
-  const [content, setContent] = useState('')
   const [parentId, setParentId] = useState('')
   const [imageRef, setImageRef] = useState('')
   const [uploading, setUploading] = useState(false)
@@ -386,7 +476,7 @@ function AddDialog({ open, rows, into, onClose, onAdd, onUploadImage }: {
   const containerLabel = containerKind === 'category_sub' ? 'Inside sub accordion' : 'Inside parent accordion'
   const valid = title.trim() && (!needsParent || parentId)
 
-  const reset = () => { setTitle(''); setUrl(''); setBadge(''); setContent(''); setParentId(''); setImageRef('') }
+  const reset = () => { setTitle(''); setUrl(''); setBadge(''); setParentId(''); setImageRef('') }
 
   return (
     <Modal open={open} onClose={onClose} title="Add to the drawer">
@@ -431,12 +521,10 @@ function AddDialog({ open, rows, into, onClose, onAdd, onUploadImage }: {
         )}
 
         {kind === 'text_accordion' && (
-          <label className="block">
-            <span className="mb-1 block text-xs font-semibold">Content (HTML)</span>
-            <textarea value={content} onChange={e => setContent(e.target.value)} rows={4}
-              className="w-full rounded-lg border px-2.5 py-2 font-mono text-xs"
-              style={{ borderColor: 'var(--border-primary)', background: 'var(--bg-white)' }} />
-          </label>
+          <p className="rounded-lg px-3 py-2 text-xs" style={{ background: 'var(--bg-surface)', color: 'var(--text-mid)' }}>
+            Add the accordion first, then add its links from the row — each one is a label and a
+            destination, no HTML to write.
+          </p>
         )}
 
         {kind !== 'category_parent' && kind !== 'text_accordion' && kind !== 'secondary_link' && (
@@ -472,7 +560,7 @@ function AddDialog({ open, rows, into, onClose, onAdd, onUploadImage }: {
                 url: url.trim() || undefined,
                 badge: badge.trim() || undefined,
                 imageRef: imageRef || undefined,
-                content: kind === 'text_accordion' ? content : undefined,
+                content: undefined,
                 parentId: needsParent ? parentId : undefined,
               })
               reset()
