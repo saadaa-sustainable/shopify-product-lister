@@ -592,6 +592,7 @@ export default function DuplicatePage() {
         <p className="text-sm mb-4" style={{ color: 'var(--text-secondary)', fontVariantNumeric: 'tabular-nums' }}>
           Creates <strong style={{ color: 'var(--text-link)' }}>{colorRows.length * ncSelected.size} duplicate(s)</strong> as DRAFT.{' '}
           <strong>{colorRows.length}</strong> color(s) × <strong>{ncSelected.size}</strong> product(s).
+          {ncSelected.size > 1 && <> <strong style={{ color: 'var(--warning-text)' }}>Select ONE product per colour family</strong> — every family member gets the new colours automatically; extra members from the same family are skipped.</>}
           Each duplicate: swaps color in title, removes media, sets metafields + SKUs + tags.
         </p>
 

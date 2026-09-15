@@ -1,0 +1,6 @@
+session_id: 20260712-193316
+task: "Complete the Quiet Grove visual and UX consistency pass across duplicate, collections, colors, images, customer tagger, and admin surfaces without changing API routes or Shopify write logic"
+agent_count: 2
+base_branch: hub/quiet-grove/baseline
+created: 2026-07-12T14:03:16.872065+00:00
+eval_cmd: "cd web && npm run test -- --runInBand"

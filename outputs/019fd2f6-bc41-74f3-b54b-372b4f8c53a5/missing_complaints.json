@@ -1,0 +1,1241 @@
+[
+  {
+    "row": 10,
+    "equipment": "Multipara Monitor 1",
+    "assetId": "75035103",
+    "complaintDate": "12-7-2025",
+    "nature": "Unit is not working"
+  },
+  {
+    "row": 12,
+    "equipment": "Multipara Monitor 2",
+    "assetId": "75035223",
+    "complaintDate": "17-1-2025",
+    "nature": "Unit is not working"
+  },
+  {
+    "row": 13,
+    "equipment": "Multipara Monitor 2",
+    "assetId": "75035223",
+    "complaintDate": "1-6-2026",
+    "nature": "Unit is not working; ECG cable issue"
+  },
+  {
+    "row": 15,
+    "equipment": "Multipara Monitor 3",
+    "assetId": "75035266",
+    "complaintDate": "12-7-2025",
+    "nature": "Unit is not working"
+  },
+  {
+    "row": 16,
+    "equipment": "Multipara Monitor 3",
+    "assetId": "75035266",
+    "complaintDate": "11-11-2025",
+    "nature": "Unit is not working"
+  },
+  {
+    "row": 17,
+    "equipment": "Multipara Monitor 3",
+    "assetId": "75035266",
+    "complaintDate": "10-4-2026",
+    "nature": "Unit is not working"
+  },
+  {
+    "row": 18,
+    "equipment": "Multipara Monitor 3",
+    "assetId": "75035266",
+    "complaintDate": "22-5-2026",
+    "nature": "Machine is not working"
+  },
+  {
+    "row": 20,
+    "equipment": "Multipara Monitor 4",
+    "assetId": "75035299",
+    "complaintDate": "17-8-2025",
+    "nature": "Unit is not working"
+  },
+  {
+    "row": 21,
+    "equipment": "Multipara Monitor 4",
+    "assetId": "75035299",
+    "complaintDate": "9-12-2025",
+    "nature": "Unit is not working"
+  },
+  {
+    "row": 22,
+    "equipment": "Multipara Monitor 4",
+    "assetId": "75035299",
+    "complaintDate": "20-5-2026",
+    "nature": "Machine is not working"
+  },
+  {
+    "row": 24,
+    "equipment": "Multipara Monitor 5",
+    "assetId": "75035332",
+    "complaintDate": "22-5-2025",
+    "nature": "Unit is not working"
+  },
+  {
+    "row": 25,
+    "equipment": "Multipara Monitor 5",
+    "assetId": "75035332",
+    "complaintDate": "9-7-2025",
+    "nature": "Unit is not working"
+  },
+  {
+    "row": 26,
+    "equipment": "Multipara Monitor 5",
+    "assetId": "75035332",
+    "complaintDate": "10-12-2025",
+    "nature": "Unit is not working"
+  },
+  {
+    "row": 27,
+    "equipment": "Multipara Monitor 5",
+    "assetId": "75035332",
+    "complaintDate": "19-12-2025",
+    "nature": "Unit is not working"
+  },
+  {
+    "row": 29,
+    "equipment": "Multipara Monitor 6",
+    "assetId": "75035340",
+    "complaintDate": "19-11-2025",
+    "nature": "Unit is not working"
+  },
+  {
+    "row": 30,
+    "equipment": "Multipara Monitor 6",
+    "assetId": "75035340",
+    "complaintDate": "14-1-2026",
+    "nature": "Unit is not working"
+  },
+  {
+    "row": 34,
+    "equipment": "Multipara Monitor 7",
+    "assetId": "75035375",
+    "complaintDate": "9-7-2025",
+    "nature": "Unit is not working"
+  },
+  {
+    "row": 35,
+    "equipment": "Multipara Monitor 7",
+    "assetId": "75035375",
+    "complaintDate": "13-1-2026",
+    "nature": "Unit is not working"
+  },
+  {
+    "row": 36,
+    "equipment": "Multipara Monitor 7",
+    "assetId": "75035375",
+    "complaintDate": "5-3-2026",
+    "nature": "Unit is not working"
+  },
+  {
+    "row": 38,
+    "equipment": "Multipara Monitor 8",
+    "assetId": "75035800",
+    "complaintDate": "24-4-2025",
+    "nature": "Unit is not working"
+  },
+  {
+    "row": 39,
+    "equipment": "Multipara Monitor 8",
+    "assetId": "75035800",
+    "complaintDate": "12-7-2025",
+    "nature": "Unit is not working"
+  },
+  {
+    "row": 40,
+    "equipment": "Multipara Monitor 8",
+    "assetId": "75035800",
+    "complaintDate": "5-12-2025",
+    "nature": "Unit is not working"
+  },
+  {
+    "row": 41,
+    "equipment": "Multipara Monitor 8",
+    "assetId": "75035800",
+    "complaintDate": "13-1-2026",
+    "nature": "Unit is not working"
+  },
+  {
+    "row": 42,
+    "equipment": "Multipara Monitor 8",
+    "assetId": "75035800",
+    "complaintDate": "23-4-2026",
+    "nature": "Unit is not working"
+  },
+  {
+    "row": 43,
+    "equipment": "Multipara Monitor 8",
+    "assetId": "75035800",
+    "complaintDate": "15-5-2026",
+    "nature": "Unit is not working"
+  },
+  {
+    "row": 45,
+    "equipment": "Multipara Monitor 9",
+    "assetId": "75035802",
+    "complaintDate": "9-7-2025",
+    "nature": "Unit is not working"
+  },
+  {
+    "row": 46,
+    "equipment": "Multipara Monitor 9",
+    "assetId": "75035802",
+    "complaintDate": "19-8-2025",
+    "nature": "Unit not working"
+  },
+  {
+    "row": 47,
+    "equipment": "Multipara Monitor 9",
+    "assetId": "75035802",
+    "complaintDate": "5-12-2025",
+    "nature": "Unit is not working"
+  },
+  {
+    "row": 48,
+    "equipment": "Multipara Monitor 9",
+    "assetId": "75035802",
+    "complaintDate": "10-12-2025",
+    "nature": "Unit is not working"
+  },
+  {
+    "row": 49,
+    "equipment": "Multipara Monitor 9",
+    "assetId": "75035802",
+    "complaintDate": "19-12-2025",
+    "nature": "Unit is not working"
+  },
+  {
+    "row": 50,
+    "equipment": "Multipara Monitor 9",
+    "assetId": "75035802",
+    "complaintDate": "13-1-2026",
+    "nature": "Unit is not working"
+  },
+  {
+    "row": 51,
+    "equipment": "Multipara Monitor 9",
+    "assetId": "75035802",
+    "complaintDate": "23-3-2026",
+    "nature": "Unit is not working"
+  },
+  {
+    "row": 52,
+    "equipment": "Multipara Monitor 9",
+    "assetId": "75035802",
+    "complaintDate": "5-4-2026",
+    "nature": "Unit is not working"
+  },
+  {
+    "row": 53,
+    "equipment": "Multipara Monitor 9",
+    "assetId": "75035802",
+    "complaintDate": "31-5-2026",
+    "nature": "Unit is not working"
+  },
+  {
+    "row": 55,
+    "equipment": "Multipara Monitor 10",
+    "assetId": "75035851",
+    "complaintDate": "9-7-2025",
+    "nature": "Unit is not working"
+  },
+  {
+    "row": 56,
+    "equipment": "Multipara Monitor 10",
+    "assetId": "75035851",
+    "complaintDate": "11-7-2025",
+    "nature": "Unit is not working"
+  },
+  {
+    "row": 57,
+    "equipment": "Multipara Monitor 10",
+    "assetId": "75035851",
+    "complaintDate": "19-8-2025",
+    "nature": "Unit is not working"
+  },
+  {
+    "row": 58,
+    "equipment": "Multipara Monitor 10",
+    "assetId": "75035851",
+    "complaintDate": "11-1-2026",
+    "nature": "Unit is not working"
+  },
+  {
+    "row": 59,
+    "equipment": "Multipara Monitor 10",
+    "assetId": "75035851",
+    "complaintDate": "9-6-2026",
+    "nature": "Unit is not working"
+  },
+  {
+    "row": 60,
+    "equipment": "Ventilator 1",
+    "assetId": "75035089",
+    "complaintDate": "23-5-2024",
+    "nature": "Unit is not working"
+  },
+  {
+    "row": 61,
+    "equipment": "Ventilator 1",
+    "assetId": "75035089",
+    "complaintDate": "29-1-2025",
+    "nature": "Unit is not working"
+  },
+  {
+    "row": 62,
+    "equipment": "Ventilator 1",
+    "assetId": "75035089",
+    "complaintDate": "25-3-2025",
+    "nature": "Unit is not working"
+  },
+  {
+    "row": 63,
+    "equipment": "Ventilator 1",
+    "assetId": "75035089",
+    "complaintDate": "4-4-2025",
+    "nature": "Unit is not working"
+  },
+  {
+    "row": 64,
+    "equipment": "Ventilator 1",
+    "assetId": "75035089",
+    "complaintDate": "22-5-2025",
+    "nature": "Unit is not working"
+  },
+  {
+    "row": 65,
+    "equipment": "Ventilator 1",
+    "assetId": "75035089",
+    "complaintDate": "6-12-2025",
+    "nature": "Unit is not working"
+  },
+  {
+    "row": 66,
+    "equipment": "Ventilator 1",
+    "assetId": "75035089",
+    "complaintDate": "13-12-2025",
+    "nature": "Unit is not working"
+  },
+  {
+    "row": 67,
+    "equipment": "Ventilator 2",
+    "assetId": "75035177",
+    "complaintDate": "23-5-2024",
+    "nature": "Unit is not working"
+  },
+  {
+    "row": 68,
+    "equipment": "Ventilator 2",
+    "assetId": "75035177",
+    "complaintDate": "21-10-2024",
+    "nature": "Unit is not working"
+  },
+  {
+    "row": 69,
+    "equipment": "Ventilator 2",
+    "assetId": "75035177",
+    "complaintDate": "14-1-2025",
+    "nature": "Unit is not working"
+  },
+  {
+    "row": 70,
+    "equipment": "Ventilator 2",
+    "assetId": "75035177",
+    "complaintDate": "22-1-2025",
+    "nature": "Unit is not working"
+  },
+  {
+    "row": 71,
+    "equipment": "Ventilator 2",
+    "assetId": "75035177",
+    "complaintDate": "25-3-2025",
+    "nature": "Unit is not working"
+  },
+  {
+    "row": 72,
+    "equipment": "Ventilator 2",
+    "assetId": "75035177",
+    "complaintDate": "11-4-2025",
+    "nature": "Unit is not working"
+  },
+  {
+    "row": 73,
+    "equipment": "Ventilator 2",
+    "assetId": "75035177",
+    "complaintDate": "13-12-2025",
+    "nature": "Unit is not working"
+  },
+  {
+    "row": 74,
+    "equipment": "Ventilator 3",
+    "assetId": "75035259",
+    "complaintDate": "23-5-2024",
+    "nature": "Unit is not working"
+  },
+  {
+    "row": 75,
+    "equipment": "Ventilator 3",
+    "assetId": "75035259",
+    "complaintDate": "21-10-2024",
+    "nature": "Unit is not working"
+  },
+  {
+    "row": 76,
+    "equipment": "Ventilator 3",
+    "assetId": "75035259",
+    "complaintDate": "25-3-2025",
+    "nature": "Unit is not working"
+  },
+  {
+    "row": 77,
+    "equipment": "Ventilator 3",
+    "assetId": "75035259",
+    "complaintDate": "31-7-2025",
+    "nature": "Unit is not working"
+  },
+  {
+    "row": 78,
+    "equipment": "Ventilator 3",
+    "assetId": "75035259",
+    "complaintDate": "6-12-2025",
+    "nature": "Unit is not working"
+  },
+  {
+    "row": 79,
+    "equipment": "Ventilator 3",
+    "assetId": "75035259",
+    "complaintDate": "13-12-2025",
+    "nature": "Unit is not working"
+  },
+  {
+    "row": 80,
+    "equipment": "Ventilator 4",
+    "assetId": "75035306",
+    "complaintDate": "23-5-2024",
+    "nature": "Unit is not working"
+  },
+  {
+    "row": 81,
+    "equipment": "Ventilator 4",
+    "assetId": "75035306",
+    "complaintDate": "21-10-2024",
+    "nature": "Unit is not working"
+  },
+  {
+    "row": 82,
+    "equipment": "Ventilator 4",
+    "assetId": "75035306",
+    "complaintDate": "28-1-2025",
+    "nature": "Unit is not working"
+  },
+  {
+    "row": 83,
+    "equipment": "Ventilator 4",
+    "assetId": "75035306",
+    "complaintDate": "25-3-2025",
+    "nature": "Unit is not working"
+  },
+  {
+    "row": 84,
+    "equipment": "Ventilator 4",
+    "assetId": "75035306",
+    "complaintDate": "16-11-2025",
+    "nature": "Unit is not working"
+  },
+  {
+    "row": 85,
+    "equipment": "Ventilator 4",
+    "assetId": "75035306",
+    "complaintDate": "13-12-2025",
+    "nature": "Unit is not working"
+  },
+  {
+    "row": 86,
+    "equipment": "Ventilator 5",
+    "assetId": "75035350",
+    "complaintDate": "23-5-2024",
+    "nature": "Unit not working"
+  },
+  {
+    "row": 87,
+    "equipment": "Ventilator 5",
+    "assetId": "75035350",
+    "complaintDate": "21-10-2024",
+    "nature": "Unit is not working"
+  },
+  {
+    "row": 88,
+    "equipment": "Ventilator 5",
+    "assetId": "75035350",
+    "complaintDate": "3-12-2024",
+    "nature": "Unit is not working"
+  },
+  {
+    "row": 89,
+    "equipment": "Ventilator 5",
+    "assetId": "75035350",
+    "complaintDate": "25-3-2025",
+    "nature": "Unit is not working"
+  },
+  {
+    "row": 90,
+    "equipment": "Ventilator 5",
+    "assetId": "75035350",
+    "complaintDate": "11-4-2025",
+    "nature": "Unit is not working"
+  },
+  {
+    "row": 91,
+    "equipment": "Ventilator 5",
+    "assetId": "75035350",
+    "complaintDate": "13-12-2025",
+    "nature": "Unit is not working"
+  },
+  {
+    "row": 92,
+    "equipment": "Ventilator 6",
+    "assetId": "75035452",
+    "complaintDate": "23-5-2024",
+    "nature": "Unit not working"
+  },
+  {
+    "row": 93,
+    "equipment": "Ventilator 6",
+    "assetId": "75035452",
+    "complaintDate": "18-12-2024",
+    "nature": "Unit is not working"
+  },
+  {
+    "row": 94,
+    "equipment": "Ventilator 6",
+    "assetId": "75035452",
+    "complaintDate": "10-1-2025",
+    "nature": "Unit is not working"
+  },
+  {
+    "row": 95,
+    "equipment": "Ventilator 6",
+    "assetId": "75035452",
+    "complaintDate": "28-1-2025",
+    "nature": "Unit is not working"
+  },
+  {
+    "row": 96,
+    "equipment": "Ventilator 6",
+    "assetId": "75035452",
+    "complaintDate": "25-3-2025",
+    "nature": "Unit is not working"
+  },
+  {
+    "row": 97,
+    "equipment": "Ventilator 6",
+    "assetId": "75035452",
+    "complaintDate": "13-12-2025",
+    "nature": "Unit is not working"
+  },
+  {
+    "row": 98,
+    "equipment": "Ventilator 7",
+    "assetId": "75035457",
+    "complaintDate": "23-5-2024",
+    "nature": "Unit is not working"
+  },
+  {
+    "row": 99,
+    "equipment": "Ventilator 7",
+    "assetId": "75035457",
+    "complaintDate": "19-10-2024",
+    "nature": "Unit is not working"
+  },
+  {
+    "row": 100,
+    "equipment": "Ventilator 7",
+    "assetId": "75035457",
+    "complaintDate": "3-12-2024",
+    "nature": "Unit is not working"
+  },
+  {
+    "row": 101,
+    "equipment": "Ventilator 7",
+    "assetId": "75035457",
+    "complaintDate": "22-3-2025",
+    "nature": "Unit is not working"
+  },
+  {
+    "row": 102,
+    "equipment": "Ventilator 7",
+    "assetId": "75035457",
+    "complaintDate": "25-3-2025",
+    "nature": "Unit is not working"
+  },
+  {
+    "row": 103,
+    "equipment": "Ventilator 7",
+    "assetId": "75035457",
+    "complaintDate": "16-11-2025",
+    "nature": "Unit is not working"
+  },
+  {
+    "row": 104,
+    "equipment": "Ventilator 7",
+    "assetId": "75035457",
+    "complaintDate": "30-11-2025",
+    "nature": "Unit is not working"
+  },
+  {
+    "row": 105,
+    "equipment": "Ventilator 7",
+    "assetId": "75035457",
+    "complaintDate": "13-12-2025",
+    "nature": "Unit is not working"
+  },
+  {
+    "row": 106,
+    "equipment": "Ventilator 8",
+    "assetId": "75035794",
+    "complaintDate": "23-5-2024",
+    "nature": "Unit is not working"
+  },
+  {
+    "row": 107,
+    "equipment": "Ventilator 8",
+    "assetId": "75035794",
+    "complaintDate": "9-10-2024",
+    "nature": "Unit is not working"
+  },
+  {
+    "row": 108,
+    "equipment": "Ventilator 8",
+    "assetId": "75035794",
+    "complaintDate": "23-12-2024",
+    "nature": "Unit is not working"
+  },
+  {
+    "row": 109,
+    "equipment": "Ventilator 8",
+    "assetId": "75035794",
+    "complaintDate": "16-10-2025",
+    "nature": "Unit is not working"
+  },
+  {
+    "row": 110,
+    "equipment": "Ventilator 8",
+    "assetId": "75035794",
+    "complaintDate": "6-12-2025",
+    "nature": "Unit is not working"
+  },
+  {
+    "row": 111,
+    "equipment": "Ventilator 8",
+    "assetId": "75035794",
+    "complaintDate": "13-12-2025",
+    "nature": "Unit is not working"
+  },
+  {
+    "row": 112,
+    "equipment": "Ventilator 9",
+    "assetId": "75036312",
+    "complaintDate": "23-5-2024",
+    "nature": "Unit is not working"
+  },
+  {
+    "row": 113,
+    "equipment": "Ventilator 9",
+    "assetId": "75036312",
+    "complaintDate": "21-10-2024",
+    "nature": "Unit is not working"
+  },
+  {
+    "row": 114,
+    "equipment": "Ventilator 9",
+    "assetId": "75036312",
+    "complaintDate": "3-12-2024",
+    "nature": "Unit is not working"
+  },
+  {
+    "row": 115,
+    "equipment": "Ventilator 9",
+    "assetId": "75036312",
+    "complaintDate": "28-1-2025",
+    "nature": "Unit is not working"
+  },
+  {
+    "row": 116,
+    "equipment": "Ventilator 9",
+    "assetId": "75036312",
+    "complaintDate": "25-3-2025",
+    "nature": "Unit is not working"
+  },
+  {
+    "row": 117,
+    "equipment": "Ventilator 9",
+    "assetId": "75036312",
+    "complaintDate": "7-4-2025",
+    "nature": "Unit is not working"
+  },
+  {
+    "row": 118,
+    "equipment": "Ventilator 9",
+    "assetId": "75036312",
+    "complaintDate": "23-5-2025",
+    "nature": "Device is not working"
+  },
+  {
+    "row": 119,
+    "equipment": "Ventilator 9",
+    "assetId": "75036312",
+    "complaintDate": "3-12-2025",
+    "nature": "Device not working"
+  },
+  {
+    "row": 120,
+    "equipment": "Ventilator 9",
+    "assetId": "75036312",
+    "complaintDate": "6-12-2025",
+    "nature": "Device is not working"
+  },
+  {
+    "row": 121,
+    "equipment": "Ventilator 9",
+    "assetId": "75036312",
+    "complaintDate": "13-12-2025",
+    "nature": "Device is not working"
+  },
+  {
+    "row": 122,
+    "equipment": "Infusion Syringe Pump 1",
+    "assetId": "75034766",
+    "complaintDate": "11-7-2025",
+    "nature": "Unit is not working"
+  },
+  {
+    "row": 123,
+    "equipment": "Infusion Syringe Pump 1",
+    "assetId": "75034766",
+    "complaintDate": "4-2-2026",
+    "nature": "Unit is not working"
+  },
+  {
+    "row": 124,
+    "equipment": "Infusion Syringe Pump 2",
+    "assetId": "75035374",
+    "complaintDate": "25-4-2025",
+    "nature": "Unit not working"
+  },
+  {
+    "row": 125,
+    "equipment": "Infusion Syringe Pump 2",
+    "assetId": "75035374",
+    "complaintDate": "19-5-2025",
+    "nature": "Unit is not working"
+  },
+  {
+    "row": 126,
+    "equipment": "Infusion Syringe Pump 2",
+    "assetId": "75035374",
+    "complaintDate": "6-12-2025",
+    "nature": "Unit is not working"
+  },
+  {
+    "row": 127,
+    "equipment": "Infusion Syringe Pump 2",
+    "assetId": "75035374",
+    "complaintDate": "3-2-2026",
+    "nature": "Unit is not working"
+  },
+  {
+    "row": 128,
+    "equipment": "Infusion Syringe Pump 3",
+    "assetId": "75035459",
+    "complaintDate": "4-10-2025",
+    "nature": "Unit not working"
+  },
+  {
+    "row": 129,
+    "equipment": "Infusion Syringe Pump 3",
+    "assetId": "75035459",
+    "complaintDate": "4-2-2026",
+    "nature": "Unit not working"
+  },
+  {
+    "row": 130,
+    "equipment": "Infusion Syringe Pump 4",
+    "assetId": "75035716",
+    "complaintDate": "24-10-2025",
+    "nature": "Unit is not working"
+  },
+  {
+    "row": 131,
+    "equipment": "Infusion Syringe Pump 4",
+    "assetId": "75035716",
+    "complaintDate": "28-3-2026",
+    "nature": "Unit is not working"
+  },
+  {
+    "row": 132,
+    "equipment": "Infusion Syringe Pump 5",
+    "assetId": "75035904",
+    "complaintDate": "6-12-2025",
+    "nature": "Unit is not working"
+  },
+  {
+    "row": 133,
+    "equipment": "Infusion Syringe Pump 5",
+    "assetId": "75035904",
+    "complaintDate": "3-2-2026",
+    "nature": "Unit is not working"
+  },
+  {
+    "row": 134,
+    "equipment": "Infusion Syringe Pump 5",
+    "assetId": "75035904",
+    "complaintDate": "30-3-2026",
+    "nature": "Unit is not working"
+  },
+  {
+    "row": 135,
+    "equipment": "Infusion Syringe Pump 6",
+    "assetId": "75035960",
+    "complaintDate": "25-4-2021",
+    "nature": "Unit not working"
+  },
+  {
+    "row": 136,
+    "equipment": "Infusion Syringe Pump 6",
+    "assetId": "75035960",
+    "complaintDate": "20-8-2025",
+    "nature": "Unit is not working"
+  },
+  {
+    "row": 137,
+    "equipment": "Infusion Syringe Pump 6",
+    "assetId": "75035960",
+    "complaintDate": "24-10-2025",
+    "nature": "Unit is not working"
+  },
+  {
+    "row": 138,
+    "equipment": "Infusion Syringe Pump 7",
+    "assetId": "75036154",
+    "complaintDate": "6-12-2025",
+    "nature": "Unit is not working"
+  },
+  {
+    "row": 139,
+    "equipment": "Infusion Syringe Pump 7",
+    "assetId": "75036154",
+    "complaintDate": "3-2-2026",
+    "nature": "Machine is not working"
+  },
+  {
+    "row": 140,
+    "equipment": "Infusion Syringe Pump 8",
+    "assetId": "75036413",
+    "complaintDate": "23-10-2025",
+    "nature": "Unit is not working"
+  },
+  {
+    "row": 141,
+    "equipment": "Infusion Syringe Pump 9",
+    "assetId": "75036479",
+    "complaintDate": "11-7-2025",
+    "nature": "Unit is not working"
+  },
+  {
+    "row": 142,
+    "equipment": "Infusion Syringe Pump 9",
+    "assetId": "75036479",
+    "complaintDate": "20-8-2025",
+    "nature": "Unit is not working"
+  },
+  {
+    "row": 143,
+    "equipment": "Infusion Syringe Pump 9",
+    "assetId": "75036479",
+    "complaintDate": "6-12-2025",
+    "nature": "Unit is not working"
+  },
+  {
+    "row": 144,
+    "equipment": "Infusion Syringe Pump 10",
+    "assetId": "75036770",
+    "complaintDate": "3-2-2026",
+    "nature": "Unit is not working"
+  },
+  {
+    "row": 145,
+    "equipment": "Motorized Bed 1",
+    "assetId": "67105026",
+    "complaintDate": "1-5-2026",
+    "nature": "Unit is not working"
+  },
+  {
+    "row": 146,
+    "equipment": "Motorized Bed 2",
+    "assetId": "67105027",
+    "complaintDate": "10-2-2025",
+    "nature": "Bed not working"
+  },
+  {
+    "row": 147,
+    "equipment": "Motorized Bed 2",
+    "assetId": "67105027",
+    "complaintDate": "5-5-2025",
+    "nature": "Unit is not working"
+  },
+  {
+    "row": 148,
+    "equipment": "Motorized Bed 2",
+    "assetId": "67105027",
+    "complaintDate": "27-8-2025",
+    "nature": "Bed not working"
+  },
+  {
+    "row": 149,
+    "equipment": "Motorized Bed 2",
+    "assetId": "67105027",
+    "complaintDate": "4-9-2025",
+    "nature": "Bed not working; not taking command from remote"
+  },
+  {
+    "row": 150,
+    "equipment": "Motorized Bed 2",
+    "assetId": "67105027",
+    "complaintDate": "21-11-2025",
+    "nature": "Bed not working"
+  },
+  {
+    "row": 151,
+    "equipment": "Motorized Bed 2",
+    "assetId": "67105027",
+    "complaintDate": "17-1-2026",
+    "nature": "Unit is not working"
+  },
+  {
+    "row": 152,
+    "equipment": "Motorized Bed 2",
+    "assetId": "67105027",
+    "complaintDate": "19-2-2026",
+    "nature": "Unit is not working"
+  },
+  {
+    "row": 153,
+    "equipment": "Motorized Bed 2",
+    "assetId": "67105027",
+    "complaintDate": "20-5-2026",
+    "nature": "Unit is not working"
+  },
+  {
+    "row": 154,
+    "equipment": "Motorized Bed 2",
+    "assetId": "67105027",
+    "complaintDate": "31-5-2026",
+    "nature": "Unit is not working"
+  },
+  {
+    "row": 155,
+    "equipment": "Motorized Bed 3",
+    "assetId": "67105028",
+    "complaintDate": "4-9-2025",
+    "nature": "Unit not working"
+  },
+  {
+    "row": 156,
+    "equipment": "Motorized Bed 3",
+    "assetId": "67105028",
+    "complaintDate": "30-10-2025",
+    "nature": "Unit not working"
+  },
+  {
+    "row": 157,
+    "equipment": "Motorized Bed 4",
+    "assetId": "67105029",
+    "complaintDate": "5-3-2025",
+    "nature": "Unit is not working"
+  },
+  {
+    "row": 158,
+    "equipment": "Motorized Bed 4",
+    "assetId": "67105029",
+    "complaintDate": "5-5-2025",
+    "nature": "Unit is not working"
+  },
+  {
+    "row": 159,
+    "equipment": "Motorized Bed 5",
+    "assetId": "67105030",
+    "complaintDate": "28-6-2025",
+    "nature": "Unit not working"
+  },
+  {
+    "row": 160,
+    "equipment": "Motorized Bed 5",
+    "assetId": "67105030",
+    "complaintDate": "3-12-2025",
+    "nature": "ICU bed not working"
+  },
+  {
+    "row": 161,
+    "equipment": "Motorized Bed 5",
+    "assetId": "67105030",
+    "complaintDate": "1-5-2026",
+    "nature": "Unit is not working"
+  },
+  {
+    "row": 162,
+    "equipment": "Motorized Bed 7",
+    "assetId": "67105032",
+    "complaintDate": "7-11-2025",
+    "nature": "Unit is not working"
+  },
+  {
+    "row": 163,
+    "equipment": "Motorized Bed 7",
+    "assetId": "67105032",
+    "complaintDate": "15-11-2025",
+    "nature": "Unit is not working"
+  },
+  {
+    "row": 164,
+    "equipment": "Motorized Bed 8",
+    "assetId": "67105033",
+    "complaintDate": "18-3-2025",
+    "nature": "Unit is not working"
+  },
+  {
+    "row": 165,
+    "equipment": "Motorized Bed 8",
+    "assetId": "67105033",
+    "complaintDate": "30-5-2025",
+    "nature": "Unit is not working"
+  },
+  {
+    "row": 166,
+    "equipment": "Motorized Bed 8",
+    "assetId": "67105033",
+    "complaintDate": "21-9-2025",
+    "nature": "Not working up and down"
+  },
+  {
+    "row": 167,
+    "equipment": "Motorized Bed 8",
+    "assetId": "67105033",
+    "complaintDate": "3-11-2025",
+    "nature": "Bed remote not working"
+  },
+  {
+    "row": 168,
+    "equipment": "Motorized Bed 8",
+    "assetId": "67105033",
+    "complaintDate": "6-5-2026",
+    "nature": "Remote not working"
+  },
+  {
+    "row": 169,
+    "equipment": "Motorized Bed 10",
+    "assetId": "67105035",
+    "complaintDate": "06/25",
+    "nature": "Unit is not working"
+  },
+  {
+    "row": 170,
+    "equipment": "USG (Carotid) Machine",
+    "assetId": "75035453",
+    "complaintDate": "7-11-2024",
+    "nature": "Machine is not working"
+  },
+  {
+    "row": 171,
+    "equipment": "USG (Carotid) Machine",
+    "assetId": "75035453",
+    "complaintDate": "21-6-2025",
+    "nature": "Unit is not working"
+  },
+  {
+    "row": 172,
+    "equipment": "TCD (Transcranial Doppler Machine)",
+    "assetId": "75035455",
+    "complaintDate": "22-7-2024",
+    "nature": "Unit is not working"
+  },
+  {
+    "row": 173,
+    "equipment": "TCD (Transcranial Doppler Machine)",
+    "assetId": "75035455",
+    "complaintDate": "13-11-2024",
+    "nature": "Machine is not working"
+  },
+  {
+    "row": 174,
+    "equipment": "TCD (Transcranial Doppler Machine)",
+    "assetId": "75035455",
+    "complaintDate": "3-6-2025",
+    "nature": "Machine is not working"
+  },
+  {
+    "row": 175,
+    "equipment": "TCD (Transcranial Doppler Machine)",
+    "assetId": "75035455",
+    "complaintDate": "21-6-2025",
+    "nature": "Machine is not working"
+  },
+  {
+    "row": 176,
+    "equipment": "TCD (Transcranial Doppler Machine)",
+    "assetId": "75035455",
+    "complaintDate": "31-7-2025",
+    "nature": "Unit is not working"
+  },
+  {
+    "row": 177,
+    "equipment": "TCD (Transcranial Doppler Machine)",
+    "assetId": "75035455",
+    "complaintDate": "24-11-2025",
+    "nature": "Unit is not working"
+  },
+  {
+    "row": 178,
+    "equipment": "ECG Machine",
+    "assetId": "75035429",
+    "complaintDate": "24-4-2025",
+    "nature": "Unit is not working"
+  },
+  {
+    "row": 179,
+    "equipment": "ECG Machine",
+    "assetId": "75035429",
+    "complaintDate": "21-6-2025",
+    "nature": "Unit is not printing"
+  },
+  {
+    "row": 180,
+    "equipment": "ECG Machine",
+    "assetId": "75035429",
+    "complaintDate": "27-9-2025",
+    "nature": "Unit is not working"
+  },
+  {
+    "row": 181,
+    "equipment": "ECG Machine",
+    "assetId": "75035429",
+    "complaintDate": "16-12-2025",
+    "nature": "Unit is not working"
+  },
+  {
+    "row": 182,
+    "equipment": "ECG Machine",
+    "assetId": "75035429",
+    "complaintDate": "19-2-2026",
+    "nature": "Unit is not working"
+  },
+  {
+    "row": 183,
+    "equipment": "Defibrillator Machine",
+    "assetId": "75035852",
+    "complaintDate": "24-4-2025",
+    "nature": "Unit is not working"
+  },
+  {
+    "row": 184,
+    "equipment": "Defibrillator Machine",
+    "assetId": "75035852",
+    "complaintDate": "29-12-2025",
+    "nature": "Machine is not working"
+  },
+  {
+    "row": 185,
+    "equipment": "Defibrillator Machine",
+    "assetId": "75035852",
+    "complaintDate": "14-5-2026",
+    "nature": "Machine is not working"
+  },
+  {
+    "row": 186,
+    "equipment": "Central Monitor System",
+    "assetId": "67111372",
+    "complaintDate": "14-5-2026",
+    "nature": "Machine is not working"
+  },
+  {
+    "row": 187,
+    "equipment": "Central Monitor System",
+    "assetId": "67111372",
+    "complaintDate": "1-6-2026",
+    "nature": "Machine is not working"
+  },
+  {
+    "row": 188,
+    "equipment": "X-Ray (Portable) Machine",
+    "assetId": "75030001",
+    "complaintDate": "24-4-2025",
+    "nature": "X-ray machine is not working"
+  },
+  {
+    "row": 189,
+    "equipment": "X-Ray (Portable) Machine",
+    "assetId": "75030001",
+    "complaintDate": "13-6-2025",
+    "nature": "Machine is not working"
+  },
+  {
+    "row": 190,
+    "equipment": "DVT Pump 1",
+    "assetId": "75035054",
+    "complaintDate": "22-10-2024",
+    "nature": "Unit is not working"
+  },
+  {
+    "row": 191,
+    "equipment": "DVT Pump 1",
+    "assetId": "75035054",
+    "complaintDate": "5-2-2026",
+    "nature": "Unit is not working"
+  },
+  {
+    "row": 192,
+    "equipment": "DVT Pump 2",
+    "assetId": "75035086",
+    "complaintDate": "5-2-2026",
+    "nature": "Unit is not working"
+  },
+  {
+    "row": 193,
+    "equipment": "O2 Concentrator 1",
+    "assetId": "67031312",
+    "complaintDate": "12-6-2025",
+    "nature": "Unit is not working"
+  },
+  {
+    "row": 194,
+    "equipment": "O2 Concentrator 2",
+    "assetId": "67031313",
+    "complaintDate": "12-6-2025",
+    "nature": "Unit is not working"
+  },
+  {
+    "row": 195,
+    "equipment": "O2 Concentrator 3",
+    "assetId": "67031314",
+    "complaintDate": "12-6-2025",
+    "nature": "Unit is not working"
+  },
+  {
+    "row": 196,
+    "equipment": "O2 Concentrator 4",
+    "assetId": "67031319",
+    "complaintDate": "12-6-2025",
+    "nature": "Unit is not working"
+  },
+  {
+    "row": 197,
+    "equipment": "Portable Ventilator (Transport)",
+    "assetId": "67031292",
+    "complaintDate": "4-7-2025",
+    "nature": "Vent is not working"
+  }
+]

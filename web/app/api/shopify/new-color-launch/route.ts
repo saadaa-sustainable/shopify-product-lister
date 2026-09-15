@@ -2,6 +2,7 @@ import { NextRequest, NextResponse } from 'next/server'
 import { clientFromEnv } from '@/lib/shopify-client'
 import { getSessionUser } from '@/lib/auth'
 import { logChange } from '@/lib/change-log'
+import { colorGroup, COLOR_GROUP_NAMES } from '@/lib/color'
 
 export const runtime = 'nodejs'
 
@@ -17,6 +18,7 @@ interface RequestBody {
 }
 
 const NEW_COLOR_TAGS = ['on_top_of_collection', 'new_launch', 'new_color_launch_products', 'new_color', 'PAUSE']
+
 
 function replaceColorInTitle(title: string, oldColor: string, newColor: string): string {
   if (!oldColor.trim()) return title
@@ -53,12 +55,36 @@ export async function POST(req: NextRequest) {
     async start(controller) {
       try {
         const client = clientFromEnv()
-        const total = colors.length * productIds.length
         let success = 0
         let failed = 0
         const errors: string[] = []
         const duplicatedIds: string[] = []
-        const sourceIds: string[] = productIds
+
+        // One source per colour family. Family members share `custom.product_variants`, and
+        // every member gets the new colours via that list at the end — so duplicating each
+        // selected member would create N copies per colour (25 drafts from 5 sources × 5 colours).
+        const familyQuery = `
+          query GetFamily($id: ID!) {
+            product(id: $id) { metafield(namespace: "custom", key: "product_variants") { value } }
+          }
+        `
+        const covered = new Set<string>()
+        const sourceIds: string[] = []
+        let skippedSameFamily = 0
+        for (const gid of productIds) {
+          if (covered.has(gid)) { skippedSameFamily++; continue }
+          sourceIds.push(gid)
+          covered.add(gid)
+          try {
+            const fam = await client.graphql<{ product: { metafield: { value: string } | null } | null }>(familyQuery, { id: gid })
+            const list: string[] = fam.product?.metafield?.value ? JSON.parse(fam.product.metafield.value) : []
+            for (const id of list) covered.add(id)
+          } catch { /* unknown family → treated as its own */ }
+        }
+        if (skippedSameFamily > 0) {
+          errors.push(`Skipped ${skippedSameFamily} selected product(s) from the same colour family — one source per family is enough, every family member gets the new colours.`)
+        }
+        const total = colors.length * sourceIds.length
 
         const sourceQuery = `
           query GetSourceProduct($id: ID!) {
@@ -247,9 +273,9 @@ export async function POST(req: NextRequest) {
         for (let ci = 0; ci < colors.length; ci++) {
           const { colorName, colorValue, skus } = colors[ci]
 
-          for (let i = 0; i < productIds.length; i++) {
-            const gid = productIds[i]
-            const current = ci * productIds.length + i + 1
+          for (let i = 0; i < sourceIds.length; i++) {
+            const gid = sourceIds[i]
+            const current = ci * sourceIds.length + i + 1
 
             try {
               send(controller, 'progress', {
@@ -316,12 +342,17 @@ export async function POST(req: NextRequest) {
               }
 
               try {
-                const existingTagSet = new Set(source.tags)
-                const tagsToAdd = NEW_COLOR_TAGS.filter(t => !existingTagSet.has(t))
+                // Drop the source colour's group tag (Black/Green/…) and add the new colour's group.
+                const group = colorGroup(colorName, colorValue)
+                const tags = Array.from(new Set([
+                  ...source.tags.filter(t => !COLOR_GROUP_NAMES.has(t)),
+                  ...(group ? [group] : []),
+                  ...NEW_COLOR_TAGS,
+                ]))
                 const updateResult = await client.graphql<UpdateProductResult>(updateProductMutation, {
                   product: {
                     id: newProduct.id,
-                    tags: tagsToAdd.length > 0 ? [...source.tags, ...tagsToAdd] : undefined,
+                    tags,
                     handle: slugify(newTitle),
                     seo: { title: '' },
                   },
