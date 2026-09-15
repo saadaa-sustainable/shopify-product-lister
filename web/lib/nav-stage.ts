@@ -107,15 +107,25 @@ export function stagedRows(live: NavRow[], stage: NavStage): NavRow[] {
   // used to append it to the end of the whole menu, so an item added inside All Tops showed up
   // under the last accordion instead.
   let ids: string[] = stage.order ? stage.order.filter(id => byId.has(id)) : source.map(r => r.id)
-  for (const id of byId.keys()) {
-    if (ids.includes(id)) continue
-    const a = stage.adds.find(x => x.tempId === id)
-    if (!a) { ids.push(id); continue }
-    const at = a.parentId ? ids.indexOf(a.parentId) : -1
-    if (at === -1) { ids.push(id); continue }
-    // Spans are read off the sequence as it stands, since earlier adds may already sit inside.
-    const span = reindex(ids.map(x => byId.get(x)!)).find(r => r.id === a.parentId)?.span ?? 1
-    ids.splice(at + span, 0, id)
+  for (const id of byId.keys()) if (!ids.includes(id)) ids.push(id)
+
+  // Every staged add must sit inside the container it was added to. A drag made while an add was
+  // still mis-placed wrote that wrong spot into the staged order, so an add already present in the
+  // order is checked too and moved back under its parent when it has strayed.
+  for (const a of stage.adds) {
+    if (!a.parentId || !byId.has(a.parentId)) continue
+    // Measure the parent with this add taken out, so a stray add cannot inflate the span it is
+    // being checked against.
+    const without = ids.filter(x => x !== a.tempId)
+    const parent = reindex(without.map(x => byId.get(x)!)).find(r => r.id === a.parentId)
+    if (!parent) continue
+    const pAt = without.indexOf(a.parentId)
+    const here = ids.indexOf(a.tempId)
+    // Inside means somewhere after the parent and before the end of what it owns.
+    const inside = here > ids.indexOf(a.parentId) && here <= ids.indexOf(a.parentId) + parent.span
+    if (inside) continue
+    without.splice(pAt + parent.span, 0, a.tempId)
+    ids = without
   }
 
   const gone = new Set<string>()

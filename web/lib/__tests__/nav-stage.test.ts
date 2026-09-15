@@ -72,6 +72,27 @@ describe('nav stage', () => {
     expect(out.find(r => r.id === tempId)!.depth).toBe(2)
   })
 
+  // A drag made while the add was still mis-placed persisted the wrong spot into the order.
+  it('an add that the staged order has stranded elsewhere is pulled back under its parent', () => {
+    const tempId = newTempId()
+    const out = stagedRows(live, {
+      ...emptyStage(),
+      order: ['pW', 'sTops', 'i1', 'i2', 'pM', 'sShirts', 'i3', tempId],
+      adds: [{ tempId, kind: 'category_item', title: 'Blouse', parentId: 'sTops' }],
+    })
+    expect(out.map(r => r.id)).toEqual(['pW', 'sTops', 'i1', 'i2', tempId, 'pM', 'sShirts', 'i3'])
+  })
+
+  it('an add the user deliberately moved among its siblings stays put', () => {
+    const tempId = newTempId()
+    const out = stagedRows(live, {
+      ...emptyStage(),
+      order: ['pW', 'sTops', tempId, 'i1', 'i2', 'pM', 'sShirts', 'i3'],
+      adds: [{ tempId, kind: 'category_item', title: 'Blouse', parentId: 'sTops' }],
+    })
+    expect(out.map(r => r.id)).toEqual(['pW', 'sTops', tempId, 'i1', 'i2', 'pM', 'sShirts', 'i3'])
+  })
+
   it('two adds into the same parent keep their order', () => {
     const a = newTempId(), b = newTempId()
     const out = stagedRows(live, {
