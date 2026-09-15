@@ -5,9 +5,9 @@ import { ImagePlus, Plus, Trash2, X } from 'lucide-react'
 import { Input } from '@/components/ui/Input'
 import { Button } from '@/components/ui/Button'
 import { Spinner } from '@/components/ui/Spinner'
-import { CollectionPicker } from '@/components/ui/CollectionPicker'
+import { ResourceLinkPicker } from '@/components/home-nav/ResourceLinkPicker'
 import { shopImageUrl, type NavKind, type NavRow } from '@/lib/nav-entries'
-import { accordionLinks, collectionHandleOf, linksToHtml, parseNavUrl } from '@/lib/nav-link'
+import { accordionLinks, linksToHtml } from '@/lib/nav-link'
 import type { BlockPatch } from '@/lib/nav-stage'
 
 /** Which fields a kind actually carries, so the form never offers a setting the theme ignores. */
@@ -60,27 +60,12 @@ export function NavRowEditor({ row, busy, onPatch, onUploadImage, onRemove, onCl
             <Input value={row.title} onChange={e => onPatch({ title: e.target.value })} className="w-full text-sm" placeholder="Shown in the drawer" />
           </label>
 
-          {TAKES_URL.includes(row.kind) && (() => {
-            const target = parseNavUrl(row.url)
-            // A page or app link must not be forced through a collection picker, which would
-            // silently rewrite it into a collection handle.
-            const picker = target.kind === 'collection' || target.kind === 'none'
-            return (
-              <label className="block">
-                <span className="mb-1 block text-[11px] font-semibold" style={{ color: 'var(--text-tertiary)' }}>
-                  {picker ? 'Collection or url' : `Link (${target.kind})`}
-                </span>
-                {picker
-                  ? <CollectionPicker value={collectionHandleOf(row.url)} onChange={h => onPatch({ url: h })} disabled={busy} />
-                  : <Input value={row.url} onChange={e => onPatch({ url: e.target.value })} className="w-full font-mono text-xs" disabled={busy} />}
-                <span className="mt-1 block text-[11px]" style={{ color: 'var(--text-tertiary)' }}>
-                  {picker
-                    ? 'A handle becomes a collection link; a full https:// or shopify:// url is kept as typed.'
-                    : 'Points at a page or an external url — edit it as text, or clear it to pick a collection instead.'}
-                </span>
-              </label>
-            )
-          })()}
+          {TAKES_URL.includes(row.kind) && (
+            <label className="block">
+              <span className="mb-1 block text-[11px] font-semibold" style={{ color: 'var(--text-tertiary)' }}>Link</span>
+              <ResourceLinkPicker value={row.url} onChange={url => onPatch({ url })} disabled={busy} />
+            </label>
+          )}
 
           {TAKES_BADGE.includes(row.kind) && (
             <label className="block">
@@ -108,8 +93,8 @@ export function NavRowEditor({ row, busy, onPatch, onUploadImage, onRemove, onCl
                     style={{ borderColor: 'var(--border-soft)', background: 'var(--bg-white)' }}>
                     <Input value={l.label} placeholder="Text shown" className="w-full text-sm"
                       onChange={e => onPatch({ content: linksToHtml(links.map((x, j) => (j === i ? { ...x, label: e.target.value } : x))) })} />
-                    <Input value={l.href} placeholder="/pages/about-us" className="w-full font-mono text-xs"
-                      onChange={e => onPatch({ content: linksToHtml(links.map((x, j) => (j === i ? { ...x, href: e.target.value } : x))) })} />
+                    <ResourceLinkPicker value={l.href} format="path" disabled={busy}
+                      onChange={href => onPatch({ content: linksToHtml(links.map((x, j) => (j === i ? { ...x, href } : x))) })} />
                     <button type="button" aria-label={`Remove ${l.label}`} title="Remove this link"
                       onClick={() => onPatch({ content: linksToHtml(links.filter((_, j) => j !== i)) })}
                       className="justify-self-start rounded p-1.5" style={{ color: 'var(--error-text)' }}>

@@ -12,7 +12,7 @@ import { Spinner } from '@/components/ui/Spinner'
 import { Modal } from '@/components/ui/Modal'
 import { EmptyState } from '@/components/ui/EmptyState'
 import { useToast } from '@/components/ui/Toast'
-import { CollectionPicker } from '@/components/ui/CollectionPicker'
+import { ResourceLinkPicker } from '@/components/home-nav/ResourceLinkPicker'
 import { convertToWebP } from '@/lib/image-webp'
 import { shopImageUrl, type NavKind, type NavRow } from '@/lib/nav-entries'
 import { canDrop, filterRows } from '@/lib/nav-stage'
@@ -436,7 +436,7 @@ function AccordionLinkRow({ link, first, last, onChange, onRemove, onMove }: {
           </label>
           <label className="block">
             <span className="mb-1 block text-[11px] font-semibold" style={{ color: 'var(--text-tertiary)' }}>Goes to</span>
-            <Input value={link.href} onChange={e => onChange({ ...link, href: e.target.value })} className="w-full font-mono text-xs" placeholder="/pages/about-us" />
+            <ResourceLinkPicker value={link.href} format="path" onChange={href => onChange({ ...link, href })} />
           </label>
         </div>
       )}
@@ -515,8 +515,8 @@ function AddDialog({ open, rows, into, onClose, onAdd, onUploadImage }: {
 
         {kind !== 'category_parent' && kind !== 'text_accordion' && (
           <label className="block">
-            <span className="mb-1 block text-xs font-semibold">Collection or url</span>
-            <CollectionPicker value={url} onChange={setUrl} />
+            <span className="mb-1 block text-xs font-semibold">Link</span>
+            <ResourceLinkPicker value={url} onChange={setUrl} />
           </label>
         )}
 

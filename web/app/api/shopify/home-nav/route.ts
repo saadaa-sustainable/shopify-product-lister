@@ -71,6 +71,8 @@ type Body =
   // Which collection handles in the drawer no longer resolve — a dead row is invisible
   // until a shopper taps it.
   | { action: 'check-links'; collections: string[]; pages: string[] }
+  // Search one kind of Shopify resource for the link picker, the way the theme editor does.
+  | { action: 'search-resources'; resource: string; q?: string }
 
 export async function POST(req: NextRequest) {
   const user = await getSessionUser()
@@ -81,6 +83,76 @@ export async function POST(req: NextRequest) {
 
     // Image upload stands alone: it only puts a file in Shopify Files and hands back the
     // shopify:// reference — the nav itself does not change until the caller saves the item.
+    if (body.action === 'search-resources') {
+      const q = (body.q ?? '').trim()
+      const term = q ? `title:*${q}* OR handle:*${q}*` : null
+      type Hit = { title: string; handle: string; url: string; detail?: string; image?: string | null }
+      const hits: Hit[] = []
+      try {
+        switch (body.resource) {
+          case 'collection': {
+            const d = await client.graphql<{ collections: { nodes: { title: string; handle: string; image: { url: string } | null; productsCount: { count: number } | null }[] } }>(
+              `query($q: String) { collections(first: 30, query: $q, sortKey: TITLE) { nodes { title handle image { url(transform: { maxWidth: 80 }) } productsCount { count } } } }`, { q: term })
+            for (const n of d.collections.nodes) hits.push({ title: n.title, handle: n.handle, url: `shopify://collections/${n.handle}`, image: n.image?.url ?? null, detail: n.productsCount ? `${n.productsCount.count} products` : undefined })
+            break
+          }
+          case 'product': {
+            const d = await client.graphql<{ products: { nodes: { title: string; handle: string; status: string; featuredImage: { url: string } | null }[] } }>(
+              `query($q: String) { products(first: 30, query: $q, sortKey: TITLE) { nodes { title handle status featuredImage { url(transform: { maxWidth: 80 }) } } } }`, { q: term })
+            for (const n of d.products.nodes) hits.push({ title: n.title, handle: n.handle, url: `shopify://products/${n.handle}`, image: n.featuredImage?.url ?? null, detail: n.status === 'ACTIVE' ? undefined : n.status.toLowerCase() })
+            break
+          }
+          case 'page': {
+            const d = await client.graphql<{ pages: { nodes: { title: string; handle: string }[] } }>(
+              `query($q: String) { pages(first: 50, query: $q) { nodes { title handle } } }`, { q: term })
+            for (const n of d.pages.nodes) hits.push({ title: n.title, handle: n.handle, url: `shopify://pages/${n.handle}` })
+            break
+          }
+          case 'blog': {
+            const d = await client.graphql<{ blogs: { nodes: { title: string; handle: string }[] } }>(
+              `query($q: String) { blogs(first: 50, query: $q) { nodes { title handle } } }`, { q: term })
+            for (const n of d.blogs.nodes) hits.push({ title: n.title, handle: n.handle, url: `shopify://blogs/${n.handle}` })
+            break
+          }
+          case 'article': {
+            // Articles do not accept a handle: filter, so the bare term is used as a
+            // full-text search — the OR form silently returned nothing.
+            const d = await client.graphql<{ articles: { nodes: { title: string; handle: string; blog: { handle: string } | null }[] } }>(
+              `query($q: String) { articles(first: 30, query: $q) { nodes { title handle blog { handle } } } }`, { q: q || null })
+            for (const n of d.articles.nodes) {
+              const blog = n.blog?.handle
+              if (!blog) continue
+              hits.push({ title: n.title, handle: n.handle, url: `/blogs/${blog}/${n.handle}`, detail: blog })
+            }
+            break
+          }
+          case 'policy': {
+            // Reading the shop's policies needs read_legal_policies, which this app does not
+            // hold. Their paths are fixed by Shopify, so the standard set is offered directly.
+            const POLICIES: [string, string][] = [
+              ['Refund policy', '/policies/refund-policy'],
+              ['Privacy policy', '/policies/privacy-policy'],
+              ['Terms of service', '/policies/terms-of-service'],
+              ['Shipping policy', '/policies/shipping-policy'],
+              ['Terms of sale', '/policies/terms-of-sale'],
+              ['Contact information', '/policies/contact-information'],
+              ['Legal notice', '/policies/legal-notice'],
+            ]
+            for (const [title, path] of POLICIES) {
+              if (q && !title.toLowerCase().includes(q.toLowerCase())) continue
+              hits.push({ title, handle: path, url: path })
+            }
+            break
+          }
+          default:
+            return NextResponse.json({ error: 'Unknown resource' }, { status: 400 })
+        }
+      } catch (e) {
+        return NextResponse.json({ error: e instanceof Error ? e.message : 'Search failed' }, { status: 502 })
+      }
+      return NextResponse.json({ hits })
+    }
+
     if (body.action === 'check-links') {
       // Collections and pages are different resources. Checking every non-http target against
       // collections flagged all seven shopify://pages rows in the drawer as dead.
