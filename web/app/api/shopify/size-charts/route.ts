@@ -489,24 +489,34 @@ export async function POST(req: Request) {
         return NextResponse.json({ options: values.filter(Boolean).map(v => ({ value: v, label: v })) })
       }
       // Both carry a thumbnail and a count so the picker looks like Shopify's own resource list.
+      //
+      // A saved rule holds a handle, not a title, so the term has to be matched against the
+      // handle as well — searching titles alone reported "no match" for every rule the editor
+      // had itself written. The exact handle is sorted to the front so the hint reads off it.
+      const byHandleFirst = <T extends { handle: string }>(nodes: T[]): T[] =>
+        [...nodes].sort((a, b) => Number(b.handle === term) - Number(a.handle === term))
+
       if (kind === 'collection') {
         const d = await client.graphql<{ collections: { nodes: { handle: string; title: string; productsCount: { count: number } | null; image: { url: string } | null }[] } }>(
           `query($q: String) { collections(first: 100, query: $q, sortKey: TITLE) {
              nodes { handle title productsCount { count } image { url } } } }`,
-          { q: term ? `title:*${term}*` : null })
+          { q: term ? `(title:*${term}* OR handle:*${term}*)` : null })
         // The rule stores a handle; the editor shows the title, which is what people recognise.
-        return NextResponse.json({ options: d.collections.nodes.map(c => ({
+        return NextResponse.json({ options: byHandleFirst(d.collections.nodes).map(c => ({
           value: c.handle, label: c.title, image: c.image?.url ?? null,
           detail: c.productsCount ? `${c.productsCount.count} products` : null,
         })) })
       }
       if (kind === 'product') {
-        const d = await client.graphql<{ products: { nodes: { handle: string; title: string; featuredImage: { url: string } | null }[] } }>(
+        // Drafts are included: a chart is routinely set up on a product before it goes live,
+        // and hiding drafts made those rules look broken.
+        const d = await client.graphql<{ products: { nodes: { handle: string; title: string; status: string; featuredImage: { url: string } | null }[] } }>(
           `query($q: String) { products(first: 100, query: $q, sortKey: TITLE) {
-             nodes { handle title featuredImage { url } } } }`,
-          { q: term ? `status:ACTIVE AND title:*${term}*` : 'status:ACTIVE' })
-        return NextResponse.json({ options: d.products.nodes.map(c => ({
-          value: c.handle, label: c.title, image: c.featuredImage?.url ?? null, detail: null,
+             nodes { handle title status featuredImage { url } } } }`,
+          { q: term ? `(title:*${term}* OR handle:*${term}*)` : 'status:ACTIVE' })
+        return NextResponse.json({ options: byHandleFirst(d.products.nodes).map(c => ({
+          value: c.handle, label: c.title, image: c.featuredImage?.url ?? null,
+          detail: c.status === 'ACTIVE' ? null : c.status.toLowerCase(),
         })) })
       }
       return NextResponse.json({ options: [] })
