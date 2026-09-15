@@ -68,10 +68,28 @@ export function NavRowEditor({ row, busy, onPatch, onUploadImage, onRemove, onCl
           )}
 
           {TAKES_BADGE.includes(row.kind) && (
-            <label className="block">
+            <div>
               <span className="mb-1 block text-[11px] font-semibold" style={{ color: 'var(--text-tertiary)' }}>Badge</span>
-              <Input value={row.badge} onChange={e => onPatch({ badge: e.target.value })} className="w-full text-sm" placeholder="NEW — clear it to remove" />
-            </label>
+              <div className="flex flex-wrap items-center gap-2">
+                <Input value={row.badge} onChange={e => onPatch({ badge: e.target.value })} className="min-w-0 flex-1 text-sm" placeholder="NEW — clear it to remove" />
+                {/* The drawer paints each badge from these two, which is why Best Seller is
+                    yellow while New is green. */}
+                <label className="flex items-center gap-1 text-[11px]" style={{ color: 'var(--text-tertiary)' }} title="Badge background">
+                  <input type="color" value={row.badgeBg || '#06c167'} onChange={e => onPatch({ badgeBg: e.target.value })}
+                    className="h-7 w-7 cursor-pointer rounded border" style={{ borderColor: 'var(--border-primary)' }} aria-label="Badge background colour" />
+                  bg
+                </label>
+                <label className="flex items-center gap-1 text-[11px]" style={{ color: 'var(--text-tertiary)' }} title="Badge text colour">
+                  <input type="color" value={row.badgeFg || '#ffffff'} onChange={e => onPatch({ badgeFg: e.target.value })}
+                    className="h-7 w-7 cursor-pointer rounded border" style={{ borderColor: 'var(--border-primary)' }} aria-label="Badge text colour" />
+                  text
+                </label>
+              </div>
+              {row.badge && (
+                <span className="mt-1.5 inline-block rounded px-1.5 py-0.5 text-[10px] font-bold uppercase"
+                  style={{ background: row.badgeBg || '#06c167', color: row.badgeFg || '#ffffff' }}>{row.badge}</span>
+              )}
+            </div>
           )}
 
           {TAKES_CONTENT.includes(row.kind) && (
@@ -125,6 +143,9 @@ export function NavRowEditor({ row, busy, onPatch, onUploadImage, onRemove, onCl
 
       <div className="flex flex-wrap items-center gap-2">
         <Button size="sm" variant="secondary" onClick={onClose}><X className="h-3.5 w-3.5" aria-hidden="true" /> Done</Button>
+        <Button size="sm" variant="secondary" onClick={() => onPatch({ disabled: !row.disabled })} disabled={busy}>
+          {row.disabled ? 'Show on the storefront' : 'Hide from the storefront'}
+        </Button>
         <Button size="sm" variant="ghost" onClick={onRemove} disabled={busy}>
           <Trash2 className="h-3.5 w-3.5" style={{ color: 'var(--error-text)' }} aria-hidden="true" /> Remove
         </Button>

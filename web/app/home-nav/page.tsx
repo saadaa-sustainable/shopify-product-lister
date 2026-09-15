@@ -3,7 +3,7 @@
 import { useCallback, useEffect, useMemo, useState } from 'react'
 import {
   RotateCcw, Plus, Trash2, Search, UploadCloud, Undo2, GripVertical, ChevronUp, ChevronDown,
-  Eye, EyeOff, AlertTriangle, Pencil, CornerUpRight, Link2Off, FileText, Link2,
+  Eye, EyeOff, AlertTriangle, Pencil, CornerUpRight, Link2Off, FileText, Link2, PackageOpen,
 } from 'lucide-react'
 import { Button } from '@/components/ui/Button'
 import { Input } from '@/components/ui/Input'
@@ -53,6 +53,8 @@ export default function HomeNavPage() {
   /** The accordion whose own + button was pressed — the add dialog opens scoped to it. */
   const [addInto, setAddInto] = useState<NavRow | null>(null)
   const [deadLinks, setDeadLinks] = useState<string[]>([])
+  /** Collections the storefront renders as empty, so the theme skips the row entirely. */
+  const [emptyLinks, setEmptyLinks] = useState<string[]>([])
 
   const stage = useNavStage(live, owner, theme)
   const rows = stage.rows
@@ -86,7 +88,10 @@ export default function HomeNavPage() {
     fetch('/api/shopify/home-nav', {
       method: 'POST', headers: { 'Content-Type': 'application/json' },
       body: JSON.stringify({ action: 'check-links', collections, pages }),
-    }).then(r => r.json()).then(d => setDeadLinks(d.missing ?? [])).catch(() => {})
+    }).then(r => r.json()).then(d => {
+      setDeadLinks(d.missing ?? [])
+      setEmptyLinks(d.empty ?? [])
+    }).catch(() => {})
   }, [live])
 
   const uploadImage = async (file: File): Promise<string | null> => {
@@ -176,7 +181,7 @@ export default function HomeNavPage() {
         </div>
       )}
 
-      {showPreview && <NavPreview rows={rows} />}
+      {showPreview && <NavPreview rows={rows} emptyCollections={emptyLinks} />}
 
       <div className="relative">
         <Search className="pointer-events-none absolute left-3 top-1/2 h-4 w-4 -translate-y-1/2" style={{ color: 'var(--text-tertiary)' }} aria-hidden="true" />
@@ -197,6 +202,9 @@ export default function HomeNavPage() {
               const target = parseNavUrl(r.url)
               const dead = (target.kind === 'collection' || target.kind === 'page') && deadLinks.includes(target.handle)
               const links = r.kind === 'text_accordion' ? accordionLinks(r.content) : []
+              // Two different ways a row exists in the file but never reaches a shopper.
+              const emptyCollection = r.kind === 'category_item' && target.kind === 'collection' && emptyLinks.includes(target.handle)
+              const hidden = r.disabled || emptyCollection
               return (
                 <li key={r.id}>
                   <div
@@ -206,7 +214,7 @@ export default function HomeNavPage() {
                     className="flex items-center gap-2 px-4 py-2 sm:px-5"
                     style={{
                       paddingLeft: `calc(1rem + ${r.depth * 1.25}rem)`,
-                      opacity: dragging ? 0.4 : removed ? 0.45 : 1,
+                      opacity: dragging ? 0.4 : removed ? 0.45 : hidden ? 0.55 : 1,
                       boxShadow: dropOn === r.id && droppable ? 'inset 0 2px 0 0 var(--brand-primary)' : undefined,
                       background: stage.isAdded(r.id) ? 'var(--success-bg)' : stage.isEdited(r.id) ? 'var(--warning-bg)' : undefined,
                     }}
@@ -252,7 +260,24 @@ export default function HomeNavPage() {
                         <FileText className="h-3 w-3" aria-hidden="true" /> {links.length} link{links.length === 1 ? '' : 's'}
                       </span>
                     )}
-                    {r.badge && <span className="flex-shrink-0 rounded bg-[#06c167] px-1.5 py-0.5 text-[10px] font-bold uppercase text-white">{r.badge}</span>}
+                    {r.disabled && (
+                      <span className="inline-flex flex-shrink-0 items-center gap-1 rounded px-1.5 py-0.5 text-[10px] font-semibold"
+                        style={{ background: 'var(--bg-muted)', color: 'var(--text-mid)' }} title="Turned off in the theme — not shown to shoppers">
+                        <EyeOff className="h-3 w-3" aria-hidden="true" /> hidden
+                      </span>
+                    )}
+                    {emptyCollection && (
+                      <span className="inline-flex flex-shrink-0 items-center gap-1 rounded px-1.5 py-0.5 text-[10px] font-semibold"
+                        style={{ background: 'var(--warning-bg)', color: 'var(--warning-text)' }}
+                        title={`The drawer skips this row: "${target.handle}" has no products visible on the storefront, so the theme treats it as empty`}>
+                        <PackageOpen className="h-3 w-3" aria-hidden="true" /> not shown · empty
+                      </span>
+                    )}
+                    {/* The drawer paints each badge from the block's own colours, so the editor does too. */}
+                    {r.badge && (
+                      <span className="flex-shrink-0 rounded px-1.5 py-0.5 text-[10px] font-bold uppercase"
+                        style={{ background: r.badgeBg || '#06c167', color: r.badgeFg || '#ffffff' }}>{r.badge}</span>
+                    )}
                     <span className="hidden flex-shrink-0 rounded px-1.5 py-0.5 font-mono text-[10px] sm:inline" style={{ background: 'var(--bg-muted)', color: 'var(--text-mid)' }}>
                       {KIND_LABEL(r.kind)}
                     </span>
@@ -274,6 +299,14 @@ export default function HomeNavPage() {
                       <button type="button" title="Move into another group" aria-label={`Move ${r.title} into another group`}
                         onClick={() => setMoveTarget(r)} className="rounded p-1" style={{ color: 'var(--text-mid)' }}>
                         <CornerUpRight className="h-3.5 w-3.5" aria-hidden="true" />
+                      </button>
+                    )}
+                    {!removed && (
+                      <button type="button" title={r.disabled ? 'Show on the storefront' : 'Hide from the storefront'}
+                        aria-label={r.disabled ? `Show ${r.title}` : `Hide ${r.title}`}
+                        onClick={() => stage.edit(r.id, { disabled: !r.disabled })}
+                        className="rounded p-1" style={{ color: r.disabled ? 'var(--text-link)' : 'var(--text-mid)' }}>
+                        {r.disabled ? <Eye className="h-3.5 w-3.5" aria-hidden="true" /> : <EyeOff className="h-3.5 w-3.5" aria-hidden="true" />}
                       </button>
                     )}
                     {!removed && (

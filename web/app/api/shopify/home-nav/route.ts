@@ -172,7 +172,40 @@ export async function POST(req: NextRequest) {
       }
       await lookup(body.collections ?? [], 'collections')
       await lookup(body.pages ?? [], 'pages')
-      return NextResponse.json({ missing })
+
+      // The drawer skips any item whose collection shows no products online — the theme does
+      // `if collection.products_count == 0 ... continue`. A collection full of drafts counts
+      // as zero there, so the row silently never renders and nothing said so.
+      const empty: string[] = []
+      const wanted = Array.from(new Set((body.collections ?? []).map(h => h.trim()).filter(Boolean)))
+        .filter(h => !missing.includes(h))
+        .slice(0, 120)
+      let onlineStore: string | null = null
+      try {
+        const pubs = await client.graphql<{ publications: { nodes: { id: string; name: string }[] } }>(
+          `{ publications(first: 20) { nodes { id name } } }`)
+        onlineStore = pubs.publications.nodes.find(p => p.name === 'Online Store')?.id ?? null
+      } catch { /* without it, visibility simply is not reported */ }
+
+      if (onlineStore) {
+        for (let i = 0; i < wanted.length; i += 10) {
+          const chunk = wanted.slice(i, i + 10)
+          await Promise.all(chunk.map(async handle => {
+            try {
+              const d = await client.graphql<{ collections: { nodes: { handle: string; products: { nodes: { status: string; publishedOnPublication: boolean }[] } }[] } }>(
+                `query($q: String, $p: ID!) { collections(first: 1, query: $q) { nodes { handle
+                   products(first: 30) { nodes { status publishedOnPublication(publicationId: $p) } } } } }`,
+                { q: `handle:${JSON.stringify(handle)}`, p: onlineStore })
+              const node = d.collections.nodes[0]
+              if (!node) return
+              const visible = node.products.nodes.some(p => p.status === 'ACTIVE' && p.publishedOnPublication)
+              if (!visible) empty.push(handle)
+            } catch { /* a lookup failure must never mark a live row hidden */ }
+          }))
+        }
+      }
+
+      return NextResponse.json({ missing, empty })
     }
 
     if (body.action === 'image') {

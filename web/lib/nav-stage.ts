@@ -16,6 +16,10 @@ export interface BlockPatch {
   imageRef?: string
   content?: string
   openByDefault?: boolean
+  /** Hidden in the theme editor: still in the file, never rendered. */
+  disabled?: boolean
+  badgeBg?: string
+  badgeFg?: string
 }
 
 export interface StagedAdd {
@@ -94,6 +98,7 @@ export function stagedRows(live: NavRow[], stage: NavStage): NavRow[] {
       id: a.tempId, kind: a.kind, title: a.title, depth: 1, index: 0, span: 1,
       url: a.url ?? '', badge: a.badge ?? '', imageRef: a.imageRef ?? '',
       content: a.content ?? '', openByDefault: false,
+      disabled: false, badgeBg: '#06c167', badgeFg: '#ffffff',
     })
   }
 
@@ -126,7 +131,18 @@ export function stagedRows(live: NavRow[], stage: NavStage): NavRow[] {
     .filter(Boolean)
     .map(r => {
       const e = stage.edits[r.id]
-      return e ? { ...r, ...(e.title !== undefined ? { title: e.title } : {}), ...(e.url !== undefined ? { url: e.url } : {}), ...(e.badge !== undefined ? { badge: e.badge } : {}), ...(e.imageRef !== undefined ? { imageRef: e.imageRef } : {}), ...(e.content !== undefined ? { content: e.content } : {}), ...(e.openByDefault !== undefined ? { openByDefault: e.openByDefault } : {}) } : r
+      if (!e) return r
+      const patched = { ...r }
+      if (e.title !== undefined) patched.title = e.title
+      if (e.url !== undefined) patched.url = e.url
+      if (e.badge !== undefined) patched.badge = e.badge
+      if (e.imageRef !== undefined) patched.imageRef = e.imageRef
+      if (e.content !== undefined) patched.content = e.content
+      if (e.openByDefault !== undefined) patched.openByDefault = e.openByDefault
+      if (e.disabled !== undefined) patched.disabled = e.disabled
+      if (e.badgeBg !== undefined) patched.badgeBg = e.badgeBg
+      if (e.badgeFg !== undefined) patched.badgeFg = e.badgeFg
+      return patched
     })
 
   return reindex(rows)

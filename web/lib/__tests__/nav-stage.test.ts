@@ -7,6 +7,7 @@ import type { NavKind, NavRow } from '../nav-entries'
 const row = (id: string, kind: NavKind, title = id): NavRow => ({
   id, kind, title, depth: 0, index: 0, span: 1,
   url: '', badge: '', imageRef: '', content: '', openByDefault: false,
+  disabled: false, badgeBg: '#06c167', badgeFg: '#ffffff',
 })
 
 // SHOP WOMEN > All Tops > two items, then SHOP MEN > All Shirts > one item.

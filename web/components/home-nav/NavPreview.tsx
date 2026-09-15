@@ -2,11 +2,19 @@
 
 import { ChevronDown } from 'lucide-react'
 import { shopImageUrl, BADGE_BG, BADGE_FG, type NavRow } from '@/lib/nav-entries'
-import { accordionLinks } from '@/lib/nav-link'
+import { accordionLinks, parseNavUrl } from '@/lib/nav-link'
 
 /** The staged menu drawn the way the storefront drawer draws it, so a change can be judged
  *  before it is pushed rather than after. */
-export function NavPreview({ rows }: { rows: NavRow[] }) {
+export function NavPreview({ rows, emptyCollections = [] }: { rows: NavRow[]; emptyCollections?: string[] }) {
+  // Show what a shopper would see: the theme drops hidden blocks, and drops an item whose
+  // collection has nothing visible online.
+  const visible = rows.filter(r => {
+    if (r.disabled) return false
+    if (r.kind !== 'category_item') return true
+    const t = parseNavUrl(r.url)
+    return !(t.kind === 'collection' && emptyCollections.includes(t.handle))
+  })
   return (
     <div className="mx-auto w-full max-w-[380px] overflow-hidden rounded-2xl border shadow-sm"
       style={{ borderColor: 'var(--border-primary)', background: '#fff' }}>
@@ -14,7 +22,7 @@ export function NavPreview({ rows }: { rows: NavRow[] }) {
         Menu
       </div>
       <div className="max-h-[60vh] overflow-y-auto">
-        {rows.map(r => {
+        {visible.map(r => {
           const img = shopImageUrl(r.imageRef)
           if (r.kind === 'category_parent' || r.kind === 'text_accordion' || r.kind === 'category_sub') {
             const top = r.kind !== 'category_sub'
@@ -41,7 +49,7 @@ export function NavPreview({ rows }: { rows: NavRow[] }) {
             return (
               <div key={r.id} className="flex items-center gap-2 border-b px-4 py-3" style={{ borderColor: '#f2f2f2' }}>
                 <span className="text-[13px] font-bold uppercase tracking-wide" style={{ color: '#111' }}>{r.title || 'untitled'}</span>
-                {r.badge && <span className="rounded px-1.5 py-0.5 text-[9px] font-bold uppercase" style={{ background: BADGE_BG, color: BADGE_FG }}>{r.badge}</span>}
+                {r.badge && <span className="rounded px-1.5 py-0.5 text-[9px] font-bold uppercase" style={{ background: r.badgeBg || BADGE_BG, color: r.badgeFg || BADGE_FG }}>{r.badge}</span>}
               </div>
             )
           }
@@ -51,7 +59,7 @@ export function NavPreview({ rows }: { rows: NavRow[] }) {
                 ? <img src={img} alt="" className="h-9 w-9 flex-shrink-0 rounded object-cover" />
                 : <span className="h-9 w-9 flex-shrink-0 rounded" style={{ background: '#f0efec' }} aria-hidden="true" />}
               <span className="min-w-0 flex-1 truncate text-[13px]" style={{ color: '#222' }}>{r.title || 'untitled'}</span>
-              {r.badge && <span className="rounded px-1.5 py-0.5 text-[9px] font-bold uppercase" style={{ background: BADGE_BG, color: BADGE_FG }}>{r.badge}</span>}
+              {r.badge && <span className="rounded px-1.5 py-0.5 text-[9px] font-bold uppercase" style={{ background: r.badgeBg || BADGE_BG, color: r.badgeFg || BADGE_FG }}>{r.badge}</span>}
             </div>
           )
         })}

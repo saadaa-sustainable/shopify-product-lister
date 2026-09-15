@@ -164,10 +164,17 @@ export function updateItem(
 export function updateBlock(
   section: NavSection,
   blockId: string,
-  patch: { title?: string; url?: string; badge?: string; imageRef?: string; content?: string; openByDefault?: boolean },
+  patch: { title?: string; url?: string; badge?: string; imageRef?: string; content?: string
+    openByDefault?: boolean; disabled?: boolean; badgeBg?: string; badgeFg?: string },
 ): boolean {
-  const b = section.blocks[blockId]
+  const b = section.blocks[blockId] as RawBlock & { disabled?: boolean }
   if (!b) return false
+  // Shopify's own "hide block" flag. Keeping it out of the file when false matches what the
+  // theme editor writes.
+  if (patch.disabled !== undefined) {
+    if (patch.disabled) b.disabled = true
+    else delete b.disabled
+  }
   const kind = kindOf(b.type)
   if (!kind) return false
   const st = (b.settings ?? {}) as Record<string, unknown>
@@ -186,6 +193,8 @@ export function updateBlock(
     st.badge_bg = st.badge_bg ?? BADGE_BG
     st.badge_text_color = st.badge_text_color ?? BADGE_FG
   }
+  if (patch.badgeBg !== undefined) st.badge_bg = patch.badgeBg
+  if (patch.badgeFg !== undefined) st.badge_text_color = patch.badgeFg
   // secondary_link is the deliberately image-less top-level row.
   if (patch.imageRef !== undefined && kind !== 'secondary_link' && kind !== 'category_parent' && kind !== 'text_accordion') {
     st.image = patch.imageRef
@@ -279,6 +288,11 @@ export interface NavRow {
   badge: string
   imageRef: string
   content: string
+  /** Turned off in the theme editor — present in the file, not rendered by the storefront. */
+  disabled: boolean
+  /** The badge's own colours; the drawer paints each badge from these, not from one brand green. */
+  badgeBg: string
+  badgeFg: string
   openByDefault: boolean
 }
 
@@ -336,6 +350,9 @@ export function navRows(section: NavSection): NavRow[] {
       imageRef: String(st.image ?? ''),
       content: String(st.content ?? ''),
       openByDefault: st.open_by_default === true,
+      disabled: (b as { disabled?: boolean })?.disabled === true,
+      badgeBg: String(st.badge_bg ?? BADGE_BG),
+      badgeFg: String(st.badge_text_color ?? BADGE_FG),
     })
   })
   return out
