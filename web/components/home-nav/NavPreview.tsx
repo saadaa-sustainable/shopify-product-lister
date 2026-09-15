@@ -11,7 +11,8 @@ export function NavPreview({ rows, emptyCollections = [] }: { rows: NavRow[]; em
   // collection has nothing visible online.
   const visible = rows.filter(r => {
     if (r.disabled) return false
-    if (r.kind !== 'category_item') return true
+    // The section skips items and in-parent image links alike when the collection is empty.
+    if (r.kind !== 'category_item' && r.kind !== 'category_direct_link') return true
     const t = parseNavUrl(r.url)
     return !(t.kind === 'collection' && emptyCollections.includes(t.handle))
   })

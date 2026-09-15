@@ -202,9 +202,25 @@ export default function HomeNavPage() {
               const target = parseNavUrl(r.url)
               const dead = (target.kind === 'collection' || target.kind === 'page') && deadLinks.includes(target.handle)
               const links = r.kind === 'text_accordion' ? accordionLinks(r.content) : []
-              // Two different ways a row exists in the file but never reaches a shopper.
-              const emptyCollection = r.kind === 'category_item' && target.kind === 'collection' && emptyLinks.includes(target.handle)
+              // Every way a row can exist in the file and never reach a shopper. The theme
+              // applies the empty-collection skip to items AND to in-parent image links.
+              const skippable = r.kind === 'category_item' || r.kind === 'category_direct_link'
+              const emptyCollection = skippable && target.kind === 'collection' && emptyLinks.includes(target.handle)
+              // A dropdown whose every child is skipped still renders, as an empty dropdown.
+              const emptyGroup = r.kind === 'category_sub' && (() => {
+                const at = rows.findIndex(x => x.id === r.id)
+                const kids = rows.slice(at + 1, at + r.span)
+                if (!kids.length) return true
+                return kids.every(k => {
+                  const t = parseNavUrl(k.url)
+                  return k.disabled || (t.kind === 'collection' && emptyLinks.includes(t.handle))
+                })
+              })()
               const hidden = r.disabled || emptyCollection
+              const reason = r.disabled ? 'Turned off in the theme, so shoppers never see it.'
+                : emptyCollection ? `The drawer skips this row: the collection "${target.handle}" has no products visible on the storefront.`
+                : emptyGroup ? 'Every row inside this dropdown is hidden or empty, so it opens onto nothing.'
+                : ''
               return (
                 <li key={r.id}>
                   <div
@@ -214,7 +230,7 @@ export default function HomeNavPage() {
                     className="flex items-center gap-2 px-4 py-2 sm:px-5"
                     style={{
                       paddingLeft: `calc(1rem + ${r.depth * 1.25}rem)`,
-                      opacity: dragging ? 0.4 : removed ? 0.45 : hidden ? 0.55 : 1,
+                      opacity: dragging ? 0.4 : removed ? 0.45 : 1,
                       boxShadow: dropOn === r.id && droppable ? 'inset 0 2px 0 0 var(--brand-primary)' : undefined,
                       background: stage.isAdded(r.id) ? 'var(--success-bg)' : stage.isEdited(r.id) ? 'var(--warning-bg)' : undefined,
                     }}
@@ -238,12 +254,12 @@ export default function HomeNavPage() {
                     </span>
 
                     {img
-                      ? <img src={img} alt="" className="h-7 w-7 flex-shrink-0 rounded object-cover" />
+                      ? <img src={img} alt="" className="h-7 w-7 flex-shrink-0 rounded object-cover" style={{ opacity: hidden ? 0.5 : 1 }} />
                       : <span className="h-7 w-7 flex-shrink-0 rounded border border-dashed" style={{ borderColor: 'var(--border-mid)' }} aria-hidden="true" />}
 
                     <button type="button" onClick={() => setEditing(editing === r.id ? null : r.id)} disabled={removed}
                       className={`min-w-0 flex-1 truncate text-left text-sm ${r.depth === 0 ? 'font-bold uppercase tracking-wide' : r.depth === 1 ? 'font-semibold' : ''}`}
-                      style={{ textDecoration: removed ? 'line-through' : undefined }}>
+                      style={{ textDecoration: removed ? 'line-through' : undefined, color: hidden ? 'var(--text-tertiary)' : undefined }}>
                       {r.title || <em style={{ color: 'var(--text-mid)' }}>untitled</em>}
                     </button>
 
@@ -266,10 +282,16 @@ export default function HomeNavPage() {
                         <EyeOff className="h-3 w-3" aria-hidden="true" /> hidden
                       </span>
                     )}
+                    {emptyGroup && !r.disabled && (
+                      <span className="inline-flex flex-shrink-0 items-center gap-1 rounded px-1.5 py-0.5 text-[10px] font-semibold"
+                        style={{ background: 'var(--warning-bg)', color: 'var(--warning-text)' }} title={reason}>
+                        <PackageOpen className="h-3 w-3" aria-hidden="true" /> opens onto nothing
+                      </span>
+                    )}
                     {emptyCollection && (
                       <span className="inline-flex flex-shrink-0 items-center gap-1 rounded px-1.5 py-0.5 text-[10px] font-semibold"
                         style={{ background: 'var(--warning-bg)', color: 'var(--warning-text)' }}
-                        title={`The drawer skips this row: "${target.handle}" has no products visible on the storefront, so the theme treats it as empty`}>
+                        title={reason}>
                         <PackageOpen className="h-3 w-3" aria-hidden="true" /> not shown · empty
                       </span>
                     )}
@@ -324,6 +346,13 @@ export default function HomeNavPage() {
                           <Trash2 className="h-4 w-4" aria-hidden="true" />
                         </button>}
                   </div>
+
+                  {reason && !removed && (
+                    <p className="flex items-start gap-1.5 px-4 pb-1.5 text-[11px] sm:px-5"
+                      style={{ paddingLeft: `calc(1rem + ${r.depth * 1.25}rem + 3.25rem)`, color: 'var(--text-tertiary)' }}>
+                      <AlertTriangle className="mt-0.5 h-3 w-3 flex-shrink-0" aria-hidden="true" /> {reason}
+                    </p>
+                  )}
 
                   {/* A text accordion's links are not theme blocks, but they are rows to a
                       reader, so the tree draws them as rows and edits them as rows. */}
