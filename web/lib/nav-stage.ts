@@ -102,20 +102,20 @@ export function stagedRows(live: NavRow[], stage: NavStage): NavRow[] {
     })
   }
 
-  // Start from the staged order when there is one, else live order plus new blocks in place.
-  let ids: string[]
-  if (stage.order) {
-    ids = stage.order.filter(id => byId.has(id))
-    for (const id of byId.keys()) if (!ids.includes(id)) ids.push(id)
-  } else {
-    ids = source.map(r => r.id)
-    for (const a of stage.adds) {
-      if (!a.parentId) { ids.push(a.tempId); continue }
-      const at = ids.indexOf(a.parentId)
-      if (at === -1) { ids.push(a.tempId); continue }
-      // Append as the last child: walk past everything the parent owns.
-      ids.splice(at + (spanOf.get(a.parentId) ?? 1), 0, a.tempId)
-    }
+  // Start from the staged order when there is one, else the live order. Either way a new block
+  // that is not yet placed goes in as the last child of its parent — with the order branch this
+  // used to append it to the end of the whole menu, so an item added inside All Tops showed up
+  // under the last accordion instead.
+  let ids: string[] = stage.order ? stage.order.filter(id => byId.has(id)) : source.map(r => r.id)
+  for (const id of byId.keys()) {
+    if (ids.includes(id)) continue
+    const a = stage.adds.find(x => x.tempId === id)
+    if (!a) { ids.push(id); continue }
+    const at = a.parentId ? ids.indexOf(a.parentId) : -1
+    if (at === -1) { ids.push(id); continue }
+    // Spans are read off the sequence as it stands, since earlier adds may already sit inside.
+    const span = reindex(ids.map(x => byId.get(x)!)).find(r => r.id === a.parentId)?.span ?? 1
+    ids.splice(at + span, 0, id)
   }
 
   const gone = new Set<string>()

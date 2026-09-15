@@ -59,6 +59,31 @@ describe('nav stage', () => {
     expect(out.find(r => r.id === tempId)!.depth).toBe(1)
   })
 
+  // The bug this replaces: with a staged order present, an add was appended to the end of the
+  // menu rather than placed inside its parent.
+  it('a staged add still lands inside its parent when the order has been changed', () => {
+    const tempId = newTempId()
+    const out = stagedRows(live, {
+      ...emptyStage(),
+      order: ['pM', 'sShirts', 'i3', 'pW', 'sTops', 'i1', 'i2'],
+      adds: [{ tempId, kind: 'category_item', title: 'Blouse', parentId: 'sTops' }],
+    })
+    expect(out.map(r => r.id)).toEqual(['pM', 'sShirts', 'i3', 'pW', 'sTops', 'i1', 'i2', tempId])
+    expect(out.find(r => r.id === tempId)!.depth).toBe(2)
+  })
+
+  it('two adds into the same parent keep their order', () => {
+    const a = newTempId(), b = newTempId()
+    const out = stagedRows(live, {
+      ...emptyStage(),
+      adds: [
+        { tempId: a, kind: 'category_item', title: 'A', parentId: 'sTops' },
+        { tempId: b, kind: 'category_item', title: 'B', parentId: 'sTops' },
+      ],
+    })
+    expect(out.map(r => r.id)).toEqual(['pW', 'sTops', 'i1', 'i2', a, b, 'pM', 'sShirts', 'i3'])
+  })
+
   it('knows which parent and sub a row belongs to', () => {
     expect(parentOf(base, 'i1')).toBe('pW')
     expect(parentOf(base, 'i3')).toBe('pM')
