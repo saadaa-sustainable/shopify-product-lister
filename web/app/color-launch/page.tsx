@@ -84,6 +84,21 @@ export default function ColorLaunchPage() {
   const [loadingFamilies, setLoadingFamilies] = useState(false)
   const [familyCode, setFamilyCode] = useState('')
 
+  // ── Colour library: every colour the shop already uses, by name → rgb. Typing a name that
+  //    exists fills the value in, so only genuinely new colours need an rgb typed by hand. ──
+  const [library, setLibrary] = useState<Record<string, string>>({})
+  useEffect(() => {
+    let cancelled = false
+    fetch('/api/shopify/colors')
+      .then(r => r.json())
+      .then((d: { colors?: { name: string; rgb: string }[] }) => {
+        if (cancelled || !d.colors) return
+        setLibrary(Object.fromEntries(d.colors.filter(c => c.name && c.rgb).map(c => [c.name.trim().toLowerCase(), c.rgb.trim()])))
+      })
+      .catch(() => { /* typing the value by hand still works */ })
+    return () => { cancelled = true }
+  }, [])
+
   // ── History ──
   const [history, setHistory] = useState<LaunchRun[]>([])
   const [liveProducts, setLiveProducts] = useState<Record<string, LiveProduct>>({})
@@ -184,7 +199,18 @@ export default function ColorLaunchPage() {
 
   // ── Color row helpers ──
   const updateColorRow = (id: string, updates: Partial<ColorRow>) =>
-    setColorRows(rows => rows.map(r => r.id === id ? { ...r, ...updates } : r))
+    setColorRows(rows => rows.map(r => {
+      if (r.id !== id) return r
+      const next = { ...r, ...updates }
+      // Typing the value by hand wins for good; the library never overwrites it again.
+      if (updates.colorValue !== undefined) next.valueAuto = false
+      else if (updates.colorName !== undefined) {
+        const known = library[updates.colorName.trim().toLowerCase()]
+        if (known && (r.valueAuto || !r.colorValue.trim())) { next.colorValue = known; next.valueAuto = true }
+        else if (!known && r.valueAuto) { next.colorValue = ''; next.valueAuto = false }
+      }
+      return next
+    }))
 
   const addColorRow = () => {
     setColorRows(rows => [...rows, newColorRow()])
@@ -453,6 +479,7 @@ export default function ColorLaunchPage() {
           phaseLabels={COLOR_PHASE_LABELS.slice(1)}
           parseRgbPreview={parseRgbPreview}
           getRowFinalSkus={getRowFinalSkus}
+          library={library}
           onToggleSelect={ncToggleSelect}
           onToggleSelectAll={ncToggleSelectAll}
           onToggleShowColorForm={() => setShowColorForm(s => !s)}

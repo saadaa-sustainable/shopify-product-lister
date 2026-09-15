@@ -38,6 +38,8 @@ interface Props {
   phaseLabels: string[]
   // helpers (pure, from page)
   parseRgbPreview: (val: string) => string | null
+  /** Colour name (lower-cased) → rgb, from the colours already used in the shop. */
+  library: Record<string, string>
   getRowFinalSkus: (row: ColorRow) => Record<string, string>
   // handlers
   onToggleSelect: (gid: string) => void
@@ -76,6 +78,7 @@ export function ColorLaunchView({
   phaseLabels,
   parseRgbPreview,
   getRowFinalSkus,
+  library,
   onToggleSelect,
   onToggleSelectAll,
   onToggleShowColorForm,
@@ -155,10 +158,17 @@ export function ColorLaunchView({
                       <p className="text-xs mt-1" style={{ color: 'var(--text-tertiary)', fontVariantNumeric: 'tabular-nums' }}>
                         {colorRows.length} color(s) × {ncSelected.size} product(s) = <strong style={{ color: 'var(--text-link)' }}>{colorRows.length * ncSelected.size} duplicates</strong>
                         {tagPrefix && <span>, prefix: <span className="font-mono" style={{ color: 'var(--text-link)' }}>{tagPrefix}</span></span>}
-                        <span className="block mt-0.5">Expand SKUs to set the colour tag and opening stock per size (blank = 0).</span>
+                        <span className="block mt-0.5">
+                          Expand SKUs to set the colour tag and opening stock per size (blank = 0).
+                          {Object.keys(library).length > 0 && ` A name the shop already uses fills its rgb in from the ${Object.keys(library).length} colours on file.`}
+                        </span>
                       </p>
                     </div>
                   </div>
+
+                  <datalist id="saadaa-colour-library">
+                    {Object.keys(library).map(k => <option key={k} value={k.replace(/\b\w/g, c => c.toUpperCase())} />)}
+                  </datalist>
 
                   {/* Color rows */}
                   <div className="space-y-2">
@@ -206,18 +216,33 @@ export function ColorLaunchView({
                               className="flex-1 min-w-0 text-xs"
                               style={{ padding: '4px 8px' }}
                               aria-label="Color name"
+                              list="saadaa-colour-library"
                             />
 
-                            {/* RGB value */}
-                            <Input
-                              type="text"
-                              value={row.colorValue}
-                              onChange={e => onUpdateColorRow(row.id, { colorValue: e.target.value })}
-                              placeholder="rgb(R,G,B)"
-                              className="w-28 sm:w-36 text-xs font-mono"
-                              style={{ padding: '4px 8px', borderColor: swatch ? undefined : row.colorValue ? 'var(--warning-mid)' : undefined }}
-                              aria-label="Color RGB value"
-                            />
+                            {/* RGB value — filled from the colour library when the name is one
+                                we already sell, and editable either way. */}
+                            <span className="relative flex-shrink-0">
+                              <Input
+                                type="text"
+                                value={row.colorValue}
+                                onChange={e => onUpdateColorRow(row.id, { colorValue: e.target.value })}
+                                placeholder="rgb(R,G,B)"
+                                className="w-28 sm:w-36 text-xs font-mono"
+                                style={{
+                                  padding: '4px 8px',
+                                  paddingRight: row.valueAuto ? 34 : undefined,
+                                  borderColor: row.valueAuto ? 'var(--success-mid)' : swatch ? undefined : row.colorValue ? 'var(--warning-mid)' : undefined,
+                                }}
+                                aria-label="Color RGB value"
+                                title={row.valueAuto ? 'Taken from a colour the shop already uses — edit to override' : undefined}
+                              />
+                              {row.valueAuto && (
+                                <span className="pointer-events-none absolute right-1.5 top-1/2 -translate-y-1/2 text-[9px] font-bold uppercase tracking-wide rounded px-1 py-0.5"
+                                  style={{ background: 'var(--success-bg)', color: 'var(--success-text)' }}>
+                                  auto
+                                </span>
+                              )}
+                            </span>
 
                             {/* SKU suffix */}
                             <Input
