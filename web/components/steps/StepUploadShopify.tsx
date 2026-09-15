@@ -5,6 +5,7 @@ import { useWizard } from '@/context/wizard'
 import type { UploadOutcome } from '@/context/wizard'
 import { suggestTags } from '@/lib/enrichment'
 import { familyCodeFromTags, type FamilySyncResult } from '@/lib/family-variants'
+import type { UploadRun, UploadRunProduct } from '@/lib/upload-history'
 import { loadTaxonomyIndex, type TaxonomyIndex } from '@/lib/taxonomy-index'
 import Card from '@/components/ui/Card'
 import { Button } from '@/components/ui'
@@ -46,6 +47,8 @@ export default function StepUploadShopify() {
   const [error, setError] = useState('')
   const [checking, setChecking] = useState(false)
   const [checkDone, setCheckDone] = useState(false)
+  // One id per batch, so the family step can rewrite the same history entry later.
+  const runIdRef = useRef<string>('')
   const [conflicts, setConflicts] = useState<Array<{ title: string; conflictingSku: string; reason: 'sku_and_title' | 'title_only' }>>([])
   const abortRef = useRef<AbortController | null>(null)
   // Held in a ref so the upload workers read it without re-creating runUpload.
@@ -54,6 +57,8 @@ export default function StepUploadShopify() {
   const [familyPlans, setFamilyPlans] = useState<FamilyPlan[] | null>(null)
   const [familyApplying, setFamilyApplying] = useState(false)
   const batchOutcomesRef = useRef<UploadOutcome[]>([])
+  // rowIndex → family code, kept so the history entry can be rewritten after the family step.
+  const familyByRowRef = useRef<Map<number, string>>(new Map())
 
   useEffect(() => {
     let cancelled = false
@@ -103,7 +108,58 @@ export default function StepUploadShopify() {
     }
   }
 
+
+  /** Stores the finished batch in the shop-level upload history. Fire-and-forget: a history
+   *  write must never fail an upload that already created products. */
+  function recordRun(outcomes: UploadOutcome[], familyByRow: Map<number, string>, plans: FamilyPlan[] | null) {
+    if (!outcomes.length) return
+    const products: UploadRunProduct[] = outcomes.map(o => {
+      const issues = [
+        ...(o.productError ? [o.productError] : []),
+        ...o.metafields.filter(m => m.status === 'error').map(m => `${m.namespace}.${m.key}: ${m.detail}`),
+        ...o.channelsErrors,
+        ...o.categoryErrors,
+      ]
+      return {
+        id: o.shopifyId ? `gid://shopify/Product/${o.shopifyId}` : '',
+        title: o.productName,
+        handle: o.handle ?? '',
+        row: o.rowIndex + 2,
+        status: o.status,
+        family: familyByRow.get(o.rowIndex),
+        metafieldsOk: o.metafields.filter(m => m.status === 'ok').length,
+        metafieldsTotal: o.metafields.length,
+        channels: o.channelsPublished,
+        category: o.categorySet,
+        ...(issues.length ? { issues: issues.slice(0, 8) } : {}),
+      }
+    })
+    const run: UploadRun = {
+      id: runIdRef.current,
+      ts: new Date().toISOString(),
+      user: '',
+      filename: state.filename,
+      rows: outcomes.length,
+      created: outcomes.filter(o => o.status === 'success').length,
+      partial: outcomes.filter(o => o.status === 'partial').length,
+      failed: outcomes.filter(o => o.status === 'error').length,
+      products,
+      families: (plans ?? []).map(p => ({
+        code: p.code,
+        members: p.result?.members ?? p.preview?.members ?? p.newIds.length,
+        updated: p.result?.updated ?? 0,
+        error: p.error,
+      })),
+    }
+    void fetch('/api/shopify/upload-history', {
+      method: 'POST',
+      headers: { 'Content-Type': 'application/json' },
+      body: JSON.stringify({ action: 'record', run }),
+    }).catch(() => {})
+  }
+
   async function runUpload() {
+    runIdRef.current = `${Date.now().toString(36)}${Math.random().toString(36).slice(2, 6)}`
     setCheckDone(false)
     setConflicts([])
     setShowConfirm(false)
@@ -199,6 +255,8 @@ export default function StepUploadShopify() {
     setUploading(false)
 
     const plans = buildFamilyPlans()
+    familyByRowRef.current = familyByRow
+    recordRun(outcomes, familyByRow, plans.length ? plans : null)
     if (plans.length > 0) {
       batchOutcomesRef.current = outcomes
       setFamilyPlans(plans)
@@ -278,6 +336,7 @@ export default function StepUploadShopify() {
     }
     const merged = [...state.keptOutcomes, ...batchOutcomesRef.current].sort((a, b) => a.rowIndex - b.rowIndex)
     dispatch({ type: 'SET_UPLOAD_RESULTS', results: merged })
+    recordRun(batchOutcomesRef.current, familyByRowRef.current, familyPlans)
     setFamilyApplying(false)
   }
 

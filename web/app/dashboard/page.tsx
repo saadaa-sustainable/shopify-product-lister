@@ -10,6 +10,8 @@ import StepUpload from '@/components/steps/StepUpload'
 const StepValidate = dynamic(() => import('@/components/steps/StepValidate'))
 const StepUploadShopify = dynamic(() => import('@/components/steps/StepUploadShopify'))
 const StepResults = dynamic(() => import('@/components/steps/StepResults'))
+// Past uploads, below the wizard — useful at every step, so it is not gated on progress.
+const UploadHistory = dynamic(() => import('@/components/steps/UploadHistory').then(m => m.UploadHistory))
 
 export default function DashboardPage() {
   const { state } = useWizard()
@@ -36,6 +38,7 @@ export default function DashboardPage() {
       {step >= 2 && <StepValidate />}
       {step >= 3 && <StepUploadShopify />}
       {step >= 4 && <StepResults />}
+      <UploadHistory />
     </section>
   )
 }
