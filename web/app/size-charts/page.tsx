@@ -4,6 +4,7 @@ import { Suspense, useEffect, useMemo, useState } from 'react'
 import { useToast } from '@/components/ui/Toast'
 import { useUrlParam } from '@/lib/use-url-param'
 import { gridFromStrings, cellOf } from '@/lib/size-chart-grid'
+import { orderSizes } from '@/lib/size-charts'
 import type { ChartTable } from '@/lib/size-charts'
 import { describe as describeDiff } from '@/lib/size-chart-history'
 import { ChartListView } from '@/components/size-charts/ChartListView'
@@ -14,12 +15,13 @@ import { SizeTablePanel } from '@/components/size-charts/SizeTablePanel'
 import { ResourcePicker } from '@/components/size-charts/ResourcePicker'
 import { HistoryModal } from '@/components/size-charts/HistoryModal'
 import { ProductListModal } from '@/components/size-charts/ProductListModal'
+import { CompareModal } from '@/components/size-charts/CompareModal'
 import { DriftModal } from '@/components/size-charts/DriftModal'
 import { ConfirmWriteModal, ConfirmDeleteModal } from '@/components/size-charts/ConfirmDialogs'
 import {
   type ChartRow, type Payload, type Draft, type HistoryEntry, type Matched, type DriftReport,
   type Busy, type StatusFilter, type SortKey, type PendingWrite, type ProductLite,
-  draftFrom, blankDraft, plural, type ChartTemplate,
+  draftFrom, blankDraft, plural, ruleSummary, type ChartTemplate, type ProductChartHit, type HistorySnap,
 } from '@/components/size-charts/model'
 
 const API = '/api/shopify/size-charts'
@@ -87,6 +89,8 @@ function SizeChartsScreen() {
   const [tableOpen, setTableOpen] = useState(false)
   const [pickerFor, setPickerFor] = useState<number | null>(null)
   const [matched, setMatched] = useState<Matched | null>(null)
+  const [productHits, setProductHits] = useState<ProductChartHit[]>([])
+  const [compare, setCompare] = useState(false)
   const [matching, setMatching] = useState(false)
   const [showMatched, setShowMatched] = useState(false)
   const [history, setHistory] = useState<HistoryEntry[] | null>(null)
@@ -119,6 +123,20 @@ function SizeChartsScreen() {
     return () => { live = false; clearTimeout(t) }
     // eslint-disable-next-line react-hooks/exhaustive-deps
   }, [ruleKey])
+
+  /* Searching a product name finds nothing in the chart list, so ask Shopify which chart that
+     product actually carries and offer it above the rows. */
+  useEffect(() => {
+    const term = q.trim()
+    if (term.length < 3) { setProductHits([]); return }
+    let live = true
+    const t = setTimeout(() => {
+      post<{ products: ProductChartHit[] }>({ action: 'whichchart', id: 'search', q: term })
+        .then(j => { if (live) setProductHits(j.products ?? []) }).catch(() => {})
+    }, 400)
+    return () => { live = false; clearTimeout(t) }
+    // eslint-disable-next-line react-hooks/exhaustive-deps
+  }, [q])
 
   /* The open chart lives in the URL (?chart=<id>, or ?chart=new). Refresh keeps it, Back returns
      to the list, and the sidebar link — which points at the bare path — closes it. */
@@ -244,6 +262,57 @@ function SizeChartsScreen() {
     } catch (e) { fail(e, 'Could not load products') }
   }
 
+  const bulkApply = () => setConfirmWrite({
+    title: `Apply conditions for ${selected.size} charts?`,
+    detail: 'Each selected chart points its matching products at itself. A chart whose products already belong to another chart is skipped, not stolen.',
+    run: run('apply', async () => {
+      let ok = 0
+      const skipped: string[] = []
+      for (const id of selected) {
+        const c = data?.charts.find(x => x.id === id)
+        if (!c || c.deleted || !c.rules.length) { if (c) skipped.push(c.name || c.id); continue }
+        try { await post({ action: 'apply', id, rules: c.rules, match: c.match }); ok++ }
+        catch { skipped.push(c.name || c.id) }
+      }
+      setSelected(new Set())
+      return skipped.length ? `${plural(ok, 'chart')} applied · ${skipped.length} skipped (${skipped.slice(0, 2).join(', ')}${skipped.length > 2 ? '…' : ''})` : `${plural(ok, 'chart')} applied`
+    }, 'Apply failed'),
+  })
+
+  /* One row per cell — long format, so a chart with four measurements and a chart with two both
+     import cleanly into a spreadsheet. */
+  const exportCsv = () => {
+    if (!data) return
+    const esc = (v: string) => `"${String(v).replace(/"/g, '""')}"`
+    const lines = ['chart_id,chart_name,conditions,match,size,measurement,value']
+    for (const c of data.charts) {
+      if (c.deleted) continue
+      const conds = c.rules.map(ruleSummary).join(' | ')
+      for (const size of orderSizes(c.sizes)) {
+        for (const h of c.headers) lines.push([c.id, c.name ?? '', conds, c.match, size, h, c.table?.rows?.[size]?.[h] ?? ''].map(esc).join(','))
+      }
+    }
+    const blob = new Blob([lines.join('\n')], { type: 'text/csv;charset=utf-8' })
+    const url = URL.createObjectURL(blob)
+    const a = document.createElement('a')
+    a.href = url; a.download = `size-charts-${new Date().toISOString().slice(0, 10)}.csv`; a.click()
+    URL.revokeObjectURL(url)
+    show(`Exported ${plural(data.charts.filter(c => !c.deleted).length, 'chart')}`)
+  }
+
+  const markExempt = (ids: string[]) => void run('apply', async () => {
+    await post({ action: 'exempt', id: 'exempt', ids, on: true })
+    setViewing(v => v ? { ...v, count: v.count - ids.length, products: v.products.filter(pr => !ids.includes(pr.id)) } : v)
+    return `${plural(ids.length, 'product')} marked as not needing a chart`
+  }, 'Could not update')()
+
+  const restoreVersion = (snap: HistorySnap) => {
+    if (!draft) return
+    patch({ sizes: orderSizes(Object.keys(snap.rows)).join(', '), headers: snap.headers.join(', '), cells: snap.rows })
+    setShowHistory(false)
+    show('Version loaded — publish to put it on the site')
+  }
+
   const checkDrift = run('drift', async () => {
     const j = await post<DriftReport>({ action: 'drift', id: 'check' })
     setDrift(j)
@@ -277,7 +346,9 @@ function SizeChartsScreen() {
       {confirmWrite && <ConfirmWriteModal write={confirmWrite} onCancel={() => setConfirmWrite(null)} />}
       {confirmDelete && <ConfirmDeleteModal count={confirmDelete.length} busy={busy} onConfirm={deleteCharts} onCancel={() => setConfirmDelete(null)} />}
       {drift && <DriftModal drift={drift} busy={busy} onResync={resync} onClose={() => setDrift(null)} />}
-      {viewing && <ProductListModal title={viewing.name === 'no chart' ? `${plural(viewing.count, 'product')} without a chart` : `${plural(viewing.count, 'product')} using ${viewing.name}`} products={viewing.products} empty="Nothing is pointing at this chart yet." onClose={() => setViewing(null)} />}
+      {viewing && <ProductListModal
+        grouped={viewing.name === 'no chart'} onExempt={viewing.name === 'no chart' ? markExempt : undefined} busy={busy === 'apply'}
+        title={viewing.name === 'no chart' ? `${plural(viewing.count, 'product')} without a chart` : `${plural(viewing.count, 'product')} using ${viewing.name}`} products={viewing.products} empty="Nothing is pointing at this chart yet." onClose={() => setViewing(null)} />}
     </>
   )
 
@@ -291,7 +362,7 @@ function SizeChartsScreen() {
         <EditorHeader draft={draft} busy={busy} dirty={dirty} hasDraft={!!current?.hasDraft} blocked={blocked} deleted={!!current?.deleted} productCount={(current?.products ?? 0) + (current?.productsDraft ?? 0)}
           onBack={close} onName={v => patch({ name: v })}
           onSave={() => submit('save')} onPublish={() => submit('publish')}
-          onHistory={openHistory} onDuplicate={() => duplicate(draft.id)} onDelete={() => setConfirmDelete([draft.id])} />
+          onHistory={openHistory} onCompare={() => setCompare(true)} onDuplicate={() => duplicate(draft.id)} onDelete={() => setConfirmDelete([draft.id])} />
 
         <div className="grid items-start gap-4 sm:gap-5 xl:grid-cols-[minmax(0,1.55fr)_minmax(340px,1fr)]">
           <LayoutPreview grid={grid} name={draft.name} note={draft.note} onEdit={() => setTableOpen(true)} />
@@ -301,7 +372,7 @@ function SizeChartsScreen() {
             onBrowse={setPickerFor} onShowMatched={() => setShowMatched(true)} onApply={applyRules} />
         </div>
 
-        <SizeTablePanel open={tableOpen} draft={draft} onOpenChange={setTableOpen} onDraft={patch} />
+        <SizeTablePanel open={tableOpen} draft={draft} matchedSizes={matched?.sizes} onOpenChange={setTableOpen} onDraft={patch} />
 
         {pickerRule && (pickerRule.kind === 'collection' || pickerRule.kind === 'product') && (
           <ResourcePicker kind={pickerRule.kind} open selected={pickerRule.value ? [pickerRule.value] : []}
@@ -319,7 +390,8 @@ function SizeChartsScreen() {
             }} />
         )}
 
-        {showHistory && <HistoryModal entries={history} onClose={() => setShowHistory(false)} />}
+        {showHistory && <HistoryModal entries={history} onRestore={restoreVersion} onClose={() => setShowHistory(false)} />}
+        {compare && current && data && <CompareModal charts={data.charts} current={current} onClose={() => setCompare(false)} />}
         {showMatched && matched && (
           <ProductListModal title={`${plural(matched.count, 'product')} match these conditions`} products={matched.products} total={matched.count} onClose={() => setShowMatched(false)} />
         )}
@@ -341,6 +413,7 @@ function SizeChartsScreen() {
         onClearSelection={() => setSelected(new Set())}
         onOpen={c => open(c)} onView={viewProducts} onReapply={reapply} onUncovered={showUncovered} onNewFromTemplate={t => open(undefined, t)}
         onDuplicate={c => duplicate(c.id)} onDelete={id => setConfirmDelete([id])} onForget={forget}
+        onBulkApply={bulkApply} onExport={exportCsv} productHits={productHits} onOpenChartId={id => { const c = data?.charts.find(x => x.id === id); if (c) open(c) }}
         onBulkDelete={() => setConfirmDelete([...selected])} onBulkUnpublish={bulkUnpublish}
         onDrift={checkDrift} onRefresh={load} />
     </>

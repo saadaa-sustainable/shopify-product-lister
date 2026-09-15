@@ -31,9 +31,11 @@ export interface ChartRow {
   productsDraft: number
   /** An unpublished edit is waiting for this chart. */
   hasDraft: boolean
+  /** Set when the chart is gone from the theme and only its history remains. */
+  deleted?: { at: string; by: string } | null
 }
 
-interface ProductNode { id: string; title: string; status: string; featuredImage: { url: string } | null; metafield: { value: string } | null }
+interface ProductNode { id: string; title: string; handle: string; productType: string; status: string; featuredImage: { url: string } | null; metafield: { value: string } | null }
 type DraftEntry = ChartTable & { rules?: ChartRule[]; match?: MatchMode }
 type DraftMap = Record<string, DraftEntry>
 
@@ -45,7 +47,7 @@ const PRODUCTS_WITH_CHART_ID = `
   query($a: String) {
     products(first: 250, after: $a, query: "status:ACTIVE OR status:DRAFT") {
       pageInfo { hasNextPage endCursor }
-      nodes { id title status featuredImage { url } metafield(namespace: "custom", key: "data_sizing_id_kiwi") { value } }
+      nodes { id title handle productType status featuredImage { url } metafield(namespace: "custom", key: "data_sizing_id_kiwi") { value } }
     }
   }`
 
@@ -85,6 +87,31 @@ async function allDistinct(client: ShopifyClient, field: 'productTags' | 'produc
 async function shopId(client: ShopifyClient): Promise<string> {
   const d = await client.graphql<{ shop: { id: string } }>(`{ shop { id } }`)
   return d.shop.id
+}
+
+/** Products that will never carry a size chart — bundles, bags, gift boxes. Kept out of the
+ *  "Without a chart" count so the number means "still to do" instead of a permanent 22. */
+const EXEMPT_METAFIELD = { namespace: 'custom', key: 'size_chart_exempt', type: 'json' } as const
+
+async function readExempt(client: ShopifyClient): Promise<string[]> {
+  const d = await client.graphql<{ shop: { metafield: { value: string } | null } }>(
+    `{ shop { metafield(namespace: "${EXEMPT_METAFIELD.namespace}", key: "${EXEMPT_METAFIELD.key}") { value } } }`)
+  const raw = d.shop.metafield?.value
+  if (!raw) return []
+  try { const v = JSON.parse(raw); return Array.isArray(v) ? v.filter((x): x is string => typeof x === 'string') : [] } catch { return [] }
+}
+
+async function writeExempt(client: ShopifyClient, ids: string[]): Promise<void> {
+  const d = await client.graphql<{ metafieldsSet: { userErrors: { message: string }[] } }>(
+    `mutation($m: [MetafieldsSetInput!]!) { metafieldsSet(metafields: $m) { userErrors { message } } }`,
+    { m: [{ ownerId: await shopId(client), ...EXEMPT_METAFIELD, value: JSON.stringify([...new Set(ids)]) }] })
+  const errs = d.metafieldsSet.userErrors
+  if (errs.length) throw new Error(errs.map(e => e.message).join('; '))
+}
+
+/** Storefront product links, so a chart can be checked where shoppers see it. */
+function storeBase(): string {
+  return `https://${process.env.SHOPIFY_STOREFRONT_DOMAIN || 'saadaa.in'}/products/`
 }
 
 async function readDrafts(client: ShopifyClient): Promise<DraftMap> {
@@ -162,6 +189,14 @@ async function unstampProducts(client: ShopifyClient, chartId: string): Promise<
   }
   return hit
 }
+
+interface RawProduct { id: string; title: string; handle?: string; status?: string; featuredImage: { url: string } | null; options?: { name: string; values: string[] }[] }
+interface MatchedProduct { id: string; title: string; handle: string; image: string | null; sizes: string[] }
+/** Carries the size option values too, so the editor can flag sizes the chart is missing. */
+const lite = (p: RawProduct): MatchedProduct => ({
+  id: p.id, title: p.title, handle: p.handle ?? '', image: p.featuredImage?.url ?? null,
+  sizes: (p.options ?? []).filter(o => /size/i.test(o.name)).flatMap(o => o.values),
+})
 
 /** A product belongs to one chart. These are the matched products already carrying a different
  *  chart — the editor shows them in red and publish/apply refuse until the overlap is resolved. */
@@ -254,54 +289,54 @@ function adminBase(): string {
   return store ? `https://admin.shopify.com/store/${store}/products/` : ''
 }
 
-async function matchProducts(client: ShopifyClient, rules: ChartRule[], mode: MatchMode): Promise<{ id: string; title: string; image: string | null }[]> {
-  const sets: Map<string, { id: string; title: string; image: string | null }>[] = []
+async function matchProducts(client: ShopifyClient, rules: ChartRule[], mode: MatchMode): Promise<MatchedProduct[]> {
+  const sets: Map<string, MatchedProduct>[] = []
 
   for (const r of rules) {
-    const found = new Map<string, { id: string; title: string; image: string | null }>()
+    const found = new Map<string, MatchedProduct>()
 
     if (r.kind === 'collection') {
       let cursor: string | null = null
       for (;;) {
-        const d: { collectionByHandle: { products: { pageInfo: { hasNextPage: boolean; endCursor: string }; nodes: { id: string; title: string; status: string; featuredImage: { url: string } | null }[] } } | null } =
+        const d: { collectionByHandle: { products: { pageInfo: { hasNextPage: boolean; endCursor: string }; nodes: RawProduct[] } } | null } =
           await client.graphql(
             `query($h: String!, $a: String) {
                collectionByHandle(handle: $h) {
                  products(first: 250, after: $a) {
                    pageInfo { hasNextPage endCursor }
-                   nodes { id title status featuredImage { url } }
+                   nodes { id title handle status featuredImage { url } options { name values } }
                  }
                }
              }`, { h: r.value.trim(), a: cursor })
         const page = d.collectionByHandle?.products
         if (!page) break
         for (const p of page.nodes) {
-          if (p.status === 'ACTIVE') found.set(p.id, { id: p.id, title: p.title, image: p.featuredImage?.url ?? null })
+          if (p.status === 'ACTIVE') found.set(p.id, lite(p))
         }
         if (!page.pageInfo.hasNextPage) break
         cursor = page.pageInfo.endCursor
       }
     } else if (r.kind === 'product') {
-      const d = await client.graphql<{ productByHandle: { id: string; title: string; status: string; featuredImage: { url: string } | null } | null }>(
-        `query($h: String!) { productByHandle(handle: $h) { id title status featuredImage { url } } }`,
+      const d = await client.graphql<{ productByHandle: RawProduct | null }>(
+        `query($h: String!) { productByHandle(handle: $h) { id title handle status featuredImage { url } options { name values } } }`,
         { h: r.value.trim() })
       const p = d.productByHandle
-      if (p && p.status === 'ACTIVE') found.set(p.id, { id: p.id, title: p.title, image: p.featuredImage?.url ?? null })
+      if (p && p.status === 'ACTIVE') found.set(p.id, lite(p))
     } else {
       const term = ruleTerm(r)
       if (!term) { sets.push(found); continue }
       const q = r.kind === 'all' ? 'status:ACTIVE' : `status:ACTIVE AND ${term}`
       let cursor: string | null = null
       for (;;) {
-        const d: { products: { pageInfo: { hasNextPage: boolean; endCursor: string }; nodes: { id: string; title: string; featuredImage: { url: string } | null }[] } } =
+        const d: { products: { pageInfo: { hasNextPage: boolean; endCursor: string }; nodes: RawProduct[] } } =
           await client.graphql(
             `query($q: String!, $a: String) {
                products(first: 250, query: $q, after: $a) {
                  pageInfo { hasNextPage endCursor }
-                 nodes { id title featuredImage { url } }
+                 nodes { id title handle featuredImage { url } options { name values } }
                }
              }`, { q, a: cursor })
-        for (const p of d.products.nodes) found.set(p.id, { id: p.id, title: p.title, image: p.featuredImage?.url ?? null })
+        for (const p of d.products.nodes) found.set(p.id, lite(p))
         if (!d.products.pageInfo.hasNextPage) break
         cursor = d.products.pageInfo.endCursor
       }
@@ -314,7 +349,7 @@ async function matchProducts(client: ShopifyClient, rules: ChartRule[], mode: Ma
     const [first, ...rest] = sets
     return [...first.values()].filter(p => rest.every(s => s.has(p.id)))
   }
-  const union = new Map<string, { id: string; title: string; image: string | null }>()
+  const union = new Map<string, MatchedProduct>()
   for (const s of sets) for (const [k, v] of s) union.set(k, v)
   return [...union.values()]
 }
@@ -384,6 +419,26 @@ export async function GET() {
   }).sort((a, b) => Number(b.hasDraft) - Number(a.hasDraft) || b.products - a.products || a.id.localeCompare(b.id))
   rows.push(...deletedRows)
 
+  /* Two live charts whose conditions carry the same term will fight over the same products; the
+     list warns here instead of letting Publish fail with a conflict. */
+  const ruleKey = (r: ChartRule) => r.kind === 'all' ? 'all products' : `${r.kind}:${r.value.trim().toLowerCase()}`
+  const byRule = new Map<string, string[]>()
+  for (const row of rows) {
+    if (row.deleted) continue
+    for (const r of row.rules) byRule.set(ruleKey(r), [...(byRule.get(ruleKey(r)) ?? []), row.id])
+  }
+  const overlaps: Record<string, { id: string; name: string; rule: string }[]> = {}
+  for (const [rule, ids] of byRule) {
+    if (ids.length < 2) continue
+    for (const id of ids) {
+      overlaps[id] = [...(overlaps[id] ?? []), ...ids.filter(x => x !== id).map(x => ({ id: x, name: rows.find(r => r.id === x)?.name || x, rule }))]
+    }
+  }
+
+  const exempt = await readExempt(client).catch(() => [] as string[])
+  const exemptSet = new Set(exempt)
+  const uncoveredReal = products.filter(p => p.status === 'ACTIVE' && !(p.metafield?.value ?? '').trim() && !exemptSet.has(p.id)).length
+
   const dangling = [...byChart.keys()].filter(id => !(id in charts))
     .map(id => ({ id, products: byChart.get(id) ?? 0 }))
 
@@ -393,7 +448,9 @@ export async function GET() {
     charts: rows,
     dangling,
     productsTotal: activeTotal,
-    productsUnassigned: unassigned,
+    productsUnassigned: uncoveredReal,
+    productsExempt: exempt.length,
+    overlaps,
   })
 }
 
@@ -405,14 +462,14 @@ export async function POST(req: Request) {
   if (!sessionUser && !isCron) return NextResponse.json({ error: 'Unauthorized' }, { status: 401 })
   const user = sessionUser ?? { name: 'Nightly job', role: 'system' }
 
-  const body = (await req.json()) as { action?: unknown; id?: unknown; table?: unknown; rules?: unknown; match?: unknown; kind?: unknown; q?: unknown }
+  const body = (await req.json()) as { action?: unknown; id?: unknown; table?: unknown; rules?: unknown; match?: unknown; kind?: unknown; q?: unknown; ids?: unknown; on?: unknown }
   const action = typeof body.action === 'string' ? body.action : 'save'
   const id = typeof body.id === 'string' ? body.id.trim() : ''
   const mode: MatchMode = body.match === 'all' ? 'all' : 'any'
   const rules = Array.isArray(body.rules)
     ? (body.rules as ChartRule[]).filter(r => r?.kind && typeof r.value === 'string' && r.value.trim())
     : []
-  if (!id && action !== 'drift' && action !== 'resync' && action !== 'reapply' && action !== 'suggest') return NextResponse.json({ error: 'Missing chart id' }, { status: 400 })
+  if (!id && action !== 'drift' && action !== 'resync' && action !== 'reapply' && action !== 'suggest' && action !== 'exempt' && action !== 'whichchart') return NextResponse.json({ error: 'Missing chart id' }, { status: 400 })
 
 
   if (isCron && action !== 'reapply') return NextResponse.json({ error: 'The scheduled job may only re-apply' }, { status: 403 })
@@ -461,10 +518,40 @@ export async function POST(req: Request) {
   /* uncovered — active products with no chart at all, so the gap is a list, not a number. */
   if (action === 'uncovered') {
     const base = adminBase()
+    const exempt = new Set(await readExempt(client).catch(() => [] as string[]))
     const rows = (await allProducts(client))
-      .filter(p => p.status === 'ACTIVE' && !(p.metafield?.value ?? '').trim())
-      .map(p => ({ id: p.id, title: p.title, status: p.status, image: p.featuredImage?.url ?? null, adminUrl: base ? base + p.id.split('/').pop() : null }))
+      .filter(p => p.status === 'ACTIVE' && !(p.metafield?.value ?? '').trim() && !exempt.has(p.id))
+      .map(p => ({ id: p.id, title: p.title, status: p.status, productType: p.productType || 'Uncategorised',
+        image: p.featuredImage?.url ?? null, adminUrl: base ? base + p.id.split('/').pop() : null, storeUrl: storeBase() + p.handle }))
     return NextResponse.json({ count: rows.length, products: rows.slice(0, 250) })
+  }
+
+  /* exempt — mark products as never needing a chart (bundles, bags, gift boxes), or put them back. */
+  if (action === 'exempt') {
+    const ids = Array.isArray(body.ids) ? (body.ids as unknown[]).filter((x): x is string => typeof x === 'string') : []
+    if (!ids.length) return NextResponse.json({ error: 'No products given' }, { status: 400 })
+    const on = body.on !== false
+    const current = await readExempt(client)
+    await writeExempt(client, on ? [...current, ...ids] : current.filter(x => !ids.includes(x)))
+    void logChange(user.name, user.role, on ? 'Marked as needing no size chart' : 'Size chart needed again', `${ids.length} product(s)`)
+    return NextResponse.json({ ok: true })
+  }
+
+  /* whichchart — "which chart does this product use?". The list search reads chart names and
+     conditions only, so a product title finds nothing there. */
+  if (action === 'whichchart') {
+    const term = typeof body.q === 'string' ? body.q.trim() : ''
+    if (term.length < 3) return NextResponse.json({ products: [] })
+    const base = adminBase()
+    const d = await client.graphql<{ products: { nodes: { id: string; title: string; handle: string; featuredImage: { url: string } | null; metafield: { value: string } | null }[] } }>(
+      `query($q: String!) { products(first: 8, query: $q) {
+         nodes { id title handle featuredImage { url } metafield(namespace: "custom", key: "data_sizing_id_kiwi") { value } } } }`,
+      { q: `title:*${term}* OR handle:*${term}*` })
+    return NextResponse.json({ products: d.products.nodes.map(p => ({
+      id: p.id, title: p.title, image: p.featuredImage?.url ?? null,
+      chartId: (p.metafield?.value ?? '').trim() || null,
+      adminUrl: base ? base + p.id.split('/').pop() : null, storeUrl: storeBase() + p.handle,
+    })) })
   }
 
   /* assigned — the products actually carrying this chart id. Not the same question as `match`,
@@ -478,8 +565,10 @@ export async function POST(req: Request) {
         id: p.id,
         title: p.title,
         status: p.status,
+        productType: p.productType || 'Uncategorised',
         image: p.featuredImage?.url ?? null,
         adminUrl: base ? base + p.id.split('/').pop() : null,
+        storeUrl: storeBase() + p.handle,
       }))
     return NextResponse.json({ count: rows.length, products: rows.slice(0, 250) })
   }
@@ -506,8 +595,10 @@ export async function POST(req: Request) {
     const base = adminBase()
     return NextResponse.json({
       count: matched.length,
-      products: matched.slice(0, 60).map(p => ({ ...p, adminUrl: base ? base + p.id.split('/').pop() : null })),
+      products: matched.slice(0, 60).map(p => ({ ...p, adminUrl: base ? base + p.id.split('/').pop() : null, storeUrl: storeBase() + p.handle })),
       conflicts: await conflictsFor(client, id, matched),
+      /* Every size the matched products actually sell, so the editor can offer the missing rows. */
+      sizes: [...new Set(matched.flatMap(p => p.sizes))],
     })
   }
 

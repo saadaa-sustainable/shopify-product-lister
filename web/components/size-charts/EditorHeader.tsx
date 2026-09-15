@@ -1,6 +1,6 @@
 'use client'
 
-import { ArrowLeft, Save, Upload, History as HistoryIcon, MoreHorizontal, Trash2, Copy } from 'lucide-react'
+import { ArrowLeft, Save, Upload, History as HistoryIcon, MoreHorizontal, Trash2, Copy, Columns2 } from 'lucide-react'
 import { Button } from '@/components/ui/Button'
 import { Spinner } from '@/components/ui/Spinner'
 import { DropdownMenu, DropdownMenuTrigger, DropdownMenuContent, DropdownMenuItem, DropdownMenuSeparator } from '@/components/ui/DropdownMenu'
@@ -21,6 +21,7 @@ interface Props {
   onSave: () => void
   onPublish: () => void
   onHistory: () => void
+  onCompare: () => void
   onDuplicate: () => void
   onDelete: () => void
 }
@@ -28,7 +29,7 @@ interface Props {
 /** Sticky bar: where you are, what this chart is called, its state, and the two writes.
  *  The name is edited in place — a chart's title is the first thing anyone changes, and a
  *  separate field for it pushed the actual chart below the fold. */
-export function EditorHeader({ draft, busy, dirty, hasDraft, blocked, deleted, productCount, onBack, onName, onSave, onPublish, onHistory, onDuplicate, onDelete }: Props) {
+export function EditorHeader({ draft, busy, dirty, hasDraft, blocked, deleted, productCount, onBack, onName, onSave, onPublish, onHistory, onCompare, onDuplicate, onDelete }: Props) {
   /* Save only when something changed; Publish when something changed OR a saved draft is
      waiting. A published chart with nothing pending has nothing to write, so both go quiet. */
   const canSave = draft.isNew || dirty
@@ -83,6 +84,7 @@ export function EditorHeader({ draft, busy, dirty, hasDraft, blocked, deleted, p
             </DropdownMenuTrigger>
             <DropdownMenuContent align="end">
               {!draft.isNew && <DropdownMenuItem onSelect={onHistory}><HistoryIcon className="h-4 w-4" /> History</DropdownMenuItem>}
+              {!draft.isNew && <DropdownMenuItem onSelect={onCompare}><Columns2 className="h-4 w-4" /> Compare with another chart</DropdownMenuItem>}
               {!draft.isNew && <DropdownMenuItem onSelect={onDuplicate}><Copy className="h-4 w-4" /> Duplicate</DropdownMenuItem>}
               {!draft.isNew && <DropdownMenuSeparator />}
               <DropdownMenuItem onSelect={onDelete} disabled={draft.isNew}

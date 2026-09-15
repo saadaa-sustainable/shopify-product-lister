@@ -1,12 +1,12 @@
 'use client'
 
-import { Eye, MoreHorizontal, Copy, Trash2, Pencil, CircleDot, RotateCcw, XCircle } from 'lucide-react'
+import { Eye, MoreHorizontal, Copy, Trash2, Pencil, CircleDot, RotateCcw, XCircle, AlertTriangle } from 'lucide-react'
 import { Button } from '@/components/ui/Button'
 import { Checkbox } from '@/components/ui/Checkbox'
 import { Spinner } from '@/components/ui/Spinner'
 import { DropdownMenu, DropdownMenuTrigger, DropdownMenuContent, DropdownMenuItem, DropdownMenuSeparator } from '@/components/ui/DropdownMenu'
 import { orderSizes } from '@/lib/size-charts'
-import { type ChartRow, ago, chipFor, ruleSummary, plural, TOOLBTN } from './model'
+import { type ChartRow, type Overlap, ago, chipFor, ruleSummary, plural, TOOLBTN } from './model'
 
 interface Props {
   chart: ChartRow
@@ -19,12 +19,14 @@ interface Props {
   onDuplicate: () => void
   onDelete: () => void
   onForget: () => void
+  /** Other live charts whose conditions carry one of these terms. */
+  overlaps?: Overlap[]
 }
 
 /** One chart. Reads left to right as: what it is → what it covers → how many it reaches → when.
  *  The row itself opens the editor on click; the title stays a real button so the keyboard and a
  *  screen reader have a proper control. Secondary actions live in an overflow so the row is quiet. */
-export function ChartListRow({ chart: c, selected, viewing, busy, onToggle, onOpen, onView, onDuplicate, onDelete, onForget }: Props) {
+export function ChartListRow({ chart: c, selected, viewing, busy, overlaps, onToggle, onOpen, onView, onDuplicate, onDelete, onForget }: Props) {
   const hasProducts = c.products > 0 || c.productsDraft > 0
   const when = ago(c.updatedAt)
 
@@ -46,6 +48,12 @@ export function ChartListRow({ chart: c, selected, viewing, busy, onToggle, onOp
           {c.hasDraft && (
             <span className="inline-flex items-center gap-1 rounded-full bg-[var(--warning-bg)] px-2 py-0.5 text-[11px] font-semibold text-[var(--warning-text)]">
               <CircleDot className="h-3 w-3" /> Draft
+            </span>
+          )}
+          {overlaps && overlaps.length > 0 && (
+            <span className="inline-flex items-center gap-1 rounded-full bg-[var(--warning-bg)] px-2 py-0.5 text-[11px] font-semibold text-[var(--warning-text)]"
+              title={`Same condition as ${overlaps.map(o => `${o.name} (${o.rule})`).join(', ')} — publishing either will fight over the same products`}>
+              <AlertTriangle className="h-3 w-3" /> Overlaps {overlaps.length === 1 ? overlaps[0].name : `${overlaps.length} charts`}
             </span>
           )}
           {c.deleted && (

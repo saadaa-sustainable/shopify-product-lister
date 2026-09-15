@@ -1,7 +1,7 @@
 'use client'
 
 import { useEffect, useRef, useState } from 'react'
-import { Search, Plus, RotateCcw, Wrench, AlertTriangle, Ruler, Repeat, ChevronDown, LayoutTemplate } from 'lucide-react'
+import { Search, Plus, RotateCcw, Wrench, AlertTriangle, Ruler, Repeat, ChevronDown, LayoutTemplate, Download, Copy } from 'lucide-react'
 import { Button } from '@/components/ui/Button'
 import { Checkbox } from '@/components/ui/Checkbox'
 import { Spinner } from '@/components/ui/Spinner'
@@ -11,7 +11,7 @@ import Skeleton from '@/components/ui/Skeleton'
 import { type ChartTemplate, TEMPLATES } from './model'
 import { StatTiles } from './StatTiles'
 import { ChartListRow } from './ChartListRow'
-import { type ChartRow, type Payload, type StatusFilter, type SortKey, type Busy, CARD, FIELD, TOOLBTN, plural } from './model'
+import { type ChartRow, type Payload, type StatusFilter, type SortKey, type Busy, type ProductChartHit, CARD, FIELD, TOOLBTN, plural } from './model'
 
 interface Props {
   data: Payload | null
@@ -41,6 +41,11 @@ interface Props {
   onUncovered: () => void
   onNewFromTemplate: (t: ChartTemplate) => void
   onForget: (id: string) => void
+  onBulkApply: () => void
+  onExport: () => void
+  /** Products matching the search box — the list itself only searches charts. */
+  productHits: ProductChartHit[]
+  onOpenChartId: (id: string) => void
 }
 
 /** "New chart" with a template picker hanging off it: blank, or one of the size runs we use. */
@@ -97,6 +102,9 @@ export function ChartListView(p: Props) {
         <div className="flex w-full items-center gap-1.5 sm:w-auto sm:gap-2">
           <Button size="sm" variant="secondary" className={TOOLBTN + ' flex-1 sm:flex-none'} onClick={p.onDrift} disabled={!data || !!p.busy}>
             {p.busy === 'drift' ? <Spinner /> : <Wrench className="h-4 w-4" />} <span><span className="hidden sm:inline">Check </span>drift</span>
+          </Button>
+          <Button size="sm" variant="secondary" className={TOOLBTN + ' flex-1 sm:flex-none'} onClick={p.onExport} disabled={!data} title="Every chart as one CSV — backup, or the shape vendors send back">
+            <Download className="h-4 w-4" /> <span className="hidden sm:inline">Export</span>
           </Button>
           <Button size="sm" variant="secondary" className={TOOLBTN + ' flex-1 sm:flex-none'} onClick={p.onRefresh} disabled={!data}>
             <RotateCcw className="h-4 w-4" /> Refresh
@@ -169,6 +177,9 @@ export function ChartListView(p: Props) {
               <Checkbox aria-label="Clear chart selection" checked onChange={p.onClearSelection} />
               <span className="text-[13px] font-semibold">{p.selected.size} selected</span>
               <span className="mx-1 h-4 w-px bg-[var(--border-mid)]" />
+              <Button variant="secondary" size="sm" className={TOOLBTN} onClick={p.onBulkApply} disabled={!!p.busy}>
+                <Copy className="h-3.5 w-3.5" /> Apply rules
+              </Button>
               <Button variant="secondary" size="sm" className={TOOLBTN} onClick={p.onBulkUnpublish} disabled={!!p.busy}>Unpublish</Button>
               <Button variant="danger" size="sm" className={TOOLBTN} onClick={p.onBulkDelete} disabled={!!p.busy}>Delete</Button>
             </div>
@@ -179,8 +190,29 @@ export function ChartListView(p: Props) {
             </div>
           )}
 
+          {p.productHits.length > 0 && (
+            <div className="border-b border-[var(--border-soft)] bg-[var(--info-bg)]/40 px-3 py-2 sm:px-4">
+              <p className="mb-1.5 text-[11px] font-bold uppercase tracking-[0.1em] text-[var(--text-tertiary)]">Products matching “{p.q}”</p>
+              <div className="flex flex-wrap gap-1.5">
+                {p.productHits.map(h => {
+                  const chart = h.chartId ? data?.charts.find(c => c.id === h.chartId) : undefined
+                  return (
+                    <button key={h.id} type="button" disabled={!chart} onClick={() => chart && p.onOpenChartId(chart.id)}
+                      className="inline-flex items-center gap-1.5 rounded-md border border-[var(--border-soft)] bg-[var(--bg-white)] py-0.5 pl-0.5 pr-2 text-[12px] text-[var(--text-primary)] disabled:opacity-60">
+                      {h.image ? <img src={h.image} alt="" className="h-6 w-6 rounded object-cover" /> : <span className="h-6 w-6 rounded bg-[var(--bg-muted)]" />}
+                      <span className="max-w-[16rem] truncate">{h.title}</span>
+                      <span className={chart ? 'text-[var(--text-link)]' : 'text-[var(--text-tertiary)]'}>
+                        {chart ? `→ ${chart.name || chart.id}` : '→ no chart'}
+                      </span>
+                    </button>
+                  )
+                })}
+              </div>
+            </div>
+          )}
+
           {p.rows.map(c => (
-            <ChartListRow key={c.id} chart={c}
+            <ChartListRow key={c.id} chart={c} overlaps={data?.overlaps?.[c.id]}
               selected={p.selected.has(c.id)} viewing={p.viewingId === c.id} busy={!!p.busy}
               onToggle={() => p.onToggle(c.id)} onOpen={() => p.onOpen(c)} onView={() => p.onView(c)}
               onDuplicate={() => p.onDuplicate(c)} onDelete={() => p.onDelete(c.id)} onForget={() => p.onForget(c.id)} />

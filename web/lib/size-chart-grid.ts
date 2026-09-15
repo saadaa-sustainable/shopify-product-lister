@@ -188,3 +188,35 @@ export function importTable(text: string): ImportResult {
   if (!sizes.length) return { ok: false, error: 'No size rows found' }
   return { ok: true, grid: { sizes, headers, cells } }
 }
+
+export interface Anomaly { size: string; header: string; prev: string; value: string }
+
+/** Measurements should grow with the size run. A value that drops is nearly always a typo
+ *  (32" then 30"), and it is the one error a shopper spots immediately. Ranges compare on their
+ *  first number; anything without a number is skipped rather than guessed at. */
+export function anomalies(g: Grid, ordered: string[]): Anomaly[] {
+  const num = (v: string) => { const m = /(\d+(?:\.\d+)?)/.exec(v || ''); return m ? parseFloat(m[1]) : null }
+  const run = ordered.filter(s => g.sizes.includes(s))
+  const out: Anomaly[] = []
+  for (const h of g.headers) {
+    let prevSize = '', prevVal = '', prev: number | null = null
+    for (const s of run) {
+      const raw = cellOf(g, s, h), n = num(raw)
+      if (n === null) continue
+      if (prev !== null && n < prev) out.push({ size: s, header: h, prev: `${prevSize} ${prevVal}`.trim(), value: raw })
+      prev = n; prevVal = raw; prevSize = s
+    }
+  }
+  return out
+}
+
+/** Apply a transform to every value — used by the cm → inches button. */
+export function mapCells(g: Grid, fn: (v: string) => string): Grid {
+  const cells: Cells = {}
+  for (const s of g.sizes) {
+    const line: Record<string, string> = {}
+    for (const h of g.headers) { const v = cellOf(g, s, h); if (v) line[h] = fn(v) }
+    cells[s] = line
+  }
+  return { ...g, cells }
+}

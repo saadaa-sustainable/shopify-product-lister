@@ -27,6 +27,10 @@ export interface Payload {
   dangling: { id: string; products: number }[]
   productsTotal: number
   productsUnassigned: number
+  /** Products marked as never needing a chart. */
+  productsExempt?: number
+  /** chart id -> other live charts whose conditions carry the same term. */
+  overlaps?: Record<string, Overlap[]>
 }
 
 /** What the editor holds. Sizes and headers stay comma strings because the bulk fields edit
@@ -43,21 +47,23 @@ export interface Draft {
   isNew: boolean
 }
 
+export interface HistorySnap { headers: string[]; rows: Record<string, Record<string, string>>; name?: string; note?: string }
+
 export interface HistoryEntry {
   at: string
   by: string
   action: string
   changes: string[]
-  before: { headers: string[]; rows: Record<string, Record<string, string>>
-  products?: { id: string; title: string; adminUrl?: string | null; image?: string | null }[]
-} | null
-  after: { headers: string[]; rows: Record<string, Record<string, string>> } | null
+  before: HistorySnap | null
+  after: HistorySnap | null
   products?: { id: string; title: string; adminUrl?: string | null; image?: string | null }[]
 }
 
-export interface ProductLite { id: string; title: string; image: string | null; adminUrl: string | null; status?: string }
+export interface ProductLite { id: string; title: string; image: string | null; adminUrl: string | null; status?: string; productType?: string; storeUrl?: string }
+export interface ProductChartHit { id: string; title: string; image: string | null; chartId: string | null; adminUrl: string | null; storeUrl?: string }
 export type Conflict = { id: string; title: string; chartId: string; chartName: string; adminUrl: string | null }
-export type Matched = { count: number; products: ProductLite[]; conflicts: Conflict[] }
+export type Matched = { count: number; products: ProductLite[]; conflicts: Conflict[]; sizes?: string[] }
+export type Overlap = { id: string; name: string; rule: string }
 export type DriftReport = { count: number; products: { id: string; title: string; chartId: string; reason: string }[] }
 
 export type Busy = null | 'save' | 'publish' | 'apply' | 'delete' | 'drift' | 'resync' | 'duplicate' | 'unpublish'

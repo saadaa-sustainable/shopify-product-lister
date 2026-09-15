@@ -2,7 +2,7 @@
 
 import { Modal } from '@/components/ui/Modal'
 import { Spinner } from '@/components/ui/Spinner'
-import { ExternalLink } from 'lucide-react'
+import { ExternalLink, RotateCcw } from 'lucide-react'
 import { type HistoryEntry, ago } from './model'
 
 const stamp = (iso: string) => new Date(iso).toLocaleString('en-IN', { day: '2-digit', month: 'short', year: 'numeric', hour: '2-digit', minute: '2-digit', hour12: true, timeZone: 'Asia/Kolkata' })
@@ -41,7 +41,7 @@ function MiniTable({ tbl, other }: { tbl: NonNullable<HistoryEntry['before']>; o
 
 /** A timeline of publishes with what changed each time. Draft saves are not logged: they do not
  *  change the site, so they are not a change. */
-export function HistoryModal({ entries, onClose }: { entries: HistoryEntry[] | null; onClose: () => void }) {
+export function HistoryModal({ entries, onRestore, onClose }: { entries: HistoryEntry[] | null; onRestore?: (snap: NonNullable<HistoryEntry['after']>) => void; onClose: () => void }) {
   return (
     <Modal open onClose={onClose} title="History" width={640}>
       {!entries && <div className="flex justify-center py-10"><Spinner /></div>}
@@ -56,6 +56,12 @@ export function HistoryModal({ entries, onClose }: { entries: HistoryEntry[] | n
               <div className="flex flex-wrap items-baseline gap-x-2 gap-y-1">
                 <span className={`rounded-full px-2 py-0.5 text-[11px] font-semibold capitalize ${TONE[h.action] ?? 'bg-[var(--bg-muted)] text-[var(--text-secondary)]'}`}>{h.action}</span>
                 <span className="text-[13px] font-medium text-[var(--text-primary)]">{h.by}</span>
+                {onRestore && h.after && Object.keys(h.after.rows || {}).length > 0 && (
+                  <button type="button" onClick={() => onRestore(h.after!)} title="Load these measurements back into the editor"
+                    className="inline-flex items-center gap-1 rounded-md border border-[var(--border-soft)] px-2 py-0.5 text-[11px] font-semibold text-[var(--text-secondary)] hover:bg-[var(--bg-page-alt)]">
+                    <RotateCcw className="h-3 w-3" /> Restore
+                  </button>
+                )}
                 <span className="ml-auto text-right text-[11.5px] tabular-nums text-[var(--text-tertiary)]">
                   {stamp(h.at)} <span className="text-[var(--text-tertiary)]/70">IST · {ago(h.at)}</span>
                 </span>

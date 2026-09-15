@@ -1,4 +1,4 @@
-import { cleanCell,
+import { anomalies, mapCells, cleanCell,
   gridFromStrings, cellOf, insertRow, deleteRow, insertCol, deleteCol,
   renameSize, renameHeader, swapRows, swapCols, clearValues, toTsv, pasteBlock, importTable,
 } from '@/lib/size-chart-grid'
@@ -107,5 +107,27 @@ describe('cleanCell', () => {
     expect(cleanCell('27"')).toBe('27"')
     expect(cleanCell('Free size')).toBe('Free size')
     expect(cleanCell('')).toBe('')
+  })
+})
+
+describe('anomalies + mapCells', () => {
+  const g = gridFromStrings('S, M, L', 'WAIST, HIP', {
+    S: { WAIST: '29" - 31"', HIP: '35"' },
+    M: { WAIST: '32" - 34"', HIP: '34"' },   // hip shrinks — the typo we want caught
+    L: { WAIST: '35" - 37"', HIP: '39"' },
+  })
+  it('flags a measurement that gets smaller as the size goes up', () => {
+    const out = anomalies(g, ['S', 'M', 'L'])
+    expect(out).toHaveLength(1)
+    expect(out[0]).toMatchObject({ size: 'M', header: 'HIP', value: '34"' })
+  })
+  it('leaves a clean run alone and ignores non-numeric cells', () => {
+    const clean = gridFromStrings('S, M', 'WAIST', { S: { WAIST: '29"' }, M: { WAIST: 'Free size' } })
+    expect(anomalies(clean, ['S', 'M'])).toEqual([])
+  })
+  it('maps every cell, leaving the shape untouched', () => {
+    const out = mapCells(g, v => v.replace(/"/g, ''))
+    expect(cellOf(out, 'S', 'WAIST')).toBe('29 - 31')
+    expect(out.sizes).toEqual(g.sizes)
   })
 })

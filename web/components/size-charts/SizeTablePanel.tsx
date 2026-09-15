@@ -1,11 +1,12 @@
 'use client'
 
 import { useEffect, useRef, useState } from 'react'
-import { X, Maximize2, Minimize2, Download } from 'lucide-react'
+import { X, Maximize2, Minimize2, Download, Ruler, Plus } from 'lucide-react'
 import { Sheet } from '@/components/ui/Sheet'
 import { Button } from '@/components/ui/Button'
 import { useToast } from '@/components/ui/Toast'
 import * as G from '@/lib/size-chart-grid'
+import { cmToInches, orderSizes } from '@/lib/size-charts'
 import { MeasureGrid } from './MeasureGrid'
 import { GridContextMenu, type GridMenuState } from './GridContextMenu'
 import { ImportTableModal } from './ImportTableModal'
@@ -14,6 +15,8 @@ import { type Draft, FIELD, TOOLBTN, EYEBROW } from './model'
 interface Props {
   open: boolean
   draft: Draft
+  /** Sizes the matched products actually sell — the chart is asked to cover them. */
+  matchedSizes?: string[]
   onOpenChange: (open: boolean) => void
   onDraft: (patch: Partial<Draft>) => void
 }
@@ -21,7 +24,7 @@ interface Props {
 /** Everything editable about the table, in a side panel — the same shape Kiwi uses. The page
  *  behind it shows the chart read-only; this is where it changes. Edits are kept in the draft;
  *  Save and Publish at the top of the page are what write to Shopify. */
-export function SizeTablePanel({ open, draft, onOpenChange, onDraft }: Props) {
+export function SizeTablePanel({ open, draft, matchedSizes, onOpenChange, onDraft }: Props) {
   const { show } = useToast()
   const [wide, setWide] = useState(false)
   const [menu, setMenu] = useState<GridMenuState | null>(null)
@@ -53,6 +56,11 @@ export function SizeTablePanel({ open, draft, onOpenChange, onDraft }: Props) {
   }, [open])
 
   const close = () => { onOpenChange(false); setWide(false); setMenu(null) }
+
+  /* A vendor chart arrives in cm; one button converts the whole grid and undo puts it back. */
+  const toInches = () => { commit(G.mapCells(grid, cmToInches)); show('Converted to inches') }
+  const problems = G.anomalies(grid, orderSizes(grid.sizes))
+  const missing = orderSizes((matchedSizes ?? []).filter(s => !grid.sizes.includes(s.toUpperCase()) && !grid.sizes.includes(s)))
 
   const copy = async () => {
     try { await navigator.clipboard.writeText(G.toTsv(grid)); show('Table copied') }
@@ -101,10 +109,36 @@ export function SizeTablePanel({ open, draft, onOpenChange, onDraft }: Props) {
             </label>
           </div>
 
+          {missing.length > 0 && (
+            <div className="flex flex-wrap items-center gap-2 rounded-xl border border-[var(--info-bg)] bg-[var(--info-bg)]/50 px-3.5 py-2.5 text-[12.5px] text-[var(--text-secondary)]">
+              <span className="flex-1">Matching products also sell <b className="text-[var(--text-primary)]">{missing.join(', ')}</b>. Shoppers on those sizes see an empty chip.</span>
+              <Button size="sm" variant="secondary" className={TOOLBTN}
+                onClick={() => { commit(G.gridFromStrings(orderSizes([...grid.sizes, ...missing]).join(', '), grid.headers.join(', '), grid.cells)); show(`Added ${missing.join(', ')}`) }}>
+                <Plus className="h-3.5 w-3.5" /> Add {missing.length === 1 ? 'row' : 'rows'}
+              </Button>
+            </div>
+          )}
+
+          {problems.length > 0 && (
+            <div role="alert" className="rounded-xl border border-[var(--warning-border)] bg-[var(--warning-bg)] px-3.5 py-2.5 text-[12.5px] text-[var(--warning-text)]">
+              <p className="font-semibold">{problems.length === 1 ? 'One measurement gets smaller as the size goes up' : `${problems.length} measurements get smaller as the size goes up`} — usually a typo.</p>
+              <ul className="mt-1 space-y-0.5">
+                {problems.slice(0, 5).map((a, i) => <li key={i}>· {a.size} · {a.header}: {a.value} after {a.prev}</li>)}
+                {problems.length > 5 && <li className="opacity-80">… and {problems.length - 5} more</li>}
+              </ul>
+            </div>
+          )}
+
           <div>
             <div className="mb-2 flex flex-wrap items-baseline justify-between gap-2">
               <span className="text-[12.5px] font-medium text-[var(--text-secondary)]">Values <span className="font-normal text-[var(--text-tertiary)]">· inches; the storefront converts to cm</span></span>
-              <span className="text-[11px] text-[var(--text-tertiary)]">Paste a block from Excel or Sheets into any cell</span>
+              <span className="flex items-center gap-2 text-[11px] text-[var(--text-tertiary)]">
+                <button type="button" onClick={toInches} title="Vendor chart in centimetres? Convert every value once — ⌘Z undoes it"
+                  className="inline-flex items-center gap-1 rounded-md border border-[var(--border-soft)] px-2 py-1 font-semibold text-[var(--text-secondary)] hover:bg-[var(--bg-page-alt)]">
+                  <Ruler className="h-3 w-3" /> cm → inches
+                </button>
+                Paste a block from Excel or Sheets into any cell
+              </span>
             </div>
             <MeasureGrid grid={grid}
               onCell={(s, h, v) => commit(G.setCell(grid, s, h, v))}

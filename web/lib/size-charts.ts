@@ -94,6 +94,16 @@ export function inchesToCm(value: string): string {
   return value.replace(/(\d+(?:\.\d+)?)/g, m => cm(parseFloat(m))).replace(/"/g, '')
 }
 
+/** The other direction: a vendor chart arrives in cm and the storefront stores inches. */
+export function cmToInches(value: string): string {
+  if (!/\d/.test(value)) return value
+  /* The cm suffix is optional but its whitespace must not be: "81 - 86" has to keep its dash spacing. */
+  return value.replace(/(\d+(?:\.\d+)?)(?:\s*cm)?/gi, (m, n) => {
+    const inches = parseFloat(n) / 2.54
+    return `${inches.toFixed(1).replace(/\.0$/, '')}"`
+  }).replace(/""/g, '"')
+}
+
 /** Every size the chart covers, ordered the way a shopper expects rather than alphabetically. */
 const SIZE_ORDER = ['XXS', 'XS', 'S', 'M', 'L', 'XL', '2XL', 'XXL', '3XL', 'XXXL', '4XL', '5XL', '6XL']
 export function orderSizes(sizes: string[]): string[] {
