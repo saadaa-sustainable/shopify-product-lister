@@ -78,7 +78,7 @@ export function HistoryModal({ entries, onClose }: { entries: HistoryEntry[] | n
                   })}
                 </ul>
               )}
-              {h.before && h.after && (
+              {h.before && h.after && JSON.stringify(h.before.rows) + h.before.headers.join() !== JSON.stringify(h.after.rows) + h.after.headers.join() && (
                 <details className="mt-2">
                   <summary className="cursor-pointer text-[12px] font-medium text-[var(--text-link)]">Before and after</summary>
                   <div className="mt-2 grid gap-3 sm:grid-cols-2">

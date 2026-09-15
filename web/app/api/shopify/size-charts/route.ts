@@ -580,7 +580,11 @@ export async function POST(req: Request) {
 
     if (drafts[id]) { delete drafts[id]; await writeDrafts(client, drafts) }
 
-    await record(client, id, { by: user.name, action: previous ? 'published' : 'created', before: previous ?? null, after: charts[id] })
+    /* Only log a before/after when the table itself changed. A publish that just re-ran the rules is
+       already covered by the Applied entry above; with nothing applied either, say so in one line. */
+    const tableChanged = !previous || describe(previous, charts[id]).length > 0
+    if (tableChanged) await record(client, id, { by: user.name, action: previous ? 'published' : 'created', before: previous ?? null, after: charts[id] })
+    else if (!applied) await record(client, id, { by: user.name, action: 'published', changes: ['Republished — no table changes'] })
     void logChange(user.name, user.role, `Size chart ${id} published`,
       `${table.headers.join(', ')} · ${Object.keys(table.rows).join(', ')} · ${stamped} restamped · ${applied} newly applied · ${skipped} skipped`)
     return NextResponse.json({ ok: true, id, published: true, productsRestamped: stamped, applied, skipped })
