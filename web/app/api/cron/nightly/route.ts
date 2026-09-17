@@ -14,6 +14,9 @@ export const maxDuration = 300
  *     hand-maintained tag list.
  *  3. discover-map `publish` — rebuilds assets/discover-map.json, the category browser behind
  *     "Discover more" on the lean collection template, so new product types appear by themselves.
+ *  4. loox-reviews — writes each product's OWN review rating and count to custom.review_rating /
+ *     custom.review_count. Loox groups reviews across a style, so its avg_rating repeats the family
+ *     total on every colour; the storefront cards prefer these per-product numbers.
  *
  *  The two are independent: one failing must not skip the other, so both run and both report.
  *  Vercel Cron can only issue a GET, so this hands off to the real endpoints with the shared secret.
@@ -39,12 +42,23 @@ export async function GET(req: Request) {
     }
   }
 
-  const [sizeCharts, tabs, discover] = await Promise.all([
+  // loox-reviews only answers GET (it is its own scheduled-style endpoint), so it is called directly
+  async function runGet(path: string) {
+    try {
+      const r = await fetch(new URL(path, req.url), { headers: { authorization: `Bearer ${secret}` } })
+      return { ok: r.ok, ...(await r.json()) }
+    } catch (e) {
+      return { ok: false, error: e instanceof Error ? e.message : String(e) }
+    }
+  }
+
+  const [sizeCharts, tabs, discover, reviews] = await Promise.all([
     run('/api/shopify/size-charts', 'reapply'),
     run('/api/shopify/most-loved-tabs', 'publish'),
     run('/api/shopify/discover-map', 'publish'),
+    runGet('/api/cron/loox-reviews'),
   ])
 
-  const allOk = sizeCharts.ok && tabs.ok && discover.ok
-  return NextResponse.json({ ranAt: new Date().toISOString(), sizeCharts, tabs, discover }, { status: allOk ? 200 : 502 })
+  const allOk = sizeCharts.ok && tabs.ok && discover.ok && reviews.ok
+  return NextResponse.json({ ranAt: new Date().toISOString(), sizeCharts, tabs, discover, reviews }, { status: allOk ? 200 : 502 })
 }
