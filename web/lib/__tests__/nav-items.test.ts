@@ -1,23 +1,32 @@
 import { NAV_ITEMS, navItemsForRole } from '../nav-items'
 
+// Contract refreshed 2026-08-31 — it had drifted three pages behind the real nav
+// (prelaunch-pricing, pdp-categories, and the customer-tagger rename) and failed on a clean tree.
 describe('navigation contract', () => {
   it('preserves route ids, hrefs, and labels', () => {
     expect(NAV_ITEMS.map(({ id, href, label }) => ({ id, href, label }))).toEqual([
       { id: 'home', href: '/home', label: 'Home' },
       { id: 'dashboard', href: '/dashboard', label: 'Upload' },
       { id: 'duplicate', href: '/duplicate', label: 'Duplicate' },
+      { id: 'color-launch', href: '/color-launch', label: 'New Color Launch Listing' },
       { id: 'collections', href: '/collections', label: 'Collections' },
       { id: 'colors', href: '/colors', label: 'Colors' },
       { id: 'graphic', href: '/graphic', label: 'Images' },
-      { id: 'customer-tagger', href: '/customer-tagger', label: 'Tag Customers' },
-      { id: 'admin', href: '/admin', label: 'Admin' },
+      { id: 'customer-tagger', href: '/customer-tagger', label: 'Customers' },
+      { id: 'prelaunch-pricing', href: '/prelaunch-pricing', label: 'Pre-Launch' },
+      { id: 'pdp-categories', href: '/pdp-categories', label: 'PDP Cats' },
+      { id: 'home-nav', href: '/home-nav', label: 'Home Nav' },
+      { id: 'product-master', href: '/product-master', label: 'Master Hub' },
+      { id: 'size-charts', href: '/size-charts', label: 'Size Charts' },
+      { id: 'admin', href: '/admin', label: 'User Panel' },
     ])
   })
 
   it('keeps role-based visibility intact', () => {
-    expect(navItemsForRole('admin')).toHaveLength(8)
+    expect(navItemsForRole('admin')).toHaveLength(NAV_ITEMS.length)
     expect(navItemsForRole('uploader').map(item => item.id)).toEqual([
-      'home', 'dashboard', 'duplicate', 'collections', 'colors',
+      'home', 'dashboard', 'duplicate', 'color-launch', 'collections', 'colors',
+      'prelaunch-pricing', 'pdp-categories', 'home-nav', 'product-master', 'size-charts',
     ])
     expect(navItemsForRole('graphic').map(item => item.id)).toEqual(['home', 'colors', 'graphic'])
   })

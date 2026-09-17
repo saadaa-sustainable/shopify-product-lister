@@ -1,140 +1,132 @@
 import { NextRequest, NextResponse } from 'next/server'
-import { getSessionUser } from '@/lib/auth'
-import { getAuthUsers, getEnvUsers, addAuthUser, removeAuthUser, updateAuthUserRole } from '@/lib/user-store'
-import { sendEmail } from '@/lib/email'
+import { getSessionUser, type UserRole } from '@/lib/auth'
+import { memberView } from '@/lib/member-view'
+import {
+  getAuthUsers, addAuthUser, removeAuthUser, updateAuthUserRole, updateAuthUserName,
+  updateAuthUserNotes, updateAuthUserStatus, type MemberStatus,
+} from '@/lib/user-store'
+import { sendEmail, sendInvite } from '@/lib/email'
 import { logChange } from '@/lib/change-log'
-import type { UserRole } from '@/lib/auth'
 
 export const runtime = 'nodejs'
 
-async function requireAdmin(req: NextRequest) {
+const ROLES: UserRole[] = ['admin', 'uploader', 'graphic']
+const EMAIL = /^[^\s@]+@[^\s@]+\.[^\s@]+$/
+
+async function requireAdmin() {
   const user = await getSessionUser()
-  if (!user || user.role !== 'admin') {
-    return NextResponse.json({ error: 'Forbidden' }, { status: 403 })
-  }
-  return user
+  return user && user.role === 'admin' ? user : null
+}
+const forbidden = () => NextResponse.json({ error: 'Forbidden' }, { status: 403 })
+const when = () => new Date().toLocaleString('en-IN', { timeZone: 'Asia/Kolkata' })
+
+export async function GET() {
+  if (!await requireAdmin()) return forbidden()
+  const users = await getAuthUsers()
+  return NextResponse.json({ users: users.map(memberView), mailConfigured: !!process.env.GOOGLE_APPS_SCRIPT_EMAIL_URL })
 }
 
-// GET — list all users
-export async function GET(req: NextRequest) {
-  const check = await requireAdmin(req)
-  if (check instanceof NextResponse) return check
-  let users: Awaited<ReturnType<typeof getAuthUsers>> = []
-  try {
-    users = await getAuthUsers()
-  } catch {
-    users = []
-  }
-  if (users.length === 0) {
-    users = getEnvUsers().map((user, index) => ({
-      ...user,
-      role: user.role as UserRole,
-      position: index + 1,
-      addedAt: '',
-    }))
-  }
-  return NextResponse.json({ users })
-}
-
-// POST — add a new user
+/** Invite: add to the sheet and email them. Signing in with that Google account is the whole
+ *  onboarding. */
 export async function POST(req: NextRequest) {
-  const caller = await requireAdmin(req)
-  if (caller instanceof NextResponse) return caller
+  const caller = await requireAdmin()
+  if (!caller) return forbidden()
 
-  const { email, name, role, password } = await req.json()
-  if (!email || !name || !role || !password) {
-    return NextResponse.json({ error: 'All fields required' }, { status: 400 })
+  const b = await req.json().catch(() => ({})) as { email?: string; name?: string; role?: string; notes?: string; status?: string }
+  const email = String(b.email ?? '').trim().toLowerCase()
+  const name = String(b.name ?? '').trim()
+  const role = String(b.role ?? '') as UserRole
+  const status: MemberStatus = b.status === 'deactivated' ? 'deactivated' : 'active'
+  if (!EMAIL.test(email)) return NextResponse.json({ error: 'Enter a valid email address' }, { status: 400 })
+  if (!name) return NextResponse.json({ error: 'Name is required' }, { status: 400 })
+  if (!ROLES.includes(role)) return NextResponse.json({ error: 'Choose a role' }, { status: 400 })
+
+  const allowed = process.env.GOOGLE_OAUTH_ALLOWED_DOMAIN
+  if (allowed && !email.endsWith(`@${allowed}`)) {
+    return NextResponse.json({ error: `Only @${allowed} accounts can sign in — invite a work address` }, { status: 400 })
   }
-  if (password.length < 6) {
-    return NextResponse.json({ error: 'Password must be at least 6 characters' }, { status: 400 })
-  }
-  if (!['admin', 'uploader', 'graphic'].includes(role)) {
-    return NextResponse.json({ error: 'Invalid role' }, { status: 400 })
+  if ((await getAuthUsers()).some(u => u.email === email)) {
+    return NextResponse.json({ error: 'That address is already on the team' }, { status: 409 })
   }
 
-  const existing = await getAuthUsers()
-  if (existing.find(u => u.email.toLowerCase() === email.toLowerCase())) {
-    return NextResponse.json({ error: 'User already exists' }, { status: 409 })
-  }
+  await addAuthUser({ email, name, role, invitedBy: caller.email, notes: String(b.notes ?? '').trim(), status })
+  void logChange(caller.name, caller.role, 'Member invited', `${name} (${email}) as ${role}${status === 'deactivated' ? ' · deactivated' : ''}`)
 
-  await addAuthUser({ email, name, role: role as UserRole, password })
-  logChange(caller.name, caller.role, 'Member Added', `${name} (${email}) added with role: ${role}`)
-
-  await sendEmail(
-    `New team member added: ${name}`,
-    'New Team Member Added',
-    [
-      { label: 'Name',      value: name },
-      { label: 'Email',     value: email },
-      { label: 'Role',      value: role },
-      { label: 'Added by',  value: caller.name },
-      { label: 'Time',      value: new Date().toLocaleString('en-IN', { timeZone: 'Asia/Kolkata' }) },
-    ]
-  )
-
-  return NextResponse.json({ ok: true })
+  const mailed = status === 'active'
+    ? await sendInvite({ to: email, name, role, invitedBy: caller.name, loginUrl: `${req.nextUrl.origin}/login` })
+    : false
+  void sendEmail(`New team member: ${name}`, 'New team member', [
+    { label: 'Name', value: name }, { label: 'Email', value: email }, { label: 'Role', value: role },
+    { label: 'Invited by', value: caller.name }, { label: 'Time', value: when() },
+  ])
+  return NextResponse.json({ ok: true, mailed })
 }
 
-// DELETE — remove a user  (pass email in body)
-export async function DELETE(req: NextRequest) {
-  const caller = await requireAdmin(req)
-  if (caller instanceof NextResponse) return caller
+/** Change name, role, notes or status. A reason is required and goes to the change log, the
+ *  same way the Creator Hub does it — so the audit trail says why, not just what. */
+export async function PATCH(req: NextRequest) {
+  const caller = await requireAdmin()
+  if (!caller) return forbidden()
 
-  const { email } = await req.json()
-  if (!email) return NextResponse.json({ error: 'email required' }, { status: 400 })
-  if (email.toLowerCase() === caller.email.toLowerCase()) {
-    return NextResponse.json({ error: 'Cannot remove yourself' }, { status: 400 })
+  const b = await req.json().catch(() => ({})) as { email?: string; role?: string; name?: string; notes?: string; status?: string; reason?: string }
+  const email = String(b.email ?? '').trim().toLowerCase()
+  const reason = String(b.reason ?? '').trim()
+  const all = await getAuthUsers()
+  const member = all.find(u => u.email === email)
+  if (!member) return NextResponse.json({ error: 'Member not found' }, { status: 404 })
+  if (!reason) return NextResponse.json({ error: 'Give a reason for this change — it goes in the audit log' }, { status: 400 })
+
+  const changes: string[] = []
+  const admins = all.filter(u => u.role === 'admin' && u.status === 'active').length
+
+  if (b.role !== undefined && b.role !== member.role) {
+    const role = String(b.role) as UserRole
+    if (!ROLES.includes(role)) return NextResponse.json({ error: 'Invalid role' }, { status: 400 })
+    if (email === caller.email) return NextResponse.json({ error: 'You cannot change your own role' }, { status: 400 })
+    if (member.role === 'admin' && admins <= 1) return NextResponse.json({ error: 'That is the last active admin — promote someone else first' }, { status: 400 })
+    await updateAuthUserRole(email, role); changes.push(`role ${member.role} → ${role}`)
+  }
+  if (b.status !== undefined && b.status !== member.status) {
+    const status: MemberStatus = b.status === 'deactivated' ? 'deactivated' : 'active'
+    if (email === caller.email && status === 'deactivated') return NextResponse.json({ error: 'You cannot deactivate yourself' }, { status: 400 })
+    if (member.role === 'admin' && status === 'deactivated' && admins <= 1) return NextResponse.json({ error: 'That is the last active admin' }, { status: 400 })
+    await updateAuthUserStatus(email, status); changes.push(status)
+  }
+  if (b.name !== undefined && String(b.name).trim() !== member.name) {
+    const name = String(b.name).trim()
+    if (!name) return NextResponse.json({ error: 'Name is required' }, { status: 400 })
+    await updateAuthUserName(email, name); changes.push(`renamed to ${name}`)
+  }
+  if (b.notes !== undefined && String(b.notes).trim() !== member.notes) {
+    await updateAuthUserNotes(email, String(b.notes).trim()); changes.push('notes updated')
   }
 
-  const existing = await getAuthUsers()
-  const user = existing.find(u => u.email.toLowerCase() === email.toLowerCase())
-  if (!user) return NextResponse.json({ error: 'User not found' }, { status: 404 })
+  if (changes.length) void logChange(caller.name, caller.role, 'Member updated', `${member.name} (${email}): ${changes.join(', ')} — ${reason}`)
+  return NextResponse.json({ ok: true, changes })
+}
+
+/** Remove a member. Their next request fails at the proxy; nothing else to revoke. */
+export async function DELETE(req: NextRequest) {
+  const caller = await requireAdmin()
+  if (!caller) return forbidden()
+
+  const b = await req.json().catch(() => ({})) as { email?: string }
+  const email = String(b.email ?? '').trim().toLowerCase()
+  if (!email) return NextResponse.json({ error: 'email required' }, { status: 400 })
+  if (email === caller.email) return NextResponse.json({ error: 'You cannot remove yourself' }, { status: 400 })
+
+  const all = await getAuthUsers()
+  const member = all.find(u => u.email === email)
+  if (!member) return NextResponse.json({ error: 'Member not found' }, { status: 404 })
+  if (member.role === 'admin' && all.filter(u => u.role === 'admin' && u.status === 'active').length <= 1) {
+    return NextResponse.json({ error: 'That is the last active admin' }, { status: 400 })
+  }
 
   await removeAuthUser(email)
-  logChange(caller.name, caller.role, 'Member Removed', `${user.name} (${user.email}) removed`)
-
-  await sendEmail(
-    `Team member removed: ${user.name}`,
-    'Team Member Removed',
-    [
-      { label: 'Name',       value: user.name },
-      { label: 'Email',      value: user.email },
-      { label: 'Role',       value: user.role },
-      { label: 'Removed by', value: caller.name },
-      { label: 'Time',       value: new Date().toLocaleString('en-IN', { timeZone: 'Asia/Kolkata' }) },
-    ]
-  )
-
-  return NextResponse.json({ ok: true })
-}
-
-// PATCH — update role
-export async function PATCH(req: NextRequest) {
-  const caller = await requireAdmin(req)
-  if (caller instanceof NextResponse) return caller
-
-  const { email, role } = await req.json()
-  if (!email || !role) return NextResponse.json({ error: 'email and role required' }, { status: 400 })
-  if (!['admin', 'uploader', 'graphic'].includes(role)) return NextResponse.json({ error: 'Invalid role' }, { status: 400 })
-
-  const existing = await getAuthUsers()
-  const user = existing.find(u => u.email.toLowerCase() === email.toLowerCase())
-  if (!user) return NextResponse.json({ error: 'User not found' }, { status: 404 })
-
-  await updateAuthUserRole(email, role as UserRole)
-  logChange(caller.name, caller.role, 'Role Changed', `${user.name} (${user.email}): ${user.role} → ${role}`)
-
-  await sendEmail(
-    `Role changed: ${user.name} → ${role}`,
-    'Team Member Role Updated',
-    [
-      { label: 'Name',        value: user.name },
-      { label: 'Email',       value: user.email },
-      { label: 'Old role',    value: user.role },
-      { label: 'New role',    value: role },
-      { label: 'Changed by',  value: caller.name },
-    ]
-  )
-
+  void logChange(caller.name, caller.role, 'Member removed', `${member.name} (${email})`)
+  void sendEmail(`Team member removed: ${member.name}`, 'Team member removed', [
+    { label: 'Name', value: member.name }, { label: 'Email', value: email }, { label: 'Role', value: member.role },
+    { label: 'Removed by', value: caller.name }, { label: 'Time', value: when() },
+  ])
   return NextResponse.json({ ok: true })
 }

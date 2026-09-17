@@ -25,6 +25,7 @@ COLUMNS = [
     ("base_price",        16, "Base (selling) price.\nSingle: 29.99   OR   per-variant: XS:19.99,M:24.99"),
     ("compare_at_price",  20, "Optional 'Compare at' / MSRP price (shown struck-through).\nSingle: 39.99   OR   per-variant: XS:29.99,M:34.99"),
     ("meta_description",  50, "SEO meta description (max ~160 chars recommended)."),
+    ("fit",               18, "Fit name — auto-tags 'Fit - X' + its code.\ne.g.  Regular Fit, Relaxed Fit, Wide Leg, Straight Fit, Slim Fit, Flared Fit"),
 
     # ---- Product metafields (namespace: custom) --------------------------
     # Naming pattern: metafield_<namespace>.<key>

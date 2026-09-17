@@ -46,7 +46,7 @@ export function AnimatedStepper({ children }: { children: ReactNode }) {
       initial="hidden"
       animate="visible"
       className={cn(
-        'sticky top-[116px] lg:top-[124px] z-30',
+        'sticky top-0 z-30',
         'bg-[var(--bg-white)]',
         'border-b border-[var(--border-primary)]',
       )}

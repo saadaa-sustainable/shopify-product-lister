@@ -7,6 +7,8 @@ export interface AuthUser {
   email: string
   name: string
   role: UserRole
+  /** Google profile image, when the session came from Google sign-in. */
+  picture?: string
 }
 
 export interface UserRecord extends AuthUser {

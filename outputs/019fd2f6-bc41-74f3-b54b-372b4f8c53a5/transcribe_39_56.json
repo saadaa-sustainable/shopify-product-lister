@@ -1,0 +1,640 @@
+{
+  "source_image_range": {
+    "first": "WhatsApp Image 2026-08-05 at 22.39.53.jpeg",
+    "last": "WhatsApp Image 2026-08-05 at 22.42.40.jpeg"
+  },
+  "equipment_records": [
+    {
+      "source_image": "WhatsApp Image 2026-08-05 at 22.39.53.jpeg",
+      "equipment_name": "Motorized Bed",
+      "equipment_number": "8",
+      "serial_number": "282168B344717006",
+      "ktpl_asset_code": "67105033",
+      "rows": [
+        {
+          "service_date": "02/25",
+          "service_type": "PMS",
+          "problem": "PMS",
+          "resolution_remarks": "PMS done; next date 07/25",
+          "visitor_details": "Ramesh",
+          "complaint_number": null
+        },
+        {
+          "service_date": "18/3/25",
+          "service_type": "Breakdown",
+          "problem": "Unit is not working",
+          "resolution_remarks": "Repaired the bed; now working",
+          "visitor_details": "Suresh",
+          "complaint_number": null
+        },
+        {
+          "service_date": "30/5/25",
+          "service_type": "Breakdown",
+          "problem": "Unit is not working",
+          "resolution_remarks": "Intensive-care movement was not working; repaired, and the machine is working",
+          "visitor_details": "Devendra Singh; 8619605068",
+          "complaint_number": null
+        },
+        {
+          "service_date": "18/8/25",
+          "service_type": "PMS",
+          "problem": "PMS",
+          "resolution_remarks": "PMS done; next due 02/26",
+          "visitor_details": "Vivek",
+          "complaint_number": null
+        },
+        {
+          "service_date": "21/9/25",
+          "service_type": "Breakdown",
+          "problem": "Not working up and down",
+          "resolution_remarks": "Problem resolved; remote unlocked. Bed now works up and down",
+          "visitor_details": "Vivek Kumar; 9680004288",
+          "complaint_number": null
+        },
+        {
+          "service_date": "3/11/25",
+          "service_type": "Breakdown",
+          "problem": "Bed remote not working",
+          "resolution_remarks": "After reset, remote is working properly",
+          "visitor_details": "Ram Naresh; 9454125255",
+          "complaint_number": null
+        },
+        {
+          "service_date": "1/1/26",
+          "service_type": "PMS",
+          "problem": "PMS",
+          "resolution_remarks": "PMS done; next due June 2026",
+          "visitor_details": "Farhan",
+          "complaint_number": null
+        },
+        {
+          "service_date": "6/5/26",
+          "service_type": "Breakdown",
+          "problem": "Remote not working",
+          "resolution_remarks": "Remote repaired; bed and remote are working",
+          "visitor_details": "Laxmi Narayan / Deepak",
+          "complaint_number": null
+        }
+      ]
+    },
+    {
+      "source_image": "WhatsApp Image 2026-08-05 at 22.40.01.jpeg",
+      "equipment_name": "Motorized Bed",
+      "equipment_number": "9",
+      "serial_number": "292168B344717003",
+      "ktpl_asset_code": "67105034",
+      "rows": [
+        {
+          "service_date": "02/25",
+          "service_type": "PMS",
+          "problem": "PMS",
+          "resolution_remarks": "PMS done; next due 07/25",
+          "visitor_details": "Ramesh",
+          "complaint_number": null
+        },
+        {
+          "service_date": "13/8/25",
+          "service_type": "PMS",
+          "problem": "PMS",
+          "resolution_remarks": "PMS done; next due 02/26",
+          "visitor_details": "Vivek",
+          "complaint_number": null
+        },
+        {
+          "service_date": "2/1/26",
+          "service_type": "PMS",
+          "problem": "PMS",
+          "resolution_remarks": "PMS done; next due June 2026",
+          "visitor_details": "Farhan",
+          "complaint_number": null
+        }
+      ]
+    },
+    {
+      "source_image": "WhatsApp Image 2026-08-05 at 22.40.08.jpeg",
+      "equipment_name": "Motorized Bed",
+      "equipment_number": "10",
+      "serial_number": "282168B344717005",
+      "ktpl_asset_code": "67105035",
+      "rows": [
+        {
+          "service_date": "02/25",
+          "service_type": "PMS",
+          "problem": "PMS",
+          "resolution_remarks": "PMS done; next date 07/25",
+          "visitor_details": "Ramesh",
+          "complaint_number": null
+        },
+        {
+          "service_date": "06/25",
+          "service_type": "Breakdown",
+          "problem": "Unit is not working",
+          "resolution_remarks": "Hand side was not going up/down; reset and recalibrated, now unit is working",
+          "visitor_details": "Vivek Suresh; 9687004228",
+          "complaint_number": null
+        },
+        {
+          "service_date": "18/8/25",
+          "service_type": "PMS",
+          "problem": "PMS",
+          "resolution_remarks": "PMS done; next due 02/26",
+          "visitor_details": "Vivek",
+          "complaint_number": null
+        },
+        {
+          "service_date": "2/1/26",
+          "service_type": "PMS",
+          "problem": "PMS",
+          "resolution_remarks": "PMS done; next due June 2026",
+          "visitor_details": "Farhan",
+          "complaint_number": null
+        }
+      ]
+    },
+    {
+      "source_image": "WhatsApp Image 2026-08-05 at 22.40.20.jpeg",
+      "equipment_name": "USG (Carotid) Machine",
+      "equipment_number": null,
+      "serial_number": "M0001011",
+      "ktpl_asset_code": "75035453",
+      "rows": [
+        {
+          "service_date": "7-11-2024 / 8-11-2024",
+          "service_type": "Breakdown",
+          "problem": "Machine is not working",
+          "resolution_remarks": "Filters were dusty; cleaned and serviced, now machine is working",
+          "visitor_details": "Dheeraj Sukla; 7903021443",
+          "complaint_number": null
+        },
+        {
+          "service_date": "21-6-2025",
+          "service_type": "Breakdown",
+          "problem": "Unit is not working",
+          "resolution_remarks": "Same-images resolution problem solved; working OK",
+          "visitor_details": "Dheeraj",
+          "complaint_number": null
+        },
+        {
+          "service_date": "21-6-2025",
+          "service_type": "PMS",
+          "problem": "PMS",
+          "resolution_remarks": null,
+          "visitor_details": "Dheeraj",
+          "complaint_number": null
+        },
+        {
+          "service_date": "19-11-2025",
+          "service_type": "PMS",
+          "problem": "PMS",
+          "resolution_remarks": "PMS done; next date 04/25",
+          "visitor_details": null,
+          "complaint_number": null
+        },
+        {
+          "service_date": "21-2-2026",
+          "service_type": "PMS",
+          "problem": "PMS",
+          "resolution_remarks": "PMS done; next date June 2026",
+          "visitor_details": "Syed Hasan; 9799400566",
+          "complaint_number": null
+        }
+      ]
+    },
+    {
+      "source_image": "WhatsApp Image 2026-08-05 at 22.40.32.jpeg",
+      "equipment_name": "TCD (Transcranial Doppler Machine)",
+      "equipment_number": null,
+      "serial_number": "MX211211",
+      "ktpl_asset_code": "75035455",
+      "rows": [
+        {
+          "service_date": "22-7-2024 / 23-7-2024",
+          "service_type": "Breakdown",
+          "problem": "Unit is not working",
+          "resolution_remarks": "Replaced 2 MHz probe cable; machine is now working",
+          "visitor_details": "Dharmendra; 8940481414",
+          "complaint_number": null
+        },
+        {
+          "service_date": "13-11-2024",
+          "service_type": "Breakdown",
+          "problem": "Machine is not working",
+          "resolution_remarks": "Machine repaired; now machine is working",
+          "visitor_details": "Rameshwar / Dharmendra / Parmeshwar; 7073140467",
+          "complaint_number": null
+        },
+        {
+          "service_date": "3-6-2025",
+          "service_type": "Breakdown",
+          "problem": "Machine is not working",
+          "resolution_remarks": "Reset the connection and checked CTG test observations; machine is now working",
+          "visitor_details": "Pushpendra; 7340037140",
+          "complaint_number": null
+        },
+        {
+          "service_date": "21-6-2025",
+          "service_type": "Breakdown",
+          "problem": "Machine is not working",
+          "resolution_remarks": "Password issue resolved; now working",
+          "visitor_details": "Vivek; 9680001228",
+          "complaint_number": null
+        },
+        {
+          "service_date": "31-7-2025",
+          "service_type": "Breakdown",
+          "problem": "Unit is not working",
+          "resolution_remarks": "UPS backup not working; OS/DB fault noted and replacement attempted",
+          "visitor_details": "Md. Farhan; 8239335755 / Sandar Singh; 7976568633",
+          "complaint_number": null
+        },
+        {
+          "service_date": "16-11-2025",
+          "service_type": "PMS",
+          "problem": "PMS",
+          "resolution_remarks": "PMS done",
+          "visitor_details": "Siva",
+          "complaint_number": null
+        },
+        {
+          "service_date": "24-11-2025 / 10-12-2025",
+          "service_type": "Breakdown / Closed",
+          "problem": "Unit is not working",
+          "resolution_remarks": "Calibration error; problem resolved",
+          "visitor_details": "Pushpendra / Ram Niwas",
+          "complaint_number": null
+        },
+        {
+          "service_date": "1/1/26",
+          "service_type": "PMS",
+          "problem": "PMS",
+          "resolution_remarks": "PMS done; next due June 2026",
+          "visitor_details": "Farhan",
+          "complaint_number": null
+        }
+      ]
+    },
+    {
+      "source_image": "WhatsApp Image 2026-08-05 at 22.40.45.jpeg",
+      "equipment_name": "ECG Machine",
+      "equipment_number": null,
+      "serial_number": "CN12199607",
+      "ktpl_asset_code": "75035429",
+      "rows": [
+        {
+          "service_date": "25-2-2025",
+          "service_type": "PMS",
+          "problem": "PMS",
+          "resolution_remarks": "PMS done; next date 24-8-25",
+          "visitor_details": "Suresh",
+          "complaint_number": null
+        },
+        {
+          "service_date": "24-4-2025",
+          "service_type": "Breakdown",
+          "problem": "Unit is not working",
+          "resolution_remarks": "ECG electrode change was faulty; repaired, now machine is working",
+          "visitor_details": "Ram Naresh; 9454125255",
+          "complaint_number": null
+        },
+        {
+          "service_date": "21-6-2025",
+          "service_type": "Breakdown",
+          "problem": "Unit is not printing",
+          "resolution_remarks": "Printing problem resolved; machine is now working",
+          "visitor_details": "Md. Farhan; 8239335755",
+          "complaint_number": null
+        },
+        {
+          "service_date": "27-8-2025",
+          "service_type": "PMS",
+          "problem": "PMS",
+          "resolution_remarks": "PMS done; next due 26/2/26",
+          "visitor_details": "Vivek Kr.",
+          "complaint_number": null
+        },
+        {
+          "service_date": "27-9-2025",
+          "service_type": "Breakdown / Closed",
+          "problem": "Unit is not working",
+          "resolution_remarks": "Paper-jam error; used original papers",
+          "visitor_details": "Ram Naresh",
+          "complaint_number": null
+        },
+        {
+          "service_date": "16-12-2025",
+          "service_type": "Breakdown / Closed",
+          "problem": "Unit is not working",
+          "resolution_remarks": "Printing issue solved; now working",
+          "visitor_details": "Ram Naresh",
+          "complaint_number": null
+        },
+        {
+          "service_date": "31-12-2025",
+          "service_type": "PMS",
+          "problem": "PMS",
+          "resolution_remarks": "PMS done; next due June 2026",
+          "visitor_details": "Farhan / Vivek",
+          "complaint_number": null
+        },
+        {
+          "service_date": "19/2/26",
+          "service_type": "Breakdown",
+          "problem": "Unit is not working",
+          "resolution_remarks": "Printing issue resolved; now OK",
+          "visitor_details": "Ram Naresh; 9454125255",
+          "complaint_number": null
+        }
+      ]
+    },
+    {
+      "source_image": "WhatsApp Image 2026-08-05 at 22.40.53.jpeg",
+      "equipment_name": "Defibrillator Machine",
+      "equipment_number": null,
+      "serial_number": "E197004657",
+      "ktpl_asset_code": "75035852",
+      "rows": [
+        {
+          "service_date": "25-2-25",
+          "service_type": "PMS",
+          "problem": "PMS",
+          "resolution_remarks": "PMS done; next date 24-8-25",
+          "visitor_details": "Sandar Singh / Ramesh",
+          "complaint_number": null
+        },
+        {
+          "service_date": "24-4-25",
+          "service_type": "Breakdown",
+          "problem": "Unit is not working",
+          "resolution_remarks": "Repair and maintenance of machine completed; now machine is working",
+          "visitor_details": "Sandar Singh; 7976568633",
+          "complaint_number": null
+        },
+        {
+          "service_date": "29-12-25",
+          "service_type": "Breakdown",
+          "problem": "Machine is not working",
+          "resolution_remarks": "Shock is not delivered; problem resolved, OK",
+          "visitor_details": "Md. Farhan; 8239335755",
+          "complaint_number": null
+        },
+        {
+          "service_date": "31-12-25",
+          "service_type": "PMS",
+          "problem": "PMS",
+          "resolution_remarks": "PMS done; next due June 2026",
+          "visitor_details": "Farhan",
+          "complaint_number": null
+        },
+        {
+          "service_date": "14/5/2026",
+          "service_type": "Breakdown",
+          "problem": "Machine is not working",
+          "resolution_remarks": "Shock is not delivered; reset and problem resolved",
+          "visitor_details": "Mohsin",
+          "complaint_number": null
+        }
+      ]
+    },
+    {
+      "source_image": "WhatsApp Image 2026-08-05 at 22.41.02.jpeg",
+      "equipment_name": "Central Monitor System",
+      "equipment_number": null,
+      "serial_number": "CN22101643",
+      "ktpl_asset_code": "67111372",
+      "rows": [
+        {
+          "service_date": "14/5/2026",
+          "service_type": "Breakdown",
+          "problem": "Machine is not working",
+          "resolution_remarks": "Display is not working; rebooted the system, now OK",
+          "visitor_details": "Mohsin; 9312365126",
+          "complaint_number": null
+        },
+        {
+          "service_date": "14/5/2026",
+          "service_type": "PMS",
+          "problem": "PMS",
+          "resolution_remarks": "PMS done",
+          "visitor_details": "Mohsin",
+          "complaint_number": null
+        },
+        {
+          "service_date": "01/6/2026",
+          "service_type": "Breakdown",
+          "problem": "Machine is not working",
+          "resolution_remarks": "Display is not working; repaired, now OK",
+          "visitor_details": "Md. Farhan; 8834335755",
+          "complaint_number": null
+        }
+      ]
+    },
+    {
+      "source_image": "WhatsApp Image 2026-08-05 at 22.41.10.jpeg",
+      "equipment_name": "X-Ray (Portable) Machine",
+      "equipment_number": null,
+      "serial_number": "EP060921330",
+      "ktpl_asset_code": "75030001",
+      "rows": [
+        {
+          "service_date": "24-4-25",
+          "service_type": "PMS",
+          "problem": "PMS",
+          "resolution_remarks": "PMS done",
+          "visitor_details": "Abdul Salam",
+          "complaint_number": null
+        },
+        {
+          "service_date": "24-4-25",
+          "service_type": "Breakdown",
+          "problem": "X-ray machine is not working",
+          "resolution_remarks": "Machine had an on/off switch and collimator problem; repaired, now working properly",
+          "visitor_details": "Abdul Salam; 7350491508",
+          "complaint_number": null
+        },
+        {
+          "service_date": "13-06-25",
+          "service_type": "Breakdown",
+          "problem": "Machine is not working",
+          "resolution_remarks": "Checked; now machine is working",
+          "visitor_details": "Pushpendra; 7040037190",
+          "complaint_number": null
+        },
+        {
+          "service_date": "14-6-25",
+          "service_type": "Q.A. Test",
+          "problem": "Q.A. Test",
+          "resolution_remarks": "Q.A. Test done on 14-6-25; next date 14-6-27",
+          "visitor_details": "Amar Singh; 8860415742",
+          "complaint_number": null
+        },
+        {
+          "service_date": "25-11-25",
+          "service_type": "PMS",
+          "problem": "PMS",
+          "resolution_remarks": "PMS done",
+          "visitor_details": null,
+          "complaint_number": null
+        }
+      ]
+    },
+    {
+      "source_image": "WhatsApp Image 2026-08-05 at 22.41.22.jpeg",
+      "equipment_name": "A.B.G. Machine",
+      "equipment_number": null,
+      "serial_number": "378659",
+      "ktpl_asset_code": "75035173",
+      "rows": []
+    },
+    {
+      "source_image": "WhatsApp Image 2026-08-05 at 22.41.36.jpeg",
+      "equipment_name": "DVT Pump",
+      "equipment_number": "1",
+      "serial_number": "DM06B42710",
+      "ktpl_asset_code": "75035054",
+      "rows": [
+        {
+          "service_date": "22-10-2024",
+          "service_type": "Breakdown",
+          "problem": "Unit is not working",
+          "resolution_remarks": "Repaired",
+          "visitor_details": "Ajay Choudhary; 8619205991",
+          "complaint_number": null
+        },
+        {
+          "service_date": "5/2/2026",
+          "service_type": "Breakdown",
+          "problem": "Unit is not working",
+          "resolution_remarks": "DVT cuff is faulty; it is a consumable part and is not available in central store, so the unit is not in working condition",
+          "visitor_details": "Mr. Farhan; 8834335755",
+          "complaint_number": null
+        }
+      ]
+    },
+    {
+      "source_image": "WhatsApp Image 2026-08-05 at 22.41.46.jpeg",
+      "equipment_name": "DVT Pump",
+      "equipment_number": "2",
+      "serial_number": "DM06B42711",
+      "ktpl_asset_code": "75035086",
+      "rows": [
+        {
+          "service_date": "5/2/2026",
+          "service_type": "Breakdown",
+          "problem": "Unit is not working",
+          "resolution_remarks": "DVT pump calf cuff is faulty. It is a consumable item to be purchased from store, but it is not available in store",
+          "visitor_details": "Md. Farhan",
+          "complaint_number": null
+        }
+      ]
+    },
+    {
+      "source_image": "WhatsApp Image 2026-08-05 at 22.42.00.jpeg",
+      "equipment_name": "DVT Pump",
+      "equipment_number": "3",
+      "serial_number": "DM06B42712",
+      "ktpl_asset_code": "75035049",
+      "rows": []
+    },
+    {
+      "source_image": "WhatsApp Image 2026-08-05 at 22.42.12.jpeg",
+      "equipment_name": "O2 Concentrator",
+      "equipment_number": "1",
+      "serial_number": "03610418171",
+      "ktpl_asset_code": "67031312",
+      "rows": [
+        {
+          "service_date": "12-6-25",
+          "service_type": "Breakdown",
+          "problem": "Unit is not working",
+          "resolution_remarks": "Reset all connections; now machine is working",
+          "visitor_details": "Ram Naresh; 9454125255",
+          "complaint_number": null
+        }
+      ]
+    },
+    {
+      "source_image": "WhatsApp Image 2026-08-05 at 22.42.18.jpeg",
+      "equipment_name": "O2 Concentrator",
+      "equipment_number": "2",
+      "serial_number": "03610416708",
+      "ktpl_asset_code": "67031313",
+      "rows": [
+        {
+          "service_date": "12-6-25",
+          "service_type": "Breakdown",
+          "problem": "Unit is not working",
+          "resolution_remarks": "Reset all connections; now machine is working",
+          "visitor_details": "Ram Naresh; 9454125255",
+          "complaint_number": null
+        }
+      ]
+    },
+    {
+      "source_image": "WhatsApp Image 2026-08-05 at 22.42.27.jpeg",
+      "equipment_name": "O2 Concentrator",
+      "equipment_number": "3",
+      "serial_number": "03610418159",
+      "ktpl_asset_code": "67031314",
+      "rows": [
+        {
+          "service_date": "12-6-2025",
+          "service_type": "Breakdown",
+          "problem": "Unit is not working",
+          "resolution_remarks": "Reset all connections; now machine is working",
+          "visitor_details": "Ram Naresh; 9454125255",
+          "complaint_number": null
+        }
+      ]
+    },
+    {
+      "source_image": "WhatsApp Image 2026-08-05 at 22.42.32.jpeg",
+      "equipment_name": "O2 Concentrator",
+      "equipment_number": "4",
+      "serial_number": "03610418204",
+      "ktpl_asset_code": "67031319",
+      "rows": [
+        {
+          "service_date": "12-06-25",
+          "service_type": "Breakdown",
+          "problem": "Unit is not working",
+          "resolution_remarks": "Reset all connections; now machine is working",
+          "visitor_details": "Ram Naresh; 9454125255",
+          "complaint_number": null
+        }
+      ]
+    },
+    {
+      "source_image": "WhatsApp Image 2026-08-05 at 22.42.40.jpeg",
+      "equipment_name": "Portable Ventilator (Transport)",
+      "equipment_number": null,
+      "serial_number": "0225627042010/111",
+      "ktpl_asset_code": "67031292",
+      "rows": [
+        {
+          "service_date": "4-7-2025",
+          "service_type": "Breakdown",
+          "problem": "Vent is not working",
+          "resolution_remarks": "Calibration issue; complete calibration done, but consumable items are required",
+          "visitor_details": "Souraj",
+          "complaint_number": null
+        },
+        {
+          "service_date": "16-12-25",
+          "service_type": "PMS",
+          "problem": "PMS",
+          "resolution_remarks": "Consumable items should be handed to the user; unit closed",
+          "visitor_details": null,
+          "complaint_number": null
+        },
+        {
+          "service_date": "27-2-26",
+          "service_type": "PMS",
+          "problem": "PMS",
+          "resolution_remarks": "Unit is not in use, so PMS was not done. Unit is not in usable condition, so PMS was not done",
+          "visitor_details": "Laxmi",
+          "complaint_number": null
+        }
+      ]
+    }
+  ]
+}

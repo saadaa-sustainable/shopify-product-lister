@@ -58,51 +58,55 @@ export default function ImageCard({
 
   return (
     <article className="overflow-hidden rounded-2xl border border-[var(--border-primary)] bg-[var(--bg-white)] shadow-[var(--shadow-xs)]">
-      <header className="flex flex-wrap items-center gap-3 border-b border-[var(--border-soft)] px-4 py-3 sm:px-5">
-        {product.image ? (
-          // eslint-disable-next-line @next/next/no-img-element
-          <img src={cdnImg(product.image, 48)} alt={product.title} width={48} height={48} loading="lazy" decoding="async" className="h-11 w-11 shrink-0 rounded-lg object-cover" />
-        ) : (
-          <span className="flex h-11 w-11 shrink-0 items-center justify-center rounded-lg bg-[var(--bg-muted)] text-[var(--text-tertiary)]" aria-hidden="true">
-            <ImagePlus className="h-5 w-5" />
-          </span>
+      <header className="border-b border-[var(--border-soft)] px-3 py-2.5 sm:px-5 sm:py-3">
+        <div className="flex items-center gap-3">
+          {product.image ? (
+            // eslint-disable-next-line @next/next/no-img-element
+            <img src={cdnImg(product.image, 48)} alt={product.title} width={48} height={48} loading="lazy" decoding="async" className="h-11 w-11 shrink-0 rounded-lg object-cover" />
+          ) : (
+            <span className="flex h-11 w-11 shrink-0 items-center justify-center rounded-lg bg-[var(--bg-muted)] text-[var(--text-tertiary)]" aria-hidden="true">
+              <ImagePlus className="h-5 w-5" />
+            </span>
+          )}
+
+          <div className="min-w-0 flex-1">
+            <h3 className="truncate text-sm font-bold text-[var(--text-primary)] sm:text-base">{product.title}</h3>
+            <p className="mt-0.5 truncate text-xs text-[var(--text-tertiary)]">{product.handle}</p>
+          </div>
+
+          <span className="hidden shrink-0 font-mono text-xs text-[var(--text-tertiary)] sm:inline">{existingImages.length} images</span>
+        </div>
+
+        {((canRename && !bulkMode) || existingImages.length > 0) && (
+          <div className="mt-2.5 flex flex-wrap items-center gap-2">
+            {canRename && !bulkMode && (
+              <button
+                onClick={onRename}
+                disabled={renameBusy}
+                className="inline-flex min-h-9 items-center gap-1.5 rounded-lg border border-[var(--border-primary)] bg-[var(--bg-page-alt)] px-2.5 text-xs font-semibold text-[var(--text-secondary)] transition-colors hover:border-[var(--border-strong)] hover:text-[var(--text-primary)] disabled:opacity-50 focus-visible:outline-none focus-visible:ring-2 focus-visible:ring-[var(--ring)] sm:min-h-11 sm:px-3"
+              >
+                {renameBusy ? 'Renaming…' : renameStatus === 'ok' ? <><Check className="h-3.5 w-3.5" aria-hidden="true" />Renamed</> : 'Rename to SKU'}
+              </button>
+            )}
+            {existingImages.length > 0 && (
+              <button
+                onClick={onToggleBulkMode}
+                aria-pressed={bulkMode}
+                className="inline-flex min-h-9 items-center rounded-lg border px-2.5 text-xs font-semibold transition-colors focus-visible:outline-none focus-visible:ring-2 focus-visible:ring-[var(--ring)] sm:min-h-11 sm:px-3"
+                style={bulkMode
+                  ? { background: 'var(--brand-primary)', color: 'var(--primary-foreground)', borderColor: 'var(--brand-primary)' }
+                  : { background: 'var(--bg-white)', color: 'var(--text-secondary)', borderColor: 'var(--border-primary)' }}
+              >
+                {bulkMode ? 'Finish selecting' : 'Select images'}
+              </button>
+            )}
+          </div>
         )}
-
-        <div className="min-w-[12rem] flex-1">
-          <h3 className="truncate text-sm font-bold text-[var(--text-primary)] sm:text-base">{product.title}</h3>
-          <p className="mt-0.5 truncate text-xs text-[var(--text-tertiary)]">{product.handle}</p>
-        </div>
-
-        <span className="font-mono text-xs text-[var(--text-tertiary)]">{existingImages.length} images</span>
-
-        <div className="ml-auto flex flex-wrap items-center gap-2">
-          {canRename && !bulkMode && (
-            <button
-              onClick={onRename}
-              disabled={renameBusy}
-              className="inline-flex min-h-11 items-center gap-1.5 rounded-lg border border-[var(--border-primary)] bg-[var(--bg-page-alt)] px-3 text-xs font-semibold text-[var(--text-secondary)] transition-colors hover:border-[var(--border-strong)] hover:text-[var(--text-primary)] disabled:opacity-50 focus-visible:outline-none focus-visible:ring-2 focus-visible:ring-[var(--ring)]"
-            >
-              {renameBusy ? 'Renaming…' : renameStatus === 'ok' ? <><Check className="h-3.5 w-3.5" aria-hidden="true" />Renamed</> : 'Rename to SKU'}
-            </button>
-          )}
-          {existingImages.length > 0 && (
-            <button
-              onClick={onToggleBulkMode}
-              aria-pressed={bulkMode}
-              className="inline-flex min-h-11 items-center rounded-lg border px-3 text-xs font-semibold transition-colors focus-visible:outline-none focus-visible:ring-2 focus-visible:ring-[var(--ring)]"
-              style={bulkMode
-                ? { background: 'var(--brand-primary)', color: 'var(--primary-foreground)', borderColor: 'var(--brand-primary)' }
-                : { background: 'var(--bg-white)', color: 'var(--text-secondary)', borderColor: 'var(--border-primary)' }}
-            >
-              {bulkMode ? 'Finish selecting' : 'Select images'}
-            </button>
-          )}
-        </div>
       </header>
 
       {bulkMode && <BulkActionBar selectedCount={selectedCount} onBulkDelete={onBulkDelete} />}
 
-      <section className="min-w-0 p-4 sm:p-5" aria-label={`${product.title} images`}>
+      <section className="min-w-0 p-3 sm:p-5" aria-label={`${product.title} images`}>
         {existingImages.length > 0 && (
           <p className="mb-3 text-xs text-[var(--text-tertiary)]">
             {bulkMode ? 'Choose images to remove.' : 'Drag to reorder, or focus an image for controls.'}
@@ -110,7 +114,7 @@ export default function ImageCard({
         )}
 
         <div
-          className="grid grid-cols-2 gap-3 min-[420px]:grid-cols-3 sm:grid-cols-[repeat(auto-fill,minmax(7.5rem,1fr))]"
+          className="grid grid-cols-2 gap-2 sm:grid-cols-3 sm:gap-3"
           onDragLeave={() => setDragOver(null)}
         >
           {existingImages.map((img, index) => {
@@ -144,7 +148,7 @@ export default function ImageCard({
                 >
                   {/* eslint-disable-next-line @next/next/no-img-element */}
                   <img src={cdnImg(img.url, 160)} alt="" width={112} height={144} loading="lazy" decoding="async" draggable={false} className="h-full w-full object-contain" />
-                  <span className="absolute left-1.5 top-1.5 rounded-md bg-[rgba(26,23,18,0.72)] px-1.5 py-0.5 font-mono text-xs font-bold text-white">{index + 1}</span>
+                  <span className="absolute left-1 top-1 rounded-md bg-[rgba(26,23,18,0.72)] px-1 py-0 font-mono text-[10px] font-bold text-white sm:left-1.5 sm:top-1.5 sm:px-1.5 sm:py-0.5 sm:text-xs">{index + 1}</span>
                   {!bulkMode && (
                     <span className="absolute inset-0 hidden items-center justify-center bg-[rgba(26,23,18,0.18)] opacity-0 transition-opacity sm:flex sm:group-hover:opacity-100 sm:group-focus-within:opacity-100" aria-hidden="true">
                       <ZoomIn className="h-5 w-5 text-white" />
@@ -166,13 +170,13 @@ export default function ImageCard({
                       onClick={() => onDeleteImage(img.id)}
                       disabled={isDeleting}
                       aria-label={`Delete image ${index + 1}`}
-                      className="image-action absolute right-1.5 top-1.5 z-10 flex h-8 w-8 items-center justify-center rounded-lg bg-[rgba(26,23,18,0.7)] text-white transition-[opacity,background-color] after:absolute after:-inset-1.5 after:content-[''] hover:bg-[var(--destructive-surface)] focus-visible:outline-none focus-visible:ring-2 focus-visible:ring-[var(--ring)]"
+                      className="image-action absolute right-1 top-1 z-10 flex h-6 w-6 items-center justify-center rounded-md bg-[rgba(26,23,18,0.7)] text-white transition-[opacity,background-color] after:absolute after:-inset-2 after:content-[''] hover:bg-[var(--destructive-surface)] focus-visible:outline-none focus-visible:ring-2 focus-visible:ring-[var(--ring)] sm:right-1.5 sm:top-1.5 sm:h-8 sm:w-8 sm:rounded-lg sm:after:-inset-1.5"
                     >
-                      <Trash2 className="h-4 w-4" aria-hidden="true" />
+                      <Trash2 className="h-3.5 w-3.5 sm:h-4 sm:w-4" aria-hidden="true" />
                     </button>
-                    <div className="image-action absolute bottom-1.5 left-1.5 right-1.5 z-10 flex justify-between transition-opacity" role="group" aria-label={`Reorder image ${index + 1}`}>
-                      <button type="button" onClick={() => moveImage(index, -1)} disabled={index === 0 || isDeleting} aria-label={`Move image ${index + 1} left`} className="relative flex h-8 w-8 items-center justify-center rounded-lg bg-[rgba(26,23,18,0.72)] text-white after:absolute after:-inset-1.5 after:content-[''] disabled:opacity-30 focus-visible:outline-none focus-visible:ring-2 focus-visible:ring-[var(--ring)]"><ArrowLeft className="h-4 w-4" aria-hidden="true" /></button>
-                      <button type="button" onClick={() => moveImage(index, 1)} disabled={index === existingImages.length - 1 || isDeleting} aria-label={`Move image ${index + 1} right`} className="relative flex h-8 w-8 items-center justify-center rounded-lg bg-[rgba(26,23,18,0.72)] text-white after:absolute after:-inset-1.5 after:content-[''] disabled:opacity-30 focus-visible:outline-none focus-visible:ring-2 focus-visible:ring-[var(--ring)]"><ArrowRight className="h-4 w-4" aria-hidden="true" /></button>
+                    <div className="image-action absolute bottom-1 left-1 right-1 z-10 flex justify-between transition-opacity sm:bottom-1.5 sm:left-1.5 sm:right-1.5" role="group" aria-label={`Reorder image ${index + 1}`}>
+                      <button type="button" onClick={() => moveImage(index, -1)} disabled={index === 0 || isDeleting} aria-label={`Move image ${index + 1} left`} className="relative flex h-6 w-6 items-center justify-center rounded-md bg-[rgba(26,23,18,0.72)] text-white after:absolute after:-inset-2 after:content-[''] disabled:opacity-30 focus-visible:outline-none focus-visible:ring-2 focus-visible:ring-[var(--ring)] sm:h-8 sm:w-8 sm:rounded-lg sm:after:-inset-1.5"><ArrowLeft className="h-3.5 w-3.5 sm:h-4 sm:w-4" aria-hidden="true" /></button>
+                      <button type="button" onClick={() => moveImage(index, 1)} disabled={index === existingImages.length - 1 || isDeleting} aria-label={`Move image ${index + 1} right`} className="relative flex h-6 w-6 items-center justify-center rounded-md bg-[rgba(26,23,18,0.72)] text-white after:absolute after:-inset-2 after:content-[''] disabled:opacity-30 focus-visible:outline-none focus-visible:ring-2 focus-visible:ring-[var(--ring)] sm:h-8 sm:w-8 sm:rounded-lg sm:after:-inset-1.5"><ArrowRight className="h-3.5 w-3.5 sm:h-4 sm:w-4" aria-hidden="true" /></button>
                     </div>
                   </>
                 )}
@@ -190,7 +194,7 @@ export default function ImageCard({
               <ImagePlus className="h-5 w-5" />
             </span>
             <span className="mt-2 text-xs font-bold text-[var(--text-primary)] sm:text-sm">Add images</span>
-            <span className="mt-1 text-xs leading-relaxed text-[var(--text-tertiary)]">Drop files or browse</span>
+            <span className="mt-1 hidden text-xs leading-relaxed text-[var(--text-tertiary)] sm:block">Drop files or browse</span>
             <input id={inputId} type="file" multiple accept="image/*" className="sr-only" onChange={onFilePick} />
           </label>
         </div>

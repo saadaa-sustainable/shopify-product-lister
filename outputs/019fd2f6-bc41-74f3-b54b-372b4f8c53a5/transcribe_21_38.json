@@ -1,0 +1,288 @@
+[
+  {
+    "image_number": 21,
+    "filename": "WhatsApp Image 2026-08-05 at 22.36.35.jpeg",
+    "page_number": "93",
+    "equipment_name": "Ventilator 9",
+    "serial_number": "mb202381",
+    "ktpl_asset_code": "75036312",
+    "records": [
+      {"service_date":"23-5-2024","service_type":"Breakdown","problem":"Unit is not working","resolution_remarks":"Flow sensor was faulty, replaced by new, now working properly","visitor_name":"Meena Sharma","visitor_details":"9571737314","complaint_number":null},
+      {"service_date":"21-10-2024","service_type":"Breakdown","problem":"Unit is not working","resolution_remarks":"Tidal volume not delivered and exhalation valve leakage problem solved; now machine is working properly","visitor_name":"Meena Sharma","visitor_details":null,"complaint_number":null},
+      {"service_date":"03/12/2024","service_type":"Breakdown","problem":"Unit is not working","resolution_remarks":"Blower filter/cooling fan filter was in worst condition; replaced by new, now in working condition","visitor_name":"Meena Sharma","visitor_details":null,"complaint_number":null},
+      {"service_date":"28-1-2025","service_type":"PMS","problem":"PMS","resolution_remarks":"PMS done; next date 07/25","visitor_name":"Meena / Lokesh","visitor_details":null,"complaint_number":null},
+      {"service_date":"28-1-2025","service_type":"Breakdown","problem":"Unit is not working","resolution_remarks":"Calibration issue solved; now working good","visitor_name":"Meena / Lokesh","visitor_details":null,"complaint_number":null},
+      {"service_date":"25-3-2025","service_type":"Breakdown","problem":"Unit is not working","resolution_remarks":"Flow sensor was faulty; replaced, now working OK","visitor_name":"Meena / Lokesh","visitor_details":null,"complaint_number":null},
+      {"service_date":"07-4-25","service_type":"Breakdown","problem":"Unit is not working","resolution_remarks":"Flow sensor in worst condition; cleaned and calibration done, working OK","visitor_name":"Lal Chand","visitor_details":"8306142619","complaint_number":null},
+      {"service_date":"28-5-25 / 23-5-25","service_type":"Breakdown / Closed","problem":"Device is not working","resolution_remarks":"Flow sensor faulty; replaced, working fine","visitor_name":"Bhanendra","visitor_details":null,"complaint_number":null},
+      {"service_date":"27/8-25","service_type":"PMS","problem":"PMS","resolution_remarks":"PMS done; next date 26/2/26","visitor_name":"Vivek Kumar","visitor_details":null,"complaint_number":null},
+      {"service_date":"03-12-25","service_type":"Breakdown","problem":"Device not working","resolution_remarks":"Battery is faulty; battery backup zero","visitor_name":"Bhanendra","visitor_details":null,"complaint_number":null},
+      {"service_date":"6/12/25","service_type":"Breakdown","problem":"Device is not working","resolution_remarks":"Battery problem; need to change","visitor_name":"Laxmi","visitor_details":"9691592077","complaint_number":null},
+      {"service_date":"13/12/25","service_type":"Breakdown","problem":"Device is not working","resolution_remarks":"Filter required; replaced by new, OK","visitor_name":"Laxmi","visitor_details":null,"complaint_number":null},
+      {"service_date":"8/1/2026","service_type":"PMS","problem":"PMS","resolution_remarks":"PMS done; next July 26","visitor_name":"Laxmi","visitor_details":null,"complaint_number":null}
+    ]
+  },
+  {
+    "image_number": 22,
+    "filename": "WhatsApp Image 2026-08-05 at 22.36.47.jpeg",
+    "page_number": "97",
+    "equipment_name": "Infusion Syringe Pump 1",
+    "serial_number": "81040541",
+    "ktpl_asset_code": "75034766",
+    "records": [
+      {"service_date":"18-1-2025","service_type":"PMS","problem":"PMS","resolution_remarks":"PMS done; next PMS due 17-7-25","visitor_name":"Sardarji","visitor_details":null,"complaint_number":null},
+      {"service_date":"11-7-25 / 12-7-25","service_type":"Breakdown / Closed","problem":"Unit is not working","resolution_remarks":"Power supply issue; reset, now working","visitor_name":"Sushil","visitor_details":"9667820444","complaint_number":null},
+      {"service_date":"22-9-25","service_type":"PMS","problem":"PMS","resolution_remarks":"PMS done; next PMS due Dec 25","visitor_name":"Md. Farhan","visitor_details":"8239335755","complaint_number":null},
+      {"service_date":"2/1/25","service_type":"PMS","problem":"PMS","resolution_remarks":"PMS done; due Jun 26","visitor_name":"Md. Farhan","visitor_details":null,"complaint_number":null},
+      {"service_date":"4/2/25","service_type":"Breakdown","problem":"Unit is not working","resolution_remarks":"Occlusion problem resolved; now OK","visitor_name":"Mohsin","visitor_details":"9312365126","complaint_number":null},
+      {"service_date":"29-7-26","service_type":"PMS","problem":"PMS","resolution_remarks":"PMS not done; CMS under DR Health Tech","visitor_name":"Arkaprova","visitor_details":"9261201014","complaint_number":null}
+    ]
+  },
+  {
+    "image_number": 23,
+    "filename": "WhatsApp Image 2026-08-05 at 22.36.55.jpeg",
+    "page_number": "101",
+    "equipment_name": "Infusion Syringe Pump 2",
+    "serial_number": "81040090",
+    "ktpl_asset_code": "75035374",
+    "records": [
+      {"service_date":"25-4-25","service_type":"Breakdown Service","problem":"Unit not working","resolution_remarks":"Repair and maintenance of machine; now machine is working","visitor_name":"Sardar Singh","visitor_details":"7976568633","complaint_number":null},
+      {"service_date":"19-5-25","service_type":"Breakdown / Closed","problem":"Unit is not working","resolution_remarks":"Power cord faulty; replaced by new, now OK","visitor_name":"Pawan Kumar","visitor_details":"9887134994","complaint_number":null},
+      {"service_date":"22-9-25","service_type":"PMS","problem":"PMS","resolution_remarks":"PMS done","visitor_name":"Salman Qureshi","visitor_details":"9685359362","complaint_number":null},
+      {"service_date":"16-11-25","service_type":"PMS","problem":"PMS","resolution_remarks":"Next PMS date Dec 25","visitor_name":"Salman Qureshi","visitor_details":"9685359362","complaint_number":null},
+      {"service_date":"6-12-25","service_type":"Breakdown","problem":"Unit is not working","resolution_remarks":"Diameter error repaired; now working","visitor_name":"Ram Naresh","visitor_details":"9454129255","complaint_number":null},
+      {"service_date":"1/1/26","service_type":"PMS","problem":"PMS","resolution_remarks":"PMS done","visitor_name":"Md. Farhan","visitor_details":null,"complaint_number":null},
+      {"service_date":"3/2/26","service_type":"Breakdown","problem":"Unit is not working","resolution_remarks":"Machine repaired; now working","visitor_name":"Mohsin","visitor_details":"9312365186","complaint_number":null},
+      {"service_date":"29/7/26","service_type":"PMS","problem":"PMS","resolution_remarks":"PMS not done; CMS under DR Health Tech","visitor_name":"Arkaprova","visitor_details":"9261201014","complaint_number":null}
+    ]
+  },
+  {
+    "image_number": 24,
+    "filename": "WhatsApp Image 2026-08-05 at 22.37.01.jpeg",
+    "page_number": "105",
+    "equipment_name": "Infusion Syringe Pump 3",
+    "serial_number": "81040633",
+    "ktpl_asset_code": "75035459",
+    "records": [
+      {"service_date":"18.1.2021","service_type":"PMS","problem":"PMS","resolution_remarks":"PMS done; next date 17-7-25","visitor_name":"Sardar Singh","visitor_details":null,"complaint_number":null},
+      {"service_date":"4/10/25","service_type":"Breakdown","problem":"Unit not working","resolution_remarks":"Syringe holder sensor repaired and serviced; machine working now","visitor_name":"Sardar Singh","visitor_details":"7976568633","complaint_number":null},
+      {"service_date":"1/7/2026","service_type":"PMS","problem":"PMS","resolution_remarks":"PMS done","visitor_name":"Mr. Farhan","visitor_details":null,"complaint_number":null},
+      {"service_date":"4/2/26","service_type":"Breakdown","problem":"Unit not working","resolution_remarks":"Syringe/pump not detected; syringe repaired and calibration done, now working properly","visitor_name":"Mohsin","visitor_details":"9312365126","complaint_number":null},
+      {"service_date":"29/7/26","service_type":"PMS","problem":"PMS","resolution_remarks":"PMS not done under CMS, DR Health Tech","visitor_name":"Arkaprova","visitor_details":"9261201014","complaint_number":null}
+    ]
+  },
+  {
+    "image_number": 25,
+    "filename": "WhatsApp Image 2026-08-05 at 22.37.10.jpeg",
+    "page_number": "109",
+    "equipment_name": "Infusion Syringe Pump 4",
+    "serial_number": "81040019",
+    "ktpl_asset_code": "75035716",
+    "records": [
+      {"service_date":"18.1.2025","service_type":"PMS","problem":"PMS","resolution_remarks":"PMS done","visitor_name":"Sardar Singh","visitor_details":null,"complaint_number":null},
+      {"service_date":"22.9.2025","service_type":"PMS","problem":"PMS","resolution_remarks":"PMS done; next due date Dec 2025","visitor_name":"Md. Farhan","visitor_details":"8239335755","complaint_number":null},
+      {"service_date":"24/10/25","service_type":"Breakdown","problem":"Unit is not working","resolution_remarks":"Provided standby machine and machine sent to service centre","visitor_name":"Sardar Singh","visitor_details":"7976568633","complaint_number":null},
+      {"service_date":"28/3/26","service_type":"Breakdown","problem":"Unit is not working","resolution_remarks":"Machine handed over and replaced by standby machine; standby machine given to executive","visitor_name":"Sardarji + Farhan","visitor_details":null,"complaint_number":null}
+    ]
+  },
+  {
+    "image_number": 26,
+    "filename": "WhatsApp Image 2026-08-05 at 22.37.18.jpeg",
+    "page_number": "113",
+    "equipment_name": "Infusion Syringe Pump 5",
+    "serial_number": "81040613",
+    "ktpl_asset_code": "75035904",
+    "records": [
+      {"service_date":"18.1.2025","service_type":"PMS","problem":"PMS","resolution_remarks":"PMS done; due next date 17-5-25","visitor_name":"Sardar Singh","visitor_details":null,"complaint_number":null},
+      {"service_date":"22.9.2025","service_type":"PMS","problem":"PMS","resolution_remarks":"PMS done; due next date Dec 2025","visitor_name":"Md. Farhan","visitor_details":"8239335755","complaint_number":null},
+      {"service_date":"6-12-25","service_type":"Breakdown","problem":"Unit is not working","resolution_remarks":"Diameter error repaired; now working","visitor_name":"Ram Naresh","visitor_details":"9454125255","complaint_number":null},
+      {"service_date":"1/1/2026","service_type":"PMS","problem":"PMS","resolution_remarks":"PMS done","visitor_name":"Farhan","visitor_details":null,"complaint_number":null},
+      {"service_date":"3/2/2026","service_type":"Breakdown","problem":"Unit is not working","resolution_remarks":"Repaired; now working properly","visitor_name":"Mohsin","visitor_details":"9312365126","complaint_number":null},
+      {"service_date":"30/3/2026","service_type":"Breakdown","problem":"Unit is not working","resolution_remarks":"Occlusion error repaired; now working","visitor_name":"Mohsin","visitor_details":null,"complaint_number":null},
+      {"service_date":"29-7-26","service_type":"PMS","problem":"PMS","resolution_remarks":"PMS not done; CMS under DR Health Tech","visitor_name":"Arkaprova","visitor_details":"9261201014","complaint_number":null}
+    ]
+  },
+  {
+    "image_number": 27,
+    "filename": "WhatsApp Image 2026-08-05 at 22.37.28.jpeg",
+    "page_number": "117",
+    "equipment_name": "Infusion Syringe Pump 6",
+    "serial_number": "81040028",
+    "ktpl_asset_code": "75035960",
+    "records": [
+      {"service_date":"25.4.2021","service_type":"Breakdown","problem":"Unit not working","resolution_remarks":"Repairment and maintenance done; now machine is working","visitor_name":"Sardar Singh","visitor_details":"7976568633","complaint_number":null},
+      {"service_date":"20.8.2025","service_type":"Breakdown","problem":"Unit is not working","resolution_remarks":"Rate abnormal error repaired; now working OK","visitor_name":"Sardar Singh","visitor_details":null,"complaint_number":null},
+      {"service_date":"20.9.2025","service_type":"PMS","problem":"PMS","resolution_remarks":"PMS done; next PMS Dec 2025","visitor_name":"Salman Qureshi","visitor_details":"9685359362","complaint_number":null},
+      {"service_date":"24/10/2025 / 28/10/2025","service_type":"Breakdown","problem":"Unit is not working","resolution_remarks":"Provided standby syringe pump and machine sent to service centre","visitor_name":"Pushpendra","visitor_details":null,"complaint_number":null},
+      {"service_date":"28/3/26","service_type":"Breakdown","problem":"-","resolution_remarks":"Unit is working now; standby machine handed over/given to Sardarji + Farhan","visitor_name":"Sardarji + Farhan","visitor_details":null,"complaint_number":null}
+    ]
+  },
+  {
+    "image_number": 28,
+    "filename": "WhatsApp Image 2026-08-05 at 22.37.55.jpeg",
+    "page_number": "121",
+    "equipment_name": "Infusion Syringe Pump 7",
+    "serial_number": "81040537",
+    "ktpl_asset_code": "75036154",
+    "records": [
+      {"service_date":"18.1.2025","service_type":"PMS","problem":"PMS","resolution_remarks":"PMS done; next date 17-5-25","visitor_name":"Sardar Singh","visitor_details":null,"complaint_number":null},
+      {"service_date":"20.9.2025","service_type":"PMS","problem":"PMS","resolution_remarks":"PMS done; next date Dec 2025","visitor_name":"Salman Qureshi","visitor_details":"9685359362","complaint_number":null},
+      {"service_date":"6-12-2025","service_type":"Breakdown","problem":"Unit is not working","resolution_remarks":"Diameter error repaired; now working","visitor_name":"Ram Naresh","visitor_details":"9454121255","complaint_number":null},
+      {"service_date":"1/1/26","service_type":"PMS","problem":"PMS","resolution_remarks":"PMS done","visitor_name":"Md. Farhan","visitor_details":null,"complaint_number":null},
+      {"service_date":"3/2/26","service_type":"Breakdown","problem":"Machine is not working","resolution_remarks":"Machine repaired and working properly","visitor_name":"Mohsin","visitor_details":"9312365136","complaint_number":null}
+    ]
+  },
+  {
+    "image_number": 29,
+    "filename": "WhatsApp Image 2026-08-05 at 22.38.03.jpeg",
+    "page_number": "125",
+    "equipment_name": "Infusion Syringe Pump 8",
+    "serial_number": "81040006",
+    "ktpl_asset_code": "75036413",
+    "records": [
+      {"service_date":"18.1.2025","service_type":"PMS","problem":"PMS","resolution_remarks":"PMS done; next date 17-5-2025","visitor_name":"Sardar Singh","visitor_details":null,"complaint_number":null},
+      {"service_date":"22.9.2025","service_type":"PMS","problem":"PMS","resolution_remarks":"PMS done; next date Dec 2025","visitor_name":"Salman Qureshi","visitor_details":"9685359362","complaint_number":null},
+      {"service_date":"23/10/2025","service_type":"Breakdown","problem":"Unit is not working","resolution_remarks":"Machine is not working; machine sent to service centre","visitor_name":"Pushpendra","visitor_details":null,"complaint_number":null},
+      {"service_date":"28/3/26","service_type":"Breakdown","problem":"-","resolution_remarks":"Machine sent to service centre; replaced by standby infusion pump along with two other syringe pumps (7503416, 75035960); syringe pump faulted and sent to GSE","visitor_name":"Sardar Singh + Farhan","visitor_details":null,"complaint_number":null},
+      {"service_date":"5/5/26","service_type":"Breakdown","problem":"Stand By-R.190122 / No. 45 MNY066","resolution_remarks":"Unit is working now; original standby machine handed over to Laxmi Narayan + Deepak","visitor_name":"Laxmi Narayan + Deepak","visitor_details":null,"complaint_number":null}
+    ]
+  },
+  {
+    "image_number": 30,
+    "filename": "WhatsApp Image 2026-08-05 at 22.38.14.jpeg",
+    "page_number": "129",
+    "equipment_name": "Infusion Syringe Pump 9",
+    "serial_number": "81040095",
+    "ktpl_asset_code": "75036479",
+    "records": [
+      {"service_date":"18.1.25","service_type":"PMS","problem":"PMS","resolution_remarks":"PMS done; next date 17.5.25","visitor_name":"Sardar Singh","visitor_details":null,"complaint_number":null},
+      {"service_date":"11-7-25 / 12-7-25","service_type":"Breakdown / Closed","problem":"Unit is not working","resolution_remarks":"Unit not working; power supply issue, reset now","visitor_name":"Sushil","visitor_details":null,"complaint_number":null},
+      {"service_date":"20-8-25","service_type":"Breakdown","problem":"Unit is not working","resolution_remarks":"Apply issue, reset now; flow rate monitoring abnormal error showing, repaired, now working","visitor_name":"Sardar Singh","visitor_details":null,"complaint_number":null},
+      {"service_date":"22-9-25","service_type":"PMS","problem":"PMS","resolution_remarks":"PMS done; next date PMS 25 Dec","visitor_name":"Md. Farhan","visitor_details":"8239335755","complaint_number":null},
+      {"service_date":"6-12-25","service_type":"Breakdown","problem":"Unit is not working","resolution_remarks":"Occlusion error repaired; now OK","visitor_name":"Ram Naresh","visitor_details":null,"complaint_number":null},
+      {"service_date":"1/1/26","service_type":"PMS","problem":"PMS","resolution_remarks":"PMS done","visitor_name":"Farhan","visitor_details":null,"complaint_number":null}
+    ]
+  },
+  {
+    "image_number": 31,
+    "filename": "WhatsApp Image 2026-08-05 at 22.38.25.jpeg",
+    "page_number": "133",
+    "equipment_name": "Infusion Syringe Pump 10",
+    "serial_number": "81040513",
+    "ktpl_asset_code": "75036770",
+    "records": [
+      {"service_date":"22.9.25","service_type":"PMS","problem":"PMS","resolution_remarks":"PMS done; next PMS date Dec 25","visitor_name":"Salman Qureshi","visitor_details":"9685359362","complaint_number":null},
+      {"service_date":"2/1/26","service_type":"PMS","problem":"PMS","resolution_remarks":"PMS done; due Jun 26","visitor_name":"Md. Farhan","visitor_details":null,"complaint_number":null},
+      {"service_date":"3/2/26","service_type":"Breakdown","problem":"Unit is not working","resolution_remarks":"Pressure sensor error; after repair and calibration machine is working","visitor_name":"Mohsin","visitor_details":"9312365126","complaint_number":null}
+    ]
+  },
+  {
+    "image_number": 32,
+    "filename": "WhatsApp Image 2026-08-05 at 22.38.42.jpeg",
+    "page_number": "137",
+    "equipment_name": "Motorized Bed 1",
+    "serial_number": "291216B344717004",
+    "ktpl_asset_code": "67105026",
+    "records": [
+      {"service_date":"12/25","service_type":"PMS","problem":"PMS","resolution_remarks":"PMS done; next date 07/25","visitor_name":null,"visitor_details":null,"complaint_number":null},
+      {"service_date":"18/8/25","service_type":"PMS","problem":"PMS","resolution_remarks":"PMS done; next 17/1/25","visitor_name":"Vivek Kumar","visitor_details":null,"complaint_number":null},
+      {"service_date":"1/1/26","service_type":"PMS","problem":"PMS","resolution_remarks":"PMS done; due Jun 26","visitor_name":"Farhan","visitor_details":null,"complaint_number":null},
+      {"service_date":"1/5/26","service_type":"Breakdown","problem":"Unit is not working","resolution_remarks":"Power issue repaired; now bed is working","visitor_name":"Pankaj, Amit","visitor_details":null,"complaint_number":null}
+    ]
+  },
+  {
+    "image_number": 33,
+    "filename": "WhatsApp Image 2026-08-05 at 22.38.54.jpeg",
+    "page_number": "141",
+    "equipment_name": "Motorized Bed 2",
+    "serial_number": "291216B344717002",
+    "ktpl_asset_code": "67105027",
+    "records": [
+      {"service_date":"12/25","service_type":"PMS","problem":"PMS","resolution_remarks":"PMS done; next date 07/25","visitor_name":null,"visitor_details":null,"complaint_number":null},
+      {"service_date":"10/2/25","service_type":"Breakdown","problem":"Bed not working","resolution_remarks":"There is supply power issue; solved, now bed is working","visitor_name":"Amit & Ramesh","visitor_details":"6376549035","complaint_number":null},
+      {"service_date":"05/5/25","service_type":"Breakdown","problem":"Unit is not working","resolution_remarks":"Activator head up/down problem repaired; now bed is working","visitor_name":"Amit & Barun","visitor_details":"8440019406","complaint_number":null},
+      {"service_date":"18/8/25","service_type":"PMS","problem":"PMS","resolution_remarks":"PMS done; next 17/2/26","visitor_name":"Vivek Kumar","visitor_details":null,"complaint_number":null},
+      {"service_date":"27/8/25","service_type":"Breakdown","problem":"Bed not working","resolution_remarks":"Activate head up/down; problem resolved, bed now working","visitor_name":"Vivek Kumar","visitor_details":"9680004228","complaint_number":null},
+      {"service_date":"4/9/25","service_type":"Breakdown","problem":"Bed not working; not taking command from remote","resolution_remarks":"Problem resolved; now bed is working","visitor_name":"Vivek Kumar","visitor_details":"9680004228","complaint_number":null},
+      {"service_date":"21/11/25","service_type":"Breakdown","problem":"Bed not working","resolution_remarks":"Remote key repair; now bed is working","visitor_name":"Amit Barua","visitor_details":"8440019406","complaint_number":null},
+      {"service_date":"2/1/26","service_type":"PMS","problem":"PMS","resolution_remarks":"PMS done; next Jun 26","visitor_name":"Md. Farhan","visitor_details":null,"complaint_number":null},
+      {"service_date":"17/1/26","service_type":"Breakdown","problem":"Unit is not working","resolution_remarks":"Repaired, now OK","visitor_name":"Amit Barua","visitor_details":null,"complaint_number":null},
+      {"service_date":"19/2/26","service_type":"Breakdown","problem":"Unit is not working","resolution_remarks":"Control panel issue resolved; now OK","visitor_name":"Laxmi Narayan","visitor_details":"7729023704","complaint_number":null},
+      {"service_date":"20/5/26","service_type":"Breakdown","problem":"Unit is not working","resolution_remarks":"Remote issue resolved; bed is now working","visitor_name":"Ramesh / Amit","visitor_details":null,"complaint_number":null},
+      {"service_date":"31/5/26","service_type":"Breakdown","problem":"Unit is not working","resolution_remarks":"Remote issue; reset remote, now bed is working","visitor_name":"Pankaj","visitor_details":null,"complaint_number":null}
+    ]
+  },
+  {
+    "image_number": 34,
+    "filename": "WhatsApp Image 2026-08-05 at 22.39.14.jpeg",
+    "page_number": "143",
+    "equipment_name": "Motorized Bed 3",
+    "serial_number": "291216B344717003",
+    "ktpl_asset_code": "67105028",
+    "records": [
+      {"service_date":"18/8/25","service_type":"PMS","problem":"PMS","resolution_remarks":"PMS done; next 18/2/26","visitor_name":"Vivek","visitor_details":null,"complaint_number":null},
+      {"service_date":"4/9/25","service_type":"Breakdown","problem":"Unit not working","resolution_remarks":"Bed's up/down track not working; repaired, now OK","visitor_name":"Vivek","visitor_details":null,"complaint_number":null},
+      {"service_date":"30/10/25","service_type":"Breakdown","problem":"Unit not working","resolution_remarks":"Bed up-and-down function not working; output issue repaired, now bed working properly","visitor_name":"Ram Naresh","visitor_details":null,"complaint_number":null},
+      {"service_date":"2/1/26","service_type":"PMS","problem":"PMS","resolution_remarks":"PMS done; due June 26","visitor_name":"Md. Farhan","visitor_details":null,"complaint_number":null}
+    ]
+  },
+  {
+    "image_number": 35,
+    "filename": "WhatsApp Image 2026-08-05 at 22.39.24.jpeg",
+    "page_number": "145",
+    "equipment_name": "Motorized Bed 4",
+    "serial_number": "281216B344717001",
+    "ktpl_asset_code": "67105029",
+    "records": [
+      {"service_date":"12/25","service_type":"PMS","problem":"PMS","resolution_remarks":"PMS done; next date 07/25","visitor_name":"Ramesh","visitor_details":null,"complaint_number":null},
+      {"service_date":"5/3/25","service_type":"Breakdown","problem":"Unit is not working","resolution_remarks":"Up/down problem repaired; unit is working","visitor_name":"Amit & Suresh","visitor_details":null,"complaint_number":null},
+      {"service_date":"5/5/25","service_type":"Breakdown","problem":"Unit is not working","resolution_remarks":"Bed remote is locked; unlocked, now bed is working","visitor_name":"Suresh","visitor_details":null,"complaint_number":null},
+      {"service_date":"18/8/25","service_type":"PMS","problem":"PMS","resolution_remarks":"PMS done; due 2/26","visitor_name":"Vivek","visitor_details":null,"complaint_number":null},
+      {"service_date":"2/1/26","service_type":"PMS","problem":"PMS","resolution_remarks":"PMS done; next June 26","visitor_name":"Farhan","visitor_details":null,"complaint_number":null}
+    ]
+  },
+  {
+    "image_number": 36,
+    "filename": "WhatsApp Image 2026-08-05 at 22.39.31.jpeg",
+    "page_number": "147",
+    "equipment_name": "Motorized Bed 5",
+    "serial_number": "281216B344717004",
+    "ktpl_asset_code": "67105030",
+    "records": [
+      {"service_date":"02/25","service_type":"PMS","problem":"PMS","resolution_remarks":"PMS done","visitor_name":"Ramesh Singh","visitor_details":"6370514035","complaint_number":null},
+      {"service_date":"28/6/25","service_type":"Breakdown","problem":"Unit not working","resolution_remarks":"Power supply issue resolved; now working","visitor_name":"Ramesh","visitor_details":null,"complaint_number":null},
+      {"service_date":"18/8/25","service_type":"PMS","problem":"PMS","resolution_remarks":"PMS done; next 07/25","visitor_name":"Vivek","visitor_details":null,"complaint_number":null},
+      {"service_date":"3-12-25","service_type":"Breakdown","problem":"ICU bed not working","resolution_remarks":"Control box and remote not functioning; repaired, now working","visitor_name":"Amit K","visitor_details":"8440019906","complaint_number":null},
+      {"service_date":"2/1/26","service_type":"PMS","problem":"PMS","resolution_remarks":"PMS done; next Jun 26","visitor_name":"Farhan","visitor_details":null,"complaint_number":null},
+      {"service_date":"1/5/26","service_type":"Breakdown","problem":"Unit is not working","resolution_remarks":"Panel repaired; now bed is working","visitor_name":"Roshan / Laxmi Narayan / Ramesh","visitor_details":null,"complaint_number":null}
+    ]
+  },
+  {
+    "image_number": 37,
+    "filename": "WhatsApp Image 2026-08-05 at 22.39.36.jpeg",
+    "page_number": "149",
+    "equipment_name": "Motorized Bed 6",
+    "serial_number": "281216B344717002",
+    "ktpl_asset_code": "67105031",
+    "records": [
+      {"service_date":"2/25","service_type":"PMS","problem":"PMS","resolution_remarks":"PMS done","visitor_name":"Ramesh","visitor_details":null,"complaint_number":null},
+      {"service_date":"18/8/25","service_type":"PMS","problem":"PMS","resolution_remarks":"PMS done; next date 07/25","visitor_name":"Vivek","visitor_details":null,"complaint_number":null},
+      {"service_date":"1/1/26","service_type":"PMS","problem":"PMS","resolution_remarks":"PMS done; next June 26","visitor_name":"Farhan","visitor_details":null,"complaint_number":null}
+    ]
+  },
+  {
+    "image_number": 38,
+    "filename": "WhatsApp Image 2026-08-05 at 22.39.46.jpeg",
+    "page_number": "151",
+    "equipment_name": "Motorized Bed 7",
+    "serial_number": "281216B344717002",
+    "ktpl_asset_code": "67105032",
+    "records": [
+      {"service_date":"02/25","service_type":"PMS","problem":"PMS","resolution_remarks":"PMS done","visitor_name":"Ramesh","visitor_details":null,"complaint_number":null},
+      {"service_date":"18/8/25","service_type":"PMS","problem":"PMS","resolution_remarks":"PMS done; next date 07/25","visitor_name":"Vivek","visitor_details":null,"complaint_number":null},
+      {"service_date":"7/11/25","service_type":"Breakdown","problem":"Unit is not working","resolution_remarks":"PMS due 2/26; up-and-down problem repaired, now working","visitor_name":"Mohsin","visitor_details":null,"complaint_number":null},
+      {"service_date":"15/11/25","service_type":"Breakdown","problem":"Unit is not working","resolution_remarks":"Up-and-down function not working; repaired, now working","visitor_name":"Amit","visitor_details":"8440019906","complaint_number":null},
+      {"service_date":"2/1/26","service_type":"PMS","problem":"PMS","resolution_remarks":"PMS done; next June 26","visitor_name":"Md. Farhan","visitor_details":null,"complaint_number":null}
+    ]
+  }
+]

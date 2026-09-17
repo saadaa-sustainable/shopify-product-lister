@@ -2,6 +2,10 @@ import { NextRequest, NextResponse } from 'next/server'
 import { clientFromEnv } from '@/lib/shopify-client'
 import { getSessionUser } from '@/lib/auth'
 import { logChange } from '@/lib/change-log'
+import { colorGroup, COLOR_GROUP_NAMES } from '@/lib/color'
+import { appendLaunchRun, type LaunchRun } from '@/lib/color-launch-history'
+import { notifyLaunch } from '@/lib/launch-notify'
+import { extractTagPrefix } from '@/lib/sku-generator'
 
 export const runtime = 'nodejs'
 
@@ -9,6 +13,10 @@ interface ColorEntry {
   colorName: string
   colorValue: string
   skus: Record<string, string>
+  /** Storefront colour-family tag. Omitted → guessed from the name/value. */
+  group?: string
+  /** Opening on-hand stock per size. Missing sizes start at 0. */
+  stock?: Record<string, number>
 }
 
 interface RequestBody {
@@ -17,6 +25,7 @@ interface RequestBody {
 }
 
 const NEW_COLOR_TAGS = ['on_top_of_collection', 'new_launch', 'new_color_launch_products', 'new_color', 'PAUSE']
+
 
 function replaceColorInTitle(title: string, oldColor: string, newColor: string): string {
   if (!oldColor.trim()) return title
@@ -53,12 +62,40 @@ export async function POST(req: NextRequest) {
     async start(controller) {
       try {
         const client = clientFromEnv()
-        const total = colors.length * productIds.length
         let success = 0
         let failed = 0
         const errors: string[] = []
         const duplicatedIds: string[] = []
-        const sourceIds: string[] = productIds
+        const runCreated: LaunchRun['created'] = []
+        const runSources: LaunchRun['sources'] = []
+        let runFamily: string | null = null
+        let familyUpdatedIds: string[] = []
+
+        // One source per colour family. Family members share `custom.product_variants`, and
+        // every member gets the new colours via that list at the end — so duplicating each
+        // selected member would create N copies per colour (25 drafts from 5 sources × 5 colours).
+        const familyQuery = `
+          query GetFamily($id: ID!) {
+            product(id: $id) { metafield(namespace: "custom", key: "product_variants") { value } }
+          }
+        `
+        const covered = new Set<string>()
+        const sourceIds: string[] = []
+        let skippedSameFamily = 0
+        for (const gid of productIds) {
+          if (covered.has(gid)) { skippedSameFamily++; continue }
+          sourceIds.push(gid)
+          covered.add(gid)
+          try {
+            const fam = await client.graphql<{ product: { metafield: { value: string } | null } | null }>(familyQuery, { id: gid })
+            const list: string[] = fam.product?.metafield?.value ? JSON.parse(fam.product.metafield.value) : []
+            for (const id of list) covered.add(id)
+          } catch { /* unknown family → treated as its own */ }
+        }
+        if (skippedSameFamily > 0) {
+          errors.push(`Skipped ${skippedSameFamily} selected product(s) from the same colour family — one source per family is enough, every family member gets the new colours.`)
+        }
+        const total = colors.length * sourceIds.length
 
         const sourceQuery = `
           query GetSourceProduct($id: ID!) {
@@ -144,6 +181,7 @@ export async function POST(req: NextRequest) {
               variants(first: 100) {
                 edges {
                   node {
+                    selectedOptions { name value }
                     inventoryItem {
                       id
                       inventoryLevels(first: 10) {
@@ -227,6 +265,7 @@ export async function POST(req: NextRequest) {
             variants: {
               edges: {
                 node: {
+                  selectedOptions: { name: string; value: string }[]
                   inventoryItem: {
                     id: string
                     inventoryLevels: { edges: { node: { location: { id: string } } }[] }
@@ -245,11 +284,11 @@ export async function POST(req: NextRequest) {
         }
 
         for (let ci = 0; ci < colors.length; ci++) {
-          const { colorName, colorValue, skus } = colors[ci]
+          const { colorName, colorValue, skus, stock } = colors[ci]
 
-          for (let i = 0; i < productIds.length; i++) {
-            const gid = productIds[i]
-            const current = ci * productIds.length + i + 1
+          for (let i = 0; i < sourceIds.length; i++) {
+            const gid = sourceIds[i]
+            const current = ci * sourceIds.length + i + 1
 
             try {
               send(controller, 'progress', {
@@ -265,6 +304,10 @@ export async function POST(req: NextRequest) {
               }
 
               const source = sourceData.product
+              if (ci === 0) {
+                runSources.push({ id: gid, title: source.title, handle: source.handle })
+                runFamily ??= extractTagPrefix(source.tags.join(', ')) || null
+              }
               const oldColorName = source.metafield?.value?.trim() || ''
               const newTitle = oldColorName
                 ? replaceColorInTitle(source.title, oldColorName, colorName.trim())
@@ -316,12 +359,17 @@ export async function POST(req: NextRequest) {
               }
 
               try {
-                const existingTagSet = new Set(source.tags)
-                const tagsToAdd = NEW_COLOR_TAGS.filter(t => !existingTagSet.has(t))
+                // Drop the source colour's group tag (Black/Green/…) and add the new colour's group.
+                const group = colors[ci].group?.trim() || colorGroup(colorName, colorValue)
+                const tags = Array.from(new Set([
+                  ...source.tags.filter(t => !COLOR_GROUP_NAMES.has(t)),
+                  ...(group ? [group] : []),
+                  ...NEW_COLOR_TAGS,
+                ]))
                 const updateResult = await client.graphql<UpdateProductResult>(updateProductMutation, {
                   product: {
                     id: newProduct.id,
-                    tags: tagsToAdd.length > 0 ? [...source.tags, ...tagsToAdd] : undefined,
+                    tags,
                     handle: slugify(newTitle),
                     seo: { title: '' },
                   },
@@ -388,14 +436,17 @@ export async function POST(req: NextRequest) {
                 }
               }
 
-              // Zero out all inventory — new color launch products start with no stock
+              // Seed inventory: the opening stock entered for each size, 0 for anything unset.
               try {
                 const invData = await client.graphql<InventoryResult>(inventoryQuery, { id: newProduct.id })
                 const setQuantities: { inventoryItemId: string; locationId: string; quantity: number }[] = []
                 for (const edge of invData.product?.variants?.edges ?? []) {
                   const itemId = edge.node.inventoryItem.id
+                  const sizeOpt = edge.node.selectedOptions?.find(o => o.name.toLowerCase() === 'size') ?? edge.node.selectedOptions?.[0]
+                  const size = sizeOpt?.value ?? ''
+                  const qty = Number(stock?.[size] ?? stock?.[size.toUpperCase()] ?? 0) || 0
                   for (const lvl of edge.node.inventoryItem.inventoryLevels.edges) {
-                    setQuantities.push({ inventoryItemId: itemId, locationId: lvl.node.location.id, quantity: 0 })
+                    setQuantities.push({ inventoryItemId: itemId, locationId: lvl.node.location.id, quantity: qty })
                   }
                 }
                 if (setQuantities.length > 0) {
@@ -411,6 +462,7 @@ export async function POST(req: NextRequest) {
               }
 
               duplicatedIds.push(newProduct.id)
+              runCreated.push({ id: newProduct.id, title: newTitle, handle: slugify(newTitle), color: colorName.trim(), sourceId: gid })
               success++
             } catch (e) {
               errors.push(`[${colorName}] ${gid}: ${e instanceof Error ? e.message : 'Unknown error'}`)
@@ -452,6 +504,7 @@ export async function POST(req: NextRequest) {
             for (const id of sourceIds) seen.add(id)
             for (const id of duplicatedIds) seen.add(id)
             const masterList = Array.from(seen)
+            familyUpdatedIds = masterList
 
             const allToUpdate = masterList
             const chunks: string[][] = []
@@ -475,6 +528,40 @@ export async function POST(req: NextRequest) {
             errors.push(`product_variants family update failed: ${e instanceof Error ? e.message : 'Unknown'}`)
           }
         }
+
+        // Persist the run so the page can show what it created and which existing products it touched.
+        try {
+          let familyUpdated: LaunchRun['familyUpdated'] = []
+          if (familyUpdatedIds.length) {
+            const d = await client.graphql<{ nodes: ({ id: string; title: string } | null)[] }>(
+              `query($ids: [ID!]!) { nodes(ids: $ids) { ... on Product { id title } } }`, { ids: familyUpdatedIds.slice(0, 100) })
+            familyUpdated = d.nodes.filter((n): n is { id: string; title: string } => !!n?.id)
+          }
+          await appendLaunchRun(client, {
+            id: `${Date.now().toString(36)}${Math.random().toString(36).slice(2, 6)}`,
+            ts: new Date().toISOString(),
+            user: caller?.name ?? 'Unknown',
+            family: runFamily,
+            colors: colors.map(c => ({ name: c.colorName.trim(), value: c.colorValue.trim(), group: colorGroup(c.colorName, c.colorValue), skus: Object.keys(c.skus ?? {}).length })),
+            sources: runSources,
+            skippedSameFamily,
+            created: runCreated,
+            familyUpdated,
+            success, failed, errors,
+          })
+        } catch (e) {
+          errors.push(`History not saved: ${e instanceof Error ? e.message : 'Unknown'}`)
+        }
+
+        void notifyLaunch({
+          user: caller?.name ?? 'Unknown',
+          colors: colors.map(c => c.colorName.trim()),
+          created: success,
+          failed,
+          family: runFamily,
+          products: runCreated.map(c => ({ title: c.title })),
+          errors,
+        })
 
         send(controller, 'done', { success, failed, errors })
         logChange(

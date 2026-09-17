@@ -1,7 +1,7 @@
 import Link from 'next/link'
 import { getSessionUser } from '@/lib/auth'
 import { redirect } from 'next/navigation'
-import {
+import { BadgePercent,
   Upload, Copy, Sparkles, Library, Palette, ImageIcon, Users, Settings,
   ArrowRight, FileSpreadsheet, CheckCircle2, Store, ArrowLeftRight, type LucideIcon,
 } from 'lucide-react'
@@ -19,10 +19,11 @@ type Tool = {
 
 const TOOLS: Tool[] = [
   { href: '/duplicate', label: 'Duplicate products', description: 'Clone products with updated titles, tags, and prices.', icon: Copy, roles: ['admin', 'uploader'], group: 'create', accent: 'var(--accent-violet)' },
-  { href: '/duplicate?mode=color-launch', label: 'Launch a new color', description: 'Create a colorway across a selected product family.', icon: Sparkles, roles: ['admin', 'uploader'], group: 'create', accent: 'var(--accent-pink)' },
+  { href: '/color-launch', label: 'Launch a new color', description: 'Create a colorway across a selected product family.', icon: Sparkles, roles: ['admin', 'uploader'], group: 'create', accent: 'var(--accent-pink)' },
   { href: '/collections', label: 'Collections', description: 'Create collections and maintain their metafields.', icon: Library, roles: ['admin', 'uploader'], group: 'catalog', accent: 'var(--accent-amber)' },
   { href: '/colors', label: 'Color library', description: 'Compare Shopify swatches with colors sampled from product images.', icon: Palette, roles: ['admin', 'uploader', 'graphic'], group: 'catalog', accent: 'var(--accent-sky)' },
   { href: '/graphic', label: 'Product images', description: 'Upload, reorder, rename, and remove product imagery.', icon: ImageIcon, roles: ['admin', 'graphic'], group: 'catalog', accent: 'var(--success-mid)' },
+  { href: '/prelaunch-pricing', label: 'Pre-launch pricing', description: 'Set display-only launch prices on all products carrying a style tag.', icon: BadgePercent, roles: ['admin', 'uploader'], group: 'operations', accent: 'var(--accent-pink)' },
   { href: '/customer-tagger', label: 'Tag customers', description: 'Preview and apply customer tags from order history.', icon: Users, roles: ['admin'], group: 'operations', accent: 'var(--success-mid)' },
   { href: '/admin', label: 'Team access', description: 'Manage users, roles, and account access.', icon: Settings, roles: ['admin'], group: 'operations', accent: 'var(--text-mid)' },
 ]

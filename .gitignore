@@ -52,3 +52,5 @@ tsconfig.tsbuildinfo
 
 # Vendored skill copies (active skills live in ~/.claude + plugin cache)
 .claude/skills/
+.vercel
+.env*

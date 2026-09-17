@@ -7,11 +7,17 @@ interface ToggleProps {
   disabled?: boolean;
 }
 
-/** Minimal toggle switch. Spring-eased thumb slide. */
+/** Native keyboard/disabled semantics with a lightweight, spring-eased thumb. */
 export function Toggle({ checked, onChange, label, disabled }: ToggleProps) {
   return (
-    <label
+    <button
+      type="button"
+      role="switch"
+      aria-checked={checked}
+      aria-label={label || 'Toggle setting'}
+      disabled={disabled}
       onClick={() => !disabled && onChange(!checked)}
+      className="group rounded-lg px-1 focus-visible:outline-none focus-visible:ring-2 focus-visible:ring-[var(--ring)] focus-visible:ring-offset-2"
       style={{
         display: 'inline-flex',
         alignItems: 'center',
@@ -22,29 +28,23 @@ export function Toggle({ checked, onChange, label, disabled }: ToggleProps) {
       }}
     >
       <span
-        role="switch"
-        aria-checked={checked}
-        tabIndex={disabled ? -1 : 0}
-        onKeyDown={(e) => {
-          if (!disabled && (e.key === 'Enter' || e.key === ' ')) {
-            e.preventDefault();
-            onChange(!checked);
-          }
-        }}
+        aria-hidden="true"
         style={{
           width: 42,
           height: 24,
           borderRadius: 'var(--radius-full)',
           position: 'relative',
           background: checked
-            ? 'var(--text-primary)'
+            ? 'var(--brand-primary)'
             : 'var(--border-mid)',
+          transition: 'background-color var(--dur-base) ease',
           boxShadow: 'none',
           display: 'inline-block',
           flexShrink: 0,
         }}
       >
         <span
+          className="group-active:scale-95"
           style={{
             position: 'absolute',
             top: 2,
@@ -60,6 +60,6 @@ export function Toggle({ checked, onChange, label, disabled }: ToggleProps) {
         />
       </span>
       {label && <span style={{ fontSize: 'var(--text-sm)', color: 'var(--text-primary)' }}>{label}</span>}
-    </label>
+    </button>
   );
 }

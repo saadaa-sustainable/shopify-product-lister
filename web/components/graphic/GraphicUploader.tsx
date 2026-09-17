@@ -506,7 +506,7 @@ export default function GraphicUploader() {
 
         {/* Searching, no results yet — skeleton grid (presentational) */}
         {searching && !hasResults && (
-          <div className="space-y-4" aria-hidden="true">
+          <div className="grid grid-cols-2 gap-3 sm:gap-4 xl:grid-cols-3" aria-hidden="true">
             {Array.from({ length: 6 }).map((_, i) => (
               <Skeleton key={i} height="13rem" borderRadius="0.75rem" className="w-full" />
             ))}

@@ -1,5 +1,6 @@
 'use client'
 
+import { useMemo } from 'react'
 import { motion, AnimatePresence } from 'framer-motion'
 import { X, Check, Palette, ChevronUp, ChevronDown, Pencil } from 'lucide-react'
 import { Button } from '@/components/ui/Button'
@@ -7,6 +8,8 @@ import { Checkbox } from '@/components/ui/Checkbox'
 import { Input } from '@/components/ui/Input'
 import { EmptyState } from '@/components/ui/EmptyState'
 import { colorAbbr } from '@/lib/sku-generator'
+import { COLOR_GROUP_LIST, colorGroup } from '@/lib/color'
+import { ColorCombobox, type ColorOption } from './ColorCombobox'
 import { ProductGrid } from './ProductGrid'
 import { ProgressPanel } from './ProgressPanel'
 import type { Product, ColorRow } from './types'
@@ -37,6 +40,10 @@ interface Props {
   phaseLabels: string[]
   // helpers (pure, from page)
   parseRgbPreview: (val: string) => string | null
+  /** Colour name (lower-cased) → rgb, from the colours already used in the shop. */
+  library: Record<string, string>
+  /** Picking an existing colour fills its rgb in; the page owns that. */
+  onPickLibraryColor: (rowId: string, o: ColorOption) => void
   getRowFinalSkus: (row: ColorRow) => Record<string, string>
   // handlers
   onToggleSelect: (gid: string) => void
@@ -75,6 +82,8 @@ export function ColorLaunchView({
   phaseLabels,
   parseRgbPreview,
   getRowFinalSkus,
+  library,
+  onPickLibraryColor,
   onToggleSelect,
   onToggleSelectAll,
   onToggleShowColorForm,
@@ -85,6 +94,14 @@ export function ColorLaunchView({
   onSetEditingSkuCell,
   onLaunchSubmit,
 }: Props) {
+  // The library arrives keyed by the lower-cased name; the picker shows it title-cased.
+  const libraryOptions: ColorOption[] = useMemo(
+    () => Object.entries(library)
+      .map(([name, rgb]) => ({ name: name.replace(/\b\w/g, c => c.toUpperCase()), rgb }))
+      .sort((a, b) => a.name.localeCompare(b.name)),
+    [library]
+  )
+
   return (
     <>
       {ncError && (
@@ -154,6 +171,10 @@ export function ColorLaunchView({
                       <p className="text-xs mt-1" style={{ color: 'var(--text-tertiary)', fontVariantNumeric: 'tabular-nums' }}>
                         {colorRows.length} color(s) × {ncSelected.size} product(s) = <strong style={{ color: 'var(--text-link)' }}>{colorRows.length * ncSelected.size} duplicates</strong>
                         {tagPrefix && <span>, prefix: <span className="font-mono" style={{ color: 'var(--text-link)' }}>{tagPrefix}</span></span>}
+                        <span className="block mt-0.5">
+                          Expand SKUs to set the colour tag and opening stock per size (blank = 0).
+                          {Object.keys(library).length > 0 && ` A name the shop already uses fills its rgb in from the ${Object.keys(library).length} colours on file.`}
+                        </span>
                       </p>
                     </div>
                   </div>
@@ -188,34 +209,48 @@ export function ColorLaunchView({
                               }}
                             />
 
-                            {/* Color name */}
-                            <Input
-                              type="text"
-                              value={row.colorName}
-                              onChange={e => {
-                                const name = e.target.value
-                                onUpdateColorRow(row.id, {
+                            {/* Color name — searches the colours already on file, each with
+                                its swatch, and takes a brand-new name just as happily. */}
+                            <span className="relative flex-1 min-w-0">
+                              <ColorCombobox
+                                value={row.colorName}
+                                options={libraryOptions}
+                                placeholder="Search or type a colour…"
+                                className="w-full text-xs rounded-lg border transition-colors focus:outline-none focus-visible:ring-2 focus-visible:ring-[var(--ring)]"
+                                style={{ padding: '5px 8px', borderColor: 'var(--border-soft)', background: 'var(--bg-white)', color: 'var(--text-primary)' }}
+                                onType={name => onUpdateColorRow(row.id, {
                                   colorName: name,
                                   skuSuffix: name.trim() ? colorAbbr(name) : row.skuSuffix,
                                   editedSkus: name.trim() !== row.colorName.trim() ? {} : row.editedSkus,
-                                })
-                              }}
-                              placeholder="Color name…"
-                              className="flex-1 min-w-0 text-xs"
-                              style={{ padding: '4px 8px' }}
-                              aria-label="Color name"
-                            />
+                                })}
+                                onPick={o => onPickLibraryColor(row.id, o)}
+                              />
+                            </span>
 
-                            {/* RGB value */}
-                            <Input
-                              type="text"
-                              value={row.colorValue}
-                              onChange={e => onUpdateColorRow(row.id, { colorValue: e.target.value })}
-                              placeholder="rgb(R,G,B)"
-                              className="w-28 sm:w-36 text-xs font-mono"
-                              style={{ padding: '4px 8px', borderColor: swatch ? undefined : row.colorValue ? 'var(--warning-mid)' : undefined }}
-                              aria-label="Color RGB value"
-                            />
+                            {/* RGB value — filled from the colour library when the name is one
+                                we already sell, and editable either way. */}
+                            <span className="relative flex-shrink-0">
+                              <Input
+                                type="text"
+                                value={row.colorValue}
+                                onChange={e => onUpdateColorRow(row.id, { colorValue: e.target.value })}
+                                placeholder="rgb(R,G,B)"
+                                className="w-28 sm:w-36 text-xs font-mono"
+                                style={{
+                                  padding: '4px 8px',
+                                  paddingRight: row.valueAuto ? 34 : undefined,
+                                  borderColor: row.valueAuto ? 'var(--success-mid)' : swatch ? undefined : row.colorValue ? 'var(--warning-mid)' : undefined,
+                                }}
+                                aria-label="Color RGB value"
+                                title={row.valueAuto ? 'Taken from a colour the shop already uses — edit to override' : undefined}
+                              />
+                              {row.valueAuto && (
+                                <span className="pointer-events-none absolute right-1.5 top-1/2 -translate-y-1/2 text-[9px] font-bold uppercase tracking-wide rounded px-1 py-0.5"
+                                  style={{ background: 'var(--success-bg)', color: 'var(--success-text)' }}>
+                                  auto
+                                </span>
+                              )}
+                            </span>
 
                             {/* SKU suffix */}
                             <Input
@@ -231,6 +266,21 @@ export function ColorLaunchView({
                               style={{ padding: '4px 8px' }}
                               aria-label="SKU suffix"
                             />
+
+                            {/* Colour-family tag (guessed, overridable) */}
+                            <select
+                              value={row.group ?? ''}
+                              onChange={e => onUpdateColorRow(row.id, { group: e.target.value })}
+                              className="text-xs rounded-md border flex-shrink-0"
+                              style={{ padding: '4px 6px', borderColor: 'var(--border-soft)', background: 'var(--bg-white)', color: 'var(--text-primary)' }}
+                              aria-label="Colour family tag"
+                              title="The storefront colour filter tag this product gets"
+                            >
+                              <option value="">
+                                {`auto${row.colorName || row.colorValue ? ` · ${colorGroup(row.colorName, row.colorValue) ?? '?'}` : ''}`}
+                              </option>
+                              {COLOR_GROUP_LIST.map(g => <option key={g} value={g}>{g}</option>)}
+                            </select>
 
                             {/* SKU toggle */}
                             {skuCount > 0 && (
@@ -298,6 +348,17 @@ export function ColorLaunchView({
                                           {sku || 'Not set'}
                                         </button>
                                       )}
+                                      <input
+                                        type="number"
+                                        min={0}
+                                        value={row.stock?.[size] ?? ''}
+                                        onChange={e => onUpdateColorRow(row.id, { stock: { ...(row.stock ?? {}), [size]: e.target.value.replace(/[^0-9]/g, '') } })}
+                                        placeholder="0"
+                                        className="w-12 text-xs text-right bg-transparent outline-none focus-visible:ring-2 focus-visible:ring-[var(--ring)] rounded"
+                                        style={{ color: 'var(--text-secondary)', fontVariantNumeric: 'tabular-nums' }}
+                                        aria-label={`Opening stock for size ${size}`}
+                                        title="Opening stock for this size"
+                                      />
                                       <button
                                         onClick={() => onSetEditingSkuCell({ rowId: row.id, size })}
                                         className="flex-shrink-0 opacity-40 hover:opacity-100 transition"

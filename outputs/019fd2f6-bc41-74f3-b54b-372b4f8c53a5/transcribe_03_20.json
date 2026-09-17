@@ -1,0 +1,376 @@
+{
+  "source_range": {
+    "image_start": 3,
+    "image_end": 20,
+    "filename_start": "WhatsApp Image 2026-08-05 at 22.33.32.jpeg",
+    "filename_end": "WhatsApp Image 2026-08-05 at 22.36.28.jpeg"
+  },
+  "notes": "Page-level equipment identifiers apply to every record in that page. Dates are preserved as written, including paired breakdown/closure dates. complaint_number is null when no complaint number is written or it is not reliably legible.",
+  "pages": [
+    {
+      "image_number": 3,
+      "filename": "WhatsApp Image 2026-08-05 at 22.33.32.jpeg",
+      "register_page": "1",
+      "equipment_name": "Multipara Monitor",
+      "equipment_number": "1",
+      "serial_number": "CN92389093",
+      "ktpl_asset_code": "750351031",
+      "records": [
+        {"service_date": "23-5-2024", "service_type": "Breakdown", "problem": "Unit is not working", "resolution_remarks": "BP cuff issue, solved; now machine is working", "visitor_details": "Sandar; Hitesh; 7976568633", "complaint_number": "13/124052300046"},
+        {"service_date": "18-1-2025", "service_type": "PMS", "problem": "PMS", "resolution_remarks": "PMS done; next 17-7-25", "visitor_details": "Sandar Singh", "complaint_number": null},
+        {"service_date": "12-7-2025 / 16-7-2025", "service_type": "Breakdown / Closed", "problem": "Unit is not working", "resolution_remarks": "SpO2 probe faulty; replaced new, now working", "visitor_details": "Md. Farhan; 8239335755", "complaint_number": null},
+        {"service_date": "18-8-2025", "service_type": "PMS", "problem": "PMS", "resolution_remarks": "PMS done; next 2/26", "visitor_details": "Vivek", "complaint_number": null},
+        {"service_date": "31-12-2025", "service_type": "PMS", "problem": "PMS", "resolution_remarks": "PMS done; next June 26", "visitor_details": "M. Farhan", "complaint_number": null},
+        {"service_date": "14/7/2026", "service_type": "PMS", "problem": "PMS", "resolution_remarks": "PMS not done under CMSC (Dr. Health)", "visitor_details": null, "complaint_number": null}
+      ]
+    },
+    {
+      "image_number": 4,
+      "filename": "WhatsApp Image 2026-08-05 at 22.33.46.jpeg",
+      "register_page": "7",
+      "equipment_name": "Multipara Monitor",
+      "equipment_number": "2",
+      "serial_number": "CN92388981",
+      "ktpl_asset_code": "75035202",
+      "records": [
+        {"service_date": "23-5-2024", "service_type": "Breakdown", "problem": "Unit is not working", "resolution_remarks": "BP cuff issue, replaced; now machine is working", "visitor_details": "Sandar Singh; Hitesh; 7976568633", "complaint_number": "13/124052300048"},
+        {"service_date": "17-1-2025", "service_type": "Breakdown", "problem": "Unit is not working", "resolution_remarks": "BP cuff issue replaced; now machine is working", "visitor_details": "Sandar Singh; 7976568633", "complaint_number": null},
+        {"service_date": "18-8-2025", "service_type": "PMS", "problem": "PMS", "resolution_remarks": "PMS done; next date 17-7-2025", "visitor_details": "Sandar Singh", "complaint_number": null},
+        {"service_date": "17-8-25", "service_type": "PMS", "problem": "PMS", "resolution_remarks": "PMS done; next 15-2-26", "visitor_details": "Vivek Kr.", "complaint_number": null},
+        {"service_date": "31-12-25", "service_type": "PMS", "problem": "PMS", "resolution_remarks": "PMS done; next June 26", "visitor_details": "Farhan", "complaint_number": null},
+        {"service_date": "1/6/26", "service_type": "Breakdown", "problem": "Unit is not working; ECG cable issue", "resolution_remarks": "Replaced ECG cable; now monitor is working", "visitor_details": "Milan James", "complaint_number": null},
+        {"service_date": "14/7/26", "service_type": "PMS", "problem": "PMS", "resolution_remarks": "PMS not done due to CMSC under Dr. Health", "visitor_details": null, "complaint_number": null}
+      ]
+    },
+    {
+      "image_number": 5,
+      "filename": "WhatsApp Image 2026-08-05 at 22.33.52.jpeg",
+      "register_page": "13",
+      "equipment_name": "Multipara Monitor",
+      "equipment_number": "3",
+      "serial_number": "CN92389090",
+      "ktpl_asset_code": "75035266",
+      "records": [
+        {"service_date": "23/5/2024", "service_type": "Breakdown", "problem": "Unit is not working", "resolution_remarks": "BP cuff issue, sorted; machine is working", "visitor_details": "Sandar Singh; Hitesh", "complaint_number": "13/124052300046"},
+        {"service_date": "18-1-2025", "service_type": "PMS", "problem": "PMS", "resolution_remarks": "PMS done; next 17-7-25", "visitor_details": "Sandar Singh", "complaint_number": null},
+        {"service_date": "12-7-2025 / 16-7-2025", "service_type": "Breakdown / Closed", "problem": "Unit is not working", "resolution_remarks": "SpO2 probe faulty; replaced by new, now working", "visitor_details": "Md. Farhan; 8239335755", "complaint_number": null},
+        {"service_date": "17-8-2025", "service_type": "PMS", "problem": "PMS", "resolution_remarks": "PMS done; next 15-2-26", "visitor_details": "Vivek", "complaint_number": null},
+        {"service_date": "11-11-2025", "service_type": "Breakdown", "problem": "Unit is not working", "resolution_remarks": "Probe repair; unit is working now", "visitor_details": "Vivek", "complaint_number": null},
+        {"service_date": "31-12-25", "service_type": "PMS", "problem": "PMS", "resolution_remarks": "PMS done; next June 26", "visitor_details": "Farhan", "complaint_number": null},
+        {"service_date": "10-4-26", "service_type": "Breakdown", "problem": "Unit is not working", "resolution_remarks": "BP cuff not working; BP cuff changed, now unit working", "visitor_details": "Laxmi Narayan; 7389093714", "complaint_number": null},
+        {"service_date": "22-5-2026", "service_type": "Breakdown", "problem": "Machine is not working", "resolution_remarks": "ECG leads faulty; changed by new, now OK", "visitor_details": "Md. Farhan", "complaint_number": null},
+        {"service_date": "14-7-2026", "service_type": "PMS", "problem": "PMS", "resolution_remarks": "PMS not done due to CMSC under Dr. Health", "visitor_details": null, "complaint_number": null}
+      ]
+    },
+    {
+      "image_number": 6,
+      "filename": "WhatsApp Image 2026-08-05 at 22.34.01.jpeg",
+      "register_page": "19",
+      "equipment_name": "Multipara Monitor",
+      "equipment_number": "4",
+      "serial_number": "CN92389089",
+      "ktpl_asset_code": "75035299",
+      "records": [
+        {"service_date": "23-5-24", "service_type": "Breakdown", "problem": "Unit is not working", "resolution_remarks": "BP cuff issue, replaced; now machine is working", "visitor_details": "Sandar Singh; Hitesh", "complaint_number": "13/124052300049"},
+        {"service_date": "18-1-2025", "service_type": "PMS", "problem": "PMS", "resolution_remarks": "PMS done; next 17-7-25", "visitor_details": "Sandar Singh", "complaint_number": null},
+        {"service_date": "17-8-2025", "service_type": "Breakdown", "problem": "Unit is not working", "resolution_remarks": "SpO2 probe faulty", "visitor_details": "Vivek Kr.; 9680041228", "complaint_number": null},
+        {"service_date": "27-8-2025", "service_type": "Closed", "problem": "Working", "resolution_remarks": "Replaced by new, now working", "visitor_details": "Vivek Kr.; 9680041228", "complaint_number": null},
+        {"service_date": "25-9-2025", "service_type": "PMS", "problem": "PMS", "resolution_remarks": "PMS done; next Dec. 25", "visitor_details": "Farhan", "complaint_number": null},
+        {"service_date": "9-12-2025", "service_type": "Breakdown / Closed", "problem": "Unit is not working", "resolution_remarks": "ECG problem repaired", "visitor_details": "Sandar Singh; 7976568633", "complaint_number": null},
+        {"service_date": "31-12-25", "service_type": "PMS", "problem": "PMS", "resolution_remarks": "PMS done; next June 26", "visitor_details": "Farhan", "complaint_number": null},
+        {"service_date": "20-5-2026", "service_type": "Breakdown", "problem": "Machine is not working", "resolution_remarks": "ECG leads faulty; replaced by new, now OK", "visitor_details": "Farhan", "complaint_number": null},
+        {"service_date": "14-7-26", "service_type": "PMS", "problem": "PMS", "resolution_remarks": "PMS not done under CMSC (Dr. Health Tech.)", "visitor_details": "Akanksha; 9261201014", "complaint_number": null}
+      ]
+    },
+    {
+      "image_number": 7,
+      "filename": "WhatsApp Image 2026-08-05 at 22.34.09.jpeg",
+      "register_page": "25",
+      "equipment_name": "Multipara Monitor",
+      "equipment_number": "5",
+      "serial_number": "CN92389087",
+      "ktpl_asset_code": "75035332",
+      "records": [
+        {"service_date": "23-5-2024", "service_type": "Breakdown", "problem": "Unit is not working", "resolution_remarks": "BP cuff issue, solved; machine is working", "visitor_details": "Sandar Singh; Hitesh; 7976568633", "complaint_number": "13/124052300045"},
+        {"service_date": "18-1-2025", "service_type": "PMS", "problem": "PMS", "resolution_remarks": "PMS done; next 17-7-25", "visitor_details": "Sandar Singh", "complaint_number": null},
+        {"service_date": "22-5-2025 / 27-5-2025", "service_type": "Breakdown / Closed", "problem": "Unit is not working", "resolution_remarks": "SpO2 probe faulty; repaired/replaced; machine working properly", "visitor_details": "Sandar Singh", "complaint_number": null},
+        {"service_date": "9-7-2025 / 10-7-2025", "service_type": "Breakdown / Closed", "problem": "Unit is not working", "resolution_remarks": "BP cuff faulty; replaced, now working OK", "visitor_details": "Sandar Singh", "complaint_number": null},
+        {"service_date": "17-8-25", "service_type": "PMS", "problem": "PMS", "resolution_remarks": "PMS done; next 15-2-25", "visitor_details": "Vivek", "complaint_number": null},
+        {"service_date": "10-12-25", "service_type": "Breakdown", "problem": "Unit is not working", "resolution_remarks": "SpO2 faulty; required", "visitor_details": "Mohsin; 9312365126", "complaint_number": null},
+        {"service_date": "19-12-25", "service_type": "Breakdown", "problem": "Unit is not working", "resolution_remarks": "SpO2 faulty; replaced by new, now OK", "visitor_details": "Mohsin", "complaint_number": null},
+        {"service_date": "31-12-25", "service_type": "PMS", "problem": "PMS", "resolution_remarks": "PMS done; next June 26", "visitor_details": "Farhan", "complaint_number": null},
+        {"service_date": "20/7/26", "service_type": "PMS", "problem": "PMS", "resolution_remarks": "PMS not done because under CMSC (Dr. Health)", "visitor_details": "Akanksha", "complaint_number": null}
+      ]
+    },
+    {
+      "image_number": 8,
+      "filename": "WhatsApp Image 2026-08-05 at 22.34.18.jpeg",
+      "register_page": "31",
+      "equipment_name": "Multipara Monitor",
+      "equipment_number": "6",
+      "serial_number": "CN92389096",
+      "ktpl_asset_code": "75035340",
+      "records": [
+        {"service_date": "23-5-24", "service_type": "Breakdown", "problem": "Unit is not working", "resolution_remarks": "BP cuff issue, solved; machine is working", "visitor_details": "Sandar Singh; 7976568633", "complaint_number": "13/124052300044"},
+        {"service_date": "18-1-25", "service_type": "PMS", "problem": "PMS", "resolution_remarks": "PMS done; next 17-7-25", "visitor_details": "Sandar Singh", "complaint_number": null},
+        {"service_date": "17-8-25", "service_type": "PMS", "problem": "PMS", "resolution_remarks": "PMS done; next 16-2-25", "visitor_details": "Vivek", "complaint_number": null},
+        {"service_date": "19-11-25", "service_type": "Breakdown", "problem": "Unit is not working", "resolution_remarks": "NIBP not working; after repair NIBP problem resolved", "visitor_details": "Mohsin / Md. Farhan; 9312365126", "complaint_number": null},
+        {"service_date": "31-12-25", "service_type": "PMS", "problem": "PMS", "resolution_remarks": "PMS done; next June 26", "visitor_details": "Farhan", "complaint_number": null},
+        {"service_date": "14/1/2026", "service_type": "Breakdown", "problem": "Unit is not working", "resolution_remarks": "NIBP cuff faulty; replaced by new, now working", "visitor_details": "Md. Farhan", "complaint_number": null},
+        {"service_date": "20/7/26", "service_type": "PMS", "problem": "PMS", "resolution_remarks": "PMS not done because under CMSC (Dr. Health)", "visitor_details": "Akanksha; 9261201014", "complaint_number": null}
+      ]
+    },
+    {
+      "image_number": 9,
+      "filename": "WhatsApp Image 2026-08-05 at 22.34.32.jpeg",
+      "register_page": "37",
+      "equipment_name": "Multipara Monitor",
+      "equipment_number": "7",
+      "serial_number": "CN92389092",
+      "ktpl_asset_code": "75035375",
+      "records": [
+        {"service_date": "23-5-2024", "service_type": "Breakdown", "problem": "Unit is not working", "resolution_remarks": "BP cuff issue, solved; now machine is working", "visitor_details": "Sandar Singh; Hitesh", "complaint_number": "13/124052300048"},
+        {"service_date": "23-5-2024 / 24-5-2024", "service_type": "Breakdown / Closed", "problem": "Unit is not working", "resolution_remarks": "SpO2 is not working; replaced, now machine working", "visitor_details": "Sandar Singh; 7976568633", "complaint_number": "13/124052300042"},
+        {"service_date": "22-10-2024", "service_type": "Breakdown", "problem": "Unit is not working", "resolution_remarks": "All parameters of machine working properly / closed", "visitor_details": "Dharmendra; 8949411474", "complaint_number": "13/1241102200036"},
+        {"service_date": "18-1-2025", "service_type": "PMS", "problem": "PMS", "resolution_remarks": "PMS done; next 17-7-25", "visitor_details": "Sandar Singh", "complaint_number": null},
+        {"service_date": "9-7-2025 / 10-7-2025", "service_type": "Breakdown / Closed", "problem": "Unit is not working", "resolution_remarks": "BP cuff faulty; replaced, now working OK", "visitor_details": "Sandar Singh", "complaint_number": null},
+        {"service_date": "18-8-25", "service_type": "PMS", "problem": "PMS", "resolution_remarks": "PMS done; next 2/26", "visitor_details": "Vivek", "complaint_number": null},
+        {"service_date": "31-12-25", "service_type": "PMS", "problem": "PMS", "resolution_remarks": "PMS done; next June 26", "visitor_details": "Farhan", "complaint_number": null},
+        {"service_date": "13-1-2026", "service_type": "Breakdown", "problem": "Unit is not working", "resolution_remarks": "Extension cable and BP cuff issue resolved; now OK", "visitor_details": "Laxmi Narayan; 7389093714", "complaint_number": null},
+        {"service_date": "5-03-2026", "service_type": "Breakdown", "problem": "Unit is not working", "resolution_remarks": "BP cuff faulty; replaced by new one, now OK", "visitor_details": "Md. Farhan; 8239335755", "complaint_number": null},
+        {"service_date": "20/7/26", "service_type": "PMS", "problem": "PMS", "resolution_remarks": "PMS not done because under CMSC (Dr. Health)", "visitor_details": "Akanksha", "complaint_number": null}
+      ]
+    },
+    {
+      "image_number": 10,
+      "filename": "WhatsApp Image 2026-08-05 at 22.34.41.jpeg",
+      "register_page": "43",
+      "equipment_name": "Multipara Monitor",
+      "equipment_number": "8",
+      "serial_number": "CN92389094",
+      "ktpl_asset_code": "75035800",
+      "records": [
+        {"service_date": "23-5-2024", "service_type": "Breakdown", "problem": "Unit is not working", "resolution_remarks": "BP cuff issue, replaced; now machine is working", "visitor_details": "Sandar Singh; Hitesh; 7976568633", "complaint_number": "13/124052300041"},
+        {"service_date": "18-1-2025", "service_type": "PMS", "problem": "PMS", "resolution_remarks": "PMS done; next 17-7-2025", "visitor_details": "Sandar Singh", "complaint_number": null},
+        {"service_date": "24-4-2025", "service_type": "Breakdown", "problem": "Unit is not working", "resolution_remarks": "ECG monitoring issue solved; now machine working properly", "visitor_details": "Sandar Singh", "complaint_number": null},
+        {"service_date": "12-7-2025 / 16-7-2025", "service_type": "Breakdown / Closed", "problem": "Unit is not working", "resolution_remarks": "SpO2 probe faulty; replaced by new, now working", "visitor_details": "Md. Farhan; 8239335755", "complaint_number": null},
+        {"service_date": "17-8-25", "service_type": "PMS", "problem": "PMS", "resolution_remarks": "PMS done; next 15-2-25", "visitor_details": "Vivek", "complaint_number": null},
+        {"service_date": "5-12-25", "service_type": "Breakdown", "problem": "Unit is not working", "resolution_remarks": "SpO2 / NIBP required; replaced by new, now working", "visitor_details": "Ramesh; 6376542025", "complaint_number": null},
+        {"service_date": "31/12/25", "service_type": "PMS", "problem": "PMS", "resolution_remarks": "PMS done; next June 26", "visitor_details": "Farhan", "complaint_number": null},
+        {"service_date": "13-1-26", "service_type": "Breakdown", "problem": "Unit is not working", "resolution_remarks": "NIBP is not working; connector repaired, now OK", "visitor_details": "Laxmi Narayan; 7389093714", "complaint_number": null},
+        {"service_date": "23/4/26", "service_type": "Breakdown", "problem": "Unit is not working", "resolution_remarks": "NIBP and ECG leads not working; changed, now working", "visitor_details": "Ram Naresh; 9316190059", "complaint_number": null},
+        {"service_date": "15/5/26", "service_type": "Breakdown", "problem": "Unit is not working", "resolution_remarks": "Saturation not working; after replacing probe, O2 saturation working in monitor", "visitor_details": null, "complaint_number": null},
+        {"service_date": "20/7/26", "service_type": "PMS", "problem": "PMS", "resolution_remarks": "PMS not done because under CMSC (Dr. Health)", "visitor_details": "Akanksha", "complaint_number": null}
+      ]
+    },
+    {
+      "image_number": 11,
+      "filename": "WhatsApp Image 2026-08-05 at 22.34.50.jpeg",
+      "register_page": "49",
+      "equipment_name": "Multipara Monitor",
+      "equipment_number": "9",
+      "serial_number": "CN92389088",
+      "ktpl_asset_code": "75035802",
+      "records": [
+        {"service_date": "23-5-2024", "service_type": "Breakdown", "problem": "Unit is not working", "resolution_remarks": "BP cuff issue, solved; machine is working", "visitor_details": "Sandar; Hitesh", "complaint_number": "13/124052300043"},
+        {"service_date": "18-1-2025", "service_type": "PMS", "problem": "PMS", "resolution_remarks": "PMS done; next 17-7-25", "visitor_details": "Sandar Singh", "complaint_number": null},
+        {"service_date": "9-7-2025 / 10-7-2025", "service_type": "Breakdown / Closed", "problem": "Unit is not working", "resolution_remarks": "BP cuff faulty; replaced, now working", "visitor_details": "Sandar Singh; 7976568633", "complaint_number": null},
+        {"service_date": "18-8-2025", "service_type": "PMS", "problem": "PMS", "resolution_remarks": "PMS done; next 2/26", "visitor_details": "Vivek", "complaint_number": null},
+        {"service_date": "19-8-2025", "service_type": "Breakdown", "problem": "Unit not working", "resolution_remarks": "NIBP cuff faulty; replaced by new, now working", "visitor_details": "Vivek", "complaint_number": null},
+        {"service_date": "5/12/2025", "service_type": "Breakdown", "problem": "Unit is not working", "resolution_remarks": "NIBP probe required", "visitor_details": "Ramesh; 6376542025", "complaint_number": null},
+        {"service_date": "10/12/25", "service_type": "Breakdown", "problem": "Unit is not working", "resolution_remarks": "New probe replaced, now working; SpO2 faulty", "visitor_details": "Mohsin; 9312365126", "complaint_number": null},
+        {"service_date": "19/12/25", "service_type": "Breakdown", "problem": "Unit is not working", "resolution_remarks": "SpO2 faulty; replaced by new, now OK", "visitor_details": "Mohsin", "complaint_number": null},
+        {"service_date": "31/12/25", "service_type": "PMS", "problem": "PMS", "resolution_remarks": "PMS done; next June 26", "visitor_details": "Farhan", "complaint_number": null},
+        {"service_date": "13/1/2026", "service_type": "Breakdown", "problem": "Unit is not working", "resolution_remarks": "NIBP is not working; connection issue resolved", "visitor_details": "Laxmi Narayan; 7389093714", "complaint_number": null},
+        {"service_date": "23/3/2026", "service_type": "Breakdown", "problem": "Unit is not working", "resolution_remarks": "BP cuff faulty; replaced by new, now working", "visitor_details": "Ram Naresh", "complaint_number": null},
+        {"service_date": "5/4/2026", "service_type": "Breakdown", "problem": "Unit is not working", "resolution_remarks": "BP cuff issue resolved; now unit is working", "visitor_details": "Laxmi Narayan; 7389093714", "complaint_number": null},
+        {"service_date": "31/5/2026 / 1/6/2026", "service_type": "Breakdown / Closed", "problem": "Unit is not working", "resolution_remarks": "BP cuff faulty; replaced by new, now OK", "visitor_details": "Milan James", "complaint_number": null},
+        {"service_date": "20/7/26", "service_type": "PMS", "problem": "PMS", "resolution_remarks": "PMS not done because under CMSC (Dr. Health)", "visitor_details": "Akanksha; 9261201014", "complaint_number": null}
+      ]
+    },
+    {
+      "image_number": 12,
+      "filename": "WhatsApp Image 2026-08-05 at 22.35.04.jpeg",
+      "register_page": "55",
+      "equipment_name": "Multipara Monitor",
+      "equipment_number": "10",
+      "serial_number": "CN92389095",
+      "ktpl_asset_code": "75035851",
+      "records": [
+        {"service_date": "23-5-2024", "service_type": "Breakdown", "problem": "Unit is not working", "resolution_remarks": "BP cuff issue, replaced; now machine is working", "visitor_details": "Sandar Singh; Hitesh", "complaint_number": "13/124052300039"},
+        {"service_date": "18-1-2025", "service_type": "PMS", "problem": "PMS", "resolution_remarks": "PMS done; next 17-7-25", "visitor_details": "Sandar Singh", "complaint_number": null},
+        {"service_date": "9-7-2025 / 10-7-2025", "service_type": "Breakdown / Closed", "problem": "Unit is not working", "resolution_remarks": "BP cuff faulty; replaced, now working", "visitor_details": "Sandar Singh", "complaint_number": null},
+        {"service_date": "11-7-2025 / 16-7-2025", "service_type": "Breakdown / Closed", "problem": "Unit is not working", "resolution_remarks": "NIBP cuff faulty; replaced new, now working", "visitor_details": "Md. Farhan; 8239335755", "complaint_number": null},
+        {"service_date": "18/8/25", "service_type": "PMS", "problem": "PMS", "resolution_remarks": "PMS done; next 2/26", "visitor_details": "Vivek", "complaint_number": null},
+        {"service_date": "19/8/25 / 20/8/25", "service_type": "Breakdown / Closed", "problem": "Unit is not working", "resolution_remarks": "SpO2 probe faulty; replaced", "visitor_details": "Sandar Singh", "complaint_number": null},
+        {"service_date": "31/12/25", "service_type": "PMS", "problem": "PMS", "resolution_remarks": "PMS done; next June 26", "visitor_details": "Farhan", "complaint_number": null},
+        {"service_date": "11/1/2026", "service_type": "Breakdown", "problem": "Unit is not working", "resolution_remarks": "NIBP cuff faulty; changed by new, now working", "visitor_details": "Md. Farhan", "complaint_number": null},
+        {"service_date": "09/6/2026", "service_type": "Breakdown", "problem": "Unit is not working", "resolution_remarks": "NIBP cuff faulty; replaced by new, now OK", "visitor_details": "Ram Naresh", "complaint_number": null},
+        {"service_date": "29-7-2026", "service_type": "PMS", "problem": "PMS", "resolution_remarks": "PMS not done under CMSC / Dr. Health Tech.", "visitor_details": "Akanksha; 9261201014", "complaint_number": null}
+      ]
+    },
+    {
+      "image_number": 13,
+      "filename": "WhatsApp Image 2026-08-05 at 22.35.14.jpeg",
+      "register_page": "61",
+      "equipment_name": "Ventilator",
+      "equipment_number": "1",
+      "serial_number": "MB202666",
+      "ktpl_asset_code": "75035089",
+      "records": [
+        {"service_date": "23-5-2024", "service_type": "Breakdown", "problem": "Unit is not working", "resolution_remarks": "Expiratory part missing; flow sensor provided, solved; now working properly", "visitor_details": "Meena Sharma; 9571737314", "complaint_number": null},
+        {"service_date": "14-1-2025", "service_type": "PMS", "problem": "PMS", "resolution_remarks": "PMS done; next date 07/25", "visitor_details": "Meena", "complaint_number": null},
+        {"service_date": "29-1-2025", "service_type": "Breakdown", "problem": "Unit is not working", "resolution_remarks": "Ventilator handle arm loose issue resolved; machine working good", "visitor_details": "Meena / Vivek / Lal Chand", "complaint_number": null},
+        {"service_date": "25-3-2025", "service_type": "Breakdown", "problem": "Unit is not working", "resolution_remarks": "Calibration issue; internal leakage resolved, working OK", "visitor_details": "Meena / Lavkush", "complaint_number": null},
+        {"service_date": "04-04-25", "service_type": "Breakdown", "problem": "Unit is not working", "resolution_remarks": "Flow sensor faulty; replaced by new, now working OK", "visitor_details": "Lal Chand", "complaint_number": null},
+        {"service_date": "22-05-25 / 23-05-25", "service_type": "Breakdown / Closed", "problem": "Unit is not working", "resolution_remarks": "Flow sensor faulty; replaced, now working fine", "visitor_details": "Bhanendra Kumar; 9450585754", "complaint_number": null},
+        {"service_date": "27/08/2025", "service_type": "PMS", "problem": "PMS", "resolution_remarks": "PMS done; next date 26-2-26", "visitor_details": "Vivek Kr.", "complaint_number": null},
+        {"service_date": "6/12/25", "service_type": "Breakdown", "problem": "Unit is not working", "resolution_remarks": "Flow sensor issue; replaced by new, now working", "visitor_details": "Laxmi; 9691592077", "complaint_number": null},
+        {"service_date": "13/12/25", "service_type": "Breakdown / Closed", "problem": "Unit is not working", "resolution_remarks": "Flow sensor required; calibration checked, now working", "visitor_details": "Laxmi", "complaint_number": null},
+        {"service_date": "8/1/26", "service_type": "PMS", "problem": "PMS", "resolution_remarks": "PMS done; next July 26", "visitor_details": "Laxmi", "complaint_number": null}
+      ]
+    },
+    {
+      "image_number": 14,
+      "filename": "WhatsApp Image 2026-08-05 at 22.35.22.jpeg",
+      "register_page": "65",
+      "equipment_name": "Ventilator",
+      "equipment_number": "2",
+      "serial_number": "MB202513",
+      "ktpl_asset_code": "75035177",
+      "records": [
+        {"service_date": "23-5-2024", "service_type": "Breakdown", "problem": "Unit is not working", "resolution_remarks": "Expiratory part missing; new flow sensor given, working properly", "visitor_details": "Meena Sharma; 9571737314", "complaint_number": null},
+        {"service_date": "21-10-2024", "service_type": "Breakdown", "problem": "Unit is not working", "resolution_remarks": "Leakage issue solved; now machine is working", "visitor_details": "Meena Sharma", "complaint_number": null},
+        {"service_date": "14-1-2025", "service_type": "Breakdown", "problem": "Unit is not working", "resolution_remarks": "Blower filter and cooling-fan filter were worst; replaced by new, now working good", "visitor_details": "Meena / Lokesh", "complaint_number": null},
+        {"service_date": "14-1-2025", "service_type": "PMS", "problem": "PMS", "resolution_remarks": "PMS done; next date 07/25", "visitor_details": "Meena / Lokesh", "complaint_number": null},
+        {"service_date": "22-01-2025", "service_type": "Breakdown", "problem": "Unit is not working", "resolution_remarks": "Technical Error 323 (battery fault); swapped the battery and kept device on; calibration done, now device is working", "visitor_details": "Umesh Sharma; 8990513046 / Lal Chand", "complaint_number": null},
+        {"service_date": "25-3-2025", "service_type": "Breakdown", "problem": "Unit is not working", "resolution_remarks": "Flow sensor faulty; replaced by new, now working", "visitor_details": "Meena / Lavkush", "complaint_number": null},
+        {"service_date": "11-4-2025", "service_type": "Breakdown", "problem": "Unit is not working", "resolution_remarks": "Tidal volume not monitoring; flow sensor faulty", "visitor_details": "Vivek Kumar; 9680004128", "complaint_number": null},
+        {"service_date": "27-8-2025", "service_type": "PMS", "problem": "PMS", "resolution_remarks": "PMS done; next date 26/2/26", "visitor_details": "Vivek Kr.", "complaint_number": null},
+        {"service_date": "13-12-25", "service_type": "Breakdown", "problem": "Unit is not working", "resolution_remarks": "Filter required; replaced by new, now OK", "visitor_details": "Laxmi; 9691592077", "complaint_number": null},
+        {"service_date": "8-1-2026", "service_type": "PMS", "problem": "PMS", "resolution_remarks": "PMS done; next July 26", "visitor_details": "Laxmi", "complaint_number": null}
+      ]
+    },
+    {
+      "image_number": 15,
+      "filename": "WhatsApp Image 2026-08-05 at 22.35.32.jpeg",
+      "register_page": "69",
+      "equipment_name": "Ventilator",
+      "equipment_number": "3",
+      "serial_number": "MB202652",
+      "ktpl_asset_code": "75035253",
+      "records": [
+        {"service_date": "23-5-2024", "service_type": "Breakdown", "problem": "Unit is not working", "resolution_remarks": "Expiratory valve missing; replaced by new, now working", "visitor_details": "Meena Sharma; 9571737314", "complaint_number": null},
+        {"service_date": "21-10-2024", "service_type": "Breakdown", "problem": "Unit is not working", "resolution_remarks": "Calibration issue resolved; now machine is working", "visitor_details": "Meena Sharma", "complaint_number": null},
+        {"service_date": "28-1-2025", "service_type": "PMS", "problem": "PMS", "resolution_remarks": "PMS done; next date 07/25", "visitor_details": "Meena / Lokesh", "complaint_number": null},
+        {"service_date": "25-3-2025", "service_type": "Breakdown", "problem": "Unit is not working", "resolution_remarks": "Tidal-volume issue resolved; now machine working properly", "visitor_details": "Meena / Lokesh", "complaint_number": null},
+        {"service_date": "18-6-2025 / 21-6-2025", "service_type": "PMS", "problem": "PMS", "resolution_remarks": "PMS done; next date 12/25", "visitor_details": "Bhanendra", "complaint_number": null},
+        {"service_date": "31-7-2025 / 2-8-2025", "service_type": "Breakdown / Closed", "problem": "Unit is not working", "resolution_remarks": "Machine occlusion error; Prox sensor faulty, replaced; issue resolved, now working", "visitor_details": "Sandar Singh", "complaint_number": null},
+        {"service_date": "27-8-25", "service_type": "PMS", "problem": "PMS", "resolution_remarks": "PMS done; next date 26/2/26", "visitor_details": "R. Chaudhary", "complaint_number": null},
+        {"service_date": "6-12-25", "service_type": "Breakdown", "problem": "Unit is not working", "resolution_remarks": "Flow sensor found faulty; connected, problem resolved", "visitor_details": "Vivek Kr.", "complaint_number": null},
+        {"service_date": "13-12-25", "service_type": "Breakdown / Closed", "problem": "Unit is not working", "resolution_remarks": "Flow sensor not working; calibration checked, now OK", "visitor_details": "Laxmi; 9691592077", "complaint_number": null},
+        {"service_date": "8-1-2026", "service_type": "PMS", "problem": "PMS", "resolution_remarks": "PMS done; next July 27", "visitor_details": "Laxmi", "complaint_number": null}
+      ]
+    },
+    {
+      "image_number": 16,
+      "filename": "WhatsApp Image 2026-08-05 at 22.35.40.jpeg",
+      "register_page": "73",
+      "equipment_name": "Ventilator",
+      "equipment_number": "4",
+      "serial_number": "MB202616",
+      "ktpl_asset_code": "75035306",
+      "records": [
+        {"service_date": "23-5-2024", "service_type": "Breakdown", "problem": "Unit is not working", "resolution_remarks": "Flow sensor faulty; replaced by new, working properly", "visitor_details": "Meena Sharma; 9571737314", "complaint_number": null},
+        {"service_date": "21-10-2024", "service_type": "Breakdown", "problem": "Unit is not working", "resolution_remarks": "FiO2 not achieved and leakage issue; resolved, now working", "visitor_details": "Meena Sharma", "complaint_number": null},
+        {"service_date": "28-1-2025", "service_type": "PMS", "problem": "PMS", "resolution_remarks": "PMS done; next date 07/25", "visitor_details": "Meena / Lokesh", "complaint_number": null},
+        {"service_date": "28-1-2025", "service_type": "Breakdown", "problem": "Unit is not working", "resolution_remarks": "Tidal volume not delivered", "visitor_details": "Meena / Vivek", "complaint_number": null},
+        {"service_date": "25-3-2025", "service_type": "Breakdown", "problem": "Unit is not working", "resolution_remarks": "FiO2 issue resolved; working OK", "visitor_details": "Meena / Lavkush", "complaint_number": null},
+        {"service_date": "27-8-2025", "service_type": "PMS", "problem": "PMS", "resolution_remarks": "PMS done; next date 26/2/26", "visitor_details": "Meena / Lavkush", "complaint_number": null},
+        {"service_date": "16-11-2025", "service_type": "Breakdown", "problem": "Unit is not working", "resolution_remarks": "Mode problem; mode changed, new mode working properly", "visitor_details": "Salman Qureshi; 9685359362", "complaint_number": null},
+        {"service_date": "13-12-2025", "service_type": "Breakdown", "problem": "Unit is not working", "resolution_remarks": "Filter required; replaced by new, now OK", "visitor_details": "Laxmi; 9691592077", "complaint_number": null},
+        {"service_date": "8-1-2026", "service_type": "PMS", "problem": "PMS", "resolution_remarks": "PMS done; next July 26", "visitor_details": "Laxmi", "complaint_number": null}
+      ]
+    },
+    {
+      "image_number": 17,
+      "filename": "WhatsApp Image 2026-08-05 at 22.35.50.jpeg",
+      "register_page": "77",
+      "equipment_name": "Ventilator",
+      "equipment_number": "5",
+      "serial_number": "MB202617",
+      "ktpl_asset_code": "75035350",
+      "records": [
+        {"service_date": "23-5-24", "service_type": "Breakdown", "problem": "Unit not working", "resolution_remarks": "Flow sensor faulty; replaced, now working properly", "visitor_details": "Meena Sharma; 9571737314", "complaint_number": null},
+        {"service_date": "21-10-24", "service_type": "Breakdown", "problem": "Unit is not working", "resolution_remarks": "Tidal-volume and FiO2 issue resolved; now working", "visitor_details": "Meena Sharma", "complaint_number": null},
+        {"service_date": "03/12/24", "service_type": "Breakdown", "problem": "Unit is not working", "resolution_remarks": "Blower filter and cooling-fan filter were in worst condition; replaced by new, now in excellent condition", "visitor_details": "Meena Sharma", "complaint_number": null},
+        {"service_date": "28-1-2025", "service_type": "PMS", "problem": "PMS", "resolution_remarks": "PMS done; next date 07/25", "visitor_details": "Meena / Lokesh", "complaint_number": null},
+        {"service_date": "25-3-2025", "service_type": "Breakdown", "problem": "Unit is not working", "resolution_remarks": "Calibration issue / leakage resolved; working good", "visitor_details": "Meena / Lavkush", "complaint_number": null},
+        {"service_date": "11-04-2025", "service_type": "Breakdown", "problem": "Unit is not working", "resolution_remarks": "Tidal volume not monitoring; flow sensor faulty", "visitor_details": "Vivek; 9680004228", "complaint_number": null},
+        {"service_date": "27-8-2025", "service_type": "PMS", "problem": "PMS", "resolution_remarks": "PMS done; next date 26/2/26", "visitor_details": "Vivek Kumar", "complaint_number": null},
+        {"service_date": "13-12-25", "service_type": "Breakdown", "problem": "Unit is not working", "resolution_remarks": "Flow sensor faulty; replaced by new, now OK", "visitor_details": "Laxmi; 9691592077", "complaint_number": null},
+        {"service_date": "8-1-2026", "service_type": "PMS", "problem": "PMS", "resolution_remarks": "PMS done; next July 26", "visitor_details": "Laxmi", "complaint_number": null}
+      ]
+    },
+    {
+      "image_number": 18,
+      "filename": "WhatsApp Image 2026-08-05 at 22.36.04.jpeg",
+      "register_page": "81",
+      "equipment_name": "Ventilator",
+      "equipment_number": "6",
+      "serial_number": "MB202578",
+      "ktpl_asset_code": "75035452",
+      "records": [
+        {"service_date": "23/5/24", "service_type": "Breakdown", "problem": "Unit not working", "resolution_remarks": "Flow sensor faulty; replaced by new, now working", "visitor_details": "Meena Sharma; 9571737314", "complaint_number": null},
+        {"service_date": "18/12/2024", "service_type": "Breakdown", "problem": "Unit is not working", "resolution_remarks": "Modes were absent; battery and exhalation valve were faulty, replaced; now in working condition", "visitor_details": "Meena / Lokesh; 9509034928", "complaint_number": null},
+        {"service_date": "10-1-2025", "service_type": "Breakdown", "problem": "Unit is not working", "resolution_remarks": "Expiratory/exhalation valve faulty; replaced by new, now in working condition", "visitor_details": "Meena Sharma", "complaint_number": null},
+        {"service_date": "28-1-2025", "service_type": "PMS", "problem": "PMS", "resolution_remarks": "PMS done; next date 07/25", "visitor_details": "Meena / Lokesh", "complaint_number": null},
+        {"service_date": "28-1-2025", "service_type": "Breakdown", "problem": "Unit is not working", "resolution_remarks": "Blower filter and cooling-fan filter were in worst condition", "visitor_details": "Meena", "complaint_number": null},
+        {"service_date": "25-3-2025", "service_type": "Breakdown", "problem": "Unit is not working", "resolution_remarks": "Calibration issue; replaced by new, now working good; flow sensor faulty, replaced, now working OK", "visitor_details": "Meena / Lokesh", "complaint_number": null},
+        {"service_date": "27-8-2025", "service_type": "PMS", "problem": "PMS", "resolution_remarks": "PMS done; next date 26/2/26", "visitor_details": "Meena / Lavkush", "complaint_number": null},
+        {"service_date": "13-12-25", "service_type": "Breakdown", "problem": "Unit is not working", "resolution_remarks": "Filter required; replaced new, now OK", "visitor_details": "Laxmi; 9691592077", "complaint_number": null},
+        {"service_date": "8-1-2026", "service_type": "PMS", "problem": "PMS", "resolution_remarks": "PMS done; next July 28", "visitor_details": "Laxmi", "complaint_number": null}
+      ]
+    },
+    {
+      "image_number": 19,
+      "filename": "WhatsApp Image 2026-08-05 at 22.36.17.jpeg",
+      "register_page": "85",
+      "equipment_name": "Ventilator",
+      "equipment_number": "7",
+      "serial_number": "MB202614",
+      "ktpl_asset_code": "75035457",
+      "records": [
+        {"service_date": "23-5-2024", "service_type": "Breakdown", "problem": "Unit is not working", "resolution_remarks": "Flow sensor faulty; replaced by new, now working", "visitor_details": "Meena Sharma; 9571737314", "complaint_number": null},
+        {"service_date": "19-10-2024", "service_type": "Breakdown", "problem": "Unit is not working", "resolution_remarks": "Leakage, filter, FiO2 and tidal-volume issue resolved; machine working", "visitor_details": "Meena Sharma", "complaint_number": null},
+        {"service_date": "03/12/2024", "service_type": "Breakdown", "problem": "Unit is not working", "resolution_remarks": "Blower filter and cooling-fan filter were in worst condition; replaced by new, now in excellent condition", "visitor_details": "Meena Sharma", "complaint_number": null},
+        {"service_date": "14-1-2025", "service_type": "PMS", "problem": "PMS", "resolution_remarks": "PMS done; next date 06/25", "visitor_details": "Meena / Lokesh", "complaint_number": null},
+        {"service_date": "22-3-2025", "service_type": "Breakdown", "problem": "Unit is not working", "resolution_remarks": "Tidal volume not delivered", "visitor_details": "Meena", "complaint_number": null},
+        {"service_date": "25-3-2025", "service_type": "Breakdown", "problem": "Unit is not working", "resolution_remarks": "Tidal-volume issue / FiO2 issue resolved; machine OK", "visitor_details": "Lokesh", "complaint_number": null},
+        {"service_date": "27-8-25", "service_type": "PMS", "problem": "PMS", "resolution_remarks": "PMS done; next date 26/2/26", "visitor_details": "Meena / Lavkush", "complaint_number": null},
+        {"service_date": "16-11-25", "service_type": "Breakdown", "problem": "Unit is not working", "resolution_remarks": "Flow sensor faulty", "visitor_details": "Salman Qureshi; 9685359362", "complaint_number": null},
+        {"service_date": "30-11-25", "service_type": "Breakdown", "problem": "Unit is not working", "resolution_remarks": "Flow sensor faulty; replaced by new", "visitor_details": "Salman Qureshi; 9689359362", "complaint_number": null},
+        {"service_date": "13-12-25", "service_type": "Breakdown", "problem": "Unit is not working", "resolution_remarks": "Filter issue / flow sensor faulty; replace new filter", "visitor_details": "Laxmi; 9691592077", "complaint_number": null},
+        {"service_date": "8-1-2026", "service_type": "PMS", "problem": "PMS", "resolution_remarks": "PMS done; next July 26", "visitor_details": "Laxmi", "complaint_number": null}
+      ]
+    },
+    {
+      "image_number": 20,
+      "filename": "WhatsApp Image 2026-08-05 at 22.36.28.jpeg",
+      "register_page": "89",
+      "equipment_name": "Ventilator",
+      "equipment_number": "8",
+      "serial_number": "MB202620",
+      "ktpl_asset_code": "75035794",
+      "records": [
+        {"service_date": "23-5-2024", "service_type": "Breakdown", "problem": "Unit is not working", "resolution_remarks": "Flow sensor faulty; replaced by new, now working", "visitor_details": "Meena Sharma; 9571737314", "complaint_number": null},
+        {"service_date": "9/10-2024", "service_type": "Breakdown", "problem": "Unit is not working", "resolution_remarks": "FiO2 and tidal-volume issue resolved; machine working", "visitor_details": "Meena Sharma", "complaint_number": null},
+        {"service_date": "23/12-2024", "service_type": "Breakdown", "problem": "Unit is not working", "resolution_remarks": "Blower filter, sinter filter and cooling-fan filter were in worst condition; replaced by new, now in excellent condition", "visitor_details": "Meena Sharma", "complaint_number": null},
+        {"service_date": "16-10-25", "service_type": "Breakdown", "problem": "Unit is not working", "resolution_remarks": "Backup off; reset setting and backup mode, machine OK", "visitor_details": "Laxmi; 9691592077", "complaint_number": null},
+        {"service_date": "6/12/25", "service_type": "Breakdown", "problem": "Unit is not working", "resolution_remarks": "Flow sensor issue resolved; now OK", "visitor_details": "Laxmi; 9691592077", "complaint_number": null},
+        {"service_date": "13/12/25", "service_type": "Breakdown", "problem": "Unit is not working", "resolution_remarks": "Filter required; replaced by new, now OK", "visitor_details": "Laxmi", "complaint_number": null},
+        {"service_date": "8/1/26", "service_type": "PMS", "problem": "PMS", "resolution_remarks": "PMS done; next July 26", "visitor_details": "Laxmi", "complaint_number": null}
+      ]
+    }
+  ]
+}

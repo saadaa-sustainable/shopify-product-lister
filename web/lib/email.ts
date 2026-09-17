@@ -52,19 +52,39 @@ export async function sendEmail(
   title: string,
   rows: { label: string; value: string }[],
   extra?: string,
-): Promise<void> {
+  to: string = TO,
+): Promise<boolean> {
   const url = process.env.GOOGLE_APPS_SCRIPT_EMAIL_URL
-  if (!url) return
+  if (!url) return false
 
   try {
-    await fetch(url, {
+    const res = await fetch(url, {
       method: 'POST',
       headers: { 'Content-Type': 'application/json' },
       body: JSON.stringify({
-        to:      TO,
+        to,
         subject: `[SPL] ${subject}`,
         html:    template(title, rows, extra),
       }),
     })
-  } catch { /* non-blocking */ }
+    return res.ok
+  } catch { return false }
+}
+
+/** The invitation a new team member receives. They sign in with the Google account the invite
+ *  went to — there is no password to hand over. Resolves false when mail is not configured or
+ *  the send failed, so the caller can tell the admin instead of pretending it went. */
+export async function sendInvite(opts: { to: string; name: string; role: string; invitedBy: string; loginUrl: string }): Promise<boolean> {
+  return sendEmail(
+    `You've been added to Saadaa Lister`,
+    `Welcome, ${opts.name}`,
+    [
+      { label: 'Signed-in as', value: opts.to },
+      { label: 'Role',         value: opts.role },
+      { label: 'Invited by',   value: opts.invitedBy },
+    ],
+    `Open <a href="${opts.loginUrl}" style="color:#6366f1;font-weight:600">${opts.loginUrl}</a> and choose
+     <strong>Sign in with Google</strong> using <strong>${opts.to}</strong>. No password is needed — access is tied to that Google account.`,
+    opts.to,
+  )
 }

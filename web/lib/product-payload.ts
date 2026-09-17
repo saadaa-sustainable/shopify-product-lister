@@ -1,4 +1,5 @@
 import type { ProductRow } from '@/context/wizard'
+import { productTypeFromTitle } from '@/lib/enrichment'
 
 function safeStr(val: string | undefined, fallback = ''): string {
   if (!val) return fallback
@@ -95,12 +96,17 @@ interface Variant {
   inventory_policy: 'deny'
 }
 
+/** New products land on the pre-launch PDP template unless told otherwise. */
+export const DEFAULT_TEMPLATE_SUFFIX = 'pre-launch'
+
 export interface ProductPayload {
   title: string
   body_html: string
   product_type: string
   tags: string
   status: 'draft'
+  /** '' means Shopify's default product template. */
+  template_suffix: string
   variants: Variant[]
   options?: { name: string; values: string[] }[]
   vendor?: string
@@ -113,6 +119,7 @@ export function buildProductPayload(
   suggestedCategory: string,
   enrichedTags: string[],
   generatedSkuMap?: Record<string, string>,
+  templateSuffix: string = DEFAULT_TEMPLATE_SUFFIX,
 ): ProductPayload {
   const title       = safeStr(row.product_name)
   const description = safeStr(row.description)
@@ -168,9 +175,12 @@ export function buildProductPayload(
   const payload: ProductPayload = {
     title,
     body_html: plaintextToHtml(description),
-    product_type: productType || suggestedCategory,
+    // product_type is the title minus its colour ("Men Black Cotton Pant" ->
+    // "Men Cotton Pant"); the sheet column and the AI category are fallbacks.
+    product_type: productTypeFromTitle(title) || productType || suggestedCategory,
     tags: enrichedTags.join(', '),
     status: 'draft',
+    template_suffix: templateSuffix,
     variants,
     _suggested_category: suggestedCategory,
   }

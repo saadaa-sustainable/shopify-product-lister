@@ -17,6 +17,9 @@ export default function StepValidate() {
   const [collapsedRows, setCollapsedRows] = useState<Set<number>>(new Set())
   const [editingCell, setEditingCell] = useState<{ rowIdx: number; size: string } | null>(null)
   const [editValue, setEditValue] = useState('')
+  // Sheet rows whose product already exists in Shopify. The sheet can be flawless and still
+  // be a re-upload, which the Publish step refuses — so it is surfaced here, not one step later.
+  const [existing, setExisting] = useState<number[]>([])
 
   async function runValidation() {
     setLoading(true); setError('')
@@ -27,10 +30,15 @@ export default function StepValidate() {
         body: JSON.stringify({ rows: state.rows }),
       })
       if (!res.ok) { const e = await res.json(); throw new Error(e.error ?? `HTTP ${res.status}`) }
-      const { results, generatedSkus }: { results: ValidationResult[]; generatedSkus: Record<number, Record<string, string>> } = await res.json()
+      const { results, generatedSkus, existing: already }: {
+        results: ValidationResult[]
+        generatedSkus: Record<number, Record<string, string>>
+        existing?: number[]
+      } = await res.json()
+      setExisting(already ?? [])
       dispatch({ type: 'SET_VALIDATION', results })
       dispatch({ type: 'SET_GENERATED_SKUS', skus: generatedSkus })
-      setCollapsedRows(new Set())
+      setCollapsedRows(new Set())  // SKUs open by default; Collapse all folds them
     } catch (e: unknown) {
       setError(e instanceof Error ? e.message : String(e))
     } finally { setLoading(false) }
@@ -42,6 +50,10 @@ export default function StepValidate() {
       next.has(rowIdx) ? next.delete(rowIdx) : next.add(rowIdx)
       return next
     })
+  }
+
+  function setAllCollapsed(collapsed: boolean) {
+    setCollapsedRows(collapsed ? new Set((val ?? []).map((_, i) => i)) : new Set())
   }
 
   function startEdit(rowIdx: number, size: string, current: string) {
@@ -131,34 +143,66 @@ export default function StepValidate() {
               animate={{ opacity: 1, scale: 1 }}
               transition={{ duration: 0.2, ease: EASE_OUT }}
               className="flex items-center gap-2.5 px-4 py-3 rounded-xl border mb-6 text-sm"
-              style={{ background: 'var(--success-bg)', borderColor: 'color-mix(in srgb, var(--success-mid) 35%, transparent)', color: 'var(--success-text)' }}
+              style={existing.length
+                ? { background: 'var(--warning-bg)', borderColor: 'color-mix(in srgb, var(--warning-mid) 45%, transparent)', color: 'var(--warning-text)' }
+                : { background: 'var(--success-bg)', borderColor: 'color-mix(in srgb, var(--success-mid) 35%, transparent)', color: 'var(--success-text)' }}
             >
               <svg viewBox="0 0 24 24" fill="none" stroke="currentColor" strokeWidth={2.5} strokeLinecap="round" strokeLinejoin="round" className="w-4 h-4 flex-shrink-0" aria-hidden="true">
                 <path d="M20 6L9 17l-5-5" />
               </svg>
-              All {val.length} product{val.length !== 1 ? 's' : ''} passed. Ready to publish.
+              {existing.length === 0
+                ? `All ${val.length} product${val.length !== 1 ? 's' : ''} passed. Ready to publish.`
+                : existing.length === val.length
+                  ? `All ${val.length} row${val.length !== 1 ? 's' : ''} are well formed, but every one already exists in Shopify.`
+                  : `${val.length} row${val.length !== 1 ? 's' : ''} passed. ${existing.length} already exist${existing.length === 1 ? 's' : ''} in Shopify.`}
             </motion.div>
           )}
 
-          {/* Stats */}
-          <div className="grid grid-cols-3 gap-3 mb-6">
+          {/* Summary */}
+          <div className="mb-5 flex flex-wrap items-center gap-2">
             {[
-              { label: 'Valid',  value: okCount,    color: 'var(--success-text)', bg: 'var(--success-bg)', border: 'color-mix(in srgb, var(--success-mid) 25%, transparent)' },
-              { label: 'Issues', value: errCount,   color: 'var(--error-text)', bg: 'var(--error-bg)', border: 'color-mix(in srgb, var(--error-mid) 25%, transparent)' },
-              { label: 'Total',  value: val.length, color: 'var(--text-primary)', bg: 'var(--bg-muted)', border: 'var(--border-primary)' },
-            ].map(({ label, value, color, bg, border }, idx) => (
+              { label: 'Valid',  value: okCount,    tone: okCount  > 0 ? 'success' : 'neutral' },
+              // Zero issues is good news — colouring it red reads as an alarm.
+              { label: 'Issues', value: errCount,   tone: errCount > 0 ? 'error' : 'neutral' },
+              // Already in Shopify: the Publish step blocks on these, so they are not "valid to upload".
+              { label: 'Already in Shopify', value: existing.length, tone: existing.length > 0 ? 'warning' : 'neutral' },
+              { label: 'Total',  value: val.length, tone: 'neutral' },
+            ].map(({ label, value, tone }, idx) => (
               <motion.div
                 key={label}
-                initial={{ opacity: 0, y: 8 }}
+                initial={{ opacity: 0, y: 6 }}
                 animate={{ opacity: 1, y: 0 }}
                 transition={{ delay: idx * 0.04, duration: 0.2, ease: EASE_OUT }}
-                className="rounded-xl p-3 text-center border"
-                style={{ background: bg, borderColor: border }}
+                className="inline-flex items-baseline gap-2 rounded-lg border px-3 py-1.5"
+                style={{
+                  background: tone === 'success' ? 'var(--success-bg)' : tone === 'error' ? 'var(--error-bg)' : tone === 'warning' ? 'var(--warning-bg)' : 'var(--bg-muted)',
+                  borderColor: tone === 'success'
+                    ? 'color-mix(in srgb, var(--success-mid) 25%, transparent)'
+                    : tone === 'error'
+                      ? 'color-mix(in srgb, var(--error-mid) 25%, transparent)'
+                      : tone === 'warning'
+                        ? 'color-mix(in srgb, var(--warning-mid) 35%, transparent)'
+                        : 'var(--border-primary)',
+                }}
               >
-                <div className="text-2xl font-bold tabular-nums font-mono" style={{ color }}>{value}</div>
-                <div className="text-xs mt-0.5 font-medium" style={{ color: 'var(--text-tertiary)' }}>{label}</div>
+                <span
+                  className="font-mono text-base font-bold tabular-nums"
+                  style={{ color: tone === 'success' ? 'var(--success-text)' : tone === 'error' ? 'var(--error-text)' : tone === 'warning' ? 'var(--warning-text)' : 'var(--text-primary)' }}
+                >
+                  {value}
+                </span>
+                <span className="text-xs font-medium" style={{ color: 'var(--text-tertiary)' }}>{label}</span>
               </motion.div>
             ))}
+
+            <div className="ml-auto flex gap-2">
+              <Button variant="ghost" size="sm" className="text-xs" onClick={() => setAllCollapsed(false)}>
+                Expand all SKUs
+              </Button>
+              <Button variant="ghost" size="sm" className="text-xs" onClick={() => setAllCollapsed(true)}>
+                Collapse all
+              </Button>
+            </div>
           </div>
 
           {/* Mobile card list */}
@@ -187,7 +231,9 @@ export default function StepValidate() {
                     </div>
                     {r.issues.length
                       ? <StatusPill status="error" label={`${r.issues.length} issue${r.issues.length > 1 ? 's' : ''}`} />
-                      : <StatusPill status="success" label="OK" />}
+                      : existing.includes(r.row)
+                        ? <StatusPill status="warning" label="Already exists" />
+                        : <StatusPill status="success" label="OK" />}
                   </div>
                   {r.issues.map((issue, j) => (
                     <p key={j} className="text-xs mt-1.5 flex items-start gap-1" style={{ color: 'var(--error-text)' }}>
@@ -230,9 +276,14 @@ export default function StepValidate() {
                                 {Object.entries(skus).map(([size, sku]) => {
                                   const isEditing = editingCell?.rowIdx === i && editingCell?.size === size
                                   return (
-                                    <tr key={size} className="border-t" style={{ borderColor: 'var(--border-soft)' }}>
-                                      <td className="px-3 py-1.5" style={{ color: 'var(--text-secondary)' }}>{size}</td>
-                                      <td className="px-3 py-1.5 font-mono" style={{ color: 'var(--text-primary)' }}>
+                                    <tr
+                                      key={size}
+                                      className="border-t"
+                                      style={{ borderColor: 'var(--border-soft)' }}
+                                      onClick={() => { if (!isEditing) startEdit(i, size, sku) }}
+                                    >
+                                      <td className="px-3 py-2" style={{ color: 'var(--text-secondary)' }}>{size}</td>
+                                      <td className="px-3 py-2 font-mono" style={{ color: 'var(--text-primary)' }}>
                                         {isEditing ? (
                                           <Input
                                             autoFocus
@@ -245,9 +296,15 @@ export default function StepValidate() {
                                           />
                                         ) : sku}
                                       </td>
-                                      <td className="px-3 py-1.5 text-right">
+                                      <td className="px-3 py-2 text-right">
                                         {!isEditing && (
-                                          <button onClick={() => startEdit(i, size, sku)} className="text-xs" style={{ color: 'var(--text-tertiary)' }} title="Edit SKU" aria-label={`Edit SKU for size ${size}`}><Pencil className="w-3.5 h-3.5" aria-hidden="true" /></button>
+                                          <button
+                                            onClick={e => { e.stopPropagation(); startEdit(i, size, sku) }}
+                                            className="text-xs"
+                                            style={{ color: 'var(--text-tertiary)' }}
+                                            title="Edit SKU"
+                                            aria-label={`Edit SKU for size ${size}`}
+                                          ><Pencil className="w-3.5 h-3.5" aria-hidden="true" /></button>
                                         )}
                                       </td>
                                     </tr>
@@ -266,9 +323,9 @@ export default function StepValidate() {
           </div>
 
           {/* Desktop table */}
-          <div className="hidden md:block overflow-x-auto rounded-xl border" style={{ borderColor: 'var(--border-primary)' }}>
+          <div className="hidden max-h-[70vh] overflow-auto rounded-xl border md:block" style={{ borderColor: 'var(--border-primary)' }}>
             <table className="w-full text-sm">
-              <thead>
+              <thead className="sticky top-0" style={{ zIndex: 1 }}>
                 <tr style={{ background: 'var(--bg-muted)' }}>
                   {['Row', 'Product', 'Status', 'Issues', 'SKUs'].map(h => (
                     <th key={h} className="px-4 py-3 text-left font-semibold text-xs uppercase tracking-wide" style={{ color: 'var(--text-tertiary)' }}>{h}</th>
@@ -290,7 +347,7 @@ export default function StepValidate() {
                             : <StatusPill status="success" label="OK" />}
                         </td>
                         <td className="px-4 py-3 text-xs" style={{ color: 'var(--text-secondary)' }}>
-                          {r.issues.join(', ') || <span style={{ color: 'var(--text-tertiary)' }}>-</span>}
+                          {r.issues.join(', ') || <span style={{ color: 'var(--text-tertiary)' }}>—</span>}
                         </td>
                         <td className="px-4 py-3">
                           {skus ? (
@@ -306,7 +363,7 @@ export default function StepValidate() {
                               {collapsed ? 'Show' : 'Hide'} {Object.keys(skus).length} SKUs
                             </button>
                           ) : (
-                            <span className="text-xs" style={{ color: 'var(--text-tertiary)' }}>-</span>
+                            <span className="text-xs" style={{ color: 'var(--text-tertiary)' }}>—</span>
                           )}
                         </td>
                       </tr>
@@ -322,37 +379,51 @@ export default function StepValidate() {
                             style={{ borderColor: 'var(--border-soft)', background: 'var(--bg-muted)' }}
                           >
                             <td colSpan={5} className="px-6 py-3">
-                              <div className="flex flex-wrap gap-2">
+                              <div className="grid grid-cols-2 gap-2 lg:grid-cols-4 xl:grid-cols-6">
                                 {Object.entries(skus).map(([size, sku]) => {
                                   const isEditing = editingCell?.rowIdx === i && editingCell?.size === size
-                                  return (
-                                    <span key={size} className="inline-flex items-center gap-1.5 px-2.5 py-1 rounded-lg border text-xs font-mono"
-                                      style={{ borderColor: 'var(--border-mid)', background: 'var(--bg-white)', color: 'var(--text-secondary)' }}>
-                                      <span style={{ color: 'var(--text-tertiary)' }}>{size}</span>
-                                      <span aria-hidden="true">-</span>
-                                      {isEditing ? (
+                                  if (isEditing) {
+                                    return (
+                                      <span
+                                        key={size}
+                                        className="inline-flex items-center gap-2 rounded-lg border px-2 py-1 text-xs font-mono"
+                                        style={{ borderColor: 'var(--brand-primary)', background: 'var(--bg-white)' }}
+                                      >
+                                        <span className="w-8 shrink-0 text-center" style={{ color: 'var(--text-tertiary)' }}>{size}</span>
                                         <Input
                                           autoFocus
                                           aria-label={`SKU for size ${size}`}
-                                          className="rounded px-1 py-0 text-xs font-mono w-28"
+                                          className="w-full min-w-0 rounded px-1 py-0 text-xs font-mono"
                                           value={editValue}
                                           onChange={e => setEditValue(e.target.value)}
                                           onKeyDown={e => { if (e.key === 'Enter') commitEdit(); if (e.key === 'Escape') cancelEdit() }}
                                           onBlur={commitEdit}
                                         />
-                                      ) : (
-                                        <>
-                                          <span style={{ color: 'var(--text-primary)' }}>{sku}</span>
-                                          <button
-                                            onClick={() => startEdit(i, size, sku)}
-                                            className="text-xs leading-none"
-                                            style={{ color: 'var(--text-tertiary)' }}
-                                            title="Edit SKU"
-                                            aria-label={`Edit SKU for size ${size}`}
-                                          ><Pencil className="w-3.5 h-3.5" aria-hidden="true" /></button>
-                                        </>
-                                      )}
-                                    </span>
+                                      </span>
+                                    )
+                                  }
+                                  return (
+                                    <button
+                                      key={size}
+                                      type="button"
+                                      onClick={() => startEdit(i, size, sku)}
+                                      title={`Edit SKU for ${size}`}
+                                      className="group/sku inline-flex items-center gap-2 rounded-lg border px-2 py-1 text-left text-xs font-mono transition-colors hover:border-[var(--brand-primary)] hover:bg-[var(--brand-tint)]"
+                                      style={{ borderColor: 'var(--border-mid)', background: 'var(--bg-white)' }}
+                                    >
+                                      <span
+                                        className="w-8 shrink-0 rounded text-center"
+                                        style={{ background: 'var(--bg-muted)', color: 'var(--text-tertiary)' }}
+                                      >
+                                        {size}
+                                      </span>
+                                      <span className="min-w-0 flex-1 truncate" style={{ color: 'var(--text-primary)' }}>{sku}</span>
+                                      <Pencil
+                                        className="h-3 w-3 shrink-0 opacity-0 transition-opacity group-hover/sku:opacity-100"
+                                        style={{ color: 'var(--text-tertiary)' }}
+                                        aria-hidden="true"
+                                      />
+                                    </button>
                                   )
                                 })}
                               </div>
