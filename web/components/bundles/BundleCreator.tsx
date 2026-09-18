@@ -5,7 +5,7 @@ import { AlertTriangle, Check, CheckCircle2, ExternalLink, Package, Search, Spar
 import { Button } from '@/components/ui/Button'
 import { useToast } from '@/components/ui/Toast'
 import { CARD, CARD_BODY, CARD_HEAD, CHIP, FIELD, H_CARD, SUB, TONE } from '@/lib/ui-chrome'
-import { MAX_SLOTS, type BundleChoice } from '@/lib/bundles'
+import { MAX_SLOTS } from '@/lib/bundles'
 
 const STORE_ADMIN = 'https://admin.shopify.com/store/saadaa-design'
 const SLOT_OPTIONS = [2, 3, 4, 5, 6]
@@ -48,16 +48,10 @@ export default function BundleCreator({ onDone, onCancel }: { onDone: () => void
   const [tag, setTag] = useState('')
   const [searching, setSearching] = useState(false)
   const [found, setFound] = useState<SourceProduct[] | null>(null)
-  /** handle -> colour label. Presence means chosen. */
-  const [picked, setPicked] = useState<Record<string, string>>({})
 
   const [saving, setSaving] = useState(false)
   const [result, setResult] = useState<CreatedResult | null>(null)
 
-  const choices: BundleChoice[] = useMemo(
-    () => Object.entries(picked).map(([handle, color]) => ({ handle, color })),
-    [picked],
-  )
 
   const search = useCallback(async () => {
     const term = tag.trim()
@@ -69,7 +63,6 @@ export default function BundleCreator({ onDone, onCancel }: { onDone: () => void
       if (data.error) throw new Error(data.error)
       const products: SourceProduct[] = data.products
       setFound(products)
-      setPicked(Object.fromEntries(products.map(p => [p.handle, p.colour])))
       if (products.length === 0) toast.show(`No active products carry the tag "${term}".`, { tone: 'error' })
     } catch (e) {
       toast.show(e instanceof Error ? e.message : 'Search failed', { tone: 'error' })
@@ -78,22 +71,13 @@ export default function BundleCreator({ onDone, onCancel }: { onDone: () => void
     }
   }, [tag, toast])
 
-  const toggle = useCallback((p: SourceProduct) => {
-    setPicked(prev => {
-      const next = { ...prev }
-      if (next[p.handle] !== undefined) delete next[p.handle]
-      else next[p.handle] = p.colour
-      return next
-    })
-  }, [])
-
   const submit = useCallback(async () => {
     setSaving(true)
     try {
       const res = await fetch('/api/shopify/bundles/create', {
         method: 'POST',
         headers: { 'Content-Type': 'application/json' },
-        body: JSON.stringify({ title, slotCount, choices, price, compareAtPrice: compareAt, family }),
+        body: JSON.stringify({ title, slotCount, styleCode: tag.trim(), price, compareAtPrice: compareAt }),
       })
       const data = await res.json()
       if (!res.ok || data.error) throw new Error(data.error ?? 'Create failed')
@@ -105,13 +89,13 @@ export default function BundleCreator({ onDone, onCancel }: { onDone: () => void
     } finally {
       setSaving(false)
     }
-  }, [title, slotCount, choices, price, compareAt, family, toast, onDone])
+  }, [title, slotCount, tag, price, compareAt, toast, onDone])
 
   const nameOk = !!title.trim()
-  const choicesOk = choices.length >= 2
+  const codeOk = !!tag.trim() && (found?.length ?? 0) > 0
   const priceOk = /^\d+(\.\d{1,2})?$/.test(price)
-  const ready = nameOk && choicesOk && priceOk
-  const thin = choices.length > 0 && choices.length < slotCount
+  const ready = nameOk && codeOk && priceOk
+  const thin = (found?.length ?? 0) > 0 && (found?.length ?? 0) < slotCount
 
   const money = (v: string) => (/^\d+(\.\d{1,2})?$/.test(v) ? `₹${Number(v).toLocaleString('en-IN')}` : null)
 
@@ -226,13 +210,13 @@ export default function BundleCreator({ onDone, onCancel }: { onDone: () => void
             </p>
           </Step>
 
-          <Step n={3} title="Which colours can they choose from?" done={choicesOk}>
+          <Step n={3} title="Which style family?" done={codeOk}>
             <div className="flex gap-2">
               <div className="relative flex-1">
                 <Search className="pointer-events-none absolute left-3 top-1/2 h-[15px] w-[15px] -translate-y-1/2 text-[var(--text-tertiary)]" />
                 <input
                   value={tag}
-                  onChange={e => setTag(e.target.value)}
+                  onChange={e => { setTag(e.target.value); setFound(null) }}
                   onKeyDown={e => {
                     if (e.key === 'Enter') {
                       e.preventDefault()
@@ -240,7 +224,7 @@ export default function BundleCreator({ onDone, onCancel }: { onDone: () => void
                     }
                   }}
                   placeholder="Style tag, e.g. SDCP"
-                  aria-label="Style tag"
+                  aria-label="Style code"
                   className={`${FIELD} pl-9`}
                 />
               </div>
@@ -250,9 +234,13 @@ export default function BundleCreator({ onDone, onCancel }: { onDone: () => void
             </div>
 
             {!found && (
-              <div className="mt-3 flex items-center gap-2.5 rounded-lg border border-dashed border-[var(--border-primary)] px-3.5 py-4 text-[12.5px] text-[var(--text-tertiary)]">
-                <Sparkles className="h-4 w-4 flex-none" />
-                Search a style tag and every colour in that family is added for you — untick any you do not want.
+              <div className="mt-3 flex items-start gap-2.5 rounded-lg border border-dashed border-[var(--border-primary)] px-3.5 py-4 text-[12.5px] text-[var(--text-tertiary)]">
+                <Sparkles className="mt-0.5 h-4 w-4 flex-none" />
+                <span>
+                  The bundle offers <strong>every in-stock colour</strong> in this family, resolved on the
+                  product page each time it loads. A new colourway joins by itself; an out-of-stock one is
+                  never shown. Nothing is copied, so there is nothing to keep in sync.
+                </span>
               </div>
             )}
 
@@ -260,91 +248,34 @@ export default function BundleCreator({ onDone, onCancel }: { onDone: () => void
               <>
                 <div className="mt-3 flex items-center justify-between gap-3">
                   <span className="text-[12px] text-[var(--text-secondary)]">
-                    <span className="font-semibold text-[var(--text-primary)]">{choices.length}</span> of {found.length}{' '}
-                    chosen
+                    <span className="font-semibold text-[var(--text-primary)]">{found.length}</span> colours in
+                    stock today
                   </span>
-                  <div className="flex gap-3 text-[12px]">
-                    <button
-                      type="button"
-                      onClick={() => setPicked(Object.fromEntries(found.map(p => [p.handle, p.colour])))}
-                      className="font-medium text-[var(--text-secondary)] underline-offset-2 hover:underline"
-                    >
-                      Select all
-                    </button>
-                    <button
-                      type="button"
-                      onClick={() => setPicked({})}
-                      className="font-medium text-[var(--text-secondary)] underline-offset-2 hover:underline"
-                    >
-                      Clear
-                    </button>
-                  </div>
+                  <span className="text-[11.5px] text-[var(--text-tertiary)]">preview only</span>
                 </div>
 
                 {thin && (
                   <p className={`${CHIP} ${TONE.warning} mt-2`}>
                     <AlertTriangle className="h-3 w-3" />
-                    {choices.length} colours for {slotCount} slots — a shopper cannot pick a different one each time
+                    {found.length} colours for {slotCount} slots — a shopper cannot pick a different one each time
                   </p>
                 )}
 
-                <ul className="mt-2.5 grid max-h-[300px] gap-1.5 overflow-y-auto pr-1 sm:grid-cols-2">
-                  {found.map(p => {
-                    const on = picked[p.handle] !== undefined
-                    return (
-                      <li key={p.handle}>
-                        <div
-                          className={`flex items-center gap-2.5 rounded-lg border px-2 py-1.5 transition-colors ${
-                            on
-                              ? 'border-[var(--text-primary)] bg-[var(--bg-page-alt)]'
-                              : 'border-[var(--border-soft)] bg-[var(--bg-white)]'
-                          }`}
-                        >
-                          <button
-                            type="button"
-                            onClick={() => toggle(p)}
-                            aria-pressed={on}
-                            aria-label={`${on ? 'Remove' : 'Include'} ${p.colour}`}
-                            className={`flex h-5 w-5 flex-none items-center justify-center rounded border transition-colors ${
-                              on
-                                ? 'border-[var(--text-primary)] bg-[var(--text-primary)] text-[var(--bg-white)]'
-                                : 'border-[var(--border-mid)] bg-[var(--bg-white)]'
-                            }`}
-                          >
-                            {on && <Check className="h-3 w-3" />}
-                          </button>
-                          {p.image ? (
-                            // eslint-disable-next-line @next/next/no-img-element
-                            <img
-                              src={p.image}
-                              alt=""
-                              loading="lazy"
-                              className="h-9 w-7 flex-none rounded object-cover"
-                            />
-                          ) : (
-                            <span className="h-9 w-7 flex-none rounded bg-[var(--bg-muted)]" />
-                          )}
-                          <span className="min-w-0 flex-1">
-                            {on ? (
-                              <input
-                                value={picked[p.handle]}
-                                onChange={e => setPicked(prev => ({ ...prev, [p.handle]: e.target.value }))}
-                                aria-label={`Colour label for ${p.title}`}
-                                className="w-full rounded border border-[var(--border-soft)] bg-[var(--bg-white)] px-1.5 py-0.5 text-[12.5px] font-semibold text-[var(--text-primary)]"
-                              />
-                            ) : (
-                              <span className="block truncate text-[12.5px] font-semibold text-[var(--text-tertiary)]">
-                                {p.colour}
-                              </span>
-                            )}
-                            <span className="mt-0.5 block truncate text-[10.5px] text-[var(--text-tertiary)]">
-                              stock {p.totalInventory ?? '—'}
-                            </span>
-                          </span>
-                        </div>
-                      </li>
-                    )
-                  })}
+                <ul className="mt-2.5 flex flex-wrap gap-1.5">
+                  {found.map(p => (
+                    <li
+                      key={p.handle}
+                      className="flex items-center gap-1.5 rounded-full border border-[var(--border-soft)] bg-[var(--bg-page-alt)] py-1 pl-1 pr-2.5"
+                    >
+                      {p.image ? (
+                        // eslint-disable-next-line @next/next/no-img-element
+                        <img src={p.image} alt="" loading="lazy" className="h-5 w-5 flex-none rounded-full object-cover" />
+                      ) : (
+                        <span className="h-5 w-5 flex-none rounded-full bg-[var(--bg-muted)]" />
+                      )}
+                      <span className="text-[12px] text-[var(--text-primary)]">{p.colour}</span>
+                    </li>
+                  ))}
                 </ul>
               </>
             )}
@@ -382,10 +313,9 @@ export default function BundleCreator({ onDone, onCancel }: { onDone: () => void
         <aside className="border-t border-[var(--border-soft)] bg-[var(--bg-page-alt)] p-4 lg:border-l lg:border-t-0 lg:p-5">
           <div className="lg:sticky lg:top-4">
             <div className="flex aspect-[4/5] w-full max-w-[150px] items-center justify-center overflow-hidden rounded-xl border border-[var(--border-soft)] bg-[var(--bg-white)] lg:max-w-none">
-              {choices.length > 0 ? (
+              {found && found.length > 0 ? (
                 <div className="grid h-full w-full grid-cols-2 gap-px bg-[var(--border-soft)]">
                   {found
-                    ?.filter(p => picked[p.handle] !== undefined)
                     .slice(0, 4)
                     .map(p =>
                       p.image ? (
@@ -407,7 +337,7 @@ export default function BundleCreator({ onDone, onCancel }: { onDone: () => void
 
             <dl className="mt-3 space-y-1.5 text-[12.5px]">
               <Row label="Shopper picks" value={`${slotCount} items`} />
-              <Row label="Colours offered" value={choices.length ? String(choices.length) : '—'} />
+              <Row label="Colours offered" value={found?.length ? String(found.length) : '—'} />
               <Row label="Price" value={money(price) ?? '—'} />
               {money(compareAt) && <Row label="Compare at" value={money(compareAt)!} strike />}
             </dl>
@@ -419,7 +349,7 @@ export default function BundleCreator({ onDone, onCancel }: { onDone: () => void
               <p className="mt-2 text-[11.5px] leading-relaxed text-[var(--text-tertiary)]">
                 {ready
                   ? 'Created as a draft. Set it up in the flyBundles app before publishing.'
-                  : [!nameOk && 'a name', !choicesOk && 'at least two colours', !priceOk && 'a price']
+                  : [!nameOk && 'a name', !codeOk && 'a style code', !priceOk && 'a price']
                       .filter(Boolean)
                       .join(', ')
                       .replace(/, ([^,]*)$/, ' and $1')
