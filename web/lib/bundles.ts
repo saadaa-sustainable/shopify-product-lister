@@ -139,3 +139,34 @@ export function fieldsFromSlots(slots: BundleSlot[]): { key: string; value: stri
   }
   return fields
 }
+
+/**
+ * Colour of a member product.
+ *
+ * These products carry no Color option — each colour is its own product and Size
+ * is the only option — but the title is the type with the colour inserted:
+ *   "Women Olive Green Airy Linen V-Neck Long Kurta"
+ * − "Women       Airy Linen V-Neck Long Kurta"  (product type)
+ * = "Olive Green"
+ *
+ * Falls back to the title when the type does not line up, so the builder always
+ * offers something editable rather than a blank field.
+ */
+export function colourFromTitle(title: string, type: string | null | undefined): string {
+  const strip = (s: string) => s.replace(/^(Women|Men|Unisex)\s+/i, '')
+  const cleanTitle = strip(title.trim())
+  if (!type) return cleanTitle
+  const tail = strip(type.trim())
+  if (!tail) return cleanTitle
+  const colour = cleanTitle.replace(tail, '').replace(/\s+/g, ' ').trim()
+  return colour || cleanTitle
+}
+
+/** Tags an existing Pick Any parent carries, mirrored so new bundles merchandise identically. */
+export function bundleTags(slotCount: number, family: string): string[] {
+  const n = slotCount
+  const tags = ['BYOB', `pick any ${n} color size combo`]
+  const fam = family.trim().toLowerCase()
+  if (fam) tags.push(`pick any ${n} ${fam} combo`)
+  return tags
+}

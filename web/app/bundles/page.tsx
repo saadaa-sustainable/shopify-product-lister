@@ -1,11 +1,12 @@
 'use client'
 
 import { useCallback, useEffect, useMemo, useState } from 'react'
-import { AlertTriangle, ChevronDown, ExternalLink, Search } from 'lucide-react'
+import { AlertTriangle, ChevronDown, ExternalLink, Plus, Search, X } from 'lucide-react'
 import { Spinner } from '@/components/ui/Spinner'
 import { EmptyState } from '@/components/ui/EmptyState'
 import { useToast } from '@/components/ui/Toast'
 import { slotCountTabs, type Bundle, type BundleProduct } from '@/lib/bundles'
+import BundleCreator from '@/components/bundles/BundleCreator'
 
 const STORE_ADMIN = 'https://admin.shopify.com/store/saadaa-design'
 
@@ -20,6 +21,14 @@ export default function BundlesPage() {
   // Resolved contents, cached per bundle handle so reopening costs nothing.
   const [contents, setContents] = useState<Record<string, BundleProduct[]>>({})
   const [loadingContents, setLoadingContents] = useState<string | null>(null)
+  const [creating, setCreating] = useState(false)
+
+  const load = useCallback(() => {
+    fetch('/api/shopify/bundles')
+      .then(r => r.json())
+      .then(d => { if (!d.error) setBundles(d.bundles) })
+      .catch(() => { /* the initial load already surfaced any failure */ })
+  }, [])
 
   useEffect(() => {
     let cancelled = false
@@ -84,6 +93,24 @@ export default function BundlesPage() {
         it is the count of filled colour lists on the combo&apos;s <code>combo_config</code> metaobject, so a
         Pick Any 5 is simply one with five lists. Open a row to see the real products behind the handles.
       </p>
+
+      <div className="mt-5">
+        <button
+          type="button"
+          onClick={() => setCreating(v => !v)}
+          aria-expanded={creating}
+          className="inline-flex items-center gap-1.5 rounded-[8px] bg-[var(--text-primary)] px-4 py-2 text-[13px] font-bold text-[var(--bg-white)]"
+        >
+          {creating ? <X size={15} /> : <Plus size={15} />}
+          {creating ? 'Close' : 'New bundle'}
+        </button>
+      </div>
+
+      {creating && (
+        <div className="mt-4">
+          <BundleCreator onCreated={load} />
+        </div>
+      )}
 
       {/* Tabs */}
       <div className="mt-5 flex flex-wrap items-center gap-2">

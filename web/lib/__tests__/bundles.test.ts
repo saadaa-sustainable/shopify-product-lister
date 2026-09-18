@@ -1,4 +1,6 @@
 import {
+  bundleTags,
+  colourFromTitle,
   fieldsFromSlots,
   handlesOf,
   parseChoices,
@@ -113,5 +115,44 @@ describe('serialise round-trip', () => {
     expect(fields).toHaveLength(6)
     expect(fields[0]).toEqual({ key: 'color_size_1', value: REAL_FIELD })
     expect(fields.slice(1).every(f => f.value === '')).toBe(true)
+  })
+})
+
+describe('colourFromTitle', () => {
+  // Verified against the live store before being relied on.
+  it('subtracts the product type from the title', () => {
+    expect(colourFromTitle('Women Maroon Airy Linen V-Neck Short Kurta', 'Women Airy Linen V-Neck Short Kurta')).toBe('Maroon')
+    expect(colourFromTitle('Women Olive Green Airy Linen Puff Sleeve Short Kurta', 'Women Airy Linen Puff Sleeve Short Kurta')).toBe('Olive Green')
+  })
+
+  it('collapses the double space a removed word leaves behind', () => {
+    expect(colourFromTitle('Women German Grey  Airy Linen Shorts', 'Women Airy Linen Shorts')).toBe('German Grey')
+  })
+
+  it('handles Men and Unisex prefixes', () => {
+    expect(colourFromTitle('Men Navy Cotton Polo', 'Men Cotton Polo')).toBe('Navy')
+  })
+
+  it('falls back to the title rather than going blank', () => {
+    expect(colourFromTitle('Women Maroon Kurta', null)).toBe('Maroon Kurta')
+    expect(colourFromTitle('Women Maroon Kurta', 'Completely Different Type')).toBe('Maroon Kurta')
+  })
+
+  it('never returns empty when title and type are identical', () => {
+    expect(colourFromTitle('Women Airy Linen Shorts', 'Women Airy Linen Shorts')).toBe('Airy Linen Shorts')
+  })
+})
+
+describe('bundleTags', () => {
+  it('mirrors the tags an existing Pick Any parent carries', () => {
+    expect(bundleTags(5, 'cotton pant')).toEqual([
+      'BYOB',
+      'pick any 5 color size combo',
+      'pick any 5 cotton pant combo',
+    ])
+  })
+
+  it('omits the family tag when no family is given', () => {
+    expect(bundleTags(3, '  ')).toEqual(['BYOB', 'pick any 3 color size combo'])
   })
 })
