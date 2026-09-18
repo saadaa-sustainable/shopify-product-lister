@@ -13,7 +13,6 @@ interface CreateBody {
   choices: BundleChoice[]
   price: string
   compareAtPrice?: string
-  offerId?: string
   /** e.g. "cotton pant" — only used to mirror the existing tag convention. */
   family?: string
 }
@@ -36,7 +35,11 @@ function firstError(errors: UserError[] | undefined | null): string | null {
  *   1. a `combo_config` metaobject holding the same colour list in N slots
  *   2. a DRAFT parent product on the Pick Any template
  *   3. its price on the default variant
- *   4. `custom.combo_config` + `custom.fly_offer_id` on that product
+ *   4. `custom.combo_config` on that product
+ *
+ * The flyBundles offer id is NOT set here — offers are created in that app, and a
+ * bundle without one cannot be sold. The response says so, and the list screen
+ * flags it until someone fills it in.
  *
  * Deliberately left DRAFT — publishing is a merchandising decision, and a live
  * bundle with a wrong offer id charges the wrong amount.
@@ -121,11 +124,6 @@ export async function POST(req: NextRequest) {
       { ownerId: product.id, namespace: 'custom', key: 'combo_config', type: 'metaobject_reference', value: metaobject.id },
       { ownerId: product.id, namespace: 'custom', key: 'category_filter_name', type: 'single_line_text_field', value: `Pick any ${slotCount}` },
     ]
-    const offerId = body.offerId?.trim()
-    if (offerId) {
-      metafields.push({ ownerId: product.id, namespace: 'custom', key: 'fly_offer_id', type: 'single_line_text_field', value: offerId })
-    }
-
     const mfRes = await client.graphql<{ metafieldsSet: { userErrors: UserError[] } }>(
       `mutation ($metafields: [MetafieldsSetInput!]!) {
         metafieldsSet(metafields: $metafields) { userErrors { field message } }
@@ -138,12 +136,13 @@ export async function POST(req: NextRequest) {
     return NextResponse.json({
       metaobject,
       product: { id: product.id, handle: product.handle, title },
-      // Without an offer id the PDP falls back to the theme's hardcoded map, which
-      // will not contain a brand-new handle — so say so plainly rather than let it
-      // fail silently in front of a shopper.
+      // A bundle with no flyBundles offer cannot be sold: the PDP falls back to the
+      // theme's hardcoded map, which will not contain a brand-new handle, and Add to
+      // Cart refuses. Offer IDs are configured in the flyBundles app, not here, so
+      // say it plainly rather than let it fail in front of a shopper.
       warnings: [
         ...(priceWarning ? [priceWarning] : []),
-        ...(offerId ? [] : ['No offer ID was set, so Add to Cart will refuse this bundle until one is added.']),
+        'Set this bundle up in the flyBundles app before publishing — without an offer, Add to Cart will refuse it.',
       ],
     })
   } catch (e) {

@@ -1,21 +1,10 @@
 import { NextResponse } from 'next/server'
 import { clientFromEnv } from '@/lib/shopify-client'
-import { handlesOf, slotsFromFields, type Bundle, type BundleParent } from '@/lib/bundles'
+import { handlesOf, isBundleParent, slotsFromFields, type Bundle, type BundleParent } from '@/lib/bundles'
 
 export const runtime = 'nodejs'
 
 const PAGE = 250
-
-/**
- * Products carrying a `custom.combo_config` reference include the bundle's own
- * member products, not just the "Pick Any N" parent. Only the parent is put on a
- * combo template, so the template suffix is what tells them apart.
- */
-function isBundleParent(templateSuffix: string | null): boolean {
-  if (!templateSuffix) return false
-  const t = templateSuffix.toLowerCase()
-  return t.includes('combo') || t.includes('pick-any')
-}
 
 interface ReferencerNode {
   referencer: {
@@ -25,6 +14,7 @@ interface ReferencerNode {
     title?: string
     status?: string
     templateSuffix?: string | null
+    featuredImage?: { url: string } | null
     offer?: { value: string } | null
   }
 }
@@ -56,6 +46,7 @@ const LIST_QUERY = `
                 title
                 status
                 templateSuffix
+                featuredImage { url }
                 offer: metafield(namespace: "custom", key: "fly_offer_id") { value }
               }
             }
@@ -99,6 +90,7 @@ export async function GET() {
           status: r.status ?? '',
           offerId: r.offer?.value ?? '',
           templateSuffix: r.templateSuffix ?? null,
+          image: r.featuredImage?.url ?? null,
         }))
 
       return {
