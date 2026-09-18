@@ -2,6 +2,9 @@ import {
   bundleTags,
   colourFromTitle,
   fieldsFromSlots,
+  isSellable,
+  offerFor,
+  parseThemeOfferMap,
   handlesOf,
   parseChoices,
   serialiseChoices,
@@ -154,5 +157,52 @@ describe('bundleTags', () => {
 
   it('omits the family tag when no family is given', () => {
     expect(bundleTags(3, '  ')).toEqual(['BYOB', 'pick any 3 color size combo'])
+  })
+})
+
+describe('parseThemeOfferMap', () => {
+  // Shape of the real template: the map lives in a JSON-escaped Liquid string.
+  const TEMPLATE = String.raw`{"liquid": "  const offerIdMap = {\n    \"pick-any-5-women-cotton-pant\": \"FBT-565646\",\n    \"pick-any-3-women-viscose-pleated-top-1\": \"FBT-913798\"\n  };\n  const other = \"FBT-999999\";"}`
+
+  it('pulls the handle to offer pairs out of the escaped liquid', () => {
+    expect(parseThemeOfferMap(TEMPLATE)).toEqual({
+      'pick-any-5-women-cotton-pant': 'FBT-565646',
+      'pick-any-3-women-viscose-pleated-top-1': 'FBT-913798',
+    })
+  })
+
+  it('stops at the end of the map so a later FBT reference cannot leak in', () => {
+    expect(Object.values(parseThemeOfferMap(TEMPLATE))).not.toContain('FBT-999999')
+  })
+
+  it('returns nothing rather than throwing when the map is absent', () => {
+    expect(parseThemeOfferMap('{"liquid":"no map here"}')).toEqual({})
+    expect(parseThemeOfferMap('')).toEqual({})
+  })
+})
+
+describe('offerFor / isSellable', () => {
+  const parent = (offerId: string, themeOfferId: string) => ({
+    id: 'gid://shopify/Product/1', handle: 'h', title: 't', status: 'ACTIVE',
+    templateSuffix: 'pick-any-5-color-size', image: null, offerId, themeOfferId,
+  })
+
+  it('prefers the metafield over the theme map', () => {
+    expect(offerFor(parent('FBT-NEW', 'FBT-OLD'))).toEqual({ id: 'FBT-NEW', source: 'metafield' })
+  })
+
+  it('falls back to the theme map — the 58 live bundles are configured there', () => {
+    expect(offerFor(parent('', 'FBT-OLD'))).toEqual({ id: 'FBT-OLD', source: 'theme' })
+  })
+
+  it('reports none only when neither source has one', () => {
+    expect(offerFor(parent('', ''))).toEqual({ id: '', source: 'none' })
+  })
+
+  it('counts a theme-mapped bundle as sellable', () => {
+    const bundle = { id: '1', handle: 'h', displayName: 'd', slots: [], slotCount: 3, handles: [], parents: [parent('', 'FBT-OLD')] }
+    expect(isSellable(bundle)).toBe(true)
+    expect(isSellable({ ...bundle, parents: [parent('', '')] })).toBe(false)
+    expect(isSellable({ ...bundle, parents: [] })).toBe(false)
   })
 })

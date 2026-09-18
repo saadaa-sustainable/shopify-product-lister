@@ -2,7 +2,7 @@
 
 import { Package, ShoppingCart, Unlink, Layers } from 'lucide-react'
 import { CARD } from '@/lib/ui-chrome'
-import type { Bundle } from '@/lib/bundles'
+import { isSellable, type Bundle } from '@/lib/bundles'
 
 export type StatFilter = 'all' | 'no-parent' | 'no-offer'
 
@@ -21,7 +21,7 @@ export function BundleStats({
   onFilter: (f: StatFilter) => void
 }) {
   const noParent = bundles.filter(b => b.parents.length === 0).length
-  const sellable = bundles.filter(b => b.parents.some(p => p.offerId)).length
+  const sellable = bundles.filter(isSellable).length
   const spread = [...new Set(bundles.map(b => b.slotCount))].sort((a, b) => a - b)
 
   const tiles = [

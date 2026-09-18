@@ -2,13 +2,13 @@
 
 import { AlertTriangle, ImageOff, Package } from 'lucide-react'
 import { CARD, CHIP, TONE } from '@/lib/ui-chrome'
-import type { Bundle } from '@/lib/bundles'
+import { isSellable, type Bundle } from '@/lib/bundles'
 
 /** The two states that stop a bundle from selling, said plainly. */
 export function bundleIssues(bundle: Bundle): { label: string; tone: 'warning' | 'error' }[] {
   const issues: { label: string; tone: 'warning' | 'error' }[] = []
   if (bundle.parents.length === 0) issues.push({ label: 'No bundle product', tone: 'error' })
-  else if (bundle.parents.every(p => !p.offerId)) issues.push({ label: 'Needs offer ID', tone: 'warning' })
+  else if (!isSellable(bundle)) issues.push({ label: 'Needs offer ID', tone: 'warning' })
   return issues
 }
 

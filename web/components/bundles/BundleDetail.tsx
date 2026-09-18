@@ -4,7 +4,7 @@ import { useMemo } from 'react'
 import { AlertTriangle, ExternalLink } from 'lucide-react'
 import { Spinner } from '@/components/ui/Spinner'
 import { CHIP, EYEBROW, TONE } from '@/lib/ui-chrome'
-import type { Bundle, BundleProduct } from '@/lib/bundles'
+import { offerFor, type Bundle, type BundleProduct } from '@/lib/bundles'
 
 const STORE_ADMIN = 'https://admin.shopify.com/store/saadaa-design'
 
@@ -48,9 +48,7 @@ export function BundleDetail({
                   <ExternalLink className="h-3 w-3 opacity-60" />
                 </a>
                 <span className={`${CHIP} ${p.status === 'ACTIVE' ? TONE.success : TONE.neutral}`}>{p.status}</span>
-                <span className={`${CHIP} ${p.offerId ? TONE.neutral : TONE.warning}`}>
-                  {p.offerId ? p.offerId : 'No offer ID — Add to Cart will refuse'}
-                </span>
+                <OfferChip parent={p} />
               </li>
             ))}
           </ul>
@@ -127,5 +125,23 @@ export function BundleDetail({
         )}
       </section>
     </div>
+  )
+}
+
+/**
+ * Says where the offer id came from. Reading only `custom.fly_offer_id` labelled
+ * 58 working bundles "Add to Cart will refuse", because theirs live in the
+ * theme's hardcoded map instead.
+ */
+function OfferChip({ parent }: { parent: Bundle['parents'][number] }) {
+  const offer = offerFor(parent)
+  if (offer.source === 'none') {
+    return <span className={`${CHIP} ${TONE.warning}`}>No offer ID — Add to Cart will refuse</span>
+  }
+  return (
+    <span className={`${CHIP} ${TONE.neutral}`} title={offer.source === 'theme' ? 'From the theme\u2019s offerIdMap' : 'From custom.fly_offer_id'}>
+      {offer.id}
+      <span className="text-[var(--text-tertiary)]">{offer.source === 'theme' ? 'theme' : 'metafield'}</span>
+    </span>
   )
 }

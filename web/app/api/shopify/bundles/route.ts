@@ -1,6 +1,7 @@
 import { NextResponse } from 'next/server'
 import { clientFromEnv } from '@/lib/shopify-client'
-import { handlesOf, isBundleParent, slotsFromFields, type Bundle, type BundleParent } from '@/lib/bundles'
+import { PICK_ANY_TEMPLATE, handlesOf, isBundleParent, parseThemeOfferMap, slotsFromFields, type Bundle, type BundleParent } from '@/lib/bundles'
+import { mainTheme, readThemeFiles } from '@/lib/theme-file'
 
 export const runtime = 'nodejs'
 
@@ -61,6 +62,19 @@ export async function GET() {
   try {
     const client = clientFromEnv()
 
+    /* 58 live bundles still take their offer id from a map hardcoded in the theme,
+       not from custom.fly_offer_id. Reading only the metafield made every one of
+       them look unsellable, so read both and say which source won. A theme read
+       that fails must not blank the whole screen — the bundles still list. */
+    let themeOfferMap: Record<string, string> = {}
+    try {
+      const theme = await mainTheme(client)
+      const files = await readThemeFiles(client, theme.id, [PICK_ANY_TEMPLATE])
+      themeOfferMap = parseThemeOfferMap(files.get(PICK_ANY_TEMPLATE) ?? '')
+    } catch {
+      /* fall through with an empty map */
+    }
+
     type ListResponse = {
       metaobjects: { pageInfo: { hasNextPage: boolean; endCursor: string | null }; nodes: MetaobjectNode[] }
     }
@@ -89,6 +103,7 @@ export async function GET() {
           title: r.title ?? '',
           status: r.status ?? '',
           offerId: r.offer?.value ?? '',
+          themeOfferId: themeOfferMap[r.handle ?? ''] ?? '',
           templateSuffix: r.templateSuffix ?? null,
           image: r.featuredImage?.url ?? null,
         }))
@@ -105,7 +120,7 @@ export async function GET() {
     })
 
     bundles.sort((a, b) => a.displayName.localeCompare(b.displayName))
-    return NextResponse.json({ bundles })
+    return NextResponse.json({ bundles, themeOfferCount: Object.keys(themeOfferMap).length })
   } catch (e) {
     return NextResponse.json({ error: e instanceof Error ? e.message : 'List failed' }, { status: 500 })
   }
