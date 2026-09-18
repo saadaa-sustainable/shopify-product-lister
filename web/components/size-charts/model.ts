@@ -131,15 +131,7 @@ const RULE_CHIP: Record<RuleKind, string> = {
 }
 export const chipFor = (k: RuleKind) => `inline-flex max-w-full items-center truncate rounded-full border px-2 py-0.5 text-[11.5px] font-medium ${RULE_CHIP[k]}`
 
-/** Buttons on this screen run in rows of three to five. Below `sm` they drop to a 36px pill with a
- *  12px label so the row fits a 320px phone; from `sm` they return to the standard 44px control. */
-export const TOOLBTN = 'min-h-[36px] gap-1.5 px-2.5 text-[12.5px] sm:min-h-[40px] sm:gap-2 sm:px-3 sm:text-[13px]'
-export const FIELD = 'w-full rounded-lg border border-[var(--border-primary)] bg-[var(--bg-white)] px-3 py-2 text-sm text-[var(--text-primary)] placeholder:text-[var(--text-tertiary)] transition-shadow focus:border-[var(--brand-primary)] focus:shadow-[var(--shadow-glow)] focus:outline-none'
-
-/** Card chrome. Every panel on the screen is one of these, so the rhythm is the same everywhere. */
-export const CARD = 'rounded-2xl border border-[var(--border-primary)] bg-[var(--bg-white)] shadow-[var(--shadow-xs)]'
-export const CARD_HEAD = 'flex flex-wrap items-start justify-between gap-3 border-b border-[var(--border-soft)] px-4 py-3.5 sm:px-5'
-export const CARD_BODY = 'px-4 py-4 sm:px-5 sm:py-5'
-export const EYEBROW = 'text-[11px] font-semibold uppercase tracking-[0.08em] text-[var(--text-tertiary)]'
-export const H_CARD = 'text-[15px] font-semibold leading-tight text-[var(--text-primary)]'
-export const SUB = 'mt-0.5 text-[12.5px] text-[var(--text-secondary)]'
+/* Screen chrome moved to lib/ui-chrome.ts (2026-09-18) so the Bundles screen could use the same
+   card padding, field borders and label sizes instead of copying them. Re-exported here so every
+   existing import in this folder keeps working unchanged. */
+export { TOOLBTN, FIELD, CARD, CARD_HEAD, CARD_BODY, EYEBROW, H_CARD, SUB } from '@/lib/ui-chrome'

@@ -1,6 +1,6 @@
 import { NextRequest, NextResponse } from 'next/server'
 import { clientFromEnv } from '@/lib/shopify-client'
-import { colourFromTitle } from '@/lib/bundles'
+import { colourFromTitle, isBundleParent } from '@/lib/bundles'
 
 export const runtime = 'nodejs'
 
@@ -20,6 +20,7 @@ interface Node {
   title: string
   status: string
   productType: string | null
+  templateSuffix: string | null
   totalInventory: number | null
   featuredImage: { url: string } | null
 }
@@ -47,13 +48,18 @@ export async function GET(req: NextRequest) {
     const data = await client.graphql<{ products: { nodes: Node[] } }>(
       `query ($q: String!, $first: Int!) {
         products(query: $q, first: $first, sortKey: TITLE) {
-          nodes { handle title status productType totalInventory featuredImage { url } }
+          nodes { handle title status productType templateSuffix totalInventory featuredImage { url } }
         }
       }`,
       { q: query, first: MAX },
     )
 
-    const products: SourceProduct[] = data.products.nodes.map(n => ({
+    // A Pick Any parent carries the same style tag as its members, so it comes back
+    // in this search. Offering it would let someone build a bundle containing a
+    // bundle — and it is always out of stock, since nothing is sold through it.
+    const members = data.products.nodes.filter(n => !isBundleParent(n.templateSuffix))
+
+    const products: SourceProduct[] = members.map(n => ({
       handle: n.handle,
       title: n.title,
       colour: colourFromTitle(n.title, n.productType),

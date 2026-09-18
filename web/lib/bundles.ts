@@ -64,6 +64,19 @@ export interface BundleParent {
   /** custom.fly_offer_id — empty means the PDP falls back to the theme's hardcoded map. */
   offerId: string
   templateSuffix: string | null
+  /** The bundle's own marketing image — what a shopper sees on the PDP. */
+  image: string | null
+}
+
+/**
+ * A product is a bundle PARENT when it sits on a Pick Any template. Products
+ * carrying `custom.combo_config` also include the bundle's own members, and a
+ * member must never be offered as a choice inside another bundle.
+ */
+export function isBundleParent(templateSuffix: string | null | undefined): boolean {
+  if (!templateSuffix) return false
+  const t = templateSuffix.toLowerCase()
+  return t.includes('combo') || t.includes('pick-any')
 }
 
 /**
