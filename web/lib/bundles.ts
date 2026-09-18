@@ -63,6 +63,8 @@ export interface BundleParent {
   status: string
   /** custom.fly_offer_id — empty means the PDP falls back to the theme's hardcoded map. */
   offerId: string
+  /** The same handle's entry in the theme's hardcoded offerIdMap, if it has one. */
+  themeOfferId: string
   templateSuffix: string | null
   /** The bundle's own marketing image — what a shopper sees on the PDP. */
   image: string | null
@@ -182,4 +184,47 @@ export function bundleTags(slotCount: number, family: string): string[] {
   const fam = family.trim().toLowerCase()
   if (fam) tags.push(`pick any ${n} ${fam} combo`)
   return tags
+}
+
+/** Template whose liquid block holds the hardcoded offer map. */
+export const PICK_ANY_TEMPLATE = 'templates/product.pick-any-5-color-size.json'
+
+/**
+ * The flyBundles offer id for a bundle can come from either of two places, and a
+ * screen that reads only one of them lies:
+ *
+ *   1. `custom.fly_offer_id` on the product — the new, data-driven way
+ *   2. `offerIdMap` hardcoded in the Pick Any template's liquid — where 58 live
+ *      bundles still get theirs
+ *
+ * This pulls (2) out of the raw template file. It is deliberately a regex over the
+ * `"handle": "FBT-…"` pairs rather than a JS parse: the map sits inside a JSON
+ * string inside a Liquid block, and the pairs are the only shape that matters.
+ */
+export function parseThemeOfferMap(templateJson: string): Record<string, string> {
+  const start = templateJson.indexOf('offerIdMap')
+  if (start === -1) return {}
+  // Stop at the end of the object literal so a later FBT- reference cannot leak in.
+  const end = templateJson.indexOf('}', start)
+  const block = templateJson.slice(start, end === -1 ? undefined : end)
+
+  const out: Record<string, string> = {}
+  for (const m of block.matchAll(/\\?"([a-z0-9-]+)\\?"\s*:\s*\\?"(FBT-[A-Za-z0-9-]+)\\?"/g)) {
+    out[m[1]] = m[2]
+  }
+  return out
+}
+
+/** Where a parent's offer id came from, so the UI can say so honestly. */
+export type OfferSource = 'metafield' | 'theme' | 'none'
+
+export function offerFor(parent: Pick<BundleParent, 'offerId' | 'themeOfferId'>): { id: string; source: OfferSource } {
+  if (parent.offerId) return { id: parent.offerId, source: 'metafield' }
+  if (parent.themeOfferId) return { id: parent.themeOfferId, source: 'theme' }
+  return { id: '', source: 'none' }
+}
+
+/** A bundle is sellable when at least one of its parents resolves to an offer. */
+export function isSellable(bundle: Bundle): boolean {
+  return bundle.parents.some(p => offerFor(p).source !== 'none')
 }

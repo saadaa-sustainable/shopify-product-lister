@@ -8,7 +8,7 @@ import { Spinner } from '@/components/ui/Spinner'
 import { EmptyState } from '@/components/ui/EmptyState'
 import { useToast } from '@/components/ui/Toast'
 import { CARD, CHIP, FIELD, TONE } from '@/lib/ui-chrome'
-import { slotCountTabs, type Bundle, type BundleProduct } from '@/lib/bundles'
+import { isSellable, slotCountTabs, type Bundle, type BundleProduct } from '@/lib/bundles'
 import BundleCreator from '@/components/bundles/BundleCreator'
 import { BundleStats, type StatFilter } from '@/components/bundles/BundleStats'
 import { BundleCard, bundleIssues } from '@/components/bundles/BundleCard'
@@ -77,7 +77,7 @@ export default function BundlesPage() {
     return bundles.filter(b => {
       if (tab !== 'all' && b.slotCount !== tab) return false
       if (stat === 'no-parent' && b.parents.length > 0) return false
-      if (stat === 'no-offer' && b.parents.some(p => p.offerId)) return false
+      if (stat === 'no-offer' && isSellable(b)) return false
       if (!needle) return true
       return (
         b.displayName.toLowerCase().includes(needle) ||
