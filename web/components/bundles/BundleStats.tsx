@@ -2,9 +2,9 @@
 
 import { Package, ShoppingCart, Unlink, Layers } from 'lucide-react'
 import { CARD } from '@/lib/ui-chrome'
-import { isSellable, type Bundle } from '@/lib/bundles'
+import { bundleReadiness, type Bundle } from '@/lib/bundles'
 
-export type StatFilter = 'all' | 'no-parent' | 'no-offer'
+export type StatFilter = 'all' | 'no-parent' | 'sellable' | 'unknown'
 
 /**
  * Four numbers that say whether the bundle catalogue is healthy before you read a
@@ -20,8 +20,9 @@ export function BundleStats({
   active: StatFilter
   onFilter: (f: StatFilter) => void
 }) {
-  const noParent = bundles.filter(b => b.parents.length === 0).length
-  const sellable = bundles.filter(isSellable).length
+  const noParent = bundles.filter(b => b.parentLinksComplete !== false && b.parents.length === 0).length
+  const sellable = bundles.filter(b => bundleReadiness(b) === 'ready').length
+  const unknown = bundles.filter(b => bundleReadiness(b) === 'unknown').length
   const spread = [...new Set(bundles.map(b => b.slotCount))].sort((a, b) => a - b)
 
   const tiles = [
@@ -34,11 +35,11 @@ export function BundleStats({
     },
     {
       icon: ShoppingCart,
-      label: 'Sellable',
+      label: 'Setup ready',
       value: sellable,
-      hint: sellable === bundles.length ? 'all bundles ready' : `${bundles.length - sellable} need attention`,
+      hint: unknown ? `${unknown} status unknown` : sellable === bundles.length ? 'all setups ready' : `${bundles.length - sellable} need attention`,
       tone: sellable === bundles.length ? ('success' as const) : ('warning' as const),
-      filter: 'no-offer' as const,
+      filter: 'sellable' as const,
     },
     {
       icon: Unlink,

@@ -2,13 +2,20 @@
 
 import { AlertTriangle, ImageOff, Package } from 'lucide-react'
 import { CARD, CHIP, TONE } from '@/lib/ui-chrome'
-import { isSellable, type Bundle } from '@/lib/bundles'
+import { bundleReadiness, hasValidLegacySlots, type Bundle } from '@/lib/bundles'
 
 /** The two states that stop a bundle from selling, said plainly. */
 export function bundleIssues(bundle: Bundle): { label: string; tone: 'warning' | 'error' }[] {
   const issues: { label: string; tone: 'warning' | 'error' }[] = []
-  if (bundle.parents.length === 0) issues.push({ label: 'No bundle product', tone: 'error' })
-  else if (!isSellable(bundle)) issues.push({ label: bundle.source === 'combo_family' ? (bundle.parents.some(p => p.status === 'ACTIVE') ? 'Incomplete family config' : 'No active bundle product') : 'Needs offer ID', tone: 'warning' })
+  const readiness = bundleReadiness(bundle)
+  if (readiness === 'unknown') issues.push({ label: bundle.parentLinksComplete === false ? 'Linked products incomplete' : 'Offer status unavailable', tone: 'warning' })
+  else if (bundle.parents.length === 0) issues.push({ label: 'No bundle product', tone: 'error' })
+  else if (readiness === 'needs-attention') issues.push({
+    label: bundle.slotCount < 2 || bundle.slotCount > 6 || (bundle.source === 'combo_family' && !bundle.styleCode) || (bundle.source === 'combo_config' && (!hasValidLegacySlots(bundle) || bundle.parents.some(p => p.status === 'ACTIVE' && Number(p.title.match(/Pick Any\s+([2-6])\b/i)?.[1] ?? bundle.slotCount) !== bundle.slotCount)))
+      ? 'Incomplete bundle config'
+      : !bundle.parents.some(p => p.status === 'ACTIVE') ? 'No active bundle product' : 'Needs offer ID',
+    tone: 'warning',
+  })
   return issues
 }
 
@@ -41,7 +48,7 @@ export function BundleCard({ bundle, onOpen }: { bundle: Bundle; onOpen: () => v
         ) : (
           <span className="flex h-full w-full flex-col items-center justify-center gap-1.5 text-[var(--text-tertiary)]">
             {bundle.parents.length === 0 ? <Package className="h-6 w-6" /> : <ImageOff className="h-6 w-6" />}
-            <span className="text-[11px]">{bundle.parents.length === 0 ? 'No bundle product' : 'No image'}</span>
+            <span className="text-[11px]">{bundle.parentLinksComplete === false ? 'Product links incomplete' : bundle.parents.length === 0 ? 'No bundle product' : 'No image'}</span>
           </span>
         )}
 

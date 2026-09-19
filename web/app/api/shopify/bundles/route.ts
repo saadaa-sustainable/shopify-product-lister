@@ -1,5 +1,6 @@
 import { NextResponse } from 'next/server'
 import { clientFromEnv } from '@/lib/shopify-client'
+import { getSessionUser } from '@/lib/auth'
 import { PICK_ANY_TEMPLATE, handlesOf, isBundleParent, parseThemeOfferMap, slotsFromFields, type Bundle, type BundleParent } from '@/lib/bundles'
 import { mainTheme, readThemeFiles } from '@/lib/theme-file'
 
@@ -26,7 +27,7 @@ interface MetaobjectNode {
   handle: string
   displayName: string
   fields: { key: string; value: string | null }[]
-  referencedBy: { nodes: ReferencerNode[] }
+  referencedBy: { pageInfo: { hasNextPage: boolean }; nodes: ReferencerNode[] }
 }
 
 const LIST_QUERY = `
@@ -39,6 +40,7 @@ const LIST_QUERY = `
         displayName
         fields { key value }
         referencedBy(first: 30) {
+          pageInfo { hasNextPage }
           nodes {
             referencer {
               __typename
@@ -61,6 +63,9 @@ const LIST_QUERY = `
 `
 
 export async function GET() {
+  const user = await getSessionUser()
+  if (!user) return NextResponse.json({ error: 'Sign in to view bundles.' }, { status: 401 })
+  if (user.role !== 'admin' && user.role !== 'uploader') return NextResponse.json({ error: 'You cannot view bundles.' }, { status: 403 })
   try {
     const client = clientFromEnv()
 
@@ -69,10 +74,15 @@ export async function GET() {
        them look unsellable, so read both and say which source won. A theme read
        that fails must not blank the whole screen — the bundles still list. */
     let themeOfferMap: Record<string, string> = {}
+    let themeOfferMapComplete = false
     try {
       const theme = await mainTheme(client)
       const files = await readThemeFiles(client, theme.id, [PICK_ANY_TEMPLATE])
-      themeOfferMap = parseThemeOfferMap(files.get(PICK_ANY_TEMPLATE) ?? '')
+      const template = files.get(PICK_ANY_TEMPLATE)
+      if (!template?.includes('offerIdMap')) throw new Error('Theme offer map unavailable')
+      themeOfferMap = parseThemeOfferMap(template)
+      if (Object.keys(themeOfferMap).length === 0) throw new Error('Theme offer map could not be parsed')
+      themeOfferMapComplete = true
     } catch {
       /* fall through with an empty map */
     }
@@ -126,12 +136,14 @@ export async function GET() {
         slotCount: source === 'combo_family' && Number.isInteger(packSize) && packSize >= 2 && packSize <= 6 ? packSize : slots.length,
         handles: handlesOf(slots),
         parents,
+        parentLinksComplete: node.referencedBy.pageInfo?.hasNextPage === false,
+        themeOfferMapComplete,
       }
     })
 
     bundles.sort((a, b) => a.displayName.localeCompare(b.displayName))
     return NextResponse.json({ bundles, themeOfferCount: Object.keys(themeOfferMap).length })
-  } catch (e) {
-    return NextResponse.json({ error: e instanceof Error ? e.message : 'List failed' }, { status: 500 })
+  } catch {
+    return NextResponse.json({ error: 'Could not load bundle catalogue. Retry.' }, { status: 502 })
   }
 }

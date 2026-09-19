@@ -1,4 +1,5 @@
 import {
+  bundleReadiness,
   bundleTags,
   colourFromTitle,
   fieldsFromSlots,
@@ -201,10 +202,15 @@ describe('offerFor / isSellable', () => {
   })
 
   it('counts a theme-mapped bundle as sellable', () => {
-    const bundle = { id: '1', handle: 'h', displayName: 'd', source: 'combo_config' as const, slots: [], slotCount: 3, handles: [], parents: [parent('', 'FBT-OLD')] }
+    const slots = [1, 2, 3].map(index => ({ index, choices: [{ color: 'Black', handle: 'black-pant' }] }))
+    const bundle = { id: '1', handle: 'h', displayName: 'd', source: 'combo_config' as const, slots, slotCount: 3, handles: [], parents: [parent('', 'FBT-OLD')] }
     expect(isSellable(bundle)).toBe(true)
     expect(isSellable({ ...bundle, parents: [parent('', '')] })).toBe(false)
     expect(isSellable({ ...bundle, parents: [] })).toBe(false)
+    expect(isSellable({ ...bundle, parents: [{ ...parent('', 'FBT-OLD'), status: 'DRAFT' }] })).toBe(false)
+    expect(isSellable({ ...bundle, slotCount: 0 })).toBe(false)
+    expect(isSellable({ ...bundle, slots: [slots[0], slots[2]], slotCount: 2 })).toBe(false)
+    expect(isSellable({ ...bundle, parents: [{ ...parent('', 'FBT-OLD'), title: 'Pick Any 4 Pant' }] })).toBe(false)
   })
 
   it('does not require an offer ID for an active combo_family parent', () => {
@@ -214,5 +220,40 @@ describe('offerFor / isSellable', () => {
     expect(isSellable({ ...bundle, parents: [] })).toBe(false)
     expect(isSellable({ ...bundle, styleCode: '' })).toBe(false)
     expect(isSellable({ ...bundle, slotCount: 0 })).toBe(false)
+  })
+})
+
+describe('bundleReadiness', () => {
+  const parent = (offerId: string, status = 'ACTIVE') => ({
+    id: 'gid://shopify/Product/1', handle: 'h', title: 't', status,
+    templateSuffix: 'pick-any-5-color-size', image: null, offerId, themeOfferId: '',
+  })
+  const legacy: Bundle = {
+    id: '1', handle: 'h', displayName: 'Legacy', source: 'combo_config',
+    slots: [1, 2, 3].map(index => ({ index, choices: [{ color: 'Black', handle: 'black-pant' }] })),
+    slotCount: 3, handles: [], parents: [parent('')],
+  }
+
+  it('separates confirmed missing offer from unavailable theme map', () => {
+    expect(bundleReadiness(legacy)).toBe('needs-attention')
+    expect(bundleReadiness({ ...legacy, themeOfferMapComplete: false })).toBe('unknown')
+    expect(bundleReadiness({ ...legacy, themeOfferMapComplete: false, parents: [parent('FBT-123')] })).toBe('ready')
+  })
+
+  it('does not count a draft legacy product as ready, even with an offer ID', () => {
+    expect(bundleReadiness({ ...legacy, parents: [parent('FBT-123', 'DRAFT')] })).toBe('needs-attention')
+  })
+
+  it('does not claim there is no bundle product when parent links are truncated', () => {
+    expect(bundleReadiness({ ...legacy, parents: [], parentLinksComplete: false })).toBe('unknown')
+    expect(bundleReadiness({ ...legacy, parents: [parent('FBT-123')], parentLinksComplete: false })).toBe('unknown')
+    expect(bundleReadiness({ ...legacy, parents: [] })).toBe('needs-attention')
+  })
+
+  it('checks family configuration without requiring a FlyBundles offer', () => {
+    const family: Bundle = { ...legacy, source: 'combo_family', styleCode: 'SUOST', slotCount: 5, parents: [parent('')] }
+    expect(bundleReadiness(family)).toBe('ready')
+    expect(bundleReadiness({ ...family, styleCode: '' })).toBe('needs-attention')
+    expect(bundleReadiness({ ...family, slotCount: 0 })).toBe('needs-attention')
   })
 })

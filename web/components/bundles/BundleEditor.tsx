@@ -46,7 +46,9 @@ export function BundleEditor({ bundle, onBack, onSaved }: { bundle: Bundle; onBa
   const [saving, setSaving] = useState(false)
   const [resolved, setResolved] = useState<BundleProduct[]>([])
   const [preview, setPreview] = useState<SourceProduct[] | null>(null)
-  const [searching, setSearching] = useState(false)
+  const [previewIncomplete, setPreviewIncomplete] = useState(false)
+  const [previewError, setPreviewError] = useState('')
+  const [searching, setSearching] = useState(bundle.source === 'combo_family' && Boolean(bundle.styleCode?.trim()))
   const [addingTo, setAddingTo] = useState<number | null>(null)
   const [draftReady, setDraftReady] = useState(false)
   const [restored, setRestored] = useState(false)
@@ -97,22 +99,39 @@ export function BundleEditor({ bundle, onBack, onSaved }: { bundle: Bundle; onBa
   }, [bundle])
 
   const lookup = useCallback(async (term: string, byTag: boolean) => {
-    if (!term.trim()) return []
+    if (!term.trim()) return { products: [] as SourceProduct[], incomplete: false }
     const key = byTag ? 'tag' : 'q'
     const res = await fetch(`/api/shopify/bundles/source?${key}=${encodeURIComponent(term.trim())}`)
     const data = await res.json()
     if (!res.ok || data.error) throw new Error(data.error || 'Could not find products')
-    return data.products as SourceProduct[]
+    return { products: data.products as SourceProduct[], incomplete: data.incomplete === true }
   }, [])
+
+  useEffect(() => {
+    if (bundle.source !== 'combo_family' || !bundle.styleCode?.trim()) return
+    let active = true
+    setSearching(true)
+    lookup(bundle.styleCode, true)
+      .then(result => { if (active) { setPreview(result.products); setPreviewIncomplete(result.incomplete); setPreviewError('') } })
+      .catch(error => { if (active) setPreviewError(error instanceof Error ? error.message : 'Could not load current colours') })
+      .finally(() => { if (active) setSearching(false) })
+    return () => { active = false }
+  }, [bundle.source, bundle.styleCode, lookup])
 
   const showPreview = useCallback(async () => {
     if (!draft || draft.source !== 'combo_family') return
     setSearching(true)
+    setPreviewError('')
     try {
-      const products = await lookup(draft.styleCode, true)
-      setPreview(products)
-      if (!products.length) toast.show('No active colours found for this family.', { tone: 'error' })
-    } catch (e) { toast.show(e instanceof Error ? e.message : 'Could not preview colours', { tone: 'error' }) }
+      const result = await lookup(draft.styleCode, true)
+      setPreview(result.products)
+      setPreviewIncomplete(result.incomplete)
+      if (!result.products.length) toast.show('No active colours found for this family.', { tone: 'error' })
+    } catch (e) {
+      const message = e instanceof Error ? e.message : 'Could not preview colours'
+      setPreviewError(message)
+      toast.show(message, { tone: 'error' })
+    }
     finally { setSearching(false) }
   }, [draft, lookup, toast])
 
@@ -231,8 +250,12 @@ export function BundleEditor({ bundle, onBack, onSaved }: { bundle: Bundle; onBa
             {draft.source === 'combo_family' ? <>
               <div className="grid gap-4 sm:grid-cols-2"><Summary label="Items in bundle" value={String(draft.slotCount)} /><Summary label="Product family" value={draft.styleCode} /></div>
               <p className="text-[12.5px] text-[var(--text-secondary)]">Current active colours join automatically. Pack size and product family are locked here because changing them also requires Shopify product setup changes. Create a new bundle for a different family or size.</p>
-              <Button variant="secondary" loading={searching} onClick={showPreview}>Preview current colours</Button>
-              {preview && <div className="rounded-xl border border-[var(--border-soft)] bg-[var(--bg-page-alt)] p-3"><p className="mb-2 text-[13px] font-medium">{preview.length} active products found</p><div className="flex flex-wrap gap-2">{preview.map(p => <ProductPill key={p.handle} product={p} />)}</div></div>}
+              <div className="rounded-xl border border-[var(--border-soft)] bg-[var(--bg-page-alt)] p-3" aria-live="polite">
+                <div className="mb-2 flex flex-wrap items-center justify-between gap-2"><p className="text-[13px] font-medium">{!bundle.styleCode?.trim() ? 'No family tag configured' : searching && !preview ? 'Loading current colours…' : previewError ? 'Current colours unavailable' : `${previewIncomplete ? 'At least ' : ''}${preview?.length ?? 0} active products found`}</p><Button variant="secondary" size="sm" loading={searching} disabled={!bundle.styleCode?.trim()} onClick={showPreview}>Refresh colours</Button></div>
+                {previewError && <p role="alert" className="text-[12px] text-[var(--error-text)]">{previewError}</p>}
+                {previewIncomplete && !previewError && <p className="mb-2 text-[12px] text-[var(--warning-text)]">Showing first 100 matching products; more may be available.</p>}
+                {preview && !previewError && <div className="flex flex-wrap gap-2">{preview.map(p => <ProductPill key={p.handle} product={p} />)}</div>}
+              </div>
             </> : <>
               {errors.slots && <p role="alert" className="text-[12px] text-[var(--error-text)]">{errors.slots}</p>}
               <p className="text-[12.5px] text-[var(--text-secondary)]">{draft.slotCount} items · each keeps its original FlyBundles colour eligibility.</p>

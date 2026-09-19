@@ -50,8 +50,10 @@ export default function BundleCreator({ onDone, onCancel }: { onDone: () => void
   const [tag, setTag] = useState('')
   const [searching, setSearching] = useState(false)
   const [found, setFound] = useState<SourceProduct[] | null>(null)
+  const [foundIncomplete, setFoundIncomplete] = useState(false)
   const [productQuery, setProductQuery] = useState('')
   const [productMatches, setProductMatches] = useState<SourceProduct[]>([])
+  const [productMatchesIncomplete, setProductMatchesIncomplete] = useState(false)
 
   const [saving, setSaving] = useState(false)
   const [result, setResult] = useState<CreatedResult | null>(null)
@@ -67,6 +69,7 @@ export default function BundleCreator({ onDone, onCancel }: { onDone: () => void
       if (data.error) throw new Error(data.error)
       const products: SourceProduct[] = data.products
       setFound(products)
+      setFoundIncomplete(data.incomplete === true)
       if (products.length === 0) toast.show(`No active products carry the tag "${term}".`, { tone: 'error' })
     } catch (e) {
       toast.show(e instanceof Error ? e.message : 'Search failed', { tone: 'error' })
@@ -110,6 +113,7 @@ export default function BundleCreator({ onDone, onCancel }: { onDone: () => void
       const data = await res.json()
       if (!res.ok || data.error) throw new Error(data.error ?? 'Search failed')
       setProductMatches(data.products ?? [])
+      setProductMatchesIncomplete(data.incomplete === true)
       if (!data.products?.length) toast.show('No active products matched. Try another name.', { tone: 'error' })
     } catch (e) { toast.show(e instanceof Error ? e.message : 'Search failed', { tone: 'error' }) }
     finally { setSearching(false) }
@@ -228,22 +232,23 @@ export default function BundleCreator({ onDone, onCancel }: { onDone: () => void
           <Step n={3} title="Choose products" done={codeOk}>
             <p className="mb-2 text-[12.5px] text-[var(--text-secondary)]">Search one product in the range. We will find its colour family.</p>
             <div className="flex gap-2">
-              <input value={productQuery} onChange={e => setProductQuery(e.target.value)} onKeyDown={e => { if (e.key === 'Enter') { e.preventDefault(); void findFamily() } }} placeholder="e.g. Airy Linen Short Kurta" aria-label="Find product family" className={FIELD} />
+              <input value={productQuery} onChange={e => { setProductQuery(e.target.value); setProductMatchesIncomplete(false) }} onKeyDown={e => { if (e.key === 'Enter') { e.preventDefault(); void findFamily() } }} placeholder="e.g. Airy Linen Short Kurta" aria-label="Find product family" className={FIELD} />
               <Button variant="secondary" onClick={findFamily} loading={searching} disabled={productQuery.trim().length < 2}>Search</Button>
             </div>
             {productMatches.length > 0 && <div className="mt-2 max-h-52 space-y-1 overflow-auto rounded-lg border border-[var(--border-primary)] p-1">
-              {productMatches.map(p => <button key={p.handle} type="button" onClick={() => { if (!p.styleCode) { toast.show('This product has no style family tag. Choose another product or enter the tag below.', { tone: 'error' }); return } setTag(p.styleCode); setFound(null); setProductMatches([]); void loadFamily(p.styleCode) }} className="flex w-full items-center gap-2 rounded-md px-2 py-1.5 text-left text-[12px] hover:bg-[var(--bg-page-alt)]">
+              {productMatches.map(p => <button key={p.handle} type="button" onClick={() => { if (!p.styleCode) { toast.show('This product has no style family tag. Choose another product or enter the tag below.', { tone: 'error' }); return } setTag(p.styleCode); setFound(null); setProductMatches([]); setProductMatchesIncomplete(false); void loadFamily(p.styleCode) }} className="flex w-full items-center gap-2 rounded-md px-2 py-1.5 text-left text-[12px] hover:bg-[var(--bg-page-alt)]">
                 {p.image && <img src={p.image} alt="" loading="lazy" className="h-10 w-8 rounded object-cover" />}
                 <span className="min-w-0"><span className="block truncate font-semibold">{p.title}</span><span className="block text-[var(--text-tertiary)]">{p.styleCode ? `Family ${p.styleCode}` : 'No family tag found'}</span></span>
               </button>)}
             </div>}
+            {productMatchesIncomplete && <p className="mt-2 text-[12px] text-[var(--warning-text)]">Showing first 100 matches. Narrow search to find other products.</p>}
             <p className="mt-3 mb-1 text-[11.5px] font-semibold text-[var(--text-secondary)]">Family tag</p>
             <div className="flex gap-2">
               <div className="relative flex-1">
                 <Search className="pointer-events-none absolute left-3 top-1/2 h-[15px] w-[15px] -translate-y-1/2 text-[var(--text-tertiary)]" />
                 <input
                   value={tag}
-                  onChange={e => { setTag(e.target.value); setFound(null) }}
+                  onChange={e => { setTag(e.target.value); setFound(null); setFoundIncomplete(false) }}
                   onKeyDown={e => {
                     if (e.key === 'Enter') {
                       e.preventDefault()
@@ -273,11 +278,11 @@ export default function BundleCreator({ onDone, onCancel }: { onDone: () => void
               <>
                 <div className="mt-3 flex items-center justify-between gap-3">
                   <span className="text-[12px] text-[var(--text-secondary)]">
-                    <span className="font-semibold text-[var(--text-primary)]">{found.length}</span> colours in
-                    stock today
+                    <span className="font-semibold text-[var(--text-primary)]">{foundIncomplete ? 'At least ' : ''}{found.length}</span> active colours found
                   </span>
                   <span className="text-[11.5px] text-[var(--text-tertiary)]">preview only</span>
                 </div>
+                {foundIncomplete && <p className="mt-2 text-[12px] text-[var(--warning-text)]">Showing first 100 products; more colours may join this bundle automatically.</p>}
 
                 {thin && (
                   <p className={`${CHIP} ${TONE.warning} mt-2`}>
@@ -362,7 +367,7 @@ export default function BundleCreator({ onDone, onCancel }: { onDone: () => void
 
             <dl className="mt-3 space-y-1.5 text-[12.5px]">
               <Row label="Shopper picks" value={`${slotCount} items`} />
-              <Row label="Colours offered" value={found?.length ? String(found.length) : '—'} />
+              <Row label="Colours offered" value={found?.length ? `${foundIncomplete ? 'At least ' : ''}${found.length}` : '—'} />
               <Row label="Price" value={money(price) ?? '—'} />
               {money(compareAt) && <Row label="Compare at" value={money(compareAt)!} strike />}
             </dl>

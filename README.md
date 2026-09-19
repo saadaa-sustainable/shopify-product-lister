@@ -8,6 +8,10 @@ It also bundles tools for image management, product duplication, collections, a 
 
 Open **Bundles** to search Pick Any 2–6 offers, then select a card for its full-page editor or choose **New bundle**. Review changes before saving. Family bundles draw colours from active products with the matching style tag; legacy bundles keep each slot's original FlyBundles colour eligibility. Existing pack size and style cannot be changed here. Missing legacy slot choices or new colour assignments need a Shopify/FlyBundles review.
 
+**Setup ready** counts bundles with a valid active bundle product and required configuration; it does not verify a shopper's checkout. Selecting the tile shows those ready bundles. If readiness cannot be confirmed because Shopify returned incomplete linked-product data or the legacy offer map could not be verified, the bundle is marked **unverified**; use **Review unverified** to inspect it. An initial list failure shows an error and **Retry**; a later refresh failure keeps the last loaded list visible.
+
+Family bundle colours preview automatically when its editor opens. **Refresh colours** checks again. Search and colour previews show up to 100 products; an **At least** count means more matches may exist. Narrow product search to find others; new matching active colours can join a family bundle automatically.
+
 **History** in bundle editor shows every Lister edit per configuration: editor, IST timestamp, changed fields, and before/after values. No records are silently deleted. If Shopify's history metafield fills, further edits stop before product changes until an admin sets up a verified archive. History starts with next Lister edit; past changes made directly in Shopify are not imported.
 
 ## Quick start

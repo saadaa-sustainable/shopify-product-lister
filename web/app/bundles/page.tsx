@@ -7,7 +7,7 @@ import { Spinner } from '@/components/ui/Spinner'
 import { EmptyState } from '@/components/ui/EmptyState'
 import { useToast } from '@/components/ui/Toast'
 import { CARD, CHIP, FIELD, TONE } from '@/lib/ui-chrome'
-import { isSellable, slotCountTabs, type Bundle } from '@/lib/bundles'
+import { bundleReadiness, slotCountTabs, type Bundle } from '@/lib/bundles'
 import BundleCreator from '@/components/bundles/BundleCreator'
 import { BundleEditor } from '@/components/bundles/BundleEditor'
 import { BundleStats, type StatFilter } from '@/components/bundles/BundleStats'
@@ -26,6 +26,7 @@ export default function BundlesPage() {
 function BundlesScreen() {
   const toast = useToast()
   const [bundles, setBundles] = useState<Bundle[] | null>(null)
+  const [loadError, setLoadError] = useState('')
   const [tab, setTab] = useState<TabKey>('all')
   const [stat, setStat] = useState<StatFilter>('all')
   const [q, setQ] = useState('')
@@ -58,10 +59,12 @@ function BundlesScreen() {
         .then(d => {
           if (d.error) throw new Error(d.error)
           setBundles(d.bundles)
+          setLoadError('')
         })
         .catch(e => {
-          setBundles(prev => prev ?? [])
-          if (announce) toast.show(e instanceof Error ? e.message : 'Could not load bundles', { tone: 'error' })
+          const message = e instanceof Error ? e.message : 'Could not load bundles'
+          setLoadError(message)
+          if (announce) toast.show(message, { tone: 'error' })
         }),
     [toast],
   )
@@ -71,14 +74,16 @@ function BundlesScreen() {
   }, [load])
 
   const tabs = useMemo(() => slotCountTabs(bundles ?? []), [bundles])
+  const unknownCount = useMemo(() => (bundles ?? []).filter(b => bundleReadiness(b) === 'unknown').length, [bundles])
 
   const visible = useMemo(() => {
     if (!bundles) return []
     const needle = q.trim().toLowerCase()
     return bundles.filter(b => {
       if (tab !== 'all' && b.slotCount !== tab) return false
-      if (stat === 'no-parent' && b.parents.length > 0) return false
-      if (stat === 'no-offer' && isSellable(b)) return false
+      if (stat === 'no-parent' && (b.parentLinksComplete === false || b.parents.length > 0)) return false
+      if (stat === 'sellable' && bundleReadiness(b) !== 'ready') return false
+      if (stat === 'unknown' && bundleReadiness(b) !== 'unknown') return false
       if (!needle) return true
       return (
         b.displayName.toLowerCase().includes(needle) ||
@@ -91,6 +96,7 @@ function BundlesScreen() {
   }, [bundles, tab, stat, q])
 
   if (bundles === null) {
+    if (loadError) return <div role="alert" className="mx-auto max-w-lg px-4 py-20 text-center"><h2 className="text-xl font-semibold">Could not load bundles</h2><p className="mt-2 text-sm text-[var(--text-secondary)]">{loadError}</p><Button className="mt-5" onClick={() => { setLoadError(''); void load(true) }}>Retry</Button></div>
     return (
       <div className="flex items-center justify-center py-24">
         <Spinner />
@@ -118,6 +124,8 @@ function BundlesScreen() {
   return (
     <div className="mx-auto w-full max-w-[1480px] px-4 py-5 sm:px-6">
       <BundleStats bundles={bundles} active={stat} onFilter={setStat} />
+      {loadError && <div role="alert" className="mt-4 rounded-lg border border-[var(--warning-bg)] bg-[var(--bg-page-alt)] p-3 text-sm">Refresh failed; showing last loaded bundles. {loadError} <button type="button" className="font-semibold underline" onClick={() => void load(true)}>Retry</button></div>}
+      {unknownCount > 0 && <div role="status" className="mt-4 rounded-lg border border-[var(--warning-bg)] bg-[var(--bg-page-alt)] p-3 text-sm">{unknownCount} bundle {unknownCount === 1 ? 'status needs' : 'statuses need'} verification because Shopify returned incomplete product links or offer-map data. <button type="button" className="font-semibold underline" onClick={() => setStat('unknown')}>Review unverified</button></div>}
 
       {/* Toolbar */}
       <div className="mt-5 flex flex-wrap items-center gap-2">

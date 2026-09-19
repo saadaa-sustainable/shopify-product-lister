@@ -1,5 +1,6 @@
 import { NextRequest, NextResponse } from 'next/server'
 import { clientFromEnv } from '@/lib/shopify-client'
+import { getSessionUser } from '@/lib/auth'
 import { colourFromTitle, isBundleParent } from '@/lib/bundles'
 
 export const runtime = 'nodejs'
@@ -34,22 +35,29 @@ interface Node {
  * type them by hand — which is how the existing combos picked up typos.
  */
 export async function GET(req: NextRequest) {
+  const user = await getSessionUser()
+  if (!user) return NextResponse.json({ error: 'Sign in to view bundle products.' }, { status: 401 })
+  if (user.role !== 'admin' && user.role !== 'uploader') return NextResponse.json({ error: 'You cannot view bundle products.' }, { status: 403 })
   try {
     const sp = req.nextUrl.searchParams
     const tag = sp.get('tag')?.trim()
     const text = sp.get('q')?.trim()
     if (!tag && !text) return NextResponse.json({ products: [] })
+    if (tag && !/^[A-Z0-9_-]{2,32}$/i.test(tag)) return NextResponse.json({ error: 'Enter a valid family tag.' }, { status: 400 })
+    if (text && (text.length > 100 || text.split(/\s+/).length > 8)) return NextResponse.json({ error: 'Search must be 100 characters or fewer and at most 8 words.' }, { status: 400 })
 
     // Only ACTIVE products: a bundle slot offering a draft colour is a dead end.
+    const escapeSearchValue = (value: string) => value.replace(/[\\:()"*]/g, '\\$&')
     const parts = ['status:active']
-    if (tag) parts.push(`tag:${JSON.stringify(tag)}`)
-    if (text) parts.push(`title:*${text}*`)
+    if (tag) parts.push(`tag:"${escapeSearchValue(tag)}"`)
+    if (text) parts.push(`(${text.split(/\s+/).map(word => `title:*${escapeSearchValue(word)}*`).join(' AND ')})`)
     const query = parts.join(' AND ')
 
     const client = clientFromEnv()
-    const data = await client.graphql<{ products: { nodes: Node[] } }>(
+    const data = await client.graphql<{ products: { pageInfo: { hasNextPage: boolean }; nodes: Node[] } }>(
       `query ($q: String!, $first: Int!) {
         products(query: $q, first: $first, sortKey: TITLE) {
+          pageInfo { hasNextPage }
           nodes { handle title status productType templateSuffix totalInventory tags featuredImage { url } }
         }
       }`,
@@ -59,7 +67,7 @@ export async function GET(req: NextRequest) {
     // A Pick Any parent carries the same style tag as its members, so it comes back
     // in this search. Offering it would let someone build a bundle containing a
     // bundle — and it is always out of stock, since nothing is sold through it.
-    const members = data.products.nodes.filter(n => !isBundleParent(n.templateSuffix))
+    const members = data.products.nodes.filter(n => n.status === 'ACTIVE' && !isBundleParent(n.templateSuffix))
 
     const products: SourceProduct[] = members.map(n => ({
       handle: n.handle,
@@ -71,8 +79,8 @@ export async function GET(req: NextRequest) {
       styleCode: n.tags.find(t => /^SD[A-Z0-9_-]{2,30}$/.test(t)) ?? null,
     }))
 
-    return NextResponse.json({ products })
-  } catch (e) {
-    return NextResponse.json({ error: e instanceof Error ? e.message : 'Search failed' }, { status: 500 })
+    return NextResponse.json({ products, incomplete: data.products.pageInfo.hasNextPage })
+  } catch {
+    return NextResponse.json({ error: 'Could not load bundle products. Retry.' }, { status: 502 })
   }
 }

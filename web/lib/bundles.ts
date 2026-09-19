@@ -56,6 +56,10 @@ export interface Bundle {
   handles: string[]
   /** Bundle (parent) products referencing this metaobject, if any. */
   parents: BundleParent[]
+  /** False when Shopify has more linked products than the list query returned. */
+  parentLinksComplete?: boolean
+  /** False when the legacy offer map could not be read or verified. */
+  themeOfferMapComplete?: boolean
 }
 
 export interface BundleParent {
@@ -230,7 +234,27 @@ export function offerFor(parent: Pick<BundleParent, 'offerId' | 'themeOfferId'>)
 }
 
 /** Family bundles add directly to cart; legacy bundles need a mapped offer. */
+export function hasValidLegacySlots(bundle: Bundle): boolean {
+  return bundle.slots.length === bundle.slotCount && bundle.slots.every((slot, index) => slot.index === index + 1 && slot.choices.length > 0)
+}
+
 export function isSellable(bundle: Bundle): boolean {
-  if (bundle.source === 'combo_family') return !!bundle.styleCode && bundle.slotCount >= 2 && bundle.slotCount <= MAX_SLOTS && bundle.parents.some(p => p.status === 'ACTIVE')
-  return bundle.parents.some(p => offerFor(p).source !== 'none')
+  if (bundle.slotCount < 2 || bundle.slotCount > MAX_SLOTS) return false
+  if (bundle.source === 'combo_family') return !!bundle.styleCode && bundle.parents.some(p => p.status === 'ACTIVE')
+  if (!hasValidLegacySlots(bundle)) return false
+  const activeParents = bundle.parents.filter(p => p.status === 'ACTIVE')
+  return activeParents.length > 0 && activeParents.every(p => {
+    const titleCount = Number(p.title.match(/Pick Any\s+([2-6])\b/i)?.[1] ?? 0)
+    return (!titleCount || titleCount === bundle.slotCount) && offerFor(p).source !== 'none'
+  })
+}
+
+export type BundleReadiness = 'ready' | 'needs-attention' | 'unknown'
+
+/** Unknown means Shopify did not return enough data to call a bundle broken. */
+export function bundleReadiness(bundle: Bundle): BundleReadiness {
+  if (bundle.parentLinksComplete === false) return 'unknown'
+  if (isSellable(bundle)) return 'ready'
+  if (bundle.source === 'combo_config' && bundle.themeOfferMapComplete === false && bundle.parents.some(p => p.status === 'ACTIVE' && !p.offerId)) return 'unknown'
+  return 'needs-attention'
 }
