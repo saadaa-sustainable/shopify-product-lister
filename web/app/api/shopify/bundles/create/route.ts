@@ -1,7 +1,10 @@
 import { NextRequest, NextResponse } from 'next/server'
 import { clientFromEnv } from '@/lib/shopify-client'
+import { getSessionUser } from '@/lib/auth'
+import { logChange } from '@/lib/change-log'
+import { validateBundleDraft } from '@/lib/bundle-workspace'
 import {
-  MAX_SLOTS, MIN_SLOTS, TEMPLATE_SUFFIX, VENDOR,
+  TEMPLATE_SUFFIX, VENDOR,
   categoryOf, colourOf, familyHandle, genderOf, isBundleParent, majority, tagsFor,
 } from '@/lib/bundle-create'
 
@@ -43,7 +46,7 @@ interface Member {
 
 const MEMBERS = `
   query ($q: String!) {
-    products(query: $q, first: 60) {
+    products(query: $q, first: 250) {
       nodes {
         id handle title productType templateSuffix totalInventory
         featuredImage { url }
@@ -75,18 +78,22 @@ const MEMBERS = `
  * instead. Left DRAFT because publishing is a merchandising decision.
  */
 export async function POST(req: NextRequest) {
+  const user = await getSessionUser()
+  if (!user) return fail('Sign in to create bundles.', 401)
+  if (user.role !== 'admin' && user.role !== 'uploader') return fail('You cannot create bundles.', 403)
   try {
-    const body = (await req.json()) as CreateBody
-    const title = body.title?.trim()
-    const styleCode = body.styleCode?.trim().toUpperCase()
-    const slotCount = Number(body.slotCount)
+    const raw: unknown = await req.json()
+    if (!raw || typeof raw !== 'object' || Array.isArray(raw)) return fail('Enter bundle details.')
+    const body = raw as Partial<CreateBody>
+    const title = typeof body.title === 'string' ? body.title.trim() : ''
+    const styleCode = typeof body.styleCode === 'string' ? body.styleCode.trim().toUpperCase() : ''
+    const slotCount = typeof body.slotCount === 'number' ? body.slotCount : NaN
+    const price = typeof body.price === 'string' ? body.price : ''
+    const compareAtPrice = typeof body.compareAtPrice === 'string' ? body.compareAtPrice : ''
 
-    if (!title) return fail('A bundle name is required.')
-    if (!styleCode) return fail('A style code is required — it is where the colours come from.')
-    if (!Number.isInteger(slotCount) || slotCount < MIN_SLOTS || slotCount > MAX_SLOTS) {
-      return fail(`Pack size must be a whole number between ${MIN_SLOTS} and ${MAX_SLOTS}.`)
-    }
-    if (!/^\d+(\.\d{1,2})?$/.test(body.price ?? '')) return fail('Price must be a number, e.g. 2999.')
+    const checked = validateBundleDraft({ source: 'combo_family', title, slotCount,
+      styleCode, price, compareAtPrice })
+    if (!checked.valid) return NextResponse.json({ error: 'Fix the bundle details.', fields: checked.errors }, { status: 400 })
 
     const client = clientFromEnv()
     const gender = genderOf(title)
@@ -162,7 +169,7 @@ export async function POST(req: NextRequest) {
     )
     const prodErr = firstError(prodRes.productCreate.userErrors)
     if (prodErr || !prodRes.productCreate.product) {
-      return fail(`Combo ${combo.handle} was created, but the product failed: ${prodErr}`, 502)
+      return NextResponse.json({ error: 'Combo was created, but its product did not save. Do not retry blindly; review this combo in Shopify.', partial: { metaobject: combo } }, { status: 502 })
     }
     const product = prodRes.productCreate.product
 
@@ -170,9 +177,9 @@ export async function POST(req: NextRequest) {
     const warnings: string[] = []
     const variantId = product.variants.nodes[0]?.id
     if (variantId) {
-      const variant: Record<string, string> = { id: variantId, price: body.price }
-      const compareAt = body.compareAtPrice?.trim()
-      if (compareAt && /^\d+(\.\d{1,2})?$/.test(compareAt)) variant.compareAtPrice = compareAt
+      const variant: Record<string, string> = { id: variantId, price }
+      const compareAt = compareAtPrice.trim()
+      if (compareAt) variant.compareAtPrice = compareAt
       const priceRes = await client.graphql<{ productVariantsBulkUpdate: { userErrors: UserError[] } }>(
         `mutation ($productId: ID!, $variants: [ProductVariantsBulkInput!]!) {
           productVariantsBulkUpdate(productId: $productId, variants: $variants) { userErrors { field message } } }`,
@@ -226,14 +233,18 @@ export async function POST(req: NextRequest) {
       if (err) warnings.push(`Some images did not attach: ${err}`)
     }
 
+    void logChange(user.name, user.role, 'Bundle created', `${title} · ${slotCount} slots · ${styleCode} · draft product ${product.id}`, { entryType: 'New Addition' })
+
     return NextResponse.json({
       metaobject: combo,
       product: { id: product.id, handle: product.handle, title },
+      connected: !mfErr,
       colours: members.length,
       images: media.length,
       warnings,
     })
   } catch (e) {
-    return fail(e instanceof Error ? e.message : 'Create failed', 500)
+    console.error('Bundle create failed', { user: user.name, error: e })
+    return fail('Could not create bundle. Check the bundle list before retrying.', 500)
   }
 }

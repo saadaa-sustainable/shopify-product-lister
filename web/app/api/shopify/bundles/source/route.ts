@@ -13,6 +13,7 @@ export interface SourceProduct {
   image: string | null
   status: string
   totalInventory: number | null
+  styleCode: string | null
 }
 
 interface Node {
@@ -22,6 +23,7 @@ interface Node {
   productType: string | null
   templateSuffix: string | null
   totalInventory: number | null
+  tags: string[]
   featuredImage: { url: string } | null
 }
 
@@ -48,7 +50,7 @@ export async function GET(req: NextRequest) {
     const data = await client.graphql<{ products: { nodes: Node[] } }>(
       `query ($q: String!, $first: Int!) {
         products(query: $q, first: $first, sortKey: TITLE) {
-          nodes { handle title status productType templateSuffix totalInventory featuredImage { url } }
+          nodes { handle title status productType templateSuffix totalInventory tags featuredImage { url } }
         }
       }`,
       { q: query, first: MAX },
@@ -66,6 +68,7 @@ export async function GET(req: NextRequest) {
       image: n.featuredImage?.url ?? null,
       status: n.status,
       totalInventory: n.totalInventory,
+      styleCode: n.tags.find(t => /^SD[A-Z0-9_-]{2,30}$/.test(t)) ?? null,
     }))
 
     return NextResponse.json({ products })

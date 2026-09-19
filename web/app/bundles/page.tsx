@@ -1,18 +1,18 @@
 'use client'
 
-import { useCallback, useEffect, useMemo, useState } from 'react'
+import { Suspense, useCallback, useEffect, useMemo, useState } from 'react'
 import { LayoutGrid, List, Plus, Search, X } from 'lucide-react'
 import { Button } from '@/components/ui/Button'
-import { Modal } from '@/components/ui/Modal'
 import { Spinner } from '@/components/ui/Spinner'
 import { EmptyState } from '@/components/ui/EmptyState'
 import { useToast } from '@/components/ui/Toast'
 import { CARD, CHIP, FIELD, TONE } from '@/lib/ui-chrome'
-import { isSellable, slotCountTabs, type Bundle, type BundleProduct } from '@/lib/bundles'
+import { isSellable, slotCountTabs, type Bundle } from '@/lib/bundles'
 import BundleCreator from '@/components/bundles/BundleCreator'
+import { BundleEditor } from '@/components/bundles/BundleEditor'
 import { BundleStats, type StatFilter } from '@/components/bundles/BundleStats'
 import { BundleCard, bundleIssues } from '@/components/bundles/BundleCard'
-import { BundleDetail } from '@/components/bundles/BundleDetail'
+import { useUrlParam } from '@/lib/use-url-param'
 
 type TabKey = 'all' | number
 type View = 'card' | 'list'
@@ -20,16 +20,17 @@ type View = 'card' | 'list'
 const VIEW_KEY = 'bundles:view'
 
 export default function BundlesPage() {
+  return <Suspense fallback={<div className="flex justify-center py-24"><Spinner /></div>}><BundlesScreen /></Suspense>
+}
+
+function BundlesScreen() {
   const toast = useToast()
   const [bundles, setBundles] = useState<Bundle[] | null>(null)
   const [tab, setTab] = useState<TabKey>('all')
   const [stat, setStat] = useState<StatFilter>('all')
   const [q, setQ] = useState('')
   const [view, setView] = useState<View>('card')
-  const [creating, setCreating] = useState(false)
-  const [openHandle, setOpenHandle] = useState<string | null>(null)
-  const [contents, setContents] = useState<Record<string, BundleProduct[]>>({})
-  const [loadingContents, setLoadingContents] = useState<string | null>(null)
+  const [bundleParam, setBundleParam] = useUrlParam('bundle')
 
   // Remember the layout per person; it is a preference, not state worth a round trip.
   useEffect(() => {
@@ -89,32 +90,6 @@ export default function BundlesPage() {
     })
   }, [bundles, tab, stat, q])
 
-  const open = useCallback(
-    async (bundle: Bundle) => {
-      setOpenHandle(bundle.handle)
-      if (contents[bundle.handle] || bundle.handles.length === 0) return
-      setLoadingContents(bundle.handle)
-      try {
-        const res = await fetch(
-          `/api/shopify/bundles/resolve?handles=${encodeURIComponent(bundle.handles.join(','))}`,
-        )
-        const data = await res.json()
-        if (data.error) throw new Error(data.error)
-        setContents(prev => ({ ...prev, [bundle.handle]: data.products }))
-      } catch (e) {
-        toast.show(e instanceof Error ? e.message : 'Could not resolve products', { tone: 'error' })
-      } finally {
-        setLoadingContents(null)
-      }
-    },
-    [contents, toast],
-  )
-
-  const openBundle = useMemo(
-    () => (openHandle ? ((bundles ?? []).find(b => b.handle === openHandle) ?? null) : null),
-    [openHandle, bundles],
-  )
-
   if (bundles === null) {
     return (
       <div className="flex items-center justify-center py-24">
@@ -123,21 +98,26 @@ export default function BundlesPage() {
     )
   }
 
+  if (bundleParam) {
+    const selected = bundles.find(b => b.handle === bundleParam)
+    const back = () => setBundleParam(null, { push: true })
+    if (bundleParam === 'new') {
+      return <div className="mx-auto w-full max-w-[1320px] px-4 py-5 sm:px-6">
+        <button type="button" onClick={back} className="mb-4 text-sm font-medium text-[var(--text-secondary)] hover:text-[var(--text-primary)]">← All bundles</button>
+        <BundleCreator onDone={() => { void load(false); back() }} onCancel={back} />
+      </div>
+    }
+    if (!selected) return <div className="mx-auto max-w-3xl px-4 py-16 text-center">
+      <h2 className="text-xl font-semibold">Bundle not found</h2>
+      <p className="mt-2 text-sm text-[var(--text-secondary)]">It may have changed since you opened this link.</p>
+      <Button className="mt-5" onClick={back}>Back to bundles</Button>
+    </div>
+    return <BundleEditor key={selected.id} bundle={selected} onBack={back} onSaved={() => load(false)} />
+  }
+
   return (
     <div className="mx-auto w-full max-w-[1480px] px-4 py-5 sm:px-6">
       <BundleStats bundles={bundles} active={stat} onFilter={setStat} />
-
-      {creating && (
-        <div className="mt-5">
-          <BundleCreator
-            onDone={() => {
-              setCreating(false)
-              load(false)
-            }}
-            onCancel={() => setCreating(false)}
-          />
-        </div>
-      )}
 
       {/* Toolbar */}
       <div className="mt-5 flex flex-wrap items-center gap-2">
@@ -179,11 +159,9 @@ export default function BundlesPage() {
             </ViewButton>
           </div>
 
-          {!creating && (
-            <Button onClick={() => setCreating(true)} icon={<Plus className="h-4 w-4" />}>
-              New bundle
-            </Button>
-          )}
+          <Button onClick={() => setBundleParam('new', { push: true })} icon={<Plus className="h-4 w-4" />}>
+            New bundle
+          </Button>
         </div>
       </div>
 
@@ -223,7 +201,7 @@ export default function BundlesPage() {
         <ul className="mt-4 grid grid-cols-2 gap-3 sm:grid-cols-3 lg:grid-cols-4 xl:grid-cols-5">
           {visible.map(b => (
             <li key={b.id}>
-              <BundleCard bundle={b} onOpen={() => open(b)} />
+              <BundleCard bundle={b} onOpen={() => setBundleParam(b.handle, { push: true })} />
             </li>
           ))}
         </ul>
@@ -236,7 +214,7 @@ export default function BundlesPage() {
               <li key={b.id}>
                 <button
                   type="button"
-                  onClick={() => open(b)}
+                  onClick={() => setBundleParam(b.handle, { push: true })}
                   className="flex w-full items-center gap-3 px-4 py-3 text-left transition-colors hover:bg-[var(--bg-page-alt)] sm:px-5"
                 >
                   {parent?.image ? (
@@ -265,20 +243,6 @@ export default function BundlesPage() {
         </ul>
       )}
 
-      <Modal
-        open={!!openBundle}
-        onClose={() => setOpenHandle(null)}
-        title={openBundle ? (openBundle.parents[0]?.title ?? openBundle.displayName) : ''}
-        width={860}
-      >
-        {openBundle && (
-          <BundleDetail
-            bundle={openBundle}
-            products={contents[openBundle.handle]}
-            loading={loadingContents === openBundle.handle}
-          />
-        )}
-      </Modal>
     </div>
   )
 }

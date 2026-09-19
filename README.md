@@ -4,6 +4,10 @@ Bulk-upload products to **saadaa-design.myshopify.com** from an Excel file. A pr
 
 It also bundles tools for image management, product duplication, collections, a color repository, and customer tagging.
 
+### Bundle workspace
+
+Open **Bundles** to search Pick Any 2–6 offers, then select a card for its full-page editor or choose **New bundle**. Review changes before saving. Family bundles draw colours from active products with the matching style tag; legacy bundles keep each slot's original FlyBundles colour eligibility. Existing pack size and style cannot be changed here. Missing legacy slot choices or new colour assignments need a Shopify/FlyBundles review.
+
 ## Quick start
 
 ```bash

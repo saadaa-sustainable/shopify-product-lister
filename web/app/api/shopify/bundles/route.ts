@@ -16,6 +16,7 @@ interface ReferencerNode {
     status?: string
     templateSuffix?: string | null
     featuredImage?: { url: string } | null
+    variants?: { nodes: { id: string; price: string; compareAtPrice: string | null }[] }
     offer?: { value: string } | null
   }
 }
@@ -48,6 +49,7 @@ const LIST_QUERY = `
                 status
                 templateSuffix
                 featuredImage { url }
+                variants(first: 1) { nodes { id price compareAtPrice } }
                 offer: metafield(namespace: "custom", key: "fly_offer_id") { value }
               }
             }
@@ -109,6 +111,9 @@ export async function GET() {
           themeOfferId: themeOfferMap[r.handle ?? ''] ?? '',
           templateSuffix: r.templateSuffix ?? null,
           image: r.featuredImage?.url ?? null,
+          variantId: r.variants?.nodes[0]?.id ?? null,
+          price: r.variants?.nodes[0]?.price ?? null,
+          compareAtPrice: r.variants?.nodes[0]?.compareAtPrice ?? null,
         }))
 
       return {

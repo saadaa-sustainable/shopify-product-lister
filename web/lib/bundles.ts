@@ -70,6 +70,9 @@ export interface BundleParent {
   templateSuffix: string | null
   /** The bundle's own marketing image — what a shopper sees on the PDP. */
   image: string | null
+  variantId?: string | null
+  price?: string | null
+  compareAtPrice?: string | null
 }
 
 /**

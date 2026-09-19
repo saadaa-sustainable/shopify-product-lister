@@ -3,6 +3,7 @@
 import { useCallback, useMemo, useState } from 'react'
 import { AlertTriangle, Check, CheckCircle2, ExternalLink, Package, Search, Sparkles } from 'lucide-react'
 import { Button } from '@/components/ui/Button'
+import { Modal } from '@/components/ui/Modal'
 import { useToast } from '@/components/ui/Toast'
 import { CARD, CARD_BODY, CARD_HEAD, CHIP, FIELD, H_CARD, SUB, TONE } from '@/lib/ui-chrome'
 import { MAX_SLOTS } from '@/lib/bundles'
@@ -17,12 +18,14 @@ interface SourceProduct {
   image: string | null
   status: string
   totalInventory: number | null
+  styleCode?: string | null
 }
 
 interface CreatedResult {
   metaobject: { id: string; handle: string }
   product: { id: string; handle: string; title: string }
   warnings: string[]
+  connected: boolean
 }
 
 /**
@@ -41,20 +44,21 @@ export default function BundleCreator({ onDone, onCancel }: { onDone: () => void
 
   const [title, setTitle] = useState('')
   const [slotCount, setSlotCount] = useState(5)
-  const [family, setFamily] = useState('')
   const [price, setPrice] = useState('')
   const [compareAt, setCompareAt] = useState('')
 
   const [tag, setTag] = useState('')
   const [searching, setSearching] = useState(false)
   const [found, setFound] = useState<SourceProduct[] | null>(null)
+  const [productQuery, setProductQuery] = useState('')
+  const [productMatches, setProductMatches] = useState<SourceProduct[]>([])
 
   const [saving, setSaving] = useState(false)
   const [result, setResult] = useState<CreatedResult | null>(null)
+  const [confirmCreate, setConfirmCreate] = useState(false)
+  const [failure, setFailure] = useState('')
 
-
-  const search = useCallback(async () => {
-    const term = tag.trim()
+  const loadFamily = useCallback(async (term: string) => {
     if (!term) return
     setSearching(true)
     try {
@@ -69,7 +73,9 @@ export default function BundleCreator({ onDone, onCancel }: { onDone: () => void
     } finally {
       setSearching(false)
     }
-  }, [tag, toast])
+  }, [toast])
+
+  const search = useCallback(() => loadFamily(tag.trim()), [tag, loadFamily])
 
   const submit = useCallback(async () => {
     setSaving(true)
@@ -80,21 +86,40 @@ export default function BundleCreator({ onDone, onCancel }: { onDone: () => void
         body: JSON.stringify({ title, slotCount, styleCode: tag.trim(), price, compareAtPrice: compareAt }),
       })
       const data = await res.json()
-      if (!res.ok || data.error) throw new Error(data.error ?? 'Create failed')
+      if (!res.ok || data.error) {
+        const partialId = data.partial?.metaobject?.id
+        setFailure(partialId ? `${data.error} Created combo ID: ${partialId}. Give this ID to your Shopify admin; do not create another copy.` : (data.error ?? 'Create failed'))
+        throw new Error(data.error ?? 'Create failed')
+      }
+      setFailure('')
       setResult(data)
+      setConfirmCreate(false)
       toast.show(`Created "${title}" as a draft.`, { tone: 'success' })
-      onDone()
     } catch (e) {
       toast.show(e instanceof Error ? e.message : 'Create failed', { tone: 'error' })
     } finally {
       setSaving(false)
     }
-  }, [title, slotCount, tag, price, compareAt, toast, onDone])
+  }, [title, slotCount, tag, price, compareAt, toast])
+
+  const findFamily = useCallback(async () => {
+    if (productQuery.trim().length < 2) return
+    setSearching(true)
+    try {
+      const res = await fetch(`/api/shopify/bundles/source?q=${encodeURIComponent(productQuery.trim())}`)
+      const data = await res.json()
+      if (!res.ok || data.error) throw new Error(data.error ?? 'Search failed')
+      setProductMatches(data.products ?? [])
+      if (!data.products?.length) toast.show('No active products matched. Try another name.', { tone: 'error' })
+    } catch (e) { toast.show(e instanceof Error ? e.message : 'Search failed', { tone: 'error' }) }
+    finally { setSearching(false) }
+  }, [productQuery, toast])
 
   const nameOk = !!title.trim()
-  const codeOk = !!tag.trim() && (found?.length ?? 0) > 0
-  const priceOk = /^\d+(\.\d{1,2})?$/.test(price)
-  const ready = nameOk && codeOk && priceOk
+  const codeOk = /^[A-Z0-9_-]{2,32}$/i.test(tag.trim()) && (found?.length ?? 0) >= slotCount
+  const priceOk = /^\d+(\.\d{1,2})?$/.test(price) && Number(price) > 0
+  const compareOk = !compareAt.trim() || (/^\d+(\.\d{1,2})?$/.test(compareAt) && Number(compareAt) >= Number(price))
+  const ready = nameOk && codeOk && priceOk && compareOk
   const thin = (found?.length ?? 0) > 0 && (found?.length ?? 0) < slotCount
 
   const money = (v: string) => (/^\d+(\.\d{1,2})?$/.test(v) ? `₹${Number(v).toLocaleString('en-IN')}` : null)
@@ -108,8 +133,8 @@ export default function BundleCreator({ onDone, onCancel }: { onDone: () => void
             <div className="min-w-0">
               <h3 className={H_CARD}>{result.product.title} created as a draft</h3>
               <p className={SUB}>
-                Combo <span className="font-medium">{result.metaobject.handle}</span> with {slotCount} slots, wired to
-                the product.
+                Combo <span className="font-medium">{result.metaobject.handle}</span> with {slotCount} slots.
+                {result.connected ? ' Product connection saved.' : ' Product connection needs review in Shopify.'}
               </p>
               {result.warnings.length > 0 && (
                 <ul className="mt-3 space-y-1.5">
@@ -129,7 +154,7 @@ export default function BundleCreator({ onDone, onCancel }: { onDone: () => void
                 >
                   Open in Shopify
                 </Button>
-                <Button variant="ghost" onClick={onCancel}>
+                <Button variant="ghost" onClick={onDone}>
                   Done
                 </Button>
               </div>
@@ -152,11 +177,13 @@ export default function BundleCreator({ onDone, onCancel }: { onDone: () => void
         </Button>
       </div>
 
+      {failure && <p role="alert" className="mx-4 mt-4 rounded-lg border border-[var(--error-bg)] bg-[var(--error-bg)] px-3 py-2 text-[12.5px] text-[var(--error-text)]">{failure}</p>}
+
       <div className="grid lg:grid-cols-[minmax(0,1fr)_320px]">
         {/* ── Steps ─────────────────────────────────────────────── */}
         <div className="divide-y divide-[var(--border-soft)]">
           <Step n={1} title="Name it" done={nameOk}>
-            <div className="grid gap-3 sm:grid-cols-2">
+            <div className="grid gap-3">
               <label className="block">
                 <input
                   value={title}
@@ -166,18 +193,6 @@ export default function BundleCreator({ onDone, onCancel }: { onDone: () => void
                   className={FIELD}
                 />
                 <span className="mt-1 block text-[11.5px] text-[var(--text-tertiary)]">Shown on the product page</span>
-              </label>
-              <label className="block">
-                <input
-                  value={family}
-                  onChange={e => setFamily(e.target.value)}
-                  placeholder="cotton pant"
-                  aria-label="Family"
-                  className={FIELD}
-                />
-                <span className="mt-1 block text-[11.5px] text-[var(--text-tertiary)]">
-                  Family — only used for the tag
-                </span>
               </label>
             </div>
           </Step>
@@ -210,7 +225,19 @@ export default function BundleCreator({ onDone, onCancel }: { onDone: () => void
             </p>
           </Step>
 
-          <Step n={3} title="Which style family?" done={codeOk}>
+          <Step n={3} title="Choose products" done={codeOk}>
+            <p className="mb-2 text-[12.5px] text-[var(--text-secondary)]">Search one product in the range. We will find its colour family.</p>
+            <div className="flex gap-2">
+              <input value={productQuery} onChange={e => setProductQuery(e.target.value)} onKeyDown={e => { if (e.key === 'Enter') { e.preventDefault(); void findFamily() } }} placeholder="e.g. Airy Linen Short Kurta" aria-label="Find product family" className={FIELD} />
+              <Button variant="secondary" onClick={findFamily} loading={searching} disabled={productQuery.trim().length < 2}>Search</Button>
+            </div>
+            {productMatches.length > 0 && <div className="mt-2 max-h-52 space-y-1 overflow-auto rounded-lg border border-[var(--border-primary)] p-1">
+              {productMatches.map(p => <button key={p.handle} type="button" onClick={() => { if (!p.styleCode) { toast.show('This product has no style family tag. Choose another product or enter the tag below.', { tone: 'error' }); return } setTag(p.styleCode); setFound(null); setProductMatches([]); void loadFamily(p.styleCode) }} className="flex w-full items-center gap-2 rounded-md px-2 py-1.5 text-left text-[12px] hover:bg-[var(--bg-page-alt)]">
+                {p.image && <img src={p.image} alt="" loading="lazy" className="h-10 w-8 rounded object-cover" />}
+                <span className="min-w-0"><span className="block truncate font-semibold">{p.title}</span><span className="block text-[var(--text-tertiary)]">{p.styleCode ? `Family ${p.styleCode}` : 'No family tag found'}</span></span>
+              </button>)}
+            </div>}
+            <p className="mt-3 mb-1 text-[11.5px] font-semibold text-[var(--text-secondary)]">Family tag</p>
             <div className="flex gap-2">
               <div className="relative flex-1">
                 <Search className="pointer-events-none absolute left-3 top-1/2 h-[15px] w-[15px] -translate-y-1/2 text-[var(--text-tertiary)]" />
@@ -223,7 +250,7 @@ export default function BundleCreator({ onDone, onCancel }: { onDone: () => void
                       search()
                     }
                   }}
-                  placeholder="Style tag, e.g. SDCP"
+                  placeholder="Selected from product, or enter e.g. SDCP"
                   aria-label="Style code"
                   className={`${FIELD} pl-9`}
                 />
@@ -237,9 +264,7 @@ export default function BundleCreator({ onDone, onCancel }: { onDone: () => void
               <div className="mt-3 flex items-start gap-2.5 rounded-lg border border-dashed border-[var(--border-primary)] px-3.5 py-4 text-[12.5px] text-[var(--text-tertiary)]">
                 <Sparkles className="mt-0.5 h-4 w-4 flex-none" />
                 <span>
-                  The bundle offers <strong>every in-stock colour</strong> in this family, resolved on the
-                  product page each time it loads. A new colourway joins by itself; an out-of-stock one is
-                  never shown. Nothing is copied, so there is nothing to keep in sync.
+                  Every active colour in this family can be chosen on the product page. New colours join automatically.
                 </span>
               </div>
             )}
@@ -343,13 +368,13 @@ export default function BundleCreator({ onDone, onCancel }: { onDone: () => void
             </dl>
 
             <div className="mt-4 border-t border-[var(--border-soft)] pt-4">
-              <Button onClick={submit} loading={saving} disabled={!ready} className="w-full">
+              <Button onClick={() => setConfirmCreate(true)} disabled={!ready} className="w-full">
                 Create bundle
               </Button>
               <p className="mt-2 text-[11.5px] leading-relaxed text-[var(--text-tertiary)]">
                 {ready
-                  ? 'Created as a draft. Set it up in the flyBundles app before publishing.'
-                  : [!nameOk && 'a name', !codeOk && 'a style code', !priceOk && 'a price']
+                  ? 'Created as a draft. Review the product in Shopify before publishing; no offer ID is needed.'
+                  : [!nameOk && 'a name', !codeOk && 'enough matching products', !priceOk && 'a valid price', !compareOk && 'a compare-at price above the selling price']
                       .filter(Boolean)
                       .join(', ')
                       .replace(/, ([^,]*)$/, ' and $1')
@@ -359,6 +384,10 @@ export default function BundleCreator({ onDone, onCancel }: { onDone: () => void
           </div>
         </aside>
       </div>
+      <Modal open={confirmCreate} onClose={() => !saving && setConfirmCreate(false)} title="Create draft bundle?" width={480}>
+        <p className="text-sm text-[var(--text-secondary)]">Create {title} with {slotCount} item choices from {tag.toUpperCase()} at {money(price)}. Shopify product stays draft until you publish it.</p>
+        <div className="mt-5 flex justify-end gap-2"><Button variant="secondary" onClick={() => setConfirmCreate(false)} disabled={saving}>Cancel</Button><Button onClick={submit} loading={saving}>Create draft</Button></div>
+      </Modal>
     </div>
   )
 }
