@@ -8,7 +8,7 @@ import { isSellable, type Bundle } from '@/lib/bundles'
 export function bundleIssues(bundle: Bundle): { label: string; tone: 'warning' | 'error' }[] {
   const issues: { label: string; tone: 'warning' | 'error' }[] = []
   if (bundle.parents.length === 0) issues.push({ label: 'No bundle product', tone: 'error' })
-  else if (!isSellable(bundle)) issues.push({ label: 'Needs offer ID', tone: 'warning' })
+  else if (!isSellable(bundle)) issues.push({ label: bundle.source === 'combo_family' ? (bundle.parents.some(p => p.status === 'ACTIVE') ? 'Incomplete family config' : 'No active bundle product') : 'Needs offer ID', tone: 'warning' })
   return issues
 }
 
@@ -60,7 +60,7 @@ export function BundleCard({ bundle, onOpen }: { bundle: Bundle; onOpen: () => v
           {parent?.title ?? bundle.displayName}
         </span>
         <span className="truncate text-[11.5px] text-[var(--text-tertiary)]">
-          {bundle.handles.length} colours to choose from
+          {bundle.source === 'combo_family' ? `Colours follow ${bundle.styleCode || 'style code'}` : `${bundle.handles.length} colours to choose from`}
         </span>
         {issues.length > 0 && (
           <span className="mt-0.5 flex flex-wrap gap-1.5">

@@ -1,17 +1,16 @@
 /**
  * "Pick Any N" bundles.
  *
- * The slot count lives in DATA, not in the theme. Each bundle product carries a
- * `custom.combo_config` metafield pointing at a `combo_config` metaobject whose
- * fields are `color_size_1 … color_size_6`. Every non-empty field is one slot the
- * shopper fills, and each field holds a newline-separated list of choices:
+ * Legacy bundle products reference `combo_config` metaobjects with
+ * `color_size_1 … color_size_6` fields. Each populated field is one slot and
+ * holds a newline-separated list of choices:
  *
  *     White | white-solid-regular-fit-cotton-trouser
  *     Black | black-solid-regular-fit-cotton-trouser
  *
- * So a "Pick Any 5" is simply a combo_config with five populated fields — the
- * PDP template renders however many it finds and hides the rest. Adding a bundle
- * needs no theme edit, which is the whole point of this page.
+ * Newer products reference `combo_family` metaobjects with `pack_size` and
+ * `style_code`. Their colour choices come from active products carrying that
+ * style-code tag, and their cart path does not use a FlyBundles offer ID.
  */
 
 export const MAX_SLOTS = 6
@@ -47,12 +46,15 @@ export interface Bundle {
   id: string
   handle: string
   displayName: string
+  source: 'combo_config' | 'combo_family'
+  /** Family bundles resolve current colours from this product tag at render time. */
+  styleCode?: string
   slots: BundleSlot[]
-  /** Number of populated slots — the "N" in Pick Any N. */
+  /** Populated legacy slots or family pack_size — the "N" in Pick Any N. */
   slotCount: number
-  /** Distinct handles referenced across every slot. */
+  /** Legacy member handles; family members are resolved by styleCode at runtime. */
   handles: string[]
-  /** Bundle (parent) products wearing this combo_config, if any. */
+  /** Bundle (parent) products referencing this metaobject, if any. */
   parents: BundleParent[]
 }
 
@@ -224,7 +226,8 @@ export function offerFor(parent: Pick<BundleParent, 'offerId' | 'themeOfferId'>)
   return { id: '', source: 'none' }
 }
 
-/** A bundle is sellable when at least one of its parents resolves to an offer. */
+/** Family bundles add directly to cart; legacy bundles need a mapped offer. */
 export function isSellable(bundle: Bundle): boolean {
+  if (bundle.source === 'combo_family') return !!bundle.styleCode && bundle.slotCount >= 2 && bundle.slotCount <= MAX_SLOTS && bundle.parents.some(p => p.status === 'ACTIVE')
   return bundle.parents.some(p => offerFor(p).source !== 'none')
 }

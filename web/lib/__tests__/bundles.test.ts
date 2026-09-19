@@ -93,6 +93,7 @@ describe('slotCountTabs', () => {
     id: 'gid://shopify/Metaobject/1',
     handle: 'x',
     displayName: 'x',
+    source: 'combo_config',
     slots: [],
     slotCount,
     handles: [],
@@ -200,9 +201,18 @@ describe('offerFor / isSellable', () => {
   })
 
   it('counts a theme-mapped bundle as sellable', () => {
-    const bundle = { id: '1', handle: 'h', displayName: 'd', slots: [], slotCount: 3, handles: [], parents: [parent('', 'FBT-OLD')] }
+    const bundle = { id: '1', handle: 'h', displayName: 'd', source: 'combo_config' as const, slots: [], slotCount: 3, handles: [], parents: [parent('', 'FBT-OLD')] }
     expect(isSellable(bundle)).toBe(true)
     expect(isSellable({ ...bundle, parents: [parent('', '')] })).toBe(false)
     expect(isSellable({ ...bundle, parents: [] })).toBe(false)
+  })
+
+  it('does not require an offer ID for an active combo_family parent', () => {
+    const bundle = { id: '2', handle: 'family', displayName: 'Family', slots: [], slotCount: 5, handles: [], parents: [parent('', '')], source: 'combo_family' as const, styleCode: 'SUOST' }
+    expect(isSellable(bundle)).toBe(true)
+    expect(isSellable({ ...bundle, parents: [{ ...parent('', ''), status: 'DRAFT' }] })).toBe(false)
+    expect(isSellable({ ...bundle, parents: [] })).toBe(false)
+    expect(isSellable({ ...bundle, styleCode: '' })).toBe(false)
+    expect(isSellable({ ...bundle, slotCount: 0 })).toBe(false)
   })
 })

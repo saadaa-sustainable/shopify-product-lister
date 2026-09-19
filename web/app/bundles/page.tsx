@@ -82,6 +82,7 @@ export default function BundlesPage() {
       return (
         b.displayName.toLowerCase().includes(needle) ||
         b.handle.toLowerCase().includes(needle) ||
+        (b.styleCode ?? '').toLowerCase().includes(needle) ||
         b.parents.some(p => p.title.toLowerCase().includes(needle)) ||
         b.handles.some(h => h.includes(needle))
       )
@@ -213,7 +214,7 @@ export default function BundlesPage() {
               stat !== 'all' || q
                 ? 'Nothing matches these filters.'
                 : tab === 'all'
-                  ? 'No combo_config metaobjects were found.'
+                  ? 'No bundle metaobjects were found.'
                   : `Nothing uses ${tab} slots yet. Create one and it will appear here.`
             }
           />
@@ -249,7 +250,7 @@ export default function BundlesPage() {
                       {parent?.title ?? b.displayName}
                     </span>
                     <span className="block truncate text-[11.5px] text-[var(--text-tertiary)]">
-                      Pick Any {b.slotCount} · {b.handles.length} colours
+                      Pick Any {b.slotCount} · {b.source === 'combo_family' ? `dynamic colours · ${b.styleCode || 'style code missing'}` : `${b.handles.length} colours`}
                     </span>
                   </span>
                   {issues.map(i => (

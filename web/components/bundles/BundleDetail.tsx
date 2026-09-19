@@ -48,7 +48,7 @@ export function BundleDetail({
                   <ExternalLink className="h-3 w-3 opacity-60" />
                 </a>
                 <span className={`${CHIP} ${p.status === 'ACTIVE' ? TONE.success : TONE.neutral}`}>{p.status}</span>
-                <OfferChip parent={p} />
+                <OfferChip parent={p} source={bundle.source} />
               </li>
             ))}
           </ul>
@@ -59,7 +59,7 @@ export function BundleDetail({
       <section>
         <div className="flex items-center justify-between gap-3">
           <h4 className={EYEBROW}>
-            {bundle.slotCount} slots · {bundle.handles.length} colours
+            {bundle.slotCount} slots · {bundle.source === 'combo_family' ? `dynamic colours from ${bundle.styleCode || 'missing style code'}` : `${bundle.handles.length} colours`}
           </h4>
           {missing > 0 && (
             <span className={`${CHIP} ${TONE.error}`}>
@@ -69,7 +69,11 @@ export function BundleDetail({
           )}
         </div>
 
-        {loading ? (
+        {bundle.source === 'combo_family' ? (
+          <p className="mt-3 text-[13px] text-[var(--text-secondary)]">
+            Current colours load from active products tagged {bundle.styleCode || 'with the configured style code'} on the storefront.
+          </p>
+        ) : loading ? (
           <div className="py-8">
             <Spinner />
           </div>
@@ -133,7 +137,10 @@ export function BundleDetail({
  * 58 working bundles "Add to Cart will refuse", because theirs live in the
  * theme's hardcoded map instead.
  */
-function OfferChip({ parent }: { parent: Bundle['parents'][number] }) {
+function OfferChip({ parent, source }: { parent: Bundle['parents'][number]; source: Bundle['source'] }) {
+  if (source === 'combo_family') {
+    return <span className={`${CHIP} ${TONE.neutral}`}>Direct add-to-cart · no offer ID needed</span>
+  }
   const offer = offerFor(parent)
   if (offer.source === 'none') {
     return <span className={`${CHIP} ${TONE.warning}`}>No offer ID — Add to Cart will refuse</span>

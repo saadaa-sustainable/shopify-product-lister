@@ -29,8 +29,8 @@ interface MetaobjectNode {
 }
 
 const LIST_QUERY = `
-  query ($first: Int!, $after: String) {
-    metaobjects(type: "combo_config", first: $first, after: $after) {
+  query ($type: String!, $first: Int!, $after: String) {
+    metaobjects(type: $type, first: $first, after: $after) {
       pageInfo { hasNextPage endCursor }
       nodes {
         id
@@ -79,20 +79,23 @@ export async function GET() {
       metaobjects: { pageInfo: { hasNextPage: boolean; endCursor: string | null }; nodes: MetaobjectNode[] }
     }
 
-    const nodes: MetaobjectNode[] = []
-    let after: string | null = null
-    for (;;) {
-      const data: ListResponse = await client.graphql<ListResponse>(LIST_QUERY, { first: PAGE, after })
-      nodes.push(...data.metaobjects.nodes)
-      if (!data.metaobjects.pageInfo.hasNextPage) break
-      after = data.metaobjects.pageInfo.endCursor
+    const nodes: { node: MetaobjectNode; source: Bundle['source'] }[] = []
+    for (const source of ['combo_config', 'combo_family'] as const) {
+      let after: string | null = null
+      for (;;) {
+        const data: ListResponse = await client.graphql<ListResponse>(LIST_QUERY, { type: source, first: PAGE, after })
+        nodes.push(...data.metaobjects.nodes.map(node => ({ node, source })))
+        if (!data.metaobjects.pageInfo.hasNextPage) break
+        after = data.metaobjects.pageInfo.endCursor
+      }
     }
 
-    const bundles: Bundle[] = nodes.map(node => {
+    const bundles: Bundle[] = nodes.map(({ node, source }) => {
       const fields: Record<string, string | null> = {}
       for (const f of node.fields) fields[f.key] = f.value
 
-      const slots = slotsFromFields(fields)
+      const slots = source === 'combo_config' ? slotsFromFields(fields) : []
+      const packSize = Number(fields.pack_size)
 
       const parents: BundleParent[] = node.referencedBy.nodes
         .map(n => n.referencer)
@@ -112,8 +115,10 @@ export async function GET() {
         id: node.id,
         handle: node.handle,
         displayName: node.displayName,
+        source,
+        styleCode: source === 'combo_family' ? fields.style_code ?? '' : undefined,
         slots,
-        slotCount: slots.length,
+        slotCount: source === 'combo_family' && Number.isInteger(packSize) && packSize >= 2 && packSize <= 6 ? packSize : slots.length,
         handles: handlesOf(slots),
         parents,
       }
