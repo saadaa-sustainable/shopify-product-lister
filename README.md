@@ -8,6 +8,8 @@ It also bundles tools for image management, product duplication, collections, a 
 
 Open **Bundles** to search Pick Any 2–6 offers, then select a card for its full-page editor or choose **New bundle**. Review changes before saving. Family bundles draw colours from active products with the matching style tag; legacy bundles keep each slot's original FlyBundles colour eligibility. Existing pack size and style cannot be changed here. Missing legacy slot choices or new colour assignments need a Shopify/FlyBundles review.
 
+**History** in bundle editor shows every Lister edit per configuration: editor, IST timestamp, changed fields, and before/after values. No records are silently deleted. If Shopify's history metafield fills, further edits stop before product changes until an admin sets up a verified archive. History starts with next Lister edit; past changes made directly in Shopify are not imported.
+
 ## Quick start
 
 ```bash

@@ -1,9 +1,13 @@
 import { NextRequest, NextResponse } from 'next/server'
+import { randomUUID } from 'node:crypto'
 import { getSessionUser } from '@/lib/auth'
 import { logChange } from '@/lib/change-log'
+import { finalizeBundleEdit, recordBundleEdit } from '@/lib/bundle-history-store'
+import { describeBundleChange } from '@/lib/bundle-history'
 import { clientFromEnv } from '@/lib/shopify-client'
-import { fieldsFromSlots, isBundleParent, parseChoices, serialiseChoices } from '@/lib/bundles'
-import { isBundleDraftShape, validateBundleDraft } from '@/lib/bundle-workspace'
+import type { ShopifyClient } from '@/lib/shopify-client'
+import { fieldsFromSlots, isBundleParent, MAX_SLOTS, parseChoices, serialiseChoices, slotsFromFields } from '@/lib/bundles'
+import { isBundleDraftShape, validateBundleDraft, type BundleDraft } from '@/lib/bundle-workspace'
 
 export const runtime = 'nodejs'
 
@@ -41,6 +45,25 @@ const METAOBJECT = `query BundleForEdit($id: ID!) {
 }`
 
 const error = (message: string, status: number) => NextResponse.json({ error: message }, { status })
+const sameOptionalMoney = (a: string | null, b: string | null) =>
+  a === null || a.trim() === '' ? b === null || b.trim() === '' : b !== null && b.trim() !== '' && Number(a) === Number(b)
+
+async function liveDraft(client: ShopifyClient, id: string, parentId: string, base: BundleDraft): Promise<BundleDraft> {
+  const live = (await client.graphql<{ metaobject: Metaobject | null }>(METAOBJECT, { id })).metaobject
+  const product = live?.referencedBy.nodes.map(n => n.referencer).find(p => p.id === parentId)
+  const variant = product?.variants?.nodes[0]
+  if (!live || !product || !variant) throw new Error('Could not read back bundle after save')
+  const fields = Object.fromEntries(live.fields.map(f => [f.key, f.value ?? '']))
+  const common = { title: product.title ?? '', price: variant.price,
+    compareAtPrice: variant.compareAtPrice ?? '' }
+  if (base.source === 'combo_family') {
+    const slotCount = Number(fields.pack_size)
+    if (!Number.isInteger(slotCount) || slotCount < 2 || slotCount > MAX_SLOTS) throw new Error('Invalid live bundle pack size')
+    return { ...common, source: 'combo_family', slotCount, styleCode: fields.style_code ?? '' }
+  }
+  const slots = slotsFromFields(fields)
+  return { ...common, source: 'combo_config', slotCount: slots.length, slots }
+}
 
 /** Edit only existing bundle configuration and its selected parent product. No offer IDs, tags, media or publish state change. */
 export async function POST(req: NextRequest) {
@@ -66,6 +89,7 @@ export async function POST(req: NextRequest) {
   const checked = validateBundleDraft(draft)
   if (!checked.valid) return NextResponse.json({ error: 'Fix the highlighted fields.', fields: checked.errors }, { status: 400 })
 
+  let audit: { client: ShopifyClient; auditId: string; before: BundleDraft } | null = null
   try {
     const client = clientFromEnv()
     const current = (await client.graphql<{ metaobject: Metaobject | null }>(METAOBJECT, { id })).metaobject
@@ -92,7 +116,7 @@ export async function POST(req: NextRequest) {
       ? [{ key: 'pack_size', value: String(expected.slotCount) }, { key: 'style_code', value: expected.styleCode.trim().toUpperCase() }]
       : fieldsFromSlots(expected.slots)
     if (parent.title !== expected.title || Number(variant.price) !== Number(expected.price) ||
-        (variant.compareAtPrice ?? '') !== expected.compareAtPrice.trim() ||
+        !sameOptionalMoney(variant.compareAtPrice, expected.compareAtPrice.trim()) ||
         expectedFields.some(f => normalized(f.key) !== f.value)) {
       return error('Bundle changed since this editor opened. Refresh and review current values before saving.', 409)
     }
@@ -131,6 +155,30 @@ export async function POST(req: NextRequest) {
       : fieldsFromSlots(draft.slots)
     const changedFields = fields.filter(f => normalized(f.key) !== f.value)
     const changed: string[] = []
+    const compareAt = draft.compareAtPrice.trim() || null
+    const priceChanged = Number(variant.price) !== Number(draft.price) || !sameOptionalMoney(variant.compareAtPrice, compareAt)
+    if (parent.title === draft.title.trim() && !priceChanged && !changedFields.length) {
+      return NextResponse.json({ changed, productsAffected: parents.length, historyRecorded: true })
+    }
+    const auditId = randomUUID()
+    const started = await recordBundleEdit(client, id, { by: user.name || user.email, email: user.email,
+      parentId, before: expected, after: draft, auditId, status: 'pending' })
+    if (!started) return error('Could not create edit history. No bundle changes made.', 502)
+    audit = { client, auditId, before: expected }
+
+    const finish = async (failed?: string) => {
+      const actual = await liveDraft(client, id, parentId, expected)
+      const anySaved = describeBundleChange(expected, actual).length > 0
+      const complete = !failed && describeBundleChange(draft, actual).length === 0
+      await finalizeBundleEdit(client, id, auditId, actual, complete ? 'saved' : anySaved ? 'partial' : 'failed')
+      audit = null
+      if (failed || !complete) return NextResponse.json({
+        error: failed ?? 'Bundle differs from requested values. Reload and review.', changed,
+        historyRecorded: true,
+      }, { status: 502 })
+      if (changed.length) void logChange(user.name, user.role, 'Bundle updated', `${draft.title.trim()} · ${id} · ${changed.join(', ')} · ${parents.length} linked product(s)`)
+      return NextResponse.json({ changed, productsAffected: parents.length, historyRecorded: true })
+    }
 
     if (parent.title !== draft.title.trim()) {
       const r = await client.graphql<{ productUpdate: { userErrors: UserError[] } }>(
@@ -138,31 +186,46 @@ export async function POST(req: NextRequest) {
           productUpdate(product: $product) { userErrors { message } }
         }`, { product: { id: parentId, title: draft.title.trim() } },
       )
-      if (r.productUpdate.userErrors.length) return error('Name did not save. No further changes made.', 502)
+      if (r.productUpdate.userErrors.length) return await finish('Name did not save. No further changes made.')
       changed.push('name')
     }
-    const compareAt = draft.compareAtPrice.trim() || null
-    if (Number(variant.price) !== Number(draft.price) || (variant.compareAtPrice ?? null) !== compareAt) {
+    if (priceChanged) {
       const r = await client.graphql<{ productVariantsBulkUpdate: { userErrors: UserError[] } }>(
         `mutation BundlePrice($productId: ID!, $variants: [ProductVariantsBulkInput!]!) {
           productVariantsBulkUpdate(productId: $productId, variants: $variants) { userErrors { message } }
         }`, { productId: parentId, variants: [{ id: variant.id, price: draft.price, compareAtPrice: compareAt }] },
       )
       if (r.productVariantsBulkUpdate.userErrors.length) {
-        return NextResponse.json({ error: 'Price did not save. Reload before retrying.', changed }, { status: 502 })
+        return await finish('Price did not save. Reload before retrying.')
       }
       changed.push('price')
     }
     if (changedFields.length) {
       const r = await client.updateMetaobject(id, changedFields)
-      if (r.userErrors.length) return NextResponse.json({ error: 'Colour configuration did not save. Reload before retrying.', changed }, { status: 502 })
+      if (r.userErrors.length) {
+        return await finish('Colour configuration did not save. Reload before retrying.')
+      }
       changed.push('choices')
     }
 
-    if (changed.length) void logChange(user.name, user.role, 'Bundle updated', `${draft.title.trim()} · ${id} · ${changed.join(', ')} · ${parents.length} linked product(s)`)
-    return NextResponse.json({ changed, productsAffected: parents.length })
+    return await finish()
   } catch (e) {
     console.error('Bundle update failed', { user: user.name, id, parentId, error: e })
-    return error('Could not save bundle. Reload and check its current values before retrying.', 502)
+    if (audit) {
+      try {
+        const actual = await liveDraft(audit.client, id, parentId, audit.before)
+        const status = describeBundleChange(audit.before, actual).length ? 'partial' : 'failed'
+        await finalizeBundleEdit(audit.client, id, audit.auditId, actual, status)
+        return NextResponse.json({ error: 'Bundle save interrupted. Actual changes recorded in history; reload and review.', historyRecorded: true }, { status: 502 })
+      } catch (historyError) {
+        console.error('Bundle edit pending review', { id, parentId, historyError })
+        return NextResponse.json({ error: 'Bundle save interrupted. Pending audit entry needs review; check Shopify before retrying.', historyPending: true }, { status: 502 })
+      }
+    }
+    if (e instanceof Error && (e.message.startsWith('Another bundle edit is in progress') ||
+        e.message.startsWith('Bundle history is full'))) {
+      return error(e.message, 409)
+    }
+    return error('Could not save bundle. No changes were started; reload and retry.', 502)
   }
 }

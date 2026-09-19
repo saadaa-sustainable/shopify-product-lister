@@ -1,13 +1,15 @@
 'use client'
 
 import { useCallback, useEffect, useMemo, useRef, useState } from 'react'
-import { AlertTriangle, ArrowLeft, ExternalLink, Plus, Trash2 } from 'lucide-react'
+import { AlertTriangle, ArrowLeft, Clock3, ExternalLink, Plus, Trash2 } from 'lucide-react'
 import { Button } from '@/components/ui/Button'
 import { Modal } from '@/components/ui/Modal'
 import { useToast } from '@/components/ui/Toast'
 import { CARD, CARD_BODY, FIELD, TONE, CHIP } from '@/lib/ui-chrome'
 import { type Bundle, type BundleChoice, type BundleProduct, offerFor } from '@/lib/bundles'
 import { type BundleDraft, isBundleDraftShape, validateBundleDraft } from '@/lib/bundle-workspace'
+import type { BundleHistoryEntry } from '@/lib/bundle-history'
+import { BundleHistoryModal } from './BundleHistoryModal'
 
 type SourceProduct = { handle: string; title: string; colour: string; image: string | null; totalInventory: number | null }
 
@@ -50,6 +52,8 @@ export function BundleEditor({ bundle, onBack, onSaved }: { bundle: Bundle; onBa
   const [restored, setRestored] = useState(false)
   const [failure, setFailure] = useState('')
   const [stale, setStale] = useState(false)
+  const [historyOpen, setHistoryOpen] = useState(false)
+  const [history, setHistory] = useState<BundleHistoryEntry[] | null>(null)
   const allowReload = useRef(false)
   const draftKey = `bundle-draft:${bundle.id}:${parentId}`
   const dirty = draft !== null && JSON.stringify(draft) !== baseline
@@ -139,6 +143,19 @@ export function BundleEditor({ bundle, onBack, onSaved }: { bundle: Bundle; onBa
     setConfirm(true)
   }
 
+  const showHistory = async () => {
+    setHistoryOpen(true); setHistory(null)
+    try {
+      const res = await fetch(`/api/shopify/bundles/history?id=${encodeURIComponent(bundle.id)}`)
+      const data = await res.json()
+      if (!res.ok || data.error) throw new Error(data.error || 'Could not load bundle history')
+      setHistory(data.entries)
+    } catch (error) {
+      setHistoryOpen(false)
+      toast.show(error instanceof Error ? error.message : 'Could not load bundle history', { tone: 'error' })
+    }
+  }
+
   const save = async () => {
     if (!draft || !parent) return
     setSaving(true)
@@ -150,13 +167,15 @@ export function BundleEditor({ bundle, onBack, onSaved }: { bundle: Bundle; onBa
       const data = await res.json()
       if (!res.ok || data.error) {
         const partial = Array.isArray(data.changed) && data.changed.length ? `Saved: ${data.changed.join(', ')}. Remaining changes did not save. Reload and review before retrying.` : ''
-        setFailure([data.error || 'Save failed', partial].filter(Boolean).join(' '))
+        setFailure([data.error || 'Save failed', partial, data.historyRecorded === false ? 'Edit history did not save; contact an admin.' : ''].filter(Boolean).join(' '))
         setStale(res.status === 409)
         throw new Error(data.error || 'Save failed')
       }
       sessionStorage.removeItem(draftKey); setFailure(''); setStale(false); setRestored(false)
       setBaseline(JSON.stringify(draft)); setConfirm(false); onSaved()
-      toast.show(data.changed.length ? 'Bundle changes saved.' : 'Bundle already up to date.', { tone: 'success' })
+      toast.show(data.historyRecorded === false ? 'Bundle saved, but edit history did not save. Contact an admin.' :
+        (data.changed.length ? 'Bundle changes saved.' : 'Bundle already up to date.'),
+      { tone: data.historyRecorded === false ? 'error' : 'success' })
     } catch (e) { setConfirm(false); toast.show(e instanceof Error ? e.message : 'Save failed', { tone: 'error' }) }
     finally { setSaving(false) }
   }
@@ -178,8 +197,9 @@ export function BundleEditor({ bundle, onBack, onSaved }: { bundle: Bundle; onBa
         <h1 className="text-2xl font-semibold tracking-tight text-[var(--text-primary)]">Edit bundle</h1>
         <p className="mt-1 text-sm text-[var(--text-secondary)]">Change what shoppers choose and how bundle appears.</p>
       </div>
-      <div className="flex items-center gap-2">
+      <div className="flex flex-wrap items-center gap-2">
         <span className={`${CHIP} ${parent.status === 'ACTIVE' ? TONE.success : TONE.neutral}`}>{parent.status === 'ACTIVE' ? 'Live product' : 'Draft product'}</span>
+        <Button variant="secondary" onClick={showHistory} icon={<Clock3 className="h-4 w-4" />}>History</Button>
         <Button onClick={prepareSave} disabled={!dirty}>Save changes</Button>
       </div>
     </div>
@@ -238,7 +258,7 @@ export function BundleEditor({ bundle, onBack, onSaved }: { bundle: Bundle; onBa
       </div>
 
       <aside className={`${CARD} overflow-hidden lg:sticky lg:top-4`}>
-        {parent.image ? <img src={parent.image} alt="" className="aspect-[4/3] w-full object-cover" /> : <div className="flex aspect-[4/3] items-center justify-center bg-[var(--bg-page-alt)] text-[var(--text-tertiary)]">No product image</div>}
+        {parent.image ? <img src={parent.image} alt="" className="h-auto w-full" /> : <div className="flex aspect-[4/3] items-center justify-center bg-[var(--bg-page-alt)] text-[var(--text-tertiary)]">No product image</div>}
         <div className={CARD_BODY}><h2 className="text-[15px] font-semibold">{draft.title || 'Untitled bundle'}</h2><div className="mt-3 grid grid-cols-2 gap-3 border-t border-[var(--border-soft)] pt-3 text-[12.5px]"><Summary label="Shopper picks" value={`${draft.slotCount} items`} /><Summary label="Selling price" value={money(draft.price)} /><Summary label="Compare at" value={money(draft.compareAtPrice)} /><Summary label="Colour source" value={draft.source === 'combo_family' ? (draft.styleCode || '—') : `${draft.slots.length} slot lists`} /></div>
           {bundle.source === 'combo_config' && <p className="mt-3 text-[11.5px] text-[var(--text-tertiary)]">Offer: {offerFor(parent).id || 'none mapped'} · unchanged by this editor</p>}
           <a href={`https://admin.shopify.com/store/saadaa-design/products/${parent.id.split('/').pop()}`} target="_blank" rel="noreferrer" className="mt-4 inline-flex items-center gap-1 text-[12.5px] font-medium underline">Open product in Shopify <ExternalLink className="h-3 w-3" /></a>
@@ -252,6 +272,7 @@ export function BundleEditor({ bundle, onBack, onSaved }: { bundle: Bundle; onBa
       <p className="mt-2 text-[12.5px] text-[var(--text-secondary)]">No product is published or deleted. Existing offer ID remains unchanged.</p>
       <div className="mt-5 flex justify-end gap-2"><Button variant="secondary" onClick={() => setConfirm(false)} disabled={saving}>Cancel</Button><Button onClick={save} loading={saving}>Save changes</Button></div>
     </Modal>
+    {historyOpen && <BundleHistoryModal entries={history} onClose={() => setHistoryOpen(false)} />}
   </div>
 }
 
