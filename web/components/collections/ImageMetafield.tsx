@@ -5,6 +5,7 @@ import { Spinner } from '@/components/ui'
 import { Modal } from '@/components/ui/Modal'
 import { convertToWebP, fileToBase64 } from '@/lib/image-webp'
 import { cdnImg } from '@/lib/cdn'
+import { metafieldFileName } from '@/lib/collection-metafields'
 
 interface Props {
   multi: boolean
@@ -58,13 +59,10 @@ export default function ImageMetafield({ multi, value, previews, filenameBase, o
     return { gid: json.gid, url: json.url }
   }
 
-  // Name uploads after the collection + field purpose (e.g. "Women Cotton Pant desktop").
+  // Name uploads after the collection + field purpose plus a timestamp (e.g. "Women Cotton Pant desktop
+  // 20260922-1819.webp") — a fresh file per upload, so Save is what changes the live banner.
   function buildFilename(file: File, index: number): string {
-    const base = filenameBase
-      ? (multi ? `${filenameBase} ${index + 1}` : filenameBase)
-      : file.name.replace(/\.[^.]+$/, '')
-    const safe = base.replace(/[^\w\s-]/g, '').replace(/\s+/g, ' ').trim() || 'image'
-    return `${safe}.webp`
+    return metafieldFileName({ base: filenameBase, originalName: file.name, multi, index })
   }
 
   async function processFiles(all: File[]) {

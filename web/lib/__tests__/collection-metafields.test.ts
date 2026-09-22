@@ -1,9 +1,4 @@
-import {
-  editorForType,
-  isImageEditor,
-  serializeMetafieldValue,
-  parseMetafieldValue,
-} from '../collection-metafields'
+import { editorForType, isImageEditor, serializeMetafieldValue, parseMetafieldValue, metafieldFileName } from '../collection-metafields'
 
 describe('editorForType', () => {
   it('maps text types', () => {
@@ -62,5 +57,27 @@ describe('parseMetafieldValue', () => {
   })
   it('returns empty string for null scalar value', () => {
     expect(parseMetafieldValue('single_line_text_field', null)).toBe('')
+  })
+})
+
+describe('metafieldFileName', () => {
+  const now = new Date(2026, 8, 22, 18, 9)   // 22 Sep 2026 18:09 local
+  it('names single-image uploads after the field and stamps them', () => {
+    expect(metafieldFileName({ base: 'Airy Linen Collection desktop', originalName: 'x.png', multi: false, index: 0, now }))
+      .toBe('Airy Linen Collection desktop 20260922-1809.webp')
+  })
+  it('adds a 1-based index for multi-image fields', () => {
+    expect(metafieldFileName({ base: 'Airy Linen why you love this', originalName: 'x.png', multi: true, index: 2, now }))
+      .toBe('Airy Linen why you love this 3 20260922-1809.webp')
+  })
+  it('falls back to the picked file name and strips unsafe characters', () => {
+    expect(metafieldFileName({ originalName: 'Banner (final)!.JPG', multi: false, index: 0, now }))
+      .toBe('Banner final 20260922-1809.webp')
+  })
+  it('never repeats the name of the file it replaces', () => {
+    const a = metafieldFileName({ base: 'X desktop', originalName: '', multi: false, index: 0, now })
+    const b = metafieldFileName({ base: 'X desktop', originalName: '', multi: false, index: 0, now: new Date(2026, 8, 22, 18, 10) })
+    expect(a).not.toBe(b)
+    expect(a).not.toBe('X desktop.webp')
   })
 })
