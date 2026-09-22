@@ -1,6 +1,6 @@
 import { after } from 'next/server'
 import { sendEmail } from '@/lib/email'
-import type { HistoryArea } from '@/lib/lister-history'
+import type { HistoryArea, HistoryImageChange } from '@/lib/lister-history'
 
 // Append change rows to Google Sheet tabs (non-blocking, fire-and-forget).
 // Every call writes to the main `change_log` tab. Collection/metaobject actions
@@ -76,7 +76,7 @@ export async function logChange(
     imageUrls?: string[]
     entryType?: ChangeEntryType
     /** Also record this change in the page's own history panel (lib/lister-history). */
-    history?: { area: HistoryArea; subjectId?: string; subject?: string; changes?: string[] }
+    history?: { area: HistoryArea; subjectId?: string; subject?: string; changes?: string[]; images?: HistoryImageChange[] }
   },
 ): Promise<void> {
   if (opts?.history) scheduleHistory(userName, role, action, details, opts.history)
@@ -130,7 +130,7 @@ function scheduleHistory(
   role: string,
   action: string,
   details: string,
-  h: { area: HistoryArea; subjectId?: string; subject?: string; changes?: string[] },
+  h: { area: HistoryArea; subjectId?: string; subject?: string; changes?: string[]; images?: HistoryImageChange[] },
 ): void {
   const run = async () => {
     try {
@@ -139,6 +139,7 @@ function scheduleHistory(
         by: userName, role, action,
         subjectId: h.subjectId, subject: h.subject,
         changes: h.changes?.length ? h.changes : [details],
+        images: h.images,
       })
     } catch (e) {
       console.error('[lister-history]', h.area, action, e instanceof Error ? e.message : e)

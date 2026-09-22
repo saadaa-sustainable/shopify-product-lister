@@ -1,5 +1,5 @@
 import {
-  appendListerHistory, forSubject, isHistoryArea, normalizeEntry, prependAndTrim,
+  appendListerHistory, forSubject, isHistoryArea, normalizeEntry, parseFileRefs, prependAndTrim,
   type ListerHistoryEntry,
 } from '../lister-history'
 import type { ShopifyClient } from '../shopify-client'
@@ -62,5 +62,31 @@ describe('lister history', () => {
     await appendListerHistory(client, 'collections', { by: 'Me', role: 'admin', action: 'Collection Updated', changes: ['title'] })
     expect(stored.map(e => e.action)).toEqual(['Collection Updated', 'Saved', 'Saved'])
     expect(stored.map(e => e.id).slice(1)).toEqual(['e2', 'e1'])
+  })
+})
+
+describe('image history', () => {
+  it('reads single and list file references', () => {
+    expect(parseFileRefs('gid://shopify/MediaImage/1')).toEqual(['gid://shopify/MediaImage/1'])
+    expect(parseFileRefs('["gid://shopify/MediaImage/1","gid://shopify/MediaImage/2"]')).toHaveLength(2)
+    expect(parseFileRefs('')).toEqual([])
+    expect(parseFileRefs('not json [')).toEqual([])
+    expect(parseFileRefs('[1, "x"]')).toEqual([])
+  })
+
+  it('keeps before/after image URLs and drops empty or unsafe ones', () => {
+    const e = normalizeEntry({
+      by: 'Dev', role: 'admin', action: 'Collection Metafields Updated', changes: ['collection banner desktop: removed'],
+      images: [
+        { field: 'collection banner desktop', before: ['https://cdn.shopify.com/a.webp'], after: [] },
+        { field: 'empty', before: [], after: [] },
+        { field: 'bad', before: ['javascript:alert(1)'], after: [] },
+      ],
+    })
+    expect(e.images).toEqual([{ field: 'collection banner desktop', before: ['https://cdn.shopify.com/a.webp'], after: [] }])
+  })
+
+  it('omits the images key when nothing image-related changed', () => {
+    expect(normalizeEntry({ by: 'Dev', role: '', action: 'x', changes: ['y'] })).not.toHaveProperty('images')
   })
 })

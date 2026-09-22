@@ -2,6 +2,7 @@ import { NextRequest, NextResponse } from 'next/server'
 import { clientFromEnv, type CollectionMetafieldValue } from '@/lib/shopify-client'
 import { getSessionUser } from '@/lib/auth'
 import { logChange } from '@/lib/change-log'
+import { parseFileRefs, type HistoryImageChange } from '@/lib/lister-history'
 
 export const runtime = 'nodejs'
 
@@ -21,6 +22,15 @@ export async function POST(req: NextRequest) {
     }
 
     const client = clientFromEnv()
+
+    // Image fields: capture the images they held BEFORE the write, so history can show what was replaced or
+    // removed (once overwritten, nothing else remembers it). Best-effort — never blocks the save.
+    const imageFields = body.metafields.filter(m => /file_reference/.test(m.type))
+    let beforeValues: Record<string, string> = {}
+    if (imageFields.length) {
+      try { beforeValues = await client.getCollectionMetafieldValues(body.collectionId, imageFields) } catch { beforeValues = {} }
+    }
+
     // Empty values mean "remove this metafield" — route them to delete, since
     // metafieldsSet can't set an empty file_reference/list.
     const isEmpty = (v: string) => v === '' || v === '[]'
@@ -33,6 +43,25 @@ export async function POST(req: NextRequest) {
     if (errors.length) {
       return NextResponse.json({ error: errors.join('; ') }, { status: 400 })
     }
+
+    // Resolve old and new image URLs for history.
+    let images: HistoryImageChange[] = []
+    if (imageFields.length) {
+      try {
+        const beforeIds = imageFields.map(m => parseFileRefs(beforeValues[`${m.namespace}.${m.key}`]))
+        const afterIds = imageFields.map(m => parseFileRefs(m.value))
+        const urls = await client.fileUrls([...beforeIds.flat(), ...afterIds.flat()])
+        images = imageFields.map((m, i) => ({
+          field: m.name || m.key.replace(/_/g, ' '),
+          before: beforeIds[i].map(g => urls[g]).filter(Boolean),
+          after: afterIds[i].map(g => urls[g]).filter(Boolean),
+        }))
+      } catch { images = [] }
+    }
+    const imageLabels = new Set(images.map(i => i.field))
+    const describeImage = (i: HistoryImageChange) =>
+      `${i.field}: ${!i.after.length ? 'removed' : !i.before.length ? 'added' : 'replaced'}` +
+      (i.after.length > 1 || i.before.length > 1 ? ` (${i.before.length} → ${i.after.length} images)` : '')
 
     const caller = await getSessionUser()
     const details = body.changeDetails
@@ -47,7 +76,13 @@ export async function POST(req: NextRequest) {
         imageUrls: body.imageUrls,
         history: {
           area: 'collections', subjectId: body.collectionId, subject: body.collectionTitle,
-          changes: body.changeDetails ? body.changeDetails.split('  |  ') : undefined,
+          // Image fields get a short "replaced / added / removed" line; the thumbnails carry the detail.
+          changes: [
+            ...(body.changeDetails ? body.changeDetails.split('  |  ') : body.metafields.map(m => `${m.name || m.key.replace(/_/g, ' ')} updated`))
+              .filter(line => !imageLabels.has(line.split(':')[0].trim())),
+            ...images.map(describeImage),
+          ],
+          images,
         },
       },
     )

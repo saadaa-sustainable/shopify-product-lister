@@ -31,6 +31,8 @@ export interface CollectionMetafieldValue {
   key: string
   type: string
   value: string
+  /** Display name of the field (for history labels); never sent to Shopify. */
+  name?: string
 }
 
 export interface CollectionProduct {
@@ -525,6 +527,33 @@ export class ShopifyClient {
       { id: collectionId, productIds },
     )
     return (data.collectionAddProducts?.userErrors ?? []).map(u => u.message)
+  }
+
+  /** Current raw values of some collection metafields, keyed "namespace.key" (missing = ''). */
+  async getCollectionMetafieldValues(collectionId: string, fields: { namespace: string; key: string }[]): Promise<Record<string, string>> {
+    if (!fields.length) return {}
+    const sel = fields.map((f, i) => `m${i}: metafield(namespace: ${JSON.stringify(f.namespace)}, key: ${JSON.stringify(f.key)}) { value }`).join(' ')
+    const data = await this.graphql<{ collection: Record<string, { value: string } | null> | null }>(
+      `query CurVals($id: ID!) { collection(id: $id) { ${sel} } }`, { id: collectionId },
+    )
+    const out: Record<string, string> = {}
+    fields.forEach((f, i) => { out[`${f.namespace}.${f.key}`] = data.collection?.[`m${i}`]?.value ?? '' })
+    return out
+  }
+
+  /** Image / file URL for each file GID (MediaImage or GenericFile). Unknown or still-processing files are omitted. */
+  async fileUrls(gids: string[]): Promise<Record<string, string>> {
+    const ids = [...new Set(gids.filter(g => g.startsWith('gid://')))]
+    if (!ids.length) return {}
+    const data = await this.graphql<{ nodes: ({ id: string; image?: { url: string } | null; url?: string } | null)[] }>(
+      `query FileUrls($ids: [ID!]!) { nodes(ids: $ids) { ... on MediaImage { id image { url } } ... on GenericFile { id url } } }`, { ids },
+    )
+    const out: Record<string, string> = {}
+    for (const n of data.nodes ?? []) {
+      const u = n?.image?.url ?? n?.url
+      if (n?.id && u) out[n.id] = u
+    }
+    return out
   }
 
   async setCollectionMetafields(ownerId: string, metafields: CollectionMetafieldValue[]): Promise<string[]> {
