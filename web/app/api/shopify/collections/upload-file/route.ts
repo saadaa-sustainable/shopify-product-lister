@@ -40,3 +40,15 @@ export async function POST(req: NextRequest) {
     return NextResponse.json({ error: e instanceof Error ? e.message : 'Upload failed' }, { status: 500 })
   }
 }
+
+// Big files can still be processing when POST gives up waiting: the editor polls this for the CDN url.
+export async function GET(req: NextRequest) {
+  const gid = req.nextUrl.searchParams.get('gid') ?? ''
+  if (!/^gid:\/\/shopify\/MediaImage\/\d+$/.test(gid)) return NextResponse.json({ error: 'gid must be a MediaImage GID' }, { status: 400 })
+  try {
+    const urls = await clientFromEnv().fileUrls([gid])
+    return NextResponse.json({ url: urls[gid] ?? '' })
+  } catch (e) {
+    return NextResponse.json({ error: e instanceof Error ? e.message : 'Lookup failed' }, { status: 500 })
+  }
+}

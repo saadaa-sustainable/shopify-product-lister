@@ -37,6 +37,8 @@ export default function ImageMetafield({ multi, value, previews, filenameBase, a
   const [dragging, setDragging] = useState<number | null>(null)
   const [dropping, setDropping] = useState(false)
   const [reorderAnnouncement, setReorderAnnouncement] = useState('')
+  // gid -> blob: url of the file just uploaded, shown until Shopify hands back its CDN url.
+  const [local, setLocal] = useState<Record<string, string>>({})
   const dragIndex = useRef<number | null>(null)
 
   const gids: string[] = multi ? (Array.isArray(value) ? value : []) : value ? [value as string] : []
@@ -45,8 +47,42 @@ export default function ImageMetafield({ multi, value, previews, filenameBase, a
   gidsRef.current = gids
   const undosRef = useRef(undos)
   undosRef.current = undos
+  const previewsRef = useRef(previews)
+  previewsRef.current = previews
+  const onChangeRef = useRef(onChange)
+  onChangeRef.current = onChange
+  const localRef = useRef(local)
+  localRef.current = local
+  const mounted = useRef(true)
 
-  useEffect(() => () => { undosRef.current.forEach(u => clearTimeout(u.timer)) }, [])
+  useEffect(() => {
+    mounted.current = true
+    return () => {
+      mounted.current = false
+      undosRef.current.forEach(u => clearTimeout(u.timer))
+      Object.values(localRef.current).forEach(u => URL.revokeObjectURL(u))
+    }
+  }, [])
+
+  const src = (gid: string): string | undefined => previews[gid] || local[gid]
+
+  // Shopify can take longer than the upload call waits (big banners): keep asking for the CDN url,
+  // every 3s for about a minute, then feed it into previews like a normal upload.
+  async function waitForUrl(gid: string) {
+    for (let i = 0; i < 20; i++) {
+      await new Promise(r => setTimeout(r, 3000))
+      if (!mounted.current) return
+      try {
+        const res = await fetch(`/api/shopify/collections/upload-file?gid=${encodeURIComponent(gid)}`)
+        const json = await res.json()
+        if (json.url) {
+          const cur = gidsRef.current
+          onChangeRef.current(multi ? cur : cur[0] ?? '', { ...previewsRef.current, [gid]: json.url })
+          return
+        }
+      } catch { /* network blip: try again */ }
+    }
+  }
 
   async function uploadOne(file: File, filename: string): Promise<{ gid: string; url: string }> {
     const { blob } = await convertToWebP(file)
@@ -58,6 +94,10 @@ export default function ImageMetafield({ multi, value, previews, filenameBase, a
     })
     const json = await res.json()
     if (!res.ok) throw new Error(json.error || 'Upload failed')
+    if (!json.url) {
+      setLocal(l => ({ ...l, [json.gid]: URL.createObjectURL(blob) }))
+      void waitForUrl(json.gid)
+    }
     return { gid: json.gid, url: json.url }
   }
 
@@ -159,15 +199,15 @@ export default function ImageMetafield({ multi, value, previews, filenameBase, a
       {banner ? (
         <div
           className="relative rounded-xl border overflow-hidden flex items-center justify-center"
-          style={{ aspectRatio: gids[0] && previews[gids[0]] ? undefined : aspect, background: dropping ? 'var(--brand-tint)' : 'var(--bg-muted)', borderColor: dropping ? 'var(--brand-primary)' : 'var(--border)' }}
+          style={{ aspectRatio: gids[0] && src(gids[0]) ? undefined : aspect, background: dropping ? 'var(--brand-tint)' : 'var(--bg-muted)', borderColor: dropping ? 'var(--brand-primary)' : 'var(--border)' }}
           onDragOver={e => { e.preventDefault(); setDropping(true) }}
           onDragLeave={e => { if (!e.currentTarget.contains(e.relatedTarget as Node)) setDropping(false) }}
           onDrop={onDropFiles}
         >
-          {gids[0] && previews[gids[0]] ? (
-            <button type="button" onClick={() => setLightbox(previews[gids[0]])} aria-label="Open banner preview" className="block w-full cursor-zoom-in focus-visible:outline-none focus-visible:ring-2 focus-visible:ring-inset focus-visible:ring-[var(--ring)]">
+          {gids[0] && src(gids[0]) ? (
+            <button type="button" onClick={() => setLightbox(src(gids[0]) ?? null)} aria-label="Open banner preview" className="block w-full cursor-zoom-in focus-visible:outline-none focus-visible:ring-2 focus-visible:ring-inset focus-visible:ring-[var(--ring)]">
               {/* eslint-disable-next-line @next/next/no-img-element */}
-              <img src={cdnImg(previews[gids[0]], 900)} alt="" loading="lazy" decoding="async" className="block w-full h-auto max-h-80 object-contain" />
+              <img src={cdnImg(src(gids[0]), 900)} alt="" loading="lazy" decoding="async" className="block w-full h-auto max-h-80 object-contain" />
             </button>
           ) : (
             <span className="text-xs font-medium" style={{ color: 'var(--text3)' }}>
@@ -205,16 +245,16 @@ export default function ImageMetafield({ multi, value, previews, filenameBase, a
             onDrop={e => { if (reorderable) { e.preventDefault(); dropAt(i) } }}
             style={{ opacity: dragging === i ? 0.4 : 1, transition: 'opacity 0.15s' }}
           >
-            {previews[gid] ? (
+            {src(gid) ? (
               <button
                 type="button"
-                onClick={() => setLightbox(previews[gid])}
+                onClick={() => setLightbox(src(gid) ?? null)}
                 aria-label={`Open image ${i + 1} preview`}
                 className="block rounded-xl focus-visible:outline-none focus-visible:ring-2 focus-visible:ring-[var(--ring)] focus-visible:ring-offset-2"
               >
                 {/* eslint-disable-next-line @next/next/no-img-element */}
                 <img
-                  src={cdnImg(previews[gid], 96)}
+                  src={cdnImg(src(gid), 96)}
                   width={96}
                   height={128}
                   alt=""
