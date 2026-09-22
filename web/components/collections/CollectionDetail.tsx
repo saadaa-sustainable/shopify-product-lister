@@ -45,9 +45,22 @@ function CheckIcon() {
   )
 }
 
+// Smart-collection rule → short chip text, e.g. "Tag = Women Topwear".
+const RELATION: Record<string, string> = {
+  EQUALS: '=', NOT_EQUALS: '≠', GREATER_THAN: '>', LESS_THAN: '<', STARTS_WITH: 'starts with', ENDS_WITH: 'ends with',
+  CONTAINS: 'contains', NOT_CONTAINS: 'does not contain', IS_SET: 'is set', IS_NOT_SET: 'is not set',
+}
+function ruleLabel(r: { column: string; relation: string; condition: string }): string {
+  const col = r.column.toLowerCase().replace(/_/g, ' ')
+  const rel = RELATION[r.relation] ?? r.relation.toLowerCase().replace(/_/g, ' ')
+  return `${col.charAt(0).toUpperCase()}${col.slice(1)} ${rel}${r.condition ? ` ${r.condition}` : ''}`
+}
+
+const PRODUCTS_COLLAPSED = 10
+
 function ImagePlaceholderIcon() {
   return (
-    <svg width="28" height="28" viewBox="0 0 24 24" fill="none" stroke="currentColor" strokeWidth="1.5" strokeLinecap="round" strokeLinejoin="round" aria-hidden="true">
+    <svg width="22" height="22" viewBox="0 0 24 24" fill="none" stroke="currentColor" strokeWidth="1.5" strokeLinecap="round" strokeLinejoin="round" aria-hidden="true">
       <rect x="3" y="3" width="18" height="18" rx="2" /><circle cx="9" cy="9" r="2" /><path d="m21 15-3.1-3.1a2 2 0 0 0-2.8 0L6 21" />
     </svg>
   )
@@ -68,6 +81,8 @@ export default function CollectionDetail({ id, title, onBack }: Props) {
   const [imgBusy, setImgBusy] = useState(false)
   const [imgErr, setImgErr] = useState<string | null>(null)
   const [imgDrop, setImgDrop] = useState(false)
+  const [prodFilter, setProdFilter] = useState<'ALL' | 'ACTIVE' | 'DRAFT'>('ALL')
+  const [showAllProducts, setShowAllProducts] = useState(false)
 
   const load = useCallback(async () => {
     setLoading(true)
@@ -120,6 +135,24 @@ export default function CollectionDetail({ id, title, onBack }: Props) {
         return true
       })
   }, [fields, initial])
+  const changedKeys = useMemo(() => new Set(changed.map(x => x.key)), [changed])
+
+  // Put every field back to its loaded value — no refetch, uploads stay in Shopify Files.
+  function discard() {
+    setFields(prev => prev.map(f => ({ ...f, value: parseMetafieldValue(f.def.type, initial[`${f.def.namespace}.${f.def.key}`] || null) as string | string[] })))
+  }
+
+  // ⌘S / Ctrl+S opens the same confirm dialog as the Save button.
+  useEffect(() => {
+    function onKey(e: KeyboardEvent) {
+      if ((e.metaKey || e.ctrlKey) && e.key.toLowerCase() === 's') {
+        e.preventDefault()
+        if (changed.length && !saving) setConfirmOpen(true)
+      }
+    }
+    window.addEventListener('keydown', onKey)
+    return () => window.removeEventListener('keydown', onKey)
+  }, [changed.length, saving])
 
   async function confirmSave() {
     setConfirmOpen(false)
@@ -222,6 +255,13 @@ export default function CollectionDetail({ id, title, onBack }: Props) {
   const liveUrl = collection ? `https://${STORE_DOMAIN}/collections/${collection.handle}` : '#'
   const adminUrl = collection ? `https://admin.shopify.com/store/${ADMIN_STORE}/collections/${numericId(collection.id)}` : '#'
 
+  const products = collection?.products ?? []
+  const activeCount = products.filter(p => p.status === 'ACTIVE').length
+  const draftCount = products.filter(p => p.status === 'DRAFT').length
+  const filteredProducts = prodFilter === 'ALL' ? products : products.filter(p => p.status === prodFilter)
+  const visibleProducts = showAllProducts ? filteredProducts : filteredProducts.slice(0, PRODUCTS_COLLAPSED)
+  const cardStyle = { background: 'var(--surface)', borderColor: 'var(--border)', boxShadow: 'var(--shadow-sm)' }
+
   return (
     <div className="space-y-5 pb-24">
       {/* Back link */}
@@ -250,145 +290,155 @@ export default function CollectionDetail({ id, title, onBack }: Props) {
 
       {!loading && collection && (
         <motion.div variants={fadeInUp} initial="hidden" animate="visible" className="space-y-4">
-          {/* Summary + products grid */}
-          <div className="grid gap-4 lg:grid-cols-3 items-start">
-            {/* Summary tile */}
-            <div
-              className="lg:col-span-1 rounded-2xl border overflow-hidden flex flex-col"
-              style={{ background: 'var(--surface)', borderColor: 'var(--border)', boxShadow: 'var(--shadow-sm)' }}
+          {/* Header card: image thumb, identity, rules, actions */}
+          <div className="rounded-2xl border p-4 sm:p-5 flex flex-wrap sm:flex-nowrap items-start gap-4" style={cardStyle}>
+            <label
+              onDragOver={e => { e.preventDefault(); setImgDrop(true) }}
+              onDragLeave={() => setImgDrop(false)}
+              onDrop={onImageDrop}
+              className="group/img relative w-20 h-20 shrink-0 rounded-xl overflow-hidden flex items-center justify-center cursor-pointer focus-within:ring-2 focus-within:ring-[var(--ring)]"
+              style={{ background: 'var(--bg-muted)', outline: imgDrop ? '2px dashed var(--brand-primary)' : 'none', outlineOffset: '-3px' }}
+              aria-label={imgBusy ? 'Uploading image…' : collection.image ? 'Change collection image' : 'Add collection image'}
             >
-              <label
-                onDragOver={e => { e.preventDefault(); setImgDrop(true) }}
-                onDragLeave={() => setImgDrop(false)}
-                onDrop={onImageDrop}
-                className="group/img aspect-square relative flex items-center justify-center cursor-pointer transition-colors focus-within:ring-2 focus-within:ring-[var(--ring)] focus-within:ring-inset"
-                style={{ background: 'var(--bg-muted)', outline: imgDrop ? '2px dashed var(--brand-primary)' : 'none', outlineOffset: '-4px' }}
-                aria-label={imgBusy ? 'Uploading image…' : collection.image ? 'Change collection image' : 'Add collection image'}
-              >
-                {collection.image ? (
-                  // eslint-disable-next-line @next/next/no-img-element
-                  <img src={cdnImg(collection.image, 400)} width={400} height={400} alt="" loading="lazy" decoding="async" className="w-full h-full object-contain" />
-                ) : (
-                  <div className="flex flex-col items-center gap-1.5" style={{ color: 'var(--text3)' }}>
-                    <ImagePlaceholderIcon />
-                    <span className="text-xs font-medium">{imgDrop ? 'Drop to upload' : 'Add image: click or drop'}</span>
-                  </div>
-                )}
-                {/* Hover overlay */}
-                <div className="absolute inset-0 flex items-center justify-center opacity-0 transition-opacity duration-200 group-hover/img:opacity-100" style={{ background: 'rgba(0,0,0,0.35)' }}>
-                  <span className="inline-flex items-center gap-1.5 text-xs font-semibold px-3 py-1.5 rounded-lg" style={{ background: 'var(--bg-white)', color: 'var(--text)' }}>
-                    {imgBusy ? (
-                      <Spinner size={13} label="Uploading" />
-                    ) : (
-                      <svg width="13" height="13" viewBox="0 0 24 24" fill="none" stroke="currentColor" strokeWidth="2.2" strokeLinecap="round" strokeLinejoin="round" aria-hidden="true"><path d="M12 5v14M5 12h14" /></svg>
-                    )}
-                    {imgBusy ? 'Uploading…' : imgDrop ? 'Drop to upload' : collection.image ? 'Change image' : 'Add image'}
-                  </span>
-                </div>
-                <span className="absolute top-3 left-3">
-                  <Badge>{collection.isSmart ? 'Smart' : 'Manual'}</Badge>
-                </span>
-                <input type="file" accept="image/*" className="sr-only" onChange={onImagePick} disabled={imgBusy} />
-              </label>
-
-              {imgErr && <p className="px-4 pt-2 text-xs" style={{ color: 'var(--error-text)' }}>{imgErr}</p>}
-
-              <div className="p-4 flex-1 flex flex-col">
-                <div className="flex flex-wrap items-center gap-2">
-                  <h2 className="font-bold text-lg leading-tight" style={{ color: 'var(--text)' }}>{collection.title}</h2>
-                  <HistoryButton area="collections" subjectId={collection.id} title={`${collection.title} — history`} size="sm" />
-                </div>
-                <p className="text-xs mt-1 tabular-nums" style={{ color: 'var(--text3)' }}>{collection.productsCount} products, /{collection.handle}</p>
-                <div className="flex gap-2 mt-auto pt-4">
-                  <a
-                    href={liveUrl}
-                    target="_blank"
-                    rel="noreferrer"
-                    className="flex-1 text-center text-xs font-semibold py-2 rounded-lg border transition-colors hover:opacity-80"
-                    style={{ borderColor: 'var(--border-mid)', color: 'var(--text2)' }}
-                  >
-                    View on store
-                  </a>
-                  <a
-                    href={adminUrl}
-                    target="_blank"
-                    rel="noreferrer"
-                    className="flex-1 text-center text-xs font-semibold py-2 rounded-lg transition-colors hover:opacity-90"
-                    style={{ background: 'var(--warning-bg)', color: 'var(--warning-text)' }}
-                  >
-                    Edit in Shopify
-                  </a>
-                </div>
-              </div>
-            </div>
-
-            {/* Products tile */}
-            <div
-              className="lg:col-span-2 rounded-2xl border p-4 sm:p-5"
-              style={{ background: 'var(--surface)', borderColor: 'var(--border)', boxShadow: 'var(--shadow-sm)' }}
-            >
-              <div className="flex items-baseline justify-between mb-3">
-                <h3 className="text-xs font-bold uppercase tracking-wider" style={{ color: 'var(--text2)' }}>Products in this collection</h3>
-                <span className="text-xs tabular-nums" style={{ color: 'var(--text3)' }}>{collection.productsCount} total</span>
-              </div>
-              {collection.products.length === 0 ? (
-                <p className="text-sm py-6 text-center" style={{ color: 'var(--text3)' }}>No products in this collection.</p>
+              {collection.image ? (
+                // eslint-disable-next-line @next/next/no-img-element
+                <img src={cdnImg(collection.image, 80)} width={80} height={80} alt="" loading="lazy" decoding="async" className="w-full h-full object-cover" />
               ) : (
-                <div className="grid grid-cols-3 sm:grid-cols-4 md:grid-cols-5 gap-2.5">
-                  {collection.products.map(p => (
-                    <a
-                      key={p.id}
-                      href={`https://admin.shopify.com/store/${ADMIN_STORE}/products/${numericId(p.id)}`}
-                      target="_blank"
-                      rel="noreferrer"
-                      className="group block"
-                      title={p.title}
-                    >
-                      <div className="aspect-[3/4] rounded-lg overflow-hidden relative" style={{ background: 'var(--bg-muted)' }}>
-                        {p.image ? (
-                          // eslint-disable-next-line @next/next/no-img-element
-                          <img src={cdnImg(p.image, 160)} width={160} height={213} alt={p.title} loading="lazy" decoding="async" className="w-full h-full object-contain transition-transform duration-300 group-hover:scale-[1.03]" />
-                        ) : (
-                          <div className="w-full h-full flex items-center justify-center text-xs" style={{ color: 'var(--text3)' }}>No image</div>
-                        )}
-                        <span
-                          className="absolute top-1.5 right-1.5 rounded px-1.5 py-0.5 text-xs font-medium"
-                          style={{
-                            /* Tints stacked over an opaque surface: the translucent dark-mode
-                               status backgrounds are illegible over light product images. */
-                            background: p.status === 'ACTIVE' ? 'linear-gradient(var(--success-bg), var(--success-bg)), var(--bg-elevated)' : p.status === 'DRAFT' ? 'linear-gradient(var(--warning-bg), var(--warning-bg)), var(--bg-elevated)' : 'var(--bg-muted)',
-                            color: p.status === 'ACTIVE' ? 'var(--success-text)' : p.status === 'DRAFT' ? 'var(--warning-text)' : 'var(--text3)',
-                          }}
-                          aria-label={`Status: ${p.status}`}
-                        >
-                          {p.status === 'ACTIVE' ? 'Active' : p.status === 'DRAFT' ? 'Draft' : p.status}
-                        </span>
-                      </div>
-                      <p className="text-xs mt-1 leading-tight line-clamp-2 transition-colors group-hover:opacity-100" style={{ color: 'var(--text2)' }}>{p.title}</p>
-                    </a>
+                <span style={{ color: 'var(--text3)' }}><ImagePlaceholderIcon /></span>
+              )}
+              <span
+                className={`absolute inset-x-0 bottom-0 py-0.5 text-center text-[11px] font-semibold transition-opacity ${imgBusy || imgDrop || !collection.image ? 'opacity-100' : 'opacity-0 group-hover/img:opacity-100'}`}
+                style={{ background: 'rgba(0,0,0,0.6)', color: '#fff' }}
+              >
+                {imgBusy ? 'Uploading…' : imgDrop ? 'Drop' : collection.image ? 'Change' : 'Add'}
+              </span>
+              <input type="file" accept="image/*" className="sr-only" onChange={onImagePick} disabled={imgBusy} />
+            </label>
+
+            <div className="flex-1 min-w-0">
+              <div className="flex flex-wrap items-center gap-2">
+                <h2 className="font-bold text-lg leading-tight" style={{ color: 'var(--text)' }}>{collection.title}</h2>
+                <Badge tone="info">{collection.isSmart ? 'Smart' : 'Manual'}</Badge>
+                <HistoryButton area="collections" subjectId={collection.id} title={`${collection.title} — history`} size="sm" />
+              </div>
+              <p className="text-xs mt-1 tabular-nums" style={{ color: 'var(--text3)' }}>
+                /{collection.handle} · Template: {collection.templateSuffix || 'Default'} · {collection.productsCount} products · Updated{' '}
+                {new Date(collection.updatedAt).toLocaleDateString('en-IN', { day: 'numeric', month: 'short', year: 'numeric' })}
+              </p>
+              {collection.ruleSet && collection.ruleSet.rules.length > 0 && (
+                <div className="flex flex-wrap items-center gap-1.5 mt-2">
+                  <span className="text-xs" style={{ color: 'var(--text3)' }}>{collection.ruleSet.appliedDisjunctively ? 'Any of' : 'All of'}</span>
+                  {collection.ruleSet.rules.map((r, i) => (
+                    <span key={i} className="text-xs px-2 py-0.5 rounded-md" style={{ background: 'var(--bg-muted)', color: 'var(--text2)' }}>{ruleLabel(r)}</span>
                   ))}
-                  {collection.productsCount > collection.products.length && (
-                    <div className="aspect-[3/4] rounded-lg flex items-center justify-center text-xs font-semibold tabular-nums" style={{ background: 'var(--bg-muted)', color: 'var(--text3)' }}>
-                      +{collection.productsCount - collection.products.length}
-                    </div>
-                  )}
                 </div>
               )}
+              {imgErr && <p className="text-xs mt-1" style={{ color: 'var(--error-text)' }}>{imgErr}</p>}
+            </div>
+
+            <div className="flex gap-2 w-full sm:w-auto shrink-0">
+              <a
+                href={liveUrl}
+                target="_blank"
+                rel="noreferrer"
+                className="flex-1 sm:flex-none text-center text-xs font-semibold px-3 py-2 rounded-lg border transition-colors hover:opacity-80"
+                style={{ borderColor: 'var(--border-mid)', color: 'var(--text2)' }}
+              >
+                View on store
+              </a>
+              <a
+                href={adminUrl}
+                target="_blank"
+                rel="noreferrer"
+                className="flex-1 sm:flex-none text-center text-xs font-semibold px-3 py-2 rounded-lg transition-colors hover:opacity-90"
+                style={{ background: 'var(--warning-bg)', color: 'var(--warning-text)' }}
+              >
+                Edit in Shopify
+              </a>
             </div>
           </div>
 
-          {/* Metafields panel */}
-          <div
-            className="rounded-2xl border p-4 sm:p-6"
-            style={{ background: 'var(--surface)', borderColor: 'var(--border)', boxShadow: 'var(--shadow-sm)' }}
-          >
+          {/* Metafields: banners first, then content | linked */}
+          <div className="rounded-2xl border p-4 sm:p-6" style={cardStyle}>
             <div className="flex items-baseline justify-between mb-5">
               <h3 className="font-bold text-base" style={{ color: 'var(--text)' }}>Metafields</h3>
-              {changed.length > 0 && (
-                <Badge>{changed.length} unsaved</Badge>
-              )}
+              {changed.length > 0 && <Badge tone="warning">{changed.length} unsaved</Badge>}
             </div>
-            <MetafieldEditor fields={fields} previews={previews} refLabels={refLabels} collectionTitle={collection.title} onFieldChange={onFieldChange} onPreviews={setPreviews} />
+            <MetafieldEditor fields={fields} previews={previews} refLabels={refLabels} collectionTitle={collection.title} changedKeys={changedKeys} onFieldChange={onFieldChange} onPreviews={setPreviews} />
+          </div>
+
+          {/* Products: first 10, expandable, Active/Draft filter */}
+          <div className="rounded-2xl border p-4 sm:p-5" style={cardStyle}>
+            <div className="flex flex-wrap items-center gap-2 mb-3">
+              <h3 className="text-xs font-bold uppercase tracking-wider" style={{ color: 'var(--text2)' }}>Products</h3>
+              <span className="text-xs tabular-nums" style={{ color: 'var(--text3)' }}>
+                {collection.productsCount} total{collection.productsCount > products.length ? `, first ${products.length} loaded` : ''}
+              </span>
+              <div className="ml-auto flex gap-1" role="group" aria-label="Filter products by status">
+                {([['ALL', 'All', products.length], ['ACTIVE', 'Active', activeCount], ['DRAFT', 'Draft', draftCount]] as const).map(([k, label, n]) => (
+                  <button
+                    key={k}
+                    type="button"
+                    onClick={() => setProdFilter(k)}
+                    aria-pressed={prodFilter === k}
+                    className="text-xs font-medium px-2.5 py-1 rounded-lg border tabular-nums transition-colors"
+                    style={prodFilter === k
+                      ? { background: 'var(--text)', color: 'var(--bg-base)', borderColor: 'var(--text)' }
+                      : { borderColor: 'var(--border)', color: 'var(--text2)' }}
+                  >
+                    {label} {n}
+                  </button>
+                ))}
+              </div>
+            </div>
+            {filteredProducts.length === 0 ? (
+              <p className="text-sm py-6 text-center" style={{ color: 'var(--text3)' }}>No products{prodFilter === 'ALL' ? ' in this collection' : ` with status ${prodFilter.toLowerCase()}`}.</p>
+            ) : (
+              <div className="grid grid-cols-3 sm:grid-cols-5 lg:grid-cols-10 gap-2.5">
+                {visibleProducts.map(p => (
+                  <a
+                    key={p.id}
+                    href={`https://admin.shopify.com/store/${ADMIN_STORE}/products/${numericId(p.id)}`}
+                    target="_blank"
+                    rel="noreferrer"
+                    className="group block"
+                    title={p.title}
+                  >
+                    <div className="aspect-[3/4] rounded-lg overflow-hidden relative" style={{ background: 'var(--bg-muted)' }}>
+                      {p.image ? (
+                        // eslint-disable-next-line @next/next/no-img-element
+                        <img src={cdnImg(p.image, 160)} width={160} height={213} alt={p.title} loading="lazy" decoding="async" className="w-full h-full object-contain transition-transform duration-300 group-hover:scale-[1.03]" />
+                      ) : (
+                        <div className="w-full h-full flex items-center justify-center text-xs" style={{ color: 'var(--text3)' }}>No image</div>
+                      )}
+                      <span
+                        className="absolute top-1.5 right-1.5 rounded px-1.5 py-0.5 text-xs font-medium"
+                        style={{
+                          /* Tints stacked over an opaque surface: the translucent dark-mode
+                             status backgrounds are illegible over light product images. */
+                          background: p.status === 'ACTIVE' ? 'linear-gradient(var(--success-bg), var(--success-bg)), var(--bg-elevated)' : p.status === 'DRAFT' ? 'linear-gradient(var(--warning-bg), var(--warning-bg)), var(--bg-elevated)' : 'var(--bg-muted)',
+                          color: p.status === 'ACTIVE' ? 'var(--success-text)' : p.status === 'DRAFT' ? 'var(--warning-text)' : 'var(--text3)',
+                        }}
+                        aria-label={`Status: ${p.status}`}
+                      >
+                        {p.status === 'ACTIVE' ? 'Active' : p.status === 'DRAFT' ? 'Draft' : p.status}
+                      </span>
+                    </div>
+                    <p className="text-xs mt-1 leading-tight line-clamp-2" style={{ color: 'var(--text2)' }}>{p.title}</p>
+                  </a>
+                ))}
+              </div>
+            )}
+            {filteredProducts.length > PRODUCTS_COLLAPSED && (
+              <button
+                type="button"
+                onClick={() => setShowAllProducts(v => !v)}
+                className="mt-3 w-full text-xs font-semibold py-2 rounded-lg border transition-colors hover:opacity-80"
+                style={{ borderColor: 'var(--border-mid)', color: 'var(--text2)' }}
+              >
+                {showAllProducts ? 'Show fewer' : `Show all ${filteredProducts.length}`}
+              </button>
+            )}
           </div>
         </motion.div>
       )}
@@ -402,24 +452,24 @@ export default function CollectionDetail({ id, title, onBack }: Props) {
             style={{ background: 'var(--bg-base)', borderColor: 'var(--border)' }}
           >
             <div className="max-w-6xl mx-auto px-4 py-2.5 flex flex-wrap items-center gap-2 sm:gap-3">
-              <span className="text-xs" style={{ color: 'var(--text3)' }}>
-                {changed.length > 0 ? `${changed.length} field${changed.length === 1 ? '' : 's'} ready to write` : saved ? 'All changes saved' : 'No changes'}
-              </span>
-              {saved && changed.length === 0 && (
+              {changed.length > 0 ? (
+                <div className="flex flex-wrap items-center gap-1.5 min-w-0">
+                  <span className="text-xs" style={{ color: 'var(--text3)' }}>Unsaved:</span>
+                  {changed.slice(0, 3).map(x => <Badge key={x.key} tone="warning">{x.f.def.name}</Badge>)}
+                  {changed.length > 3 && <span className="text-xs" style={{ color: 'var(--text3)' }}>+{changed.length - 3} more</span>}
+                </div>
+              ) : saved ? (
                 <span className="inline-flex items-center gap-1 text-xs font-medium" style={{ color: 'var(--success-text)' }}>
                   <CheckIcon />
-                  Saved
+                  All changes saved
                 </span>
+              ) : (
+                <span className="text-xs" style={{ color: 'var(--text3)' }}>No changes</span>
               )}
               <div className="ml-auto flex flex-wrap items-center justify-end gap-2">
                 {changed.length > 0 && (
-                  <Button
-                    variant="secondary"
-                    size="sm"
-                    onClick={load}
-                    disabled={saving}
-                  >
-                    Clear changes
+                  <Button variant="secondary" size="sm" onClick={discard} disabled={saving}>
+                    Discard
                   </Button>
                 )}
                 <Button
@@ -428,6 +478,7 @@ export default function CollectionDetail({ id, title, onBack }: Props) {
                   onClick={() => setConfirmOpen(true)}
                   disabled={saving || changed.length === 0}
                   loading={saving}
+                  title="Save (⌘S)"
                 >
                   {saving ? 'Saving…' : 'Save metafields'}
                 </Button>

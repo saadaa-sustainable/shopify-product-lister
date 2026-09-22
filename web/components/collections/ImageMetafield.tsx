@@ -16,6 +16,8 @@ interface Props {
   // filenameBase: name uploaded files get (e.g. "Women Cotton Pant desktop").
   // Multi-image fields append a 1-based index.
   filenameBase?: string
+  // aspect: set for banner fields — single image shown full width at its own ratio; `aspect` sizes the empty slot.
+  aspect?: string
   onChange: (value: string | string[], newPreviews: Record<string, string>) => void
 }
 
@@ -26,7 +28,7 @@ interface UndoEntry {
   timer: ReturnType<typeof setTimeout>
 }
 
-export default function ImageMetafield({ multi, value, previews, filenameBase, onChange }: Props) {
+export default function ImageMetafield({ multi, value, previews, filenameBase, aspect, onChange }: Props) {
   const [uploading, setUploading] = useState(false)
   const [error, setError] = useState<string | null>(null)
   const [undos, setUndos] = useState<UndoEntry[]>([])
@@ -150,9 +152,42 @@ export default function ImageMetafield({ multi, value, previews, filenameBase, o
   }
 
   const reorderable = multi && gids.length > 1
+  const banner = Boolean(aspect) && !multi
 
   return (
     <div className="space-y-2.5">
+      {banner ? (
+        <div
+          className="relative rounded-xl border overflow-hidden flex items-center justify-center"
+          style={{ aspectRatio: gids[0] && previews[gids[0]] ? undefined : aspect, background: dropping ? 'var(--brand-tint)' : 'var(--bg-muted)', borderColor: dropping ? 'var(--brand-primary)' : 'var(--border)' }}
+          onDragOver={e => { e.preventDefault(); setDropping(true) }}
+          onDragLeave={e => { if (!e.currentTarget.contains(e.relatedTarget as Node)) setDropping(false) }}
+          onDrop={onDropFiles}
+        >
+          {gids[0] && previews[gids[0]] ? (
+            <button type="button" onClick={() => setLightbox(previews[gids[0]])} aria-label="Open banner preview" className="block w-full cursor-zoom-in focus-visible:outline-none focus-visible:ring-2 focus-visible:ring-inset focus-visible:ring-[var(--ring)]">
+              {/* eslint-disable-next-line @next/next/no-img-element */}
+              <img src={cdnImg(previews[gids[0]], 900)} alt="" loading="lazy" decoding="async" className="block w-full h-auto max-h-80 object-contain" />
+            </button>
+          ) : (
+            <span className="text-xs font-medium" style={{ color: 'var(--text3)' }}>
+              {uploading ? 'Uploading…' : dropping ? 'Drop here' : gids[0] ? 'Saved image (no preview)' : 'No image. Drop one here or click Add.'}
+            </span>
+          )}
+          <div className="absolute bottom-2 right-2 flex gap-1.5">
+            <label className="inline-flex items-center gap-1.5 min-h-9 px-3 rounded-lg text-xs font-semibold cursor-pointer shadow focus-within:ring-2 focus-within:ring-[var(--ring)]" style={{ background: 'var(--bg-white)', color: 'var(--text)' }}>
+              {uploading && <Spinner size={13} label="Uploading image" />}
+              {gids[0] ? 'Replace' : 'Add'}
+              <input type="file" accept="image/*" className="sr-only" onChange={onPick} disabled={uploading} />
+            </label>
+            {gids[0] && (
+              <button type="button" onClick={() => removeAt(gids[0])} className="min-h-9 px-3 rounded-lg text-xs font-semibold shadow focus-visible:outline-none focus-visible:ring-2 focus-visible:ring-[var(--ring)]" style={{ background: 'var(--destructive-surface)', color: 'var(--destructive-foreground)' }}>
+                Remove
+              </button>
+            )}
+          </div>
+        </div>
+      ) : (
       <div
         className="flex flex-wrap gap-2.5"
         onDragOver={e => { if (dragIndex.current == null) { e.preventDefault(); setDropping(true) } }}
@@ -232,6 +267,7 @@ export default function ImageMetafield({ multi, value, previews, filenameBase, o
           <input type="file" accept="image/*" multiple={multi} className="sr-only" onChange={onPick} disabled={uploading} />
         </label>
       </div>
+      )}
 
       {reorderable && <p className="text-xs" style={{ color: 'var(--text3)' }}>Drag images or use the arrow buttons to reorder. Open an image to enlarge it.</p>}
       <p className="sr-only" role="status" aria-live="polite">{reorderAnnouncement}</p>
