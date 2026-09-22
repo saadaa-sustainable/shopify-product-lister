@@ -74,6 +74,25 @@ export default function StepUploadShopify() {
   const total = state.rows.length
   const pct = total ? Math.min(100, Math.round((doneRows / total) * 100)) : 0
 
+  // Rows the duplicate check flagged, by sheet order. The checker echoes the title it was given
+  // (row.product_name trimmed), so a case-insensitive title match maps a conflict back to its row.
+  const duplicateRowIdxs = (() => {
+    if (!conflicts.length) return [] as number[]
+    const flagged = new Set(conflicts.map(c => c.title.trim().toLowerCase()))
+    return state.rows
+      .map((row, i) => (flagged.has((row.product_name ?? '').trim().toLowerCase()) ? i : -1))
+      .filter(i => i >= 0)
+  })()
+  const remainingAfterSkip = total - duplicateRowIdxs.length
+
+  /** Drops the duplicate rows from the batch and goes straight to the upload confirmation for the rest. */
+  function skipDuplicatesAndUpload() {
+    dispatch({ type: 'REMOVE_ROWS', rowIdxs: duplicateRowIdxs })
+    setConflicts([])
+    setCheckDone(true)
+    setShowConfirm(true)
+  }
+
   async function runDuplicateCheck() {
     setChecking(true)
     setConflicts([])
@@ -458,22 +477,37 @@ export default function StepUploadShopify() {
                 style={{ borderColor: 'color-mix(in srgb, var(--error-mid) 35%, transparent)', background: 'var(--error-bg)' }}
               >
                 <p className="text-sm font-semibold mb-2" style={{ color: 'var(--error-text)' }}>
-                  Upload blocked. {conflicts.length} duplicate{conflicts.length > 1 ? 's' : ''} found
+                  {conflicts.length} duplicate{conflicts.length > 1 ? 's' : ''} found
                 </p>
-                <p className="text-xs mb-3" style={{ color: 'var(--text-tertiary)' }}>These products already exist in Shopify:</p>
+                <p className="text-xs mb-3" style={{ color: 'var(--text-tertiary)' }}>
+                  {remainingAfterSkip > 0
+                    ? 'These products already exist in Shopify. Skip them and the rest of the sheet uploads as normal:'
+                    : 'Every product in this sheet already exists in Shopify:'}
+                </p>
                 <div className="space-y-1.5">
                   {conflicts.map((c, i) => (
                     <VariantRow key={i} title={c.title} conflictingSku={c.conflictingSku} reason={c.reason} />
                   ))}
                 </div>
-                <Button
-                  variant="secondary"
-                  size="sm"
-                  className="mt-3"
-                  onClick={() => { setCheckDone(false); setConflicts([]) }}
-                >
-                  Re-check
-                </Button>
+                <div className="mt-3 flex flex-wrap gap-2">
+                  {remainingAfterSkip > 0 && (
+                    <Button size="sm" onClick={skipDuplicatesAndUpload}>
+                      Skip {duplicateRowIdxs.length} duplicate{duplicateRowIdxs.length > 1 ? 's' : ''} and upload the other {remainingAfterSkip}
+                    </Button>
+                  )}
+                  <Button
+                    variant="secondary"
+                    size="sm"
+                    onClick={() => { setCheckDone(false); setConflicts([]) }}
+                  >
+                    Re-check
+                  </Button>
+                  {remainingAfterSkip === 0 && (
+                    <Button variant="secondary" size="sm" onClick={() => dispatch({ type: 'RESET' })}>
+                      Choose another file
+                    </Button>
+                  )}
+                </div>
               </motion.div>
             )}
 

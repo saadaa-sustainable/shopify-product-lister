@@ -54,6 +54,7 @@ type Action =
   | { type: 'SET_GENERATED_SKUS'; skus: Record<number, Record<string, string>> }
   | { type: 'EDIT_SKU'; rowIdx: number; size: string; sku: string }
   | { type: 'SET_TEMPLATE_SUFFIX'; rowIdx: number; suffix: string }
+  | { type: 'REMOVE_ROWS'; rowIdxs: number[] }
   | { type: 'RESET' }
 
 const initial: WizardState = {
@@ -67,7 +68,7 @@ const initial: WizardState = {
   sheetLogStatus: null,
 }
 
-function reducer(state: WizardState, action: Action): WizardState {
+export function reducer(state: WizardState, action: Action): WizardState {
   switch (action.type) {
     case 'LOAD_FILE':
       return { ...initial, filename: action.filename, rows: action.rows }
@@ -114,6 +115,35 @@ function reducer(state: WizardState, action: Action): WizardState {
         uploadResults: null,
         keptOutcomes: kept,
         sheetLogStatus: null,
+      }
+    }
+    case 'REMOVE_ROWS': {
+      // Drops the given rows (0-based) and closes the gaps in everything keyed by row index —
+      // templateSuffixes / generatedSkus (keyed by rowIdx) and validation (keyed by sheet row = idx + 2).
+      // Used by the duplicate check to skip rows that already exist in Shopify and upload the rest.
+      const drop = new Set(action.rowIdxs)
+      if (!drop.size) return state
+      const survivors = state.rows.map((_, i) => i).filter(i => !drop.has(i))
+      const nextIdx = new Map(survivors.map((original, next) => [original, next]))
+      const templateSuffixes: Record<number, string> = {}
+      const generatedSkus: WizardState['generatedSkus'] = {}
+      survivors.forEach((original, next) => {
+        const suffix = state.templateSuffixes[original]
+        if (suffix !== undefined) templateSuffixes[next] = suffix
+        const skus = state.generatedSkus[original]
+        if (skus !== undefined) generatedSkus[next] = skus
+      })
+      const validation = state.validation === null ? null
+        : state.validation
+            .filter(r => nextIdx.has(r.row - 2))
+            .map(r => ({ ...r, row: (nextIdx.get(r.row - 2) as number) + 2 }))
+      return {
+        ...state,
+        rows: survivors.map(i => state.rows[i]),
+        templateSuffixes,
+        generatedSkus,
+        validation,
+        uploadResults: null,
       }
     }
     case 'RESET':
