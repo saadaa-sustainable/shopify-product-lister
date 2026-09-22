@@ -4,7 +4,7 @@ import { useCallback, useState } from 'react'
 import { History, ChevronDown, ChevronUp, RotateCcw } from 'lucide-react'
 import { Modal } from '@/components/ui/Modal'
 import { Spinner } from '@/components/ui'
-import type { HistoryArea, HistoryImageChange, ListerHistoryEntry } from '@/lib/lister-history'
+import { imagesFromChangeLines, type HistoryArea, type HistoryImageChange, type ListerHistoryEntry } from '@/lib/lister-history'
 import { cdnImg } from '@/lib/cdn'
 
 const stamp = (iso: string) =>
@@ -36,8 +36,8 @@ function Thumbs({ urls, faded }: { urls: string[]; faded?: boolean }) {
 }
 
 /** One image field: what it held before the save → what it holds after. */
-function ImageChange({ c }: { c: HistoryImageChange }) {
-  const verb = !c.after.length ? 'Removed' : !c.before.length ? 'Added' : 'Replaced'
+function ImageChange({ c, legacy }: { c: HistoryImageChange; legacy?: boolean }) {
+  const verb = legacy ? 'Set to' : !c.after.length ? 'Removed' : !c.before.length ? 'Added' : 'Replaced'
   return (
     <div className="rounded-xl border p-2.5" style={{ borderColor: 'var(--border-soft)' }}>
       <p className="mb-1.5 text-[11.5px] font-semibold text-[var(--text-secondary)]">
@@ -53,7 +53,7 @@ function ImageChange({ c }: { c: HistoryImageChange }) {
         {c.before.length > 0 && c.after.length > 0 && <span aria-hidden className="text-[var(--text-mid)]">→</span>}
         {c.after.length > 0 && (
           <div>
-            <p className="mb-1 text-[10.5px] uppercase tracking-wide text-[var(--text-mid)]">After</p>
+            {!legacy && <p className="mb-1 text-[10.5px] uppercase tracking-wide text-[var(--text-mid)]">After</p>}
             <Thumbs urls={c.after} />
           </div>
         )}
@@ -121,7 +121,10 @@ export function HistoryButton({ area, subjectId, title, size = 'md' }: Props) {
           <ul className="max-h-[60vh] divide-y overflow-y-auto rounded-xl border" style={{ borderColor: 'var(--border-soft)' }}>
             {entries.map(h => {
               const isOpen = expanded === h.id
-              const oneLine = h.changes.length === 1 && h.changes[0].length < 110
+              // Older entries have no `images`: pull thumbnails out of their "field: <url>" lines.
+              const legacy = !h.images?.length
+              const { images, rest } = legacy ? imagesFromChangeLines(h.changes) : { images: h.images ?? [], rest: h.changes }
+              const oneLine = rest.length === 1 && rest[0].length < 110
               return (
                 <li key={h.id} style={{ borderColor: 'var(--border-soft)' }}>
                   <button type="button" onClick={() => setExpanded(isOpen ? null : h.id)} aria-expanded={isOpen}
@@ -130,24 +133,26 @@ export function HistoryButton({ area, subjectId, title, size = 'md' }: Props) {
                     <span className="text-[12px] font-semibold text-[var(--text-primary)]">{h.by}</span>
                     <span className="rounded-full bg-[var(--bg-muted)] px-2 py-0.5 text-[11px] font-semibold text-[var(--text-secondary)]">{h.action}</span>
                     {h.subject && <span className="truncate text-[11.5px] text-[var(--text-mid)]">{h.subject}</span>}
-                    {h.images && h.images.length > 0 && !isOpen && (
-                      <span className="flex items-center gap-1" aria-label={`${h.images.length} image change(s)`}>
-                        {h.images.flatMap(c => (c.after.length ? c.after : c.before).slice(0, 1)).slice(0, 3).map(u => (
+                    {images.length > 0 && !isOpen && (
+                      <span className="flex items-center gap-1" aria-label={`${images.length} image change(s)`}>
+                        {images.flatMap(c => (c.after.length ? c.after : c.before).slice(0, 1)).slice(0, 3).map(u => (
                           // eslint-disable-next-line @next/next/no-img-element
                           <img key={u} src={cdnImg(u, 32)} alt="" width={32} height={22} loading="lazy" className="h-[22px] w-8 rounded object-cover" />
                         ))}
                       </span>
                     )}
                     <span className="ml-auto text-[var(--text-mid)]">{isOpen ? <ChevronUp size={14} aria-hidden /> : <ChevronDown size={14} aria-hidden />}</span>
-                    {!isOpen && oneLine && <span className="w-full truncate text-[12px] text-[var(--text-secondary)]">{h.changes[0]}</span>}
+                    {!isOpen && oneLine && <span className="w-full truncate text-[12px] text-[var(--text-secondary)]">{rest[0]}</span>}
                   </button>
                   {isOpen && (
                     <div className="space-y-2 px-4 pb-3">
-                      <ul className="list-disc space-y-0.5 pl-5 text-[12px] text-[var(--text-secondary)]">
-                        {h.changes.map((c, i) => <li key={i} className="break-words">{c}</li>)}
-                      </ul>
-                      {h.images && h.images.length > 0 && (
-                        <div className="grid gap-2 sm:grid-cols-2">{h.images.map((c, i) => <ImageChange key={i} c={c} />)}</div>
+                      {rest.length > 0 && (
+                        <ul className="list-disc space-y-0.5 pl-5 text-[12px] text-[var(--text-secondary)]">
+                          {rest.map((c, i) => <li key={i} className="break-words">{c}</li>)}
+                        </ul>
+                      )}
+                      {images.length > 0 && (
+                        <div className="grid gap-2 sm:grid-cols-2">{images.map((c, i) => <ImageChange key={i} c={c} legacy={legacy} />)}</div>
                       )}
                       {h.role && <p className="text-[11px] text-[var(--text-mid)]">Role: {h.role}</p>}
                     </div>
