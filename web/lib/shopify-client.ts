@@ -577,7 +577,11 @@ export class ShopifyClient {
       `mutation FileCreate($files: [FileCreateInput!]!) {
         fileCreate(files: $files) { files { id } userErrors { message } }
       }`,
-      { files: [{ originalSource: target.resourceUrl, contentType: 'IMAGE', filename: opts.filename, duplicateResolutionMode: 'REPLACE' }] },
+      // APPEND_UUID, never REPLACE: REPLACE overwrote the existing file in place and returned the SAME id, so
+      // re-uploading a collection banner went live immediately (skipping Save, the confirm step, the change
+      // log and the email) and the metafield value never changed — Save stayed disabled on "No changes".
+      // Callers pass a timestamped name (metafieldFileName), so the UUID suffix only appears on a true clash.
+      { files: [{ originalSource: target.resourceUrl, contentType: 'IMAGE', filename: opts.filename, duplicateResolutionMode: 'APPEND_UUID' }] },
     )
     const fileId = created.fileCreate.files[0]?.id
     if (!fileId) throw new Error('fileCreate failed: ' + JSON.stringify(created.fileCreate.userErrors))

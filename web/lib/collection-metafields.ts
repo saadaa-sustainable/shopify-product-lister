@@ -92,3 +92,20 @@ export function parseMetafieldValue(type: string, raw: string | null): unknown {
   }
   return raw ?? ''
 }
+
+/**
+ * File name for an image uploaded into a collection metafield, e.g.
+ * "Airy Linen Collection desktop 20260922-1819.webp" (multi-image fields add a 1-based index before the stamp).
+ * The timestamp makes every upload a NEW Shopify file, so the metafield value changes and Save is what puts it
+ * live; a fixed name let the upload overwrite the live file in place. Falls back to the picked file's own name.
+ */
+export function metafieldFileName(opts: { base?: string; originalName: string; multi: boolean; index: number; now?: Date }): string {
+  const d = opts.now ?? new Date()
+  const p2 = (n: number) => String(n).padStart(2, '0')
+  const stamp = `${d.getFullYear()}${p2(d.getMonth() + 1)}${p2(d.getDate())}-${p2(d.getHours())}${p2(d.getMinutes())}`
+  const root = opts.base
+    ? (opts.multi ? `${opts.base} ${opts.index + 1}` : opts.base)
+    : opts.originalName.replace(/\.[^.]+$/, '')
+  const safe = root.replace(/[^\w\s-]/g, '').replace(/\s+/g, ' ').trim() || 'image'
+  return `${safe} ${stamp}.webp`
+}
