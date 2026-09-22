@@ -617,18 +617,32 @@ function AddDialog({ open, rows, into, onClose, onAdd, onUploadImage }: {
             </label>
             <div>
               <span className="mb-1 block text-xs font-semibold">Image</span>
-              <label className="inline-flex cursor-pointer items-center gap-2 rounded-lg border border-dashed px-3 py-2 text-xs"
-                style={{ borderColor: 'var(--border-primary)' }}>
-                {uploading ? <Spinner size={14} /> : imageRef ? 'Image ready' : 'Choose file'}
-                <input type="file" accept="image/*" hidden onChange={async e => {
-                  const f = e.target.files?.[0]; e.target.value = ''
-                  if (!f) return
-                  setUploading(true)
-                  const ref = await onUploadImage(f)
-                  if (ref) setImageRef(ref)
-                  setUploading(false)
-                }} />
-              </label>
+              {/* Show the uploaded image itself — "Image ready" alone gave no way to check it was the right one. */}
+              <div className="flex items-center gap-3">
+                {imageRef && shopImageUrl(imageRef) && (
+                  // eslint-disable-next-line @next/next/no-img-element
+                  <img src={shopImageUrl(imageRef)} alt="Uploaded image" width={48} height={64}
+                    className="h-16 w-12 shrink-0 rounded-lg border object-cover" style={{ borderColor: 'var(--border-primary)', background: 'var(--bg-muted)' }} />
+                )}
+                <label className="inline-flex cursor-pointer items-center gap-2 rounded-lg border border-dashed px-3 py-2 text-xs"
+                  style={{ borderColor: 'var(--border-primary)' }}>
+                  {uploading ? <Spinner size={14} /> : imageRef ? 'Replace image' : 'Choose file'}
+                  <input type="file" accept="image/*" hidden onChange={async e => {
+                    const f = e.target.files?.[0]; e.target.value = ''
+                    if (!f) return
+                    setUploading(true)
+                    const ref = await onUploadImage(f)
+                    if (ref) setImageRef(ref)
+                    setUploading(false)
+                  }} />
+                </label>
+                {imageRef && !uploading && (
+                  <button type="button" onClick={() => setImageRef('')}
+                    className="text-xs font-semibold hover:opacity-75" style={{ color: 'var(--error-text)' }}>
+                    Remove
+                  </button>
+                )}
+              </div>
             </div>
           </>
         )}
