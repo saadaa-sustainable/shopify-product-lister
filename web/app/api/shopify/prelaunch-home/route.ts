@@ -112,7 +112,8 @@ export async function POST(req: NextRequest) {
     const where = changed.map(p => p.title).join(', ')
     logChange(user.name, user.role,
       body.action === 'add' ? 'Home Page Pills — code added' : 'Home Page Pills — code removed',
-      `${code} ${body.action === 'add' ? 'added to' : 'removed from'} ${changed.length} pill(s): ${where}`)
+      `${code} ${body.action === 'add' ? 'added to' : 'removed from'} ${changed.length} pill(s): ${where}`,
+      { history: { area: 'prelaunch', subject: `Home page · ${code}` } })
 
     return NextResponse.json({ ok: true, code, changed: summarize(changed), pills: summarize(listPills(doc)) })
   } catch (e) {

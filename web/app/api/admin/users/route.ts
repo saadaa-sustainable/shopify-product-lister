@@ -50,7 +50,8 @@ export async function POST(req: NextRequest) {
   }
 
   await addAuthUser({ email, name, role, invitedBy: caller.email, notes: String(b.notes ?? '').trim(), status })
-  void logChange(caller.name, caller.role, 'Member invited', `${name} (${email}) as ${role}${status === 'deactivated' ? ' · deactivated' : ''}`)
+  void logChange(caller.name, caller.role, 'Member invited', `${name} (${email}) as ${role}${status === 'deactivated' ? ' · deactivated' : ''}`,
+    { history: { area: 'users', subjectId: email, subject: name } })
 
   const mailed = status === 'active'
     ? await sendInvite({ to: email, name, role, invitedBy: caller.name, loginUrl: `${req.nextUrl.origin}/login` })
@@ -101,7 +102,8 @@ export async function PATCH(req: NextRequest) {
     await updateAuthUserNotes(email, String(b.notes).trim()); changes.push('notes updated')
   }
 
-  if (changes.length) void logChange(caller.name, caller.role, 'Member updated', `${member.name} (${email}): ${changes.join(', ')} — ${reason}`)
+  if (changes.length) void logChange(caller.name, caller.role, 'Member updated', `${member.name} (${email}): ${changes.join(', ')} — ${reason}`,
+    { history: { area: 'users', subjectId: email, subject: member.name, changes: [...changes, `Reason: ${reason}`] } })
   return NextResponse.json({ ok: true, changes })
 }
 
@@ -123,7 +125,8 @@ export async function DELETE(req: NextRequest) {
   }
 
   await removeAuthUser(email)
-  void logChange(caller.name, caller.role, 'Member removed', `${member.name} (${email})`)
+  void logChange(caller.name, caller.role, 'Member removed', `${member.name} (${email})`,
+    { history: { area: 'users', subjectId: email, subject: member.name } })
   void sendEmail(`Team member removed: ${member.name}`, 'Team member removed', [
     { label: 'Name', value: member.name }, { label: 'Email', value: email }, { label: 'Role', value: member.role },
     { label: 'Removed by', value: caller.name }, { label: 'Time', value: when() },

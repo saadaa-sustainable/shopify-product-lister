@@ -14,6 +14,7 @@ import { useToast } from '@/components/ui/Toast'
 import { fadeInUp } from '@/lib/motion'
 import { cdnImg } from '@/lib/cdn'
 import MetafieldEditor, { type FieldState } from './MetafieldEditor'
+import { HistoryButton } from '@/components/history/HistoryButton'
 
 interface Props {
   id: string
@@ -292,7 +293,10 @@ export default function CollectionDetail({ id, title, onBack }: Props) {
               {imgErr && <p className="px-4 pt-2 text-xs" style={{ color: 'var(--error-text)' }}>{imgErr}</p>}
 
               <div className="p-4 flex-1 flex flex-col">
-                <h2 className="font-bold text-lg leading-tight" style={{ color: 'var(--text)' }}>{collection.title}</h2>
+                <div className="flex flex-wrap items-center gap-2">
+                  <h2 className="font-bold text-lg leading-tight" style={{ color: 'var(--text)' }}>{collection.title}</h2>
+                  <HistoryButton area="collections" subjectId={collection.id} title={`${collection.title} — history`} size="sm" />
+                </div>
                 <p className="text-xs mt-1 tabular-nums" style={{ color: 'var(--text3)' }}>{collection.productsCount} products, /{collection.handle}</p>
                 <div className="flex gap-2 mt-auto pt-4">
                   <a

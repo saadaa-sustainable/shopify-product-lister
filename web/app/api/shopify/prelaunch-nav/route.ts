@@ -220,7 +220,7 @@ export async function POST(req: NextRequest) {
     }
 
     await saveDrafts(client, shopId, next)
-    logChange(user.name, user.role, 'Storefront Nav — drawer menu', note)
+    logChange(user.name, user.role, 'Storefront Nav — drawer menu', note, { history: { area: 'prelaunch', subject: 'Drawer menu' } })
     if (!tree) tree = navTree((await readSettings(client)).section)
     return NextResponse.json({ ok: true, drafts: next, tree, note })
   } catch (e) {

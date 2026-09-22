@@ -1,4 +1,5 @@
 import AppShell from '@/components/AppShell'
+import { HistoryButton } from '@/components/history/HistoryButton'
 import { getSessionUser } from '@/lib/auth'
 import { redirect } from 'next/navigation'
 
@@ -14,6 +15,7 @@ export default async function PrelaunchPricingLayout({ children }: { children: R
       subtitle="Display-only launch prices by style tag"
       user={user}
       current="prelaunch-pricing"
+      headerActions={<HistoryButton area="prelaunch" title="Pre-Launch history" />}
     >
       {children}
     </AppShell>

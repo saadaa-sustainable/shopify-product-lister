@@ -63,6 +63,7 @@ export async function POST(req: NextRequest) {
     await logChange(
       user.name, user.role, 'Master: add value',
       `${row.kind}: ${row.label} (${row.code}) — ${row.added_reason}`,
+      { history: { area: 'product_master', subject: `${row.kind}: ${row.label}` } },
     ).catch(() => {})
     return NextResponse.json({ value: row, productsTouched })
   } catch (e) {
@@ -81,6 +82,7 @@ export async function PATCH(req: NextRequest) {
     await logChange(
       user.name, user.role, 'Master: deactivate value',
       `${row.kind}: ${row.label} — ${row.deactivated_reason}`,
+      { history: { area: 'product_master', subject: `${row.kind}: ${row.label}` } },
     ).catch(() => {})
     return NextResponse.json({ value: row, productsTouched })
   } catch (e) {

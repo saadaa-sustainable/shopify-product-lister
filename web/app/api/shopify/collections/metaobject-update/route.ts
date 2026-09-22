@@ -23,7 +23,8 @@ export async function POST(req: NextRequest) {
     }
 
     const caller = await getSessionUser()
-    logChange(caller?.name ?? 'Unknown', caller?.role ?? '', 'Metaobject Updated', `"${r.displayName}" — ${body.id}`)
+    logChange(caller?.name ?? 'Unknown', caller?.role ?? '', 'Metaobject Updated', `"${r.displayName}" — ${body.id}`,
+      { history: { area: 'collections', subjectId: body.id, subject: r.displayName } })
 
     return NextResponse.json({ displayName: r.displayName })
   } catch (e) {

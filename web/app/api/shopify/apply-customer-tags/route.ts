@@ -92,6 +92,7 @@ export async function POST(req: NextRequest) {
       caller?.role ?? '',
       'Customer Tags Updated',
       `"${who}" — +${newTagsApplied.length} tag(s): ${newTagsApplied.join(', ') || '(already present)'}`,
+      { history: { area: 'customer_tags', subject: who } },
     )
 
     return NextResponse.json({

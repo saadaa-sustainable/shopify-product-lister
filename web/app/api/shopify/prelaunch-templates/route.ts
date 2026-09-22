@@ -2,6 +2,7 @@ import { NextResponse } from 'next/server'
 import { clientFromEnv } from '@/lib/shopify-client'
 import { getSessionUser } from '@/lib/auth'
 import { mainTheme, readThemeFiles, writeThemeFile } from '@/lib/theme-file'
+import { logChange } from '@/lib/change-log'
 
 export const runtime = 'nodejs'
 
@@ -119,6 +120,11 @@ export async function POST(req: Request) {
   if (Buffer.byteLength(next, 'utf8') > SIZE_LIMIT)
     return NextResponse.json({ error: `${file} would exceed Shopify's 256KB file limit` }, { status: 409 })
 
-  if (next !== body) await writeThemeFile(client, theme.id, file, next)
+  if (next !== body) {
+    await writeThemeFile(client, theme.id, file, next)
+    void logChange(user.name, user.role, on ? 'Pre-launch override enabled' : 'Pre-launch override disabled',
+      `${file} — pre-launch prices ${on ? 'now honoured' : 'no longer honoured'} on this template`,
+      { history: { area: 'prelaunch', subject: `Template · ${file}` } })
+  }
   return NextResponse.json({ file, status: statusOf(next) })
 }
