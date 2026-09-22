@@ -44,6 +44,7 @@ export interface CollectionProduct {
 
 export interface CollectionDetail extends CollectionSummary {
   descriptionHtml: string
+  templateSuffix: string // '' = default template
   ruleSet: CollectionRuleSet | null
   metafields: CollectionMetafieldValue[]
   products: CollectionProduct[]
@@ -398,7 +399,7 @@ export class ShopifyClient {
     type RefNode = { __typename: string; id?: string; image?: { url: string } | null; displayName?: string; title?: string }
     type RawMf = CollectionMetafieldValue & { reference: RefNode | null; references: { nodes: RefNode[] } | null }
     type Raw = {
-      id: string; title: string; handle: string; descriptionHtml: string | null; updatedAt: string
+      id: string; title: string; handle: string; descriptionHtml: string | null; updatedAt: string; templateSuffix: string | null
       image: { url: string } | null; productsCount: { count: number } | null
       ruleSet: CollectionRuleSet | null
       metafields: { edges: { node: RawMf }[] }
@@ -414,7 +415,7 @@ export class ShopifyClient {
     const data = await this.graphql<{ collection: Raw | null }>(
       `query Col($id: ID!) {
         collection(id: $id) {
-          id title handle descriptionHtml updatedAt
+          id title handle descriptionHtml updatedAt templateSuffix
           image { url }
           productsCount { count }
           ruleSet { appliedDisjunctively rules { column relation condition } }
@@ -453,6 +454,7 @@ export class ShopifyClient {
       title: c.title,
       handle: c.handle,
       descriptionHtml: c.descriptionHtml ?? '',
+      templateSuffix: c.templateSuffix ?? '',
       updatedAt: c.updatedAt,
       image: c.image?.url ?? null,
       productsCount: c.productsCount?.count ?? 0,
