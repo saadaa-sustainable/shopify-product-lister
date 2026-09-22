@@ -56,7 +56,7 @@ function ruleLabel(r: { column: string; relation: string; condition: string }): 
   return `${col.charAt(0).toUpperCase()}${col.slice(1)} ${rel}${r.condition ? ` ${r.condition}` : ''}`
 }
 
-const PRODUCTS_COLLAPSED = 10
+const PRODUCTS_COLLAPSED = 12
 
 function ImagePlaceholderIcon() {
   return (
@@ -367,7 +367,7 @@ export default function CollectionDetail({ id, title, onBack }: Props) {
             <MetafieldEditor fields={fields} previews={previews} refLabels={refLabels} collectionTitle={collection.title} changedKeys={changedKeys} onFieldChange={onFieldChange} onPreviews={setPreviews} />
           </div>
 
-          {/* Products: first 10, expandable, Active/Draft filter */}
+          {/* Products: first 12 (two rows on desktop), expandable, Active/Draft filter */}
           <div className="rounded-2xl border p-4 sm:p-5" style={cardStyle}>
             <div className="flex flex-wrap items-center gap-2 mb-3">
               <h3 className="text-xs font-bold uppercase tracking-wider" style={{ color: 'var(--text2)' }}>Products</h3>
@@ -394,39 +394,42 @@ export default function CollectionDetail({ id, title, onBack }: Props) {
             {filteredProducts.length === 0 ? (
               <p className="text-sm py-6 text-center" style={{ color: 'var(--text3)' }}>No products{prodFilter === 'ALL' ? ' in this collection' : ` with status ${prodFilter.toLowerCase()}`}.</p>
             ) : (
-              <div className="grid grid-cols-3 sm:grid-cols-5 lg:grid-cols-10 gap-2.5">
-                {visibleProducts.map(p => (
-                  <a
-                    key={p.id}
-                    href={`https://admin.shopify.com/store/${ADMIN_STORE}/products/${numericId(p.id)}`}
-                    target="_blank"
-                    rel="noreferrer"
-                    className="group block"
-                    title={p.title}
-                  >
-                    <div className="aspect-[3/4] rounded-lg overflow-hidden relative" style={{ background: 'var(--bg-muted)' }}>
-                      {p.image ? (
-                        // eslint-disable-next-line @next/next/no-img-element
-                        <img src={cdnImg(p.image, 160)} width={160} height={213} alt={p.title} loading="lazy" decoding="async" className="w-full h-full object-contain transition-transform duration-300 group-hover:scale-[1.03]" />
-                      ) : (
-                        <div className="w-full h-full flex items-center justify-center text-xs" style={{ color: 'var(--text3)' }}>No image</div>
-                      )}
-                      <span
-                        className="absolute top-1.5 right-1.5 rounded px-1.5 py-0.5 text-xs font-medium"
-                        style={{
-                          /* Tints stacked over an opaque surface: the translucent dark-mode
-                             status backgrounds are illegible over light product images. */
-                          background: p.status === 'ACTIVE' ? 'linear-gradient(var(--success-bg), var(--success-bg)), var(--bg-elevated)' : p.status === 'DRAFT' ? 'linear-gradient(var(--warning-bg), var(--warning-bg)), var(--bg-elevated)' : 'var(--bg-muted)',
-                          color: p.status === 'ACTIVE' ? 'var(--success-text)' : p.status === 'DRAFT' ? 'var(--warning-text)' : 'var(--text3)',
-                        }}
-                        aria-label={`Status: ${p.status}`}
-                      >
-                        {p.status === 'ACTIVE' ? 'Active' : p.status === 'DRAFT' ? 'Draft' : p.status}
-                      </span>
-                    </div>
-                    <p className="text-xs mt-1 leading-tight line-clamp-2" style={{ color: 'var(--text2)' }}>{p.title}</p>
-                  </a>
-                ))}
+              <div className="grid grid-cols-2 sm:grid-cols-3 md:grid-cols-4 lg:grid-cols-6 gap-3">
+                {visibleProducts.map(p => {
+                  const pos = products.indexOf(p) + 1
+                  const tone = p.status === 'ACTIVE' ? 'var(--success-text)' : p.status === 'DRAFT' ? 'var(--warning-text)' : 'var(--text3)'
+                  return (
+                    <a
+                      key={p.id}
+                      href={`https://admin.shopify.com/store/${ADMIN_STORE}/products/${numericId(p.id)}`}
+                      target="_blank"
+                      rel="noreferrer"
+                      className="group flex flex-col rounded-xl border overflow-hidden transition-[box-shadow,transform] duration-200 hover:-translate-y-0.5 hover:shadow-md focus-visible:outline-none focus-visible:ring-2 focus-visible:ring-[var(--ring)]"
+                      style={{ background: 'var(--surface)', borderColor: 'var(--border)' }}
+                      title={`${p.title} — open in Shopify`}
+                    >
+                      <div className="aspect-[3/4] relative" style={{ background: 'var(--bg-muted)' }}>
+                        {p.image ? (
+                          // eslint-disable-next-line @next/next/no-img-element
+                          <img src={cdnImg(p.image, 240)} width={240} height={320} alt="" loading="lazy" decoding="async" className="w-full h-full object-cover" />
+                        ) : (
+                          <div className="w-full h-full flex items-center justify-center text-xs" style={{ color: 'var(--text3)' }}>No image</div>
+                        )}
+                        <span className="absolute top-2 left-2 min-w-6 h-6 px-1.5 rounded-md flex items-center justify-center text-[11px] font-bold tabular-nums" style={{ background: 'rgba(0,0,0,0.6)', color: '#fff' }} aria-label={`Position ${pos}`}>
+                          {pos}
+                        </span>
+                      </div>
+                      <div className="p-2.5 flex flex-col gap-1.5 flex-1">
+                        <p className="text-[12.5px] font-medium leading-snug line-clamp-2" style={{ color: 'var(--text)' }}>{p.title}</p>
+                        <div className="mt-auto flex items-center gap-1.5 text-[11px] font-medium" style={{ color: tone }}>
+                          <span className="w-1.5 h-1.5 rounded-full" style={{ background: tone }} aria-hidden="true" />
+                          {p.status === 'ACTIVE' ? 'Active' : p.status === 'DRAFT' ? 'Draft' : p.status.charAt(0) + p.status.slice(1).toLowerCase()}
+                          <span className="ml-auto opacity-0 group-hover:opacity-100 transition-opacity" style={{ color: 'var(--text3)' }} aria-hidden="true">Open ↗</span>
+                        </div>
+                      </div>
+                    </a>
+                  )
+                })}
               </div>
             )}
             {filteredProducts.length > PRODUCTS_COLLAPSED && (

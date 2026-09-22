@@ -53,6 +53,24 @@ const MAX_LINE = 500
 const MAX_IMAGE_FIELDS = 8
 const MAX_IMAGES_PER_SIDE = 12
 
+const CDN_IMAGE_URL = /https:\/\/cdn\.shopify\.com\/[^\s,|]+/g
+
+/**
+ * Entries saved before `images` existed only carry "<field>: <cdn url>" lines. Lift those lines into image
+ * changes (after-only: the old image was never recorded) so the history view can show thumbnails.
+ */
+export function imagesFromChangeLines(changes: string[]): { images: HistoryImageChange[]; rest: string[] } {
+  const images: HistoryImageChange[] = []
+  const rest: string[] = []
+  for (const line of changes) {
+    const urls = line.match(CDN_IMAGE_URL)
+    const colon = line.indexOf(': ')
+    if (urls && colon > 0 && !line.slice(0, colon).includes('/')) images.push({ field: line.slice(0, colon).trim(), before: [], after: urls })
+    else rest.push(line)
+  }
+  return { images, rest }
+}
+
 /** GIDs held by a file_reference ("gid://…") or list.file_reference ('["gid://…", …]') metafield value. */
 export function parseFileRefs(value: string | null | undefined): string[] {
   const v = (value ?? '').trim()

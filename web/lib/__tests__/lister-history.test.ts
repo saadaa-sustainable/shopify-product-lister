@@ -1,5 +1,5 @@
 import {
-  appendListerHistory, forSubject, isHistoryArea, normalizeEntry, parseFileRefs, prependAndTrim,
+  appendListerHistory, forSubject, imagesFromChangeLines, isHistoryArea, normalizeEntry, parseFileRefs, prependAndTrim,
   type ListerHistoryEntry,
 } from '../lister-history'
 import type { ShopifyClient } from '../shopify-client'
@@ -88,5 +88,24 @@ describe('image history', () => {
 
   it('omits the images key when nothing image-related changed', () => {
     expect(normalizeEntry({ by: 'Dev', role: '', action: 'x', changes: ['y'] })).not.toHaveProperty('images')
+  })
+})
+
+describe('imagesFromChangeLines', () => {
+  it('lifts "field: cdn url" lines into image changes and keeps the rest as text', () => {
+    const d = 'https://cdn.shopify.com/s/files/1/0450/files/Airy_desktop.webp?v=1790102627'
+    const m1 = 'https://cdn.shopify.com/s/files/1/0450/files/a.webp?v=1'
+    const m2 = 'https://cdn.shopify.com/s/files/1/0450/files/b.webp?v=2'
+    const out = imagesFromChangeLines([`collection banner desktop: ${d}`, `gallery: 2 image(s): ${m1}, ${m2}`, 'FAQ2: Airy FAQ', 'hero: (removed)'])
+    expect(out.images).toEqual([
+      { field: 'collection banner desktop', before: [], after: [d] },
+      { field: 'gallery', before: [], after: [m1, m2] },
+    ])
+    expect(out.rest).toEqual(['FAQ2: Airy FAQ', 'hero: (removed)'])
+  })
+
+  it('leaves a line alone when the url is not after a field label', () => {
+    const line = 'https://cdn.shopify.com/s/files/x.webp'
+    expect(imagesFromChangeLines([line])).toEqual({ images: [], rest: [line] })
   })
 })
