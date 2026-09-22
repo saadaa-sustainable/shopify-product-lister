@@ -131,7 +131,7 @@ export default function BulkEditor({ ids, onBack, onOpenDetail }: Props) {
       const st = mf[row.id]
       const mfChanged: CollectionMetafieldValue[] = st
         ? st.fields
-            .map(f => ({ namespace: f.def.namespace, key: f.def.key, type: f.def.type, value: serializeMetafieldValue(f.def.type, f.value) }))
+            .map(f => ({ namespace: f.def.namespace, key: f.def.key, type: f.def.type, value: serializeMetafieldValue(f.def.type, f.value), name: f.def.name }))
             .filter(m => m.value !== (st.initial[`${m.namespace}.${m.key}`] ?? '') && m.value !== '' && m.value !== '[]')
         : []
       return { row, coreFields, mfChanged }

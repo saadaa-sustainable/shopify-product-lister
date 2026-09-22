@@ -36,12 +36,45 @@ export interface ListerHistoryEntry {
   subjectId?: string  // e.g. a collection GID, so one collection can show just its own history
   subject?: string    // human label for the subject
   changes: string[]   // what changed, one line per change
+  /** Image fields that changed: the old image(s) and the new one(s), as URLs captured at save time. */
+  images?: HistoryImageChange[]
+}
+
+export interface HistoryImageChange {
+  field: string       // e.g. "collection banner desktop"
+  before: string[]
+  after: string[]
 }
 
 const NAMESPACE = 'custom'
 export const MAX_BYTES = 100_000
 const MAX_CHANGES = 30
 const MAX_LINE = 500
+const MAX_IMAGE_FIELDS = 8
+const MAX_IMAGES_PER_SIDE = 12
+
+/** GIDs held by a file_reference ("gid://…") or list.file_reference ('["gid://…", …]') metafield value. */
+export function parseFileRefs(value: string | null | undefined): string[] {
+  const v = (value ?? '').trim()
+  if (!v) return []
+  if (v.startsWith('[')) {
+    try {
+      const arr: unknown = JSON.parse(v)
+      return Array.isArray(arr) ? arr.filter((x): x is string => typeof x === 'string' && x.startsWith('gid://')) : []
+    } catch {
+      return []
+    }
+  }
+  return v.startsWith('gid://') ? [v] : []
+}
+
+function cleanImages(images: HistoryImageChange[] | undefined): HistoryImageChange[] {
+  const urls = (list: string[]) => (list ?? []).filter(u => typeof u === 'string' && /^https?:\/\//.test(u)).slice(0, MAX_IMAGES_PER_SIDE)
+  return (images ?? [])
+    .map(i => ({ field: String(i.field || 'image').slice(0, 80), before: urls(i.before), after: urls(i.after) }))
+    .filter(i => i.before.length || i.after.length)
+    .slice(0, MAX_IMAGE_FIELDS)
+}
 
 const keyFor = (area: HistoryArea) => `lister_history_${area}`
 
@@ -59,6 +92,7 @@ export function normalizeEntry(e: Omit<ListerHistoryEntry, 'id' | 'at'> & Partia
     ...(e.subjectId ? { subjectId: e.subjectId } : {}),
     ...(e.subject ? { subject: e.subject } : {}),
     changes: kept,
+    ...(cleanImages(e.images).length ? { images: cleanImages(e.images) } : {}),
   }
 }
 

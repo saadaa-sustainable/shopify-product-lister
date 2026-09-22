@@ -131,6 +131,7 @@ export default function CollectionDetail({ id, title, onBack }: Props) {
         key: x.f.def.key,
         type: x.f.def.type,
         value: x.value,
+        name: x.f.def.name,
       }))
       // Preview URLs of changed image metafields (for the notification email).
       const imageUrls: string[] = []
