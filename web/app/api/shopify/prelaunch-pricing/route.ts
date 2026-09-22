@@ -213,6 +213,7 @@ export async function POST(req: NextRequest) {
       body.action === 'apply'
         ? `tag "${tag}" — ${products.length} product(s) → display price ₹${body.price}${body.compareAt ? `, compare-at ₹${body.compareAt}` : ''}`
         : `tag "${tag}" — pre-launch price removed from ${products.length} product(s)`,
+      { history: { area: 'prelaunch', subject: `Pricing · ${tag}` } },
     )
     return NextResponse.json({ ok: true, count: products.length, history, active: activeTags(history) })
   } catch (e) {

@@ -30,7 +30,7 @@ export async function POST(req: NextRequest) {
       caller?.role ?? '',
       'Collection Image Updated',
       `"${body.collectionTitle ?? body.collectionId}" image set`,
-      { imageUrl: body.imageSrc },
+      { imageUrl: body.imageSrc, history: { area: 'collections', subjectId: body.collectionId, subject: body.collectionTitle, changes: [`Collection image replaced — ${body.imageSrc}`] } },
     )
 
     return NextResponse.json({ ok: true })

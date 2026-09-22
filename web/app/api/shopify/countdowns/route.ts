@@ -83,7 +83,8 @@ export async function POST(req: Request) {
 
   const fmt = (c?: Countdown | null) => c ? `${c.start ?? '—'} → ${c.end ?? '—'}${c.hours ? ` every ${c.hours}h` : ''}` : '—'
   void logChange(user.name, user.role, 'Countdown Updated',
-    `${page.label} · ${row.label} (${page.file} ${key}) IST: ${fmt(before)} ⇒ ${fmt(row)}`)
+    `${page.label} · ${row.label} (${page.file} ${key}) IST: ${fmt(before)} ⇒ ${fmt(row)}`,
+    { history: { area: 'prelaunch', subject: `Countdown · ${page.label}` } })
 
   return NextResponse.json({ countdown: { ...row, page: page.label } as CountdownRow })
 }

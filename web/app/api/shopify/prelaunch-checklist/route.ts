@@ -202,7 +202,8 @@ export async function POST(req: NextRequest) {
       : body.action === 'default-template' ? 'Pre-Launch Template Reset'
       : 'Pre-Launch Ended'
     logChange(user.name, user.role, what,
-      `${body.tag ? `${body.tag} — ` : ''}${ids.length} product(s)${body.action !== 'default-template' ? ', real price restored' : ''}${body.action !== 'restore-price' ? ', template set to Default' : ''}`)
+      `${body.tag ? `${body.tag} — ` : ''}${ids.length} product(s)${body.action !== 'default-template' ? ', real price restored' : ''}${body.action !== 'restore-price' ? ', template set to Default' : ''}`,
+      { history: { area: 'prelaunch', subject: body.tag ? `Checklist · ${body.tag}` : 'Checklist' } })
 
     return NextResponse.json({ ok: true, count: ids.length, history, active: activeTags(history) })
   } catch (e) {

@@ -42,6 +42,7 @@ export async function POST(req: NextRequest) {
       (result.view?.created ? ', Products view created' : '') +
       (result.errors.length ? ` — ${result.errors.join('; ')}` : '') +
       (result.view?.error ? ` — view: ${result.view.error}` : ''),
+      { history: { area: 'product_master', subject: code } },
     )
     return NextResponse.json(result)
   } catch (e) {

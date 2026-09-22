@@ -52,6 +52,7 @@ export async function POST(req: NextRequest) {
       caller?.role ?? '',
       'Collection Created',
       `"${body.title.trim()}" (${body.mode}) — ${created.handle}`,
+      { history: { area: 'collections', subjectId: created.id, subject: body.title.trim(), changes: [`Created as ${body.mode} collection — /collections/${created.handle}`] } },
     )
 
     return NextResponse.json({ id: created.id, handle: created.handle, productErrors })

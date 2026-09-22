@@ -29,6 +29,7 @@ export async function POST(req: NextRequest) {
       caller?.role ?? '',
       'Metaobject Created',
       `"${created.displayName}" — ${created.id}`,
+      { history: { area: 'collections', subjectId: created.id, subject: created.displayName } },
     )
 
     return NextResponse.json({ id: created.id, displayName: created.displayName })

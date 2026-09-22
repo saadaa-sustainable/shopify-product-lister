@@ -40,6 +40,7 @@ export async function POST(req: NextRequest) {
       caller?.role ?? '',
       'Collection Updated',
       `"${body.collectionTitle ?? body.collectionId}" — ${(body.changedFields ?? []).join(', ') || 'core fields'}`,
+      { history: { area: 'collections', subjectId: body.collectionId, subject: body.collectionTitle, changes: [`Updated: ${(body.changedFields ?? []).join(', ') || 'core fields'}`] } },
     )
 
     return NextResponse.json({ ok: true })

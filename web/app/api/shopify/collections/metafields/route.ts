@@ -43,7 +43,13 @@ export async function POST(req: NextRequest) {
       caller?.role ?? '',
       'Collection Metafields Updated',
       details,
-      { imageUrls: body.imageUrls },
+      {
+        imageUrls: body.imageUrls,
+        history: {
+          area: 'collections', subjectId: body.collectionId, subject: body.collectionTitle,
+          changes: body.changeDetails ? body.changeDetails.split('  |  ') : undefined,
+        },
+      },
     )
 
     return NextResponse.json({ ok: true })

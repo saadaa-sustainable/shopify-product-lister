@@ -22,6 +22,7 @@ export async function POST(req: NextRequest) {
 
   const mailed = await sendInvite({ to: email, name: member.name, role: member.role, invitedBy: caller.name, loginUrl: `${req.nextUrl.origin}/login` })
   if (!mailed) return NextResponse.json({ error: 'The mail service did not accept the message' }, { status: 502 })
-  void logChange(caller.name, caller.role, 'Invite resent', `${member.name} (${email})`)
+  void logChange(caller.name, caller.role, 'Invite resent', `${member.name} (${email})`,
+    { history: { area: 'users', subjectId: email, subject: member.name } })
   return NextResponse.json({ ok: true })
 }

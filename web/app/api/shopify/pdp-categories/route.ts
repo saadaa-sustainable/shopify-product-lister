@@ -104,6 +104,7 @@ export async function POST(req: NextRequest) {
       caller?.role ?? '',
       body.on ? 'PDP Category Enabled' : 'PDP Category Disabled',
       `"${body.title ?? body.collectionId}" — ${body.on ? 'now' : 'no longer'} the PDP category collection (FAQ + breadcrumb)`,
+      { history: { area: 'pdp_categories', subjectId: body.collectionId, subject: body.title } },
     )
     return NextResponse.json({ ok: true })
   } catch (e) {

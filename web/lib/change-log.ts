@@ -1,4 +1,6 @@
+import { after } from 'next/server'
 import { sendEmail } from '@/lib/email'
+import type { HistoryArea } from '@/lib/lister-history'
 
 // Append change rows to Google Sheet tabs (non-blocking, fire-and-forget).
 // Every call writes to the main `change_log` tab. Collection/metaobject actions
@@ -69,8 +71,15 @@ export async function logChange(
   role: string,
   action: string,
   details: string,
-  opts?: { imageUrl?: string; imageUrls?: string[]; entryType?: ChangeEntryType },
+  opts?: {
+    imageUrl?: string
+    imageUrls?: string[]
+    entryType?: ChangeEntryType
+    /** Also record this change in the page's own history panel (lib/lister-history). */
+    history?: { area: HistoryArea; subjectId?: string; subject?: string; changes?: string[] }
+  },
 ): Promise<void> {
+  if (opts?.history) scheduleHistory(userName, role, action, details, opts.history)
   const creds   = await loadCredentials()
   const sheetId = process.env.GOOGLE_SHEET_ID
   if (!creds || !sheetId) return
@@ -109,4 +118,31 @@ export async function logChange(
       } catch { /* email is best-effort */ }
     }
   } catch { /* non-blocking — never let this crash a request */ }
+}
+
+/**
+ * Page history is written after the response is sent (next/server `after`), so it never slows a save
+ * and — unlike a bare un-awaited promise — Vercel keeps the function alive until it finishes.
+ * Outside a request (tests, scripts) it just runs detached. A history failure never fails the save.
+ */
+function scheduleHistory(
+  userName: string,
+  role: string,
+  action: string,
+  details: string,
+  h: { area: HistoryArea; subjectId?: string; subject?: string; changes?: string[] },
+): void {
+  const run = async () => {
+    try {
+      const [{ appendListerHistory }, { clientFromEnv }] = await Promise.all([import('@/lib/lister-history'), import('@/lib/shopify-client')])
+      await appendListerHistory(clientFromEnv(), h.area, {
+        by: userName, role, action,
+        subjectId: h.subjectId, subject: h.subject,
+        changes: h.changes?.length ? h.changes : [details],
+      })
+    } catch (e) {
+      console.error('[lister-history]', h.area, action, e instanceof Error ? e.message : e)
+    }
+  }
+  try { after(run) } catch { void run() }
 }
