@@ -101,6 +101,7 @@ export async function POST(req: NextRequest) {
           query GetSourceProduct($id: ID!) {
             product(id: $id) {
               title handle tags productType
+              seo { description }
               metafield(namespace: "custom", key: "product_variant_name") { value }
               variants(first: 100) { edges { node { id price } } }
             }
@@ -210,6 +211,7 @@ export async function POST(req: NextRequest) {
             handle: string
             tags: string[]
             productType: string
+            seo: { description: string | null }
             metafield: { value: string } | null
             variants: { edges: { node: { id: string; price: string } }[] }
           } | null
@@ -371,7 +373,9 @@ export async function POST(req: NextRequest) {
                     id: newProduct.id,
                     tags,
                     handle: slugify(newTitle),
-                    seo: { title: '' },
+                    // Clear the colour-specific SEO title but carry the family's meta description over:
+                    // new colours were landing with no description at all.
+                    seo: { title: '', description: source.seo?.description ?? '' },
                   },
                 })
                 if (updateResult.productUpdate.userErrors.length > 0) {
