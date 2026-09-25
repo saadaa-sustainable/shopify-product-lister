@@ -121,7 +121,9 @@ export default function BulkEditor({ ids, onBack, onOpenDetail }: Props) {
     })
   }
   function mfSetPreviews(id: string, p: Record<string, string>) {
-    setMf(prev => { const st = prev[id]; return st ? { ...prev, [id]: { ...st, previews: p } } : prev })
+    // Merge, never replace: two uploads finishing close together each send a map built before the
+    // other's url existed, so replacing dropped the first image's preview.
+    setMf(prev => { const st = prev[id]; return st ? { ...prev, [id]: { ...st, previews: { ...st.previews, ...p } } } : prev })
   }
 
   // ── Combined changes (core + metafields) per row ────────────────────────
