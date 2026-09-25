@@ -11,6 +11,20 @@ function backoffMs(attempt: number, retryAfterHeader?: string | null): number {
   return Math.min(500 * 2 ** attempt, 8000) + Math.floor(Math.random() * 250)
 }
 
+/** Retries an IDEMPOTENT call (metafieldsSet / metafieldsDelete: same input, same end state) when Shopify
+ *  answers INTERNAL_SERVER_ERROR or an HTTP 5xx — a one-off failure on Shopify's side. graphql() itself
+ *  never retries 5xx, because a create may have gone through; only wrap calls that are safe to repeat. */
+export async function retryShopify5xx<T>(fn: () => Promise<T>, tries = 3, wait: (attempt: number) => number = a => backoffMs(a)): Promise<T> {
+  for (let attempt = 0; ; attempt++) {
+    try {
+      return await fn()
+    } catch (e) {
+      if (attempt + 1 >= tries || !/INTERNAL_SERVER_ERROR|GraphQL HTTP 5\d\d/.test(String(e))) throw e
+      await sleep(wait(attempt))
+    }
+  }
+}
+
 export interface CollectionSummary {
   id: string
   title: string
@@ -560,12 +574,12 @@ export class ShopifyClient {
 
   async setCollectionMetafields(ownerId: string, metafields: CollectionMetafieldValue[]): Promise<string[]> {
     if (!metafields.length) return []
-    const data = await this.graphql<{ metafieldsSet: { userErrors: { field: string; message: string }[] } }>(
+    const data = await retryShopify5xx(() => this.graphql<{ metafieldsSet: { userErrors: { field: string; message: string }[] } }>(
       `mutation Set($metafields: [MetafieldsSetInput!]!) {
         metafieldsSet(metafields: $metafields) { userErrors { field message } }
       }`,
       { metafields: metafields.map(m => ({ ownerId, namespace: m.namespace, key: m.key, type: m.type, value: m.value })) },
-    )
+    ))
     return (data.metafieldsSet?.userErrors ?? []).map(u => `${u.field}: ${u.message}`)
   }
 
@@ -573,12 +587,12 @@ export class ShopifyClient {
   // can't "set" an empty file_reference, so removal must go through metafieldsDelete.
   async deleteCollectionMetafields(ownerId: string, fields: { namespace: string; key: string }[]): Promise<string[]> {
     if (!fields.length) return []
-    const data = await this.graphql<{ metafieldsDelete: { userErrors: { field: string; message: string }[] } }>(
+    const data = await retryShopify5xx(() => this.graphql<{ metafieldsDelete: { userErrors: { field: string; message: string }[] } }>(
       `mutation Del($metafields: [MetafieldIdentifierInput!]!) {
         metafieldsDelete(metafields: $metafields) { userErrors { field message } }
       }`,
       { metafields: fields.map(f => ({ ownerId, namespace: f.namespace, key: f.key })) },
-    )
+    ))
     return (data.metafieldsDelete?.userErrors ?? []).map(u => `${u.field}: ${u.message}`)
   }
 
