@@ -364,7 +364,7 @@ export default function CollectionDetail({ id, title, onBack }: Props) {
               <h3 className="font-bold text-base" style={{ color: 'var(--text)' }}>Metafields</h3>
               {changed.length > 0 && <Badge tone="warning">{changed.length} unsaved</Badge>}
             </div>
-            <MetafieldEditor fields={fields} previews={previews} refLabels={refLabels} collectionTitle={collection.title} changedKeys={changedKeys} onFieldChange={onFieldChange} onPreviews={setPreviews} />
+            <MetafieldEditor fields={fields} previews={previews} refLabels={refLabels} collectionTitle={collection.title} changedKeys={changedKeys} onFieldChange={onFieldChange} onPreviews={p => setPreviews(prev => ({ ...prev, ...p }))} />
           </div>
 
           {/* Products: first 12 (two rows on desktop), expandable, Active/Draft filter */}
