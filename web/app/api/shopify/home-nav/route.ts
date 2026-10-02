@@ -11,8 +11,14 @@ import {
 } from '@/lib/nav-entries'
 import { appendNavPush, readNavHistory, type NavPush } from '@/lib/nav-history'
 import type { NavStage } from '@/lib/nav-stage'
+import {
+  collectNavStats, rankNav, applyRank, readRankHidden, writeRankHidden, readRankKeep, writeRankKeep,
+  type HiddenEntry, type KeepEntry,
+} from '@/lib/nav-rank'
 
 export const runtime = 'nodejs'
+// rank-preview / rank-apply page through every ranked collection's products.
+export const maxDuration = 300
 
 const MAX_IMAGE_BYTES = 3 * 1024 * 1024
 const ALLOWED_MIME = ['image/webp', 'image/jpeg', 'image/png']
@@ -40,10 +46,14 @@ export async function GET() {
   try {
     const client = clientFromEnv()
     const { theme, section } = await readSettings(client)
-    const history = await readNavHistory(client).then(h => h.history).catch(() => [])
+    const [history, rankHidden, rankKeep] = await Promise.all([
+      readNavHistory(client).then(h => h.history).catch(() => []),
+      readRankHidden(client).then(h => h.entries).catch(() => [] as HiddenEntry[]),
+      readRankKeep(client).then(h => h.entries).catch(() => [] as KeepEntry[]),
+    ])
     // The signed-in email scopes the browser's staging stash, so two people never adopt
     // each other's half-finished drawer.
-    return NextResponse.json({ theme: theme.name, tree: navTree(section), rows: navRows(section), history, owner: user.email })
+    return NextResponse.json({ theme: theme.name, tree: navTree(section), rows: navRows(section), history, rankHidden, rankKeep, owner: user.email })
   } catch (e) {
     return NextResponse.json({ error: e instanceof Error ? e.message : 'Read failed' }, { status: 500 })
   }
@@ -73,6 +83,15 @@ type Body =
   | { action: 'check-links'; collections: string[]; pages: string[] }
   // Search one kind of Shopify resource for the link picker, the way the theme editor does.
   | { action: 'search-resources'; resource: string; q?: string }
+  // "Sort by best sellers + stock" (lib/nav-rank.ts). Preview writes nothing; apply re-reads,
+  // ranks every sub-list, sets Best Seller badges, hides 0-stock collections, un-hides its own.
+  | { action: 'rank-preview' }
+  | { action: 'rank-apply' }
+  // "Show again" on one row the ranking hid — only rows in custom.nav_rank_hidden, never a
+  // manual hide. keep = also add it to custom.nav_rank_keep ("Never auto-hide this link").
+  | { action: 'rank-unhide'; blockId: string; keep?: boolean }
+  // Drop a row from custom.nav_rank_keep, so the ranking may hide it again.
+  | { action: 'rank-keep-remove'; blockId: string }
 
 export async function POST(req: NextRequest) {
   const user = await getSessionUser()
@@ -226,6 +245,90 @@ export async function POST(req: NextRequest) {
 
     const { theme, banner, doc, section } = await readSettings(client)
     let note: string
+    const pushId = () => `${Date.now().toString(36)}${Math.random().toString(36).slice(2, 6)}`
+    const titleOf = (id: string) => String(section.blocks[id]?.settings?.title ?? id)
+
+    if (body.action === 'rank-preview' || body.action === 'rank-apply') {
+      const [{ shopId, entries }, keep, stats] = await Promise.all([
+        readRankHidden(client), readRankKeep(client), collectNavStats(client, section),
+      ])
+      const r = rankNav(section, stats, { tracked: entries, keep: keep.entries.map(e => e.blockId) })
+      const report = { lists: r.lists, changed: r.changed, hide: r.hide, unhide: r.unhide, bestAdd: r.bestAdd, bestRemove: r.bestRemove }
+      if (body.action === 'rank-preview') return NextResponse.json(report)
+
+      const recordChanged = JSON.stringify(r.tracked) !== JSON.stringify(entries)
+      if (!r.changed && !recordChanged) {
+        return NextResponse.json({ ok: true, ...report, note: 'Drawer already in order — nothing written', rows: navRows(section), rankHidden: entries })
+      }
+      const changes: string[] = []
+      if (r.changed) {
+        for (const l of r.lists.filter(x => x.moved)) changes.push(`ranked "${l.label}" by best sellers + stock`)
+        for (const id of r.bestAdd) changes.push(`"${titleOf(id)}" → Best Seller`)
+        for (const id of r.bestRemove) changes.push(`"${titleOf(id)}" Best Seller removed`)
+        for (const id of r.hide) changes.push(`hid "${titleOf(id)}" (${r.tracked.find(e => e.blockId === id)?.reason ?? '0 stock'})`)
+        for (const id of r.unhide) changes.push(`un-hid "${titleOf(id)}" (stock back)`)
+        applyRank(section, r)
+        // Theme first: if the record write then fails, a hidden row is only un-tracked (stays hidden,
+        // un-hide by hand) — never tracked-but-not-hidden, which could later un-hide a manual hide.
+        await writeThemeFile(client, theme.id, SETTINGS_FILE, joinSettings(banner, doc))
+      }
+      let warning: string | undefined
+      if (recordChanged) {
+        try { await writeRankHidden(client, shopId, r.tracked) }
+        catch (e) { warning = `Menu written, but the hidden-rows record (custom.nav_rank_hidden) failed: ${e instanceof Error ? e.message : e}` }
+      }
+      note = changes.length ? `drawer sort by best sellers + stock — ${changes.join('; ')}` : 'hidden-rows record tidied'
+      if (r.changed) {
+        void appendNavPush(client, {
+          id: pushId(), ts: new Date().toISOString(), user: user.name || user.email, theme: theme.name, changes,
+          edited: r.hide.length + r.unhide.length + r.bestAdd.length + r.bestRemove.length, added: 0, removed: 0, reordered: true,
+        }).catch(() => {})
+      }
+      logChange(user.name, user.role, 'Home Nav — drawer menu', note)
+      const history = await readNavHistory(client).then(h => h.history).catch(() => [])
+      return NextResponse.json({ ok: true, ...report, note, warning, tree: navTree(section), rows: navRows(section), history, rankHidden: r.tracked })
+    }
+
+    if (body.action === 'rank-unhide') {
+      const [{ shopId, entries }, keep] = await Promise.all([readRankHidden(client), readRankKeep(client)])
+      const entry = entries.find(e => e.blockId === body.blockId)
+      if (!entry) return NextResponse.json({ error: 'That row was not hidden by the stock ranking — leaving it alone.' }, { status: 404 })
+      const exists = !!section.blocks[entry.blockId]
+      if (exists) {
+        updateBlock(section, entry.blockId, { disabled: false })
+        await writeThemeFile(client, theme.id, SETTINGS_FILE, joinSettings(banner, doc))
+      }
+      const rest = entries.filter(e => e.blockId !== entry.blockId)
+      await writeRankHidden(client, shopId, rest)
+      let rankKeep = keep.entries
+      if (body.keep && exists && !rankKeep.some(k => k.blockId === entry.blockId)) {
+        rankKeep = [...rankKeep, { blockId: entry.blockId, title: entry.title, keptAt: new Date().toISOString(), by: user.email || user.name }]
+        await writeRankKeep(client, shopId, rankKeep)
+      }
+      note = exists
+        ? `drawer "${entry.title}" shown again (was hidden: ${entry.reason})${body.keep ? ' — never auto-hide' : ''}`
+        : `hidden-rows record: dropped "${entry.title}" (block no longer exists)`
+      if (exists) {
+        void appendNavPush(client, {
+          id: pushId(), ts: new Date().toISOString(), user: user.name || user.email, theme: theme.name,
+          changes: [note], edited: 1, added: 0, removed: 0, reordered: false,
+        }).catch(() => {})
+      }
+      logChange(user.name, user.role, 'Home Nav — drawer menu', note)
+      const history = await readNavHistory(client).then(h => h.history).catch(() => [])
+      return NextResponse.json({ ok: true, note, tree: navTree(section), rows: navRows(section), history, rankHidden: rest, rankKeep })
+    }
+
+    if (body.action === 'rank-keep-remove') {
+      const { shopId, entries } = await readRankKeep(client)
+      const entry = entries.find(e => e.blockId === body.blockId)
+      if (!entry) return NextResponse.json({ error: 'That row is not on the never-auto-hide list.' }, { status: 404 })
+      const rankKeep = entries.filter(e => e.blockId !== body.blockId)
+      await writeRankKeep(client, shopId, rankKeep)
+      note = `"${entry.title || titleOf(entry.blockId)}" removed from never-auto-hide`
+      logChange(user.name, user.role, 'Home Nav — drawer menu', note)
+      return NextResponse.json({ ok: true, note, rankKeep })
+    }
 
     if (body.action === 'update-many') {
       // Push All: every staged edit applied in ONE settings write.

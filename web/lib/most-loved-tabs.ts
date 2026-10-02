@@ -24,6 +24,7 @@
  */
 
 import type { ShopifyClient } from '@/lib/shopify-client'
+import { salesLast30d } from '@/lib/sales-30d'
 
 export const TABS_FILE = 'assets/saw-tabs.json'
 
@@ -63,25 +64,6 @@ export interface TabsPayload {
   best: Record<Gender, string[]>
   top: Record<Gender, string[]>
   drop: Record<Gender, string[]>
-}
-
-/** Units sold per product over the last 30 days. ShopifyQL is the only Admin surface that has it. */
-async function salesLast30d(client: ShopifyClient): Promise<Map<string, number>> {
-  const q = 'FROM sales SHOW net_items_sold GROUP BY product_id SINCE -30d UNTIL today LIMIT 1000'
-  const d = await client.graphql<{
-    shopifyqlQuery: { parseErrors: unknown[] | null; tableData: { rows: Record<string, string>[] } | null }
-  }>(`query($q: String!) { shopifyqlQuery(query: $q) { parseErrors tableData { rows } } }`, { q })
-
-  const errs = d.shopifyqlQuery?.parseErrors
-  if (errs && errs.length) throw new Error(`ShopifyQL rejected the velocity query: ${JSON.stringify(errs)}`)
-
-  const out = new Map<string, number>()
-  // A row is an object keyed by column name, and product_id is the bare numeric id.
-  for (const row of d.shopifyqlQuery?.tableData?.rows ?? []) {
-    out.set(String(row.product_id), Number(row.net_items_sold) || 0)
-  }
-  if (!out.size) throw new Error('ShopifyQL returned no sales rows — refusing to classify every product as a non-seller')
-  return out
 }
 
 interface RawProduct {
