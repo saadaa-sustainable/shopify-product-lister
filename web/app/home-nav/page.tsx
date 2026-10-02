@@ -22,6 +22,8 @@ import { useNavStage } from '@/components/home-nav/useNavStage'
 import { NavRowEditor } from '@/components/home-nav/NavRowEditor'
 import { NavPreview } from '@/components/home-nav/NavPreview'
 import { NavHistory } from '@/components/home-nav/NavHistory'
+import { NavRankDialog, SortButton, HiddenByStock, KeepMarker } from '@/components/home-nav/NavRank'
+import type { HiddenEntry, KeepEntry } from '@/lib/nav-rank'
 
 const KINDS: { kind: NavKind; label: string; hint: string }[] = [
   { kind: 'category_parent', label: 'Parent accordion', hint: 'A top-level group like SHOP WOMEN.' },
@@ -55,6 +57,10 @@ export default function HomeNavPage() {
   const [deadLinks, setDeadLinks] = useState<string[]>([])
   /** Collections the storefront renders as empty, so the theme skips the row entirely. */
   const [emptyLinks, setEmptyLinks] = useState<string[]>([])
+  /** "Sort by best sellers + stock": its dialog, the rows it hid, the rows it must never hide. */
+  const [showRank, setShowRank] = useState(false)
+  const [rankHidden, setRankHidden] = useState<HiddenEntry[]>([])
+  const [rankKeep, setRankKeep] = useState<KeepEntry[]>([])
 
   const stage = useNavStage(live, owner, theme)
   const rows = stage.rows
@@ -70,6 +76,8 @@ export default function HomeNavPage() {
       setTheme(json.theme ?? '')
       setHistory((json.history ?? []) as NavPush[])
       setOwner(json.owner ?? 'me')
+      setRankHidden((json.rankHidden ?? []) as HiddenEntry[])
+      setRankKeep((json.rankKeep ?? []) as KeepEntry[])
     } catch (e) {
       toast.show(e instanceof Error ? e.message : 'Could not read the drawer menu', { tone: 'error' })
     } finally { setLoading(false) }
@@ -134,6 +142,14 @@ export default function HomeNavPage() {
     } finally { setBusy(false) }
   }
 
+  /** A rank write came back with the fresh menu. */
+  const rankApplied = (json: { rows: unknown; history?: unknown; rankHidden?: HiddenEntry[]; rankKeep?: KeepEntry[] }) => {
+    setLive(json.rows as NavRow[])
+    if (json.history) setHistory(json.history as NavPush[])
+    if (json.rankHidden) setRankHidden(json.rankHidden)
+    if (json.rankKeep) setRankKeep(json.rankKeep)
+  }
+
   return (
     <div className="mx-auto max-w-4xl space-y-4 px-3 py-4 sm:px-6 sm:py-5 lg:px-8">
       <div className="flex flex-wrap items-start justify-between gap-3">
@@ -142,7 +158,8 @@ export default function HomeNavPage() {
           remove any row — <b>everything stages here</b> and one <b>Push</b> writes the lot, so a delete is
           undoable until you push it.
         </p>
-        <div className="flex gap-2">
+        <div className="flex flex-wrap gap-2">
+          <SortButton onClick={() => setShowRank(true)} disabled={loading || busy || !live.length} />
           <Button variant="secondary" size="sm" className="text-xs" onClick={() => setShowPreview(p => !p)}>
             {showPreview ? <EyeOff className="h-3.5 w-3.5" aria-hidden="true" /> : <Eye className="h-3.5 w-3.5" aria-hidden="true" />}
             {showPreview ? 'Hide preview' : 'Preview'}
@@ -295,6 +312,10 @@ export default function HomeNavPage() {
                         <PackageOpen className="h-3 w-3" aria-hidden="true" /> not shown · empty
                       </span>
                     )}
+                    {(() => {
+                      const kept = rankKeep.find(k => k.blockId === r.id)
+                      return kept ? <KeepMarker entry={kept} onRemoved={setRankKeep} /> : null
+                    })()}
                     {/* The drawer paints each badge from the block's own colours, so the editor does too. */}
                     {r.badge && (
                       <span className="flex-shrink-0 rounded px-1.5 py-0.5 text-[10px] font-bold uppercase"
@@ -400,7 +421,11 @@ export default function HomeNavPage() {
         </div>
       )}
 
+      <HiddenByStock entries={rankHidden} blocked={stage.dirty} onChanged={rankApplied} />
+
       <NavHistory history={history} />
+
+      <NavRankDialog open={showRank} onClose={() => setShowRank(false)} blocked={stage.dirty} onApplied={rankApplied} />
 
       <AddDialog
         open={showAdd || !!addInto}
