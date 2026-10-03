@@ -361,7 +361,7 @@ export interface PageDiff {
   genders: GenderDiff[]
   /** Node payload differs from the published file — worth a write. */
   changed: boolean
-  /** One plain line for the page card, e.g. "Tonight: 2 colours move in Women". */
+  /** One plain line for the page card, e.g. "2 colours move tonight". */
   tonight: string
   /** Set when the guard refuses this page; it is not written. */
   error?: string
@@ -595,7 +595,7 @@ export async function planSync(client: ShopifyClient): Promise<SyncPlan> {
     } catch (e) {
       return {
         page, beforeT: before?.t ?? null, beforeCount: before?.nodes.length ?? 0, afterCount: 0,
-        added: [], removed: [], genders: [], changed: false, tonight: 'Tonight: page could not be rebuilt',
+        added: [], removed: [], genders: [], changed: false, tonight: 'Rebuild failed tonight',
         error: e instanceof Error ? e.message : String(e),
       }
     }
