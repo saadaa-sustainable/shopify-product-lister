@@ -471,13 +471,13 @@ export function guardSnapshot(before: Snapshot | null, after: Snapshot): string 
 }
 
 function tonightOf(genders: GenderDiff[], error?: string): string {
-  if (error) return 'Tonight: sync refused for this page'
+  // Short on purpose: it shares one line with the sync age on a page card.
+  if (error) return 'Sync refused tonight'
   const active = genders.filter(g => g.moves.length || g.reordered)
-  if (!active.length) return 'Tonight: order unchanged'
-  if (active.length > 1) return `Tonight: changes in ${active.map(g => GENDER_LABEL[g.gender]).join(' and ')}`
-  const g = active[0]
-  if (!g.moves.length) return `Tonight: styles reorder in ${GENDER_LABEL[g.gender]}`
-  return `Tonight: ${plural(g.moves.length, 'colour')} move${g.moves.length === 1 ? 's' : ''} in ${GENDER_LABEL[g.gender]}`
+  if (!active.length) return 'No change tonight'
+  const moves = active.reduce((n, g) => n + g.moves.length, 0)
+  if (!moves) return 'Styles reorder tonight'
+  return `${plural(moves, 'colour')} move${moves === 1 ? 's' : ''} tonight`
 }
 
 export function diffSnapshots(page: SubPage, before: Snapshot | null, after: Snapshot): PageDiff {

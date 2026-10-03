@@ -197,7 +197,7 @@ function PageCard({ p, diff, checking, onPreview, index }: { p: PageSummary; dif
         style={{ borderColor: 'var(--border-soft)' }}>
         <span className="flex min-w-0 items-center gap-1.5">
           <span className="h-1.5 w-1.5 flex-none rounded-full" style={{ background: stale ? 'var(--warning-mid)' : 'var(--success-mid)' }} aria-hidden="true" />
-          <span className="min-w-0 truncate" style={{ color: 'var(--text-tertiary)' }}>
+          <span className="min-w-0" style={{ color: 'var(--text-tertiary)' }}>
             {ago(p.t)} · <span style={{ color: tone, fontWeight: changes ? 600 : undefined }}>{tonight}</span>
           </span>
         </span>

@@ -101,7 +101,7 @@ describe('diffSnapshots', () => {
     expect(women.moves).toEqual([]) // White holds No. 1; Sand is new, not a move
     expect(women.after[0].cards.map(c => [c.colour, c.fresh ?? false])).toEqual([['Women Linen White', false], ['Women Linen Sand', true]])
     expect(women.headline).toBe('Styles change order')
-    expect(d.tonight).toBe('Tonight: styles reorder in Women')
+    expect(d.tonight).toBe('Styles reorder tonight')
     expect(d.genders.find(g => g.gender === 'men')!.categories).toEqual([])
     expect(summaryLine(d)).toBe('Shop All Shirts: 3 products (+1 −1) · Women: Linen 2→1, Oxford 1→2, Kurta 3→gone · Men: order unchanged')
     expect(historySentence(d)).toBe('Women: Linen moves up to No. 1 · 1 new colour · 1 colour gone')
@@ -110,7 +110,7 @@ describe('diffSnapshots', () => {
   it('is unchanged when the nodes match, whatever the timestamp', () => {
     const d = diffSnapshots(PAGE, before, snap(before.nodes, 9999))
     expect(d.changed).toBe(false)
-    expect(d.tonight).toBe('Tonight: order unchanged')
+    expect(d.tonight).toBe('No change tonight')
     expect(d.genders[0].headline).toBe('Nothing moves tonight')
     expect(historySentence(d)).toBe('No change for Women')
   })
@@ -125,7 +125,7 @@ describe('diffSnapshots', () => {
     expect(w.before[0].cards.map(c => c.move)).toEqual([undefined, undefined])
     expect(w.headline).toBe('2 colours swap places')
     expect(w.subline).toMatch(/^Women Linen Ecru now scores higher .* No\. 1 spot in Linen\. Styles keep their order\.$/)
-    expect(d.tonight).toBe('Tonight: 2 colours move in Women')
+    expect(d.tonight).toBe('2 colours move tonight')
     expect(historySentence(d)).toBe('Women: 2 colours move in Linen')
   })
 
