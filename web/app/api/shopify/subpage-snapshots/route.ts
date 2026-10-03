@@ -4,7 +4,8 @@ import { getSessionUser } from '@/lib/auth'
 import { logChange } from '@/lib/change-log'
 import { mainTheme, writeThemeFile } from '@/lib/theme-file'
 import {
-  appendSnapshotPush, discoverSubPages, planSync, readSnapshotHistory, readSnapshots, snapshotFile, summaryLine,
+  appendSnapshotPush, discoverSubPages, historyRow, planSync, readSnapshotHistory, readSnapshots, snapshotFile,
+  summarisePage, summaryLine,
 } from '@/lib/subpage-snapshots'
 
 export const runtime = 'nodejs'
@@ -33,7 +34,7 @@ async function status() {
   const [snaps, { history }] = await Promise.all([readSnapshots(client, theme.id, pages), readSnapshotHistory(client)])
   return {
     theme: theme.name,
-    pages: pages.map(p => ({ ...p, t: snaps.get(p.source)?.t ?? null, count: snaps.get(p.source)?.nodes.length ?? 0 })),
+    pages: pages.map(p => summarisePage(p, snaps.get(p.source) ?? null)),
     history,
   }
 }
@@ -74,6 +75,7 @@ export async function POST(req: Request) {
       }
     }
     const failed = diffs.filter(d => d.error)
+    const reported = diffs.filter(d => written.includes(d.page.source) || d.error)
     const lines = [
       ...diffs.filter(d => written.includes(d.page.source)).map(summaryLine),
       ...failed.map(d => `${d.page.title}: NOT published — ${d.error}`),
@@ -83,7 +85,7 @@ export async function POST(req: Request) {
     if (lines.length) {
       history = await appendSnapshotPush(client, {
         id: crypto.randomUUID(), ts: new Date().toISOString(), user: user.name, theme: theme.name,
-        lines, written: written.length, failed: failed.length,
+        lines, rows: reported.map(historyRow), written: written.length, failed: failed.length,
       }).catch(() => undefined)
       await logChange(user.name, user.role, 'Sub-page snapshots rebuilt', lines.join('\n'))
     }

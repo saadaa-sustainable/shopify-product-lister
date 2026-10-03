@@ -1,5 +1,6 @@
 import {
   parseSubPage, trimNode, buildSnapshot, genderOf, rankCategories, diffSnapshots, guardSnapshot, summaryLine,
+  toCard, historySentence, summarisePage, leadCard,
   type SnapNode, type Snapshot, type SubPage,
 } from '../subpage-snapshots'
 
@@ -69,7 +70,7 @@ describe('ranking', () => {
     const r = rankCategories(nodes, 'women')
     expect(r.map(c => c.name)).toEqual(['Linen', 'Oxford'])
     // White 0.7 vs Black 0.3 — units outweigh stock.
-    expect(r[0].top).toEqual(['Women Linen White', 'Women Linen Black'])
+    expect(r[0].products.map(p => p.title)).toEqual(['Women Linen White', 'Women Linen Black'])
     expect(rankCategories(nodes, 'men').map(c => c.name)).toEqual(['Linen'])
   })
 })
@@ -97,13 +98,48 @@ describe('diffSnapshots', () => {
       ['Linen', 2, 1], ['Oxford', 1, 2], ['Kurta', 3, null],
     ])
     expect(women.reordered).toBe(true)
-    expect(women.coloursChanged).toBe(1) // Linen gained Sand
+    expect(women.moves).toEqual([]) // White holds No. 1; Sand is new, not a move
+    expect(women.after[0].cards.map(c => [c.colour, c.fresh ?? false])).toEqual([['Women Linen White', false], ['Women Linen Sand', true]])
+    expect(women.headline).toBe('Styles change order')
+    expect(d.tonight).toBe('Tonight: styles reorder in Women')
     expect(d.genders.find(g => g.gender === 'men')!.categories).toEqual([])
-    expect(summaryLine(d)).toBe('Shop All Shirts: 3 products (+1 −1) · Women: Linen 2→1, Oxford 1→2, Kurta 3→gone, top colours changed in 1 · Men: order unchanged')
+    expect(summaryLine(d)).toBe('Shop All Shirts: 3 products (+1 −1) · Women: Linen 2→1, Oxford 1→2, Kurta 3→gone · Men: order unchanged')
+    expect(historySentence(d)).toBe('Women: Linen moves up to No. 1 · 1 new colour · 1 colour gone')
   })
 
   it('is unchanged when the nodes match, whatever the timestamp', () => {
-    expect(diffSnapshots(PAGE, before, snap(before.nodes, 9999)).changed).toBe(false)
+    const d = diffSnapshots(PAGE, before, snap(before.nodes, 9999))
+    expect(d.changed).toBe(false)
+    expect(d.tonight).toBe('Tonight: order unchanged')
+    expect(d.genders[0].headline).toBe('Nothing moves tonight')
+    expect(historySentence(d)).toBe('No change for Women')
+  })
+
+  it('reports two colours swapping inside a style, with badges on the after cards', () => {
+    const was = snap([node(1, 'Women Linen White', 'Linen', 10, 10), node(2, 'Women Linen Ecru', 'Linen', 5, 10)])
+    const now = snap([node(1, 'Women Linen White', 'Linen', 5, 10), node(2, 'Women Linen Ecru', 'Linen', 10, 10)])
+    const d = diffSnapshots(PAGE, was, now)
+    const w = d.genders[0]
+    expect(w.moves.map(m => [m.colour, m.from, m.to])).toEqual([['Women Linen Ecru', 2, 1], ['Women Linen White', 1, 2]])
+    expect(w.after[0].cards.map(c => c.move)).toEqual([1, -1])
+    expect(w.before[0].cards.map(c => c.move)).toEqual([undefined, undefined])
+    expect(w.headline).toBe('2 colours swap places')
+    expect(w.subline).toMatch(/^Women Linen Ecru now scores higher .* No\. 1 spot in Linen\. Styles keep their order\.$/)
+    expect(d.tonight).toBe('Tonight: 2 colours move in Women')
+    expect(historySentence(d)).toBe('Women: 2 colours move in Linen')
+  })
+
+  it('adds a later style to the phones when a colour moves there', () => {
+    const base = (u: [number, number]) => [
+      node(1, 'Women A', 'A', 100, 100), node(2, 'Women B', 'B', 50, 50), node(3, 'Women C', 'C', 40, 40),
+      node(4, 'Women D one', 'D', u[0], 1), node(5, 'Women D two', 'D', u[1], 1),
+    ]
+    const d = diffSnapshots(PAGE, snap(base([2, 1])), snap(base([1, 2])))
+    const w = d.genders[0]
+    expect(w.after.map(r => r.name)).toEqual(['A', 'B', 'C', 'D'])
+    expect(w.before.map(r => r.name)).toEqual(['A', 'B', 'C', 'D'])
+    expect(w.after[3].cards.map(c => c.move)).toEqual([1, -1])
+    expect(diffSnapshots(PAGE, snap(base([2, 1])), snap(base([2, 1]))).genders[0].after.map(r => r.name)).toEqual(['A', 'B', 'C'])
   })
 
   it('handles a page with no snapshot yet', () => {
@@ -111,6 +147,41 @@ describe('diffSnapshots', () => {
     expect(d.beforeT).toBeNull()
     expect(d.added).toHaveLength(3)
     expect(d.error).toBeUndefined()
+  })
+})
+
+describe('cards and summaries', () => {
+  const full = (): SnapNode => ({
+    ...node(7, 'Women Rose Taupe Short Kurta', 'Short Kurta', 3, 9),
+    colorMeta: { value: 'Rose Taupe' },
+    images: { edges: [{ node: { url: 'https://cdn.shopify.com/a.jpg' } }] },
+    ownRating: { value: '4.9' }, ownCount: { value: '721' }, ratingMeta: { value: '4.1' },
+    variantData: [['XS', 0, '799.0', null], ['4XL', 2, '799.0', null], ['S', 5, '799.0', '1999.0'], ['M', 1, '799.0', null]],
+  })
+
+  it('draws a card like the storefront engine', () => {
+    // first in-stock variant is 4XL, no compare-at → MRP = price × 2; sizes span the in-stock run
+    expect(toCard(full())).toEqual({
+      id: 'gid://shopify/Product/7', img: 'https://cdn.shopify.com/a.jpg', colour: 'Rose Taupe', sizes: 'S – 4XL',
+      price: 799, mrp: 1598, off: 50, rating: 4.9, count: 721,
+    })
+    const pre = { ...full(), plPrice: { value: '599' }, plCmp: { value: '1499' }, ownRating: undefined, ownCount: undefined, ratersMeta: { value: '12' } }
+    expect(toCard(pre)).toMatchObject({ price: 599, mrp: 1499, off: 60, rating: 4.1, count: 12 })
+    expect(toCard(node(8, 'Men Tee', 'Tee', 0, 0))).toMatchObject({ colour: 'Men Tee', sizes: '', rating: 0, count: 0, img: '' })
+  })
+
+  it('summarises a page for the status card and hero', () => {
+    const s = summarisePage(PAGE, snap([full(), node(9, 'Men Ecru Kurta', 'Men Kurta', 1, 1), node(10, 'Unisex', 'X', 0, 0)], 50))
+    expect(s).toMatchObject({ source: 'shop-all-shirts', t: 50, count: 3, womenCount: 1, menCount: 1 })
+    expect(s.photos.map(p => p.colour)).toEqual(['Rose Taupe', 'Men Ecru Kurta'])
+    expect(s.lead).toEqual({ img: 'https://cdn.shopify.com/a.jpg', colour: 'Rose Taupe', style: 'Short Kurta' })
+    expect(summarisePage(PAGE, null)).toMatchObject({ t: null, count: 0, photos: [], lead: null })
+  })
+
+  it('writes a first-snapshot sentence and picks the lead card', () => {
+    const d = diffSnapshots(PAGE, null, snap([full(), node(9, 'Men Ecru Kurta', 'Men Kurta', 1, 1)]))
+    expect(historySentence(d)).toBe('First snapshot · 2 colours · Short Kurta leads Women, Men Kurta leads Men')
+    expect(leadCard(d)?.style).toBe('Short Kurta')
   })
 })
 

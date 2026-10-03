@@ -194,6 +194,9 @@ export function buildSnapshot(raw: RawNode[], units: Map<string, number>, t = Ma
 
 export type Gender = 'women' | 'men'
 export const GENDERS: Gender[] = ['women', 'men']
+const GENDER_LABEL: Record<Gender, string> = { women: 'Women', men: 'Men' }
+/** Style rows each preview phone draws. */
+const PHONE_ROWS = 3
 
 /** The engine's prodGender: gender tags first (women before men), else the title prefix. */
 export function genderOf(n: SnapNode): Gender | null {
@@ -209,10 +212,61 @@ export const categoryOf = (n: SnapNode) =>
 
 const score = (u: number, s: number, mu: number, ms: number) => W_SALES * u / (mu || 1) + W_STOCK * s / (ms || 1)
 
-export interface RankedCategory { name: string; u30: number; stock: number; top: string[] }
+/** One storefront card, as the saw3 engine's normalize() would draw it. */
+export interface Card {
+  id: string
+  img: string
+  colour: string
+  /** "S – 4XL" over the sizes in stock (all sizes when none are). */
+  sizes: string
+  price: number
+  mrp: number
+  /** Whole percent off MRP. */
+  off: number
+  /** 0 = no reviews yet ("New" on the card). */
+  rating: number
+  count: number
+  /** After side only: places moved inside its style, + = up. Absent when it held its place. */
+  move?: number
+  /** After side only: not in this style's list before tonight. */
+  fresh?: boolean
+}
 
-/** One gender's categories in page order, each with its leading colours (product titles).
- *  Sorts are stable, so ties keep the collection's BEST_SELLING order like the engine. */
+const SIZE_ORDER = ['XXS', 'XS', 'S', 'M', 'L', 'XL', 'XXL', '2XL', '3XL', '4XL', '5XL', '6XL']
+const sizeRank = (s: string) => { const i = SIZE_ORDER.indexOf(s.toUpperCase()); return i === -1 ? 99 : i }
+const val = (n: SnapNode, k: string) => String((n[k] as { value?: unknown } | undefined)?.value ?? '')
+
+/** normalize() in assets/saw3.js: price from the first in-stock variant, the Lister pre-launch
+ *  price over it, MRP = compare-at when above price else price × 2, the product's own rating
+ *  before the Loox family figure. */
+export function toCard(n: SnapNode): Card {
+  const vd = (n.variantData as [string, number, string, string | null][] | undefined) ?? []
+  const v = vd.find(x => x[1] > 0) ?? vd[0]
+  let price = parseFloat(v?.[2] ?? '0') || 0
+  let cmp = parseFloat(v?.[3] ?? '0') || 0
+  const pl = parseFloat(val(n, 'plPrice')) || 0
+  if (pl > 0) { price = pl; const plc = parseFloat(val(n, 'plCmp')) || 0; cmp = plc > pl ? plc : 0 }
+  const mrp = cmp > price ? cmp : price * 2
+  const sized = vd.filter(x => x[0] !== 'Default')
+  const pool = sized.some(x => x[1] > 0) ? sized.filter(x => x[1] > 0) : sized
+  const sizes = [...new Set(pool.map(x => x[0]))].sort((a, b) => sizeRank(a) - sizeRank(b))
+  const images = (n.images as { edges?: { node: { url: string } }[] } | undefined)?.edges ?? []
+  return {
+    id: n.id,
+    img: images[0]?.node.url ?? '',
+    colour: val(n, 'colorMeta').trim() || n.title,
+    sizes: sizes.length > 1 ? `${sizes[0]} – ${sizes[sizes.length - 1]}` : sizes[0] ?? '',
+    price, mrp,
+    off: mrp > 0 ? Math.round((1 - price / mrp) * 100) : 0,
+    rating: parseFloat(val(n, 'ownRating') || val(n, 'ratingMeta')) || 0,
+    count: parseInt(val(n, 'ownCount') || val(n, 'ratersMeta'), 10) || 0,
+  }
+}
+
+export interface RankedCategory { name: string; u30: number; stock: number; products: SnapNode[] }
+
+/** One gender's styles in page order, each with its colours in page order. Sorts are stable, so
+ *  ties keep the collection's BEST_SELLING order like the engine. */
 export function rankCategories(nodes: SnapNode[], gender: Gender): RankedCategory[] {
   const groups = new Map<string, SnapNode[]>()
   for (const n of nodes) {
@@ -223,11 +277,9 @@ export function rankCategories(nodes: SnapNode[], gender: Gender): RankedCategor
   const cats = [...groups].map(([name, list]) => {
     let mu = 0, ms = 0
     for (const p of list) { mu = Math.max(mu, p.u30 ?? 0); ms = Math.max(ms, p.totalInventory ?? 0) }
-    const top = [...list]
-      .sort((a, b) => score(b.u30 ?? 0, b.totalInventory ?? 0, mu, ms) - score(a.u30 ?? 0, a.totalInventory ?? 0, mu, ms))
-      .slice(0, TOP_COLOURS).map(p => p.title)
     return {
-      name, top,
+      name,
+      products: [...list].sort((a, b) => score(b.u30 ?? 0, b.totalInventory ?? 0, mu, ms) - score(a.u30 ?? 0, a.totalInventory ?? 0, mu, ms)),
       u30: list.reduce((a, p) => a + (p.u30 ?? 0), 0),
       stock: list.reduce((a, p) => a + (p.totalInventory ?? 0), 0),
     }
@@ -241,16 +293,26 @@ export interface CategoryMove {
   /** 1-based rank; null = not on that side. */
   before: number | null
   after: number | null
-  topBefore: string[]
-  topAfter: string[]
 }
+
+/** A colour that changes place inside its style, within the top 4 the page shows. */
+export interface ColourMove { id: string; img: string; colour: string; style: string; from: number; to: number }
+
+export interface RowView { name: string; cards: Card[] }
 
 export interface GenderDiff {
   gender: Gender
-  /** Categories in their new order, then any that disappeared. */
+  /** Colours of this gender after tonight. */
+  count: number
+  /** Styles in their new order, then any that disappeared. */
   categories: CategoryMove[]
   reordered: boolean
-  coloursChanged: number
+  moves: ColourMove[]
+  /** The first style rows of the page, live now and after tonight, top 4 cards each. */
+  before: RowView[]
+  after: RowView[]
+  headline: string
+  subline: string
 }
 
 export interface PageDiff {
@@ -264,26 +326,88 @@ export interface PageDiff {
   genders: GenderDiff[]
   /** Node payload differs from the published file — worth a write. */
   changed: boolean
+  /** One plain line for the page card, e.g. "Tonight: 2 colours move in Women". */
+  tonight: string
   /** Set when the guard refuses this page; it is not written. */
   error?: string
 }
 
-const same = (a: string[], b: string[]) => a.length === b.length && a.every((x, i) => x === b[i])
+const plural = (n: number, word: string) => `${n} ${word}${n === 1 ? '' : 's'}`
+
+/** The first PHONE_ROWS styles, plus any later style where a colour moves — so every move tonight
+ *  is visible on the phones. */
+function rows(cats: RankedCategory[], moved: Set<string>): RowView[] {
+  return cats.filter((c, i) => i < PHONE_ROWS || moved.has(c.name))
+    .map(c => ({ name: c.name, cards: c.products.slice(0, TOP_COLOURS).map(toCard) }))
+}
+
+function headlineOf(moves: ColourMove[], reordered: boolean): string {
+  const swap = moves.length === 2 && moves[0].style === moves[1].style && moves[0].from === moves[1].to && moves[1].from === moves[0].to
+  if (swap) return '2 colours swap places'
+  if (moves.length && reordered) return `Styles reorder and ${plural(moves.length, 'colour')} move${moves.length === 1 ? 's' : ''}`
+  if (moves.length) return `${plural(moves.length, 'colour')} move${moves.length === 1 ? 's' : ''}`
+  if (reordered) return 'Styles change order'
+  return 'Nothing moves tonight'
+}
+
+function sublineOf(moves: ColourMove[], cats: CategoryMove[], count: number): string {
+  const styleMove = cats.find(c => c.before !== null && c.after !== null && c.after < c.before)
+  const riser = moves.find(m => m.to < m.from)
+  if (riser) {
+    return `${riser.colour} now scores higher on 30-day sales and stock, so it takes the No. ${riser.to} spot in ${riser.style}. ` +
+      (styleMove ? `${styleMove.name} also moves up to No. ${styleMove.after}.` : 'Styles keep their order.')
+  }
+  if (styleMove) return `${styleMove.name} moves up to No. ${styleMove.after} on 30-day sales and stock. Colours inside each style keep their order.`
+  if (moves.length) return 'A colour drops out of its style’s top 4 as others overtake it on sales and stock.'
+  return `Sales and stock still rank every style and colour the same way, so this page stays exactly as it is. ${plural(count, 'colour')} checked.`
+}
 
 export function diffGender(before: SnapNode[], after: SnapNode[], gender: Gender): GenderDiff {
   const b = rankCategories(before, gender), a = rankCategories(after, gender)
   const bIdx = new Map(b.map((c, i) => [c.name, i]))
   const categories: CategoryMove[] = a.map((c, i) => {
     const j = bIdx.get(c.name)
-    return { name: c.name, before: j === undefined ? null : j + 1, after: i + 1, topBefore: j === undefined ? [] : b[j].top, topAfter: c.top }
+    return { name: c.name, before: j === undefined ? null : j + 1, after: i + 1 }
   })
   const aNames = new Set(a.map(c => c.name))
-  b.forEach((c, j) => { if (!aNames.has(c.name)) categories.push({ name: c.name, before: j + 1, after: null, topBefore: c.top, topAfter: [] }) })
+  b.forEach((c, j) => { if (!aNames.has(c.name)) categories.push({ name: c.name, before: j + 1, after: null }) })
+
+  // Colour moves: inside a style present on both sides, any colour whose place changes and that
+  // sits in the visible top 4 on either side.
+  const moves: ColourMove[] = []
+  const was = new Map<string, Map<string, number>>()
+  for (const cat of a) {
+    const j = bIdx.get(cat.name)
+    if (j === undefined) continue
+    const pos = new Map(b[j].products.map((p, i) => [p.id, i + 1]))
+    was.set(cat.name, pos)
+    cat.products.forEach((p, i) => {
+      const from = pos.get(p.id), to = i + 1
+      if (from === undefined || from === to || (from > TOP_COLOURS && to > TOP_COLOURS)) return
+      const card = toCard(p)
+      moves.push({ id: p.id, img: card.img, colour: card.colour, style: cat.name, from, to })
+    })
+  }
+  const moved = new Set(moves.map(m => m.style))
+  const afterRows = rows(a, moved)
+  for (const row of afterRows) {
+    const pos = was.get(row.name)
+    if (!pos) continue
+    row.cards.forEach((c, i) => {
+      const from = pos.get(c.id)
+      if (from === undefined) c.fresh = true
+      else if (from !== i + 1) c.move = from - (i + 1)
+    })
+  }
+  moves.sort((x, y) => x.to - y.to)
+
+  const reordered = categories.some(c => c.before !== c.after)
+  const count = after.filter(n => genderOf(n) === gender).length
   return {
-    gender,
-    categories,
-    reordered: categories.some(c => c.before !== c.after),
-    coloursChanged: categories.filter(c => c.after !== null && c.before !== null && !same(c.topBefore, c.topAfter)).length,
+    gender, count, categories, reordered, moves,
+    before: rows(b, moved), after: afterRows,
+    headline: headlineOf(moves, reordered),
+    subline: sublineOf(moves, categories, count),
   }
 }
 
@@ -297,10 +421,21 @@ export function guardSnapshot(before: Snapshot | null, after: Snapshot): string 
   return null
 }
 
+function tonightOf(genders: GenderDiff[], error?: string): string {
+  if (error) return 'Tonight: sync refused for this page'
+  const active = genders.filter(g => g.moves.length || g.reordered)
+  if (!active.length) return 'Tonight: order unchanged'
+  if (active.length > 1) return `Tonight: changes in ${active.map(g => GENDER_LABEL[g.gender]).join(' and ')}`
+  const g = active[0]
+  if (!g.moves.length) return `Tonight: styles reorder in ${GENDER_LABEL[g.gender]}`
+  return `Tonight: ${plural(g.moves.length, 'colour')} move${g.moves.length === 1 ? 's' : ''} in ${GENDER_LABEL[g.gender]}`
+}
+
 export function diffSnapshots(page: SubPage, before: Snapshot | null, after: Snapshot): PageDiff {
   const prev = before?.nodes ?? []
   const prevIds = new Set(prev.map(n => n.id)), nextIds = new Set(after.nodes.map(n => n.id))
-  const error = guardSnapshot(before, after)
+  const error = guardSnapshot(before, after) ?? undefined
+  const genders = GENDERS.map(g => diffGender(prev, after.nodes, g))
   return {
     page,
     beforeT: before?.t ?? null,
@@ -308,24 +443,82 @@ export function diffSnapshots(page: SubPage, before: Snapshot | null, after: Sna
     afterCount: after.nodes.length,
     added: after.nodes.filter(n => !prevIds.has(n.id)).map(n => n.title),
     removed: prev.filter(n => !nextIds.has(n.id)).map(n => n.title),
-    genders: GENDERS.map(g => diffGender(prev, after.nodes, g)),
+    genders,
     changed: JSON.stringify(prev) !== JSON.stringify(after.nodes),
+    tonight: tonightOf(genders, error),
     ...(error ? { error } : {}),
   }
 }
 
-/** One readable line per page for the history log, e.g.
- *  "Shop All Shirts: 95 products (+2 −1) · Women: Linen Shirt 3→1, Oxford Shirt 1→2 · Men: order unchanged" */
+/** One readable line per page for the change log, e.g.
+ *  "Shop All Shirts: 95 products (+2 −1) · Women: Linen Shirt 3→1, 2 colours move · Men: order unchanged" */
 export function summaryLine(d: PageDiff): string {
   const head = `${d.page.title}: ${d.afterCount} products (+${d.added.length} −${d.removed.length})`
   const parts = d.genders.map(g => {
     const moves = g.categories.filter(c => c.before !== c.after)
       .map(c => `${c.name} ${c.before ?? 'new'}→${c.after ?? 'gone'}`)
-    const label = g.gender === 'women' ? 'Women' : 'Men'
-    const colours = g.coloursChanged ? `, top colours changed in ${g.coloursChanged}` : ''
-    return `${label}: ${moves.length ? moves.join(', ') : 'order unchanged'}${colours}`
+    const colours = g.moves.length ? `${moves.length ? ', ' : ''}${plural(g.moves.length, 'colour')} move` : ''
+    return `${GENDER_LABEL[g.gender]}: ${moves.length || colours ? moves.join(', ') + colours : 'order unchanged'}`
   })
   return [head, ...parts].join(' · ')
+}
+
+/** The plain-English sentence the history timeline shows for a page. */
+export function historySentence(d: PageDiff): string {
+  if (d.error) return `Not published — ${d.error}`
+  const live = d.genders.filter(g => g.count)
+  if (!d.beforeCount) {
+    const leads = live.filter(g => g.after[0]).map(g => `${g.after[0].name} leads ${GENDER_LABEL[g.gender]}`)
+    return [`First snapshot · ${plural(d.afterCount, 'colour')}`, leads.join(', ')].filter(Boolean).join(' · ')
+  }
+  const parts = live.map(g => {
+    const styles = g.categories.filter(c => c.before !== null && c.after !== null && c.after < c.before)
+      .map(c => `${c.name} moves up to No. ${c.after}`)
+    const inStyles = [...new Set(g.moves.map(m => m.style))]
+    const colours = g.moves.length ? `${plural(g.moves.length, 'colour')} move in ${inStyles.join(' and ')}` : ''
+    const said = [...styles.slice(0, 2), colours].filter(Boolean)
+    return `${GENDER_LABEL[g.gender]}: ${said.length ? said.join('; ') : 'no change'}`
+  })
+  const extra = [d.added.length ? `${plural(d.added.length, 'new colour')}` : '', d.removed.length ? `${plural(d.removed.length, 'colour')} gone` : ''].filter(Boolean)
+  const quiet = parts.every(p => p.endsWith('no change'))
+  return [quiet ? `No change for ${live.map(g => GENDER_LABEL[g.gender]).join(' or ')}` : parts.join(' · '), ...extra].join(' · ')
+}
+
+/** The page's No. 1 colour after tonight — Women first, as the gender popup lists it. */
+export function leadCard(d: Pick<PageDiff, 'genders'>): { card: Card; style: string } | null {
+  for (const g of d.genders) if (g.after[0]?.cards[0]) return { card: g.after[0].cards[0], style: g.after[0].name }
+  return null
+}
+
+// ── Page summary (status) ────────────────────────────────────────────────────────────────────
+
+export interface PageSummary extends SubPage {
+  t: number | null
+  count: number
+  womenCount: number
+  menCount: number
+  /** The card strip: Women's lead style top 2, then Men's, topped up to 4. */
+  photos: { img: string; colour: string }[]
+  /** No. 1 colour on the page right now, for the hero fan. */
+  lead: { img: string; colour: string; style: string } | null
+}
+
+export function summarisePage(page: SubPage, snap: Snapshot | null): PageSummary {
+  const nodes = snap?.nodes ?? []
+  const lead = GENDERS.map(g => rankCategories(nodes, g)[0]).filter((c): c is RankedCategory => !!c)
+  const picked = lead.flatMap(c => c.products.slice(0, 2))
+  const rest = lead.flatMap(c => c.products.slice(2))
+  const photos = [...picked, ...rest].slice(0, 4).map(toCard).map(c => ({ img: c.img, colour: c.colour }))
+  const first = lead[0]?.products[0]
+  return {
+    ...page,
+    t: snap?.t ?? null,
+    count: nodes.length,
+    womenCount: nodes.filter(n => genderOf(n) === 'women').length,
+    menCount: nodes.filter(n => genderOf(n) === 'men').length,
+    photos,
+    lead: first ? { img: toCard(first).img, colour: toCard(first).colour, style: lead[0].name } : null,
+  }
 }
 
 // ── Plan ─────────────────────────────────────────────────────────────────────────────────────
@@ -353,7 +546,8 @@ export async function planSync(client: ShopifyClient): Promise<SyncPlan> {
     } catch (e) {
       return {
         page, beforeT: before?.t ?? null, beforeCount: before?.nodes.length ?? 0, afterCount: 0,
-        added: [], removed: [], genders: [], changed: false, error: e instanceof Error ? e.message : String(e),
+        added: [], removed: [], genders: [], changed: false, tonight: 'Tonight: page could not be rebuilt',
+        error: e instanceof Error ? e.message : String(e),
       }
     }
   }))
@@ -367,6 +561,9 @@ const NAMESPACE = 'custom'
 const KEY = 'subpage_snapshot_history'
 const CAP = 40
 
+/** One page in a history entry: the page's No. 1 photo and a plain-English sentence. */
+export interface HistoryRow { page: string; thumb: string; text: string }
+
 export interface SnapshotPush {
   id: string
   ts: string
@@ -374,8 +571,14 @@ export interface SnapshotPush {
   theme: string
   /** summaryLine per page written, plus one line per page refused. */
   lines: string[]
+  /** Added 2026-10-03 for the timeline; older entries only have `lines`. */
+  rows?: HistoryRow[]
   written: number
   failed: number
+}
+
+export function historyRow(d: PageDiff): HistoryRow {
+  return { page: d.page.title, thumb: leadCard(d)?.card.img ?? '', text: historySentence(d) }
 }
 
 export async function readSnapshotHistory(client: ShopifyClient): Promise<{ shopId: string; history: SnapshotPush[] }> {

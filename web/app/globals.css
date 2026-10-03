@@ -646,6 +646,20 @@ html.dark .text-brand-gradient {
 .animate-spring-up { animation: spring-up 0.24s var(--ease-out) both; }
 .spin { animation: spin 0.75s linear infinite; }
 
+/* Shop All sub-pages (/subpages): the hero arc draws in once, cards rise once, a colour that
+   moves tonight slides into its new slot once on the "after" phone. Nothing loops. */
+@keyframes sp-draw { from { stroke-dashoffset: 420; } to { stroke-dashoffset: 0; } }
+@keyframes sp-rise { from { opacity: 0; transform: translateY(10px); } to { opacity: 1; transform: none; } }
+@keyframes sp-slide-up { from { transform: translateX(60%); opacity: .4; } to { transform: none; opacity: 1; } }
+@keyframes sp-slide-down { from { transform: translateX(-60%); opacity: .4; } to { transform: none; opacity: 1; } }
+.sp-arc { stroke-dasharray: 420; animation: sp-draw 1.6s cubic-bezier(.2,.7,.2,1) .2s both; }
+.sp-rise { animation: sp-rise .6s cubic-bezier(.2,.7,.2,1) both; }
+.sp-moved { box-shadow: 0 0 0 2px var(--brand-primary); }
+.sp-moved-up { animation: sp-slide-up .7s cubic-bezier(.2,.7,.2,1) .35s both; }
+.sp-moved-down { animation: sp-slide-down .7s cubic-bezier(.2,.7,.2,1) .35s both; }
+.sp-noscroll { scrollbar-width: none; }
+.sp-noscroll::-webkit-scrollbar { display: none; }
+
 /* ══════════════════════════════════════════════════════════════
    REDUCED MOTION
    ══════════════════════════════════════════════════════════════ */
@@ -660,6 +674,7 @@ html.dark .text-brand-gradient {
   .brand-gradient-animated { animation: none !important; }
   .shimmer { animation: none !important; }
   .cmf-countdown-bar { animation: none !important; transform: scaleX(1) !important; }
+  .sp-arc, .sp-rise, .sp-moved-up, .sp-moved-down { animation: none !important; }
 }
 
 /* ══════════════════════════════════════════════════════════════

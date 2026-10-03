@@ -14,6 +14,7 @@ export default async function SubpagesLayout({ children }: { children: React.Rea
       subtitle="Nightly product snapshots behind the gender sub-pages"
       user={user}
       current="subpages"
+      hideHeader
     >
       {children}
     </AppShell>

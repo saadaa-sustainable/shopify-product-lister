@@ -19,6 +19,8 @@ interface Props {
   belowHeader?: ReactNode
   /** Right-aligned controls in the page header (e.g. Know More). */
   headerActions?: ReactNode
+  /** The page draws its own hero title — keep the breadcrumb, skip the header row. */
+  hideHeader?: boolean
   children: ReactNode
 }
 
@@ -27,7 +29,7 @@ interface Props {
  * desktop (slide-in drawer on mobile), a topbar, then a scrolling content
  * column with breadcrumb, page header and the page itself.
  */
-export default function AppShell({ title, subtitle, user, current, belowHeader, headerActions, children }: Props) {
+export default function AppShell({ title, subtitle, user, current, belowHeader, headerActions, hideHeader, children }: Props) {
   const [sidebarOpen, setSidebarOpen] = useState(false)
   const pathname = usePathname()
   const nav = NAV_ITEMS.find(item => item.id === current)
@@ -78,7 +80,7 @@ export default function AppShell({ title, subtitle, user, current, belowHeader, 
           <AnimatedMain>
             <div>
               <Breadcrumb pathname={pathname} />
-              <div className="mt-3 flex items-center gap-2">
+              {!hideHeader && <div className="mt-3 flex items-center gap-2">
                 <span className="inline-flex h-8 w-8 shrink-0 items-center justify-center rounded-lg border border-[var(--border-primary)] bg-[var(--bg-surface)] text-[var(--text-secondary)]">
                   {Icon && <Icon size={16} aria-hidden />}
                 </span>
@@ -89,7 +91,7 @@ export default function AppShell({ title, subtitle, user, current, belowHeader, 
                   <p className="mt-0.5 text-[13px] text-[var(--text-tertiary)]">{subtitle}</p>
                 </div>
                 {headerActions && <div className="ml-auto shrink-0">{headerActions}</div>}
-              </div>
+              </div>}
             </div>
             {children}
           </AnimatedMain>
