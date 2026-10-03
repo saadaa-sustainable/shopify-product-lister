@@ -3,7 +3,7 @@ import { getSessionUser } from '@/lib/auth'
 import { redirect } from 'next/navigation'
 import { BadgePercent, Layers,
   Upload, Copy, Sparkles, Library, Palette, ImageIcon, Users, Settings,
-  ArrowRight, FileSpreadsheet, CheckCircle2, Store, ArrowLeftRight, type LucideIcon,
+  ArrowRight, FileSpreadsheet, History, CheckCircle2, Store, ArrowLeftRight, type LucideIcon,
 } from 'lucide-react'
 
 type ToolGroup = 'create' | 'catalog' | 'operations'
@@ -26,6 +26,7 @@ const TOOLS: Tool[] = [
   { href: '/subpages', label: 'Shop All sub-pages', description: 'Preview and sync the nightly product snapshots behind the gender sub-pages.', icon: Layers, roles: ['admin', 'uploader'], group: 'catalog', accent: 'var(--accent-violet)' },
   { href: '/prelaunch-pricing', label: 'Pre-launch pricing', description: 'Set display-only launch prices on all products carrying a style tag.', icon: BadgePercent, roles: ['admin', 'uploader'], group: 'operations', accent: 'var(--accent-pink)' },
   { href: '/customer-tagger', label: 'Tag customers', description: 'Preview and apply customer tags from order history.', icon: Users, roles: ['admin'], group: 'operations', accent: 'var(--success-mid)' },
+  { href: '/changelog', label: 'Website change log', description: 'Every change the website team shipped, live from the master change log sheet.', icon: History, roles: ['admin', 'uploader', 'graphic'], group: 'operations', accent: 'var(--accent-sky)' },
   { href: '/admin', label: 'Team access', description: 'Manage users, roles, and account access.', icon: Settings, roles: ['admin'], group: 'operations', accent: 'var(--text-mid)' },
 ]
 

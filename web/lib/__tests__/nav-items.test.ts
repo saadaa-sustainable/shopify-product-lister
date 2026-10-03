@@ -6,6 +6,7 @@ describe('navigation contract', () => {
   it('preserves route ids, hrefs, and labels', () => {
     expect(NAV_ITEMS.map(({ id, href, label }) => ({ id, href, label }))).toEqual([
       { id: 'home', href: '/home', label: 'Home' },
+      { id: 'changelog', href: '/changelog', label: 'Change log' },
       { id: 'dashboard', href: '/dashboard', label: 'Upload' },
       { id: 'duplicate', href: '/duplicate', label: 'Duplicate' },
       { id: 'color-launch', href: '/color-launch', label: 'New Color Launch Listing' },
@@ -27,9 +28,9 @@ describe('navigation contract', () => {
   it('keeps role-based visibility intact', () => {
     expect(navItemsForRole('admin')).toHaveLength(NAV_ITEMS.length)
     expect(navItemsForRole('uploader').map(item => item.id)).toEqual([
-      'home', 'dashboard', 'duplicate', 'color-launch', 'collections', 'colors',
+      'home', 'changelog', 'dashboard', 'duplicate', 'color-launch', 'collections', 'colors',
       'prelaunch-pricing', 'pdp-categories', 'home-nav', 'product-master', 'size-charts', 'bundles', 'subpages',
     ])
-    expect(navItemsForRole('graphic').map(item => item.id)).toEqual(['home', 'colors', 'graphic'])
+    expect(navItemsForRole('graphic').map(item => item.id)).toEqual(['home', 'changelog', 'colors', 'graphic'])
   })
 })

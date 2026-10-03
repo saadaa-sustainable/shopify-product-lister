@@ -25,7 +25,7 @@ export function classifyAction(action: string): ChangeEntryType {
   return 'Change'
 }
 
-async function loadCredentials(): Promise<Record<string, unknown> | null> {
+export async function loadCredentials(): Promise<Record<string, unknown> | null> {
   try {
     const b64 = process.env.GOOGLE_SERVICE_ACCOUNT_JSON_BASE64
     if (b64) return JSON.parse(Buffer.from(b64, 'base64').toString('utf8'))
