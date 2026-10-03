@@ -300,6 +300,39 @@ export interface ColourMove { id: string; img: string; colour: string; style: st
 
 export interface RowView { name: string; cards: Card[] }
 
+/** An old → new slot pair inside a style's "What moves" window, 0-based. */
+export interface SlotLink { from: number; to: number }
+
+/** One style where colours change places: its top-N colours live now and after tonight, with a
+ *  link from each colour's old slot to its new one. */
+export interface StyleChange {
+  name: string
+  /** "Blush Pink No. 5 → No. 3 · 2 more" */
+  summary: string
+  before: Card[]
+  after: Card[]
+  links: SlotLink[]
+}
+
+/** The rank window for a style: the top N that includes every moved colour (never fewer than the
+ *  TOP_COLOURS the page shows, unless the style is smaller), and the old → new slot of every
+ *  colour that is inside the window on both sides. A move counts when either slot is visible on
+ *  the page — the same rule as ColourMove. */
+export function slotWindow(beforeIds: string[], afterIds: string[]): { n: number; links: SlotLink[] } {
+  const was = new Map(beforeIds.map((id, i) => [id, i]))
+  let n = Math.min(TOP_COLOURS, Math.max(beforeIds.length, afterIds.length))
+  afterIds.forEach((id, to) => {
+    const from = was.get(id)
+    if (from !== undefined && from !== to && (from < TOP_COLOURS || to < TOP_COLOURS)) n = Math.max(n, from + 1, to + 1)
+  })
+  const links: SlotLink[] = []
+  afterIds.slice(0, n).forEach((id, to) => {
+    const from = was.get(id)
+    if (from !== undefined && from < n) links.push({ from, to })
+  })
+  return { n, links }
+}
+
 export interface GenderDiff {
   gender: Gender
   /** Colours of this gender after tonight. */
@@ -311,6 +344,8 @@ export interface GenderDiff {
   /** The first style rows of the page, live now and after tonight, top 4 cards each. */
   before: RowView[]
   after: RowView[]
+  /** Styles where colours change places, in tonight's style order. */
+  changes: StyleChange[]
   headline: string
   subline: string
 }
@@ -401,10 +436,24 @@ export function diffGender(before: SnapNode[], after: SnapNode[], gender: Gender
   }
   moves.sort((x, y) => x.to - y.to)
 
+  const changes: StyleChange[] = a.filter(c => moved.has(c.name)).map(cat => {
+    const prev = b[bIdx.get(cat.name)!].products
+    const { n, links } = slotWindow(prev.map(p => p.id), cat.products.map(p => p.id))
+    const mine = moves.filter(m => m.style === cat.name)
+    const lead = mine.find(m => m.to < m.from) ?? mine[0]
+    return {
+      name: cat.name,
+      summary: `${lead.colour} No. ${lead.from} → No. ${lead.to}${mine.length > 1 ? ` · ${mine.length - 1} more` : ''}`,
+      before: prev.slice(0, n).map(toCard),
+      after: cat.products.slice(0, n).map(toCard),
+      links,
+    }
+  })
+
   const reordered = categories.some(c => c.before !== c.after)
   const count = after.filter(n => genderOf(n) === gender).length
   return {
-    gender, count, categories, reordered, moves,
+    gender, count, categories, reordered, moves, changes,
     before: rows(b, moved), after: afterRows,
     headline: headlineOf(moves, reordered),
     subline: sublineOf(moves, categories, count),
@@ -575,6 +624,62 @@ export interface SnapshotPush {
   rows?: HistoryRow[]
   written: number
   failed: number
+}
+
+const LEGACY_HEAD = /^(\d+) products \(\+(\d+) −(\d+)\)$/
+
+/** A history line written before rows existed ("Shop All Kurtas: 143 products (+143 −0) · Women:
+ *  Short Kurta new→1, … · Men: …") as the plain sentence the timeline shows. Never the arrow list. */
+export function legacyRow(line: string): HistoryRow {
+  const i = line.indexOf(': ')
+  if (i <= 0) return { page: 'Sync', thumb: '', text: line }
+  const page = line.slice(0, i), rest = line.slice(i + 2)
+  if (rest.startsWith('NOT published')) return { page, thumb: '', text: `Not published${rest.slice('NOT published'.length)}` }
+  const [head, ...parts] = rest.split(' · ')
+  const m = LEGACY_HEAD.exec(head)
+  const count = m ? +m[1] : 0, added = m ? +m[2] : 0, removed = m ? +m[3] : 0
+
+  const genders = parts.map(part => {
+    const j = part.indexOf(': ')
+    const label = j > 0 ? part.slice(0, j) : part
+    const tokens = (j > 0 ? part.slice(j + 2) : '').split(', ').filter(Boolean)
+    const styles: { name: string; from: string; to: string }[] = []
+    let topIn = 0, colours = 0
+    for (const t of tokens) {
+      const top = /^top colours changed in (\d+)$/.exec(t), col = /^(\d+) colours? move$/.exec(t), mv = /^(.*) (\d+|new)→(\d+|gone)$/.exec(t)
+      if (top) topIn = +top[1]
+      else if (col) colours = +col[1]
+      else if (mv) styles.push({ name: mv[1], from: mv[2], to: mv[3] })
+    }
+    return { label, styles, topIn, colours }
+  })
+
+  const allNew = genders.some(g => g.styles.length) && genders.every(g => g.styles.every(s => s.from === 'new'))
+  if (allNew) {
+    const leads = genders.map(g => g.styles.find(s => s.to === '1')).map((s, k) => (s ? `${s.name} leads ${genders[k].label}` : '')).filter(Boolean)
+    return { page, thumb: '', text: [`First snapshot · ${plural(count, 'colour')}`, leads.join(', ')].filter(Boolean).join(' · ') }
+  }
+  const said = genders.map(g => {
+    const bits = [
+      ...g.styles.filter(s => s.from !== 'new' && s.to !== 'gone' && +s.to < +s.from).slice(0, 2).map(s => `${s.name} moves up to No. ${s.to}`),
+      g.topIn ? `Top colours changed in ${plural(g.topIn, 'style')}` : '',
+      g.colours ? `${plural(g.colours, 'colour')} move` : '',
+    ].filter(Boolean)
+    return bits.length ? `${bits.join(', ')} for ${g.label}` : `${g.label} unchanged`
+  })
+  const quiet = said.every(x => x.endsWith('unchanged'))
+  const extra = [added ? plural(added, 'new colour') : '', removed ? `${plural(removed, 'colour')} gone` : ''].filter(Boolean)
+  return { page, thumb: '', text: [quiet ? 'No change' : said.join('; '), ...extra].join(' · ') }
+}
+
+/** History as the timeline draws it: every entry has rows (old entries converted), and a row
+ *  with no stored photo borrows the page's current No. 1. */
+export function historyForDisplay(history: SnapshotPush[], pages: Pick<PageSummary, 'title' | 'lead'>[]): SnapshotPush[] {
+  const photo = new Map(pages.map(p => [p.title, p.lead?.img ?? '']))
+  return history.map(h => ({
+    ...h,
+    rows: (h.rows?.length ? h.rows : h.lines.map(legacyRow)).map(r => ({ ...r, thumb: r.thumb || photo.get(r.page) || '' })),
+  }))
 }
 
 export function historyRow(d: PageDiff): HistoryRow {

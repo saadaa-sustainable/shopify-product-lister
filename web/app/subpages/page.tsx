@@ -1,7 +1,7 @@
 'use client'
 
 import { useCallback, useEffect, useState } from 'react'
-import { ArrowUpRight, RefreshCw, Smartphone } from 'lucide-react'
+import { ArrowUpRight, ChevronRight, Layers, RefreshCw, Smartphone } from 'lucide-react'
 import { Button } from '@/components/ui/Button'
 import { Modal } from '@/components/ui/Modal'
 import { Spinner } from '@/components/ui/Spinner'
@@ -26,6 +26,7 @@ async function post<T>(body: object): Promise<T> {
 }
 
 const singular = (s: string) => s.replace(/s$/i, '')
+const plural = (n: number, w: string) => `${n} ${w}${n === 1 ? '' : 's'}`
 
 function ago(t: number | null): string {
   if (!t) return 'Not synced yet'
@@ -46,19 +47,11 @@ function when(iso: string): string {
   return `${day}, ${time}`
 }
 
-/** Entries written before the timeline stored rows only have the change-log line. */
-function rowsOf(h: SnapshotPush): HistoryRow[] {
-  if (h.rows?.length) return h.rows
-  return h.lines.map(l => {
-    const i = l.indexOf(':')
-    if (i <= 0) return { page: 'Sync', thumb: '', text: l }
-    const text = l.slice(i + 1).trim().replace(/^\d+ products \(\+\d+ −\d+\)( · )?/, '')
-    return { page: l.slice(0, i), thumb: '', text: text || 'Rebuilt' }
-  })
-}
+const CARD = 'rounded-2xl border bg-[var(--bg-white)] border-[var(--border-primary)]'
+const H2 = 'font-display m-0 text-xl font-bold tracking-[-.015em] @min-[768px]:text-[22px]'
+const FOCUS = 'focus-visible:outline-none focus-visible:ring-2 focus-visible:ring-[var(--ring)]'
 
-const CARD = 'rounded-[20px] border bg-[var(--bg-white)] border-[var(--border-primary)]'
-const H2 = 'font-display m-0 text-xl font-bold tracking-[-.015em]'
+// ── Hero ─────────────────────────────────────────────────────────────────────────────────────
 
 function Hero({ pages, onPreview, onSync, busy }: { pages: PageSummary[]; onPreview: () => void; onSync: () => void; busy: boolean }) {
   const colours = pages.reduce((a, p) => a + p.count, 0)
@@ -72,68 +65,70 @@ function Hero({ pages, onPreview, onSync, busy }: { pages: PageSummary[]; onPrev
   const placed = fan.length === 1 ? [{ p: fan[0], s: mid }]
     : fan.length === 2 ? [{ p: fan[0], s: left }, { p: fan[1], s: right }]
     : fan.length === 3 ? [{ p: fan[1], s: left }, { p: fan[0], s: mid }, { p: fan[2], s: right }] : []
+  const stats: [string, string][] = [
+    [String(pages.length), 'pages live'],
+    [colours.toLocaleString('en-IN'), 'colours ranked'],
+    [NEXT_SYNC, 'next sync'],
+  ]
+  const btn = `inline-flex h-10 w-full items-center justify-center gap-2 rounded-[10px] px-4 text-sm font-semibold transition-[transform,background-color,opacity] active:scale-[.98] disabled:opacity-50 @min-[480px]:w-auto ${FOCUS} focus-visible:ring-offset-2`
 
   return (
-    <section className="relative flex flex-wrap overflow-hidden rounded-3xl border" style={{ background: 'var(--bg-white)', borderColor: 'var(--border-primary)' }}>
-      <div className="box-border flex min-w-0 flex-[999_1_520px] flex-col gap-[22px] px-5 py-8 sm:px-12 sm:pb-11 sm:pt-12">
-        <div className="flex items-center gap-2.5 text-xs font-semibold uppercase tracking-[.14em]" style={{ color: 'var(--text-link)' }}>
-          <span className="h-2 w-2 rounded-full" style={{ background: 'var(--success-mid)' }} aria-hidden="true" />
-          Storefront · nightly sync
+    <section className={`grid overflow-hidden ${CARD} @min-[768px]:grid-cols-[minmax(0,1fr)_300px] @min-[1100px]:grid-cols-[minmax(0,1fr)_340px]`}>
+      <div className="flex min-w-0 flex-col gap-4 p-5 @min-[768px]:p-7">
+        <div className="flex flex-col gap-1.5">
+          <div className="flex items-center gap-2 text-[11px] font-semibold uppercase tracking-[.14em]" style={{ color: 'var(--text-link)' }}>
+            <span className="h-1.5 w-1.5 rounded-full" style={{ background: 'var(--success-mid)' }} aria-hidden="true" />
+            Storefront · nightly sync
+          </div>
+          <h1 className="font-display m-0 text-[30px] font-bold leading-[1.05] tracking-[-.03em] @min-[768px]:text-[34px]">Shop All sub-pages</h1>
+          <p className="m-0 text-[15px] leading-snug" style={{ color: 'var(--text-secondary)' }}>
+            Category pages ranked by 30-day sales and live stock — refreshed every night at {NEXT_SYNC}.
+          </p>
         </div>
-        <h1 className="font-display m-0 text-[40px] font-bold leading-[1.02] tracking-[-.035em] sm:text-[52px]">Shop All sub-pages</h1>
-        <p className="m-0 max-w-[54ch] text-base leading-[1.55] sm:text-[17px]" style={{ color: 'var(--text-secondary)' }}>
-          Every category page puts its styles and colours in order by 30-day sales and live stock. Each night at {NEXT_SYNC} the
-          order is refreshed from the latest numbers, so best sellers lead without anyone touching the theme.
-        </p>
-        <div className="mt-1 flex flex-wrap gap-3">
-          <button type="button" onClick={onPreview} disabled={!pages.length}
-            className="inline-flex min-h-12 items-center gap-2.5 rounded-xl px-[22px] text-[15px] font-semibold transition-[transform,opacity] active:scale-[.98] disabled:opacity-50 focus-visible:outline-none focus-visible:ring-2 focus-visible:ring-[var(--ring)] focus-visible:ring-offset-2"
+        <div className="flex flex-col gap-2 @min-[480px]:flex-row">
+          <button type="button" onClick={onPreview} disabled={!pages.length} className={btn}
             style={{ background: 'var(--text-primary)', color: 'var(--bg-white)' }}>
-            <Smartphone className="h-[18px] w-[18px]" aria-hidden="true" /> Preview tonight’s sync
+            <Smartphone className="h-4 w-4" aria-hidden="true" /> Preview tonight’s sync
           </button>
-          <button type="button" onClick={onSync} disabled={busy || !pages.length}
-            className="inline-flex min-h-12 items-center gap-2.5 rounded-xl px-[22px] text-[15px] font-semibold transition-[transform,background-color] hover:bg-[var(--brand-hover)] active:scale-[.98] disabled:opacity-50 focus-visible:outline-none focus-visible:ring-2 focus-visible:ring-[var(--ring)] focus-visible:ring-offset-2"
+          <button type="button" onClick={onSync} disabled={busy || !pages.length} className={`${btn} hover:bg-[var(--brand-hover)]`}
             style={{ background: 'var(--brand-primary)', color: 'var(--primary-foreground)' }}>
-            <RefreshCw className={busy ? 'spin h-[18px] w-[18px]' : 'h-[18px] w-[18px]'} aria-hidden="true" /> Sync now
+            <RefreshCw className={busy ? 'spin h-4 w-4' : 'h-4 w-4'} aria-hidden="true" /> Sync now
           </button>
         </div>
-        <dl className="mt-2.5 grid grid-cols-3 border-t pt-[22px]" style={{ borderColor: 'var(--border-soft)' }}>
-          {[
-            [String(pages.length), 'pages live'],
-            [colours.toLocaleString('en-IN'), 'colours ranked'],
-            [NEXT_SYNC, 'next sync, tonight'],
-          ].map(([v, l], i) => (
-            <div key={l} className="flex min-w-0 flex-col-reverse gap-1" style={i ? { paddingLeft: 20, borderLeft: '1px solid var(--border-soft)' } : undefined}>
-              <dt className="text-[13px]" style={{ color: 'var(--text-tertiary)' }}>{l}</dt>
-              <dd className="font-display m-0 text-2xl font-bold tracking-[-.02em] sm:text-[30px]">{v}</dd>
+        <dl className="m-0 grid grid-cols-1 border-t pt-3 @min-[480px]:flex @min-[480px]:flex-wrap @min-[480px]:items-baseline" style={{ borderColor: 'var(--border-soft)' }}>
+          {stats.map(([v, l], i) => (
+            <div key={l} className={`flex items-baseline justify-between gap-2 py-1.5 @min-[480px]:justify-start @min-[480px]:py-0 @min-[480px]:pr-5 ${i ? 'border-t @min-[480px]:border-l @min-[480px]:border-t-0 @min-[480px]:pl-5' : ''}`}
+              style={{ borderColor: 'var(--border-soft)' }}>
+              <dt className="text-xs" style={{ color: 'var(--text-tertiary)' }}>{l}</dt>
+              <dd className="font-display m-0 text-[21px] font-bold tracking-[-.02em] @min-[480px]:order-first">{v}</dd>
             </div>
           ))}
         </dl>
       </div>
 
-      {/* A lookbook fan of tonight's leaders under the night-arc of the sync. */}
-      <div className="flex min-w-0 flex-[1_1_420px] flex-col items-center justify-center gap-4 border-t px-4 py-8 sm:border-l sm:border-t-0"
+      {/* Accent: a small fan of tonight's leaders under the night-arc of the sync. Hidden on narrow screens. */}
+      <div className="hidden min-w-0 flex-col items-center justify-center gap-2 border-l px-4 py-4 @min-[768px]:flex"
         style={{ background: 'var(--bg-page-alt)', borderColor: 'var(--border-soft)' }}>
-        <div className="relative w-full max-w-[440px]" style={{ aspectRatio: '440 / 390' }}>
+        <div className="relative w-full max-w-[260px]" style={{ aspectRatio: '440 / 390' }}>
           {/* Circle centre (220, 316), r 260: ends at (20,150) / (420,150), top at y 56, dot at (330, 80). */}
           <svg viewBox="0 0 440 390" className="absolute inset-0 h-full w-full" fill="none" aria-hidden="true">
-            <path d="M20 150 A260 260 0 0 1 420 150" style={{ stroke: 'var(--border-mid)' }} strokeWidth="1.5" strokeDasharray="4 6" />
-            <path className="sp-arc" d="M20 150 A260 260 0 0 1 330 80.4" style={{ stroke: 'var(--brand-hover)' }} strokeWidth="2.5" strokeLinecap="round" />
-            <circle cx="330" cy="80.4" r="7" style={{ fill: 'var(--brand-primary)', stroke: 'var(--text-primary)' }} strokeWidth="1.5" />
-            <text x="343" y="66" fontSize="13" fontWeight="600" className="font-display" style={{ fill: 'var(--text-primary)' }}>{NEXT_SYNC}</text>
-            <text x="20" y="171" fontSize="11" style={{ fill: 'var(--text-tertiary)' }}>sales · 30 days</text>
-            <text x="420" y="171" fontSize="11" textAnchor="end" style={{ fill: 'var(--text-tertiary)' }}>live stock</text>
+            <path d="M20 150 A260 260 0 0 1 420 150" style={{ stroke: 'var(--border-mid)' }} strokeWidth="2" strokeDasharray="5 8" />
+            <path className="sp-arc" d="M20 150 A260 260 0 0 1 330 80.4" style={{ stroke: 'var(--brand-hover)' }} strokeWidth="3.5" strokeLinecap="round" />
+            <circle cx="330" cy="80.4" r="9" style={{ fill: 'var(--brand-primary)', stroke: 'var(--text-primary)' }} strokeWidth="2" />
+            <text x="345" y="62" fontSize="19" fontWeight="600" className="font-display" style={{ fill: 'var(--text-primary)' }}>{NEXT_SYNC}</text>
+            <text x="20" y="174" fontSize="16" style={{ fill: 'var(--text-tertiary)' }}>sales · 30 days</text>
+            <text x="420" y="174" fontSize="16" textAnchor="end" style={{ fill: 'var(--text-tertiary)' }}>live stock</text>
           </svg>
           {placed.map(({ p, s }) => (
-            <div key={p.source} className={`sp-rise absolute overflow-hidden rounded-[14px] border-4 ${s.cls}`}
-              style={{ borderColor: 'var(--bg-white)', boxShadow: 'var(--shadow-lg)', animationDelay: s.delay, zIndex: s.z }}>
+            <div key={p.source} className={`sp-rise absolute overflow-hidden rounded-[10px] border-[3px] ${s.cls}`}
+              style={{ borderColor: 'var(--bg-white)', boxShadow: 'var(--shadow-md)', animationDelay: s.delay, zIndex: s.z }}>
               <img src={p.lead!.img} alt={`${p.lead!.colour} ${p.lead!.style}`} className="block h-full w-full object-cover" />
             </div>
           ))}
         </div>
-        <ul className="m-0 flex max-w-full list-none flex-wrap justify-center gap-2 p-0">
+        <ul className="m-0 flex max-w-full list-none flex-wrap justify-center gap-1.5 p-0">
           {fan.map(p => (
-            <li key={p.source} className="max-w-full truncate rounded-full border px-3 py-1.5 text-xs font-semibold"
+            <li key={p.source} className="max-w-full truncate rounded-full border px-2.5 py-1 text-[11px] font-semibold"
               style={{ background: 'var(--bg-white)', borderColor: 'var(--border-primary)' }}>
               No. 1 {singular(shortTitle(p.title))} · {p.lead!.colour}
             </li>
@@ -144,57 +139,76 @@ function Hero({ pages, onPreview, onSync, busy }: { pages: PageSummary[]; onPrev
   )
 }
 
+// ── Page cards ───────────────────────────────────────────────────────────────────────────────
+
+function tonightBadge(d: PageDiff | undefined): { text: string; bg: string; fg: string } | null {
+  if (!d) return null
+  if (d.error) return { text: 'Sync refused', bg: 'var(--error-mid)', fg: '#fff' }
+  const moves = d.genders.reduce((a, g) => a + g.moves.length, 0)
+  if (moves) return { text: `${plural(moves, 'colour')} move${moves === 1 ? 's' : ''}`, bg: 'var(--brand-primary)', fg: '#1A1712' }
+  if (d.genders.some(g => g.reordered)) return { text: 'Styles reorder', bg: 'var(--brand-primary)', fg: '#1A1712' }
+  return null
+}
+
 function PageCard({ p, diff, checking, onPreview, index }: { p: PageSummary; diff: PageDiff | undefined; checking: boolean; onPreview: () => void; index: number }) {
   const stale = !p.t || Date.now() / 1000 - p.t > STALE_S
   const links = [
-    { label: 'All · asks gender', handle: p.source, aria: `Open ${p.title} on the store` },
-    { label: 'Men', handle: p.men, aria: `Open ${p.title} for men on the store` },
-    { label: 'Women', handle: p.women, aria: `Open ${p.title} for women on the store` },
+    { label: 'All', handle: p.source, aria: `Open ${p.title}, all genders`, title: 'Asks shoppers to pick Women or Men' },
+    { label: 'Men', handle: p.men, aria: `Open ${p.title}, Men`, title: undefined },
+    { label: 'Women', handle: p.women, aria: `Open ${p.title}, Women`, title: undefined },
   ].filter(l => l.handle)
+  const badge = tonightBadge(diff)
   const tonight = diff?.tonight ?? (checking ? 'Checking tonight’s order…' : 'Tonight’s order not checked')
-  const tone = diff?.error ? 'var(--error-text)' : diff && !diff.tonight.endsWith('unchanged') ? 'var(--warning-text)' : 'var(--text-tertiary)'
+  const tone = diff?.error ? 'var(--error-text)' : badge ? 'var(--warning-text)' : 'var(--text-tertiary)'
 
   return (
     <article className={`sp-rise flex min-w-0 flex-col overflow-hidden ${CARD} transition-[border-color,box-shadow] duration-200 hover:border-[var(--border-mid)] hover:shadow-[var(--shadow-md)]`}
       style={{ animationDelay: `${0.05 * index}s` }}>
-      <div className="relative grid h-[168px] grid-cols-4 gap-0.5" style={{ background: 'var(--bg-muted)' }}>
+      <div className="relative grid h-[148px] grid-cols-4 gap-0.5" style={{ background: 'var(--bg-muted)' }}>
         {p.photos.map((ph, i) => <img key={i} src={ph.img} alt={ph.colour} loading="lazy" className="block h-full w-full min-w-0 object-cover" />)}
-        <span className="absolute left-3 top-3 rounded-full px-2.5 py-1.5 text-[11px] font-semibold uppercase tracking-[.12em]" style={{ background: 'rgba(255,255,255,.94)', color: '#1A1712' }}>
-          {shortTitle(p.title)}
+        <span className="absolute bottom-2.5 left-2.5 inline-flex items-center gap-1.5 rounded-full px-2.5 py-1 text-[11px] font-semibold"
+          style={{ background: 'rgba(255,255,255,.95)', color: '#1A1712' }}>
+          <span className="h-1.5 w-1.5 rounded-full" style={{ background: stale ? 'var(--warning-mid)' : 'var(--success-mid)' }} aria-hidden="true" />
+          {ago(p.t)}
         </span>
+        {badge && (
+          <span className="absolute right-2.5 top-2.5 rounded-full px-2.5 py-1 text-[11px] font-bold" style={{ background: badge.bg, color: badge.fg }}>{badge.text}</span>
+        )}
       </div>
-      <div className="flex flex-1 flex-col gap-3.5 px-[22px] pb-[22px] pt-5">
-        <div className="flex min-w-0 flex-col gap-1">
-          <h3 className="font-display m-0 truncate text-[21px] font-bold tracking-[-.015em]">{p.title}</h3>
+      <div className="flex flex-col gap-3 px-5 pb-4 pt-4">
+        <div className="flex min-w-0 flex-col gap-0.5">
+          <h3 className="font-display m-0 truncate text-lg font-bold tracking-[-.015em]">{p.title}</h3>
           <span className="text-[13px]" style={{ color: 'var(--text-tertiary)' }}>
             {p.count.toLocaleString('en-IN')} colours · Women {p.womenCount} · Men {p.menCount}
           </span>
         </div>
-        <div className="flex flex-wrap gap-2">
-          {links.map(l => (
-            <a key={l.label} href={`${STORE}/collections/${l.handle}`} target="_blank" rel="noreferrer" aria-label={l.aria}
-              className="inline-flex min-h-11 items-center gap-1.5 rounded-[10px] border px-3 text-[13px] font-semibold transition-colors hover:border-[var(--brand-primary)] hover:bg-[var(--brand-tint)] focus-visible:outline-none focus-visible:ring-2 focus-visible:ring-[var(--ring)]"
-              style={{ borderColor: 'var(--border-primary)', color: 'var(--text-primary)' }}>
-              {l.label} <ArrowUpRight className="h-3 w-3" aria-hidden="true" />
-            </a>
-          ))}
-        </div>
-        <div className="mt-auto flex items-center justify-between gap-3 border-t pt-3.5" style={{ borderColor: 'var(--border-soft)' }}>
-          <div className="flex min-w-0 flex-col gap-[3px]">
-            <span className="inline-flex items-center gap-[7px] text-[13px] font-semibold">
-              <span className="h-[7px] w-[7px] flex-none rounded-full" style={{ background: stale ? 'var(--warning-mid)' : 'var(--success-mid)' }} aria-hidden="true" />
-              {ago(p.t)}
-            </span>
-            <span className="text-[13px]" style={{ color: tone }}>{tonight}</span>
+        <div className="flex min-w-0 items-center gap-3">
+          <span className="flex-none text-xs font-medium" style={{ color: 'var(--text-tertiary)' }}>Open</span>
+          <div role="group" aria-label={`Open ${p.title} on the store`}
+            className="flex min-w-0 overflow-hidden rounded-[10px] border" style={{ borderColor: 'var(--border-primary)' }}>
+            {links.map((l, i) => (
+              <a key={l.label} href={`${STORE}/collections/${l.handle}`} target="_blank" rel="noreferrer" aria-label={l.aria} title={l.title}
+                className={`inline-flex min-h-11 min-w-0 items-center gap-1 px-3.5 text-[13px] font-semibold transition-colors hover:bg-[var(--brand-tint)] ${FOCUS} focus-visible:ring-inset ${i ? 'border-l' : ''}`}
+                style={{ borderColor: 'var(--border-primary)', color: 'var(--text-primary)' }}>
+                {l.label} <ArrowUpRight className="h-3 w-3 flex-none" style={{ color: 'var(--text-tertiary)' }} aria-hidden="true" />
+              </a>
+            ))}
           </div>
-          <button type="button" onClick={onPreview} aria-label={`Preview tonight’s sync for ${p.title}`}
-            className="inline-flex min-h-11 flex-none items-center rounded-[10px] px-3.5 text-[13px] font-semibold transition-colors hover:bg-[var(--bg-muted)] focus-visible:outline-none focus-visible:ring-2 focus-visible:ring-[var(--ring)]"
-            style={{ background: 'var(--bg-page-alt)', color: 'var(--text-primary)' }}>Preview</button>
         </div>
       </div>
+      <button type="button" onClick={onPreview} aria-label={`Preview tonight’s sync for ${p.title}`}
+        className={`mt-auto flex min-h-12 items-center justify-between gap-3 border-t px-5 text-left text-[13px] transition-colors hover:bg-[var(--bg-page-alt)] ${FOCUS} focus-visible:ring-inset`}
+        style={{ borderColor: 'var(--border-soft)' }}>
+        <span className="min-w-0 truncate" style={{ color: tone }}>{tonight}</span>
+        <span className="inline-flex flex-none items-center gap-0.5 font-semibold" style={{ color: 'var(--text-link)' }}>
+          Preview <ChevronRight className="h-4 w-4" aria-hidden="true" />
+        </span>
+      </button>
     </article>
   )
 }
+
+// ── How it works ─────────────────────────────────────────────────────────────────────────────
 
 const RULES = [
   'Styles are ranked first, then the colours inside each style.',
@@ -205,10 +219,10 @@ const RULES = [
 
 function HowItWorks() {
   return (
-    <section className={`box-border flex min-w-0 flex-[1_1_360px] flex-col gap-[18px] p-[26px] ${CARD}`}>
+    <section className={`flex min-w-0 flex-col gap-4 p-5 @min-[768px]:p-6 ${CARD}`}>
       <h2 className={H2}>How the order is decided</h2>
       <div className="flex flex-col gap-2">
-        <div className="flex h-3.5 overflow-hidden rounded-full" aria-hidden="true">
+        <div className="flex h-3 overflow-hidden rounded-full" aria-hidden="true">
           <span className="flex-[7]" style={{ background: 'var(--brand-hover)' }} />
           <span className="flex-[3]" style={{ background: 'var(--text-primary)' }} />
         </div>
@@ -217,7 +231,7 @@ function HowItWorks() {
           <span><b>30%</b> stock right now</span>
         </div>
       </div>
-      <ol className="m-0 flex list-none flex-col gap-3 p-0 text-sm leading-normal" style={{ color: 'var(--text-secondary)' }}>
+      <ol className="m-0 flex list-none flex-col gap-2.5 p-0 text-sm leading-normal" style={{ color: 'var(--text-secondary)' }}>
         {RULES.map((r, i) => (
           <li key={i} className="flex gap-2.5">
             <span className="inline-flex h-[22px] w-[22px] flex-none items-center justify-center rounded-md text-xs font-bold" style={{ background: 'var(--brand-tint)', color: 'var(--text-link)' }}>{i + 1}</span>
@@ -229,56 +243,73 @@ function HowItWorks() {
   )
 }
 
+// ── History ──────────────────────────────────────────────────────────────────────────────────
+
+/** Long sentences clamp to two lines with a "Show details" toggle. */
+function HistoryLine({ r }: { r: HistoryRow }) {
+  const [open, setOpen] = useState(false)
+  const long = r.text.length > 110
+  return (
+    <li className="flex min-w-0 items-start gap-3 rounded-xl border px-3 py-2.5" style={{ background: 'var(--bg-page-alt)', borderColor: 'var(--border-soft)' }}>
+      {r.thumb
+        ? <img src={r.thumb} alt="" loading="lazy" className="h-11 w-[34px] flex-none rounded-md object-cover" />
+        : (
+          <span className="inline-flex h-11 w-[34px] flex-none items-center justify-center rounded-md" style={{ background: 'var(--brand-tint)', color: 'var(--text-link)' }} aria-hidden="true">
+            <Layers className="h-4 w-4" />
+          </span>
+        )}
+      <div className="flex min-w-0 flex-1 flex-col gap-0.5">
+        <span className="truncate text-[13px] font-semibold">{r.page}</span>
+        <span className={`text-[13px] [overflow-wrap:anywhere] ${long && !open ? 'line-clamp-2' : ''}`} style={{ color: 'var(--text-secondary)' }}>{r.text}</span>
+        {long && (
+          <button type="button" onClick={() => setOpen(v => !v)} aria-expanded={open}
+            className={`-my-2 min-h-11 self-start text-xs font-semibold ${FOCUS}`} style={{ color: 'var(--text-link)' }}>
+            {open ? 'Hide details' : 'Show details'}
+          </button>
+        )}
+      </div>
+    </li>
+  )
+}
+
 function HistoryTimeline({ history, pages }: { history: SnapshotPush[]; pages: number }) {
   const [all, setAll] = useState(false)
   const shown = all ? history : history.slice(0, 5)
+  const avatar = 'inline-flex h-6 w-6 flex-none items-center justify-center rounded-full text-[10px] font-bold @min-[480px]:h-7 @min-[480px]:w-7 @min-[480px]:text-[11px]'
   return (
-    <section className={`box-border flex min-w-0 flex-[999_1_560px] flex-col gap-5 p-[26px] ${CARD}`}>
-      <div className="flex flex-wrap items-baseline justify-between gap-3">
+    <section className={`flex min-w-0 flex-col gap-4 p-5 @min-[768px]:p-6 ${CARD}`}>
+      <div className="flex flex-wrap items-baseline justify-between gap-x-3 gap-y-1">
         <h2 className={H2}>Sync history</h2>
         <span className="text-[13px]" style={{ color: 'var(--text-tertiary)' }}>Every sync that wrote to the store</span>
       </div>
       <ol className="m-0 flex list-none flex-col p-0">
-        <li className="flex gap-4">
+        <li className="flex gap-3 @min-[480px]:gap-4">
           <div className="flex flex-col items-center" aria-hidden="true">
             <span className="h-3.5 w-3.5 flex-none rounded-full border-2 border-dashed" style={{ borderColor: 'var(--border-mid)', background: 'var(--bg-white)' }} />
             <span className="min-h-6 w-0.5 flex-1" style={{ background: 'var(--border-soft)' }} />
           </div>
-          <div className="flex min-w-0 flex-col gap-1 pb-[22px]">
+          <div className="flex min-w-0 flex-col gap-0.5 pb-5">
             <span className="text-sm font-semibold">Tonight, {NEXT_SYNC} · Nightly job</span>
-            <span className="text-[13px]" style={{ color: 'var(--text-tertiary)' }}>Scheduled · all {pages} page{pages === 1 ? '' : 's'}</span>
+            <span className="text-[13px]" style={{ color: 'var(--text-tertiary)' }}>Scheduled · all {plural(pages, 'page')}</span>
           </div>
         </li>
         {shown.map((h, i) => {
-          const nightly = h.user === 'Nightly job'
           const last = i === shown.length - 1
           return (
-            <li key={h.id} className="flex gap-4">
+            <li key={h.id} className="flex gap-3 @min-[480px]:gap-4">
               <div className="flex flex-col items-center" aria-hidden="true">
                 <span className="box-border h-3.5 w-3.5 flex-none rounded-full border-2" style={{ background: 'var(--brand-primary)', borderColor: 'var(--text-primary)' }} />
                 {!last && <span className="min-h-6 w-0.5 flex-1" style={{ background: 'var(--border-soft)' }} />}
               </div>
-              <div className={`flex min-w-0 flex-1 flex-col gap-3 ${last ? '' : 'pb-6'}`}>
-                <div className="flex flex-wrap items-center gap-2.5">
-                  <span className="inline-flex h-7 w-7 flex-none items-center justify-center rounded-full text-[11px] font-bold" style={{ background: 'var(--brand-primary)', color: 'var(--primary-foreground)' }} aria-hidden="true">
-                    {initialsOf(h.user)}
-                  </span>
-                  <span className="min-w-0 text-sm font-semibold">{when(h.ts)} · {h.user}{nightly ? '' : ' · Sync now'}</span>
-                  {h.written > 0 && <span className="rounded-full px-2.5 py-1 text-xs font-semibold" style={{ background: 'var(--success-bg)', color: 'var(--success-text)' }}>{h.written} page{h.written === 1 ? '' : 's'} written</span>}
-                  {h.failed > 0 && <span className="rounded-full px-2.5 py-1 text-xs font-semibold" style={{ background: 'var(--error-bg)', color: 'var(--error-text)' }}>{h.failed} refused</span>}
+              <div className={`flex min-w-0 flex-1 flex-col gap-2.5 ${last ? '' : 'pb-5'}`}>
+                <div className="flex min-w-0 flex-wrap items-center gap-x-2.5 gap-y-1.5">
+                  <span className={avatar} style={{ background: 'var(--brand-primary)', color: 'var(--primary-foreground)' }} aria-hidden="true">{initialsOf(h.user)}</span>
+                  <span className="min-w-0 text-sm font-semibold">{when(h.ts)} · {h.user}{h.user === 'Nightly job' ? '' : ' · Sync now'}</span>
+                  {h.written > 0 && <span className="rounded-full px-2.5 py-0.5 text-xs font-semibold" style={{ background: 'var(--success-bg)', color: 'var(--success-text)' }}>{plural(h.written, 'page')} written</span>}
+                  {h.failed > 0 && <span className="rounded-full px-2.5 py-0.5 text-xs font-semibold" style={{ background: 'var(--error-bg)', color: 'var(--error-text)' }}>{h.failed} refused</span>}
                 </div>
                 <ul className="m-0 flex list-none flex-col gap-2 p-0">
-                  {rowsOf(h).map((r, k) => (
-                    <li key={k} className="flex min-w-0 items-center gap-3 rounded-xl border px-3 py-2.5" style={{ background: 'var(--bg-page-alt)', borderColor: 'var(--border-soft)' }}>
-                      {r.thumb
-                        ? <img src={r.thumb} alt="" loading="lazy" className="h-11 w-[34px] flex-none rounded-md object-cover" />
-                        : <span className="h-11 w-[34px] flex-none rounded-md" style={{ background: 'var(--bg-muted)' }} aria-hidden="true" />}
-                      <div className="flex min-w-0 flex-col gap-0.5">
-                        <span className="text-[13px] font-semibold">{r.page}</span>
-                        <span className="text-[13px] [overflow-wrap:anywhere]" style={{ color: 'var(--text-secondary)' }}>{r.text}</span>
-                      </div>
-                    </li>
-                  ))}
+                  {(h.rows ?? []).map((r, k) => <HistoryLine key={k} r={r} />)}
                 </ul>
               </div>
             </li>
@@ -286,13 +317,15 @@ function HistoryTimeline({ history, pages }: { history: SnapshotPush[]; pages: n
         })}
       </ol>
       {history.length > 5 && (
-        <button type="button" onClick={() => setAll(v => !v)} className="min-h-11 self-start rounded-lg px-2 text-sm font-semibold focus-visible:outline-none focus-visible:ring-2 focus-visible:ring-[var(--ring)]" style={{ color: 'var(--text-link)' }}>
+        <button type="button" onClick={() => setAll(v => !v)} className={`min-h-11 self-start rounded-lg px-2 text-sm font-semibold ${FOCUS}`} style={{ color: 'var(--text-link)' }}>
           {all ? 'Show fewer' : `Show ${history.length - 5} older`}
         </button>
       )}
     </section>
   )
 }
+
+// ── Page ─────────────────────────────────────────────────────────────────────────────────────
 
 export default function SubpagesPage() {
   const toast = useToast()
@@ -335,7 +368,7 @@ export default function SubpagesPage() {
     setSyncing(true)
     try {
       const d = await post<{ written: string[] }>({ action: 'publish' })
-      toast.show(d.written.length ? `${d.written.length} page${d.written.length === 1 ? '' : 's'} synced` : 'Every page was already up to date', { tone: 'success' })
+      toast.show(d.written.length ? `${plural(d.written.length, 'page')} synced` : 'Every page was already up to date', { tone: 'success' })
     } catch (e) {
       // A refused page still lets the others publish, so reload either way.
       toast.show(e instanceof Error ? e.message : 'Sync failed', { tone: 'error' })
@@ -346,13 +379,13 @@ export default function SubpagesPage() {
   }
 
   return (
-    <div className="mx-auto flex max-w-[1240px] flex-col gap-10">
+    <div data-subpages-layout className="@container mx-auto flex w-full min-w-0 max-w-[1240px] flex-col gap-7 @min-[768px]:gap-8">
       <Hero pages={pages} busy={syncing} onPreview={() => setPreviewOf(null)} onSync={() => setAsking(true)} />
 
-      <section className="flex flex-col gap-[18px]">
-        <div className="flex flex-wrap items-baseline justify-between gap-4">
-          <h2 className="font-display m-0 text-[26px] font-bold tracking-[-.02em]">Live pages</h2>
-          <span className="text-sm" style={{ color: 'var(--text-tertiary)' }}>A new category appears here as soon as its page goes live.</span>
+      <section className="flex min-w-0 flex-col gap-4">
+        <div className="flex flex-wrap items-baseline justify-between gap-x-4 gap-y-1">
+          <h2 className={H2}>Live pages</h2>
+          <span className="text-[13px]" style={{ color: 'var(--text-tertiary)' }}>A new category appears here as soon as its page goes live.</span>
         </div>
         {loading && !pages.length && <div className="py-10 text-center"><Spinner /></div>}
         {!loading && !pages.length && (
@@ -362,7 +395,7 @@ export default function SubpagesPage() {
           <p className="text-[13px]" style={{ color: 'var(--error-text)' }}>Could not check tonight’s order: {previewError}</p>
         )}
         {pages.length > 0 && (
-          <div className="grid gap-5" style={{ gridTemplateColumns: 'repeat(auto-fill, minmax(min(100%, 360px), 1fr))' }}>
+          <div className="grid gap-4" style={{ gridTemplateColumns: 'repeat(auto-fill, minmax(min(100%, 320px), 1fr))' }}>
             {pages.map((p, i) => (
               <PageCard key={p.source} p={p} index={i} checking={checking}
                 diff={diffs?.find(d => d.page.source === p.source)} onPreview={() => setPreviewOf(p.source)} />
@@ -371,7 +404,7 @@ export default function SubpagesPage() {
         )}
       </section>
 
-      <div className="flex flex-wrap items-start gap-5">
+      <div className="grid min-w-0 items-start gap-5 @min-[1100px]:grid-cols-[minmax(0,1fr)_minmax(0,1.6fr)]">
         <HowItWorks />
         <HistoryTimeline history={history} pages={pages.length} />
       </div>

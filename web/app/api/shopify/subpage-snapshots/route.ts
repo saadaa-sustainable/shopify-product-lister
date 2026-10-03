@@ -4,7 +4,7 @@ import { getSessionUser } from '@/lib/auth'
 import { logChange } from '@/lib/change-log'
 import { mainTheme, writeThemeFile } from '@/lib/theme-file'
 import {
-  appendSnapshotPush, discoverSubPages, historyRow, planSync, readSnapshotHistory, readSnapshots, snapshotFile,
+  appendSnapshotPush, discoverSubPages, historyForDisplay, historyRow, planSync, readSnapshotHistory, readSnapshots, snapshotFile,
   summarisePage, summaryLine,
 } from '@/lib/subpage-snapshots'
 
@@ -32,11 +32,8 @@ async function status() {
   const theme = await mainTheme(client)
   const pages = await discoverSubPages(client, theme.id)
   const [snaps, { history }] = await Promise.all([readSnapshots(client, theme.id, pages), readSnapshotHistory(client)])
-  return {
-    theme: theme.name,
-    pages: pages.map(p => summarisePage(p, snaps.get(p.source) ?? null)),
-    history,
-  }
+  const summaries = pages.map(p => summarisePage(p, snaps.get(p.source) ?? null))
+  return { theme: theme.name, pages: summaries, history: historyForDisplay(history, summaries) }
 }
 
 export async function GET(req: Request) {

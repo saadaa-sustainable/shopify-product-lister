@@ -657,6 +657,11 @@ html.dark .text-brand-gradient {
 .sp-moved { box-shadow: 0 0 0 2px var(--brand-primary); }
 .sp-moved-up { animation: sp-slide-up .7s cubic-bezier(.2,.7,.2,1) .35s both; }
 .sp-moved-down { animation: sp-slide-down .7s cubic-bezier(.2,.7,.2,1) .35s both; }
+/* "What moves" connectors (pathLength=1) draw in once from the old slot to the new one. */
+@keyframes sp-link-draw { from { stroke-dashoffset: 1; } to { stroke-dashoffset: 0; } }
+.sp-link { stroke-dasharray: 1; animation: sp-link-draw .8s cubic-bezier(.2,.7,.2,1) .25s both; }
+/* Storefront phone in the preview: sized to the viewport height, never taller than 760px. */
+.sp-phone { height: clamp(480px, calc(100vh - 300px), 760px); height: clamp(480px, calc(100dvh - 300px), 760px); aspect-ratio: 9 / 19.5; max-width: 100%; }
 .sp-noscroll { scrollbar-width: none; }
 .sp-noscroll::-webkit-scrollbar { display: none; }
 
@@ -674,7 +679,7 @@ html.dark .text-brand-gradient {
   .brand-gradient-animated { animation: none !important; }
   .shimmer { animation: none !important; }
   .cmf-countdown-bar { animation: none !important; transform: scaleX(1) !important; }
-  .sp-arc, .sp-rise, .sp-moved-up, .sp-moved-down { animation: none !important; }
+  .sp-arc, .sp-rise, .sp-moved-up, .sp-moved-down, .sp-link { animation: none !important; }
 }
 
 /* ══════════════════════════════════════════════════════════════

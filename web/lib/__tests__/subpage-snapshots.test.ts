@@ -1,6 +1,6 @@
 import {
   parseSubPage, trimNode, buildSnapshot, genderOf, rankCategories, diffSnapshots, guardSnapshot, summaryLine,
-  toCard, historySentence, summarisePage, leadCard,
+  toCard, historySentence, summarisePage, leadCard, slotWindow, legacyRow, historyForDisplay,
   type SnapNode, type Snapshot, type SubPage,
 } from '../subpage-snapshots'
 
@@ -195,5 +195,63 @@ describe('guardSnapshot', () => {
     expect(guardSnapshot(four, snap(four.nodes.slice(0, 1)))).toMatch(/more than half/)
     expect(guardSnapshot(four, snap(four.nodes.slice(0, 2)))).toBeNull() // exactly half is allowed
     expect(guardSnapshot(null, snap(four.nodes.slice(0, 1)))).toBeNull()
+  })
+})
+
+describe('slotWindow (What moves connectors)', () => {
+  it('maps old slot → new slot and widens the window to include every moved colour', () => {
+    // Blush Pink 5 → 3, White 3 → 4, Cream 4 → 5 (the live Men Linen Half Sleeve case)
+    const before = ['a', 'b', 'white', 'cream', 'pink', 'f', 'g']
+    const after = ['a', 'b', 'pink', 'white', 'cream', 'f', 'g']
+    expect(slotWindow(before, after)).toEqual({
+      n: 5,
+      links: [{ from: 0, to: 0 }, { from: 1, to: 1 }, { from: 4, to: 2 }, { from: 2, to: 3 }, { from: 3, to: 4 }],
+    })
+  })
+
+  it('keeps the page-visible top 4 when nothing below moves, and ignores moves outside it', () => {
+    const before = ['a', 'b', 'c', 'd', 'e', 'f', 'g']
+    const after = ['a', 'b', 'c', 'd', 'e', 'g', 'f'] // 6 ↔ 7: neither slot is on the page
+    expect(slotWindow(before, after).n).toBe(4)
+  })
+
+  it('skips colours that are new or left the window', () => {
+    expect(slotWindow(['a', 'b', 'gone'], ['new', 'a', 'b'])).toEqual({ n: 3, links: [{ from: 0, to: 1 }, { from: 1, to: 2 }] })
+    expect(slotWindow(['a'], ['a'])).toEqual({ n: 1, links: [{ from: 0, to: 0 }] })
+  })
+
+  it('diffGender builds a style change with the windowed cards and links', () => {
+    const was = snap([node(1, 'Women White', 'Linen', 10, 10), node(2, 'Women Ecru', 'Linen', 5, 10), node(3, 'Women Sand', 'Linen', 1, 1)])
+    const now = snap([node(1, 'Women White', 'Linen', 5, 10), node(2, 'Women Ecru', 'Linen', 10, 10), node(3, 'Women Sand', 'Linen', 1, 1)])
+    const [change] = diffSnapshots(PAGE, was, now).genders[0].changes
+    expect(change.name).toBe('Linen')
+    expect(change.summary).toBe('Women Ecru No. 2 → No. 1 · 1 more')
+    expect(change.before.map(c => c.colour)).toEqual(['Women White', 'Women Ecru', 'Women Sand'])
+    expect(change.after.map(c => c.colour)).toEqual(['Women Ecru', 'Women White', 'Women Sand'])
+    expect(change.links).toEqual([{ from: 1, to: 0 }, { from: 0, to: 1 }, { from: 2, to: 2 }])
+  })
+})
+
+describe('legacy history lines', () => {
+  it('turns a first sync into a sentence', () => {
+    expect(legacyRow('Shop All Kurtas: 143 products (+143 −0) · Women: Short Kurta new→1, Long Kurta new→2 · Men: Men Short Kurta new→1, Men Long Kurta new→2').text)
+      .toBe('First snapshot · 143 colours · Short Kurta leads Women, Men Short Kurta leads Men')
+  })
+  it('describes top-colour changes and quiet genders', () => {
+    expect(legacyRow('Shop All Shirts: 95 products (+0 −0) · Women: order unchanged, top colours changed in 1 · Men: order unchanged').text)
+      .toBe('Top colours changed in 1 style for Women; Men unchanged')
+    expect(legacyRow('Shop All T-Shirts: 55 products (+0 −0) · Women: order unchanged · Men: order unchanged'))
+      .toEqual({ page: 'Shop All T-Shirts', thumb: '', text: 'No change' })
+    expect(legacyRow('Shop All Shirts: 95 products (+2 −0) · Women: Linen 2→1, Oxford 1→2 · Men: order unchanged').text)
+      .toBe('Linen moves up to No. 1 for Women; Men unchanged · 2 new colours')
+    expect(legacyRow('Shop All Kurtas: NOT published — 0 products').text).toBe('Not published — 0 products')
+  })
+  it('fills rows and missing photos for the timeline', () => {
+    const h = historyForDisplay([
+      { id: '1', ts: '', user: 'A', theme: '', lines: ['Shop All T-Shirts: 55 products (+0 −0) · Women: order unchanged · Men: order unchanged'], written: 1, failed: 0 },
+      { id: '2', ts: '', user: 'B', theme: '', lines: [], rows: [{ page: 'Shop All T-Shirts', thumb: 'own.jpg', text: 'x' }, { page: 'Gone page', thumb: '', text: 'y' }], written: 2, failed: 0 },
+    ], [{ title: 'Shop All T-Shirts', lead: { img: 'lead.jpg', colour: 'Maroon', style: 'V Neck' } }])
+    expect(h[0].rows).toEqual([{ page: 'Shop All T-Shirts', thumb: 'lead.jpg', text: 'No change' }])
+    expect(h[1].rows!.map(r => r.thumb)).toEqual(['own.jpg', ''])
   })
 })
