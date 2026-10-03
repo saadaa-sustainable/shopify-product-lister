@@ -40,10 +40,10 @@ function StoreCard({ c, after, eager }: { c: Card; after: boolean; eager: boolea
           <span className="min-w-0 truncate">{c.colour}</span><span className="flex-none">{c.sizes}</span>
         </div>
       </div>
-      <div className="flex items-center gap-1 whitespace-nowrap px-[7px] pb-0.5 pt-[7px] text-[11px]" style={{ color: SF.ink }}>
-        <b>₹ {rupees(c.price)}</b>
-        {c.mrp > c.price && <s className="text-[9px]" style={{ color: '#8A8273' }}>₹{rupees(c.mrp)}</s>}
-        {c.off > 0 && <span className="px-1 py-px text-[8px] font-bold" style={{ background: SF.off }}>{c.off}% OFF</span>}
+      <div className="flex flex-wrap items-center gap-x-1 gap-y-0.5 px-[7px] pb-0.5 pt-[7px] text-[11px]" style={{ color: SF.ink }}>
+        <b className="whitespace-nowrap">₹ {rupees(c.price)}</b>
+        {c.mrp > c.price && <s className="whitespace-nowrap text-[9px]" style={{ color: '#8A8273' }}>₹{rupees(c.mrp)}</s>}
+        {c.off > 0 && <span className="whitespace-nowrap px-1 py-px text-[8px] font-bold" style={{ background: SF.off }}>{c.off}% OFF</span>}
       </div>
       <div className="px-[7px] text-[10px]" style={{ color: SF.mute }}>
         {c.rating > 0
@@ -209,7 +209,7 @@ function Why({ d, g, gender }: { d: PageDiff; g: GenderDiff | undefined; gender:
 
 function Disclosure({ label, children }: { label: string; children: React.ReactNode }) {
   return (
-    <details className="group">
+    <details className="group" open>
       <summary className="inline-flex min-h-11 cursor-pointer list-none items-center gap-1 text-[13px] font-semibold [&::-webkit-details-marker]:hidden" style={{ color: 'var(--text-link)' }}>
         {label} <ChevronDown className="h-3.5 w-3.5 transition-transform group-open:rotate-180" aria-hidden="true" />
       </summary>
@@ -237,7 +237,7 @@ function StyleOrder({ cats }: { cats: CategoryMove[] }) {
       {!moved.length ? (
         <>
           <span className="pt-2 text-[13px] font-semibold">All {live.length} styles keep their place</span>
-          <Disclosure label="Show order">{full}</Disclosure>
+          <Disclosure label="Style order">{full}</Disclosure>
         </>
       ) : (
         <>
@@ -256,7 +256,7 @@ function StyleOrder({ cats }: { cats: CategoryMove[] }) {
               )
             })}
           </ul>
-          {live.length > moved.length && <Disclosure label={`Show all ${live.length} styles`}>{full}</Disclosure>}
+          {live.length > moved.length && <Disclosure label={`All ${live.length} styles`}>{full}</Disclosure>}
         </>
       )}
     </div>
