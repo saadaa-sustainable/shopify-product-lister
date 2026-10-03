@@ -17,8 +17,10 @@ export const maxDuration = 300
  *  4. loox-reviews — writes each product's OWN review rating and count to custom.review_rating /
  *     custom.review_count. Loox groups reviews across a style, so its avg_rating repeats the family
  *     total on every colour; the storefront cards prefer these per-product numbers.
+ *  5. subpage-snapshots `publish` — rebuilds assets/saw3-catalog-<source>.json behind every Shop All
+ *     gender sub-page, so the 30-day units its category/colour ranking reads do not go stale.
  *
- *  The two are independent: one failing must not skip the other, so both run and both report.
+ *  The tasks are independent: one failing must not skip the others, so all run and all report.
  *  Vercel Cron can only issue a GET, so this hands off to the real endpoints with the shared secret.
  */
 export async function GET(req: Request) {
@@ -52,13 +54,14 @@ export async function GET(req: Request) {
     }
   }
 
-  const [sizeCharts, tabs, discover, reviews] = await Promise.all([
+  const [sizeCharts, tabs, discover, reviews, subpages] = await Promise.all([
     run('/api/shopify/size-charts', 'reapply'),
     run('/api/shopify/most-loved-tabs', 'publish'),
     run('/api/shopify/discover-map', 'publish'),
     runGet('/api/cron/loox-reviews'),
+    run('/api/shopify/subpage-snapshots', 'publish'),
   ])
 
-  const allOk = sizeCharts.ok && tabs.ok && discover.ok && reviews.ok
-  return NextResponse.json({ ranAt: new Date().toISOString(), sizeCharts, tabs, discover, reviews }, { status: allOk ? 200 : 502 })
+  const allOk = sizeCharts.ok && tabs.ok && discover.ok && reviews.ok && subpages.ok
+  return NextResponse.json({ ranAt: new Date().toISOString(), sizeCharts, tabs, discover, reviews, subpages }, { status: allOk ? 200 : 502 })
 }
