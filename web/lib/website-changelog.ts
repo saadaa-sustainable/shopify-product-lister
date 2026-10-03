@@ -135,17 +135,18 @@ export function normaliseRows(values: unknown[][], links: { time?: unknown[][]; 
 
 export const RANGES = [
   { key: '7d', label: 'Last 7 days' },
-  { key: '30d', label: '30 days' },
+  { key: '30d', label: 'Last 30 days' },
   { key: 'year', label: 'This year' },
-  { key: 'all', label: 'All' },
+  { key: 'all', label: 'All time' },
 ] as const
 export type RangeKey = (typeof RANGES)[number]['key']
 
 export interface ChangelogFilters {
   q?: string
-  page?: string
-  by?: string
-  stage?: string
+  /** Multi-select: a row passes when its value is any of these (empty = no filter). */
+  pages?: string[]
+  people?: string[]
+  stages?: string[]
   range?: string
 }
 
@@ -167,9 +168,9 @@ export function filterEntries(entries: ChangelogEntry[], f: ChangelogFilters, no
   const words = (f.q ?? '').toLowerCase().split(/\s+/).filter(Boolean)
   return entries.filter(e => {
     if (from && e.ts < from) return false
-    if (f.page && e.page !== f.page) return false
-    if (f.by && e.by !== f.by) return false
-    if (f.stage && e.stage !== f.stage) return false
+    if (f.pages?.length && !f.pages.includes(e.page)) return false
+    if (f.people?.length && !f.people.includes(e.by)) return false
+    if (f.stages?.length && !f.stages.includes(e.stage)) return false
     if (!words.length) return true
     const hay = [e.description, e.page, e.impact, e.files.join(' '), e.before, e.after].join('\n').toLowerCase()
     return words.every(w => hay.includes(w))
@@ -188,6 +189,29 @@ export function monthStats(entries: ChangelogEntry[], now = Date.now()) {
   const from = istMidnight(`${istDay(now).slice(0, 7)}-01`)
   const month = entries.filter(e => e.ts >= from)
   return { count: month.length, topPage: countBy(month, 'page')[0] ?? null }
+}
+
+/**
+ * Changes per 7-day bucket for the last `weeks` weeks, oldest first; the last bucket is the
+ * 7 days ending today (IST). `start` is the bucket's first day.
+ */
+export function weeklyCounts(entries: ChangelogEntry[], now = Date.now(), weeks = 12): { start: string; count: number }[] {
+  const end = istMidnight(istDay(now)) + DAY
+  const out = Array.from({ length: weeks }, (_, i) => ({ start: istDay(end - (weeks - i) * 7 * DAY), count: 0 }))
+  for (const e of entries) {
+    if (!e.ts || e.ts >= end) continue
+    const i = weeks - 1 - Math.floor((end - 1 - e.ts) / (7 * DAY))
+    if (i >= 0) out[i].count++
+  }
+  return out
+}
+
+/** Muted hues that read on both the light and dark canvas; a page keeps its colour across visits. */
+const PAGE_HUES = ['#C9A227', '#5E9C86', '#8A7BB8', '#C27C5C', '#5C8DB8', '#9C9A4E', '#B86F8E', '#7C8C6A']
+export function pageHue(page: string): string {
+  let h = 0
+  for (const c of page) h = (h * 31 + c.charCodeAt(0)) >>> 0
+  return PAGE_HUES[h % PAGE_HUES.length]
 }
 
 // ── Labels ───────────────────────────────────────────────────

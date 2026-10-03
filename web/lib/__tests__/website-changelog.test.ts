@@ -1,6 +1,6 @@
 import {
-  agoLabel, countBy, dayLabel, filterEntries, hyperlinkOf, monthStats, normaliseRows, parseDay, parseTime,
-  rangeStart, sheetUrl, splitCode,
+  agoLabel, countBy, dayLabel, filterEntries, hyperlinkOf, monthStats, normaliseRows, pageHue, parseDay, parseTime,
+  rangeStart, sheetUrl, splitCode, weeklyCounts,
 } from '../website-changelog'
 
 const HEADER = ['Issue Reported On', 'Issue Resolved On', 'Time', 'Page / Module', 'Impact Area', 'Change Description',
@@ -120,8 +120,10 @@ describe('filters', () => {
   })
 
   it('matches page, person and stage exactly', () => {
-    expect(descs({ page: 'Home', by: 'Asha' })).toEqual(['Hero swap', 'Last year', 'No date at all'])
-    expect(descs({ stage: 'Staging' })).toEqual(['Hero swap'])
+    expect(descs({ pages: ['Home'], people: ['Asha'] })).toEqual(['Hero swap', 'Last year', 'No date at all'])
+    expect(descs({ pages: ['Home', 'PDP'], people: ['Asha'] })).toEqual(['Hero swap', 'Old PDP change', 'Last year', 'No date at all'])
+    expect(descs({ pages: [], people: [] })).toHaveLength(6)
+    expect(descs({ stages: ['Staging'] })).toEqual(['Hero swap'])
   })
 
   it('searches description, page, impact, files and before/after, every word', () => {
@@ -136,6 +138,19 @@ describe('filters', () => {
     expect(countBy(entries, 'page')[0]).toEqual({ value: 'Home', count: 4 })
     expect(countBy(entries, 'stage').map(c => c.value)).toEqual(['Production', 'Staging'])
     expect(monthStats(entries, NOW)).toEqual({ count: 1, topPage: { value: 'Home', count: 1 } })
+  })
+
+  it('buckets changes into weeks ending today', () => {
+    const w = weeklyCounts(entries, NOW, 12)
+    expect(w).toHaveLength(12)
+    expect(w[11]).toEqual({ start: '2026-09-27', count: 2 })
+    expect(w[10]).toEqual({ start: '2026-09-20', count: 1 })
+    expect(w.reduce((a, b) => a + b.count, 0)).toBe(3)
+  })
+
+  it('gives each page a stable colour', () => {
+    expect(pageHue('PDP')).toBe(pageHue('PDP'))
+    expect(pageHue('PDP')).toMatch(/^#[0-9A-F]{6}$/)
   })
 
   it('labels days and ages', () => {

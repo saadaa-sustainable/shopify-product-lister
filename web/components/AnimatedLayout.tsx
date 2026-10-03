@@ -21,7 +21,7 @@ export function AnimatedMain({ children, className = '' }: Props) {
       initial="hidden"
       animate="visible"
       className={cn(
-        'relative flex-1 w-full max-w-[1480px] mx-auto px-4 sm:px-6 lg:px-8 pt-5 sm:pt-7 pb-12 overflow-x-hidden space-y-6',
+        'relative flex-1 w-full max-w-[1480px] mx-auto px-4 sm:px-6 lg:px-8 pt-5 sm:pt-7 pb-12 overflow-x-clip space-y-6',
         className,
       )}
     >
