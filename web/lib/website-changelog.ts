@@ -26,7 +26,10 @@ export interface ChangelogEntry {
   time: string
   /** Day + time in IST as epoch ms (midnight when there is no time); 0 when there is no day. */
   ts: number
+  /** Page / Module exactly as the sheet has it (trimmed). */
   page: string
+  /** `page` cleaned for display and grouping — see pageLabel(). Filters and counts use this. */
+  pageLabel: string
   impact: string
   description: string
   files: string[]
@@ -116,6 +119,7 @@ export function normaliseRows(values: unknown[][], links: { time?: unknown[][]; 
       time: t?.label ?? '',
       ts: day ? Date.UTC(y, mo - 1, d) + (t?.minutes ?? 0) * 60_000 - IST : 0,
       page: oneLine(r[3]),
+      pageLabel: '',
       impact: text(r[4]),
       description: text(r[5]),
       files: [...new Set(text(r[6]).split(/[\n,;]+/).map(f => f.trim()).filter(Boolean))],
@@ -128,7 +132,76 @@ export function normaliseRows(values: unknown[][], links: { time?: unknown[][]; 
       codeUrl: hyperlinkOf(links.time?.[i]?.[0])?.url ?? '',
     })
   }
+  // A person's name typed into Page / Module is a mis-entry, so labels need everyone in column H first.
+  const people = new Set(out.map(e => e.by.toLowerCase()).filter(Boolean))
+  for (const e of out) e.pageLabel = pageLabel(e.page, people)
   return out.sort((a, b) => b.ts - a.ts || b.row - a.row)
+}
+
+const KIND: Record<string, string> = { collections: 'Collection', pages: 'Page', products: 'Product', blogs: 'Blog' }
+
+/**
+ * Page / Module (425 hand-typed variants) → a short label:
+ * '' or a person's name → "General"; "/collections/x?view=y" → "Collection · x · view y";
+ * "name preview /collections/…" → "name"; trailing " preview" dropped.
+ */
+export function pageLabel(raw: string, people: Set<string> = new Set()): string {
+  let s = oneLine(raw)
+  if (!s || people.has(s.toLowerCase())) return 'General'
+  const view = (q: string) => new URLSearchParams(q.slice(1)).get('view')
+  const m = s.match(/(^|\s)\/(collections|pages|products|blogs)\/([^\s?#]+)(\?\S*)?/i)
+  if (m) {
+    const lead = s.slice(0, m.index).trim().replace(/\s+preview$/i, '').trim()
+    if (lead) return lead
+    const v = m[4] ? view(m[4]) : null
+    return `${KIND[m[2].toLowerCase()]} · ${m[3]}${v ? ` · view ${v}` : ''}`
+  }
+  const q = s.match(/\?\S*$/)
+  if (q) {
+    const v = view(q[0])
+    s = s.slice(0, q.index).trim() + (v ? ` · view ${v}` : '')
+  }
+  return s.replace(/\s+preview$/i, '').trim() || 'General'
+}
+
+/** Labels longer than `max` get an ellipsis; show the full one in a title attribute. */
+export const clip = (s: string, max = 32) => (s.length > max ? `${s.slice(0, max - 1).trimEnd()}…` : s)
+
+const TITLE_MAX = 90
+const trimEnd = (s: string) => s.replace(/[\s.,;:—–-]+$/, '')
+
+/**
+ * Description → a short title and the rest. "Title — detail" (697 of 1,032 rows) splits on the
+ * em dash; otherwise the first sentence or line is the title. A title longer than ~90 characters
+ * is cut at a word, and then the summary carries the whole description so nothing is lost.
+ */
+export function splitTitle(description: string): { title: string; summary: string } {
+  const d = description.trim()
+  if (!d) return { title: '', summary: '' }
+  const nl = d.indexOf('\n')
+  const line1 = nl < 0 ? d : d.slice(0, nl)
+  const dash = line1.indexOf(' — ')
+  let title: string, summary: string
+  if (dash > 0) {
+    title = line1.slice(0, dash)
+    summary = d.slice(dash + 3).trim()
+  } else {
+    const dot = line1.search(/[.!?]\s/)
+    title = dot > 0 ? line1.slice(0, dot + 1) : line1
+    summary = d.slice(title.length).trim()
+  }
+  title = trimEnd(title.trim())
+  if (title.length > TITLE_MAX) {
+    const cut = title.lastIndexOf(' ', TITLE_MAX)
+    return { title: `${trimEnd(title.slice(0, cut > 40 ? cut : TITLE_MAX))}…`, summary: d }
+  }
+  return { title, summary }
+}
+
+/** Paths and theme file names inside prose, so they can be shown as identifiers. */
+const ID_RE = /((?<![\w/])\/[a-z][\w-]*(?:\/[\w<>.-]+)+(?:\?[\w=&.-]+)?|(?<![\w/.-])[\w./-]*[\w-]\.(?:liquid|json|js|css)\b)/gi
+export function splitIds(text: string): { id: boolean; text: string }[] {
+  return text.split(ID_RE).map((t, i) => ({ id: i % 2 === 1, text: t })).filter(p => p.text)
 }
 
 // ── Filtering ────────────────────────────────────────────────
@@ -168,17 +241,17 @@ export function filterEntries(entries: ChangelogEntry[], f: ChangelogFilters, no
   const words = (f.q ?? '').toLowerCase().split(/\s+/).filter(Boolean)
   return entries.filter(e => {
     if (from && e.ts < from) return false
-    if (f.pages?.length && !f.pages.includes(e.page)) return false
+    if (f.pages?.length && !f.pages.includes(e.pageLabel)) return false
     if (f.people?.length && !f.people.includes(e.by)) return false
     if (f.stages?.length && !f.stages.includes(e.stage)) return false
     if (!words.length) return true
-    const hay = [e.description, e.page, e.impact, e.files.join(' '), e.before, e.after].join('\n').toLowerCase()
+    const hay = [e.description, e.page, e.pageLabel, e.impact, e.files.join(' '), e.before, e.after].join('\n').toLowerCase()
     return words.every(w => hay.includes(w))
   })
 }
 
 /** Distinct non-blank values of a column, most frequent first (ties alphabetical). */
-export function countBy(entries: ChangelogEntry[], key: 'page' | 'by' | 'stage'): { value: string; count: number }[] {
+export function countBy(entries: ChangelogEntry[], key: 'pageLabel' | 'by' | 'stage'): { value: string; count: number }[] {
   const n = new Map<string, number>()
   for (const e of entries) if (e[key]) n.set(e[key], (n.get(e[key]) ?? 0) + 1)
   return [...n].map(([value, count]) => ({ value, count })).sort((a, b) => b.count - a.count || a.value.localeCompare(b.value))
@@ -188,7 +261,7 @@ export function countBy(entries: ChangelogEntry[], key: 'page' | 'by' | 'stage')
 export function monthStats(entries: ChangelogEntry[], now = Date.now()) {
   const from = istMidnight(`${istDay(now).slice(0, 7)}-01`)
   const month = entries.filter(e => e.ts >= from)
-  return { count: month.length, topPage: countBy(month, 'page')[0] ?? null }
+  return { count: month.length, topPage: countBy(month, 'pageLabel')[0] ?? null }
 }
 
 /**
@@ -206,8 +279,37 @@ export function weeklyCounts(entries: ChangelogEntry[], now = Date.now(), weeks 
   return out
 }
 
+/** Changes per IST day for the last `days` days, oldest first; the last entry is today. */
+export function dailyCounts(entries: ChangelogEntry[], now = Date.now(), days = 30): { day: string; count: number }[] {
+  const today = istMidnight(istDay(now))
+  const out = Array.from({ length: days }, (_, i) => ({ day: istDay(today - (days - 1 - i) * DAY), count: 0 }))
+  const at = new Map(out.map((d, i) => [d.day, i]))
+  for (const e of entries) {
+    const i = at.get(e.day)
+    if (i !== undefined) out[i].count++
+  }
+  return out
+}
+
+/**
+ * Points → a smooth SVG path (Catmull-Rom as cubic Béziers). Control points are clamped to
+ * `baseline` so the curve never dips below zero between two quiet days.
+ */
+export function smoothPath(pts: [number, number][], baseline: number): string {
+  if (!pts.length) return ''
+  const f = (n: number) => n.toFixed(1)
+  let d = `M${f(pts[0][0])} ${f(pts[0][1])}`
+  for (let i = 0; i < pts.length - 1; i++) {
+    const p0 = pts[Math.max(0, i - 1)], p1 = pts[i], p2 = pts[i + 1], p3 = pts[Math.min(pts.length - 1, i + 2)]
+    const c1x = p1[0] + (p2[0] - p0[0]) / 6, c1y = Math.min(baseline, p1[1] + (p2[1] - p0[1]) / 6)
+    const c2x = p2[0] - (p3[0] - p1[0]) / 6, c2y = Math.min(baseline, p2[1] - (p3[1] - p1[1]) / 6)
+    d += ` C${f(c1x)} ${f(c1y)} ${f(c2x)} ${f(c2y)} ${f(p2[0])} ${f(p2[1])}`
+  }
+  return d
+}
+
 /** Muted hues that read on both the light and dark canvas; a page keeps its colour across visits. */
-const PAGE_HUES = ['#C9A227', '#5E9C86', '#8A7BB8', '#C27C5C', '#5C8DB8', '#9C9A4E', '#B86F8E', '#7C8C6A']
+const PAGE_HUES = ['#5B8DB8', '#4E9A84', '#B5893A', '#8A7BB8', '#C46F5A', '#6E9A4E', '#B86F96', '#7A8C99']
 export function pageHue(page: string): string {
   let h = 0
   for (const c of page) h = (h * 31 + c.charCodeAt(0)) >>> 0
@@ -253,5 +355,5 @@ export function splitCode(s: string): { code: boolean; text: string }[] {
   if (s.includes('```')) {
     return s.split(/```[a-z]*\n?/i).map((t, i) => ({ code: i % 2 === 1, text: t.replace(/^\n+|\n+$/g, '') })).filter(p => p.text)
   }
-  return s.split(/\n\s*\n/).map(t => ({ code: /\{%|\{\{|<\/?[a-z][^>]*>|=>|;\s*$|^ {2,}\S/im.test(t), text: t })).filter(p => p.text.trim())
+  return s.split(/\n\s*\n/).map(t => ({ code: /\{%|\{\{|<\/[a-z]|<[a-z][\w-]*\s[^>]*=|=>|;\s*$|^ {2,}\S/im.test(t), text: t })).filter(p => p.text.trim())
 }

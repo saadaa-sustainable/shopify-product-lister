@@ -7,10 +7,12 @@ import Skeleton from '@/components/ui/Skeleton'
 import { useToast } from '@/components/ui/Toast'
 import { DropdownMenu, DropdownMenuContent, DropdownMenuItem, DropdownMenuTrigger } from '@/components/ui/DropdownMenu'
 import { DetailDrawer, DetailScreen, EntryDetail, Initials, PageTag } from '@/components/changelog/EntryDetail'
+import { ClGlyph, DayGlyph, PulseChart, WeekBars } from '@/components/changelog/Visuals'
 import { FilterPopover, FilterSheet, selCount, type FilterSel } from '@/components/changelog/FilterPanel'
 import { useDebounced } from '@/lib/useDebounced'
 import {
-  RANGES, agoLabel, countBy, dayLabel, filterEntries, firstLine, monthStats, sheetUrl, weeklyCounts, type ChangelogEntry,
+  RANGES, agoLabel, clip, countBy, dailyCounts, dayLabel, filterEntries, firstLine, monthStats, pageHue, sheetUrl, splitTitle, weeklyCounts,
+  type ChangelogEntry,
 } from '@/lib/website-changelog'
 
 const PAGE_SIZE = 50
@@ -112,7 +114,7 @@ function ChangelogScreen() {
 
   const inRange = useMemo(() => filterEntries(entries, { range }, now), [entries, range, now])
   const filtered = useMemo(() => filterEntries(inRange, { q, ...sel }, now), [inRange, q, sel, now])
-  const options = useMemo(() => ({ pages: countBy(inRange, 'page'), people: countBy(inRange, 'by'), stages: countBy(inRange, 'stage') }), [inRange])
+  const options = useMemo(() => ({ pages: countBy(inRange, 'pageLabel'), people: countBy(inRange, 'by'), stages: countBy(inRange, 'stage') }), [inRange])
 
   const filterKey = [q, range, ...sel.pages, '|', ...sel.people, '|', ...sel.stages].join('\u0001')
   const [limit, setLimit] = useState({ key: filterKey, n: PAGE_SIZE })
@@ -131,6 +133,14 @@ function ChangelogScreen() {
   // The split view always shows something: the ?row entry, else the newest match.
   const picked = entries.find(e => String(e.row) === rowParam) ?? null
   const selected = layout === 'split' ? picked ?? filtered[0] ?? null : picked
+
+  // A shared ?row link lands with that row scrolled into view (once, after the first load).
+  const scrolled = useRef(false)
+  useEffect(() => {
+    if (scrolled.current || !entries.length || !rowParam) return
+    scrolled.current = true
+    document.querySelector(`[data-row="${CSS.escape(rowParam)}"]`)?.scrollIntoView({ block: 'center' })
+  }, [entries, rowParam])
 
   const openRow = (row: number) => setQuery({ row: String(row) }, layout !== 'split')
   const onListKey = (ev: KeyboardEvent<HTMLDivElement>) => {
@@ -151,6 +161,11 @@ function ChangelogScreen() {
   const applySel = (s: FilterSel) => { setFiltersOpen(false); setQuery({ page: s.pages, by: s.people, stage: s.stages }) }
   const removeSel = (k: keyof FilterSel, v: string) => setQuery({ [SEL_KEYS[k]]: sel[k].filter(x => x !== v) })
   const rangeLabel = RANGES.find(r => r.key === range)?.label ?? 'All time'
+  // Desktop: the four busiest pages as one-tap chips; any other active filter shows as a removable chip.
+  const quick = options.pages.slice(0, 4)
+  const chips = (Object.keys(SEL_KEYS) as (keyof FilterSel)[]).flatMap(k => sel[k]
+    .filter(v => !(k === 'pages' && layout !== 'phone' && quick.some(o => o.value === v)))
+    .map(v => [k, v] as const))
 
   const filterButton = (
     <button type="button" onClick={() => setFiltersOpen(o => !o)} aria-expanded={filtersOpen} aria-haspopup="dialog"
@@ -162,7 +177,8 @@ function ChangelogScreen() {
 
   return (
     <div ref={rootRef} className="mx-auto flex max-w-[1400px] flex-col gap-5" style={{ ['--cl-bar' as string]: `${barH}px` }}>
-      <Header entries={entries} now={now} sheetId={sheetId} />
+      <Header entries={entries} now={now} sheetId={sheetId} layout={layout} />
+      {!error && <StatsStrip entries={entries} now={now} layout={layout} />}
 
       {error ? <ErrorPanel error={error} sheetId={sheetId} onRetry={() => void load()} /> : (
         <div className="flex min-w-0 flex-col">
@@ -195,9 +211,27 @@ function ChangelogScreen() {
                 </FilterPopover>
               )}
             </div>
-            {active > 0 && (
+            {layout !== 'phone' && quick.length > 0 && (
+              <div role="group" aria-label="Quick page filters" className="flex flex-wrap gap-2">
+                {[{ value: '', count: inRange.length }, ...quick].map(o => {
+                  const on = o.value ? sel.pages.includes(o.value) : !sel.pages.length
+                  return (
+                    <button key={o.value || 'all'} type="button" aria-pressed={on}
+                      onClick={() => setQuery({ page: !o.value ? null : on ? sel.pages.filter(x => x !== o.value) : [...sel.pages, o.value] })}
+                      className={`inline-flex h-[34px] max-w-full items-center gap-[7px] rounded-full border px-3 text-[13px] font-semibold transition-colors ${FOCUS} ${on
+                        ? 'border-[var(--text-primary)] bg-[var(--text-primary)] text-[var(--bg-white)]'
+                        : 'border-[var(--border-primary)] bg-[var(--bg-white)] text-[var(--text-primary)] hover:bg-[var(--bg-page-alt)]'}`}>
+                      {o.value && <span className="h-2 w-2 flex-none rounded-full" style={{ background: pageHue(o.value) }} aria-hidden="true" />}
+                      <span className="truncate" title={o.value.length > 32 ? o.value : undefined}>{o.value ? clip(o.value) : 'All pages'}</span>
+                      <span className={`font-medium ${on ? 'opacity-70' : 'text-[var(--text-tertiary)]'}`}>{o.count.toLocaleString('en-IN')}</span>
+                    </button>
+                  )
+                })}
+              </div>
+            )}
+            {chips.length > 0 && (
               <ul className="m-0 flex list-none flex-wrap items-center gap-1.5 p-0" aria-label="Active filters">
-                {(Object.keys(SEL_KEYS) as (keyof FilterSel)[]).flatMap(k => sel[k].map(v => (
+                {chips.map(([k, v]) => (
                   <li key={`${k}:${v}`} className="min-w-0 max-w-full">
                     <button type="button" onClick={() => removeSel(k, v)} aria-label={`Remove filter ${v}`}
                       className={`inline-flex min-h-11 max-w-full items-center gap-1.5 rounded-full border border-[var(--border-primary)] bg-[var(--bg-white)] pl-2.5 pr-2 text-xs font-semibold text-[var(--text-primary)] transition-[border-color] hover:border-[var(--border-mid)] sm:min-h-7 ${FOCUS}`}>
@@ -205,7 +239,7 @@ function ChangelogScreen() {
                       <X className="h-3 w-3 flex-none text-[var(--text-tertiary)]" aria-hidden="true" />
                     </button>
                   </li>
-                )))}
+                ))}
                 <li>
                   <button type="button" onClick={() => setQuery({ page: null, by: null, stage: null })}
                     className={`min-h-11 rounded-full px-2 text-xs font-semibold text-[var(--text-link)] sm:min-h-7 ${FOCUS}`}>Clear all</button>
@@ -232,11 +266,11 @@ function ChangelogScreen() {
                     const n = dayCount.get(g.day) ?? g.items.length
                     return (
                       <section key={g.day || 'none'} aria-label={dayLabel(g.day, now)}>
-                        <h3 className="sticky z-10 m-0 bg-[color-mix(in_srgb,var(--bg-base)_78%,transparent)] px-1 backdrop-blur-md pb-1.5 pt-3 text-[12.5px] font-semibold text-[var(--text-primary)]" style={{ top: 'var(--cl-bar)' }}>
-                          {dayLabel(g.day, now)} <span className="font-normal text-[var(--text-tertiary)]">· {n} {n === 1 ? 'change' : 'changes'}</span>
+                        <h3 className="sticky z-10 m-0 flex items-center gap-2 bg-[color-mix(in_srgb,var(--bg-base)_78%,transparent)] px-1 pb-2 pt-3.5 text-[13px] font-semibold text-[var(--text-primary)] backdrop-blur-md" style={{ top: 'var(--cl-bar)' }}>
+                          {layout !== 'phone' && <DayGlyph />}{dayLabel(g.day, now)} <span className="font-medium text-[var(--text-tertiary)]">{n} {n === 1 ? 'change' : 'changes'}</span>
                         </h3>
-                        <ul className="m-0 flex list-none flex-col gap-0.5 rounded-2xl border border-[var(--border-primary)] bg-[var(--bg-white)] p-1.5">
-                          {g.items.map(e => <Row key={e.row} e={e} selected={selected?.row === e.row} onOpen={() => openRow(e.row)} />)}
+                        <ul className="m-0 flex list-none flex-col overflow-hidden rounded-[14px] border border-[var(--border-primary)] bg-[var(--bg-white)] p-0">
+                          {g.items.map((e, i) => <Row key={e.row} e={e} i={i} last={i === g.items.length - 1} compact={layout === 'phone'} selected={selected?.row === e.row} onOpen={() => openRow(e.row)} />)}
                         </ul>
                       </section>
                     )
@@ -252,7 +286,7 @@ function ChangelogScreen() {
             </div>
 
             {layout === 'split' && (
-              <aside aria-label="Change details" className="sticky mt-[30px] overflow-y-auto rounded-[20px] border border-[var(--border-primary)] bg-[var(--bg-white)] p-5"
+              <aside aria-label="Change details" className="sticky mt-[30px] overflow-y-auto rounded-[18px] border border-[var(--border-primary)] bg-[var(--bg-white)] p-[22px]"
                 style={{ top: 'calc(var(--cl-bar) + 12px)', maxHeight: 'calc(100dvh - 60px - var(--cl-bar) - 24px)' }}>
                 {selected ? <EntryDetail key={selected.row} entry={selected} sheetId={sheetId} />
                   : loading ? <div className="flex flex-col gap-3"><Skeleton height="14px" width="60%" /><Skeleton height="20px" /><Skeleton height="60px" /></div>
@@ -274,92 +308,159 @@ function ChangelogScreen() {
   )
 }
 
-function Header({ entries, now, sheetId }: { entries: ChangelogEntry[]; now: number; sheetId: string }) {
+/** Header card: title block left, the 30-day pulse right (≥768 px); on phones the pulse is a compact card below. */
+function Header({ entries, now, sheetId, layout }: { entries: ChangelogEntry[]; now: number; sheetId: string; layout: Layout }) {
   const ready = entries.length > 0 && now > 0
-  const month = ready ? monthStats(entries, now) : null
-  const latest = ready ? entries.find(e => e.day) : undefined
-  return (
-    <header className="animate-slide-up flex min-w-0 flex-col gap-3.5">
-      <div className="flex flex-wrap items-end justify-between gap-x-6 gap-y-3">
-        <div className="min-w-0">
-          <p className="m-0 flex items-center gap-2 text-[11.5px] font-semibold uppercase tracking-[.14em] text-[var(--text-link)]">
-            <span className="h-1.5 w-1.5 rounded-full bg-[var(--success-mid)]" aria-hidden="true" /> Website · change log
-          </p>
-          <h1 className="font-display m-0 mt-1.5 text-[32px] font-bold leading-[1.1] tracking-[-.03em] text-[var(--text-primary)]">Change log</h1>
-          <p className="m-0 mt-1 text-sm text-[var(--text-secondary)]">Every change to the live store, newest first — from the Master Change Log sheet.</p>
+  const days = useMemo(() => (ready ? dailyCounts(entries, now, 30) : []), [entries, now, ready])
+  const peak = days.reduce((m, d) => Math.max(m, d.count), 0)
+  if (layout === 'phone') {
+    return (
+      <header className="animate-slide-up flex min-w-0 flex-col gap-3.5">
+        <div className="flex flex-col gap-1">
+          <p className="m-0 text-[10.5px] font-semibold uppercase tracking-[.14em] text-[var(--text-link)]">Website · change log</p>
+          <h1 className="font-display m-0 text-[28px] font-bold leading-[1.1] tracking-[-.03em] text-[var(--text-primary)]">Change log</h1>
         </div>
+        {ready && (
+          <div className="flex flex-col gap-0.5 rounded-[14px] border border-[var(--border-primary)] bg-[var(--bg-white)] px-3 pb-1.5 pt-2.5">
+            <div className="flex justify-between gap-2 text-[11.5px]">
+              <span className="font-semibold text-[var(--text-mid)]">Changes per day</span>
+              <span className="text-[var(--text-tertiary)]">last 30 days · peak {peak}</span>
+            </div>
+            <PulseChart days={days} compact />
+          </div>
+        )}
+      </header>
+    )
+  }
+  return (
+    <header className="animate-slide-up flex min-w-0 flex-wrap overflow-hidden rounded-[20px] border border-[var(--border-primary)] bg-[var(--bg-white)]">
+      <div className="flex min-w-0 flex-[999_1_420px] flex-col justify-center gap-2 px-7 py-[26px]">
+        <p className="m-0 inline-flex items-center gap-2 text-[11px] font-semibold uppercase tracking-[.14em] text-[var(--text-link)]">
+          <span className="h-[7px] w-[7px] rounded-full bg-[var(--success-mid)]" aria-hidden="true" /> Website · change log
+        </p>
+        <h1 className="font-display m-0 text-[34px] font-bold leading-[1.05] tracking-[-.03em] text-[var(--text-primary)]">Change log</h1>
+        <p className="m-0 text-sm text-[var(--text-secondary)]">Every change to the live store, newest first — straight from the Master Change Log sheet.</p>
         {sheetId && (
-          <a href={sheetUrl(sheetId)} target="_blank" rel="noreferrer" className={`${CONTROL} h-11 sm:h-10`}>
-            <FileSpreadsheet className="h-4 w-4 text-[var(--success-text)]" aria-hidden="true" /> Open in Google Sheets
-            <ArrowUpRight className="h-3.5 w-3.5 text-[var(--text-tertiary)]" aria-hidden="true" />
+          <a href={sheetUrl(sheetId)} target="_blank" rel="noreferrer" className={`${CONTROL} mt-1.5 h-10 self-start rounded-[10px] text-sm`}>
+            <FileSpreadsheet className="h-4 w-4 text-[var(--success-text)]" aria-hidden="true" /> Open the sheet
           </a>
         )}
       </div>
-      <div className="flex min-w-0 flex-wrap items-center justify-between gap-x-6 gap-y-2 border-y border-[var(--border-soft)] py-2.5">
-        <p className="m-0 min-w-0 text-[13px] leading-relaxed text-[var(--text-secondary)]">
-          {ready ? (
-            <>
-              <b className="font-semibold text-[var(--text-primary)]">{month!.count.toLocaleString('en-IN')}</b> this month
-              {latest && <> <Dot /> last change <b className="font-semibold text-[var(--text-primary)]">{agoLabel(latest, now)}</b>{latest.by && <> by {latest.by}</>}</>}
-              {month!.topPage && <> <Dot /> most changed: <b className="font-semibold text-[var(--text-primary)]">{month!.topPage.value}</b> ({month!.topPage.count})</>}
-            </>
-          ) : <span className="text-[var(--text-tertiary)]">Reading the sheet…</span>}
-        </p>
-        {ready && <Sparkline weeks={weeklyCounts(entries, now, 12)} />}
+      <div className="flex min-w-0 flex-[1_1_400px] flex-col justify-center gap-1 border-[var(--border-soft)] bg-[var(--bg-elevated)] px-5 pb-3 pt-4 [border-left-width:1px]">
+        <div className="flex items-baseline justify-between gap-3">
+          <span className="text-xs font-semibold text-[var(--text-mid)]">Changes per day</span>
+          <span className="text-[11.5px] text-[var(--text-tertiary)]">last 30 days</span>
+        </div>
+        {ready ? <PulseChart days={days} /> : <div className="py-4"><Skeleton height="110px" borderRadius="12px" /></div>}
       </div>
     </header>
   )
 }
 
-const Dot = () => <span className="px-0.5 text-[var(--border-strong)]" aria-hidden="true">·</span>
-
-/** Changes per week, last 12 weeks; the current week in brand yellow. Hover a bar for its week. */
-function Sparkline({ weeks }: { weeks: { start: string; count: number }[] }) {
-  const [hover, setHover] = useState<number | null>(null)
-  const H = 24, BW = 4, STEP = 7
-  const max = Math.max(1, ...weeks.map(w => w.count))
-  const last = weeks.length - 1
-  const w = weeks[hover ?? last]
-  const label = hover === null || hover === last ? `${w.count} this week` : `Week of ${dayLabel(w.start).replace(/ \d{4}$/, '')} · ${w.count}`
+/** This month · last change · most changed · last 12 weeks, with the DAM duotone glyphs. */
+function StatsStrip({ entries, now, layout }: { entries: ChangelogEntry[]; now: number; layout: Layout }) {
+  const ready = entries.length > 0 && now > 0
+  if (!ready) return null
+  const month = monthStats(entries, now)
+  const latest = entries.find(e => e.day)
+  const weeks = weeklyCounts(entries, now, 12)
+  const ago = latest ? agoLabel(latest, now) : '—'
+  const cell = 'flex min-w-0 border-[var(--border-soft)]'
+  if (layout === 'phone') {
+    return (
+      <section aria-label="This month" className="flex overflow-hidden rounded-[14px] border border-[var(--border-primary)] bg-[var(--bg-white)]">
+        <div className={`${cell} flex-1 flex-col gap-0.5 px-3 py-2.5`}>
+          <span className="text-[11px] text-[var(--text-tertiary)]">This month</span>
+          <span className="font-display text-lg font-bold text-[var(--text-primary)]">{month.count.toLocaleString('en-IN')}</span>
+        </div>
+        <div className={`${cell} flex-[1.3] flex-col gap-0.5 border-l px-3 py-2.5`}>
+          <span className="text-[11px] text-[var(--text-tertiary)]">Last change</span>
+          <span className="truncate text-[13.5px] font-semibold text-[var(--text-primary)]">{ago}{latest?.by ? ` · ${latest.by}` : ''}</span>
+        </div>
+        <div className={`${cell} flex-1 flex-col gap-1.5 border-l px-3 py-2.5`}>
+          <span className="text-[11px] text-[var(--text-tertiary)]">12 weeks</span>
+          <WeekBars weeks={weeks} compact />
+        </div>
+      </section>
+    )
+  }
+  const top = month.topPage
   return (
-    <div className="flex flex-none items-center gap-2.5">
-      <span className="text-xs tabular-nums text-[var(--text-tertiary)] sm:min-w-[8.5rem] sm:text-right" aria-hidden="true">{label}</span>
-      <svg width={weeks.length * STEP - (STEP - BW)} height={H} role="img" onMouseLeave={() => setHover(null)}
-        aria-label={`Changes per week over the last 12 weeks: ${weeks.map(x => x.count).join(', ')}`}>
-        {weeks.map((x, i) => {
-          const h = Math.max(2, Math.round((x.count / max) * H))
-          return (
-            <g key={x.start} onMouseEnter={() => setHover(i)}>
-              <rect x={i * STEP - 1.5} y={0} width={STEP} height={H} fill="transparent" />
-              <rect x={i * STEP} y={H - h} width={BW} height={h} rx={1.5}
-                style={{ fill: i === last ? 'var(--brand-primary)' : hover === i ? 'var(--text-tertiary)' : 'var(--border-mid)' }} />
-            </g>
-          )
-        })}
-      </svg>
-    </div>
+    <section aria-label="This month" className="animate-slide-up grid overflow-hidden rounded-2xl border border-[var(--border-primary)] bg-[var(--bg-white)] [grid-template-columns:repeat(auto-fit,minmax(200px,1fr))]" style={{ animationDelay: '.06s' }}>
+      <div className={`${cell} items-center gap-3 px-5 py-4`}>
+        <ClGlyph kind="calendar" />
+        <div className="flex min-w-0 flex-col gap-1">
+          <span className="text-xs text-[var(--text-tertiary)]">This month</span>
+          <span className="font-display text-2xl font-bold tracking-[-.02em] text-[var(--text-primary)]">{month.count.toLocaleString('en-IN')} <span className="font-sans text-[13px] font-medium text-[var(--text-tertiary)]">{month.count === 1 ? 'change' : 'changes'}</span></span>
+        </div>
+      </div>
+      <div className={`${cell} items-center gap-3 border-l px-5 py-4`}>
+        <ClGlyph kind="alarm" />
+        <div className="flex min-w-0 flex-col gap-1">
+          <span className="text-xs text-[var(--text-tertiary)]">Last change</span>
+          <span className="truncate text-[15px] font-semibold text-[var(--text-primary)]">{ago}{latest?.by && <span className="font-medium text-[var(--text-tertiary)]"> · {latest.by}</span>}</span>
+        </div>
+      </div>
+      <div className={`${cell} items-center gap-3 border-l px-5 py-4`}>
+        <ClGlyph kind="clipboard" />
+        <div className="flex min-w-0 flex-col gap-1">
+          <span className="text-xs text-[var(--text-tertiary)]">Most changed this month</span>
+          <span className="truncate text-[15px] font-semibold text-[var(--text-primary)]" title={top && top.value.length > 32 ? top.value : undefined}>
+            {top ? <>{clip(top.value)}<span className="font-medium text-[var(--text-tertiary)]"> · {top.count}</span></> : '—'}
+          </span>
+        </div>
+      </div>
+      <div className={`${cell} flex-col justify-center gap-1.5 border-l px-5 py-3.5`}>
+        <span className="text-xs text-[var(--text-tertiary)]">Last 12 weeks · {weeks[weeks.length - 1].count} this week</span>
+        <WeekBars weeks={weeks} />
+      </div>
+    </section>
   )
 }
 
-function Row({ e, selected, onOpen }: { e: ChangelogEntry; selected: boolean; onOpen: () => void }) {
+function Row({ e, selected, onOpen, i, last, compact }: { e: ChangelogEntry; selected: boolean; onOpen: () => void; i: number; last: boolean; compact: boolean }) {
   const impact = firstLine(e.impact)
+  const { title, summary } = splitTitle(e.description)
+  const sub = firstLine(summary)
+  const hue = pageHue(e.pageLabel)
+  const state = selected
+    ? 'bg-[color-mix(in_srgb,var(--brand-primary)_8%,var(--bg-white))] shadow-[inset_0_0_0_1.5px_var(--brand-primary)]'
+    : 'hover:bg-[color-mix(in_srgb,var(--brand-primary)_3%,var(--bg-white))]'
+  const Title = <span className="truncate text-[15px] font-semibold leading-snug text-[var(--text-primary)]" title={title}>{title || 'No description'}</span>
+  const Sub = sub ? <span className="block w-full min-w-0 truncate text-[13px] leading-5 text-[var(--text-tertiary)]" title={sub.length > 60 ? sub.slice(0, 400) : undefined}>{sub}</span> : null
   return (
-    <li>
+    <li className={i ? 'border-t border-[var(--border-soft)]' : ''}>
       <button type="button" data-row={e.row} onClick={onOpen} aria-current={selected || undefined}
         style={{ scrollMarginTop: 'calc(var(--cl-bar) + 44px)' }}
-        className={`grid w-full grid-cols-[46px_minmax(0,1fr)] gap-x-3 rounded-xl border px-2.5 py-3 text-left transition-[background-color,border-color] duration-150 sm:grid-cols-[56px_minmax(0,1fr)] sm:px-3 ${FOCUS} ${selected
-          ? 'border-transparent bg-[var(--brand-tint)] shadow-[inset_0_0_0_2px_var(--brand-primary)]'
-          : 'border-transparent hover:border-[var(--border-soft)] hover:bg-[var(--bg-page-alt)]'}`}>
-        <span className="pt-[3px] text-xs tabular-nums text-[var(--text-tertiary)]">{e.time || '—'}</span>
-        <span className="flex min-w-0 flex-col gap-1.5">
-          <span className="line-clamp-2 text-[15px] font-semibold leading-snug text-[var(--text-primary)] [overflow-wrap:anywhere]">{firstLine(e.description) || 'No description'}</span>
-          <span className="flex min-w-0 items-center gap-2.5 text-[12.5px] text-[var(--text-tertiary)]">
-            {e.page && <span className="min-w-0 max-w-[45%] flex-none text-[var(--text-secondary)]"><PageTag page={e.page} /></span>}
-            {impact && <span className="min-w-0 truncate rounded-md bg-[var(--bg-muted)] px-1.5 py-px font-mono text-[11.5px] text-[var(--text-secondary)]">{impact}</span>}
-            {e.files.length > 0 && <span className="flex-none">{e.files.length} {e.files.length === 1 ? 'file' : 'files'}</span>}
-            {e.by && <span className="ml-auto flex-none" title={e.by}><Initials name={e.by} /><span className="sr-only">by {e.by}</span></span>}
-          </span>
-        </span>
+        className={`flex w-full items-start text-left transition-[background-color,box-shadow] duration-150 ${compact ? 'flex-col gap-1 px-3.5 py-[13px]' : 'gap-3 px-4 py-3.5'} ${FOCUS} focus-visible:ring-inset focus-visible:ring-offset-0 ${state}`}>
+        {compact ? (
+          <>
+            <span className="flex w-full min-w-0 justify-between gap-2">{Title}<span className="flex-none text-xs tabular-nums text-[var(--text-tertiary)]">{e.time}</span></span>
+            {Sub}
+            <span className="flex min-w-0 max-w-full items-center gap-2 text-xs text-[var(--text-secondary)]"><PageTag page={e.pageLabel} /></span>
+          </>
+        ) : (
+          <>
+            <span className="w-[58px] flex-none whitespace-nowrap pt-0.5 text-xs tabular-nums text-[var(--text-tertiary)]">{e.time || '—'}</span>
+            {/* Timeline rail: one node per change in the page's colour, joined by a 2px line. */}
+            <span className="relative w-3 flex-none self-stretch" aria-hidden="true">
+              <span className="absolute left-[5px] w-0.5 bg-[color-mix(in_srgb,var(--brand-primary)_14%,var(--border-soft))]"
+                style={{ top: i ? -15 : 10, bottom: last ? 'calc(100% - 10px)' : -15 }} />
+              <span className="cl-node absolute left-0 top-1 box-border h-3 w-3 rounded-full border-[2.5px] border-[var(--bg-white)]"
+                style={{ background: hue, boxShadow: `0 0 0 1px ${hue}`, animationDelay: `${Math.min(i, 10) * 60}ms` }} />
+            </span>
+            <span className="flex min-w-0 flex-1 flex-col gap-1">
+              {Title}
+              {Sub}
+              <span className="mt-0.5 flex min-w-0 items-center gap-2 text-xs text-[var(--text-secondary)]">
+                <span className="min-w-0 max-w-[260px] flex-none"><PageTag page={e.pageLabel} /></span>
+                {impact && <span className="min-w-0 max-w-[220px] truncate rounded-md bg-[var(--bg-muted)] px-[7px] py-0.5 font-mono text-[11px] text-[var(--text-secondary)]">{impact}</span>}
+                {e.files.length > 1 && <span className="flex-none text-[var(--text-tertiary)]">{e.files.length} files</span>}
+              </span>
+            </span>
+            {e.by && <span className="flex-none" title={e.by}><Initials name={e.by} size={24} /><span className="sr-only">by {e.by}</span></span>}
+          </>
+        )}
       </button>
     </li>
   )
