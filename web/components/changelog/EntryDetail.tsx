@@ -11,9 +11,11 @@ const LABEL = 'text-[11px] font-semibold uppercase tracking-[.12em] text-[var(--
 const LINK = 'inline-flex min-h-11 items-center gap-1.5 rounded-[10px] border border-[var(--border-primary)] px-3 text-[13px] font-semibold text-[var(--text-primary)] transition-[border-color,box-shadow] hover:border-[var(--border-mid)] hover:shadow-[var(--shadow-xs)] focus-visible:outline-none focus-visible:ring-2 focus-visible:ring-[var(--ring)] sm:min-h-10'
 const FOCUS = 'focus-visible:outline-none focus-visible:ring-2 focus-visible:ring-[var(--ring)]'
 
-/** Paths and theme file names inside prose read as identifiers: small mono chips, not links. */
+/** Paths and theme file names inside prose read as identifiers: small mono chips; full URLs are links. */
 function Inline({ text }: { text: string }) {
-  return <>{splitIds(text).map((p, i) => p.id
+  return <>{splitIds(text).map((p, i) => p.url
+    ? <a key={i} href={p.text} target="_blank" rel="noopener noreferrer" className={`font-medium text-[var(--text-link)] underline underline-offset-2 [overflow-wrap:anywhere] ${FOCUS}`}>{p.text}</a>
+    : p.id
     ? <code key={i} className="rounded-[5px] bg-[var(--bg-muted)] px-1 py-px font-mono text-[0.84em] text-[var(--text-primary)] [overflow-wrap:anywhere]">{p.text}</code>
     : p.text)}</>
 }

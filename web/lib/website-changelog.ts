@@ -200,8 +200,13 @@ export function splitTitle(description: string): { title: string; summary: strin
 
 /** Paths and theme file names inside prose, so they can be shown as identifiers. */
 const ID_RE = /((?<![\w/])\/[a-z][\w-]*(?:\/[\w<>.-]+)+(?:\?[\w=&.-]+)?|(?<![\w/.-])[\w./-]*[\w-]\.(?:liquid|json|js|css)\b)/gi
-export function splitIds(text: string): { id: boolean; text: string }[] {
-  return text.split(ID_RE).map((t, i) => ({ id: i % 2 === 1, text: t })).filter(p => p.text)
+// Full URLs become links; trailing punctuation stays outside the link.
+const URL_RE = /(https?:\/\/[^\s<>"']*[^\s<>"'.,;:!?)\]])/g
+
+export function splitIds(text: string): { id: boolean; url?: boolean; text: string }[] {
+  return text.split(URL_RE).flatMap((t, i) => i % 2 === 1
+    ? [{ id: false, url: true, text: t }]
+    : t.split(ID_RE).map((s, k) => ({ id: k % 2 === 1, text: s }))).filter(p => p.text)
 }
 
 // ── Filtering ────────────────────────────────────────────────
