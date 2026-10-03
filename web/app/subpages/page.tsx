@@ -8,14 +8,14 @@ import { Spinner } from '@/components/ui/Spinner'
 import { EmptyState } from '@/components/ui/EmptyState'
 import { useToast } from '@/components/ui/Toast'
 import { initialsOf } from '@/components/Sidebar'
-import { SyncPreview, shortTitle } from '@/components/subpages/SyncPreview'
-import type { HistoryRow, PageDiff, PageSummary, SnapshotPush } from '@/lib/subpage-snapshots'
+import { SyncPreview } from '@/components/subpages/SyncPreview'
+import { NEXT_SYNC, shortTitle, singular, whenIST } from '@/lib/subpage-text'
+import { NightlyJob } from '@/components/subpages/NightlyJob'
+import type { HistoryRow, LastRun, PageDiff, PageSummary, SnapshotPush } from '@/lib/subpage-snapshots'
 
 const CONFIRM = 'This will write to Shopify — confirm?'
 const STORE = 'https://saadaa.in'
 const API = '/api/shopify/subpage-snapshots'
-/** vercel.json runs the nightly job at 20:30 UTC. */
-const NEXT_SYNC = '2:00 AM'
 const STALE_S = 36 * 3600
 
 async function post<T>(body: object): Promise<T> {
@@ -25,7 +25,6 @@ async function post<T>(body: object): Promise<T> {
   return json as T
 }
 
-const singular = (s: string) => s.replace(/s$/i, '')
 const plural = (n: number, w: string) => `${n} ${w}${n === 1 ? '' : 's'}`
 
 function ago(t: number | null): string {
@@ -36,16 +35,6 @@ function ago(t: number | null): string {
   return `Synced ${Math.round(m / 1440)} days ago`
 }
 
-/** "Today, 3:38 PM" / "Yesterday, 2:00 AM" / "1 Oct, 2:00 AM", in IST. */
-function when(iso: string): string {
-  const ist = (d: Date) => d.toLocaleDateString('en-IN', { timeZone: 'Asia/Kolkata' })
-  const d = new Date(iso)
-  const time = d.toLocaleTimeString('en-IN', { hour: 'numeric', minute: '2-digit', hour12: true, timeZone: 'Asia/Kolkata' }).toUpperCase()
-  const day = ist(d) === ist(new Date()) ? 'Today'
-    : ist(d) === ist(new Date(Date.now() - 864e5)) ? 'Yesterday'
-    : d.toLocaleDateString('en-IN', { day: 'numeric', month: 'short', timeZone: 'Asia/Kolkata' })
-  return `${day}, ${time}`
-}
 
 const CARD = 'rounded-2xl border bg-[var(--bg-white)] border-[var(--border-primary)]'
 /** Every section heading on the page uses this one size. */
@@ -286,7 +275,7 @@ function HistoryTimeline({ history, pages }: { history: SnapshotPush[]; pages: n
   const shown = all ? history : history.slice(0, 5)
   const avatar = 'inline-flex h-6 w-6 flex-none items-center justify-center rounded-full text-[10px] font-bold @min-[480px]:h-7 @min-[480px]:w-7 @min-[480px]:text-[11px]'
   return (
-    <section className={`flex min-w-0 flex-col gap-4 p-5 @min-[768px]:p-6 ${CARD}`}>
+    <section id="sync-history" className={`flex min-w-0 scroll-mt-6 flex-col gap-4 p-5 @min-[768px]:p-6 ${CARD}`}>
       <div className="flex flex-wrap items-baseline justify-between gap-x-3 gap-y-1">
         <h2 className={H2}>Sync history</h2>
         <span className="text-[13px]" style={{ color: 'var(--text-tertiary)' }}>Every sync that wrote to the store</span>
@@ -313,7 +302,7 @@ function HistoryTimeline({ history, pages }: { history: SnapshotPush[]; pages: n
               <div className={`flex min-w-0 flex-1 flex-col gap-2.5 ${last ? '' : 'pb-5'}`}>
                 <div className="flex min-w-0 flex-wrap items-center gap-x-2.5 gap-y-1.5">
                   <span className={avatar} style={{ background: 'var(--brand-primary)', color: 'var(--primary-foreground)' }} aria-hidden="true">{initialsOf(h.user)}</span>
-                  <span className="min-w-0 text-sm font-semibold">{when(h.ts)} · {h.user}{h.user === 'Nightly job' ? '' : ' · Sync now'}</span>
+                  <span className="min-w-0 text-sm font-semibold">{whenIST(h.ts)} · {h.user}{h.user === 'Nightly job' ? '' : ' · Sync now'}</span>
                   {h.written > 0 && <span className="rounded-full px-2.5 py-0.5 text-xs font-semibold" style={{ background: 'var(--success-bg)', color: 'var(--success-text)' }}>{plural(h.written, 'page')} written</span>}
                   {h.failed > 0 && <span className="rounded-full px-2.5 py-0.5 text-xs font-semibold" style={{ background: 'var(--error-bg)', color: 'var(--error-text)' }}>{h.failed} refused</span>}
                 </div>
@@ -340,6 +329,7 @@ export default function SubpagesPage() {
   const toast = useToast()
   const [pages, setPages] = useState<PageSummary[]>([])
   const [history, setHistory] = useState<SnapshotPush[]>([])
+  const [lastRun, setLastRun] = useState<LastRun | null>(null)
   const [loading, setLoading] = useState(true)
   const [diffs, setDiffs] = useState<PageDiff[] | null>(null)
   const [previewError, setPreviewError] = useState('')
@@ -362,9 +352,10 @@ export default function SubpagesPage() {
   const load = useCallback(async () => {
     setLoading(true)
     try {
-      const d = await post<{ pages: PageSummary[]; history: SnapshotPush[] }>({ action: 'status' })
+      const d = await post<{ pages: PageSummary[]; history: SnapshotPush[]; lastRun: LastRun | null }>({ action: 'status' })
       setPages(d.pages)
       setHistory(d.history)
+      setLastRun(d.lastRun ?? null)
       if (d.pages.length) void check()
     } catch (e) {
       toast.show(e instanceof Error ? e.message : 'Could not read the sub-pages', { tone: 'error' })
@@ -390,6 +381,7 @@ export default function SubpagesPage() {
   return (
     <div data-subpages-layout className="@container mx-auto flex w-full min-w-0 max-w-[1240px] flex-col gap-7 @min-[768px]:gap-8">
       <Hero pages={pages} busy={syncing} onPreview={() => setPreviewOf(null)} onSync={() => setAsking(true)} />
+      {!loading && <NightlyJob run={lastRun} />}
 
       <section className="flex min-w-0 flex-col gap-4">
         <div className="flex flex-wrap items-baseline justify-between gap-x-4 gap-y-1">

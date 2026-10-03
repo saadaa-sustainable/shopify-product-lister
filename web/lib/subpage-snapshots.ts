@@ -704,3 +704,47 @@ export async function appendSnapshotPush(client: ShopifyClient, push: SnapshotPu
   if (errs.length) throw new Error(errs.map(e => e.message).join('; '))
   return next
 }
+
+// ── Last run ─────────────────────────────────────────────────────────────────────────────────
+
+/** The newest publish run, written on EVERY run (history only gets an entry when something was
+ *  written or refused), so "last run" stays true on quiet nights. Overwritten each time. */
+const LAST_RUN_KEY = 'subpage_snapshot_last_run'
+
+export type RunPageStatus = 'written' | 'unchanged' | 'refused' | 'failed'
+
+export interface LastRun {
+  ts: string
+  trigger: 'cron' | 'manual'
+  by: string
+  durationMs: number
+  pages: { title: string; status: RunPageStatus; reason?: string }[]
+  /** The whole run failed before any page was decided. */
+  error?: string
+}
+
+/** Each page's outcome. "refused" = the guard said no; "failed" = the page could not be rebuilt
+ *  (no diff genders) or its write failed. */
+export function runPages(diffs: PageDiff[], written: string[]): LastRun['pages'] {
+  return diffs.map(d => {
+    if (written.includes(d.page.source)) return { title: d.page.title, status: 'written' }
+    if (!d.error) return { title: d.page.title, status: 'unchanged' }
+    const failed = d.error.startsWith('Write failed') || !d.genders.length
+    return { title: d.page.title, status: failed ? 'failed' : 'refused', reason: d.error }
+  })
+}
+
+export async function readLastRun(client: ShopifyClient): Promise<LastRun | null> {
+  const d = await client.graphql<{ shop: { mf: { value: string } | null } }>(
+    `{ shop { mf: metafield(namespace: "${NAMESPACE}", key: "${LAST_RUN_KEY}") { value } } }`)
+  try { return d.shop.mf ? JSON.parse(d.shop.mf.value) as LastRun : null } catch { return null }
+}
+
+export async function writeLastRun(client: ShopifyClient, run: LastRun): Promise<void> {
+  const d = await client.graphql<{ shop: { id: string } }>(`{ shop { id } }`)
+  const r = await client.graphql<{ metafieldsSet: { userErrors: { message: string }[] } }>(
+    `mutation($m: [MetafieldsSetInput!]!) { metafieldsSet(metafields: $m) { userErrors { message } } }`,
+    { m: [{ ownerId: d.shop.id, namespace: NAMESPACE, key: LAST_RUN_KEY, type: 'json', value: JSON.stringify(run) }] })
+  const errs = r.metafieldsSet.userErrors
+  if (errs.length) throw new Error(errs.map(e => e.message).join('; '))
+}
