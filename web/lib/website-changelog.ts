@@ -279,8 +279,37 @@ export function weeklyCounts(entries: ChangelogEntry[], now = Date.now(), weeks 
   return out
 }
 
+/** Changes per IST day for the last `days` days, oldest first; the last entry is today. */
+export function dailyCounts(entries: ChangelogEntry[], now = Date.now(), days = 30): { day: string; count: number }[] {
+  const today = istMidnight(istDay(now))
+  const out = Array.from({ length: days }, (_, i) => ({ day: istDay(today - (days - 1 - i) * DAY), count: 0 }))
+  const at = new Map(out.map((d, i) => [d.day, i]))
+  for (const e of entries) {
+    const i = at.get(e.day)
+    if (i !== undefined) out[i].count++
+  }
+  return out
+}
+
+/**
+ * Points → a smooth SVG path (Catmull-Rom as cubic Béziers). Control points are clamped to
+ * `baseline` so the curve never dips below zero between two quiet days.
+ */
+export function smoothPath(pts: [number, number][], baseline: number): string {
+  if (!pts.length) return ''
+  const f = (n: number) => n.toFixed(1)
+  let d = `M${f(pts[0][0])} ${f(pts[0][1])}`
+  for (let i = 0; i < pts.length - 1; i++) {
+    const p0 = pts[Math.max(0, i - 1)], p1 = pts[i], p2 = pts[i + 1], p3 = pts[Math.min(pts.length - 1, i + 2)]
+    const c1x = p1[0] + (p2[0] - p0[0]) / 6, c1y = Math.min(baseline, p1[1] + (p2[1] - p0[1]) / 6)
+    const c2x = p2[0] - (p3[0] - p1[0]) / 6, c2y = Math.min(baseline, p2[1] - (p3[1] - p1[1]) / 6)
+    d += ` C${f(c1x)} ${f(c1y)} ${f(c2x)} ${f(c2y)} ${f(p2[0])} ${f(p2[1])}`
+  }
+  return d
+}
+
 /** Muted hues that read on both the light and dark canvas; a page keeps its colour across visits. */
-const PAGE_HUES = ['#C9A227', '#5E9C86', '#8A7BB8', '#C27C5C', '#5C8DB8', '#9C9A4E', '#B86F8E', '#7C8C6A']
+const PAGE_HUES = ['#5B8DB8', '#4E9A84', '#B5893A', '#8A7BB8', '#C46F5A', '#6E9A4E', '#B86F96', '#7A8C99']
 export function pageHue(page: string): string {
   let h = 0
   for (const c of page) h = (h * 31 + c.charCodeAt(0)) >>> 0

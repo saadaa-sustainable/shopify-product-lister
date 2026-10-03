@@ -1,6 +1,6 @@
 import {
   agoLabel, countBy, dayLabel, filterEntries, hyperlinkOf, monthStats, normaliseRows, pageHue, parseDay, parseTime,
-  clip, pageLabel, rangeStart, sheetUrl, splitCode, splitIds, splitTitle, weeklyCounts,
+  clip, dailyCounts, pageLabel, smoothPath, rangeStart, sheetUrl, splitCode, splitIds, splitTitle, weeklyCounts,
 } from '../website-changelog'
 
 const HEADER = ['Issue Reported On', 'Issue Resolved On', 'Time', 'Page / Module', 'Impact Area', 'Change Description',
@@ -236,5 +236,27 @@ describe('splitIds', () => {
     const parts = splitIds('Edited /collections/shop-all-kurtas and snippets/product-info.liquid; Men/Women stays (templates/index.json, saw3.js).')
     expect(parts.filter(p => p.id).map(p => p.text)).toEqual(['/collections/shop-all-kurtas', 'snippets/product-info.liquid', 'templates/index.json', 'saw3.js'])
     expect(parts.map(p => p.text).join('')).toBe('Edited /collections/shop-all-kurtas and snippets/product-info.liquid; Men/Women stays (templates/index.json, saw3.js).')
+  })
+})
+
+describe('chart helpers', () => {
+  const NOW2 = Date.UTC(2026, 9, 3, 12, 30)
+  it('counts changes per IST day, oldest first, ending today', () => {
+    const rows = normaliseRows([HEADER,
+      row({ b: '2026-10-03', f: 'a' }), row({ b: '2026-10-03', f: 'b' }), row({ b: '2026-10-01', f: 'c' }), row({ b: '2026-08-01', f: 'old' })])
+    const d = dailyCounts(rows, NOW2, 30)
+    expect(d).toHaveLength(30)
+    expect(d[29]).toEqual({ day: '2026-10-03', count: 2 })
+    expect(d[27]).toEqual({ day: '2026-10-01', count: 1 })
+    expect(d[0].day).toBe('2026-09-04')
+    expect(d.reduce((a, b) => a + b.count, 0)).toBe(3)
+  })
+
+  it('draws a smooth path whose control points never go below the baseline', () => {
+    const p = smoothPath([[0, 100], [10, 10], [20, 100], [30, 100]], 100)
+    expect(p.startsWith('M0.0 100.0 C')).toBe(true)
+    const ys = [...p.matchAll(/-?\d+\.\d/g)].map(m => Number(m[0])).filter((_, i) => i % 2 === 1)
+    expect(Math.max(...ys)).toBeLessThanOrEqual(100)
+    expect(smoothPath([], 100)).toBe('')
   })
 })

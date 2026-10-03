@@ -665,6 +665,26 @@ html.dark .text-brand-gradient {
 .sp-noscroll { scrollbar-width: none; }
 .sp-noscroll::-webkit-scrollbar { display: none; }
 
+/* Change log (/changelog): the 30-day line and the Before→After arrow draw in once, the area and
+   week bars fade/grow in once, timeline nodes pop in once. Only today's halo and the three DAM
+   glyphs (calendar page flip, alarm shake, clipboard tick) loop. */
+@keyframes cl-draw { from { stroke-dashoffset: 1; } to { stroke-dashoffset: 0; } }
+@keyframes cl-fade { from { opacity: 0; } to { opacity: 1; } }
+@keyframes cl-grow { from { transform: scaleY(.1); } to { transform: scaleY(1); } }
+@keyframes cl-pop { 0% { transform: scale(0); } 70% { transform: scale(1.15); } 100% { transform: scale(1); } }
+@keyframes cl-halo { 0% { opacity: .6; transform: scale(.6); } 80%, 100% { opacity: 0; transform: scale(1.6); } }
+@keyframes dx-page { 0%, 70%, 100% { transform: scaleY(1); opacity: 1; } 80% { transform: scaleY(.1); opacity: .4; } 90% { transform: scaleY(1); } }
+@keyframes dx-shake { 0%, 60%, 100% { transform: rotate(0); } 64% { transform: rotate(-9deg); } 70% { transform: rotate(8deg); } 76% { transform: rotate(-6deg); } 82% { transform: rotate(4deg); } }
+@keyframes dx-write { 0% { opacity: 0; transform: scaleX(.2); } 25%, 85% { opacity: 1; transform: scaleX(1); } 100% { opacity: 0; transform: scaleX(1); } }
+.cl-draw { stroke-dasharray: 1; animation: cl-draw 1.4s cubic-bezier(.2,.7,.2,1) both; }
+.cl-fade { animation: cl-fade .9s ease .5s both; }
+.cl-bar { transform-origin: bottom; animation: cl-grow .7s cubic-bezier(.2,.7,.2,1) both; }
+.cl-node { transform-box: fill-box; transform-origin: center; animation: cl-pop .45s ease-out both; }
+.cl-halo { transform-box: fill-box; transform-origin: center; animation: cl-halo 2.4s ease-out infinite; }
+.cl-dx-page { transform-box: fill-box; transform-origin: 50% 0; animation: dx-page 3.6s cubic-bezier(.2,.7,.2,1) infinite; }
+.cl-dx-shake { transform-box: fill-box; transform-origin: 50% 60%; animation: dx-shake 2.4s ease-in-out infinite; }
+.cl-dx-write { transform-box: fill-box; transform-origin: left center; animation: dx-write 3.6s ease-in-out infinite; }
+
 /* ══════════════════════════════════════════════════════════════
    REDUCED MOTION
    ══════════════════════════════════════════════════════════════ */
@@ -680,6 +700,7 @@ html.dark .text-brand-gradient {
   .shimmer { animation: none !important; }
   .cmf-countdown-bar { animation: none !important; transform: scaleX(1) !important; }
   .sp-arc, .sp-rise, .sp-moved-up, .sp-moved-down, .sp-link { animation: none !important; }
+  .cl-draw, .cl-fade, .cl-bar, .cl-node, .cl-halo, .cl-dx-page, .cl-dx-shake, .cl-dx-write { animation: none !important; stroke-dasharray: none; }
 }
 
 /* ══════════════════════════════════════════════════════════════
