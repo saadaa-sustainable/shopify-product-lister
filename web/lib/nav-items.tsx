@@ -1,9 +1,9 @@
-import { Home, Upload, Copy, Sparkles, Library, Palette, ImageIcon, Users, Settings, BadgePercent, ListTree, Menu, Boxes, Ruler, Package, type LucideIcon } from 'lucide-react'
+import { Home, Upload, Copy, Sparkles, Library, Palette, ImageIcon, Users, Settings, BadgePercent, ListTree, Menu, Boxes, Ruler, Package, Layers, type LucideIcon } from 'lucide-react'
 
 export type NavId =
   | 'home' | 'dashboard' | 'duplicate' | 'collections'
   | 'colors' | 'graphic' | 'customer-tagger' | 'prelaunch-pricing' | 'pdp-categories' | 'home-nav'
-  | 'product-master' | 'size-charts' | 'admin' | 'color-launch' | 'bundles'
+  | 'product-master' | 'size-charts' | 'admin' | 'color-launch' | 'bundles' | 'subpages'
 
 export const NAV_GROUPS = ['Home', 'Create', 'Catalog', 'Customers', 'Settings'] as const
 export type NavGroup = (typeof NAV_GROUPS)[number]
@@ -33,6 +33,7 @@ export const NAV_ITEMS: NavItem[] = [
   { href: '/product-master',   label: 'Master Hub', id: 'product-master', roles: ['admin', 'uploader'],   group: 'Catalog',   icon: Boxes },
   { href: '/size-charts',      label: 'Size Charts', id: 'size-charts',   roles: ['admin', 'uploader'],   group: 'Catalog',   icon: Ruler },
   { href: '/bundles',          label: 'Bundles',     id: 'bundles',       roles: ['admin', 'uploader'],   group: 'Catalog',   icon: Package },
+  { href: '/subpages',         label: 'Sub-pages',   id: 'subpages',      roles: ['admin', 'uploader'],   group: 'Catalog',   icon: Layers },
   { href: '/admin',           label: 'User Panel',    id: 'admin',           roles: ['admin'],                        group: 'Settings',  icon: Users },
 ]
 

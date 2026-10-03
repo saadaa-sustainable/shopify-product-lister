@@ -19,6 +19,7 @@ describe('navigation contract', () => {
       { id: 'product-master', href: '/product-master', label: 'Master Hub' },
       { id: 'size-charts', href: '/size-charts', label: 'Size Charts' },
       { id: 'bundles', href: '/bundles', label: 'Bundles' },
+      { id: 'subpages', href: '/subpages', label: 'Sub-pages' },
       { id: 'admin', href: '/admin', label: 'User Panel' },
     ])
   })
@@ -27,7 +28,7 @@ describe('navigation contract', () => {
     expect(navItemsForRole('admin')).toHaveLength(NAV_ITEMS.length)
     expect(navItemsForRole('uploader').map(item => item.id)).toEqual([
       'home', 'dashboard', 'duplicate', 'color-launch', 'collections', 'colors',
-      'prelaunch-pricing', 'pdp-categories', 'home-nav', 'product-master', 'size-charts', 'bundles',
+      'prelaunch-pricing', 'pdp-categories', 'home-nav', 'product-master', 'size-charts', 'bundles', 'subpages',
     ])
     expect(navItemsForRole('graphic').map(item => item.id)).toEqual(['home', 'colors', 'graphic'])
   })
