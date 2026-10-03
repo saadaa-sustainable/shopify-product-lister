@@ -63,10 +63,12 @@ const H2 = 'font-display m-0 text-xl font-bold tracking-[-.015em]'
 function Hero({ pages, onPreview, onSync, busy }: { pages: PageSummary[]; onPreview: () => void; onSync: () => void; busy: boolean }) {
   const colours = pages.reduce((a, p) => a + p.count, 0)
   const fan = pages.filter(p => p.lead).slice(0, 3)
+  // Positions are % of the 440 × 390 art box, so the photos and the SVG arc share one coordinate
+  // system and scale together. The arc sweeps y 56–150; the photos start below y 180.
   // The middle photo is the largest and sits on top; the outer two tilt away from it.
-  const left = { cls: 'top-[92px] -ml-[190px] h-[176px] w-[132px] -rotate-[9deg]', delay: '.15s', z: 1 }
-  const mid = { cls: 'top-[70px] -ml-[74px] h-[198px] w-[148px]', delay: '.3s', z: 2 }
-  const right = { cls: 'top-[92px] ml-[58px] h-[176px] w-[132px] rotate-[9deg]', delay: '.45s', z: 1 }
+  const left = { cls: 'left-[10%] top-[50.3%] h-[42.6%] w-[28.2%] -rotate-[9deg]', delay: '.15s', z: 1 }
+  const mid = { cls: 'left-[34.1%] top-[46.7%] h-[47.7%] w-[31.8%]', delay: '.3s', z: 2 }
+  const right = { cls: 'left-[61.8%] top-[50.3%] h-[42.6%] w-[28.2%] rotate-[9deg]', delay: '.45s', z: 1 }
   const placed = fan.length === 1 ? [{ p: fan[0], s: mid }]
     : fan.length === 2 ? [{ p: fan[0], s: left }, { p: fan[1], s: right }]
     : fan.length === 3 ? [{ p: fan[1], s: left }, { p: fan[0], s: mid }, { p: fan[2], s: right }] : []
@@ -110,24 +112,26 @@ function Hero({ pages, onPreview, onSync, busy }: { pages: PageSummary[]; onPrev
       </div>
 
       {/* A lookbook fan of tonight's leaders under the night-arc of the sync. */}
-      <div className="relative min-h-[420px] min-w-0 flex-[1_1_420px] border-t sm:border-l sm:border-t-0" style={{ background: 'var(--bg-page-alt)', borderColor: 'var(--border-soft)' }}>
-        <svg viewBox="0 0 440 420" className="absolute inset-0 h-full w-full" fill="none" aria-hidden="true">
-          <path className="sp-arc" d="M40 330 A180 180 0 0 1 400 330" style={{ stroke: 'var(--border-warm)' }} strokeWidth="1.5" strokeDasharray="4 6" />
-          <path className="sp-arc" d="M40 330 A180 180 0 0 1 300 168" style={{ stroke: 'var(--brand-hover)' }} strokeWidth="2.5" strokeLinecap="round" />
-          <circle cx="300" cy="168" r="7" style={{ fill: 'var(--brand-primary)', stroke: 'var(--text-primary)' }} strokeWidth="1.5" />
-          <text x="312" y="152" fontSize="13" fontWeight="600" className="font-display" style={{ fill: 'var(--text-primary)' }}>{NEXT_SYNC}</text>
-          <text x="40" y="356" fontSize="11" style={{ fill: 'var(--text-tertiary)' }}>sales · 30 days</text>
-          <text x="330" y="356" fontSize="11" style={{ fill: 'var(--text-tertiary)' }}>live stock</text>
-        </svg>
-        <div className="absolute inset-0 origin-top scale-[.82] sm:scale-100">
+      <div className="flex min-w-0 flex-[1_1_420px] flex-col items-center justify-center gap-4 border-t px-4 py-8 sm:border-l sm:border-t-0"
+        style={{ background: 'var(--bg-page-alt)', borderColor: 'var(--border-soft)' }}>
+        <div className="relative w-full max-w-[440px]" style={{ aspectRatio: '440 / 390' }}>
+          {/* Circle centre (220, 316), r 260: ends at (20,150) / (420,150), top at y 56, dot at (330, 80). */}
+          <svg viewBox="0 0 440 390" className="absolute inset-0 h-full w-full" fill="none" aria-hidden="true">
+            <path d="M20 150 A260 260 0 0 1 420 150" style={{ stroke: 'var(--border-mid)' }} strokeWidth="1.5" strokeDasharray="4 6" />
+            <path className="sp-arc" d="M20 150 A260 260 0 0 1 330 80.4" style={{ stroke: 'var(--brand-hover)' }} strokeWidth="2.5" strokeLinecap="round" />
+            <circle cx="330" cy="80.4" r="7" style={{ fill: 'var(--brand-primary)', stroke: 'var(--text-primary)' }} strokeWidth="1.5" />
+            <text x="343" y="66" fontSize="13" fontWeight="600" className="font-display" style={{ fill: 'var(--text-primary)' }}>{NEXT_SYNC}</text>
+            <text x="20" y="171" fontSize="11" style={{ fill: 'var(--text-tertiary)' }}>sales · 30 days</text>
+            <text x="420" y="171" fontSize="11" textAnchor="end" style={{ fill: 'var(--text-tertiary)' }}>live stock</text>
+          </svg>
           {placed.map(({ p, s }) => (
-            <div key={p.source} className={`sp-rise absolute left-1/2 overflow-hidden rounded-[14px] border-4 ${s.cls}`}
+            <div key={p.source} className={`sp-rise absolute overflow-hidden rounded-[14px] border-4 ${s.cls}`}
               style={{ borderColor: 'var(--bg-white)', boxShadow: 'var(--shadow-lg)', animationDelay: s.delay, zIndex: s.z }}>
               <img src={p.lead!.img} alt={`${p.lead!.colour} ${p.lead!.style}`} className="block h-full w-full object-cover" />
             </div>
           ))}
         </div>
-        <ul className="absolute inset-x-0 bottom-[26px] m-0 flex list-none flex-wrap justify-center gap-2 px-4">
+        <ul className="m-0 flex max-w-full list-none flex-wrap justify-center gap-2 p-0">
           {fan.map(p => (
             <li key={p.source} className="max-w-full truncate rounded-full border px-3 py-1.5 text-xs font-semibold"
               style={{ background: 'var(--bg-white)', borderColor: 'var(--border-primary)' }}>
