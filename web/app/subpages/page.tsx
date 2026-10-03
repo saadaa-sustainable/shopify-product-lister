@@ -211,11 +211,15 @@ function PageCard({ p, diff, checking, onPreview, index }: { p: PageSummary; dif
 
 // ── How it works ─────────────────────────────────────────────────────────────────────────────
 
-const RULES = [
-  'Styles are ranked first, then the colours inside each style.',
-  'Each style shows its top 4 colours; the rest sit behind View All.',
-  `Stock refreshes live on every visit; sales refresh at the ${NEXT_SYNC} sync.`,
-  'A sync that would empty a page or drop more than half its colours is refused.',
+/** The engine's real rules (assets/saw3.js in the theme): which colours appear, how they are scored, when numbers refresh. */
+const RULES: { title: string; body: string }[] = [
+  { title: 'Which colours appear', body: 'Only the product types listed in the page’s collection, active products only. A colour is shown only while more than 40% of its sizes are in stock — once 60% or more of its sizes sell out it drops off, and a fully sold-out colour never shows.' },
+  { title: 'The score', body: 'Every style and every colour gets a score out of 1: 70% from units sold in the last 30 days and 30% from units in stock right now. Each part is measured against the best in the same group, so the top seller scores the full 0.7 for sales and the deepest stock the full 0.3 for stock.' },
+  { title: 'Styles first', body: 'A style’s score uses the total sales and total stock of all its colours, so styles are ordered top to bottom by that score.' },
+  { title: 'Then colours', body: 'Inside each style, colours are ordered by their own score against the other colours of that style. The top 4 show on the page; the rest open with View All.' },
+  { title: 'Women / Men', body: 'The Women and Men pages show only that gender’s products and are ranked on their own. The all-gender page asks the shopper first; Tops, Dresses and Jackets have one gender, so they open on it directly.' },
+  { title: 'When numbers refresh', body: `Stock refreshes live on every visit. The 30-day sales figures refresh in the ${NEXT_SYNC} nightly sync (or Sync now), which is when the order can change.` },
+  { title: 'Safety check', body: 'A sync that would leave a page empty, or remove more than half of its colours, is refused for that page and the live page stays as it was.' },
 ]
 
 function HowItWorks() {
@@ -232,11 +236,15 @@ function HowItWorks() {
           <span><b>30%</b> stock right now</span>
         </div>
       </div>
-      <ol className="m-0 flex list-none flex-col gap-2.5 p-0 text-sm leading-normal" style={{ color: 'var(--text-secondary)' }}>
+      <div className="rounded-xl border px-4 py-3 text-[13px] leading-relaxed" style={{ background: 'var(--bg-page-alt)', borderColor: 'var(--border-soft)', color: 'var(--text-secondary)' }}>
+        <div className="font-mono text-[12.5px]" style={{ color: 'var(--text-primary)' }}>score = 0.7 × sales ÷ best sales + 0.3 × stock ÷ best stock</div>
+        <div className="mt-1.5">Example: a colour sold 40 in 30 days (best in its style sold 50) and has 100 in stock (deepest has 400) → 0.7 × 0.8 + 0.3 × 0.25 = <b style={{ color: 'var(--text-primary)' }}>0.64</b>. A colour that sold 50 but has 40 left scores 0.7 + 0.03 = <b style={{ color: 'var(--text-primary)' }}>0.73</b> and sits above it.</div>
+      </div>
+      <ol className="m-0 flex list-none flex-col gap-3 p-0 text-sm leading-normal" style={{ color: 'var(--text-secondary)' }}>
         {RULES.map((r, i) => (
-          <li key={i} className="flex gap-2.5">
+          <li key={r.title} className="flex gap-2.5">
             <span className="inline-flex h-[22px] w-[22px] flex-none items-center justify-center rounded-md text-xs font-bold" style={{ background: 'var(--brand-tint)', color: 'var(--text-link)' }}>{i + 1}</span>
-            {r}
+            <span className="min-w-0"><b className="font-semibold" style={{ color: 'var(--text-primary)' }}>{r.title}.</b> {r.body}</span>
           </li>
         ))}
       </ol>
