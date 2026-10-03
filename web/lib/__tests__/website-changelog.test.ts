@@ -237,6 +237,13 @@ describe('splitIds', () => {
     expect(parts.filter(p => p.id).map(p => p.text)).toEqual(['/collections/shop-all-kurtas', 'snippets/product-info.liquid', 'templates/index.json', 'saw3.js'])
     expect(parts.map(p => p.text).join('')).toBe('Edited /collections/shop-all-kurtas and snippets/product-info.liquid; Men/Women stays (templates/index.json, saw3.js).')
   })
+  it('turns full URLs into links, keeping trailing punctuation and not chipping their paths', () => {
+    const t = 'Banner: https://cdn.shopify.com/s/files/1/0450/files/UPDATED_1.webp?v=17. See (https://saadaa.in/collections/x), done'
+    const parts = splitIds(t)
+    expect(parts.filter(p => p.url).map(p => p.text)).toEqual(['https://cdn.shopify.com/s/files/1/0450/files/UPDATED_1.webp?v=17', 'https://saadaa.in/collections/x'])
+    expect(parts.some(p => p.id)).toBe(false)
+    expect(parts.map(p => p.text).join('')).toBe(t)
+  })
 })
 
 describe('chart helpers', () => {
