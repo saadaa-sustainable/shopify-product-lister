@@ -24,6 +24,18 @@ describe('/subpages layout', () => {
     expect(preview).toContain('overflow-x-auto pb-1')
   })
 
+  it('never overlays product photos and uses one heading size', () => {
+    const strip = page.slice(page.indexOf('Product photos are never overlaid'), page.indexOf('</div>', page.indexOf('Product photos are never overlaid')))
+    expect(strip).not.toContain('absolute')
+    expect(page.match(/<h2 className=\{H2\}>/g)).toHaveLength(3) // Live pages, How the order is decided, Sync history
+    expect(page).not.toMatch(/<h2 className="/)
+  })
+
+  it('takes the hero height from the text column, not the art', () => {
+    expect(page).toContain('flex min-w-0 flex-col justify-center gap-4')
+    expect(page).toContain('<div className="absolute inset-0 flex flex-col items-center justify-center')
+  })
+
   it('keeps the preview inside the viewport with a sticky footer', () => {
     expect(preview).toContain('fixed inset-2')
     expect(preview).toContain('sm:inset-4')

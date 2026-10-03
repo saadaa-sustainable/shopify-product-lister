@@ -48,7 +48,8 @@ function when(iso: string): string {
 }
 
 const CARD = 'rounded-2xl border bg-[var(--bg-white)] border-[var(--border-primary)]'
-const H2 = 'font-display m-0 text-xl font-bold tracking-[-.015em] @min-[768px]:text-[22px]'
+/** Every section heading on the page uses this one size. */
+const H2 = 'font-display m-0 text-[21px] font-bold leading-tight tracking-[-.015em]'
 const FOCUS = 'focus-visible:outline-none focus-visible:ring-2 focus-visible:ring-[var(--ring)]'
 
 // ── Hero ─────────────────────────────────────────────────────────────────────────────────────
@@ -74,7 +75,7 @@ function Hero({ pages, onPreview, onSync, busy }: { pages: PageSummary[]; onPrev
 
   return (
     <section className={`grid overflow-hidden ${CARD} @min-[768px]:grid-cols-[minmax(0,1fr)_300px] @min-[1100px]:grid-cols-[minmax(0,1fr)_340px]`}>
-      <div className="flex min-w-0 flex-col gap-4 p-5 @min-[768px]:p-7">
+      <div className="flex min-w-0 flex-col justify-center gap-4 p-5 @min-[768px]:p-7">
         <div className="flex flex-col gap-1.5">
           <div className="flex items-center gap-2 text-[11px] font-semibold uppercase tracking-[.14em]" style={{ color: 'var(--text-link)' }}>
             <span className="h-1.5 w-1.5 rounded-full" style={{ background: 'var(--success-mid)' }} aria-hidden="true" />
@@ -106,34 +107,41 @@ function Hero({ pages, onPreview, onSync, busy }: { pages: PageSummary[]; onPrev
         </dl>
       </div>
 
-      {/* Accent: a small fan of tonight's leaders under the night-arc of the sync. Hidden on narrow screens. */}
-      <div className="hidden min-w-0 flex-col items-center justify-center gap-2 border-l px-4 py-4 @min-[768px]:flex"
-        style={{ background: 'var(--bg-page-alt)', borderColor: 'var(--border-soft)' }}>
-        <div className="relative w-full max-w-[260px]" style={{ aspectRatio: '440 / 390' }}>
-          {/* Circle centre (220, 316), r 260: ends at (20,150) / (420,150), top at y 56, dot at (330, 80). */}
-          <svg viewBox="0 0 440 390" className="absolute inset-0 h-full w-full" fill="none" aria-hidden="true">
-            <path d="M20 150 A260 260 0 0 1 420 150" style={{ stroke: 'var(--border-mid)' }} strokeWidth="2" strokeDasharray="5 8" />
-            <path className="sp-arc" d="M20 150 A260 260 0 0 1 330 80.4" style={{ stroke: 'var(--brand-hover)' }} strokeWidth="3.5" strokeLinecap="round" />
-            <circle cx="330" cy="80.4" r="9" style={{ fill: 'var(--brand-primary)', stroke: 'var(--text-primary)' }} strokeWidth="2" />
-            <text x="345" y="62" fontSize="19" fontWeight="600" className="font-display" style={{ fill: 'var(--text-primary)' }}>{NEXT_SYNC}</text>
-            <text x="20" y="174" fontSize="16" style={{ fill: 'var(--text-tertiary)' }}>sales · 30 days</text>
-            <text x="420" y="174" fontSize="16" textAnchor="end" style={{ fill: 'var(--text-tertiary)' }}>live stock</text>
-          </svg>
-          {placed.map(({ p, s }) => (
-            <div key={p.source} className={`sp-rise absolute overflow-hidden rounded-[10px] border-[3px] ${s.cls}`}
-              style={{ borderColor: 'var(--bg-white)', boxShadow: 'var(--shadow-md)', animationDelay: s.delay, zIndex: s.z }}>
-              <img src={p.lead!.img} alt={`${p.lead!.colour} ${p.lead!.style}`} className="block h-full w-full object-cover" />
-            </div>
-          ))}
+      {/* Accent: a small fan of tonight's leaders under the night-arc of the sync. Hidden on narrow
+          screens. Its content is absolutely placed, so the hero's height always comes from the text
+          column (~250px) and the art scales into it — no empty band under either side. */}
+      <div className="relative hidden min-w-0 border-l @min-[768px]:block" style={{ background: 'var(--bg-page-alt)', borderColor: 'var(--border-soft)' }}>
+        <div className="absolute inset-0 flex flex-col items-center justify-center gap-1.5 px-3 py-3">
+          <div className="relative h-[calc(100%-30px)] max-w-full flex-none" style={{ aspectRatio: '440 / 390' }}>
+            {/* Circle centre (220, 316), r 260: ends at (20,150) / (420,150), top at y 56, dot at (330, 80). */}
+            <svg viewBox="0 0 440 390" className="absolute inset-0 h-full w-full" fill="none" aria-hidden="true">
+              <path d="M20 150 A260 260 0 0 1 420 150" style={{ stroke: 'var(--border-mid)' }} strokeWidth="2" strokeDasharray="5 8" />
+              <path className="sp-arc" d="M20 150 A260 260 0 0 1 330 80.4" style={{ stroke: 'var(--brand-hover)' }} strokeWidth="3.5" strokeLinecap="round" />
+              <circle cx="330" cy="80.4" r="9" style={{ fill: 'var(--brand-primary)', stroke: 'var(--text-primary)' }} strokeWidth="2" />
+              <text x="345" y="62" fontSize="20" fontWeight="600" className="font-display" style={{ fill: 'var(--text-primary)' }}>{NEXT_SYNC}</text>
+              <text x="20" y="174" fontSize="17" style={{ fill: 'var(--text-tertiary)' }}>sales · 30 days</text>
+              <text x="420" y="174" fontSize="17" textAnchor="end" style={{ fill: 'var(--text-tertiary)' }}>live stock</text>
+            </svg>
+            {placed.map(({ p, s }) => (
+              <div key={p.source} className={`sp-rise absolute overflow-hidden rounded-lg border-[3px] ${s.cls}`}
+                style={{ borderColor: 'var(--bg-white)', boxShadow: 'var(--shadow-md)', animationDelay: s.delay, zIndex: s.z }}>
+                <img src={p.lead!.img} alt={`${p.lead!.colour} ${p.lead!.style}`} className="block h-full w-full object-cover" />
+              </div>
+            ))}
+          </div>
+          {/* One row, never wraps. The 20px side padding is what the mask fades, so chips that fit are
+              untouched and an overflowing row scrolls with soft edges. */}
+          <div className="sp-noscroll max-w-full flex-none overflow-x-auto px-5 [mask-image:linear-gradient(to_right,transparent,#000_20px,#000_calc(100%-20px),transparent)]">
+            <ul className="m-0 flex w-max list-none gap-1.5 p-0">
+              {fan.map(p => (
+                <li key={p.source} className="whitespace-nowrap rounded-full border px-2 py-0.5 text-[11px] font-semibold"
+                  style={{ background: 'var(--bg-white)', borderColor: 'var(--border-primary)' }}>
+                  No. 1 {singular(shortTitle(p.title))} · {p.lead!.colour}
+                </li>
+              ))}
+            </ul>
+          </div>
         </div>
-        <ul className="m-0 flex max-w-full list-none flex-wrap justify-center gap-1.5 p-0">
-          {fan.map(p => (
-            <li key={p.source} className="max-w-full truncate rounded-full border px-2.5 py-1 text-[11px] font-semibold"
-              style={{ background: 'var(--bg-white)', borderColor: 'var(--border-primary)' }}>
-              No. 1 {singular(shortTitle(p.title))} · {p.lead!.colour}
-            </li>
-          ))}
-        </ul>
       </div>
     </section>
   )
@@ -141,14 +149,8 @@ function Hero({ pages, onPreview, onSync, busy }: { pages: PageSummary[]; onPrev
 
 // ── Page cards ───────────────────────────────────────────────────────────────────────────────
 
-function tonightBadge(d: PageDiff | undefined): { text: string; bg: string; fg: string } | null {
-  if (!d) return null
-  if (d.error) return { text: 'Sync refused', bg: 'var(--error-mid)', fg: '#fff' }
-  const moves = d.genders.reduce((a, g) => a + g.moves.length, 0)
-  if (moves) return { text: `${plural(moves, 'colour')} move${moves === 1 ? 's' : ''}`, bg: 'var(--brand-primary)', fg: '#1A1712' }
-  if (d.genders.some(g => g.reordered)) return { text: 'Styles reorder', bg: 'var(--brand-primary)', fg: '#1A1712' }
-  return null
-}
+/** Something changes on this page tonight (or the sync is refused) — the footer line turns amber. */
+const changesTonight = (d: PageDiff | undefined) => !!d && (!!d.error || d.genders.some(g => g.moves.length || g.reordered))
 
 function PageCard({ p, diff, checking, onPreview, index }: { p: PageSummary; diff: PageDiff | undefined; checking: boolean; onPreview: () => void; index: number }) {
   const stale = !p.t || Date.now() / 1000 - p.t > STALE_S
@@ -157,23 +159,16 @@ function PageCard({ p, diff, checking, onPreview, index }: { p: PageSummary; dif
     { label: 'Men', handle: p.men, aria: `Open ${p.title}, Men`, title: undefined },
     { label: 'Women', handle: p.women, aria: `Open ${p.title}, Women`, title: undefined },
   ].filter(l => l.handle)
-  const badge = tonightBadge(diff)
+  const changes = changesTonight(diff)
   const tonight = diff?.tonight ?? (checking ? 'Checking tonight’s order…' : 'Tonight’s order not checked')
-  const tone = diff?.error ? 'var(--error-text)' : badge ? 'var(--warning-text)' : 'var(--text-tertiary)'
+  const tone = diff?.error ? 'var(--error-text)' : changes ? 'var(--warning-text)' : 'var(--text-tertiary)'
 
   return (
     <article className={`sp-rise flex min-w-0 flex-col overflow-hidden ${CARD} transition-[border-color,box-shadow] duration-200 hover:border-[var(--border-mid)] hover:shadow-[var(--shadow-md)]`}
       style={{ animationDelay: `${0.05 * index}s` }}>
       <div className="relative grid h-[148px] grid-cols-4 gap-0.5" style={{ background: 'var(--bg-muted)' }}>
+        {/* Product photos are never overlaid. */}
         {p.photos.map((ph, i) => <img key={i} src={ph.img} alt={ph.colour} loading="lazy" className="block h-full w-full min-w-0 object-cover" />)}
-        <span className="absolute bottom-2.5 left-2.5 inline-flex items-center gap-1.5 rounded-full px-2.5 py-1 text-[11px] font-semibold"
-          style={{ background: 'rgba(255,255,255,.95)', color: '#1A1712' }}>
-          <span className="h-1.5 w-1.5 rounded-full" style={{ background: stale ? 'var(--warning-mid)' : 'var(--success-mid)' }} aria-hidden="true" />
-          {ago(p.t)}
-        </span>
-        {badge && (
-          <span className="absolute right-2.5 top-2.5 rounded-full px-2.5 py-1 text-[11px] font-bold" style={{ background: badge.bg, color: badge.fg }}>{badge.text}</span>
-        )}
       </div>
       <div className="flex flex-col gap-3 px-5 pb-4 pt-4">
         <div className="flex min-w-0 flex-col gap-0.5">
@@ -182,24 +177,30 @@ function PageCard({ p, diff, checking, onPreview, index }: { p: PageSummary; dif
             {p.count.toLocaleString('en-IN')} colours · Women {p.womenCount} · Men {p.menCount}
           </span>
         </div>
-        <div className="flex min-w-0 items-center gap-3">
-          <span className="flex-none text-xs font-medium" style={{ color: 'var(--text-tertiary)' }}>Open</span>
-          <div role="group" aria-label={`Open ${p.title} on the store`}
-            className="flex min-w-0 overflow-hidden rounded-[10px] border" style={{ borderColor: 'var(--border-primary)' }}>
-            {links.map((l, i) => (
-              <a key={l.label} href={`${STORE}/collections/${l.handle}`} target="_blank" rel="noreferrer" aria-label={l.aria} title={l.title}
-                className={`inline-flex min-h-11 min-w-0 items-center gap-1 px-3.5 text-[13px] font-semibold transition-colors hover:bg-[var(--brand-tint)] ${FOCUS} focus-visible:ring-inset ${i ? 'border-l' : ''}`}
-                style={{ borderColor: 'var(--border-primary)', color: 'var(--text-primary)' }}>
-                {l.label} <ArrowUpRight className="h-3 w-3 flex-none" style={{ color: 'var(--text-tertiary)' }} aria-hidden="true" />
+        <div role="group" aria-label={`Open ${p.title} on the store`} className="-my-3 flex min-w-0 flex-wrap items-baseline gap-x-1 text-sm">
+          <span style={{ color: 'var(--text-tertiary)' }}>Open:</span>
+          {links.map((l, i) => (
+            <span key={l.label} className="inline-flex items-baseline gap-x-1">
+              {i > 0 && <span aria-hidden="true" style={{ color: 'var(--text-tertiary)' }}>·</span>}
+              {/* 12px above and below the 20px line = a 44px touch target */}
+              <a href={`${STORE}/collections/${l.handle}`} target="_blank" rel="noreferrer" aria-label={l.aria} title={l.title}
+                className={`inline-flex items-baseline gap-0.5 rounded px-1 py-3 font-medium underline-offset-4 hover:underline ${FOCUS}`}
+                style={{ color: 'var(--text-link)' }}>
+                {l.label}<ArrowUpRight className="h-3 w-3 flex-none self-center" aria-hidden="true" />
               </a>
-            ))}
-          </div>
+            </span>
+          ))}
         </div>
       </div>
       <button type="button" onClick={onPreview} aria-label={`Preview tonight’s sync for ${p.title}`}
         className={`mt-auto flex min-h-12 items-center justify-between gap-3 border-t px-5 text-left text-[13px] transition-colors hover:bg-[var(--bg-page-alt)] ${FOCUS} focus-visible:ring-inset`}
         style={{ borderColor: 'var(--border-soft)' }}>
-        <span className="min-w-0 truncate" style={{ color: tone }}>{tonight}</span>
+        <span className="flex min-w-0 items-center gap-1.5">
+          <span className="h-1.5 w-1.5 flex-none rounded-full" style={{ background: stale ? 'var(--warning-mid)' : 'var(--success-mid)' }} aria-hidden="true" />
+          <span className="min-w-0 truncate" style={{ color: 'var(--text-tertiary)' }}>
+            {ago(p.t)} · <span style={{ color: tone, fontWeight: changes ? 600 : undefined }}>{tonight}</span>
+          </span>
+        </span>
         <span className="inline-flex flex-none items-center gap-0.5 font-semibold" style={{ color: 'var(--text-link)' }}>
           Preview <ChevronRight className="h-4 w-4" aria-hidden="true" />
         </span>
