@@ -4,8 +4,8 @@ import { getSessionUser } from '@/lib/auth'
 import { logChange } from '@/lib/change-log'
 import { mainTheme, writeThemeFile } from '@/lib/theme-file'
 import {
-  appendSnapshotPush, discoverSubPages, historyForDisplay, historyRow, planSync, readSnapshotHistory, readSnapshots, snapshotFile,
-  summarisePage, summaryLine,
+  appendSnapshotPush, discoverSubPages, historyForDisplay, historyRow, planSync, readLastRun, readSnapshotHistory, readSnapshots,
+  runPages, snapshotFile, summarisePage, summaryLine, writeLastRun, type LastRun,
 } from '@/lib/subpage-snapshots'
 
 export const runtime = 'nodejs'
@@ -16,7 +16,8 @@ export const maxDuration = 300
  *
  *  GET / POST { action: 'status' }   list the sub-pages with their snapshot age and size
  *  POST { action: 'preview' }        rebuild in memory and return the before/after diff, write nothing
- *  POST { action: 'publish' }        write every changed snapshot that passes the guard (the nightly job's action)
+ *  POST { action: 'publish' }        write every changed snapshot that passes the guard (the nightly job's action);
+ *                                    every run, quiet or not, overwrites custom.subpage_snapshot_last_run
  */
 async function auth(req: Request) {
   /* The nightly job has no session; it presents CRON_SECRET instead. */
@@ -31,9 +32,11 @@ async function status() {
   const client = clientFromEnv()
   const theme = await mainTheme(client)
   const pages = await discoverSubPages(client, theme.id)
-  const [snaps, { history }] = await Promise.all([readSnapshots(client, theme.id, pages), readSnapshotHistory(client)])
+  const [snaps, { history }, lastRun] = await Promise.all([
+    readSnapshots(client, theme.id, pages), readSnapshotHistory(client), readLastRun(client).catch(() => null),
+  ])
   const summaries = pages.map(p => summarisePage(p, snaps.get(p.source) ?? null))
-  return { theme: theme.name, pages: summaries, history: historyForDisplay(history, summaries) }
+  return { theme: theme.name, pages: summaries, history: historyForDisplay(history, summaries), lastRun }
 }
 
 export async function GET(req: Request) {
@@ -51,6 +54,12 @@ export async function POST(req: Request) {
 
   const body = (await req.json().catch(() => ({}))) as { action?: unknown }
   const action = body.action === 'status' ? 'status' : body.action === 'preview' ? 'preview' : 'publish'
+
+  const started = Date.now()
+  const run = (pages: LastRun['pages'], error?: string): LastRun => ({
+    ts: new Date().toISOString(), trigger: user.role === 'system' ? 'cron' : 'manual', by: user.name,
+    durationMs: Date.now() - started, pages, ...(error ? { error } : {}),
+  })
 
   try {
     if (action === 'status') return NextResponse.json(await status())
@@ -87,11 +96,17 @@ export async function POST(req: Request) {
       await logChange(user.name, user.role, 'Sub-page snapshots rebuilt', lines.join('\n'))
     }
 
+    await writeLastRun(client, run(runPages(diffs, written))).catch(() => {})
+
     const ok = !failed.length
     return NextResponse.json(
       { action, theme: theme.name, diffs, written, history, ...(ok ? {} : { error: failed.map(d => `${d.page.title}: ${d.error}`).join('; ') }) },
       { status: ok ? 200 : 500 })
   } catch (e) {
-    return NextResponse.json({ error: e instanceof Error ? e.message : String(e) }, { status: 500 })
+    const message = e instanceof Error ? e.message : String(e)
+    if (action === 'publish') {
+      try { await writeLastRun(clientFromEnv(), run([], message)) } catch { /* the response still carries the error */ }
+    }
+    return NextResponse.json({ error: message }, { status: 500 })
   }
 }

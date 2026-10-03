@@ -5,6 +5,7 @@ import * as Dialog from '@radix-ui/react-dialog'
 import { X, AlertTriangle, ChevronDown } from 'lucide-react'
 import { Spinner } from '@/components/ui/Spinner'
 import { cn } from '@/lib/utils'
+import { shortTitle } from '@/lib/subpage-text'
 import type { Card, CategoryMove, Gender, GenderDiff, PageDiff, RowView, StyleChange } from '@/lib/subpage-snapshots'
 
 /** "Preview tonight's sync". The change is the hero: per style, the colours live now above the
@@ -13,7 +14,6 @@ import type { Card, CategoryMove, Gender, GenderDiff, PageDiff, RowView, StyleCh
  *  tonight". Nothing is written. */
 
 const GENDER_LABEL: Record<Gender, string> = { women: 'Women', men: 'Men' }
-export const shortTitle = (title: string) => title.replace(/^shop all\s+/i, '')
 const rupees = (n: number) => Math.round(n).toLocaleString('en-IN')
 
 /* The phone depicts the storefront, so its interior keeps the storefront's light palette in both

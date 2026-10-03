@@ -255,3 +255,23 @@ describe('legacy history lines', () => {
     expect(h[1].rows!.map(r => r.thumb)).toEqual(['own.jpg', ''])
   })
 })
+
+describe('runPages (last-run record)', () => {
+  it('labels each page written / unchanged / refused / failed', async () => {
+    const { runPages } = await import('../subpage-snapshots')
+    const four = snap([1, 2, 3, 4].map(i => node(i, `Women ${i}`, 'Linen', 0, 0)))
+    const page = (source: string): SubPage => ({ ...PAGE, source, title: source })
+    const written = diffSnapshots(page('a'), four, snap(four.nodes, 2))
+    const quiet = diffSnapshots(page('b'), four, four)
+    const refused = diffSnapshots(page('c'), four, snap(four.nodes.slice(0, 1)))
+    const writeFailed = { ...diffSnapshots(page('d'), four, four), error: 'Write failed: 500' }
+    const buildFailed = { ...quiet, page: page('e'), genders: [], error: 'Storefront API 502 for e' }
+    expect(runPages([written, quiet, refused, writeFailed, buildFailed], ['a'])).toEqual([
+      { title: 'a', status: 'written' },
+      { title: 'b', status: 'unchanged' },
+      { title: 'c', status: 'refused', reason: refused.error },
+      { title: 'd', status: 'failed', reason: 'Write failed: 500' },
+      { title: 'e', status: 'failed', reason: 'Storefront API 502 for e' },
+    ])
+  })
+})
