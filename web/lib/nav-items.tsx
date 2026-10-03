@@ -1,7 +1,7 @@
-import { Home, Upload, Copy, Sparkles, Library, Palette, ImageIcon, Users, Settings, BadgePercent, ListTree, Menu, Boxes, Ruler, Package, type LucideIcon } from 'lucide-react'
+import { Home, Upload, Copy, Sparkles, Library, Palette, ImageIcon, Users, Settings, BadgePercent, ListTree, Menu, Boxes, Ruler, Package, History, type LucideIcon } from 'lucide-react'
 
 export type NavId =
-  | 'home' | 'dashboard' | 'duplicate' | 'collections'
+  | 'home' | 'changelog' | 'dashboard' | 'duplicate' | 'collections'
   | 'colors' | 'graphic' | 'customer-tagger' | 'prelaunch-pricing' | 'pdp-categories' | 'home-nav'
   | 'product-master' | 'size-charts' | 'admin' | 'color-launch' | 'bundles'
 
@@ -20,6 +20,7 @@ export interface NavItem {
 // Single source of truth for primary navigation (sidebar + mobile drawer + home launcher).
 export const NAV_ITEMS: NavItem[] = [
   { href: '/home',            label: 'Home',          id: 'home',            roles: ['admin', 'uploader', 'graphic'], group: 'Home',      icon: Home },
+  { href: '/changelog',       label: 'Change log',    id: 'changelog',       roles: ['admin', 'uploader', 'graphic'], group: 'Home',      icon: History },
   { href: '/dashboard',       label: 'Upload',        id: 'dashboard',       roles: ['admin', 'uploader'],            group: 'Create',    icon: Upload },
   { href: '/duplicate',       label: 'Duplicate',     id: 'duplicate',       roles: ['admin', 'uploader'],            group: 'Create',    icon: Copy },
   { href: '/color-launch',    label: 'New Color Launch Listing', id: 'color-launch', roles: ['admin', 'uploader'],   group: 'Create',    icon: Sparkles },

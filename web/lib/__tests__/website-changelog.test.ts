@@ -1,0 +1,158 @@
+import {
+  agoLabel, countBy, dayLabel, filterEntries, hyperlinkOf, monthStats, normaliseRows, parseDay, parseTime,
+  rangeStart, sheetUrl, splitCode,
+} from '../website-changelog'
+
+const HEADER = ['Issue Reported On', 'Issue Resolved On', 'Time', 'Page / Module', 'Impact Area', 'Change Description',
+  'Code change (files)', 'Changed By', 'Status', 'Stage', 'Before', 'After', 'Changelog Doc']
+
+// 2026-10-03 18:00 IST
+const NOW = Date.UTC(2026, 9, 3, 12, 30)
+
+const row = (o: Partial<Record<'a' | 'b' | 'c' | 'd' | 'e' | 'f' | 'g' | 'h' | 'i' | 'j' | 'k' | 'l' | 'm', string>>) =>
+  [o.a ?? '', o.b ?? '', o.c ?? '', o.d ?? '', o.e ?? '', o.f ?? '', o.g ?? '', o.h ?? '', o.i ?? '', o.j ?? '', o.k ?? '', o.l ?? '', o.m ?? '']
+
+describe('parseDay / parseTime / hyperlinkOf', () => {
+  it('reads the date shapes the sheet uses', () => {
+    expect(parseDay('2026-10-03')).toBe('2026-10-03')
+    expect(parseDay(' 3/10/2026 ')).toBe('2026-10-03')
+    expect(parseDay('3 October 2026')).toBe('2026-10-03')
+    expect(parseDay('Oct 3, 2026')).toBe('2026-10-03')
+    expect(parseDay('2026-02-30')).toBe('')
+    expect(parseDay('')).toBe('')
+    expect(parseDay('soon')).toBe('')
+  })
+
+  it('reads 12- and 24-hour times', () => {
+    expect(parseTime('2:46 PM')).toEqual({ minutes: 14 * 60 + 46, label: '2:46 PM' })
+    expect(parseTime('12:05 am')).toEqual({ minutes: 5, label: '12:05 AM' })
+    expect(parseTime('14:46')).toEqual({ minutes: 14 * 60 + 46, label: '2:46 PM' })
+    expect(parseTime('2:46:00 PM')?.label).toBe('2:46 PM')
+    expect(parseTime('')).toBeNull()
+    expect(parseTime('25:00')).toBeNull()
+  })
+
+  it('pulls url and label out of HYPERLINK formulas and bare links', () => {
+    expect(hyperlinkOf('=HYPERLINK("https://docs.google.com/d/x","3 October 2026")')).toEqual({ url: 'https://docs.google.com/d/x', label: '3 October 2026' })
+    expect(hyperlinkOf('https://example.com/a')).toEqual({ url: 'https://example.com/a', label: '' })
+    expect(hyperlinkOf('3 October 2026')).toBeNull()
+  })
+})
+
+describe('normaliseRows', () => {
+  const values = [
+    HEADER,
+    row({ a: '2026-10-01', b: '2026-10-01', d: 'Home', f: 'Old row, no time', h: 'Devesh ', j: 'Production', m: '1 October 2026' }),
+    row({}),
+    row({ a: '2026-10-02', b: '2026-10-03', c: '2:46 PM', d: ' Shop All ', e: 'saw3.js', f: 'Fix size bar\nsecond line', g: 'assets/saw3.js, sections/a.liquid\nassets/saw3.js', h: '  Devesh', i: 'Live', j: 'Production', k: 'Old', l: 'New', m: 'https://docs.google.com/document/d/abc' }),
+    row({ a: '2026-10-03', b: '2026-10-03', c: '9:10 AM', d: 'PDP', f: 'Earlier the same day', h: 'Asha' }),
+    row({ a: '2026-10-03', b: '2026-10-03', d: 'PDP', f: 'Same day, no time', h: 'Asha' }),
+    row({ d: 'Misc', f: 'Undated note' }),
+    ['', '  ', '\n'],
+  ]
+  const links = {
+    time: [['Time'], [''], [], ['=HYPERLINK("https://github.com/x/commit/1","2:46 PM")']],
+    doc: [['Doc'], ['=HYPERLINK("https://docs.google.com/document/d/tab1","1 October 2026")']],
+  }
+  const entries = normaliseRows(values, links)
+
+  it('skips blank rows and keeps sheet row numbers', () => {
+    expect(entries.map(e => e.row).sort((a, b) => a - b)).toEqual([2, 4, 5, 6, 7])
+  })
+
+  it('sorts newest first: time beats no-time on the same day, undated rows last', () => {
+    expect(entries.map(e => e.row)).toEqual([4, 5, 6, 2, 7])
+  })
+
+  it('combines day + time into an IST timestamp', () => {
+    const e = entries[0]
+    expect(e.day).toBe('2026-10-03')
+    expect(e.time).toBe('2:46 PM')
+    expect(new Date(e.ts).toISOString()).toBe('2026-10-03T09:16:00.000Z')
+    const noTime = entries.find(x => x.row === 6)!
+    expect(noTime.time).toBe('')
+    expect(new Date(noTime.ts).toISOString()).toBe('2026-10-02T18:30:00.000Z')
+    expect(entries.find(x => x.row === 7)!.ts).toBe(0)
+  })
+
+  it('trims names and pages, splits and dedupes files', () => {
+    const e = entries[0]
+    expect(e.by).toBe('Devesh')
+    expect(entries.find(x => x.row === 2)!.by).toBe('Devesh')
+    expect(e.page).toBe('Shop All')
+    expect(e.files).toEqual(['assets/saw3.js', 'sections/a.liquid'])
+    expect(e.description).toBe('Fix size bar\nsecond line')
+    expect(e.codeUrl).toBe('https://github.com/x/commit/1')
+  })
+
+  it('treats the doc column as a link when it is a URL and as text otherwise', () => {
+    expect(entries[0].doc).toEqual({ label: '', url: 'https://docs.google.com/document/d/abc' })
+    expect(entries.find(x => x.row === 2)!.doc).toEqual({ label: '1 October 2026', url: 'https://docs.google.com/document/d/tab1' })
+    expect(normaliseRows([HEADER, row({ f: 'x', m: '3 October 2026' })])[0].doc).toEqual({ label: '3 October 2026', url: '' })
+    expect(entries.find(x => x.row === 5)!.doc).toBeNull()
+  })
+
+  it('builds sheet row links', () => {
+    expect(sheetUrl('ID', 4)).toBe('https://docs.google.com/spreadsheets/d/ID/edit#gid=2033226732&range=A4')
+  })
+})
+
+describe('filters', () => {
+  const values = [
+    HEADER,
+    row({ b: '2026-10-03', c: '10:00 AM', d: 'Home', e: 'header.liquid', f: 'Trust strip copy', h: 'Devesh', j: 'Production', k: 'Free shipping', l: 'Free returns' }),
+    row({ b: '2026-09-28', d: 'Shop All', f: 'Size bar fix', g: 'assets/saw3.js', h: 'Devesh', j: 'Production' }),
+    row({ b: '2026-09-20', d: 'Home', f: 'Hero swap', h: 'Asha', j: 'Staging' }),
+    row({ b: '2026-02-01', d: 'PDP', f: 'Old PDP change', h: 'Asha', j: 'Production' }),
+    row({ b: '2025-12-31', d: 'Home', f: 'Last year', h: 'Asha', j: 'Production' }),
+    row({ d: 'Home', f: 'No date at all', h: 'Asha' }),
+  ]
+  const entries = normaliseRows(values)
+  const descs = (f: Parameters<typeof filterEntries>[1]) => filterEntries(entries, f, NOW).map(e => e.description)
+
+  it('applies date ranges in IST, including today', () => {
+    expect(descs({ range: '7d' })).toEqual(['Trust strip copy', 'Size bar fix'])
+    expect(descs({ range: '30d' })).toEqual(['Trust strip copy', 'Size bar fix', 'Hero swap'])
+    expect(descs({ range: 'year' })).toHaveLength(4)
+    expect(descs({ range: 'all' })).toHaveLength(6)
+    expect(descs({})).toHaveLength(6)
+    expect(new Date(rangeStart('7d', NOW)).toISOString()).toBe('2026-09-26T18:30:00.000Z')
+  })
+
+  it('matches page, person and stage exactly', () => {
+    expect(descs({ page: 'Home', by: 'Asha' })).toEqual(['Hero swap', 'Last year', 'No date at all'])
+    expect(descs({ stage: 'Staging' })).toEqual(['Hero swap'])
+  })
+
+  it('searches description, page, impact, files and before/after, every word', () => {
+    expect(descs({ q: 'saw3' })).toEqual(['Size bar fix'])
+    expect(descs({ q: 'HEADER.liquid' })).toEqual(['Trust strip copy'])
+    expect(descs({ q: 'free returns' })).toEqual(['Trust strip copy'])
+    expect(descs({ q: 'shop size' })).toEqual(['Size bar fix'])
+    expect(descs({ q: 'shop hero' })).toEqual([])
+  })
+
+  it('counts values most-frequent first and summarises the month', () => {
+    expect(countBy(entries, 'page')[0]).toEqual({ value: 'Home', count: 4 })
+    expect(countBy(entries, 'stage').map(c => c.value)).toEqual(['Production', 'Staging'])
+    expect(monthStats(entries, NOW)).toEqual({ count: 1, topPage: { value: 'Home', count: 1 } })
+  })
+
+  it('labels days and ages', () => {
+    expect(dayLabel('2026-10-03', NOW)).toBe('Today')
+    expect(dayLabel('2026-10-02', NOW)).toBe('Yesterday')
+    expect(dayLabel('2026-09-28', NOW)).toBe('28 Sep 2026')
+    expect(dayLabel('', NOW)).toBe('No date')
+    expect(agoLabel(entries[0], NOW)).toBe('8 h ago')
+    expect(agoLabel(entries[1], NOW)).toBe('5 days ago')
+  })
+})
+
+describe('splitCode', () => {
+  it('honours fences, else detects code-looking paragraphs', () => {
+    expect(splitCode('Changed it\n```liquid\n{% if x %}\n```\nDone')).toEqual([
+      { code: false, text: 'Changed it' }, { code: true, text: '{% if x %}' }, { code: false, text: 'Done' },
+    ])
+    expect(splitCode('Plain words.\n\n<div class="x"></div>').map(p => p.code)).toEqual([false, true])
+  })
+})

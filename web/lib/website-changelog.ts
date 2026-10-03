@@ -1,0 +1,233 @@
+// The website team's master change log ("Master Change Log 2.0" in Google Sheets) — row normalising
+// and filtering for /changelog. Pure: no Google or Next imports, so the page and the tests share it.
+// Columns A–M: Reported On · Resolved On · Time · Page / Module · Impact Area · Change Description ·
+// Code change (files) · Changed By · Status · Stage · Before · After · Changelog Doc.
+
+export const MASTER_CHANGELOG_TAB = 'Master Change Log 2.0'
+export const MASTER_CHANGELOG_GID = 2033226732
+const DEFAULT_SHEET_ID = '1svmsaU2ixm8rL0gYO3jmZGvOqRZ5h_3pTz9NNjxwxxI'
+
+export function masterChangelogSheetId(): string {
+  return process.env.MASTER_CHANGELOG_SHEET_ID || DEFAULT_SHEET_ID
+}
+
+export function sheetUrl(sheetId: string, row?: number): string {
+  return `https://docs.google.com/spreadsheets/d/${sheetId}/edit#gid=${MASTER_CHANGELOG_GID}${row ? `&range=A${row}` : ''}`
+}
+
+export interface ChangelogEntry {
+  /** 1-based sheet row, for linking back. */
+  row: number
+  /** YYYY-MM-DD the change belongs to: Resolved On, else Reported On; '' when neither parses. */
+  day: string
+  reportedOn: string
+  resolvedOn: string
+  /** "2:46 PM", or '' on rows without a time. */
+  time: string
+  /** Day + time in IST as epoch ms (midnight when there is no time); 0 when there is no day. */
+  ts: number
+  page: string
+  impact: string
+  description: string
+  files: string[]
+  by: string
+  status: string
+  stage: string
+  before: string
+  after: string
+  doc: { label: string; url: string } | null
+  /** The Time cell is often a HYPERLINK to the code change. */
+  codeUrl: string
+}
+
+const IST = 330 * 60_000
+const DAY = 86_400_000
+const MONTHS = ['jan', 'feb', 'mar', 'apr', 'may', 'jun', 'jul', 'aug', 'sep', 'oct', 'nov', 'dec']
+
+const text = (v: unknown) => String(v ?? '').replace(/\r\n?/g, '\n').trim()
+const oneLine = (v: unknown) => text(v).replace(/\s+/g, ' ')
+
+function ymd(y: number, m: number, d: number): string {
+  const t = new Date(Date.UTC(y, m - 1, d))
+  if (t.getUTCFullYear() !== y || t.getUTCMonth() !== m - 1 || t.getUTCDate() !== d) return ''
+  return t.toISOString().slice(0, 10)
+}
+
+/** "2026-10-03", "3/10/2026" (day first), "3 October 2026", "Oct 3, 2026" → "2026-10-03"; else ''. */
+export function parseDay(raw: unknown): string {
+  const s = oneLine(raw)
+  let m = s.match(/^(\d{4})[-/.](\d{1,2})[-/.](\d{1,2})\b/)
+  if (m) return ymd(+m[1], +m[2], +m[3])
+  m = s.match(/^(\d{1,2})[-/.](\d{1,2})[-/.](\d{4})\b/)
+  if (m) return ymd(+m[3], +m[2], +m[1])
+  m = s.match(/^(\d{1,2})(?:st|nd|rd|th)?[\s-]+([a-z]{3})[a-z]*\.?,?[\s-]+(\d{4})\b/i)
+  if (m) return ymd(+m[3], MONTHS.indexOf(m[2].toLowerCase()) + 1, +m[1])
+  m = s.match(/^([a-z]{3})[a-z]*\.?\s+(\d{1,2})(?:st|nd|rd|th)?,?\s+(\d{4})\b/i)
+  if (m) return ymd(+m[3], MONTHS.indexOf(m[1].toLowerCase()) + 1, +m[2])
+  return ''
+}
+
+/** "2:46 PM", "14:46", "2.46pm", "2:46:00 PM" → minutes past midnight + a "2:46 PM" label. */
+export function parseTime(raw: unknown): { minutes: number; label: string } | null {
+  const m = oneLine(raw).match(/^(\d{1,2})[:.](\d{2})(?::\d{2})?\s*([ap])\.?m?\.?$/i) ?? oneLine(raw).match(/^(\d{1,2})[:.](\d{2})(?::\d{2})?()$/)
+  if (!m) return null
+  let h = +m[1]
+  const min = +m[2]
+  const ap = m[3]?.toLowerCase()
+  if (min > 59 || h > 23 || (ap && (h < 1 || h > 12))) return null
+  if (ap) h = (h % 12) + (ap === 'p' ? 12 : 0)
+  return { minutes: h * 60 + min, label: `${h % 12 || 12}:${String(min).padStart(2, '0')} ${h < 12 ? 'AM' : 'PM'}` }
+}
+
+/** `=HYPERLINK("url","label")` (the sheet's Time and Doc cells) or a bare URL → its parts. */
+export function hyperlinkOf(raw: unknown): { url: string; label: string } | null {
+  const s = text(raw)
+  const f = s.match(/^=HYPERLINK\(\s*"([^"]+)"\s*(?:[,;]\s*"([^"]*)"\s*)?\)$/i)
+  if (f) return { url: f[1], label: f[2] ?? '' }
+  return /^https?:\/\/\S+$/i.test(s) ? { url: s, label: '' } : null
+}
+
+const isUrl = (s: string) => /^https?:\/\//i.test(s)
+
+/**
+ * Sheet values (A1:M, formatted, header in row 1) → entries, newest first.
+ * `links` are the same sheet's Time (C) and Doc (M) columns read as formulas, so HYPERLINK targets
+ * survive; both are optional.
+ */
+export function normaliseRows(values: unknown[][], links: { time?: unknown[][]; doc?: unknown[][] } = {}): ChangelogEntry[] {
+  const out: ChangelogEntry[] = []
+  for (let i = 1; i < values.length; i++) {
+    const r = values[i] ?? []
+    if (!r.some(c => text(c))) continue
+    const reportedOn = parseDay(r[0])
+    const resolvedOn = parseDay(r[1])
+    const day = resolvedOn || reportedOn
+    const t = parseTime(r[2])
+    const [y, mo, d] = day.split('-').map(Number)
+    const docLabel = oneLine(r[12])
+    const docLink = hyperlinkOf(links.doc?.[i]?.[0])
+    const docUrl = docLink?.url || (isUrl(docLabel) ? docLabel : '')
+    const label = isUrl(docLabel) ? docLink?.label ?? '' : docLabel
+    out.push({
+      row: i + 1,
+      day,
+      reportedOn,
+      resolvedOn,
+      time: t?.label ?? '',
+      ts: day ? Date.UTC(y, mo - 1, d) + (t?.minutes ?? 0) * 60_000 - IST : 0,
+      page: oneLine(r[3]),
+      impact: text(r[4]),
+      description: text(r[5]),
+      files: [...new Set(text(r[6]).split(/[\n,;]+/).map(f => f.trim()).filter(Boolean))],
+      by: oneLine(r[7]),
+      status: oneLine(r[8]),
+      stage: oneLine(r[9]),
+      before: text(r[10]),
+      after: text(r[11]),
+      doc: docLabel || docUrl ? { label, url: docUrl } : null,
+      codeUrl: hyperlinkOf(links.time?.[i]?.[0])?.url ?? '',
+    })
+  }
+  return out.sort((a, b) => b.ts - a.ts || b.row - a.row)
+}
+
+// ── Filtering ────────────────────────────────────────────────
+
+export const RANGES = [
+  { key: '7d', label: 'Last 7 days' },
+  { key: '30d', label: '30 days' },
+  { key: 'year', label: 'This year' },
+  { key: 'all', label: 'All' },
+] as const
+export type RangeKey = (typeof RANGES)[number]['key']
+
+export interface ChangelogFilters {
+  q?: string
+  page?: string
+  by?: string
+  stage?: string
+  range?: string
+}
+
+/** The IST calendar day of an instant, as YYYY-MM-DD. */
+export const istDay = (ms: number) => new Date(ms + IST).toISOString().slice(0, 10)
+const istMidnight = (day: string) => Date.parse(`${day}T00:00:00Z`) - IST
+
+/** Earliest ts a range lets through; 0 = no limit. Day ranges include today. */
+export function rangeStart(range: string | undefined, now = Date.now()): number {
+  const today = istMidnight(istDay(now))
+  if (range === '7d') return today - 6 * DAY
+  if (range === '30d') return today - 29 * DAY
+  if (range === 'year') return istMidnight(`${istDay(now).slice(0, 4)}-01-01`)
+  return 0
+}
+
+export function filterEntries(entries: ChangelogEntry[], f: ChangelogFilters, now = Date.now()): ChangelogEntry[] {
+  const from = rangeStart(f.range, now)
+  const words = (f.q ?? '').toLowerCase().split(/\s+/).filter(Boolean)
+  return entries.filter(e => {
+    if (from && e.ts < from) return false
+    if (f.page && e.page !== f.page) return false
+    if (f.by && e.by !== f.by) return false
+    if (f.stage && e.stage !== f.stage) return false
+    if (!words.length) return true
+    const hay = [e.description, e.page, e.impact, e.files.join(' '), e.before, e.after].join('\n').toLowerCase()
+    return words.every(w => hay.includes(w))
+  })
+}
+
+/** Distinct non-blank values of a column, most frequent first (ties alphabetical). */
+export function countBy(entries: ChangelogEntry[], key: 'page' | 'by' | 'stage'): { value: string; count: number }[] {
+  const n = new Map<string, number>()
+  for (const e of entries) if (e[key]) n.set(e[key], (n.get(e[key]) ?? 0) + 1)
+  return [...n].map(([value, count]) => ({ value, count })).sort((a, b) => b.count - a.count || a.value.localeCompare(b.value))
+}
+
+/** Changes in the current IST calendar month and the page changed most in it. */
+export function monthStats(entries: ChangelogEntry[], now = Date.now()) {
+  const from = istMidnight(`${istDay(now).slice(0, 7)}-01`)
+  const month = entries.filter(e => e.ts >= from)
+  return { count: month.length, topPage: countBy(month, 'page')[0] ?? null }
+}
+
+// ── Labels ───────────────────────────────────────────────────
+
+/** "Today" / "Yesterday" / "3 Oct 2026"; '' → "No date". */
+export function dayLabel(day: string, now = Date.now()): string {
+  if (!day) return 'No date'
+  const today = istDay(now)
+  if (day === today) return 'Today'
+  if (day === istDay(now - DAY)) return 'Yesterday'
+  const [y, m, d] = day.split('-').map(Number)
+  const mon = MONTHS[m - 1]
+  return `${d} ${mon[0].toUpperCase()}${mon.slice(1)} ${y}`
+}
+
+/** "12 min ago" / "3 h ago" when the row has a time; day-level wording when it does not. */
+export function agoLabel(e: ChangelogEntry, now = Date.now()): string {
+  if (!e.day) return 'date unknown'
+  const days = Math.round((istMidnight(istDay(now)) - istMidnight(e.day)) / DAY)
+  if (e.time && days <= 1) {
+    const min = Math.max(0, Math.round((now - e.ts) / 60_000))
+    if (min < 1) return 'just now'
+    if (min < 60) return `${min} min ago`
+    if (min < 24 * 60) return `${Math.round(min / 60)} h ago`
+  }
+  if (days <= 0) return 'today'
+  if (days === 1) return 'yesterday'
+  return `${days} days ago`
+}
+
+export const firstLine = (s: string) => s.split('\n').find(l => l.trim())?.trim() ?? ''
+
+/**
+ * Description → prose and code blocks. ``` fences win; otherwise a paragraph that looks like
+ * markup or code is shown monospaced.
+ * ponytail: the "looks like code" test is a heuristic — switch to fences-only if it misfires.
+ */
+export function splitCode(s: string): { code: boolean; text: string }[] {
+  if (s.includes('```')) {
+    return s.split(/```[a-z]*\n?/i).map((t, i) => ({ code: i % 2 === 1, text: t.replace(/^\n+|\n+$/g, '') })).filter(p => p.text)
+  }
+  return s.split(/\n\s*\n/).map(t => ({ code: /\{%|\{\{|<\/?[a-z][^>]*>|=>|;\s*$|^ {2,}\S/im.test(t), text: t })).filter(p => p.text.trim())
+}
