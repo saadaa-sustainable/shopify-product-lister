@@ -3,7 +3,7 @@
 import { useEffect, useRef, useState, type ReactNode } from 'react'
 import * as Dialog from '@radix-ui/react-dialog'
 import { Search, X } from 'lucide-react'
-import { pageHue } from '@/lib/website-changelog'
+import { clip, pageHue } from '@/lib/website-changelog'
 
 export interface FilterSel { pages: string[]; people: string[]; stages: string[] }
 export type FilterOptions = Record<keyof FilterSel, { value: string; count: number }[]>
@@ -50,7 +50,7 @@ function FilterLists({ options, value, onApply, touch }: { options: FilterOption
                       <input type="checkbox" checked={draft[key].includes(o.value)} onChange={() => toggle(key, o.value)}
                         className="h-4 w-4 flex-none accent-[var(--brand-hover)]" />
                       {key === 'pages' && <span className="h-2 w-2 flex-none rounded-full" style={{ background: pageHue(o.value) }} aria-hidden="true" />}
-                      <span className="min-w-0 flex-1 truncate">{o.value}</span>
+                      <span className="min-w-0 flex-1 truncate" title={o.value.length > 32 ? o.value : undefined}>{key === 'pages' ? clip(o.value) : o.value}</span>
                       <span className="flex-none text-xs tabular-nums text-[var(--text-tertiary)]">{o.count}</span>
                     </label>
                   </li>

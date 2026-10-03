@@ -10,7 +10,7 @@ import { DetailDrawer, DetailScreen, EntryDetail, Initials, PageTag } from '@/co
 import { FilterPopover, FilterSheet, selCount, type FilterSel } from '@/components/changelog/FilterPanel'
 import { useDebounced } from '@/lib/useDebounced'
 import {
-  RANGES, agoLabel, countBy, dayLabel, filterEntries, firstLine, monthStats, sheetUrl, weeklyCounts, type ChangelogEntry,
+  RANGES, agoLabel, clip, countBy, dayLabel, filterEntries, firstLine, monthStats, sheetUrl, splitTitle, weeklyCounts, type ChangelogEntry,
 } from '@/lib/website-changelog'
 
 const PAGE_SIZE = 50
@@ -112,7 +112,7 @@ function ChangelogScreen() {
 
   const inRange = useMemo(() => filterEntries(entries, { range }, now), [entries, range, now])
   const filtered = useMemo(() => filterEntries(inRange, { q, ...sel }, now), [inRange, q, sel, now])
-  const options = useMemo(() => ({ pages: countBy(inRange, 'page'), people: countBy(inRange, 'by'), stages: countBy(inRange, 'stage') }), [inRange])
+  const options = useMemo(() => ({ pages: countBy(inRange, 'pageLabel'), people: countBy(inRange, 'by'), stages: countBy(inRange, 'stage') }), [inRange])
 
   const filterKey = [q, range, ...sel.pages, '|', ...sel.people, '|', ...sel.stages].join('\u0001')
   const [limit, setLimit] = useState({ key: filterKey, n: PAGE_SIZE })
@@ -131,6 +131,14 @@ function ChangelogScreen() {
   // The split view always shows something: the ?row entry, else the newest match.
   const picked = entries.find(e => String(e.row) === rowParam) ?? null
   const selected = layout === 'split' ? picked ?? filtered[0] ?? null : picked
+
+  // A shared ?row link lands with that row scrolled into view (once, after the first load).
+  const scrolled = useRef(false)
+  useEffect(() => {
+    if (scrolled.current || !entries.length || !rowParam) return
+    scrolled.current = true
+    document.querySelector(`[data-row="${CSS.escape(rowParam)}"]`)?.scrollIntoView({ block: 'center' })
+  }, [entries, rowParam])
 
   const openRow = (row: number) => setQuery({ row: String(row) }, layout !== 'split')
   const onListKey = (ev: KeyboardEvent<HTMLDivElement>) => {
@@ -301,7 +309,7 @@ function Header({ entries, now, sheetId }: { entries: ChangelogEntry[]; now: num
             <>
               <b className="font-semibold text-[var(--text-primary)]">{month!.count.toLocaleString('en-IN')}</b> this month
               {latest && <> <Dot /> last change <b className="font-semibold text-[var(--text-primary)]">{agoLabel(latest, now)}</b>{latest.by && <> by {latest.by}</>}</>}
-              {month!.topPage && <> <Dot /> most changed: <b className="font-semibold text-[var(--text-primary)]">{month!.topPage.value}</b> ({month!.topPage.count})</>}
+              {month!.topPage && <> <Dot /> most changed: <b className="font-semibold text-[var(--text-primary)]" title={month!.topPage.value.length > 32 ? month!.topPage.value : undefined}>{clip(month!.topPage.value)}</b> ({month!.topPage.count})</>}
             </>
           ) : <span className="text-[var(--text-tertiary)]">Reading the sheet…</span>}
         </p>
@@ -343,18 +351,21 @@ function Sparkline({ weeks }: { weeks: { start: string; count: number }[] }) {
 
 function Row({ e, selected, onOpen }: { e: ChangelogEntry; selected: boolean; onOpen: () => void }) {
   const impact = firstLine(e.impact)
+  const { title, summary } = splitTitle(e.description)
+  const sub = firstLine(summary)
   return (
     <li>
       <button type="button" data-row={e.row} onClick={onOpen} aria-current={selected || undefined}
         style={{ scrollMarginTop: 'calc(var(--cl-bar) + 44px)' }}
-        className={`grid w-full grid-cols-[46px_minmax(0,1fr)] gap-x-3 rounded-xl border px-2.5 py-3 text-left transition-[background-color,border-color] duration-150 sm:grid-cols-[56px_minmax(0,1fr)] sm:px-3 ${FOCUS} ${selected
-          ? 'border-transparent bg-[var(--brand-tint)] shadow-[inset_0_0_0_2px_var(--brand-primary)]'
+        className={`grid w-full grid-cols-[56px_minmax(0,1fr)] gap-x-2.5 rounded-xl border px-2.5 py-3 text-left transition-[background-color,border-color] duration-150 sm:grid-cols-[60px_minmax(0,1fr)] sm:gap-x-3 sm:px-3 ${FOCUS} ${selected
+          ? 'border-transparent bg-[color-mix(in_srgb,var(--brand-primary)_7%,transparent)] shadow-[inset_0_0_0_1.5px_var(--brand-primary)]'
           : 'border-transparent hover:border-[var(--border-soft)] hover:bg-[var(--bg-page-alt)]'}`}>
-        <span className="pt-[3px] text-xs tabular-nums text-[var(--text-tertiary)]">{e.time || '—'}</span>
-        <span className="flex min-w-0 flex-col gap-1.5">
-          <span className="line-clamp-2 text-[15px] font-semibold leading-snug text-[var(--text-primary)] [overflow-wrap:anywhere]">{firstLine(e.description) || 'No description'}</span>
-          <span className="flex min-w-0 items-center gap-2.5 text-[12.5px] text-[var(--text-tertiary)]">
-            {e.page && <span className="min-w-0 max-w-[45%] flex-none text-[var(--text-secondary)]"><PageTag page={e.page} /></span>}
+        <span className="whitespace-nowrap pt-[3px] text-xs tabular-nums text-[var(--text-tertiary)]">{e.time || '—'}</span>
+        <span className="flex min-w-0 flex-col gap-1">
+          <span className="truncate text-[15px] font-semibold leading-snug text-[var(--text-primary)]" title={title}>{title || 'No description'}</span>
+          {sub && <span className="block truncate text-[13px] leading-5 text-[var(--text-tertiary)]" title={sub.length > 60 ? sub.slice(0, 400) : undefined}>{sub}</span>}
+          <span className="mt-0.5 flex min-w-0 items-center gap-2.5 text-[12.5px] text-[var(--text-tertiary)]">
+            <span className="min-w-0 max-w-[45%] flex-none text-[var(--text-secondary)]"><PageTag page={e.pageLabel} /></span>
             {impact && <span className="min-w-0 truncate rounded-md bg-[var(--bg-muted)] px-1.5 py-px font-mono text-[11.5px] text-[var(--text-secondary)]">{impact}</span>}
             {e.files.length > 0 && <span className="flex-none">{e.files.length} {e.files.length === 1 ? 'file' : 'files'}</span>}
             {e.by && <span className="ml-auto flex-none" title={e.by}><Initials name={e.by} /><span className="sr-only">by {e.by}</span></span>}

@@ -1,6 +1,6 @@
 import {
   agoLabel, countBy, dayLabel, filterEntries, hyperlinkOf, monthStats, normaliseRows, pageHue, parseDay, parseTime,
-  rangeStart, sheetUrl, splitCode, weeklyCounts,
+  clip, pageLabel, rangeStart, sheetUrl, splitCode, splitIds, splitTitle, weeklyCounts,
 } from '../website-changelog'
 
 const HEADER = ['Issue Reported On', 'Issue Resolved On', 'Time', 'Page / Module', 'Impact Area', 'Change Description',
@@ -135,7 +135,7 @@ describe('filters', () => {
   })
 
   it('counts values most-frequent first and summarises the month', () => {
-    expect(countBy(entries, 'page')[0]).toEqual({ value: 'Home', count: 4 })
+    expect(countBy(entries, 'pageLabel')[0]).toEqual({ value: 'Home', count: 4 })
     expect(countBy(entries, 'stage').map(c => c.value)).toEqual(['Production', 'Staging'])
     expect(monthStats(entries, NOW)).toEqual({ count: 1, topPage: { value: 'Home', count: 1 } })
   })
@@ -169,5 +169,72 @@ describe('splitCode', () => {
       { code: false, text: 'Changed it' }, { code: true, text: '{% if x %}' }, { code: false, text: 'Done' },
     ])
     expect(splitCode('Plain words.\n\n<div class="x"></div>').map(p => p.code)).toEqual([false, true])
+  })
+})
+
+describe('splitTitle', () => {
+  it('splits "Title — detail" on the em dash', () => {
+    const d = 'Shop All Kurtas: 3 URLs — /collections/shop-all-kurtas (all-gender, gender popup) + shop-all-men-kurtas-2 (40); floating bar, no bottom nav, sales+stock order.'
+    expect(splitTitle(d)).toEqual({
+      title: 'Shop All Kurtas: 3 URLs',
+      summary: '/collections/shop-all-kurtas (all-gender, gender popup) + shop-all-men-kurtas-2 (40); floating bar, no bottom nav, sales+stock order.',
+    })
+  })
+
+  it('falls back to the first sentence or line and trims trailing punctuation', () => {
+    expect(splitTitle('we have updated the size chart Size column color')).toEqual({ title: 'we have updated the size chart Size column color', summary: '' })
+    expect(splitTitle('Fixed the bar. It no longer jumps.')).toEqual({ title: 'Fixed the bar', summary: 'It no longer jumps.' })
+    expect(splitTitle('Header copy:\nline two')).toEqual({ title: 'Header copy', summary: 'line two' })
+    expect(splitTitle('')).toEqual({ title: '', summary: '' })
+  })
+
+  it('only splits on a dash in the first line', () => {
+    expect(splitTitle('First line\nsecond — part').title).toBe('First line')
+  })
+
+  it('cuts long titles at a word and keeps the whole text in the summary', () => {
+    const d = 'Moved the inline CSS of the new collection page into an asset file so the section stays under the size cap and loads faster on phones'
+    const r = splitTitle(d)
+    expect(r.title.length).toBeLessThanOrEqual(91)
+    expect(r.title.endsWith('…')).toBe(true)
+    expect(r.title).not.toMatch(/\s…$/)
+    expect(r.summary).toBe(d)
+  })
+})
+
+describe('pageLabel', () => {
+  const people = new Set(['devesh'])
+  it.each([
+    ['', 'General'],
+    ['Devesh', 'General'],
+    ['Theme', 'Theme'],
+    ['PDP (Product Detail Page)', 'PDP (Product Detail Page)'],
+    ['/collections/men-flowy-linen', 'Collection · men-flowy-linen'],
+    ['/collections/<any>?view=independence-special', 'Collection · <any> · view independence-special'],
+    ['goodbye-edition-campaign3 preview /collections/all?view=goodbye-edition-campaign3', 'goodbye-edition-campaign3'],
+    ['Shop All Kurtas + Men/Women Kurtas 2', 'Shop All Kurtas + Men/Women Kurtas 2'],
+    ['Homepage?view=diwali', 'Homepage · view diwali'],
+    ['Gap Twill launch preview', 'Gap Twill launch'],
+  ])('%p → %p', (raw, label) => {
+    expect(pageLabel(raw, people)).toBe(label)
+  })
+
+  it('is filled in by normaliseRows, using everyone in Changed By', () => {
+    const rows = normaliseRows([HEADER, row({ b: '2026-10-01', d: 'Asha', f: 'x', h: 'Asha ' }), row({ b: '2026-10-01', d: '', f: 'y', h: 'Devesh' })])
+    expect(rows.map(r => r.pageLabel)).toEqual(['General', 'General'])
+    expect(rows[0].page).toBe('')
+  })
+
+  it('clips long labels', () => {
+    expect(clip('a'.repeat(40))).toHaveLength(32)
+    expect(clip('short')).toBe('short')
+  })
+})
+
+describe('splitIds', () => {
+  it('marks paths and theme files, not ordinary slashes', () => {
+    const parts = splitIds('Edited /collections/shop-all-kurtas and snippets/product-info.liquid; Men/Women stays (templates/index.json, saw3.js).')
+    expect(parts.filter(p => p.id).map(p => p.text)).toEqual(['/collections/shop-all-kurtas', 'snippets/product-info.liquid', 'templates/index.json', 'saw3.js'])
+    expect(parts.map(p => p.text).join('')).toBe('Edited /collections/shop-all-kurtas and snippets/product-info.liquid; Men/Women stays (templates/index.json, saw3.js).')
   })
 })

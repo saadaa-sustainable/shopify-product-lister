@@ -4,19 +4,39 @@ import * as Dialog from '@radix-ui/react-dialog'
 import { ArrowLeft, ArrowRight, ArrowUpRight, X } from 'lucide-react'
 import { Sheet } from '@/components/ui/Sheet'
 import { initialsOf } from '@/components/Sidebar'
-import { dayLabel, firstLine, pageHue, sheetUrl, splitCode, type ChangelogEntry } from '@/lib/website-changelog'
+import { clip, dayLabel, pageHue, sheetUrl, splitCode, splitIds, splitTitle, type ChangelogEntry } from '@/lib/website-changelog'
 
 const LABEL = 'text-[11px] font-semibold uppercase tracking-[.12em] text-[var(--text-tertiary)]'
 const LINK = 'inline-flex min-h-11 items-center gap-1.5 rounded-[10px] border border-[var(--border-primary)] px-3 text-[13px] font-semibold text-[var(--text-primary)] transition-[border-color,box-shadow] hover:border-[var(--border-mid)] hover:shadow-[var(--shadow-xs)] focus-visible:outline-none focus-visible:ring-2 focus-visible:ring-[var(--ring)] sm:min-h-10'
 const FOCUS = 'focus-visible:outline-none focus-visible:ring-2 focus-visible:ring-[var(--ring)]'
 
-/** Prose keeps its line breaks; code-looking blocks go monospaced and wrap anywhere. */
+/** Paths and theme file names inside prose read as identifiers: small mono chips, not links. */
+function Inline({ text }: { text: string }) {
+  return <>{splitIds(text).map((p, i) => p.id
+    ? <code key={i} className="rounded-[5px] bg-[var(--bg-muted)] px-1 py-px font-mono text-[0.84em] text-[var(--text-primary)] [overflow-wrap:anywhere]">{p.text}</code>
+    : p.text)}</>
+}
+
+/**
+ * Prose keeps its line breaks; a paragraph of 3+ "; " clauses becomes a bullet list;
+ * code-looking blocks go monospaced and wrap anywhere.
+ */
 function RichText({ text, small }: { text: string; small?: boolean }) {
+  const size = small ? 'text-[13.5px]' : 'text-[15px]'
   return (
     <div className="flex min-w-0 flex-col gap-3">
-      {splitCode(text).map((p, i) => p.code
-        ? <pre key={i} className="m-0 min-w-0 whitespace-pre-wrap rounded-xl border border-[var(--border-soft)] bg-[var(--bg-page-alt)] p-3 font-mono text-[12.5px] leading-relaxed text-[var(--text-primary)] [overflow-wrap:anywhere]">{p.text}</pre>
-        : <p key={i} className={`m-0 min-w-0 whitespace-pre-wrap leading-relaxed text-[var(--text-secondary)] [overflow-wrap:anywhere] ${small ? 'text-[13.5px]' : 'text-sm'}`}>{p.text}</p>)}
+      {splitCode(text).map((p, i) => {
+        if (p.code) return <pre key={i} className="m-0 min-w-0 whitespace-pre-wrap rounded-xl border border-[var(--border-soft)] bg-[var(--bg-page-alt)] p-3 font-mono text-[12.5px] leading-relaxed text-[var(--text-primary)] [overflow-wrap:anywhere]">{p.text}</pre>
+        const clauses = p.text.split(/;\s+/).map(c => c.trim()).filter(Boolean)
+        if (clauses.length >= 3) {
+          return (
+            <ul key={i} className={`m-0 flex min-w-0 list-disc flex-col gap-1.5 pl-5 leading-relaxed text-[var(--text-secondary)] marker:text-[var(--border-strong)] [overflow-wrap:anywhere] ${size}`}>
+              {clauses.map((c, k) => <li key={k} className="whitespace-pre-wrap pl-0.5"><Inline text={c} /></li>)}
+            </ul>
+          )
+        }
+        return <p key={i} className={`m-0 min-w-0 whitespace-pre-wrap leading-relaxed text-[var(--text-secondary)] [overflow-wrap:anywhere] ${size}`}><Inline text={p.text} /></p>
+      })}
     </div>
   )
 }
@@ -32,11 +52,12 @@ export function StagePill({ stage }: { stage: string }) {
   )
 }
 
+/** A normalised page label (see pageLabel) with its colour dot; long labels are clipped, full text on hover. */
 export function PageTag({ page }: { page: string }) {
   return (
-    <span className="inline-flex min-w-0 max-w-full items-center gap-1.5">
+    <span className="inline-flex min-w-0 max-w-full items-center gap-1.5" title={page.length > 32 ? page : undefined}>
       <span className="h-2 w-2 flex-none rounded-full" style={{ background: pageHue(page) }} aria-hidden="true" />
-      <span className="truncate">{page}</span>
+      <span className="truncate">{clip(page)}</span>
     </span>
   )
 }
@@ -64,12 +85,11 @@ function SideCard({ label, text }: { label: string; text: string }) {
  * `inDialog` makes the heading the dialog's accessible title.
  */
 export function EntryDetail({ entry, sheetId, inDialog }: { entry: ChangelogEntry; sheetId: string; inDialog?: boolean }) {
-  const title = firstLine(entry.description) || 'No description'
-  const at = entry.description.indexOf(title)
-  const rest = at < 0 ? '' : entry.description.slice(at + title.length).replace(/^\s+/, '')
+  const { title, summary } = splitTitle(entry.description)
   const Heading = inDialog ? Dialog.Title : 'h2'
   const facts: [string, string][] = [
     ['Impact area', entry.impact],
+    ['Page as written', entry.page !== entry.pageLabel ? entry.page : ''],
     ['Reported on', entry.reportedOn ? dayLabel(entry.reportedOn) : ''],
     ['Resolved on', entry.resolvedOn ? dayLabel(entry.resolvedOn) : ''],
     ['Status', entry.status],
@@ -78,15 +98,15 @@ export function EntryDetail({ entry, sheetId, inDialog }: { entry: ChangelogEntr
   return (
     <article className="@container flex min-w-0 flex-col gap-5">
       <div className="flex flex-wrap items-center gap-x-3 gap-y-1.5 text-[13px] text-[var(--text-secondary)]">
-        {entry.page && <span className="max-w-full font-semibold text-[var(--text-primary)]"><PageTag page={entry.page} /></span>}
+        <span className="max-w-full font-semibold text-[var(--text-primary)]"><PageTag page={entry.pageLabel} /></span>
         <span className="tabular-nums">{dayLabel(entry.day)}{entry.time ? ` · ${entry.time}` : ''}</span>
         {entry.by && <span className="inline-flex items-center gap-1.5"><Initials name={entry.by} />{entry.by}</span>}
         <StagePill stage={entry.stage} />
       </div>
 
       <div className="flex min-w-0 flex-col gap-3">
-        <Heading className="font-display m-0 text-[19px] font-bold leading-snug tracking-[-.01em] text-[var(--text-primary)] [overflow-wrap:anywhere]">{title}</Heading>
-        {rest && <RichText text={rest} />}
+        <Heading className="font-display m-0 text-[21px] font-bold leading-tight tracking-[-.015em] text-[var(--text-primary)] [overflow-wrap:anywhere]">{title || 'No description'}</Heading>
+        {summary && <RichText text={summary} />}
       </div>
 
       {(entry.before || entry.after) && (
