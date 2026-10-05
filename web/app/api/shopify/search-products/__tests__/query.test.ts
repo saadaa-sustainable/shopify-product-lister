@@ -1,4 +1,4 @@
-import { buildShopifyQuery, validateProductSearchFilters } from '../route'
+import { buildShopifyQuery, validateProductSearchFilters } from '@/lib/product-search-query'
 
 const tagEquals = (value: string) => ({
   field: 'tag' as const,
