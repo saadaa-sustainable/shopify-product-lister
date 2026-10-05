@@ -5,7 +5,7 @@ import { useUrlParam } from '@/lib/use-url-param'
 
 import { useState, useEffect, useCallback, useRef } from 'react'
 import * as XLSX from 'xlsx'
-import { Search, Tag as TagIcon, Eraser, CheckCircle2, History, RotateCcw, FileCode2, Plus, Trash2, Download, Upload, Layers, LayoutTemplate, AlertTriangle, ClipboardCheck, FileCog, Rocket, Home, Plus as PlusIcon, X, ImagePlus, Eye, EyeOff, Menu as MenuIcon, Timer } from 'lucide-react'
+import { Search, Tag as TagIcon, Eraser, CheckCircle2, History, RotateCcw, Plus, Trash2, Download, Upload, Layers, AlertTriangle, FileCog, Rocket, Home, Plus as PlusIcon, X, ImagePlus, Eye, EyeOff, Menu as MenuIcon } from 'lucide-react'
 import { Button } from '@/components/ui/Button'
 import { Spinner } from '@/components/ui/Spinner'
 import { EmptyState } from '@/components/ui/EmptyState'
@@ -17,6 +17,10 @@ import { type NavDraft, type NavNode } from '@/lib/nav-entries'
 import { CollectionPicker } from '@/components/ui/CollectionPicker'
 import { convertToWebP } from '@/lib/image-webp'
 import { type Countdown } from '@/lib/countdowns'
+import { Glyph, PageHero, StickyTabs, type GlyphKind } from '@/components/kit'
+import { HistoryButton } from '@/components/history/HistoryButton'
+import { cdnImg } from '@/lib/cdn'
+import '@/components/g2/g2.css'
 
 type CdRow = Countdown & { page: string }
 type CdEdit = { start: string; end: string; hours: string }
@@ -70,6 +74,18 @@ interface Row {
 }
 
 const MAX_ROWS = 10
+
+/** Hero art: one real product, its launch price (live, or the last one applied) vs its real price. */
+interface HeroSample { p: TaggedProduct; tag: string; price: string | null; cmp: string | null; live: boolean }
+
+type MainView = 'tool' | 'checklist' | 'code' | 'surfaces' | 'countdown'
+const MAIN_TABS: [MainView, string, GlyphKind][] = [
+  ['tool', 'Pricing tool', 'tag'],
+  ['checklist', 'Pre-launch checklist', 'clipboard'],
+  ['countdown', 'Countdown', 'alarm'],
+  ['surfaces', 'Templates', 'layers'],
+  ['code', 'Theme changes', 'log'],
+]
 
 interface ThemeChange {
   file: string
@@ -137,8 +153,7 @@ if (plEntry && plEntry.cmp > price) { inject MRP + % OFF from plEntry; skip stat
 const inr = (v: string | number | null) => (v == null ? '—' : `₹${Number(v).toLocaleString('en-IN')}`)
 const when = (ts: string) => new Date(ts).toLocaleString('en-IN', { day: 'numeric', month: 'short', hour: 'numeric', minute: '2-digit' })
 
-const inputClass =
-  'w-full rounded-lg border border-[var(--border-primary)] bg-[var(--bg-white)] px-2.5 py-2 text-sm focus-visible:outline-none focus-visible:ring-2 focus-visible:ring-[var(--ring)]'
+const inputClass = 'k-field !min-h-[42px] !rounded-[12px] !px-2.5 !text-sm'
 
 const rowValid = (r: Row) =>
   r.tag.trim() !== '' && Number(r.price) > 0 && (r.compareAt === '' || Number(r.compareAt) > Number(r.price))
@@ -187,11 +202,11 @@ interface HomePill {
 
 function ChecklistTile({ p, picked, onPick }: { p: ChecklistProduct; picked: boolean; onPick: () => void }) {
   return (
-    <li className={`flex flex-col overflow-hidden rounded-xl border bg-[var(--bg-page-alt)] ${picked ? 'border-[var(--brand)] ring-2 ring-[var(--brand)]' : 'border-[var(--border-soft)]'}`}>
+    <li className={`flex flex-col overflow-hidden rounded-2xl border bg-[var(--k-paper)] ${picked ? 'border-[var(--k-y-line)] ring-[3px] ring-[var(--k-halo)]' : 'border-[var(--k-line-2)]'}`}>
       <div className="relative">
       <a href={`https://saadaa.in/products/${p.handle}`} target="_blank" rel="noreferrer"
-        className="relative block aspect-[3/4] w-full overflow-hidden bg-[var(--bg-muted)]">
-        {p.image && <img src={p.image} alt={p.title} className="h-full w-full object-cover" loading="lazy" />}
+        className="relative block aspect-[3/4] w-full overflow-hidden bg-[#F6F1E7]">
+        {p.image && <img src={cdnImg(p.image, 160)} alt={p.title} className="h-full w-full object-contain" loading="lazy" />}
         <span className={`absolute left-1.5 top-1.5 rounded-full px-1.5 py-0.5 text-[9px] font-bold tracking-wide ${p.status === 'ACTIVE' ? 'bg-[var(--success-bg,#e8f5ee)] text-[var(--success-mid)]' : 'bg-[var(--bg-muted)] text-[var(--text-mid)]'}`}>
           {p.status}
         </span>
@@ -202,7 +217,7 @@ function ChecklistTile({ p, picked, onPick }: { p: ChecklistProduct; picked: boo
       </label>
       </div>
       <div className="flex flex-1 flex-col gap-1 p-2.5">
-        <p className="line-clamp-2 text-xs font-semibold leading-snug sm:text-[13px]">{p.title}</p>
+        <p className="text-xs font-semibold leading-snug sm:text-[13px]">{p.title}</p>
         <p className="text-[11px] text-[var(--text-mid)]">{p.totalInventory} in stock</p>
         <p className="mt-auto pt-1 text-sm font-bold">
           {inr(p.price)}
@@ -264,6 +279,7 @@ function PrelaunchPricingScreen() {
   const [navDrafts, setNavDrafts] = useState<NavDraft[] | null>(null)
   const [navTree, setNavTree] = useState<NavNode[] | null>(null)
   const [selected, setSelected] = useState<Set<string>>(new Set())
+  const [heroSample, setHeroSample] = useState<HeroSample | null>(null)
 
   const loadHistory = useCallback(() => {
     fetch('/api/shopify/prelaunch-pricing?history=1')
@@ -601,28 +617,83 @@ function PrelaunchPricingScreen() {
   useEffect(() => { if (view === 'checklist' && checklist === null && !checkBusy) void loadChecklist() }, [view, checklist, checkBusy, loadChecklist])
   useEffect(() => { if (view === 'countdown' && countdowns === null && !cdBusy) void loadCountdowns() }, [view, countdowns, cdBusy, loadCountdowns])
 
+  // Hero art: one real product that carries a live launch price — what the site shows vs what
+  // checkout charges. Taken from a preview on screen, else read once for the first live tag.
+  const livePreview = Object.values(previews).flat().find(x => x.image && x.prelaunchPrice)
+  const hero: HeroSample | null = livePreview
+    ? { p: livePreview, tag: '', price: livePreview.prelaunchPrice, cmp: livePreview.prelaunchCompare, live: true }
+    : heroSample
+  // No preview on screen: read the first live tag once — or, with nothing live, the last tag applied.
+  const heroEntry = active[0] ?? history.find(h => h.action === 'apply') ?? null
+  useEffect(() => {
+    if (heroSample || !heroEntry) return
+    let on = true
+    fetch(`/api/shopify/prelaunch-pricing?tag=${encodeURIComponent(heroEntry.tag)}`)
+      .then(r => r.json())
+      .then(j => {
+        const list = ((j.products ?? []) as TaggedProduct[]).filter(x => x.image)
+        const p = list.find(x => x.prelaunchPrice) ?? list[0]
+        if (on && p) setHeroSample({ p, tag: heroEntry.tag, price: p.prelaunchPrice ?? heroEntry.price ?? null, cmp: p.prelaunchPrice ? p.prelaunchCompare : heroEntry.compareAt ?? null, live: !!p.prelaunchPrice })
+      })
+      .catch(() => {})
+    return () => { on = false }
+  }, [heroEntry, heroSample])
+  const heroProduct = hero?.p ?? null
+
+  const heroArt = heroProduct ? (
+    <figure className="m-0 ml-auto flex w-full max-w-[420px] flex-col gap-2" aria-label={`${heroProduct.title}: ${hero?.live ? 'shows' : `last launch (${hero?.tag}) showed`} ${inr(hero?.price ?? null)} on the site; checkout charges the real ${inr(heroProduct.price)}`}>
+      <div className="flex items-center gap-3">
+        {/* eslint-disable-next-line @next/next/no-img-element */}
+        <img src={cdnImg(heroProduct.image, 140)} alt={heroProduct.title} className="g2-photo aspect-[3/4] w-[34%] max-w-[140px] shrink-0" />
+        <svg width="28" height="96" viewBox="0 0 28 96" fill="none" className="hidden shrink-0 sm:block" aria-hidden="true">
+          <path className="k-draw" pathLength={1} d="M2 24 H26 M2 72 H26" stroke="var(--k-sand)" strokeWidth="1.6" strokeLinecap="round" />
+        </svg>
+        <div className="flex min-w-0 flex-1 flex-col gap-[10px]">
+          <div className="rounded-2xl border border-[#F0D98A] bg-[var(--k-cream-3)] px-[14px] py-3 shadow-[0_14px_26px_-20px_rgba(140,90,43,.6)]">
+            <span className="k-cap block !text-[10px]">{hero?.live ? 'Shown on the site' : `Last launch price · ${hero?.tag}`}</span>
+            <span className="mt-1 flex flex-wrap items-baseline gap-x-2">
+              <span className="text-[26px] font-extrabold tabular-nums">{inr(hero?.price ?? null)}</span>
+              {hero?.cmp && <s className="text-[13px] text-[var(--k-mute-2)]">{inr(hero.cmp)}</s>}
+            </span>
+          </div>
+          <div className="rounded-2xl border border-[var(--k-line)] bg-[var(--k-paper)] px-[14px] py-3 shadow-[0_14px_26px_-20px_rgba(140,90,43,.5)]">
+            <span className="k-cap block !text-[10px]">Charged at checkout</span>
+            <span className="mt-1 flex flex-wrap items-center gap-x-2">
+              <span className="text-[26px] font-extrabold tabular-nums">{inr(heroProduct.price)}</span>
+              <span className="text-[11.5px] font-bold text-[var(--k-green)]">real price</span>
+            </span>
+          </div>
+        </div>
+      </div>
+      <figcaption className="text-[12px] font-semibold leading-snug text-[var(--k-ink-3)]">{heroProduct.title}</figcaption>
+    </figure>
+  ) : undefined
+
   const validRows = rows.filter(rowValid)
   const applyLabel = validRows.length > 1 ? `Apply all (${validRows.length} tags)` : 'Apply'
 
   return (
-    <div className="mx-auto max-w-[1480px] space-y-4 px-3 py-4 sm:space-y-5 sm:px-6 sm:py-5 lg:px-8">
+    <div className="space-y-6">
 
-      <div className="hscroll flex gap-1 rounded-xl border border-[var(--border-soft)] bg-[var(--bg-page-alt)] p-1 sm:w-fit">
-        {([['tool', 'Pricing tool'], ['checklist', 'Pre-launch checklist'], ['countdown', 'Countdown'], ['surfaces', 'Templates'], ['code', 'Theme changes']] as const).map(([id, label]) => (
-          <button
-            key={id}
-            type="button"
-            onClick={() => setView(id)}
-            className={`rounded-lg px-3.5 py-2 text-[13px] font-semibold transition-colors sm:px-4 sm:text-sm ${view === id ? 'bg-[var(--bg-white)] shadow-sm' : 'text-[var(--text-mid)] hover:text-[var(--text-primary)]'}`}
-          >
-            {id === 'code' ? <FileCode2 className="mr-1.5 inline h-4 w-4" aria-hidden="true" /> : null}
-            {id === 'surfaces' ? <LayoutTemplate className="mr-1.5 inline h-4 w-4" aria-hidden="true" /> : null}
-            {id === 'checklist' ? <ClipboardCheck className="mr-1.5 inline h-4 w-4" aria-hidden="true" /> : null}
-            {id === 'countdown' ? <Timer className="mr-1.5 inline h-4 w-4" aria-hidden="true" /> : null}
-            {label}
-          </button>
-        ))}
-      </div>
+      <PageHero
+        glyph="tag"
+        kicker="Catalog · Pre-launch"
+        title="Pre-launch pricing"
+        count={active.length > 0 ? `${active.length} live` : undefined}
+        text="Show a launch price by style tag on cards, collections and the price list — while checkout keeps charging the real Shopify price. Plus everything else a launch touches."
+        actions={<HistoryButton area="prelaunch" title="Pre-Launch history" />}
+        art={heroArt}
+      />
+
+      <StickyTabs
+        label="Pre-launch tools"
+        value={view}
+        onChange={id => setView(id)}
+        items={MAIN_TABS.map(([id, label, glyph]) => ({
+          id,
+          label: <><Glyph kind={glyph} size={18} />{label}</>,
+        }))}
+      />
 
       {view === 'checklist' && (() => {
         const priced = (checklist ?? []).filter(p => p.prelaunchPrice != null)
@@ -660,7 +731,7 @@ function PrelaunchPricingScreen() {
                 type="button"
                 onClick={() => void loadChecklist()}
                 disabled={checkBusy || busy !== null}
-                className="inline-flex items-center gap-1.5 rounded-lg border border-[var(--border-primary)] bg-[var(--bg-white)] px-3 py-1.5 text-xs font-semibold hover:bg-[var(--brand-tint)]"
+                className="k-btn"
               >
                 {checkBusy ? <Spinner /> : <RotateCcw className="h-3.5 w-3.5" aria-hidden="true" />} Re-check
               </button>
@@ -669,14 +740,17 @@ function PrelaunchPricingScreen() {
             {checkCounts && (
               <div className="grid grid-cols-2 gap-3 sm:grid-cols-4">
                 {([
-                  ['Price applied', checkCounts.priced],
-                  ['On pre-launch template', checkCounts.templated],
-                  ['Priced, normal template', checkCounts.pricedNotTemplated],
-                  ['Pre-launch template, real price', checkCounts.templatedNotPriced],
-                ] as const).map(([label, n], i) => (
-                  <div key={label} className={`rounded-2xl border p-3 ${i > 1 && n > 0 ? 'border-[var(--warning-mid,#b45309)] bg-[var(--warning-bg,#fef6e7)]' : 'border-[var(--border-primary)] bg-[var(--bg-white)]'}`}>
-                    <p className="text-2xl font-bold tabular-nums">{n}</p>
-                    <p className="text-xs text-[var(--text-mid)]">{label}</p>
+                  ['Price applied', checkCounts.priced, 'tag'],
+                  ['On pre-launch template', checkCounts.templated, 'layers'],
+                  ['Priced, normal template', checkCounts.pricedNotTemplated, 'clipboard'],
+                  ['Pre-launch template, real price', checkCounts.templatedNotPriced, 'alert'],
+                ] as const).map(([label, n, glyph], i) => (
+                  <div key={label} className={`k-panel k-hl flex items-center gap-3 !p-[14px] ${i > 1 && n > 0 ? '!border-[var(--warning-mid,#b45309)] !bg-[var(--warning-bg,#fef6e7)]' : ''}`}>
+                    <span className="k-chip max-sm:!hidden"><Glyph kind={glyph} size={22} /></span>
+                    <span className="flex min-w-0 flex-col gap-0.5">
+                      <span className="text-2xl font-extrabold tabular-nums leading-none">{n}</span>
+                      <span className="text-xs font-semibold text-[var(--k-mute)]">{label}</span>
+                    </span>
                   </div>
                 ))}
               </div>
@@ -693,7 +767,7 @@ function PrelaunchPricingScreen() {
             {checkBusy && checklist === null && <div className="py-10 text-center"><Spinner /></div>}
 
             {checklist !== null && (
-              <div className="hscroll flex gap-1 rounded-xl border border-[var(--border-soft)] bg-[var(--bg-page-alt)] p-1 sm:w-fit">
+              <div className="k-tabs !static sm:w-fit" role="group" aria-label="Checklist sections">
                 {([
                   ['price', 'Restore pre-launch price', priced.length],
                   ['template', 'Switch to default template', templated.length],
@@ -704,14 +778,15 @@ function PrelaunchPricingScreen() {
                     key={id}
                     type="button"
                     onClick={() => { setCheckView(id); setSelected(new Set()) }}
-                    className={`flex-1 rounded-lg px-3 py-2 text-sm font-semibold transition-colors sm:flex-none ${checkView === id ? 'bg-[var(--bg-white)] shadow-sm' : 'text-[var(--text-mid)] hover:text-[var(--text-primary)]'}`}
+                    aria-pressed={checkView === id}
+                    className={checkView === id ? 'k-tab on' : 'k-tab'}
                   >
                     {id === 'price' ? <Eraser className="mr-1.5 inline h-4 w-4" aria-hidden="true" /> : null}
                     {id === 'template' ? <FileCog className="mr-1.5 inline h-4 w-4" aria-hidden="true" /> : null}
                     {id === 'home' ? <Home className="mr-1.5 inline h-4 w-4" aria-hidden="true" /> : null}
                     {id === 'nav' ? <MenuIcon className="mr-1.5 inline h-4 w-4" aria-hidden="true" /> : null}
                     {label}
-                    <span className="ml-1.5 text-xs font-normal text-[var(--text-mid)]">{n}</span>
+                    <span className="text-xs font-normal opacity-75">{n}</span>
                   </button>
                 ))}
               </div>
@@ -726,7 +801,7 @@ function PrelaunchPricingScreen() {
 
             {/* Bulk bar — selection is per tab, so the action it offers is never ambiguous. */}
             {checkView !== 'home' && checkView !== 'nav' && selected.size > 0 && (
-              <div className="sticky bottom-3 z-10 flex flex-wrap items-center justify-between gap-3 rounded-2xl border border-[var(--border-primary)] bg-[var(--bg-white)] px-4 py-3 shadow-lg">
+              <div className="sticky bottom-3 z-10 flex flex-wrap items-center justify-between gap-3 k-panel !px-4 !py-3 shadow-lg">
                 <p className="text-sm font-semibold">
                   {selected.size} product(s) selected
                   <button type="button" onClick={() => setSelected(new Set())}
@@ -749,7 +824,7 @@ function PrelaunchPricingScreen() {
               const alsoTemplated = templatedGroups.some(t => t.tag === g.tag)
               const onHome = pillsFor(g.tag)
               return (
-                <section key={g.tag} className="rounded-2xl border border-[var(--border-primary)] bg-[var(--bg-white)] p-4 sm:p-5">
+                <section key={g.tag} className="k-panel">
                   <div className="mb-3 flex flex-col gap-3">
                     <div>
                       <label className="flex cursor-pointer items-center gap-2 text-sm">
@@ -806,7 +881,7 @@ function PrelaunchPricingScreen() {
                       )}
                     </div>
                   </div>
-                  <ul className="grid grid-cols-3 gap-2">
+                  <ul className="grid grid-cols-2 gap-2 sm:grid-cols-3">
                     {g.products.map(x => (
                       <ChecklistTile key={x.id} p={x} picked={selected.has(x.id)} onPick={() => toggle(x.id)} />
                     ))}
@@ -825,7 +900,7 @@ function PrelaunchPricingScreen() {
                 </p>
 
                 {pricedGroups.length > 0 && (
-                  <section className="rounded-2xl border border-[var(--border-primary)] bg-[var(--bg-white)] p-4 sm:p-5">
+                  <section className="k-panel">
                     <p className="mb-3 text-sm font-semibold">This launch&apos;s style codes</p>
                     <ul className="divide-y divide-[var(--border-soft)]">
                       {pricedGroups.map(g => {
@@ -862,7 +937,7 @@ function PrelaunchPricingScreen() {
                 )}
 
                 {livePills.length > 0 && (
-                  <div className="overflow-x-auto rounded-2xl border border-[var(--border-primary)] bg-[var(--bg-white)]">
+                  <div className="k-panel overflow-x-auto !p-0">
                     <table className="w-full min-w-[680px] text-sm">
                       <thead className="border-b border-[var(--border-soft)] text-left text-xs uppercase tracking-wide text-[var(--text-mid)]">
                         <tr>
@@ -907,7 +982,7 @@ function PrelaunchPricingScreen() {
                 </p>
 
                 {pricedGroups.length > 0 && (
-                  <section className="rounded-2xl border border-[var(--border-primary)] bg-[var(--bg-white)] p-4 sm:p-5">
+                  <section className="k-panel">
                     <p className="mb-3 text-sm font-semibold">Queue this launch&apos;s codes</p>
                     <ul className="divide-y divide-[var(--border-soft)]">
                       {pricedGroups.map(g => {
@@ -947,7 +1022,7 @@ function PrelaunchPricingScreen() {
                     !d.publishedBlockId && d.title.trim() !== '' && d.handle.trim() !== '' && d.imageRef.trim() !== '' && d.target.trim() !== '')
                   if (ready.length < 2) return null
                   return (
-                    <div className="flex flex-wrap items-center justify-between gap-3 rounded-2xl border border-[var(--border-primary)] bg-[var(--bg-white)] px-4 py-3">
+                    <div className="flex flex-wrap items-center justify-between gap-3 k-panel !px-4 !py-3">
                       <p className="text-sm font-semibold">{ready.length} draft(s) ready — image, group and label all set</p>
                       <Button disabled={busy !== null}
                         onClick={() => void runNav({ action: 'publish-all', ids: ready.map(d => d.id) }, 'nav:publish-all')}>
@@ -964,7 +1039,7 @@ function PrelaunchPricingScreen() {
                   const patch = (p: Partial<NavDraft>) =>
                     setNavDrafts(list => (list ?? []).map(x => x.id === d.id ? { ...x, ...p } : x))
                   return (
-                    <section key={d.id} className="rounded-2xl border border-[var(--border-primary)] bg-[var(--bg-white)] p-4 sm:p-5">
+                    <section key={d.id} className="k-panel">
                       <div className="flex flex-wrap items-start gap-4">
                         <label className="relative grid h-16 w-16 shrink-0 cursor-pointer place-items-center overflow-hidden rounded-xl border border-dashed border-[var(--border-primary)] bg-[var(--bg-page-alt)]">
                           {d.imageUrl
@@ -1048,7 +1123,7 @@ function PrelaunchPricingScreen() {
                 })}
 
                 {navTree && navTree.length > 0 && (
-                  <section className="rounded-2xl border border-[var(--border-primary)] bg-[var(--bg-white)] p-4 sm:p-5">
+                  <section className="k-panel">
                     <p className="mb-3 text-sm font-semibold">The live drawer menu</p>
                     <div className="grid gap-4 sm:grid-cols-2">
                       {navTree.map(n => (
@@ -1088,7 +1163,7 @@ function PrelaunchPricingScreen() {
               type="button"
               onClick={() => void loadSurfaces()}
               disabled={surfacesBusy}
-              className="inline-flex items-center gap-1.5 rounded-lg border border-[var(--border-primary)] bg-[var(--bg-white)] px-3 py-1.5 text-xs font-semibold hover:bg-[var(--brand-tint)]"
+              className="k-btn"
             >
               {surfacesBusy ? <Spinner /> : <RotateCcw className="h-3.5 w-3.5" aria-hidden="true" />} Re-check
             </button>
@@ -1105,7 +1180,7 @@ function PrelaunchPricingScreen() {
           {surfacesBusy && surfaces === null && <div className="py-10 text-center"><Spinner /></div>}
 
           {surfaces && (
-            <div className="overflow-x-auto rounded-2xl border border-[var(--border-primary)] bg-[var(--bg-white)]">
+            <div className="k-panel overflow-x-auto !p-0">
               <table className="w-full min-w-[680px] text-sm">
                 <thead className="border-b border-[var(--border-soft)] text-left text-xs uppercase tracking-wide text-[var(--text-mid)]">
                   <tr>
@@ -1161,7 +1236,7 @@ function PrelaunchPricingScreen() {
               type="button"
               onClick={() => void loadCountdowns()}
               disabled={cdBusy}
-              className="inline-flex items-center gap-1.5 rounded-lg border border-[var(--border-primary)] bg-[var(--bg-white)] px-3 py-1.5 text-xs font-semibold hover:bg-[var(--brand-tint)]"
+              className="k-btn"
             >
               {cdBusy ? <Spinner /> : <RotateCcw className="h-3.5 w-3.5" aria-hidden="true" />} Re-read
             </button>
@@ -1176,7 +1251,7 @@ function PrelaunchPricingScreen() {
           {countdowns && countdowns.length === 0 && <EmptyState title="No countdowns found" hint="None of the launch templates on the live theme carries a countdown window." />}
 
           {countdowns && countdowns.length > 0 && (
-            <div className="overflow-hidden rounded-2xl border border-[var(--border-primary)] bg-[var(--bg-white)]">
+            <div className="k-panel overflow-hidden !p-0">
               <div className="hidden lg:grid-cols-[minmax(0,14rem)_200px_262px_104px_84px] items-center gap-x-4 border-b border-[var(--border-soft)] bg-[var(--bg-page-alt)] px-4 py-2.5 text-[11px] font-semibold uppercase tracking-wide text-[var(--text-tertiary)] lg:grid">
                 <span>Page</span>
                 <span>Start (IST)</span>
@@ -1261,7 +1336,7 @@ function PrelaunchPricingScreen() {
             Every Shopify theme change this system depends on (pushed 27 Aug 2026). When the metafields are absent the theme behaves exactly as before — these are pure display overrides.
           </p>
           {THEME_CHANGES.map(c => (
-            <div key={c.file} className="overflow-hidden rounded-2xl border border-[var(--border-primary)] bg-[var(--bg-white)]">
+            <div key={c.file} className="k-panel overflow-hidden !p-0">
               <div className="border-b border-[var(--border-soft)] px-4 py-3">
                 <p className="font-mono text-sm font-bold">{c.file}</p>
                 <p className="mt-1 text-sm text-[var(--text-mid)]">{c.what}</p>
@@ -1273,7 +1348,7 @@ function PrelaunchPricingScreen() {
       )}
 
       {view === 'tool' && active.length > 0 && (
-        <section className="rounded-2xl border border-[var(--success-mid)] bg-[var(--bg-white)] p-4 sm:p-5">
+        <section className="k-panel !border-[var(--success-mid)]">
           <p className="mb-3 text-sm font-semibold">
             <CheckCircle2 className="mr-1.5 inline h-4 w-4 text-[var(--success-mid)]" aria-hidden="true" />
             Live pre-launch prices
@@ -1291,7 +1366,7 @@ function PrelaunchPricingScreen() {
                   type="button"
                   onClick={() => setConfirm({ kind: 'clear', tag: a.tag })}
                   disabled={busy !== null}
-                  className="inline-flex items-center gap-1.5 rounded-lg border border-[var(--border-primary)] bg-[var(--bg-white)] px-2.5 py-1.5 text-xs font-semibold hover:bg-[var(--brand-tint)]"
+                  className="k-btn !min-h-[36px] !text-[12.5px]"
                 >
                   {busy === 'clear:' + a.tag ? <Spinner /> : <RotateCcw className="h-3.5 w-3.5" aria-hidden="true" />} Restore real price
                 </button>
@@ -1302,87 +1377,76 @@ function PrelaunchPricingScreen() {
       )}
 
       {view === 'tool' && (
-        <section className="rounded-2xl border border-[var(--border-primary)] bg-[var(--bg-white)] p-4 sm:p-5">
-          <div className="mb-3 flex flex-wrap items-center justify-between gap-2">
-            <div className="flex flex-wrap items-center gap-2">
-              <button type="button" onClick={downloadTemplate}
-                className="inline-flex items-center gap-1.5 rounded-lg border border-[var(--border-primary)] bg-[var(--bg-white)] px-3 py-2 text-xs font-semibold hover:bg-[var(--bg-muted)]">
-                <Download className="h-3.5 w-3.5" aria-hidden="true" /> XLSX template
-              </button>
-              <button type="button" onClick={() => fileRef.current?.click()}
-                className="inline-flex items-center gap-1.5 rounded-lg border border-[var(--border-primary)] bg-[var(--bg-white)] px-3 py-2 text-xs font-semibold hover:bg-[var(--bg-muted)]">
-                <Upload className="h-3.5 w-3.5" aria-hidden="true" /> Upload CSV/XLSX
-              </button>
-              <input ref={fileRef} type="file" accept=".xlsx,.xls,.csv" hidden
-                onChange={e => { const f = e.target.files?.[0]; if (f) importFile(f); e.target.value = '' }} />
-              <button type="button" onClick={addRow} disabled={rows.length >= MAX_ROWS}
-                className="inline-flex items-center gap-1.5 rounded-lg bg-[var(--brand-primary)] px-3 py-2 text-xs font-bold text-[var(--primary-foreground)] disabled:opacity-50">
-                <Plus className="h-3.5 w-3.5" aria-hidden="true" /> Add row
-              </button>
-            </div>
-            <span className="rounded-full bg-[var(--bg-muted)] px-2.5 py-1 text-xs font-bold tabular-nums">{rows.length} / {MAX_ROWS}</span>
+        <section className="k-panel" aria-label="Pricing tool">
+          <div className="k-phead">
+            <span className="k-chip"><Glyph kind="tag" size={22} /></span>
+            <span className="k-phead-txt">
+              <h2 className="k-pt">Pricing tool</h2>
+              <span className="k-ps">Up to {MAX_ROWS} style tags by hand; use the template for more</span>
+            </span>
+            <span className="k-count shrink-0 tabular-nums">{rows.length} / {MAX_ROWS}</span>
           </div>
 
-          <div className="overflow-x-auto">
-            <table className="w-full min-w-[560px] text-sm">
-              <thead>
-                <tr className="border-b border-[var(--border-soft)] text-left text-xs uppercase tracking-wide text-[var(--text-mid)]">
-                  <th className="py-2 pr-2 font-semibold">#</th>
-                  <th className="py-2 pr-2 font-semibold">Style tag</th>
-                  <th className="py-2 pr-2 font-semibold">Launch price (₹)</th>
-                  <th className="py-2 pr-2 font-semibold">Compare-at (₹)</th>
-                  <th className="py-2 pr-2 font-semibold">Products</th>
-                  <th className="py-2 font-semibold"><span className="sr-only">Actions</span></th>
-                </tr>
-              </thead>
-              <tbody>
-                {rows.map((r, i) => (
-                  <tr key={r.id} className="border-b border-[var(--border-soft)] last:border-b-0">
-                    <td className="py-2 pr-2 text-xs text-[var(--text-mid)]">{i + 1}</td>
-                    <td className="py-2 pr-2">
-                      <input value={r.tag} onChange={e => setRow(r.id, { tag: e.target.value.toUpperCase(), count: null })}
-                        placeholder="SMCHS" className={`${inputClass} w-28 font-mono uppercase`} />
-                    </td>
-                    <td className="py-2 pr-2">
-                      <input value={r.price} onChange={e => setRow(r.id, { price: e.target.value.replace(/[^\d.]/g, '') })}
-                        placeholder="999" inputMode="decimal" className={`${inputClass} w-24`} />
-                    </td>
-                    <td className="py-2 pr-2">
-                      <input value={r.compareAt} onChange={e => setRow(r.id, { compareAt: e.target.value.replace(/[^\d.]/g, '') })}
-                        placeholder="2399" inputMode="decimal" className={`${inputClass} w-24`} />
-                    </td>
-                    <td className="py-2 pr-2">
-                      <button type="button" onClick={() => previewRow(r)} disabled={loading !== null}
-                        className={`inline-flex items-center gap-1 rounded-lg border px-2.5 py-1.5 text-xs font-semibold ${previews[r.tag.trim()] ? 'border-[var(--brand-primary)] bg-[var(--brand-tint)]' : 'border-[var(--border-soft)] hover:bg-[var(--bg-muted)]'}`}>
-                        {loading === r.tag.trim() ? <Spinner /> : <Search className="h-3.5 w-3.5" aria-hidden="true" />}
-                        {r.count != null ? `${r.count}` : 'Preview'}
-                      </button>
-                    </td>
-                    <td className="py-2 text-right">
-                      <button type="button" onClick={() => removeRow(r.id)} disabled={rows.length <= 1}
-                        aria-label="Remove row"
-                        className="rounded-lg p-1.5 text-[var(--text-mid)] hover:bg-[var(--bg-muted)] hover:text-[var(--danger,#b42318)] disabled:opacity-40">
-                        <Trash2 className="h-4 w-4" aria-hidden="true" />
-                      </button>
-                    </td>
-                  </tr>
-                ))}
-              </tbody>
-            </table>
+          <div className="grid grid-cols-2 gap-2 sm:flex sm:flex-wrap sm:items-center">
+            <button type="button" onClick={downloadTemplate} className="k-btn">
+              <Download className="h-4 w-4" aria-hidden="true" /> XLSX template
+            </button>
+            <button type="button" onClick={() => fileRef.current?.click()} className="k-btn">
+              <Upload className="h-4 w-4" aria-hidden="true" /> Upload CSV/XLSX
+            </button>
+            <input ref={fileRef} type="file" accept=".xlsx,.xls,.csv" hidden
+              onChange={e => { const f = e.target.files?.[0]; if (f) importFile(f); e.target.value = '' }} />
+            <button type="button" onClick={addRow} disabled={rows.length >= MAX_ROWS} className="k-btn !border-[#F0D98A] !bg-[var(--k-cream-3)]">
+              <Plus className="h-4 w-4" aria-hidden="true" /> Add row
+            </button>
+            <button type="button" onClick={previewAll} disabled={loading !== null || busy !== null} className="k-btn">
+              {loading === '__all__' ? <Spinner /> : <Layers className="h-4 w-4" aria-hidden="true" />} Preview all
+            </button>
           </div>
 
-          <div className="mt-4 flex flex-col gap-2 sm:flex-row sm:items-center sm:justify-between">
-            <p className="text-xs text-[var(--text-mid)]">
-              Display-only: checkout keeps charging the real Shopify price. Add up to {MAX_ROWS} tags by hand; use the template for bulk.
+          <ul className="mt-[14px] flex flex-col gap-[10px]">
+            {rows.map((r, i) => (
+              <li key={r.id} className="flex flex-wrap items-end gap-[10px] rounded-2xl border border-[var(--k-line-2)] bg-[var(--k-cream-4)] p-3">
+                <span className="mb-2 inline-flex h-[26px] w-[26px] shrink-0 items-center justify-center rounded-full bg-[var(--k-inv)] text-[12px] font-extrabold text-[var(--k-y)]" aria-hidden="true">{i + 1}</span>
+                <label className="flex min-w-0 flex-[1_1_140px] flex-col gap-[5px]">
+                  <span className="k-cap">Style tag</span>
+                  <input value={r.tag} onChange={e => setRow(r.id, { tag: e.target.value.toUpperCase(), count: null })}
+                    placeholder="SMCHS" className={`${inputClass} font-mono uppercase`} />
+                </label>
+                <label className="flex min-w-0 flex-[1_1_110px] flex-col gap-[5px]">
+                  <span className="k-cap">Launch price ₹</span>
+                  <input value={r.price} onChange={e => setRow(r.id, { price: e.target.value.replace(/[^\d.]/g, '') })}
+                    placeholder="999" inputMode="decimal" className={inputClass} />
+                </label>
+                <label className="flex min-w-0 flex-[1_1_110px] flex-col gap-[5px]">
+                  <span className="k-cap">Compare-at ₹</span>
+                  <input value={r.compareAt} onChange={e => setRow(r.id, { compareAt: e.target.value.replace(/[^\d.]/g, '') })}
+                    placeholder="2399" inputMode="decimal" className={inputClass} />
+                </label>
+                <div className="flex flex-[1_1_100%] items-center gap-2 sm:flex-none">
+                  <button type="button" onClick={() => previewRow(r)} disabled={loading !== null}
+                    className={`k-btn min-h-[42px] flex-1 sm:flex-none ${previews[r.tag.trim()] ? '!border-[var(--k-y-line)] !bg-[var(--k-cream-3)]' : ''}`}
+                    aria-label={r.count != null ? `${r.count} products found — preview again` : 'Preview products for this tag'}>
+                    {loading === r.tag.trim() ? <Spinner /> : <Search className="h-4 w-4" aria-hidden="true" />}
+                    {r.count != null ? <span className="text-[var(--k-green)]">{r.count} products found</span> : 'Preview'}
+                  </button>
+                  <button type="button" onClick={() => removeRow(r.id)} disabled={rows.length <= 1}
+                    aria-label="Remove row"
+                    className="k-icon-btn !h-[42px] !w-[42px] hover:!text-[var(--danger,#b42318)] disabled:opacity-40">
+                    <Trash2 className="h-4 w-4" aria-hidden="true" />
+                  </button>
+                </div>
+              </li>
+            ))}
+          </ul>
+
+          <div className="mt-[14px] flex flex-col gap-2 border-t border-[var(--k-line-2)] pt-[14px] sm:flex-row sm:items-center">
+            <p className="text-[12.5px] text-[var(--k-mute)]">
+              Display-only: checkout keeps charging the real Shopify price. Nothing is written until you confirm.
             </p>
-            <div className="flex flex-col gap-2 sm:flex-row">
-              <Button variant="secondary" onClick={previewAll} disabled={loading !== null || busy !== null} className="w-full sm:w-auto">
-                {loading === '__all__' ? <Spinner /> : <Layers className="h-4 w-4" aria-hidden="true" />} Preview all
-              </Button>
-              <Button onClick={() => setConfirm({ kind: 'apply-all' })} disabled={validRows.length === 0 || busy !== null} className="w-full sm:w-auto">
-                {busy === 'apply-all' ? <Spinner /> : null} {applyLabel}
-              </Button>
-            </div>
+            <button type="button" onClick={() => setConfirm({ kind: 'apply-all' })} disabled={validRows.length === 0 || busy !== null} className="k-btn k-btn--y sm:ml-auto">
+              {busy === 'apply-all' ? <Spinner /> : null} {applyLabel}
+            </button>
           </div>
         </section>
       )}
@@ -1397,7 +1461,7 @@ function PrelaunchPricingScreen() {
             const willPrice = Number(r.price) > 0 ? Number(r.price) : null
             const willCmp = r.compareAt !== '' && Number(r.compareAt) > Number(r.price) ? Number(r.compareAt) : null
             return (
-              <section key={t} className="rounded-2xl border border-[var(--border-primary)] bg-[var(--bg-white)] p-4 sm:p-5">
+              <section key={t} className="k-panel">
                 <div className="mb-4 flex flex-col gap-3 sm:flex-row sm:items-start sm:justify-between">
                   <div>
                     <p className="text-sm">
@@ -1427,18 +1491,18 @@ function PrelaunchPricingScreen() {
                 {list.length === 0 ? (
                   <EmptyState title="No products" hint={`Nothing carries the tag "${t}".`} />
                 ) : (
-                  <ul className="grid grid-cols-2 gap-3 sm:grid-cols-3 md:grid-cols-4 lg:grid-cols-5 xl:grid-cols-6">
+                  <ul className="grid grid-cols-2 gap-[10px] sm:grid-cols-3 lg:grid-cols-4 2xl:grid-cols-5">
                     {list.map(p2 => (
-                      <li key={p2.id} className="flex flex-col overflow-hidden rounded-xl border border-[var(--border-soft)] bg-[var(--bg-page-alt)]">
+                      <li key={p2.id} className="flex flex-col overflow-hidden rounded-2xl border border-[var(--k-line-2)] bg-[var(--k-paper)]">
                         <a href={`https://saadaa.in/products/${p2.handle}`} target="_blank" rel="noreferrer"
-                          className="relative block aspect-[3/4] w-full overflow-hidden bg-[var(--bg-muted)]">
-                          {p2.image && <img src={p2.image} alt={p2.title} className="h-full w-full object-cover" loading="lazy" />}
+                          className="relative block aspect-[3/4] w-full overflow-hidden bg-[#F6F1E7]">
+                          {p2.image && <img src={cdnImg(p2.image, 200)} alt={p2.title} className="h-full w-full object-contain" loading="lazy" />}
                           <span className={`absolute left-1.5 top-1.5 rounded-full px-1.5 py-0.5 text-[9px] font-bold tracking-wide ${p2.status === 'ACTIVE' ? 'bg-[var(--success-bg,#e8f5ee)] text-[var(--success-mid)]' : 'bg-[var(--bg-muted)] text-[var(--text-mid)]'}`}>
                             {p2.status}
                           </span>
                         </a>
                         <div className="flex flex-1 flex-col gap-1 p-2.5">
-                          <p className="line-clamp-2 text-xs font-semibold leading-snug sm:text-[13px]">{p2.title}</p>
+                          <p className="text-xs font-semibold leading-snug sm:text-[13px]">{p2.title}</p>
                           <p className="text-[11px] text-[var(--text-mid)]">{p2.totalInventory} in stock</p>
                           <p className="mt-auto pt-1 text-sm font-bold">
                             {inr(p2.price)}
@@ -1468,7 +1532,7 @@ function PrelaunchPricingScreen() {
       )}
 
       {view === 'tool' && history.length > 0 && (
-        <section className="rounded-2xl border border-[var(--border-primary)] bg-[var(--bg-white)] p-4 sm:p-5">
+        <section className="k-panel">
           <p className="mb-2 text-sm font-semibold"><History className="mr-1.5 inline h-4 w-4" aria-hidden="true" />History</p>
           <ul className="divide-y divide-[var(--border-soft)] text-sm">
             {history.slice(0, 20).map((h, i) => (

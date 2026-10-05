@@ -1,0 +1,15 @@
+/* Page-local motion for the group-2 redesign pages (Collections, Colors, Images, Pre-Launch).
+   Kit files stay untouched; these mirror the spec boards' local <style> blocks. */
+@keyframes g2GrowX { from { transform: scaleX(0) } }
+@keyframes g2Fade { from { opacity: 0 } }
+.g2-growh { display: block; height: 100%; border-radius: 5px; background: linear-gradient(90deg, #F0C61E, #C9A882); transform-origin: left center; animation: g2GrowX .8s cubic-bezier(.05, .7, .1, 1) both; }
+.g2-seg { animation: g2Fade .5s ease both; }
+/* Product photo tray: no cropping — contain on the warm cream the owner picked. */
+.g2-tray { background: #F6F1E7; }
+.g2-tray img { width: 100%; height: 100%; object-fit: contain; display: block; }
+/* Hero photo frame: flat, straight, real product photo. */
+.g2-photo { border-radius: 14px; border: 3px solid var(--k-paper); background: #F6F1E7; object-fit: contain; box-shadow: 0 18px 30px -18px rgba(140, 90, 43, .6), 0 1px 2px rgba(44, 36, 32, .08); }
+.g2-lbl { font-family: var(--k-mono); font-size: 10.5px; color: var(--k-brown); background: var(--k-paper); border: 1px solid var(--k-line-2); border-radius: 8px; padding: 2px 7px; white-space: nowrap; }
+@media (prefers-reduced-motion: reduce) {
+  .g2-growh, .g2-seg { animation: none !important; }
+}

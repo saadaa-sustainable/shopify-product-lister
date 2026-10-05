@@ -408,10 +408,10 @@ export default function CollectionDetail({ id, title, onBack }: Props) {
                       style={{ background: 'var(--surface)', borderColor: 'var(--border)' }}
                       title={`${p.title} — open in Shopify`}
                     >
-                      <div className="aspect-[3/4] relative" style={{ background: 'var(--bg-muted)' }}>
+                      <div className="aspect-[3/4] relative" style={{ background: '#F6F1E7' }}>
                         {p.image ? (
                           // eslint-disable-next-line @next/next/no-img-element
-                          <img src={cdnImg(p.image, 240)} width={240} height={320} alt="" loading="lazy" decoding="async" className="w-full h-full object-cover" />
+                          <img src={cdnImg(p.image, 240)} width={240} height={320} alt="" loading="lazy" decoding="async" className="w-full h-full object-contain" />
                         ) : (
                           <div className="w-full h-full flex items-center justify-center text-xs" style={{ color: 'var(--text3)' }}>No image</div>
                         )}

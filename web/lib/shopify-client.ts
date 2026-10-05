@@ -33,6 +33,8 @@ export interface CollectionSummary {
   productsCount: number
   updatedAt: string
   isSmart: boolean
+  /** First few product images (list view only) — the card's photo tray. */
+  productImages?: string[]
 }
 
 export interface CollectionRuleSet {
@@ -388,11 +390,11 @@ export class ShopifyClient {
     if (opts.type) parts.push(`collection_type:${opts.type}`)
     const query = parts.join(' AND ') || null
 
-    type Node = { id: string; title: string; handle: string; updatedAt: string; image: { url: string } | null; productsCount: { count: number } | null; ruleSet: { appliedDisjunctively: boolean } | null }
+    type Node = { id: string; title: string; handle: string; updatedAt: string; image: { url: string } | null; productsCount: { count: number } | null; ruleSet: { appliedDisjunctively: boolean } | null; products: { nodes: { featuredImage: { url: string } | null }[] } | null }
     const data = await this.graphql<{ collections: { edges: { node: Node }[] } }>(
       `query Cols($q: String, $first: Int!) {
         collections(first: $first, sortKey: ID, reverse: true, query: $q) {
-          edges { node { id title handle updatedAt image { url } productsCount { count } ruleSet { appliedDisjunctively } } }
+          edges { node { id title handle updatedAt image { url } productsCount { count } ruleSet { appliedDisjunctively } products(first: 9) { nodes { featuredImage { url } } } } }
         }
       }`,
       { q: query, first: opts.first ?? 25 },
@@ -405,6 +407,7 @@ export class ShopifyClient {
       productsCount: node.productsCount?.count ?? 0,
       updatedAt: node.updatedAt,
       isSmart: node.ruleSet != null,
+      productImages: (node.products?.nodes ?? []).map(p => p.featuredImage?.url).filter((u): u is string => !!u),
     }))
   }
 
