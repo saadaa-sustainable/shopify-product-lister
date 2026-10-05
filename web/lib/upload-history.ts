@@ -1,4 +1,5 @@
 import type { ShopifyClient } from '@/lib/shopify-client'
+import { runStatus, upsertRun, upsertUploadRows } from '@/lib/lister-db'
 
 /**
  * Run log for the spreadsheet upload — one entry per batch, newest first, in a shop-level
@@ -91,6 +92,21 @@ export async function saveUploadRun(client: ShopifyClient, run: UploadRun): Prom
     failedRowsTruncated: (run.failedRows ?? previous?.failedRows ?? []).length > ROWS_CAP,
   }
   await write(client, shopId, trim([capped, ...rest]))
+  await mirrorRun(capped, true)
+}
+
+/** Lister database copy: one job_runs row per run (same id the backfill derived) + its rows. */
+async function mirrorRun(run: UploadRun, withRows = false): Promise<void> {
+  const { products, failedRows, ...rest } = run
+  const runId = await upsertRun('upload', run.id, {
+    status: runStatus(run.created + run.partial, run.failed), startedAt: run.ts,
+    summary: { source: `mf:upload_history:${run.id}`, ...rest, actor: run.user }, actor: run.user,
+  })
+  if (!withRows) return
+  const sheet = new Map((failedRows ?? []).map(f => [f.row, f.data]))
+  await upsertUploadRows(runId, products.map(p => ({
+    row: p.row, status: p.status, error: p.issues?.join('; ') || null, raw: { ...p, ...(sheet.has(p.row) ? { sheet: sheet.get(p.row) } : {}) },
+  })))
 }
 
 export async function updateUploadRun(client: ShopifyClient, id: string, patch: Partial<UploadRun>): Promise<UploadRun | null> {
@@ -100,5 +116,6 @@ export async function updateUploadRun(client: ShopifyClient, id: string, patch: 
   const next = [...history]
   next[i] = { ...next[i], ...patch }
   await write(client, shopId, next)
+  await mirrorRun(next[i])
   return next[i]
 }
