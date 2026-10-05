@@ -1,35 +1,42 @@
 'use client'
 
-import Link from 'next/link'
 import { usePathname } from 'next/navigation'
 import { useEffect, useState, type ReactNode } from 'react'
-import { ChevronRight, Home } from 'lucide-react'
-import Sidebar from '@/components/Sidebar'
-import Topbar from '@/components/Topbar'
+import Sidebar, { type NavBadges } from '@/components/Sidebar'
+import Topbar, { Breadcrumb } from '@/components/Topbar'
+import { Backdrop } from '@/components/kit/atoms'
 import { AnimatedMain } from '@/components/AnimatedLayout'
 import { cn } from '@/lib/utils'
 import { NAV_ITEMS, type NavId } from '@/lib/nav-items'
 
 interface Props {
+  /** Classic header title (ignored when `hideHeader`). */
   title: string
-  subtitle: string
+  subtitle?: string
   user: { name: string; role: string }
-  current: NavId
+  /** Highlighted nav item; omit for pages outside the nav. */
+  current?: NavId
+  /** Count badges on nav items, e.g. { 'product-master': 42 }. */
+  navBadges?: NavBadges
   /** Sticky shelf between the topbar and the page (the Upload stepper). */
   belowHeader?: ReactNode
   /** Right-aligned controls in the page header (e.g. Know More). */
   headerActions?: ReactNode
-  /** The page draws its own hero title — keep the breadcrumb, skip the header row. */
+  /**
+   * Kit opt-in: skip the classic icon/title/subtitle row so the page can render
+   * <PageHero> from '@/components/kit' as its first child. The breadcrumb stays
+   * (it lives in the top bar). Move any `headerActions` into PageHero `actions`.
+   */
   hideHeader?: boolean
   children: ReactNode
 }
 
 /**
- * Authenticated workspace — the DAM's shell structure: a persistent sidebar on
- * desktop (slide-in drawer on mobile), a topbar, then a scrolling content
- * column with breadcrumb, page header and the page itself.
+ * Authenticated workspace: kit sidebar on desktop (slide-in drawer on mobile), the
+ * breadcrumb top bar, then a scrolling content column over the kit backdrop with
+ * either the classic page header or nothing (pages that render <PageHero>).
  */
-export default function AppShell({ title, subtitle, user, current, belowHeader, headerActions, hideHeader, children }: Props) {
+export default function AppShell({ title, subtitle, user, current, navBadges, belowHeader, headerActions, hideHeader, children }: Props) {
   const [sidebarOpen, setSidebarOpen] = useState(false)
   const pathname = usePathname()
   const nav = NAV_ITEMS.find(item => item.id === current)
@@ -54,7 +61,7 @@ export default function AppShell({ title, subtitle, user, current, belowHeader, 
       {/* Mobile overlay — closes the drawer */}
       {sidebarOpen && (
         <div
-          className="fixed inset-0 z-30 bg-black/40 md:hidden"
+          className="fixed inset-0 z-30 bg-[rgba(22,21,19,.32)] md:hidden"
           onClick={() => setSidebarOpen(false)}
           style={{ touchAction: 'none' }}
           aria-hidden
@@ -68,19 +75,21 @@ export default function AppShell({ title, subtitle, user, current, belowHeader, 
           sidebarOpen ? 'translate-x-0' : '-translate-x-full md:translate-x-0',
         )}
       >
-        <Sidebar user={user} current={current} onClose={() => setSidebarOpen(false)} />
+        <Sidebar user={user} current={current} badges={navBadges} onClose={() => setSidebarOpen(false)} />
       </div>
 
       {/* Right: topbar + content */}
-      <div className="flex h-dvh min-w-0 flex-1 flex-col overflow-hidden">
+      <div className="relative isolate flex h-dvh min-w-0 flex-1 flex-col overflow-hidden">
+        <Backdrop />
         <Topbar user={user} onMenuClick={() => setSidebarOpen(true)} />
 
         <div className="min-h-0 flex-1 overflow-y-auto">
+          {/* Phone: breadcrumb is its own row and scrolls away (desktop has it in the top bar). */}
+          <div className="k-top !px-[14px] md:hidden"><Breadcrumb pathname={pathname} /></div>
           {belowHeader}
           <AnimatedMain>
-            <div>
-              <Breadcrumb pathname={pathname} />
-              {!hideHeader && <div className="mt-3 flex items-center gap-2">
+            {!hideHeader && (
+              <div className="flex items-center gap-2">
                 <span className="inline-flex h-8 w-8 shrink-0 items-center justify-center rounded-lg border border-[var(--border-primary)] bg-[var(--bg-surface)] text-[var(--text-secondary)]">
                   {Icon && <Icon size={16} aria-hidden />}
                 </span>
@@ -88,50 +97,15 @@ export default function AppShell({ title, subtitle, user, current, belowHeader, 
                   <h1 className="truncate font-display text-[20px] font-semibold tracking-[-0.01em] text-[var(--text-primary)] sm:text-[22px]">
                     {title}
                   </h1>
-                  <p className="mt-0.5 text-[13px] text-[var(--text-tertiary)]">{subtitle}</p>
+                  {subtitle && <p className="mt-0.5 text-[13px] text-[var(--text-tertiary)]">{subtitle}</p>}
                 </div>
                 {headerActions && <div className="ml-auto shrink-0">{headerActions}</div>}
-              </div>}
-            </div>
+              </div>
+            )}
             {children}
           </AnimatedMain>
         </div>
       </div>
     </div>
-  )
-}
-
-/** Home icon › path segments, labelled from the nav where the path is a destination. */
-function Breadcrumb({ pathname }: { pathname: string }) {
-  const segments = pathname === '/home' ? [] : pathname.split('/').filter(Boolean)
-  const crumbs = segments.map((seg, i) => {
-    const href = '/' + segments.slice(0, i + 1).join('/')
-    return { href, label: NAV_ITEMS.find(n => n.href === href)?.label ?? seg, isLast: i === segments.length - 1 }
-  })
-  return (
-    <nav aria-label="Breadcrumb" className="flex items-center gap-1.5 text-[12.5px]">
-      <Link
-        href="/home"
-        aria-label="Home"
-        className="flex h-[22px] w-[22px] items-center justify-center text-[var(--text-secondary)] transition-colors hover:text-[var(--text-primary)]"
-      >
-        <Home size={13} aria-hidden />
-      </Link>
-      {crumbs.length > 0 && <ChevronRight size={12} className="text-[var(--border-strong)]" aria-hidden />}
-      {crumbs.map(crumb => (
-        <span key={crumb.href} className="flex items-center gap-1.5">
-          {crumb.isLast ? (
-            <span className="font-semibold text-[var(--text-primary)]">{crumb.label}</span>
-          ) : (
-            <>
-              <Link href={crumb.href} className="text-[var(--text-secondary)] transition-colors hover:text-[var(--text-primary)]">
-                {crumb.label}
-              </Link>
-              <ChevronRight size={12} className="text-[var(--border-strong)]" aria-hidden />
-            </>
-          )}
-        </span>
-      ))}
-    </nav>
   )
 }

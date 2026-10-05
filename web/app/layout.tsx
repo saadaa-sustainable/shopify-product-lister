@@ -1,6 +1,7 @@
 import type { Metadata, Viewport } from 'next'
-import { Geist, Space_Grotesk, Geist_Mono } from 'next/font/google'
+import { Geist, Space_Grotesk, Geist_Mono, JetBrains_Mono } from 'next/font/google'
 import './globals.css'
+import './kit.css'
 import { ToastProvider } from '@/components/ui/Toast'
 import { MotionProvider } from '@/lib/motion'
 
@@ -24,6 +25,14 @@ const geistMono = Geist_Mono({
   display: 'swap',
 })
 
+// Kit mono face for ids / SKUs (.k-id). UI text in the kit is system Helvetica Neue.
+const jetbrainsMono = JetBrains_Mono({
+  subsets: ['latin'],
+  weight: ['400', '500'],
+  variable: '--font-jb-mono',
+  display: 'swap',
+})
+
 export const metadata: Metadata = {
   title: 'Saadaa Lister',
   description: 'Create, validate, and manage Shopify catalog operations.',
@@ -42,7 +51,7 @@ export default function RootLayout({ children }: { children: React.ReactNode }) 
   return (
     <html
       lang="en"
-      className={`h-full antialiased ${geistSans.variable} ${spaceGrotesk.variable} ${geistMono.variable}`}
+      className={`h-full antialiased ${geistSans.variable} ${spaceGrotesk.variable} ${geistMono.variable} ${jetbrainsMono.variable}`}
     >
       <head>
         {/* Prevents dark-mode flash: runs before first paint, reads saved preference */}
