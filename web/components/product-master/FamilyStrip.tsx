@@ -27,7 +27,8 @@ export function FamilyStrip({ images = [], colors = 0, variant = 'card', label }
 }) {
   const tile = TILE[variant]
   const shown = images.slice(0, FAMILY_STRIP_MAX)
-  const more = Math.max(colors, images.length) - shown.length
+  // "+N" only counts colours beyond the photos shown — with no photos at all it would read "+1" next to "No photos".
+  const more = shown.length ? Math.max(colors, images.length) - shown.length : 0
   const photo = (url: string, i: number) => (
     // eslint-disable-next-line @next/next/no-img-element -- Shopify CDN thumbnails, sized by the CDN
     <img src={cdnImg(url, tile, 2.5)} alt={i === 0 ? label : ''} width={tile} height={Math.round(tile * 4 / 3)}
