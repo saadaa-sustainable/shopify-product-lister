@@ -1,0 +1,381 @@
+/* ══════════════════════════════════════════════════════════════
+   SAADAA LISTER KIT — the approved redesign's shared surface.
+   Source: shopify-product-lister-design-spec/*.dc.html <style> blocks.
+   Everything is scoped to .k-* classes so pages that are not migrated yet
+   keep their current look. Colours are tokens; html.dark redefines them.
+   Motion: draw-in once, loops only on hover; reduced motion = none.
+   ══════════════════════════════════════════════════════════════ */
+:root {
+  --k-font: 'Helvetica Neue', Helvetica, Arial, sans-serif;
+  --k-mono: var(--font-jb-mono), 'JetBrains Mono', ui-monospace, monospace;
+
+  --k-ink: #161513;
+  --k-ink-2: #2A2925;
+  --k-ink-3: #494640;
+  --k-mute: #6E695E;
+  --k-mute-2: #9A9384;
+  --k-paper: #FFFDF9;
+  --k-panel: rgba(255, 255, 255, .96);
+  --k-bg: #FAF8F5;
+  --k-side: #F5F1EC;
+  --k-cream: #FFF8DC;
+  --k-cream-2: #FFFBEE;
+  --k-cream-3: #FFF7D9;
+  --k-cream-4: #FFFBF0;
+  --k-hero-end: #FFFDF8;
+  --k-line: #E6DDC8;
+  --k-line-2: #EFE4C6;
+  --k-line-3: #EADFC4;
+  --k-line-4: #ECE6D8;
+  --k-line-hover: #D8C9A5;
+  --k-hero-line: #EFE2BC;
+  --k-chip-bg: #FBF6E6;
+  --k-hover: #FBF5E6;
+  --k-track: rgba(244, 241, 234, .94);
+  --k-top-bg: rgba(255, 253, 249, .86);
+
+  --k-y: #F0C61E;
+  --k-y-line: #D9B113;
+  --k-halo: #FCF3CC;
+  --k-brown: #8C5A2B;
+  --k-rust: #B25A2B;
+  --k-green: #4F7C4D;
+  --k-sand: #C9A882;
+  --k-tone-blue: #3F6FB5;
+  --k-tone-violet: #7B55B8;
+  --k-tone-amber: #D99A1E;
+  --k-tone-green: #4A8F5E;
+  --k-tone-teal: #2E8494;
+
+  /* "Inverse" = the dark pill (active nav, active tab, count pill, brand tile). */
+  --k-inv: #161513;
+  --k-inv-fg: #FFFDF9;
+
+  /* Glyph: stroke + paper fill flip in dark mode; yellow/rust/sand/green stay. */
+  --k-g-ink: #161513;
+  --k-g-paper: #FFFDF9;
+
+  --k-ring-track: #F1EAD8;
+  --k-ring-tick: #E3D9C2;
+  --k-dot: rgba(140, 90, 43, .11);
+  --k-bd-a: #FBF7EC;
+  --k-bd-b: #F6F3F1;
+  --k-orb-1: #FBE7A1;
+  --k-orb-2: #F3D9C4;
+  --k-orb-3: #E6EBD9;
+  --k-orb-o: .55;
+
+  --k-shadow: 0 1px 2px rgba(44, 36, 32, .04), 0 22px 44px -40px rgba(140, 90, 43, .45);
+  --k-shadow-hero: 0 26px 50px -44px rgba(140, 90, 43, .5);
+  --k-ease: cubic-bezier(.2, 0, 0, 1);
+  --k-ease-out: cubic-bezier(.05, .7, .1, 1);
+}
+
+html.dark {
+  --k-ink: #F4EFE2;
+  --k-ink-2: #E9E2D0;
+  --k-ink-3: #D8CEB8;
+  --k-mute: #B8AD96;
+  --k-mute-2: #8F8572;
+  --k-paper: #241F15;
+  --k-panel: rgba(36, 31, 21, .96);
+  --k-bg: #171410;
+  --k-side: #1F1B13;
+  --k-cream: #2E2716;
+  --k-cream-2: #282214;
+  --k-cream-3: #332B17;
+  --k-cream-4: #221D13;
+  --k-hero-end: #221D13;
+  --k-line: #3B3323;
+  --k-line-2: #3A3222;
+  --k-line-3: #362F20;
+  --k-line-4: #2E2819;
+  --k-line-hover: #5C5138;
+  --k-hero-line: #4A402C;
+  --k-chip-bg: #2A2418;
+  --k-hover: #2A2418;
+  --k-track: rgba(31, 27, 19, .94);
+  --k-top-bg: rgba(31, 27, 19, .86);
+
+  --k-y: #F5CE3E;
+  --k-halo: rgba(245, 206, 62, .2);
+  --k-brown: #E0B07A;
+  --k-rust: #E08A55;
+  --k-green: #7FB27C;
+  --k-tone-blue: #7FA6E0;
+  --k-tone-violet: #A88BDB;
+  --k-tone-amber: #EDB84F;
+  --k-tone-green: #79BE8C;
+  --k-tone-teal: #5DB8C6;
+
+  --k-inv: #F4EFE2;
+  --k-inv-fg: #171410;
+
+  --k-g-ink: #F4EFE2;
+  --k-g-paper: #2A2418;
+
+  --k-ring-track: #2E2819;
+  --k-ring-tick: #3B3323;
+  --k-dot: rgba(245, 206, 62, .07);
+  --k-bd-a: #1B1711;
+  --k-bd-b: #171410;
+  --k-orb-1: #3A2F12;
+  --k-orb-2: #33241A;
+  --k-orb-3: #232A1C;
+  --k-orb-o: .45;
+
+  --k-shadow: 0 1px 2px rgba(0, 0, 0, .28), 0 22px 44px -36px rgba(0, 0, 0, .6);
+  --k-shadow-hero: 0 26px 50px -40px rgba(0, 0, 0, .6);
+}
+
+/* Headings inside kit surfaces: unlayered on purpose, because globals.css puts
+   Space Grotesk + its own tracking on bare h1-h4 (unlayered) and would beat a layer. */
+.k-h1, .k-pt, .k-hero :is(h1, h2, h3), .k-panel :is(h1, h2, h3) { font-family: var(--k-font); font-feature-settings: normal; text-wrap: pretty; }
+.k-h1 { letter-spacing: -.02em; line-height: 1.1; }
+.k-pt { letter-spacing: -.01em; line-height: 1.25; }
+
+/* Everything else is in the components layer so Tailwind utilities
+   (md:hidden, !px-*, gap-*) on a kit element still win, as usual. */
+@layer components {
+.k-root, .k-hero, .k-stat, .k-tabs, .k-panel, .k-card, .k-inst, .k-side, .k-top, .k-btn, .k-field, .k-search { font-family: var(--k-font); }
+.k-root { position: relative; isolation: isolate; color: var(--k-ink); }
+
+/* ── Backdrop: dot grid + three blurred orbs ─────────────────── */
+.k-bd {
+  position: absolute; inset: 0; z-index: -1; overflow: hidden; pointer-events: none;
+  background:
+    radial-gradient(circle at 1px 1px, var(--k-dot) 1px, transparent 1.4px) 0 0 / 22px 22px,
+    linear-gradient(180deg, var(--k-bd-a), var(--k-bd-b) 40%, var(--k-bg));
+}
+.k-orb { position: absolute; border-radius: 50%; filter: blur(46px); opacity: var(--k-orb-o); }
+
+/* ── Layout ───────────────────────────────────────────────────── */
+.k-top {
+  height: 56px; display: flex; align-items: center; gap: 8px; padding: 0 28px;
+  border-bottom: 1px solid var(--k-line); background: var(--k-top-bg); font-size: 13px; color: var(--k-mute);
+}
+.k-top a { color: var(--k-mute); text-decoration: none; }
+.k-top a:hover { color: var(--k-ink); }
+.k-top-cur { color: var(--k-ink); font-weight: 700; }
+.k-wrap { padding: 22px 28px 40px; display: flex; flex-direction: column; gap: 18px; max-width: 1240px; width: 100%; box-sizing: border-box; }
+
+/* ── Hero ─────────────────────────────────────────────────────── */
+.k-hero-c { container-type: inline-size; }
+.k-hero {
+  position: relative; overflow: hidden; display: grid; grid-template-columns: minmax(0, 1fr) minmax(0, 420px);
+  gap: 18px; align-items: center; padding: 24px 30px; border: 1px solid var(--k-hero-line); border-radius: 22px;
+  background: radial-gradient(120% 150% at 0% 0%, var(--k-cream) 0%, var(--k-cream-2) 45%, var(--k-hero-end) 100%);
+  box-shadow: var(--k-shadow-hero); color: var(--k-ink);
+}
+.k-hero--solo { grid-template-columns: minmax(0, 1fr); }
+.k-hero-txt { display: flex; flex-direction: column; gap: 10px; min-width: 0; }
+.k-kick { display: inline-flex; align-items: center; gap: 7px; font-size: 11px; font-weight: 800; letter-spacing: .14em; text-transform: uppercase; color: var(--k-brown); }
+.k-h1 { margin: 0; display: flex; align-items: center; flex-wrap: wrap; gap: 10px; font-size: 28px; font-weight: 800; letter-spacing: -.02em; line-height: 1.1; color: var(--k-ink); }
+.k-count { font-size: 13px; font-weight: 800; letter-spacing: 0; color: var(--k-y); background: var(--k-inv); border-radius: 999px; padding: 3px 10px; line-height: 1.3; }
+html.dark .k-count { color: #171410; background: var(--k-y); }
+.k-text { margin: 0; font-size: 14px; line-height: 1.55; color: var(--k-ink-3); max-width: 62ch; }
+.k-acts { display: flex; flex-wrap: wrap; gap: 8px; margin-top: 4px; }
+.k-art { min-width: 0; }
+@container (max-width: 760px) {
+  .k-hero { grid-template-columns: minmax(0, 1fr); padding: 18px 16px; }
+  .k-h1 { font-size: 23px; }
+}
+
+/* ── Buttons ──────────────────────────────────────────────────── */
+.k-btn {
+  min-height: 40px; padding: 0 15px; border-radius: 12px; border: 1px solid var(--k-line); background: var(--k-paper);
+  font-size: 13.5px; font-weight: 700; color: var(--k-ink); cursor: pointer; display: inline-flex; align-items: center;
+  justify-content: center; gap: 8px; text-decoration: none;
+  transition: border-color .16s var(--k-ease), box-shadow .16s;
+}
+.k-btn:hover { border-color: var(--k-line-hover); color: var(--k-ink); }
+.k-btn:disabled { opacity: .55; cursor: not-allowed; }
+.k-btn--y { background: #F0C61E; border-color: #D9B113; color: #161513; box-shadow: 0 6px 18px rgba(240, 198, 30, .28); }
+.k-btn--y:hover { color: #161513; border-color: #C9A30F; }
+.k-btn--k, .k-btn.on { background: var(--k-inv); border-color: var(--k-inv); color: var(--k-inv-fg); }
+.k-btn--k:hover, .k-btn.on:hover { color: var(--k-inv-fg); }
+
+/* ── Stat strip ───────────────────────────────────────────────── */
+.k-stat-c { container-type: inline-size; }
+.k-stat {
+  display: grid; grid-template-columns: repeat(var(--n, 4), minmax(0, 1fr)); background: var(--k-paper);
+  border: 1px solid var(--k-line); border-radius: 20px; box-shadow: var(--k-shadow); color: var(--k-ink);
+}
+.k-stat > div { display: flex; flex-direction: column; align-items: center; justify-content: center; gap: 4px; padding: 14px 10px; text-align: center; border-left: 1px solid var(--k-line-3); min-width: 0; }
+.k-stat > div:first-child { border-left: 0; }
+.k-sv { font-size: 24px; font-weight: 800; letter-spacing: -.02em; font-variant-numeric: tabular-nums; }
+.k-sl { display: inline-flex; align-items: center; gap: 6px; font-size: 12px; color: var(--k-mute); }
+.k-dot { width: 7px; height: 7px; border-radius: 50%; flex: none; display: inline-block; }
+@container (max-width: 560px) {
+  .k-stat { grid-template-columns: repeat(2, minmax(0, 1fr)); }
+  .k-stat > div:nth-child(odd) { border-left: 0; }
+  .k-stat > div:nth-child(n+3) { border-top: 1px solid var(--k-line-3); }
+}
+
+/* ── Sticky tabs ──────────────────────────────────────────────── */
+.k-tabs {
+  position: sticky; top: 0; z-index: 6; display: flex; gap: 4px; padding: 5px; background: var(--k-track);
+  backdrop-filter: blur(8px); -webkit-backdrop-filter: blur(8px); border: 1px solid var(--k-line-4); border-radius: 14px;
+  overflow-x: auto; scrollbar-width: none;
+}
+.k-tabs::-webkit-scrollbar { display: none; }
+.k-tab {
+  flex: none; min-height: 36px; padding: 0 14px; border-radius: 10px; border: 0; background: transparent;
+  font: inherit; font-size: 13px; font-weight: 700; color: var(--k-mute); cursor: pointer; display: inline-flex;
+  align-items: center; gap: 7px; text-decoration: none; white-space: nowrap; transition: color .16s, background-color .16s;
+}
+.k-tab:hover { color: var(--k-ink); }
+.k-tab.on { background: var(--k-inv); color: var(--k-inv-fg); }
+
+/* ── Panel ────────────────────────────────────────────────────── */
+.k-panel {
+  position: relative; background: var(--k-panel); border: 1px solid var(--k-line); border-radius: 22px; padding: 18px;
+  box-shadow: var(--k-shadow); min-width: 0; color: var(--k-ink);
+}
+.k-panel--soft { background: radial-gradient(120% 140% at 50% 0%, var(--k-cream-3), var(--k-cream-4) 70%); border-style: dashed; border-color: var(--k-hero-line); }
+.k-phead { display: flex; align-items: center; gap: 12px; margin-bottom: 14px; }
+.k-phead-txt { display: flex; flex-direction: column; gap: 1px; min-width: 0; flex: 1; }
+.k-chip { width: 38px; height: 38px; flex: none; border-radius: 12px; background: var(--k-chip-bg); border: 1px solid var(--k-line-2); display: inline-flex; align-items: center; justify-content: center; }
+.k-pt { font-size: 15px; font-weight: 800; letter-spacing: -.01em; line-height: 1.25; margin: 0; color: var(--k-ink); }
+.k-ps { font-size: 12px; color: var(--k-mute); }
+.k-cap { font-size: 10.5px; font-weight: 800; letter-spacing: .12em; text-transform: uppercase; color: var(--k-brown); }
+
+/* ── Card: 3px gradient rule draws on hover / selected ───────── */
+.k-card {
+  position: relative; overflow: hidden; background: var(--k-paper); border: 1px solid var(--k-line); border-radius: 20px;
+  box-shadow: var(--k-shadow); color: var(--k-ink); text-align: left; font: inherit;
+  transition: border-color .16s var(--k-ease), box-shadow .28s;
+}
+button.k-card { cursor: pointer; width: 100%; }
+.k-card::before {
+  content: ""; position: absolute; left: 0; right: 0; top: 0; height: 3px; z-index: 2;
+  background: linear-gradient(90deg, #F0C61E, #C9A882 60%, #8C5A2B); transform: scaleX(0); transform-origin: left;
+  transition: transform .48s var(--k-ease-out);
+}
+.k-card:hover { border-color: var(--k-line-hover); }
+.k-card:hover::before, .k-card.on::before { transform: scaleX(1); }
+.k-card.on { border-color: var(--k-y-line); box-shadow: 0 0 0 3px var(--k-halo), 0 22px 44px -36px rgba(140, 90, 43, .5); }
+
+/* ── Instrument tile: --c tone ────────────────────────────────── */
+.k-inst {
+  --c: var(--k-tone-amber);
+  position: relative; overflow: hidden; display: flex; flex-direction: column; gap: 6px; min-height: 150px; padding: 16px;
+  border: 1px solid var(--k-line); border-radius: 20px; background: var(--k-paper); text-decoration: none; color: var(--k-ink);
+  box-shadow: 0 22px 40px -36px rgba(140, 90, 43, .6); transition: border-color .16s var(--k-ease), box-shadow .28s;
+}
+.k-inst::before { content: ""; position: absolute; inset: 0 0 auto; height: 3px; background: linear-gradient(90deg, var(--c), color-mix(in srgb, var(--c) 10%, transparent)); }
+.k-inst-wash { position: absolute; inset: 0; pointer-events: none; background: radial-gradient(90% 80% at 100% 0%, color-mix(in srgb, var(--c) 14%, transparent), transparent 62%); }
+.k-inst-head { position: relative; display: flex; align-items: center; gap: 10px; font-size: 15px; font-weight: 800; letter-spacing: -.01em; }
+.k-inst-glyph { width: 42px; height: 42px; border-radius: 13px; background: color-mix(in srgb, var(--c) 11%, var(--k-paper)); border: 1px solid color-mix(in srgb, var(--c) 30%, transparent); display: grid; place-items: center; flex: none; }
+.k-inst-does { position: relative; font-size: 12.5px; line-height: 1.45; color: var(--k-ink-3); }
+.k-inst-fact { position: relative; margin-top: auto; font-size: 12px; font-weight: 800; color: var(--k-brown); }
+.k-inst:hover { border-color: color-mix(in srgb, var(--c) 45%, var(--k-line)); box-shadow: 0 26px 44px -30px color-mix(in srgb, var(--c) 55%, transparent); color: var(--k-ink); }
+@media (max-width: 640px) {
+  .k-inst { min-height: 0; padding: 12px; }
+  .k-inst-does { display: none; }
+}
+
+/* ── Small atoms ──────────────────────────────────────────────── */
+.k-id { font-family: var(--k-mono); font-size: 11.5px; font-weight: 500; background: var(--k-chip-bg); border: 1px solid var(--k-line-2); border-radius: 8px; padding: 2px 7px; color: var(--k-ink-2); white-space: nowrap; }
+.k-st { display: inline-flex; align-items: center; gap: 6px; font-size: 12px; font-weight: 700; }
+.k-st::before { content: ""; width: 7px; height: 7px; border-radius: 50%; background: currentColor; flex: none; }
+.k-field {
+  min-height: 42px; padding: 0 12px; border: 1px solid var(--k-line); border-radius: 14px; background: var(--k-paper);
+  font-size: 14px; color: var(--k-ink); box-sizing: border-box; width: 100%;
+}
+.k-field:focus, .k-search:focus-within { outline: none; border-color: var(--k-y-line); box-shadow: 0 0 0 3px var(--k-halo); }
+.k-search { display: flex; align-items: center; gap: 10px; min-height: 44px; padding: 0 14px; border: 1px solid var(--k-line); border-radius: 14px; background: var(--k-paper); color: var(--k-mute); }
+.k-search input { flex: 1; min-width: 0; border: 0; outline: none; background: transparent; font: inherit; font-size: 14px; color: var(--k-ink); }
+.k-row { display: flex; align-items: center; gap: 12px; padding: 12px; border: 1px solid var(--k-line-2); border-radius: 14px; background: var(--k-cream-4); text-decoration: none; color: var(--k-ink); transition: border-color .16s; }
+.k-row:hover { border-color: var(--k-line-hover); color: var(--k-ink); }
+
+/* ── Cover ring ───────────────────────────────────────────────── */
+.k-ringcard { display: flex; flex-direction: column; align-items: center; gap: 6px; min-width: 0; text-align: center; }
+.k-ringwrap { position: relative; width: var(--size, 96px); height: var(--size, 96px); }
+.k-ringwrap svg { position: absolute; inset: 0; width: 100%; height: 100%; overflow: visible; }
+.k-ringval { position: absolute; inset: 0; display: flex; align-items: center; justify-content: center; font-size: 20px; font-weight: 800; color: var(--k-ink); font-variant-numeric: tabular-nums; }
+.k-ringlbl { font-size: 10.5px; font-weight: 800; letter-spacing: .1em; text-transform: uppercase; color: var(--k-brown); }
+.k-ringsub { font-size: 11.5px; color: var(--k-mute); }
+
+/* ── Sidebar ──────────────────────────────────────────────────── */
+.k-side { width: 232px; background: var(--k-side); border-right: 1px solid var(--k-line); color: var(--k-ink); }
+.k-brand { width: 36px; height: 36px; border-radius: 11px; background: var(--k-inv); display: inline-flex; align-items: center; justify-content: center; font-weight: 800; font-size: 15px; color: var(--k-y); box-shadow: 0 6px 14px -8px rgba(140, 90, 43, .6); flex: none; }
+html.dark .k-brand { background: #2A2418; border: 1px solid var(--k-line); }
+.k-sb-group { padding: 0 10px 5px; font-size: 10.5px; font-weight: 800; letter-spacing: .14em; text-transform: uppercase; color: var(--k-brown); }
+.k-sb-item {
+  display: flex; align-items: center; gap: 10px; min-height: 38px; padding: 0 10px; border-radius: 12px; text-decoration: none;
+  font-size: 13.5px; font-weight: 500; color: var(--k-ink-2); transition: background-color .16s var(--k-ease), color .16s;
+}
+.k-sb-item:hover { background: var(--k-hover); color: var(--k-ink); }
+.k-sb-item.on { font-weight: 800; color: var(--k-inv-fg); background: var(--k-inv); box-shadow: 0 10px 20px -14px rgba(22, 21, 19, .7); }
+.k-sb-tile { width: 26px; height: 26px; flex: none; border-radius: 8px; display: inline-flex; align-items: center; justify-content: center; }
+.k-sb-item.on .k-sb-tile { background: #F0C61E; --k-g-ink: #161513; --k-g-paper: #FFFDF9; }
+.k-sb-badge { margin-left: auto; font-size: 11px; font-weight: 800; color: var(--k-y); background: var(--k-inv); border-radius: 999px; padding: 1px 7px; }
+.k-sb-item.on .k-sb-badge { color: #161513; background: #F0C61E; }
+.k-avatar { border-radius: 50%; background: #F0C61E; color: #161513; display: inline-flex; align-items: center; justify-content: center; font-weight: 800; flex: none; }
+.k-icon-btn { width: 36px; height: 36px; border: 0; background: transparent; border-radius: 10px; display: inline-flex; align-items: center; justify-content: center; cursor: pointer; color: var(--k-mute); flex: none; }
+.k-icon-btn:hover { background: var(--k-hover); color: var(--k-ink); }
+
+/* 44px touch targets wherever the pointer is a finger. */
+@media (pointer: coarse) {
+  .k-btn, .k-tab, .k-sb-item, .k-icon-btn { min-height: 44px; }
+  .k-icon-btn { width: 44px; height: 44px; }
+}
+
+/* ── Glyph: duotone, fills by class; animate on .k-hl hover or .is-live ─ */
+.k-glyph { stroke: var(--k-g-ink); }
+.k-glyph .kp { fill: var(--k-g-paper); }
+.k-glyph .ky { fill: #F0C61E; }
+.k-glyph .kr { fill: #B25A2B; }
+.k-glyph .ks { fill: #C9A882; }
+.k-glyph .kg { fill: #4A8F5E; }
+.k-glyph .ki { stroke: var(--k-g-ink); }
+
+@keyframes kgPage { 0%, 70%, 100% { transform: scaleY(1); opacity: 1 } 80% { transform: scaleY(.1); opacity: .4 } 90% { transform: scaleY(1) } }
+@keyframes kgShake { 0%, 60%, 100% { transform: rotate(0) } 64% { transform: rotate(-9deg) } 70% { transform: rotate(8deg) } 76% { transform: rotate(-6deg) } 82% { transform: rotate(4deg) } }
+@keyframes kgWrite { 0% { opacity: 0; transform: scaleX(.2) } 25%, 85% { opacity: 1; transform: scaleX(1) } 100% { opacity: 0; transform: scaleX(1) } }
+@keyframes kgBob { 0%, 100% { transform: translateY(0) } 50% { transform: translateY(-1.6px) } }
+@keyframes kgSlide { 0%, 100% { transform: translate(0, 0) } 50% { transform: translate(1.6px, -1.6px) } }
+@keyframes kgPop { 0%, 70%, 100% { transform: scale(1) } 80% { transform: scale(1.35) } }
+@keyframes kgFan { 0%, 100% { transform: rotate(0) } 50% { transform: rotate(-14deg) } }
+@keyframes kgRise { 0%, 100% { transform: translateY(1.4px) } 50% { transform: translateY(-1px) } }
+@keyframes kgSwing { 0%, 100% { transform: rotate(0) } 50% { transform: rotate(-10deg) } }
+@keyframes kgKnob { 0%, 40% { transform: translateX(0) } 50%, 90% { transform: translateX(6px) } 100% { transform: translateX(0) } }
+@keyframes kgHop { 0%, 70%, 100% { transform: translateY(0) } 80% { transform: translateY(-2.2px) } }
+@keyframes kgTwinkle { 0%, 100% { opacity: 1; transform: scale(1) } 50% { opacity: .35; transform: scale(.6) } }
+
+.k-glyph [class*="k-a-"] { transform-box: fill-box; }
+.k-a-page { transform-origin: 50% 0; }
+.k-a-shake { transform-origin: 50% 60%; }
+.k-a-write { transform-origin: left center; }
+.k-a-pop, .k-a-twinkle { transform-origin: center; }
+.k-a-fan { transform-origin: 20% 95%; }
+.k-a-swing { transform-origin: 85% 15%; }
+:is(.is-live, .k-hl:hover, .k-hl:focus-visible) .k-a-page { animation: kgPage 3.6s cubic-bezier(.2, .7, .2, 1) infinite; }
+:is(.is-live, .k-hl:hover, .k-hl:focus-visible) .k-a-shake { animation: kgShake 2.4s ease-in-out infinite; }
+:is(.is-live, .k-hl:hover, .k-hl:focus-visible) .k-a-write { animation: kgWrite 3.6s ease-in-out infinite; }
+:is(.is-live, .k-hl:hover, .k-hl:focus-visible) .k-a-bob { animation: kgBob 2.4s ease-in-out infinite; }
+:is(.is-live, .k-hl:hover, .k-hl:focus-visible) .k-a-slide { animation: kgSlide 2.8s ease-in-out infinite; }
+:is(.is-live, .k-hl:hover, .k-hl:focus-visible) .k-a-pop { animation: kgPop 2.6s ease-out infinite; }
+:is(.is-live, .k-hl:hover, .k-hl:focus-visible) .k-a-fan { animation: kgFan 3.2s ease-in-out infinite; }
+:is(.is-live, .k-hl:hover, .k-hl:focus-visible) .k-a-rise { animation: kgRise 3s ease-in-out infinite; }
+:is(.is-live, .k-hl:hover, .k-hl:focus-visible) .k-a-swing { animation: kgSwing 2.8s ease-in-out infinite; }
+:is(.is-live, .k-hl:hover, .k-hl:focus-visible) .k-a-knob { animation: kgKnob 3.2s cubic-bezier(.2, .7, .2, 1) infinite; }
+:is(.is-live, .k-hl:hover, .k-hl:focus-visible) .k-a-hop { animation: kgHop 2.6s ease-out infinite; }
+:is(.is-live, .k-hl:hover, .k-hl:focus-visible) .k-a-twinkle { animation: kgTwinkle 2.4s ease-in-out infinite; }
+
+/* ── Motion: draw-in once, rise, ring sweep, glow dot ──────────── */
+@keyframes kDraw { from { stroke-dashoffset: 1 } to { stroke-dashoffset: 0 } }
+@keyframes kRise { from { opacity: 0; transform: translateY(12px) } }
+@keyframes kRingSweep { from { stroke-dashoffset: var(--circ) } }
+@keyframes kFade { from { opacity: 0 } }
+.k-draw { stroke-dasharray: 1; animation: kDraw 1.8s var(--k-ease-out) .25s both; }
+.k-rise { animation: kRise .48s var(--k-ease-out) both; }
+.k-ring-arc { animation: kRingSweep 1.1s var(--k-ease-out) .3s both; }
+.k-ring-glow { animation: kFade .4s ease-out 1.3s both; }
+
+@media (prefers-reduced-motion: reduce) {
+  .k-draw, .k-rise, .k-ring-arc, .k-ring-glow, .k-glyph [class*="k-a-"] { animation: none !important; }
+  .k-card::before { transition: none; }
+}
+}
