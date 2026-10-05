@@ -18,6 +18,8 @@ interface MasterHubTabsProps {
   families: ProductMasterFamilyRow[]
   taxonomyCounts: ProductTaxonomyCountRow[]
   taxonomy: TaxonomyRow[]
+  /** Product code → colour photos for the product board. */
+  images?: Record<string, string[]>
   canManageTaxonomy: boolean
   /** History + Know more, rendered by the server page into the hero actions. */
   tools?: ReactNode
@@ -26,7 +28,7 @@ interface MasterHubTabsProps {
 type MappedKey = 'working_sub_mapped' | 'working_fabric_mapped' | 'working_fit_mapped'
 
 /** Master Hub: hero + coverage strip, then the product board, one master per dimension, Error Portal. */
-export function MasterHubTabs({ families, taxonomyCounts, taxonomy, canManageTaxonomy, tools }: MasterHubTabsProps) {
+export function MasterHubTabs({ families, taxonomyCounts, taxonomy, images = {}, canManageTaxonomy, tools }: MasterHubTabsProps) {
   const [tab, setTab] = useState<MasterTab>('products')
   const [drill, setDrill] = useState<DrillSpec | null>(null)
 
@@ -143,7 +145,7 @@ export function MasterHubTabs({ families, taxonomyCounts, taxonomy, canManageTax
       </nav>
 
       <div>
-        {tab === 'products' && <ProductMasterDashboard families={families} taxonomy={taxonomy} />}
+        {tab === 'products' && <ProductMasterDashboard families={families} taxonomy={taxonomy} images={images} />}
         {DIMENSION_TABS.map(d =>
           tab === d.kind ? (
             <TaxonomyBoard

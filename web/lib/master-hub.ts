@@ -152,6 +152,37 @@ export const sizeRank = (s: string) => {
   return i === -1 ? 99 : i
 }
 
+/** The product_master columns the card photo strip needs. */
+export type FamilyImageRow = Pick<ProductMasterRow, 'base_sku' | 'variant_sku' | 'color_sku' | 'product_url' | 'image_url' | 'shopify_status'>
+
+/** Photos a card strip shows; the rest become "+N". */
+export const FAMILY_STRIP_MAX = 4
+
+/**
+ * Variant rows → product code → one photo per colour product (first FAMILY_STRIP_MAX),
+ * ACTIVE colours first — the order of the DAM's product_family_images_v1, so the lead
+ * photo matches the DAM card. Colour products are keyed like overviewItems().
+ */
+export function familyImages(rows: FamilyImageRow[]): Record<string, string[]> {
+  const out: Record<string, string[]> = {}
+  const colours = new Map<string, Set<string>>()
+  const sorted = [...rows].sort((a, b) =>
+    Number(b.shopify_status === 'ACTIVE') - Number(a.shopify_status === 'ACTIVE') || a.variant_sku.localeCompare(b.variant_sku))
+  for (const row of sorted) {
+    const url = row.image_url?.trim()
+    if (!url) continue
+    const code = row.base_sku?.trim() || row.variant_sku
+    const colour = row.product_url ?? row.color_sku ?? row.variant_sku
+    const list = (out[code] ??= [])
+    const done = colours.get(code) ?? new Set<string>()
+    colours.set(code, done)
+    if (list.length >= FAMILY_STRIP_MAX || done.has(colour) || list.includes(url)) continue
+    done.add(colour)
+    list.push(url)
+  }
+  return out
+}
+
 /** Family rows → one card per colour product, sizes folded in, cheapest price wins. */
 export function overviewItems(rows: ProductMasterRow[]): OverviewItem[] {
   const items = new Map<string, OverviewItem>()

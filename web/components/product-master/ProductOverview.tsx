@@ -5,7 +5,9 @@ import { ExternalLink, ImageOff, Link2, Loader2, X } from 'lucide-react'
 import { useToast } from '@/components/ui/Toast'
 import { sizeRank, type OverviewItem, type OverviewSize } from '@/lib/master-hub'
 import { FAMILY_TAG_RE } from '@/lib/family-variants'
+import { cdnImg } from '@/lib/cdn'
 import { fetchLiveInventory } from './api'
+import { FamilyStrip } from './FamilyStrip'
 
 /**
  * "Sync colour list" — rewrites custom.product_variants on every live product
@@ -65,6 +67,9 @@ interface ProductOverviewProps {
   productType: string
   items: OverviewItem[]
   loading?: boolean
+  /** The card's colour photos — shown at once while the family loads. */
+  images?: string[]
+  colors?: number
   onClose: () => void
   /** Taxonomy codes of this product code (master category, sub category, fabric, fit). */
   tax?: { label: string; code: string | null; value: string | null }[]
@@ -76,7 +81,7 @@ interface ProductOverviewProps {
  * fetched LIVE from Shopify on open; the synced copy shows until (or if) the
  * live numbers arrive. Clicking a card opens the live product page.
  */
-export function ProductOverview({ baseSku, productType, items, loading = false, onClose, tax }: ProductOverviewProps) {
+export function ProductOverview({ baseSku, productType, items, loading = false, images, colors, onClose, tax }: ProductOverviewProps) {
   // Live SKU → qty from Shopify; null = still loading / failed (stored values shown).
   const [live, setLive] = useState<Record<string, number> | null>(null)
 
@@ -135,10 +140,10 @@ export function ProductOverview({ baseSku, productType, items, loading = false, 
               const sizes = [...it.sizes].sort((a, b) => sizeRank(a.size) - sizeRank(b.size))
               const card = (
                 <>
-                  <div className="aspect-[3/4] w-full overflow-hidden rounded-[12px] bg-[var(--k-cream-4)] flex items-center justify-center">
+                  <div className="aspect-[3/4] w-full overflow-hidden rounded-[12px] bg-[#F6F1E7] flex items-center justify-center">
                     {it.imageUrl ? (
                       // eslint-disable-next-line @next/next/no-img-element
-                      <img src={it.imageUrl} alt={it.title} loading="lazy" className="h-full w-full object-contain" />
+                      <img src={cdnImg(it.imageUrl, 180, 2.5)} alt={it.title} width={180} height={240} loading="lazy" decoding="async" className="h-full w-full object-contain" />
                     ) : (
                       <ImageOff size={22} className="text-[#C9C2AE]" aria-hidden />
                     )}
@@ -181,6 +186,9 @@ export function ProductOverview({ baseSku, productType, items, loading = false, 
               )
             })}
           </div>
+          {loading && items.length === 0 && images && images.length > 0 && (
+            <div className="flex justify-center pt-4"><FamilyStrip variant="pop" images={images} colors={colors} label={productType || baseSku} /></div>
+          )}
           {loading && (
             <p className="flex items-center justify-center gap-2 py-10 text-[12px] text-[#9A9384]">
               <Loader2 size={14} className="animate-spin" aria-hidden /> Loading family variants…

@@ -1,5 +1,5 @@
 import {
-  DIMENSION_TABS, countsByField, csvCell, overviewItems, recordsToCsv, rowsToCsv, sizeRank,
+  DIMENSION_TABS, countsByField, csvCell, familyImages, overviewItems, recordsToCsv, rowsToCsv, sizeRank,
   taxonomyErrors, taxonomyOverviewGroups, unmappedFamilies,
   type ProductMasterFamilyRow, type ProductMasterRow,
 } from '../master-hub'
@@ -113,5 +113,21 @@ describe('DIMENSION_TABS', () => {
 describe('sizeRank', () => {
   it('orders garment sizes and pushes unknown sizes last', () => {
     expect(['XL', 'S', 'Free', 'M'].sort((a, b) => sizeRank(a) - sizeRank(b))).toEqual(['S', 'M', 'XL', 'Free'])
+  })
+})
+
+describe('familyImages', () => {
+  it('one photo per colour product, active colours first, capped at four, drafts with no photo absent', () => {
+    const rows = [
+      variant({ variant_sku: 'SDCP-BL_M', product_url: 'u/blue', image_url: 'https://cdn/blue.jpg', shopify_status: 'DRAFT' }),
+      variant({ variant_sku: 'SDCP-BL_L', product_url: 'u/blue', image_url: 'https://cdn/blue.jpg', shopify_status: 'DRAFT' }),
+      ...['GR', 'PK', 'RD', 'YL'].map(c => variant({ variant_sku: `SDCP-${c}_M`, product_url: `u/${c}`, image_url: `https://cdn/${c}.jpg` })),
+      variant({ variant_sku: 'SDGB-X_M', base_sku: 'SDGB', product_url: 'u/x', image_url: null }),
+      variant({ variant_sku: 'LONE', base_sku: null, product_url: 'u/lone', image_url: ' https://cdn/lone.jpg ' }),
+    ]
+    expect(familyImages(rows)).toEqual({
+      SDCP: ['https://cdn/GR.jpg', 'https://cdn/PK.jpg', 'https://cdn/RD.jpg', 'https://cdn/YL.jpg'],
+      LONE: ['https://cdn/lone.jpg'],
+    })
   })
 })
