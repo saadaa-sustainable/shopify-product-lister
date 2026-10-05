@@ -1,9 +1,8 @@
 'use client';
 
 import { useCallback } from 'react';
-import { motion } from 'framer-motion';
-import { FileUp, Loader2 } from 'lucide-react';
-import { springSoft, springPop } from '@/lib/motion';
+import { Loader2 } from 'lucide-react';
+import { Glyph } from '@/components/kit';
 import { cn } from '@/lib/utils';
 
 interface FileDropZoneProps {
@@ -11,14 +10,18 @@ interface FileDropZoneProps {
   dragging: boolean;
   loading: boolean;
   accept?: string;
+  /** id of the file input, so a button elsewhere (the page hero) can be a <label htmlFor>. */
+  inputId?: string;
   children?: React.ReactNode;
 }
 
+/** Kit drop zone: dashed cream panel, sheet glyph, one yellow "Browse file" button. */
 export default function FileDropZone({
   onDrop,
   dragging,
   loading,
   accept = '.xlsx',
+  inputId,
   children
 }: FileDropZoneProps) {
   const handleDrop = useCallback((e: React.DragEvent) => {
@@ -27,33 +30,21 @@ export default function FileDropZone({
     if (file) onDrop(file);
   }, [onDrop]);
 
-  const handleDragOver = useCallback((e: React.DragEvent) => {
-    e.preventDefault();
-  }, []);
-
-  const handleDragLeave = useCallback(() => {
-    // We don't need to do anything specific on drag leave for now
-  }, []);
-
   return (
-    <motion.label
-      onDragOver={handleDragOver}
-      onDragLeave={handleDragLeave}
+    <label
+      onDragOver={e => e.preventDefault()}
       onDrop={handleDrop}
       aria-busy={loading}
-      animate={{ scale: dragging ? 1.02 : 1 }}
-      transition={springSoft}
       className={cn(
-        'relative flex flex-col items-center justify-center text-center cursor-pointer',
-        'rounded-xl border-2 border-dashed px-4 sm:px-6 py-8 sm:py-12',
-        'bg-[var(--bg-white)] shadow-[var(--shadow-xs)] transition-[transform,background-color,border-color] duration-150',
-        'focus-within:ring-2 focus-within:ring-[var(--ring)] focus-within:ring-offset-2 focus-within:ring-offset-[var(--bg-base)]',
-        dragging
-          ? 'border-[var(--brand-primary)] bg-[var(--brand-tint)]'
-          : 'border-[var(--border-mid)] hover:border-[var(--brand-primary)] hover:bg-[var(--brand-tint)]',
+        'k-panel k-hl relative flex flex-1 cursor-pointer flex-col items-center justify-center gap-3 px-5 py-8 text-center',
+        'border-[1.5px] border-dashed transition-[border-color,background-color] duration-150',
+        'bg-[radial-gradient(120%_140%_at_50%_0%,var(--k-cream-3),var(--k-cream-4)_70%)]',
+        'focus-within:ring-2 focus-within:ring-[var(--ring)] focus-within:ring-offset-2',
+        dragging ? 'border-[var(--k-y-line)]' : 'border-[var(--k-line-hover)] hover:border-[var(--k-y-line)]',
       )}
     >
       <input
+        id={inputId}
         type="file"
         accept={accept}
         className="sr-only"
@@ -63,30 +54,17 @@ export default function FileDropZone({
           e.target.value = '';
         }}
       />
-      <motion.div
-        animate={{ scale: dragging ? 1.15 : 1 }}
-        transition={springPop}
-        className="mb-2 sm:mb-4"
-        style={{ color: dragging ? 'var(--text-link)' : 'var(--text-secondary)' }}
-      >
-        {loading ? (
-          <Loader2 className="w-8 h-8 sm:w-10 sm:h-10 animate-spin" aria-hidden="true" />
-        ) : (
-          <FileUp className="w-8 h-8 sm:w-10 sm:h-10" aria-hidden="true" />
-        )}
-      </motion.div>
-      <p className="text-sm sm:text-base font-semibold mb-1 font-display text-[var(--text-primary)]">
-        {loading ? 'Reading file…' : dragging ? 'Release to upload' : 'Drop Excel here'}
+      {loading
+        ? <Loader2 className="h-12 w-12 animate-spin text-[var(--k-brown)]" aria-hidden="true" />
+        : <Glyph kind="sheet" size={56} live={dragging} />}
+      <h2 className="k-pt !text-[19px]">
+        {loading ? 'Reading file…' : dragging ? 'Release to upload' : 'Drop the filled template here'}
+      </h2>
+      <p className="m-0 text-[13.5px] text-[var(--k-mute)]">
+        {loading ? 'Parsing…' : `One ${accept} file · one row per product · required: title, handle, base_price, sku`}
       </p>
-      <p className="text-xs mb-3 sm:mb-5 font-mono text-[var(--text-tertiary)]">
-        {loading ? 'Parsing…' : accept}
-      </p>
-      {!loading && (
-        <span className="btn-primary px-4 sm:px-5 py-2 sm:py-2.5 text-xs sm:text-sm">
-          Browse file
-        </span>
-      )}
+      {!loading && <span className="k-btn k-btn--y">Browse file</span>}
       {children}
-    </motion.label>
+    </label>
   );
 }

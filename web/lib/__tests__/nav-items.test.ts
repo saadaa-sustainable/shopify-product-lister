@@ -9,7 +9,7 @@ describe('navigation contract', () => {
       { id: 'changelog', href: '/changelog', label: 'Change log' },
       { id: 'dashboard', href: '/dashboard', label: 'Upload' },
       { id: 'duplicate', href: '/duplicate', label: 'Duplicate' },
-      { id: 'color-launch', href: '/color-launch', label: 'New Color Launch Listing' },
+      { id: 'color-launch', href: '/color-launch', label: 'New Color Launch' },
       { id: 'collections', href: '/collections', label: 'Collections' },
       { id: 'colors', href: '/colors', label: 'Colors' },
       { id: 'graphic', href: '/graphic', label: 'Images' },

@@ -1,13 +1,14 @@
 'use client'
 
 import { useState, useCallback, useEffect, useMemo } from 'react'
-import { Check, Palette, Tag, Droplet, Bookmark, Rocket, Search } from 'lucide-react'
+import { Check, Palette, Tag, Droplet, Bookmark, Rocket } from 'lucide-react'
 import { Modal } from '@/components/ui/Modal'
 import { Button } from '@/components/ui/Button'
 import { useToast } from '@/components/ui/Toast'
 import { extractTagPrefix, colorAbbr } from '@/lib/sku-generator'
 import { celebrateSuccess } from '@/lib/celebration'
 import { ProductFilter } from '@/components/duplicate/ProductFilter'
+import { PageHero, StickyTabs } from '@/components/kit'
 import { ColorLaunchView } from '@/components/duplicate/ColorLaunchView'
 import { ColorLaunchHistory } from '@/components/duplicate/ColorLaunchHistory'
 import { FamilyPreview } from '@/components/duplicate/FamilyPreview'
@@ -48,6 +49,39 @@ function parseRgbPreview(val: string): string | null {
   return null
 }
 
+
+const dayMonth = (iso: string) => new Date(iso).toLocaleDateString('en-IN', { day: 'numeric', month: 'short', timeZone: 'Asia/Kolkata' })
+
+/** Hero art: a launch's real colours fanned out like a swatch deck, with names + SKU codes. */
+function LaunchFan({ run }: { run: LaunchRun }) {
+  const cols = run.colors.slice(0, 7)
+  const step = cols.length > 1 ? Math.min(17, 68 / (cols.length - 1)) : 0
+  const start = -step * (cols.length - 1) / 2
+  return (
+    <div className="mx-auto w-full max-w-[420px]">
+      <div className="mb-1 flex flex-wrap items-baseline justify-between gap-x-3">
+        <span className="k-cap">Biggest launch so far</span>
+        <span className="text-[11.5px] text-[var(--k-mute)]">{run.family ? `${run.family} · ` : ''}{dayMonth(run.ts)} · {run.colors.length} colours</span>
+      </div>
+      <svg viewBox="0 0 400 176" className="block h-auto w-full" role="img" aria-label={`${run.colors.length} colours launched${run.family ? ` on ${run.family}` : ''}: ${run.colors.map(c => c.name).join(', ')}`}>
+        <defs><filter id="cl-sh"><feDropShadow dx="0" dy="6" stdDeviation="5" floodColor="#8C5A2B" floodOpacity=".22" /></filter></defs>
+        <ellipse cx="200" cy="120" rx="170" ry="60" fill="var(--k-halo)" opacity=".7" />
+        {cols.map((c, i) => (
+          <rect key={i} x="176" y="18" width="48" height="142" rx="11" fill={c.value} stroke="var(--k-paper)" strokeWidth="3" filter="url(#cl-sh)"
+            transform={`rotate(${start + i * step} 200 160)`} />
+        ))}
+      </svg>
+      <div className="mt-1.5 flex flex-wrap justify-center gap-x-[10px] gap-y-1 text-[11.5px] font-bold text-[var(--k-ink-3)]">
+        {cols.map((c, i) => (
+          <span key={i} className="inline-flex items-center gap-[5px]">
+            <span className="inline-block h-2.5 w-2.5 rounded-full shadow-[inset_0_0_0_1px_rgba(22,21,19,.25)]" style={{ background: c.value }} />
+            {c.name}
+          </span>
+        ))}
+      </div>
+    </div>
+  )
+}
 
 export default function ColorLaunchPage() {
   const toast = useToast()
@@ -407,109 +441,132 @@ export default function ColorLaunchPage() {
     }
   }
 
+  // Hero art: the run that added the most colours, as a fan of its real swatches.
+  const biggest = history.reduce<LaunchRun | null>((a, r) => (r.colors.length > (a?.colors.length ?? 1) ? r : a), null)
+
+  const findFamily = (e: React.FormEvent) => {
+    e.preventDefault()
+    const code = familyCode.trim().toUpperCase()
+    if (!code) return
+    const rule: FilterRule = { id: genId(), field: 'tag', operator: 'contains_all', value: code }
+    setFilters([rule])
+    void searchWith([rule])
+  }
+
   return (
-    <div className="space-y-4 sm:space-y-6 overflow-x-hidden">
-      {/* Family code shortcut — the tag prefix is how everyone refers to a family anyway. */}
-      <form
-        className="solid-card p-3 sm:p-4 flex flex-wrap items-center gap-2"
-        onSubmit={e => {
-          e.preventDefault()
-          const code = familyCode.trim().toUpperCase()
-          if (!code) return
-          const rule: FilterRule = { id: genId(), field: 'tag', operator: 'contains_all', value: code }
-          setFilters([rule])
-          void searchWith([rule])
-        }}
-      >
-        <label className="text-xs font-semibold" style={{ color: 'var(--text-secondary)' }} htmlFor="family-code">Family code</label>
-        <input
-          id="family-code"
-          value={familyCode}
-          onChange={e => setFamilyCode(e.target.value.toUpperCase().replace(/[^A-Z0-9]/g, ''))}
-          placeholder="SDVPK"
-          className="text-sm font-mono rounded-lg border px-2.5 py-1.5 w-36"
-          style={{ borderColor: 'var(--border-soft)', background: 'var(--bg-white)', color: 'var(--text-primary)' }}
-        />
-        <Button type="submit" variant="secondary" size="sm" disabled={!familyCode.trim() || loading}>
-          <Search className="w-3.5 h-3.5" /> Find family
-        </Button>
-        <span className="text-xs" style={{ color: 'var(--text-tertiary)' }}>Searches the tag directly — same as building a tag rule below.</span>
-      </form>
-
-      <div className="solid-card p-4 sm:p-5 transition-transform duration-200 hover:-translate-y-0.5">
-        <ProductFilter
-          filters={filters}
-          loading={loading}
-          tips={NEW_COLOR_TIPS}
-          onUpdateRule={updateRule}
-          onAddRule={addRule}
-          onRemoveRule={removeRule}
-          onSearch={search}
-        />
-      </div>
-
-      <FamilyPreview families={families} loading={loadingFamilies} pendingColors={pendingColors} sourceIds={sourceIds} />
-
-      {redundant > 0 && (
-        <div className="px-4 py-3 rounded-lg text-sm flex flex-wrap items-center gap-2" style={{ background: 'var(--warning-bg)', color: 'var(--warning-text)' }}>
-          <span>{redundant} selected product{redundant === 1 ? ' is' : 's are'} in a family you already picked. Only one source per family is used.</span>
-          <Button variant="secondary" size="sm" onClick={keepOnePerFamily}>Keep one per family</Button>
-        </div>
-      )}
-
-        <ColorLaunchView
-          products={products}
-          ncSelected={ncSelected}
-          ncError={ncError}
-          ncResult={ncResult}
-          showColorForm={showColorForm}
-          colorRows={colorRows}
-          collapsedSkuRows={collapsedSkuRows}
-          editingSkuCell={editingSkuCell}
-          tagPrefix={tagPrefix}
-          allSizes={allSizes}
-          ncDuplicating={ncDuplicating}
-          ncPct={ncPct}
-          ncDoneProducts={ncDoneProducts}
-          ncTotal={ncTotal}
-          ncCurrentProduct={ncCurrentProduct}
-          ncPhaseMsg={ncPhaseMsg}
-          ncCurrentColor={ncCurrentColor}
-          ncColorIndex={ncColorIndex}
-          ncColorTotal={ncColorTotal}
-          ncPhase={ncPhase}
-          phaseLabels={COLOR_PHASE_LABELS.slice(1)}
-          parseRgbPreview={parseRgbPreview}
-          getRowFinalSkus={getRowFinalSkus}
-          library={library}
-          onPickLibraryColor={(rowId, o) => updateColorRow(rowId, {
-            colorName: o.name,
-            colorValue: o.rgb,
-            valueAuto: true,
-            skuSuffix: colorAbbr(o.name),
-            editedSkus: {},
-          })}
-          onToggleSelect={ncToggleSelect}
-          onToggleSelectAll={ncToggleSelectAll}
-          onToggleShowColorForm={() => setShowColorForm(s => !s)}
-          onUpdateColorRow={updateColorRow}
-          onAddColorRow={addColorRow}
-          onRemoveColorRow={removeColorRow}
-          onToggleSkuRow={toggleSkuRow}
-          onSetEditingSkuCell={setEditingSkuCell}
-          onLaunchSubmit={openNcConfirm}
-        />
-
-      <ColorLaunchHistory
-        history={history}
-        products={liveProducts}
-        storeBase={storeBase}
-        loading={loadingHistory}
-        busyRun={busyRun}
-        onUndo={run => void runAction(run, 'undo')}
-        onActivate={run => void runAction(run, 'activate')}
-        onUploadImage={uploadImage}
+    <div className="space-y-6">
+      <PageHero
+        glyph="spark"
+        kicker="Create · New colour launch"
+        title="Launch new colours"
+        count={loadingHistory ? undefined : `${history.length} run${history.length === 1 ? '' : 's'}`}
+        text="One source product per family, one copy per new colour. The family's colour list is rewritten on every product, and each run can be set live or undone."
+        actions={
+          /* Family code shortcut — the tag prefix is how everyone refers to a family anyway. */
+          <form className="flex flex-wrap gap-2" onSubmit={findFamily}>
+            <label htmlFor="family-code" className="flex min-h-[42px] items-center gap-2 rounded-[14px] border border-[var(--k-line)] bg-[var(--k-paper)] px-3 focus-within:border-[var(--k-y-line)] focus-within:shadow-[0_0_0_3px_var(--k-halo)]">
+              <span className="k-cap">Family</span>
+              <input
+                id="family-code"
+                value={familyCode}
+                onChange={e => setFamilyCode(e.target.value.toUpperCase().replace(/[^A-Z0-9]/g, ''))}
+                placeholder="SDVPK"
+                className="w-[96px] border-0 bg-transparent font-[family-name:var(--k-mono)] text-[14px] text-[var(--k-ink)] outline-none"
+              />
+            </label>
+            <button type="submit" className="k-btn k-btn--y" disabled={!familyCode.trim() || loading}>Find family</button>
+          </form>
+        }
+        art={biggest ? <LaunchFan run={biggest} /> : undefined}
       />
+
+      <StickyTabs items={[
+        { id: 'search', label: 'Search' },
+        ...(families.length ? [{ id: 'family', label: tagPrefix ? `Family · ${tagPrefix}` : 'Family' }] : []),
+        ...(showColorForm && ncSelected.size ? [{ id: 'colours', label: 'Colour list', count: colorRows.length }] : []),
+        { id: 'history', label: 'Launch history', count: loadingHistory ? undefined : history.length },
+      ]} />
+
+      <div className="flex flex-wrap items-start gap-[18px]">
+        <div className="flex min-w-0 flex-col gap-4" style={{ flex: '999 1 520px' }}>
+          <div id="search" className="scroll-mt-16">
+            <ProductFilter
+              filters={filters}
+              loading={loading}
+              tips={NEW_COLOR_TIPS}
+              onUpdateRule={updateRule}
+              onAddRule={addRule}
+              onRemoveRule={removeRule}
+              onSearch={search}
+            />
+          </div>
+
+          <ColorLaunchView
+            between={<>
+              <FamilyPreview families={families} loading={loadingFamilies} pendingColors={pendingColors} sourceIds={sourceIds} code={tagPrefix} />
+              {redundant > 0 && (
+                <div className="flex flex-wrap items-center gap-2 rounded-[14px] px-4 py-3 text-sm" style={{ background: 'var(--warning-bg)', color: 'var(--warning-text)' }}>
+                  <span>{redundant} selected product{redundant === 1 ? ' is' : 's are'} in a family you already picked. Only one source per family is used.</span>
+                  <button type="button" className="k-btn" onClick={keepOnePerFamily}>Keep one per family</button>
+                </div>
+              )}
+            </>}
+            products={products}
+            ncSelected={ncSelected}
+            ncError={ncError}
+            ncResult={ncResult}
+            showColorForm={showColorForm}
+            colorRows={colorRows}
+            collapsedSkuRows={collapsedSkuRows}
+            editingSkuCell={editingSkuCell}
+            tagPrefix={tagPrefix}
+            allSizes={allSizes}
+            ncDuplicating={ncDuplicating}
+            ncPct={ncPct}
+            ncDoneProducts={ncDoneProducts}
+            ncTotal={ncTotal}
+            ncCurrentProduct={ncCurrentProduct}
+            ncPhaseMsg={ncPhaseMsg}
+            ncCurrentColor={ncCurrentColor}
+            ncColorIndex={ncColorIndex}
+            ncColorTotal={ncColorTotal}
+            ncPhase={ncPhase}
+            phaseLabels={COLOR_PHASE_LABELS.slice(1)}
+            parseRgbPreview={parseRgbPreview}
+            getRowFinalSkus={getRowFinalSkus}
+            library={library}
+            onPickLibraryColor={(rowId, o) => updateColorRow(rowId, {
+              colorName: o.name,
+              colorValue: o.rgb,
+              valueAuto: true,
+              skuSuffix: colorAbbr(o.name),
+              editedSkus: {},
+            })}
+            onToggleSelect={ncToggleSelect}
+            onToggleSelectAll={ncToggleSelectAll}
+            onToggleShowColorForm={() => setShowColorForm(s => !s)}
+            onUpdateColorRow={updateColorRow}
+            onAddColorRow={addColorRow}
+            onRemoveColorRow={removeColorRow}
+            onToggleSkuRow={toggleSkuRow}
+            onSetEditingSkuCell={setEditingSkuCell}
+            onLaunchSubmit={openNcConfirm}
+          />
+        </div>
+
+        <aside id="history" className="min-w-0 scroll-mt-16" style={{ flex: '1 1 340px' }}>
+          <ColorLaunchHistory
+            history={history}
+            products={liveProducts}
+            storeBase={storeBase}
+            loading={loadingHistory}
+            busyRun={busyRun}
+            onUndo={run => void runAction(run, 'undo')}
+            onActivate={run => void runAction(run, 'activate')}
+            onUploadImage={uploadImage}
+          />
+        </aside>
+      </div>
 
       {/* ─── New Color confirm modal ─── */}
       <Modal open={ncShowConfirm} onClose={() => setNcShowConfirm(false)} title="Confirm New Color Launch">

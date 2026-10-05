@@ -1,151 +1,195 @@
 import Link from 'next/link'
 import { getSessionUser } from '@/lib/auth'
 import { redirect } from 'next/navigation'
-import { BadgePercent, Layers,
-  Upload, Copy, Sparkles, Library, Palette, ImageIcon, Users, Settings,
-  ArrowRight, FileSpreadsheet, History, CheckCircle2, Store, ArrowLeftRight, type LucideIcon,
-} from 'lucide-react'
+import { CoverRing, InstTile, PageHero, Panel, StatStrip, Status, StickyTabs, type Stat } from '@/components/kit'
+import { NAV_ITEMS, type NavId, type NavItem } from '@/lib/nav-items'
+import { fetchProductMasterFamilies, fetchProductTaxonomyCounts } from '@/lib/product-master-data'
+import { listTaxonomy } from '@/lib/product-taxonomy'
+import { countsByField, taxonomyErrors } from '@/lib/master-hub'
+import { clientFromEnv } from '@/lib/shopify-client'
+import { readUploadHistory } from '@/lib/upload-history'
+import { readLaunchHistory } from '@/lib/color-launch-history'
+import { homeFacts, toolFact } from '@/lib/home-facts'
 
-type ToolGroup = 'create' | 'catalog' | 'operations'
-type Tool = {
-  href: string
-  label: string
-  description: string
-  icon: LucideIcon
-  roles: string[]
-  group: ToolGroup
-  accent: string
+export const dynamic = 'force-dynamic'
+
+/** What each tool does, one line (hidden on phones). */
+const DOES: Partial<Record<NavId, string>> = {
+  dashboard: 'Excel → validated Shopify drafts in 4 steps',
+  duplicate: 'Clone products with a new suffix, tag and price',
+  'color-launch': 'Add colourways across a product family',
+  collections: 'Create collections and edit their metafields',
+  colors: 'Swatch library vs colours in product photos',
+  graphic: 'Order, rename to SKU, add and remove images',
+  'prelaunch-pricing': 'Display-only launch prices + launch checklist',
+  'pdp-categories': 'Which collection drives FAQ + breadcrumb',
+  'home-nav': 'The storefront drawer, staged then pushed',
+  'product-master': 'Product warehouse + taxonomy codes',
+  'size-charts': 'Measurement guides and who gets them',
+  bundles: 'Pick Any N combos and what is inside',
+  subpages: 'Nightly product order of the Shop All pages',
+  'customer-tagger': 'Tags from order history, previewed first',
+  admin: 'Who can sign in and what each role reaches',
+  changelog: 'Every change the website team shipped',
 }
 
-const TOOLS: Tool[] = [
-  { href: '/duplicate', label: 'Duplicate products', description: 'Clone products with updated titles, tags, and prices.', icon: Copy, roles: ['admin', 'uploader'], group: 'create', accent: 'var(--accent-violet)' },
-  { href: '/color-launch', label: 'Launch a new color', description: 'Create a colorway across a selected product family.', icon: Sparkles, roles: ['admin', 'uploader'], group: 'create', accent: 'var(--accent-pink)' },
-  { href: '/collections', label: 'Collections', description: 'Create collections and maintain their metafields.', icon: Library, roles: ['admin', 'uploader'], group: 'catalog', accent: 'var(--accent-amber)' },
-  { href: '/colors', label: 'Color library', description: 'Compare Shopify swatches with colors sampled from product images.', icon: Palette, roles: ['admin', 'uploader', 'graphic'], group: 'catalog', accent: 'var(--accent-sky)' },
-  { href: '/graphic', label: 'Product images', description: 'Upload, reorder, rename, and remove product imagery.', icon: ImageIcon, roles: ['admin', 'graphic'], group: 'catalog', accent: 'var(--success-mid)' },
-  { href: '/subpages', label: 'Shop All sub-pages', description: 'Preview and sync the nightly product snapshots behind the gender sub-pages.', icon: Layers, roles: ['admin', 'uploader'], group: 'catalog', accent: 'var(--accent-violet)' },
-  { href: '/prelaunch-pricing', label: 'Pre-launch pricing', description: 'Set display-only launch prices on all products carrying a style tag.', icon: BadgePercent, roles: ['admin', 'uploader'], group: 'operations', accent: 'var(--accent-pink)' },
-  { href: '/customer-tagger', label: 'Tag customers', description: 'Preview and apply customer tags from order history.', icon: Users, roles: ['admin'], group: 'operations', accent: 'var(--success-mid)' },
-  { href: '/changelog', label: 'Website change log', description: 'Every change the website team shipped, live from the master change log sheet.', icon: History, roles: ['admin', 'uploader', 'graphic'], group: 'operations', accent: 'var(--accent-sky)' },
-  { href: '/admin', label: 'Team access', description: 'Manage users, roles, and account access.', icon: Settings, roles: ['admin'], group: 'operations', accent: 'var(--text-mid)' },
+const GROUPS: { title: string; tone: string; has: (n: NavItem) => boolean }[] = [
+  { title: 'Create and launch', tone: 'var(--k-tone-amber)', has: n => n.group === 'Create' },
+  { title: 'Manage catalog', tone: 'var(--k-tone-green)', has: n => n.group === 'Catalog' },
+  { title: 'Operations', tone: 'var(--k-tone-violet)', has: n => n.group === 'Customers' || n.group === 'Settings' || n.id === 'changelog' },
 ]
 
-function ToolRow({ tool }: { tool: Tool }) {
-  const Icon = tool.icon
-  return (
-    <li>
-      <Link
-        href={tool.href}
-        className="group flex min-h-[88px] items-center gap-4 border-b border-[var(--border-soft)] px-1 py-4 last:border-b-0 focus-visible:outline-none focus-visible:ring-2 focus-visible:ring-[var(--ring)] focus-visible:ring-offset-2"
-      >
-        <span className="flex h-10 w-10 shrink-0 items-center justify-center rounded-lg bg-[var(--bg-muted)]" style={{ color: tool.accent }}>
-          <Icon className="h-5 w-5" aria-hidden="true" />
-        </span>
-        <span className="min-w-0 flex-1">
-          <span className="block font-display text-sm font-bold text-[var(--text-primary)] sm:text-base">{tool.label}</span>
-          <span className="mt-1 block max-w-[52ch] text-xs leading-relaxed text-[var(--text-tertiary)] sm:text-sm">{tool.description}</span>
-        </span>
-        <ArrowRight className="h-4 w-4 shrink-0 text-[var(--text-tertiary)] transition-transform duration-200 group-hover:translate-x-1" aria-hidden="true" />
-      </Link>
-    </li>
-  )
+/** The nightly job's tasks, in run order (app/api/cron/nightly; vercel.json cron 20:30 UTC). */
+const NIGHTLY = ['Size charts', 'Most Loved tabs', 'Discover map', 'Loox reviews', 'Shop All sub-pages']
+
+/** Resolves to null on error or after `ms`, so one slow source never blocks the page. */
+async function settle<T>(fn: () => Promise<T>, ms = 4000): Promise<T | null> {
+  try {
+    return await Promise.race([fn(), new Promise<never>((_, reject) => setTimeout(() => reject(new Error('timeout')), ms))])
+  } catch {
+    return null
+  }
 }
 
 export default async function HomePage() {
   const user = await getSessionUser()
   if (!user) redirect('/login')
 
-  const visible = TOOLS.filter(tool => tool.roles.includes(user.role))
-  const canUpload = user.role === 'admin' || user.role === 'uploader'
-  const primaryFlow = canUpload
-    ? [
-        { icon: FileSpreadsheet, title: 'Import Excel', detail: 'Choose the completed catalog sheet.' },
-        { icon: CheckCircle2, title: 'Validate', detail: 'Review products, images, and metafields.' },
-        { icon: Store, title: 'Publish drafts', detail: 'Confirm before Shopify receives changes.' },
-      ]
-    : [
-        { icon: ImageIcon, title: 'Find products', detail: 'Search by tag, title, vendor, or status.' },
-        { icon: ArrowLeftRight, title: 'Arrange imagery', detail: 'Upload, preview, rename, and reorder images.' },
-        { icon: CheckCircle2, title: 'Confirm changes', detail: 'Review destructive actions before Shopify updates.' },
-      ]
+  const can = (href: string) => NAV_ITEMS.some(n => n.href === href && n.roles.includes(user.role))
+  const canUpload = can('/dashboard')
+
+  const [families, uploads, launches, taxErrors] = await Promise.all([
+    settle(fetchProductMasterFamilies),
+    canUpload ? settle(async () => (await readUploadHistory(clientFromEnv())).history) : null,
+    canUpload ? settle(async () => (await readLaunchHistory(clientFromEnv())).history) : null,
+    can('/product-master')
+      ? settle(async () => {
+          // Counts first: it throws synchronously when Supabase is not configured, before listTaxonomy starts.
+          const [counts, taxonomy] = await Promise.all([fetchProductTaxonomyCounts(), listTaxonomy()])
+          return taxonomyErrors(taxonomy, countsByField(counts)).length
+        })
+      : null,
+  ])
+  const facts = homeFacts(families, uploads, launches)
+
+  const now = new Date()
+  const hour = Number(now.toLocaleString('en-GB', { hour: 'numeric', hour12: false, timeZone: 'Asia/Kolkata' }))
+  const greeting = hour < 12 ? 'Good morning' : hour < 17 ? 'Good afternoon' : 'Good evening'
+  const today = now.toLocaleDateString('en-GB', { weekday: 'long', day: 'numeric', month: 'long', timeZone: 'Asia/Kolkata' })
+
+  const n = (v: number) => v.toLocaleString('en-IN')
+  const stats: Stat[] = [
+    ...(facts.catalog ? [
+      { value: n(facts.catalog.codes), label: 'product codes', tone: 'var(--k-tone-blue)' },
+      { value: n(facts.catalog.variants), label: 'variants', tone: 'var(--k-tone-green)' },
+      { value: n(facts.catalog.colourways), label: 'colourways', tone: 'var(--k-tone-violet)' },
+    ] : []),
+    ...(facts.uploads ? [{ value: n(facts.uploads.runs), label: 'uploads logged', tone: 'var(--k-tone-amber)' }] : []),
+    ...(facts.launches ? [{ value: n(facts.launches.runs), label: 'colour launches', tone: 'var(--k-rust)' }] : []),
+  ]
+
+  const lastUpload = facts.uploads?.last
+  const attention = [
+    { count: facts.catalog?.missingTags ?? 0, what: 'Product codes missing taxonomy tags', where: 'Master Hub · Error Portal', href: '/product-master' },
+    { count: taxErrors ?? 0, what: 'Taxonomy values with no products', where: 'Master Hub · Error Portal', href: '/product-master' },
+    { count: (lastUpload?.failed ?? 0) + (lastUpload?.partial ?? 0), what: 'Rows to re-run from the last upload', where: `Upload · ${lastUpload?.filename ?? 'last batch'}`, href: '/dashboard#history' },
+    { count: facts.launches?.drafts ?? 0, what: 'Colour launch runs still in draft', where: 'New Color Launch · set live or undo', href: '/color-launch#history' },
+  ].filter(a => a.count > 0 && can(a.href.split('#')[0]))
+
+  const tools = NAV_ITEMS.filter(item => item.id !== 'home' && item.roles.includes(user.role))
+  let delay = 0
 
   return (
-    <div data-home-layout="workspace-directory" className="mx-auto max-w-7xl space-y-6 sm:space-y-8">
-      <section className="overflow-hidden rounded-2xl border border-[var(--border-warm)] bg-[var(--bg-white)] shadow-[var(--shadow-sm)]">
-        <div className="grid lg:grid-cols-[1.25fr_0.75fr]">
-          <div className="px-5 py-7 sm:px-8 sm:py-9 lg:px-10 lg:py-11">
-            <p className="text-xs font-bold uppercase tracking-[0.14em] text-[var(--text-link)]">Workspace</p>
-            <h2 className="mt-3 max-w-[18ch] font-display text-3xl font-bold tracking-[-0.035em] text-[var(--text-primary)] sm:text-4xl">
-              Welcome back, {user.name.split(' ')[0]}.
-            </h2>
-            <p className="mt-3 max-w-[58ch] text-sm leading-relaxed text-[var(--text-secondary)] sm:text-base">
-              Choose a workflow below. Each tool keeps Shopify changes reviewable before anything is written.
-            </p>
-
-            {canUpload ? (
-              <Link
-                href="/dashboard"
-                className="mt-6 inline-flex min-h-11 items-center gap-2 rounded-lg bg-[var(--brand-primary)] px-5 text-sm font-bold text-[var(--primary-foreground)] shadow-[var(--shadow-xs)] transition-[transform,background-color] duration-200 hover:bg-[var(--brand-hover)] active:scale-[0.98] focus-visible:outline-none focus-visible:ring-2 focus-visible:ring-[var(--ring)] focus-visible:ring-offset-2"
-              >
-                <Upload className="h-4 w-4" aria-hidden="true" />
-                Start catalog upload
-              </Link>
-            ) : (
-              <Link
-                href="/graphic"
-                className="mt-6 inline-flex min-h-11 items-center gap-2 rounded-lg bg-[var(--brand-primary)] px-5 text-sm font-bold text-[var(--primary-foreground)] focus-visible:outline-none focus-visible:ring-2 focus-visible:ring-[var(--ring)] focus-visible:ring-offset-2"
-              >
-                <ImageIcon className="h-4 w-4" aria-hidden="true" />
-                Manage product images
-              </Link>
-            )}
+    <div data-home-layout="workspace-directory" className="space-y-6">
+      <PageHero
+        glyph="home"
+        kicker={`Workspace · ${today}`}
+        title={`${greeting}, ${user.name.split(' ')[0]}.`}
+        text="Every product's journey through the Lister: a sheet becomes drafts, gets colours, images and a size chart, then goes live. Every Shopify write is previewed and confirmed first."
+        actions={<>
+          {canUpload
+            ? <Link href="/dashboard" className="k-btn k-btn--y">Start catalog upload</Link>
+            : <Link href="/graphic" className="k-btn k-btn--y">Manage product images</Link>}
+          <Link href="/changelog" className="k-btn">Open change log</Link>
+        </>}
+        art={facts.catalog && (
+          <div className="grid grid-cols-3 gap-2 rounded-[18px] border border-dashed border-[var(--k-hero-line)] bg-[radial-gradient(120%_140%_at_50%_0%,var(--k-cream-3),var(--k-cream-4)_70%)] p-3 sm:gap-3 sm:p-[18px]">
+            {facts.catalog.coverage.map((c, i) => (
+              <CoverRing key={c.label} value={c.pct} label={c.label} sub={`${n(c.mapped)} mapped`} size={88}
+                color={['#A16207', 'var(--k-rust)', 'var(--k-green)'][i]} delayMs={i * 140} />
+            ))}
           </div>
+        )}
+      />
 
-          <div className="border-t border-[var(--border-soft)] bg-[var(--bg-page-alt)] p-5 sm:p-7 lg:border-l lg:border-t-0 lg:p-8">
-            <p className="text-xs font-bold text-[var(--text-secondary)]">{canUpload ? 'Catalog upload flow' : 'Image workflow'}</p>
-            <ol className="mt-5 space-y-4" aria-label={canUpload ? 'Catalog upload flow' : 'Image workflow'}>
-              {primaryFlow.map(({ icon: Icon, title, detail }, index) => (
-                <li key={title} className="flex items-start gap-3">
-                  <span className="flex h-9 w-9 shrink-0 items-center justify-center rounded-lg border border-[var(--border-warm)] bg-[var(--bg-white)] text-[var(--text-link)]">
-                    <Icon className="h-4 w-4" aria-hidden="true" />
-                  </span>
-                  <span>
-                    <span className="block text-sm font-bold text-[var(--text-primary)]"><span className="mr-2 font-mono text-xs text-[var(--text-tertiary)]">0{index + 1}</span>{title}</span>
-                    <span className="mt-0.5 block text-xs leading-relaxed text-[var(--text-tertiary)]">{detail}</span>
-                  </span>
+      {stats.length > 0 && <StatStrip label="Catalogue" items={stats} />}
+
+      <StickyTabs items={[
+        { id: 'tools', label: 'All tools' },
+        { id: 'attention', label: 'Needs attention', count: attention.length || undefined },
+        { id: 'tonight', label: 'Tonight' },
+      ]} />
+
+      <div className="flex flex-wrap items-start gap-[18px]">
+        <div id="tools" className="flex min-w-0 scroll-mt-16 flex-col gap-[18px]" style={{ flex: '999 1 560px' }}>
+          {GROUPS.map(g => {
+            const list = tools.filter(g.has)
+            if (!list.length) return null
+            return (
+              <section key={g.title} className="flex flex-col gap-[10px]">
+                <h2 className="m-0 flex items-center gap-[10px]">
+                  <span className="k-cap">{g.title}</span>
+                  <span className="h-px flex-1 bg-[var(--k-line-3)]" />
+                  <span className="text-[12px] font-normal text-[var(--k-mute-2)]">{list.length} tool{list.length === 1 ? '' : 's'}</span>
+                </h2>
+                <div className="grid grid-cols-2 gap-3 md:grid-cols-[repeat(auto-fill,minmax(230px,1fr))]">
+                  {list.map(t => (
+                    <InstTile key={t.id} href={t.href} glyph={t.glyph} name={t.label} does={DOES[t.id]}
+                      fact={toolFact(t.id, facts)} tone={g.tone} delayMs={delay++ * 40} />
+                  ))}
+                </div>
+              </section>
+            )
+          })}
+        </div>
+
+        <aside className="flex min-w-0 flex-col gap-4" style={{ flex: '1 1 320px' }}>
+          <Panel id="attention" className="scroll-mt-16" glyph="alert" title="Needs attention" sub="Live counts — tap one to go there">
+            {attention.length ? (
+              <div className="flex flex-col gap-2">
+                {attention.map(a => (
+                  <Link key={a.what} href={a.href} className="k-row k-hl">
+                    <span className="min-w-[40px] text-right text-[22px] font-extrabold tabular-nums text-[var(--k-rust)]">{n(a.count)}</span>
+                    <span className="flex min-w-0 flex-1 flex-col gap-0.5">
+                      <span className="text-[13.5px] font-bold">{a.what}</span>
+                      <span className="text-[12px] text-[var(--k-mute-2)]">{a.where}</span>
+                    </span>
+                    <svg width="14" height="14" viewBox="0 0 24 24" fill="none" stroke="var(--k-sand)" strokeWidth="2.4" strokeLinecap="round" aria-hidden="true"><path d="M9 6l6 6-6 6" /></svg>
+                  </Link>
+                ))}
+              </div>
+            ) : (
+              <Status>Nothing needs attention right now</Status>
+            )}
+          </Panel>
+
+          <Panel id="tonight" className="scroll-mt-16" soft glyph="alarm" title="Tonight, 2:00 AM IST" sub={`Nightly job · ${NIGHTLY.length} tasks, one after another`}>
+            <ol className="m-0 flex list-none flex-col gap-2 p-0">
+              {NIGHTLY.map((t, i) => (
+                <li key={t} className="flex items-center gap-[10px] text-[13px] font-bold">
+                  <span className="inline-flex h-6 w-6 flex-none items-center justify-center rounded-full border-[1.6px] border-[var(--k-ink)] bg-[var(--k-paper)] text-[11px] font-extrabold">{i + 1}</span>
+                  {t}
+                  <span className="h-px flex-1 border-t-[1.5px] border-dotted border-[var(--k-line-hover)]" />
+                  {i === 0 && <span className="text-[11.5px] font-semibold text-[var(--k-mute-2)]">2:00 AM</span>}
                 </li>
               ))}
             </ol>
-          </div>
-        </div>
-      </section>
-
-      <div className="grid gap-5 lg:grid-cols-2">
-        {(['create', 'catalog'] as const).map(group => {
-          const tools = visible.filter(tool => tool.group === group)
-          if (!tools.length) return null
-          return (
-            <section key={group} className="rounded-2xl border border-[var(--border-primary)] bg-[var(--bg-white)] px-5 py-5 shadow-[var(--shadow-xs)] sm:px-7">
-              <div className="flex items-baseline justify-between gap-3">
-                <h2 className="font-display text-lg font-bold text-[var(--text-primary)]">{group === 'create' ? 'Create and launch' : 'Manage catalog'}</h2>
-                <span className="font-mono text-xs text-[var(--text-tertiary)]">{tools.length} tools</span>
-              </div>
-              <ul className="mt-2" aria-label={group === 'create' ? 'Create and launch tools' : 'Catalog tools'}>
-                {tools.map(tool => <ToolRow key={tool.href} tool={tool} />)}
-              </ul>
-            </section>
-          )
-        })}
+            {can('/subpages') && (
+              <Link href="/subpages" className="mt-2 inline-flex min-h-[44px] items-center text-[13px] font-extrabold text-[var(--k-brown)] no-underline">See the nightly sub-page runs →</Link>
+            )}
+          </Panel>
+        </aside>
       </div>
-
-      {visible.some(tool => tool.group === 'operations') && (
-        <section className="rounded-2xl border border-[var(--border-primary)] bg-[var(--bg-white)] px-5 py-5 shadow-[var(--shadow-xs)] sm:px-7">
-          <h2 className="font-display text-lg font-bold text-[var(--text-primary)]">Operations</h2>
-          <ul className="mt-2 grid gap-x-8 md:grid-cols-2" aria-label="Operations tools">
-            {visible.filter(tool => tool.group === 'operations').map(tool => <ToolRow key={tool.href} tool={tool} />)}
-          </ul>
-        </section>
-      )}
     </div>
   )
 }

@@ -3,7 +3,8 @@
 import { useEffect, useRef } from 'react'
 import { useWizard } from '@/context/wizard'
 import type { UploadOutcome } from '@/context/wizard'
-import Card from '@/components/ui/Card'
+import { Panel } from '@/components/kit'
+import { Tiles } from './Tiles'
 import { Button, StatusPill } from '@/components/ui'
 import { motion } from 'framer-motion'
 import { listRow, gridContainer } from '@/lib/motion'
@@ -106,32 +107,14 @@ export default function StepResults() {
 
   return (
     <div ref={cardRef}>
-    <Card icon={<FileSpreadsheet className="w-5 h-5" aria-hidden="true" />} title="Upload results" subtitle="Review each product outcome, retry failures, or export the run.">
+    <Panel glyph="check" title="Upload results" sub="Review each product outcome, retry failures, or export the run.">
 
-      {/* Stats grid — glass summary cards */}
-      <motion.div
-        variants={gridContainer(4)}
-        initial="hidden"
-        animate="visible"
-        className="grid grid-cols-2 sm:grid-cols-4 gap-3 mb-6"
-      >
-        {[
-          { label: 'Created', value: s, color: 'var(--success-text)', bg: 'var(--success-bg)',  border: 'color-mix(in srgb, var(--success-mid) 25%, transparent)' },
-          { label: 'Partial', value: p, color: 'var(--warning-text)', bg: 'var(--warning-bg)',  border: 'var(--warning-border)' },
-          { label: 'Failed',  value: e, color: 'var(--error-text)', bg: 'var(--error-bg)', border: 'color-mix(in srgb, var(--error-mid) 25%, transparent)' },
-          { label: 'Total',   value: outcomes.length, color: 'var(--text-primary)', bg: 'var(--bg-muted)', border: 'var(--border-primary)' },
-        ].map(({ label, value, color, bg, border }) => (
-          <motion.div
-            key={label}
-            variants={listRow}
-            className="rounded-xl p-3 text-center border"
-            style={{ background: bg, borderColor: border }}
-          >
-            <div className="text-2xl font-bold tabular-nums font-mono" style={{ color }}>{value}</div>
-            <div className="text-xs mt-0.5 font-medium" style={{ color: 'var(--text-tertiary)' }}>{label}</div>
-          </motion.div>
-        ))}
-      </motion.div>
+      <Tiles className="mb-6" items={[
+        { label: 'Created', value: s, tone: s > 0 ? 'ok' : undefined },
+        { label: 'Partial', value: p, tone: p > 0 ? 'warn' : undefined },
+        { label: 'Failed', value: e, tone: e > 0 ? 'bad' : undefined },
+        { label: 'Total', value: outcomes.length },
+      ]} />
 
       {/* Google Sheets chip */}
       {sheetLog && (
@@ -288,7 +271,7 @@ export default function StepResults() {
           Upload another file
         </Button>
       </div>
-    </Card>
+    </Panel>
     </div>
   )
 }

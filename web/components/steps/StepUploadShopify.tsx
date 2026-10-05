@@ -7,14 +7,14 @@ import { suggestTags } from '@/lib/enrichment'
 import { familyCodeFromTags, type FamilySyncResult } from '@/lib/family-variants'
 import type { UploadRun, UploadRunProduct } from '@/lib/upload-history'
 import { loadTaxonomyIndex, type TaxonomyIndex } from '@/lib/taxonomy-index'
-import Card from '@/components/ui/Card'
+import { Panel } from '@/components/kit'
 import { Button } from '@/components/ui'
 import { Modal } from '@/components/ui/Modal'
 import PublishProgress from './PublishProgress'
 import VariantRow from './VariantRow'
 import { parseSkuMap, DEFAULT_TEMPLATE_SUFFIX } from '@/lib/product-payload'
 import { motion, AnimatePresence } from 'framer-motion'
-import { AlertTriangle, CheckCircle2, Link2, Loader2, PackageCheck } from 'lucide-react'
+import { AlertTriangle, CheckCircle2, Link2, Loader2 } from 'lucide-react'
 
 /**
  * One colour family created by the batch: the products it just made (sheet
@@ -411,11 +411,11 @@ export default function StepUploadShopify() {
   }
 
   return (
-    <Card icon={<PackageCheck className="w-5 h-5" aria-hidden="true" />} title="Publish to Shopify" subtitle="Creates draft products only after duplicate checks and confirmation.">
+    <Panel glyph="box" title="Publish to Shopify" sub="Creates draft products only after duplicate checks and confirmation.">
 
-      <div className="mb-5 flex flex-wrap items-center justify-between gap-2 rounded-lg border border-[var(--border-primary)] bg-[var(--brand-tint)] px-3 py-2.5">
+      <div className="mb-5 flex flex-wrap items-center justify-between gap-2 rounded-[14px] border border-[var(--k-line-2)] bg-[var(--k-cream-4)] px-3 py-2.5">
         <div>
-          <p className="text-sm font-semibold text-[var(--text-primary)]">{state.filename}</p>
+          <p className="break-all font-[family-name:var(--k-mono)] text-[13px] font-medium text-[var(--text-primary)]">{state.filename}</p>
           <p className="text-xs text-[var(--text-secondary)]">Validated and ready for duplicate checks</p>
         </div>
         <span className="text-xs font-mono tabular-nums text-[var(--text-secondary)]">{total} products</span>
@@ -694,7 +694,7 @@ export default function StepUploadShopify() {
           </motion.div>
         )}
       </AnimatePresence>
-    </Card>
+    </Panel>
   )
 }
 

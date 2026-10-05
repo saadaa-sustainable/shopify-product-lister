@@ -1,8 +1,6 @@
 'use client'
 
 import { AnimatePresence } from 'framer-motion'
-import { Input } from '@/components/ui/Input'
-import { Button } from '@/components/ui/Button'
 import { ProgressPanel } from './ProgressPanel'
 import type { TransformSettings } from './types'
 
@@ -23,16 +21,16 @@ interface Props {
 }
 
 const FIELDS: { label: string; key: keyof TransformSettings; placeholder: string }[] = [
-  { label: 'Type Suffix', key: 'productTypeSuffix', placeholder: 'price test' },
-  { label: 'Add Tag', key: 'tagSuffix', placeholder: 'price-test' },
-  { label: 'URL Suffix', key: 'urlSuffix', placeholder: '-2' },
-  { label: 'New Price', key: 'newPrice', placeholder: '999' },
+  { label: 'Type suffix', key: 'productTypeSuffix', placeholder: 'price test' },
+  { label: 'Add tag', key: 'tagSuffix', placeholder: 'price-test' },
+  { label: 'URL suffix', key: 'urlSuffix', placeholder: '-2' },
+  { label: 'New price (₹)', key: 'newPrice', placeholder: '999' },
 ]
 
 /**
- * Duplicator transform settings form. Pure presentation — `transform` value
- * and all handlers come from the page. The transform payload itself is sent to
- * Shopify by the page's runDuplicate(); nothing here mutates it beyond onChange.
+ * Duplicator transform settings. Pure presentation — `transform` value and all handlers
+ * come from the page. The transform payload itself is sent to Shopify by the page's
+ * runDuplicate(); nothing here mutates it beyond onChange.
  */
 export function TransformForm({
   transform,
@@ -50,51 +48,29 @@ export function TransformForm({
 }: Props) {
   const hasTab = !!transform.sheetTabName.trim()
   return (
-    <div className="p-3 sm:p-4 rounded-xl border space-y-3 sm:space-y-4" style={{ background: 'var(--bg-surface)', borderColor: 'var(--border-soft)' }}>
-      <div>
-        <h3 className="text-xs sm:text-sm font-semibold" style={{ color: 'var(--text-primary)' }}>Transform Settings</h3>
-        <p className="text-xs mt-1" style={{ color: 'var(--text-tertiary)' }}>These settings apply only to duplicated products.</p>
-      </div>
-
-      <div className="grid grid-cols-2 gap-2 sm:gap-4">
+    <div className="flex flex-col gap-3">
+      <div className="grid grid-cols-2 gap-3">
         {FIELDS.map(({ label, key, placeholder }) => (
-          <div key={key}>
-            <label className="block text-xs font-medium mb-1" style={{ color: 'var(--text-secondary)' }}>{label}</label>
-            <Input
-              type="text"
-              value={transform[key]}
-              onChange={e => onChange({ [key]: e.target.value })}
-              placeholder={placeholder}
-              className="w-full text-xs sm:text-sm"
-            />
-          </div>
+          <label key={key} className="flex min-w-0 flex-col gap-[6px]">
+            <span className="k-cap">{label}</span>
+            <input type="text" value={transform[key]} onChange={e => onChange({ [key]: e.target.value })} placeholder={placeholder} className="k-field" />
+          </label>
         ))}
-        <div className="col-span-2">
-          <label className="block text-xs font-medium mb-1" style={{ color: 'var(--text-secondary)' }}>Sheet Tab Name *</label>
-          <Input
-            type="text"
-            value={transform.sheetTabName}
-            onChange={e => onChange({ sheetTabName: e.target.value })}
-            placeholder="e.g. SDRST"
-            className="w-full text-xs sm:text-sm"
-            aria-required
-          />
-          <p className="text-xs mt-0.5 sm:mt-1" style={{ color: 'var(--text-tertiary)' }}>Required</p>
-        </div>
+        <label className="col-span-2 flex flex-col gap-[6px]">
+          <span className="k-cap">Sheet tab name *</span>
+          <input type="text" value={transform.sheetTabName} onChange={e => onChange({ sheetTabName: e.target.value })} placeholder="e.g. SDRST" className="k-field" aria-required />
+        </label>
       </div>
 
-      <div className="flex justify-end pt-1 sm:pt-2">
-        <Button
-          variant="primary"
-          size="md"
-          onClick={onSubmit}
-          loading={duplicating}
-          disabled={!hasTab}
-          className="w-full sm:w-auto"
-        >
-          {duplicating ? 'Duplicating…' : `Duplicate ${selectedCount}`}
-        </Button>
+      <div className="flex flex-col gap-1 rounded-[14px] border border-[var(--k-line-2)] bg-[var(--k-cream-4)] px-[14px] py-3 text-[12.5px] text-[var(--k-ink-3)]">
+        <span className="font-extrabold text-[var(--k-ink)]">What happens</span>
+        <span>{selectedCount} draft{selectedCount === 1 ? ' is' : 's are'} created. Compare-at becomes base price × 2. Original → new URLs go to the sheet tab.</span>
       </div>
+
+      <button type="button" onClick={onSubmit} disabled={!hasTab || duplicating || !selectedCount} aria-busy={duplicating} className="k-btn k-btn--y w-full">
+        {duplicating ? 'Duplicating…' : selectedCount ? `Duplicate ${selectedCount}` : 'Select products to duplicate'}
+      </button>
+      {!hasTab && selectedCount > 0 && <span className="text-[12px] text-[var(--k-mute)]">Add a sheet tab name to continue.</span>}
 
       <AnimatePresence>
         {duplicating && (

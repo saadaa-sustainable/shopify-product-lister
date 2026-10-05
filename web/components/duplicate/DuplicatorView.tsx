@@ -1,11 +1,7 @@
 'use client'
 
-import { motion, AnimatePresence } from 'framer-motion'
-import { X, Check, FileText } from 'lucide-react'
-import { Button } from '@/components/ui/Button'
-import { Checkbox } from '@/components/ui/Checkbox'
-import { Tag } from '@/components/ui/Tag'
-import { EmptyState } from '@/components/ui/EmptyState'
+import { X, Check } from 'lucide-react'
+import { Glyph, Panel, Status } from '@/components/kit'
 import { ProductGrid } from './ProductGrid'
 import { TransformForm } from './TransformForm'
 import type { Product, TransformSettings, DuplicateBatch } from './types'
@@ -17,7 +13,6 @@ interface Props {
   duplicateResult: { success: number; failed: number; sheetTab?: string; errors?: string[] } | null
   // transform form
   transform: TransformSettings
-  showTransform: boolean
   duplicating: boolean
   dupePct: number
   currentProductName: string
@@ -32,20 +27,20 @@ interface Props {
   // handlers
   onToggleSelect: (gid: string) => void
   onToggleSelectAll: () => void
-  onToggleShowTransform: () => void
+  onClearSelection: () => void
   onTransformChange: (updates: Partial<TransformSettings>) => void
   onConfigureSubmit: () => void
   onOpenBatch: (batch: DuplicateBatch) => void
 }
 
-/** Product-duplicator mode UI. Pure presentation — page owns all state/fetches. */
+/** Product-duplicator UI: results grid + sticky transform panel, batches, and a sticky
+ *  selection bar. Pure presentation — page owns all state/fetches. */
 export function DuplicatorView({
   products,
   selected,
   error,
   duplicateResult,
   transform,
-  showTransform,
   duplicating,
   dupePct,
   currentProductName,
@@ -58,24 +53,47 @@ export function DuplicatorView({
   loadingBatches,
   onToggleSelect,
   onToggleSelectAll,
-  onToggleShowTransform,
+  onClearSelection,
   onTransformChange,
   onConfigureSubmit,
   onOpenBatch,
 }: Props) {
+  const allOn = selected.size === products.length && products.length > 0
+
+  const batchPanel = (
+    <Panel soft glyph="copy" title="Duplicate batches" sub="Each batch lists original → new URLs from its sheet tab. Open one to check it."
+      actions={!loadingBatches && batches.length > 0 ? <span className="text-[12.5px] text-[var(--k-mute)]">{batches.length}</span> : undefined}>
+      {loadingBatches ? (
+        <Status tone="muted">Loading batches…</Status>
+      ) : batches.length === 0 ? (
+        <Status tone="muted">No batches yet</Status>
+      ) : (
+        <div className="grid grid-cols-2 gap-[10px] md:grid-cols-[repeat(auto-fill,minmax(200px,1fr))]">
+          {batches.map((b, i) => (
+            <button key={i} type="button" onClick={() => onOpenBatch(b)} className="k-row k-hl flex-col !items-start !gap-1 text-left">
+              <span className="flex items-center gap-2 text-[13.5px] font-bold"><Glyph kind="sheet" size={18} /><span className="break-all">{b.tabName}</span></span>
+              <span className="text-[12.5px] tabular-nums text-[var(--k-mute)]">{b.count} products</span>
+              <span className="text-[12.5px] font-bold tabular-nums text-[var(--k-brown)]">₹{b.originalPrice} → ₹{b.newPrice}</span>
+            </button>
+          ))}
+        </div>
+      )}
+    </Panel>
+  )
+
   return (
     <>
       {error && (
-        <div className="px-4 py-3 rounded-lg text-sm flex items-center gap-2" role="alert" style={{ background: 'var(--error-bg)', color: 'var(--error-text)' }}>
-          <X className="w-4 h-4 flex-shrink-0" aria-hidden="true" />
+        <div className="flex items-center gap-2 rounded-[14px] px-4 py-3 text-sm" role="alert" style={{ background: 'var(--error-bg)', color: 'var(--error-text)' }}>
+          <X className="h-4 w-4 flex-shrink-0" aria-hidden="true" />
           <span>{error}</span>
         </div>
       )}
 
       {duplicateResult && (
         <div className="space-y-2">
-          <div className="px-4 py-3 rounded-lg text-sm flex items-start gap-2" style={{ background: 'var(--success-bg)', color: 'var(--success-text)', fontVariantNumeric: 'tabular-nums' }}>
-            <Check className="w-4 h-4 flex-shrink-0 mt-0.5" aria-hidden="true" />
+          <div className="flex items-start gap-2 rounded-[14px] px-4 py-3 text-sm font-bold tabular-nums" style={{ background: 'color-mix(in srgb, var(--k-green) 14%, var(--k-paper))', color: 'var(--k-green)' }}>
+            <Check className="mt-0.5 h-4 w-4 flex-shrink-0" aria-hidden="true" />
             <span>
               Duplicated {duplicateResult.success} product(s) as draft.
               {duplicateResult.failed > 0 && ` ${duplicateResult.failed} failed.`}
@@ -83,9 +101,9 @@ export function DuplicatorView({
             </span>
           </div>
           {duplicateResult.errors && duplicateResult.errors.length > 0 && (
-            <div className="px-4 py-3 rounded-lg text-sm space-y-1" style={{ background: 'var(--error-bg)', color: 'var(--error-text)' }}>
+            <div className="space-y-1 rounded-[14px] px-4 py-3 text-sm" style={{ background: 'var(--error-bg)', color: 'var(--error-text)' }}>
               <p className="font-medium">Errors:</p>
-              <ul className="list-disc list-inside text-xs">
+              <ul className="list-inside list-disc text-xs">
                 {duplicateResult.errors.map((e, i) => <li key={i}>{e}</li>)}
               </ul>
             </div>
@@ -93,91 +111,55 @@ export function DuplicatorView({
         </div>
       )}
 
-      <div className="grid grid-cols-1 lg:grid-cols-3 gap-3 sm:gap-4 items-start">
-      {products.length > 0 && (
-        <div className="lg:col-span-2 solid-card p-4 sm:p-5 transition-transform duration-200 hover:-translate-y-0.5">
-          <div className="space-y-4">
-            <div className="flex items-center justify-between flex-wrap gap-2">
-              <div className="flex items-center gap-3">
-                <Checkbox
-                  checked={selected.size === products.length && products.length > 0}
-                  onChange={onToggleSelectAll}
-                  aria-label="Select all products"
-                />
-                <span className="text-sm font-medium" style={{ color: 'var(--text-primary)', fontVariantNumeric: 'tabular-nums' }}>
-                  {products.length} product(s){selected.size > 0 && `, ${selected.size} selected`}
-                </span>
-              </div>
-              <Button
-                variant={selected.size ? 'primary' : 'secondary'}
-                size="md"
-                onClick={onToggleShowTransform}
-                disabled={!selected.size}
-              >
-                {showTransform ? 'Hide Settings' : `Configure Duplicate (${selected.size})`}
-              </Button>
+      {products.length > 0 ? (
+        <div className="flex flex-wrap items-start gap-[18px]">
+          <section className="flex min-w-0 flex-col gap-3" style={{ flex: '999 1 520px' }} aria-label="Search results">
+            <div className="flex flex-wrap items-center gap-[10px]">
+              <span className="k-cap">{products.length} product{products.length === 1 ? '' : 's'}</span>
+              <span className="h-px flex-1 bg-[var(--k-line-3)]" />
+              <button type="button" onClick={onToggleSelectAll} aria-pressed={allOn} className="k-btn">
+                {allOn ? 'Clear all' : 'Select all'}
+              </button>
+              <span className="text-[12.5px] font-bold tabular-nums">{selected.size} selected</span>
             </div>
-
-            <AnimatePresence initial={false}>
-              {showTransform && selected.size > 0 && (
-                <motion.div
-                  initial={{ opacity: 0, y: 6 }}
-                  animate={{ opacity: 1, y: 0 }}
-                  exit={{ opacity: 0, y: -6 }}
-                  transition={{ duration: 0.2, ease: [0.22, 1, 0.36, 1] }}
-                >
-                  <TransformForm
-                    transform={transform}
-                    duplicating={duplicating}
-                    pct={dupePct}
-                    currentProductName={currentProductName}
-                    phaseMessage={phaseMessage}
-                    doneProducts={doneProducts}
-                    duplicatingTotal={duplicatingTotal}
-                    currentPhase={currentPhase}
-                    phaseLabels={phaseLabels}
-                    selectedCount={selected.size}
-                    onChange={onTransformChange}
-                    onSubmit={onConfigureSubmit}
-                  />
-                </motion.div>
-              )}
-            </AnimatePresence>
-
             <ProductGrid products={products} activeSelected={selected} onToggle={onToggleSelect} />
-          </div>
+          </section>
+
+          <aside className="min-w-0 lg:sticky lg:top-16" style={{ flex: '1 1 320px' }}>
+            <Panel glyph="copy" title="Transform settings" sub="Apply only to the copies">
+              <TransformForm
+                transform={transform}
+                duplicating={duplicating}
+                pct={dupePct}
+                currentProductName={currentProductName}
+                phaseMessage={phaseMessage}
+                doneProducts={doneProducts}
+                duplicatingTotal={duplicatingTotal}
+                currentPhase={currentPhase}
+                phaseLabels={phaseLabels}
+                selectedCount={selected.size}
+                onChange={onTransformChange}
+                onSubmit={onConfigureSubmit}
+              />
+            </Panel>
+          </aside>
+        </div>
+      ) : null}
+
+      {/* Below the results + settings (not inside the results column), so on phones the
+          transform settings come straight after the grid. */}
+      {batchPanel}
+
+      {selected.size > 0 && (
+        <div className="sticky bottom-4 z-10 mx-auto flex w-fit max-w-full items-center gap-3 rounded-[16px] border border-[var(--k-line-hover)] bg-[var(--k-paper)] py-2 pl-[18px] pr-2 shadow-[0_18px_36px_-18px_rgba(140,90,43,.55)]">
+          <span className="whitespace-nowrap text-[14px] font-bold">
+            <span className="mr-1.5 inline-flex h-6 min-w-6 items-center justify-center rounded-full bg-[#161513] px-1.5 font-extrabold text-[#F0C61E]">{selected.size}</span>
+            selected
+          </span>
+          <button type="button" onClick={onClearSelection} className="k-btn !border-transparent">Clear</button>
+          <button type="button" onClick={onConfigureSubmit} disabled={duplicating} className="k-btn k-btn--y">Duplicate {selected.size}</button>
         </div>
       )}
-
-      {/* Batches (side tile) */}
-      <div className={`solid-card p-4 sm:p-5 transition-transform duration-200 hover:-translate-y-0.5 ${products.length > 0 ? 'lg:col-span-1' : 'lg:col-span-3'}`}>
-        <h2 className="font-semibold text-xs sm:text-base mb-0.5" style={{ color: 'var(--text-primary)' }}>Duplicate Batches</h2>
-        <p className="text-xs mb-3" style={{ color: 'var(--text-tertiary)' }}>Open a batch to view its sheet content.</p>
-        {loadingBatches ? (
-          <p className="text-sm" style={{ color: 'var(--text-tertiary)' }}>Loading…</p>
-        ) : batches.length === 0 ? (
-          <EmptyState title="No duplicate batches yet" hint="Duplicated batches will appear here once you run a duplicate." />
-        ) : (
-          <div className="grid grid-cols-2 sm:grid-cols-2 lg:grid-cols-1 gap-2 sm:gap-3">
-            {batches.map((b, i) => (
-              <button
-                key={i}
-                onClick={() => onOpenBatch(b)}
-                className="text-left p-2 sm:p-3 rounded-xl border cursor-pointer transition-transform hover:-translate-y-0.5 active:scale-[0.98]"
-                style={{ borderColor: 'var(--border-soft)', background: 'var(--bg-white)' }}
-              >
-                <div className="flex items-center gap-1.5 mb-1">
-                  <FileText className="w-4 h-4 flex-shrink-0" aria-hidden="true" />
-                  <p className="text-xs sm:text-sm font-semibold truncate" style={{ color: 'var(--text-primary)' }}>{b.tabName}</p>
-                </div>
-                <p className="text-xs sm:text-sm" style={{ color: 'var(--text-tertiary)', fontVariantNumeric: 'tabular-nums' }}>{b.count} products</p>
-                <p className="text-xs sm:text-sm mt-0.5" style={{ color: 'var(--text-link)', fontVariantNumeric: 'tabular-nums' }}>₹{b.originalPrice} to ₹{b.newPrice}</p>
-              </button>
-            ))}
-          </div>
-        )}
-      </div>
-      </div>
     </>
   )
 }

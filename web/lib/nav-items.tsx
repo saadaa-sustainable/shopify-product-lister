@@ -26,7 +26,7 @@ export const NAV_ITEMS: NavItem[] = [
   { href: '/changelog',       label: 'Change log',    id: 'changelog',       roles: ['admin', 'uploader', 'graphic'], group: 'Home',      icon: History, glyph: 'log' },
   { href: '/dashboard',       label: 'Upload',        id: 'dashboard',       roles: ['admin', 'uploader'],            group: 'Create',    icon: Upload, glyph: 'sheet' },
   { href: '/duplicate',       label: 'Duplicate',     id: 'duplicate',       roles: ['admin', 'uploader'],            group: 'Create',    icon: Copy, glyph: 'copy' },
-  { href: '/color-launch',    label: 'New Color Launch Listing', id: 'color-launch', roles: ['admin', 'uploader'],   group: 'Create',    icon: Sparkles, glyph: 'spark' },
+  { href: '/color-launch',    label: 'New Color Launch', id: 'color-launch', roles: ['admin', 'uploader'],   group: 'Create',    icon: Sparkles, glyph: 'spark' },
   { href: '/collections',     label: 'Collections',   id: 'collections',     roles: ['admin', 'uploader'],            group: 'Catalog',   icon: Library, glyph: 'folder' },
   { href: '/colors',          label: 'Colors',        id: 'colors',          roles: ['admin', 'uploader', 'graphic'], group: 'Catalog',   icon: Palette, glyph: 'swatch' },
   { href: '/graphic',         label: 'Images',        id: 'graphic',         roles: ['admin', 'graphic'],             group: 'Catalog',   icon: ImageIcon, glyph: 'image' },

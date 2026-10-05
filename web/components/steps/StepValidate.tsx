@@ -3,10 +3,11 @@
 import React, { useState } from 'react'
 import { useWizard } from '@/context/wizard'
 import type { ValidationResult } from '@/context/wizard'
-import Card from '@/components/ui/Card'
+import { Panel } from '@/components/kit'
+import { Tiles } from './Tiles'
 import { Button, Input, StatusPill, EmptyState } from '@/components/ui'
 import { motion, AnimatePresence } from 'framer-motion'
-import { FileSpreadsheet, Search, Inbox, Pencil } from 'lucide-react'
+import { FileSpreadsheet, Inbox, Pencil } from 'lucide-react'
 
 const EASE_OUT: [number, number, number, number] = [0.22, 1, 0.36, 1]
 
@@ -77,11 +78,11 @@ export default function StepValidate() {
   const errCount = val ? val.length - okCount : 0
 
   return (
-    <Card icon={<Search className="w-5 h-5" aria-hidden="true" />} title="Validate products" subtitle="Read-only checks against your live Shopify store. No products are changed.">
+    <Panel glyph="search" title="Validate products" sub="Read-only checks against your live Shopify store. No products are changed.">
 
-      <div className="mb-4 flex items-center gap-3 rounded-lg border border-[var(--border-primary)] bg-[var(--bg-muted)] px-3 py-2.5">
+      <div className="mb-4 flex items-center gap-3 rounded-[14px] border border-[var(--k-line-2)] bg-[var(--k-cream-4)] px-3 py-2.5">
         <FileSpreadsheet className="h-4 w-4 shrink-0 text-[var(--text-link)]" aria-hidden="true" />
-        <p className="min-w-0 flex-1 truncate text-sm font-medium text-[var(--text-primary)]">{state.filename}</p>
+        <p className="min-w-0 flex-1 break-all font-[family-name:var(--k-mono)] text-[13px] font-medium text-[var(--text-primary)]">{state.filename}</p>
         <span className="shrink-0 text-xs font-mono tabular-nums text-[var(--text-tertiary)]">{state.rows.length} rows</span>
       </div>
 
@@ -159,42 +160,15 @@ export default function StepValidate() {
           )}
 
           {/* Summary */}
+          <Tiles className="mb-3" items={[
+            { label: 'Valid', value: okCount, tone: okCount > 0 ? 'ok' : undefined },
+            // Zero issues is good news — colouring it red reads as an alarm.
+            { label: 'Issues', value: errCount, tone: errCount > 0 ? 'bad' : undefined },
+            // Already in Shopify: the Publish step blocks on these, so they are not "valid to upload".
+            { label: 'Already in Shopify', value: existing.length, tone: existing.length > 0 ? 'warn' : undefined },
+            { label: 'Total', value: val.length },
+          ]} />
           <div className="mb-5 flex flex-wrap items-center gap-2">
-            {[
-              { label: 'Valid',  value: okCount,    tone: okCount  > 0 ? 'success' : 'neutral' },
-              // Zero issues is good news — colouring it red reads as an alarm.
-              { label: 'Issues', value: errCount,   tone: errCount > 0 ? 'error' : 'neutral' },
-              // Already in Shopify: the Publish step blocks on these, so they are not "valid to upload".
-              { label: 'Already in Shopify', value: existing.length, tone: existing.length > 0 ? 'warning' : 'neutral' },
-              { label: 'Total',  value: val.length, tone: 'neutral' },
-            ].map(({ label, value, tone }, idx) => (
-              <motion.div
-                key={label}
-                initial={{ opacity: 0, y: 6 }}
-                animate={{ opacity: 1, y: 0 }}
-                transition={{ delay: idx * 0.04, duration: 0.2, ease: EASE_OUT }}
-                className="inline-flex items-baseline gap-2 rounded-lg border px-3 py-1.5"
-                style={{
-                  background: tone === 'success' ? 'var(--success-bg)' : tone === 'error' ? 'var(--error-bg)' : tone === 'warning' ? 'var(--warning-bg)' : 'var(--bg-muted)',
-                  borderColor: tone === 'success'
-                    ? 'color-mix(in srgb, var(--success-mid) 25%, transparent)'
-                    : tone === 'error'
-                      ? 'color-mix(in srgb, var(--error-mid) 25%, transparent)'
-                      : tone === 'warning'
-                        ? 'color-mix(in srgb, var(--warning-mid) 35%, transparent)'
-                        : 'var(--border-primary)',
-                }}
-              >
-                <span
-                  className="font-mono text-base font-bold tabular-nums"
-                  style={{ color: tone === 'success' ? 'var(--success-text)' : tone === 'error' ? 'var(--error-text)' : tone === 'warning' ? 'var(--warning-text)' : 'var(--text-primary)' }}
-                >
-                  {value}
-                </span>
-                <span className="text-xs font-medium" style={{ color: 'var(--text-tertiary)' }}>{label}</span>
-              </motion.div>
-            ))}
-
             <div className="ml-auto flex gap-2">
               <Button variant="ghost" size="sm" className="text-xs" onClick={() => setAllCollapsed(false)}>
                 Expand all SKUs
@@ -439,6 +413,6 @@ export default function StepValidate() {
           </div>
         </motion.div>
       )}
-    </Card>
+    </Panel>
   )
 }

@@ -1,11 +1,11 @@
 import { WizardProvider } from '@/context/wizard'
-import Stepper from '@/components/Stepper'
 import AppShell from '@/components/AppShell'
-import { AnimatedMain, AnimatedStepper } from '@/components/AnimatedLayout'
+import { AnimatedMain } from '@/components/AnimatedLayout'
 import { getSessionUser } from '@/lib/auth'
 
 export default async function DashboardLayout({ children }: { children: React.ReactNode }) {
   const user = await getSessionUser()
+  // The page renders its own <PageHero> and the step journey (components/Stepper).
   return (
     <WizardProvider>
       {user ? (
@@ -14,13 +14,12 @@ export default async function DashboardLayout({ children }: { children: React.Re
           subtitle="Validate and publish Shopify drafts"
           user={user}
           current="dashboard"
-          belowHeader={<AnimatedStepper><Stepper /></AnimatedStepper>}
+          hideHeader
         >
           {children}
         </AppShell>
       ) : (
         <div className="min-h-screen flex flex-col app-canvas">
-          <AnimatedStepper><Stepper /></AnimatedStepper>
           <AnimatedMain>{children}</AnimatedMain>
         </div>
       )}

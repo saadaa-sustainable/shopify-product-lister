@@ -1,9 +1,9 @@
 'use client'
 
 import { useRef, useState } from 'react'
-import { ChevronDown, ChevronUp, ExternalLink, History, AlertTriangle, Users, Sparkles, Undo2, Rocket, ImagePlus } from 'lucide-react'
+import { ExternalLink, AlertTriangle, Users, Undo2, Rocket, ImagePlus } from 'lucide-react'
 import { Spinner } from '@/components/ui/Spinner'
-import { Button } from '@/components/ui/Button'
+import { Glyph, IdChip, Panel } from '@/components/kit'
 import type { LaunchRun } from '@/lib/color-launch-history'
 import type { LiveProduct } from '@/app/api/shopify/color-launch-history/route'
 
@@ -31,134 +31,139 @@ interface Props {
  *  live status), and the existing family members whose product_variants got rewritten. */
 export function ColorLaunchHistory({ history, products, storeBase, loading, busyRun, onUndo, onActivate, onUploadImage }: Props) {
   const [open, setOpen] = useState<string | null>(history[0]?.id ?? null)
+  // History arrives after mount; default to the newest run once it does.
+  const run = history.find(r => r.id === open) ?? history[0]
 
   return (
-    <section className="solid-card p-4 sm:p-5">
-      <div className="flex items-center justify-between gap-3 mb-3">
-        <h3 className="flex items-center gap-2 font-display text-[16px] font-bold" style={{ color: 'var(--text-primary)' }}><History className="w-4 h-4" /> Launch history</h3>
-        <span className="text-[13px]" style={{ color: 'var(--text-tertiary)' }}>{history.length} run{history.length === 1 ? '' : 's'}</span>
-      </div>
-      {loading ? (
-        <div className="flex items-center gap-2 text-sm" style={{ color: 'var(--text-tertiary)' }}><Spinner size={16} label="Loading history" /> Loading history…</div>
-      ) : history.length === 0 ? (
-        <p className="text-sm" style={{ color: 'var(--text-tertiary)' }}>No launches yet. Runs from now on are recorded here — what was created, what changed on existing products, and any errors.</p>
-      ) : (
-        <div className="space-y-2">
-          {history.map(run => {
-            const isOpen = open === run.id
-            const live = run.created.map(c => ({ ...c, live: products[c.id] }))
-            const deleted = live.filter(c => !c.live).length
-            return (
-              <div key={run.id} className="rounded-xl border" style={{ borderColor: 'var(--border-soft)' }}>
-                <button type="button" onClick={() => setOpen(isOpen ? null : run.id)} className="w-full flex flex-wrap items-center gap-x-3 gap-y-1 p-3 text-left">
-                  <div className="flex -space-x-1.5">
-                    {run.colors.slice(0, 6).map((c, i) => <span key={i} title={`${c.name}${c.group ? ` · ${c.group}` : ''}`} className="w-6 h-6 rounded-full border-2" style={{ background: c.value, borderColor: 'var(--bg-white)' }} />)}
-                  </div>
-                  <span className="text-sm font-semibold" style={{ color: 'var(--text-primary)' }}>
-                    {run.colors.map(c => c.name).join(', ')}
-                    {run.family && <span className="ml-2 text-xs font-mono px-1.5 py-0.5 rounded" style={{ background: 'var(--brand-tint)', color: 'var(--text-link)' }}>{run.family}</span>}
+    <div className="flex flex-col gap-3">
+      <Panel className="!p-0 overflow-hidden" aria-label="Launch history">
+        <div className="k-phead !mb-0 px-4 pb-3 pt-4">
+          <span className="k-chip"><Glyph kind="calendar" size={22} /></span>
+          <span className="k-phead-txt">
+            <h2 className="k-pt">Launch history</h2>
+            <span className="k-ps">{history.length ? `${history.length} run${history.length === 1 ? '' : 's'} · tap one to see it` : 'Every run is recorded here'}</span>
+          </span>
+        </div>
+        {loading ? (
+          <div className="flex items-center gap-2 border-t border-[var(--k-line-4)] px-4 py-3 text-sm text-[var(--k-mute)]"><Spinner size={16} label="Loading history" /> Loading history…</div>
+        ) : history.length === 0 ? (
+          <p className="m-0 border-t border-[var(--k-line-4)] px-4 py-3 text-[13px] text-[var(--k-mute)]">No launches yet. Runs from now on are recorded here — what was created, what changed on existing products, and any errors.</p>
+        ) : (
+          <div className="max-h-[420px] overflow-y-auto">
+            {history.map(r => {
+              const on = r.id === run?.id
+              const deleted = r.created.filter(c => !products[c.id]).length
+              return (
+                <button key={r.id} type="button" onClick={() => setOpen(r.id)} aria-pressed={on}
+                  className={`flex w-full flex-col gap-1 border-t border-[var(--k-line-4)] px-4 py-[13px] text-left ${on ? 'bg-[var(--k-cream-3)] shadow-[inset_3px_0_0_#F0C61E]' : 'hover:bg-[var(--k-hover)]'}`}>
+                  <span className="flex w-full items-center gap-2">
+                    <span className="flex">
+                      {r.colors.slice(0, 6).map((c, i) => <span key={i} title={c.name} className="inline-block h-[18px] w-[18px] rounded-full border-2 border-[var(--k-paper)] shadow-[inset_0_0_0_1px_rgba(22,21,19,.25)]" style={{ background: c.value, marginLeft: i ? -6 : 0 }} />)}
+                    </span>
+                    {r.family && <IdChip>{r.family}</IdChip>}
+                    <span className="ml-auto text-[12px] text-[var(--k-mute-2)]">{stamp(r.ts)}</span>
                   </span>
-                  <span className="text-xs" style={{ color: 'var(--text-tertiary)' }}>{stamp(run.ts)} · {run.user}</span>
-                  <span className="ml-auto flex items-center gap-2 text-xs" style={{ color: 'var(--text-secondary)', fontVariantNumeric: 'tabular-nums' }}>
-                    <span>{run.success} created</span>
-                    {run.failed > 0 && <span style={{ color: 'var(--error-text)' }}>{run.failed} failed</span>}
-                    {deleted > 0 && <span style={{ color: 'var(--error-text)' }}>{deleted} since deleted</span>}
-                    <span className="inline-flex items-center gap-1"><Users className="w-3.5 h-3.5" /> {run.familyUpdated.length}</span>
-                    {isOpen ? <ChevronUp className="w-4 h-4" /> : <ChevronDown className="w-4 h-4" />}
+                  <span className="text-[13.5px] font-bold">{r.colors.map(c => c.name).join(', ') || 'No colours'}</span>
+                  <span className="text-[12px] tabular-nums text-[var(--k-mute)]">
+                    {r.user} · {r.success} created · <span style={r.failed ? { color: 'var(--k-rust)' } : undefined}>{r.failed} failed</span>
+                    {deleted > 0 && <span className="text-[var(--k-rust)]"> · {deleted} since deleted</span>}
+                    {r.activatedAt && <span className="text-[var(--k-green)]"> · live</span>}
+                    {r.undoneAt && <span className="text-[var(--k-rust)]"> · undone</span>}
                   </span>
                 </button>
+              )
+            })}
+          </div>
+        )}
+      </Panel>
 
-                {isOpen && (
-                  <div className="border-t px-3 pb-3 pt-3 space-y-4" style={{ borderColor: 'var(--border-soft)' }}>
-                    {/* run actions */}
-                    <div className="flex flex-wrap items-center gap-2">
-                      <Button variant="secondary" size="sm" disabled={busyRun === run.id || !!run.undoneAt || !run.created.length} onClick={() => onActivate(run)}>
-                        {busyRun === run.id ? <Spinner size={14} /> : <Rocket className="w-3.5 h-3.5" />} Set live
-                      </Button>
-                      <Button variant="ghost" size="sm" disabled={busyRun === run.id || !!run.undoneAt || !run.created.length} onClick={() => onUndo(run)}>
-                        <Undo2 className="w-3.5 h-3.5" /> Undo run
-                      </Button>
-                      {run.activatedAt && <span className="text-[11px]" style={{ color: 'var(--success-text)' }}>Set live {stamp(run.activatedAt)}{run.activatedBy ? ` by ${run.activatedBy}` : ''}</span>}
-                      {run.undoneAt && <span className="text-[11px]" style={{ color: 'var(--error-text)' }}>Undone {stamp(run.undoneAt)}{run.undoneBy ? ` by ${run.undoneBy}` : ''}</span>}
-                      <span className="text-[11px]" style={{ color: 'var(--text-tertiary)' }}>Set live publishes the drafts and drops the PAUSE tag. Undo deletes them — empty drafts only.</span>
-                    </div>
+      {run && (() => {
+        const live = run.created.map(c => ({ ...c, live: products[c.id] }))
+        return (
+          <Panel soft className="k-rise flex flex-col gap-4" key={run.id}>
+            <span className="k-cap">Run overview{run.family ? ` · ${run.family}` : ''}</span>
 
-                    {/* colours */}
-                    <div>
-                      <p className="text-[11px] font-semibold uppercase tracking-wide mb-1.5" style={{ color: 'var(--text-tertiary)' }}>Colours added</p>
-                      <div className="flex flex-wrap gap-2">
-                        {run.colors.map((c, i) => (
-                          <span key={i} className="inline-flex items-center gap-2 rounded-full border px-2.5 py-1 text-xs" style={{ borderColor: 'var(--border-soft)' }}>
-                            <span className="w-3.5 h-3.5 rounded-full border" style={{ background: c.value, borderColor: 'var(--border-strong)' }} />
-                            <b style={{ color: 'var(--text-primary)' }}>{c.name}</b>
-                            <span className="font-mono" style={{ color: 'var(--text-tertiary)' }}>{c.value}</span>
-                            {c.group && <span className="px-1.5 rounded" style={{ background: 'var(--bg-muted)', color: 'var(--text-secondary)' }}>tag {c.group}</span>}
-                            <span style={{ color: 'var(--text-tertiary)' }}>{c.skus} SKUs</span>
-                          </span>
-                        ))}
-                      </div>
-                    </div>
+            <div className="flex flex-wrap gap-2">
+              {run.colors.map((c, i) => (
+                <span key={i} className="inline-flex items-center gap-2 rounded-[12px] border border-[var(--k-line-2)] bg-[var(--k-paper)] py-[5px] pl-[5px] pr-[10px] text-[13px] font-bold">
+                  <span className="h-[22px] w-[22px] rounded-[7px] shadow-[inset_0_0_0_1px_rgba(22,21,19,.25)]" style={{ background: c.value }} />
+                  {c.name}
+                  <span className="font-[family-name:var(--k-mono)] text-[10.5px] font-normal text-[var(--k-mute)]">{c.value}</span>
+                  {c.group && <span className="text-[11px] font-semibold text-[var(--k-mute)]">tag {c.group}</span>}
+                  <span className="text-[11px] font-semibold text-[var(--k-mute)]">{c.skus} SKUs</span>
+                </span>
+              ))}
+            </div>
 
-                    {/* sources */}
-                    <div>
-                      <p className="text-[11px] font-semibold uppercase tracking-wide mb-1.5" style={{ color: 'var(--text-tertiary)' }}>Source product{run.sources.length === 1 ? '' : 's'}</p>
-                      <div className="flex flex-wrap gap-1.5">
-                        {run.sources.map(s => <a key={s.id} href={storeBase + s.handle} target="_blank" rel="noopener noreferrer" className="text-xs rounded-full px-2.5 py-1 hover:underline" style={{ background: 'var(--bg-surface)', color: 'var(--text-link)' }}>{s.title}</a>)}
-                        {run.skippedSameFamily > 0 && <span className="text-xs rounded-full px-2.5 py-1" style={{ background: 'var(--warning-bg)', color: 'var(--warning-text)' }}>{run.skippedSameFamily} same-family selection{run.skippedSameFamily === 1 ? '' : 's'} skipped</span>}
-                      </div>
-                    </div>
+            <span className="text-[13px] text-[var(--k-ink-3)]">
+              {run.success} product{run.success === 1 ? '' : 's'} created as drafts · custom.product_variants rewritten on {run.familyUpdated.length} product{run.familyUpdated.length === 1 ? '' : 's'}. {stamp(run.ts)} · {run.user}
+            </span>
 
-                    {/* created */}
-                    <div>
-                      <p className="text-[11px] font-semibold uppercase tracking-wide mb-1.5" style={{ color: 'var(--text-tertiary)' }}><Sparkles className="inline w-3 h-3 mr-1" />Products created ({run.created.length})</p>
-                      {run.created.length === 0 ? <p className="text-xs" style={{ color: 'var(--text-tertiary)' }}>None.</p> : (
-                        <div className="grid gap-2 sm:grid-cols-2 lg:grid-cols-3">
-                          {live.map(c => {
-                            const status = c.live?.status ?? 'DELETED'
-                            return (
-                              <div key={c.id} className="flex items-center gap-2.5 rounded-lg border p-2" style={{ borderColor: 'var(--border-soft)', opacity: c.live ? 1 : 0.7 }}>
-                                <span className="w-10 h-12 rounded-md overflow-hidden flex-shrink-0" style={{ background: 'var(--bg-muted)' }}>
-                                  {c.live?.image ? <img src={c.live.image} alt="" className="w-full h-full object-cover" loading="lazy" /> : null}
-                                </span>
-                                <span className="min-w-0 flex-1">
-                                  <span className="block text-xs font-semibold truncate" style={{ color: 'var(--text-primary)' }}>{c.live?.title ?? c.title}</span>
-                                  <span className="flex items-center gap-1.5 mt-0.5">
-                                    <span className={`text-[10px] font-semibold px-1.5 py-0.5 rounded ${STATUS_TONE[status] ?? STATUS_TONE.DRAFT}`}>{status}</span>
-                                    <span className="text-[11px]" style={{ color: 'var(--text-tertiary)' }}>{c.color}</span>
-                                  </span>
-                                </span>
-                                {c.live && <ImageDrop productId={c.id} onUpload={onUploadImage} />}
-                                {c.live?.adminUrl && <a href={c.live.adminUrl} target="_blank" rel="noopener noreferrer" title="Open in Shopify admin" className="p-1" style={{ color: 'var(--text-link)' }}><ExternalLink className="w-3.5 h-3.5" /></a>}
-                              </div>
-                            )
-                          })}
-                        </div>
-                      )}
-                    </div>
+            <div className="flex flex-wrap items-center gap-2">
+              <button type="button" className="k-btn" disabled={busyRun === run.id || !!run.undoneAt || !run.created.length} onClick={() => onActivate(run)}>
+                {busyRun === run.id ? <Spinner size={14} /> : <Rocket className="h-3.5 w-3.5" />} Set live
+              </button>
+              <button type="button" className="k-btn" disabled={busyRun === run.id || !!run.undoneAt || !run.created.length} onClick={() => onUndo(run)}>
+                <Undo2 className="h-3.5 w-3.5" /> Undo run
+              </button>
+              {run.activatedAt && <span className="text-[11.5px] text-[var(--k-green)]">Set live {stamp(run.activatedAt)}{run.activatedBy ? ` by ${run.activatedBy}` : ''}</span>}
+              {run.undoneAt && <span className="text-[11.5px] text-[var(--k-rust)]">Undone {stamp(run.undoneAt)}{run.undoneBy ? ` by ${run.undoneBy}` : ''}</span>}
+              <span className="w-full text-[11.5px] text-[var(--k-mute)]">Set live publishes the drafts and drops the PAUSE tag. Undo deletes them — empty drafts only.</span>
+            </div>
 
-                    {/* family metafield */}
-                    <div>
-                      <p className="text-[11px] font-semibold uppercase tracking-wide mb-1.5" style={{ color: 'var(--text-tertiary)' }}><Users className="inline w-3 h-3 mr-1" />custom.product_variants rewritten on {run.familyUpdated.length} product{run.familyUpdated.length === 1 ? '' : 's'}</p>
-                      <p className="text-xs leading-relaxed" style={{ color: 'var(--text-secondary)' }}>
-                        {run.familyUpdated.length ? run.familyUpdated.map(f => f.title).join(' · ') : 'Not updated (run failed before the family step).'}
-                      </p>
-                    </div>
-
-                    {run.errors.length > 0 && (
-                      <div className="rounded-lg p-2.5 text-xs space-y-1" style={{ background: 'var(--error-bg)', color: 'var(--error-text)' }}>
-                        <p className="font-semibold flex items-center gap-1"><AlertTriangle className="w-3.5 h-3.5" /> {run.errors.length} note{run.errors.length === 1 ? '' : 's'}</p>
-                        {run.errors.slice(0, 8).map((e, i) => <p key={i}>{e}</p>)}
-                        {run.errors.length > 8 && <p>… and {run.errors.length - 8} more</p>}
-                      </div>
-                    )}
-                  </div>
-                )}
+            <div>
+              <p className="k-cap mb-1.5">Source product{run.sources.length === 1 ? '' : 's'}</p>
+              <div className="flex flex-wrap gap-1.5">
+                {run.sources.map(s => <a key={s.id} href={storeBase + s.handle} target="_blank" rel="noopener noreferrer" className="rounded-full border border-[var(--k-line-2)] bg-[var(--k-paper)] px-2.5 py-1 text-xs font-semibold text-[var(--k-brown)] hover:underline">{s.title}</a>)}
+                {run.skippedSameFamily > 0 && <span className="rounded-full px-2.5 py-1 text-xs" style={{ background: 'var(--warning-bg)', color: 'var(--warning-text)' }}>{run.skippedSameFamily} same-family selection{run.skippedSameFamily === 1 ? '' : 's'} skipped</span>}
               </div>
-            )
-          })}
-        </div>
-      )}
-    </section>
+            </div>
+
+            <div>
+              <p className="k-cap mb-1.5">Products created ({run.created.length})</p>
+              {run.created.length === 0 ? <p className="m-0 text-xs text-[var(--k-mute)]">None.</p> : (
+                <div className="flex flex-col gap-2">
+                  {live.map(c => {
+                    const status = c.live?.status ?? 'DELETED'
+                    return (
+                      <div key={c.id} className="flex items-center gap-2.5 rounded-[12px] border border-[var(--k-line-2)] bg-[var(--k-paper)] p-2" style={{ opacity: c.live ? 1 : 0.7 }}>
+                        <span className="h-12 w-10 flex-shrink-0 overflow-hidden rounded-md bg-[var(--k-chip-bg)]">
+                          {c.live?.image ? <img src={c.live.image} alt="" className="h-full w-full object-contain" loading="lazy" /> : null}
+                        </span>
+                        <span className="min-w-0 flex-1">
+                          <span className="block text-xs font-bold">{c.live?.title ?? c.title}</span>
+                          <span className="mt-0.5 flex items-center gap-1.5">
+                            <span className={`rounded px-1.5 py-0.5 text-[10px] font-semibold ${STATUS_TONE[status] ?? STATUS_TONE.DRAFT}`}>{status}</span>
+                            <span className="text-[11px] text-[var(--k-mute)]">{c.color}</span>
+                          </span>
+                        </span>
+                        {c.live && <ImageDrop productId={c.id} onUpload={onUploadImage} />}
+                        {c.live?.adminUrl && <a href={c.live.adminUrl} target="_blank" rel="noopener noreferrer" title="Open in Shopify admin" aria-label="Open in Shopify admin" className="k-icon-btn !text-[var(--k-brown)]"><ExternalLink className="h-3.5 w-3.5" /></a>}
+                      </div>
+                    )
+                  })}
+                </div>
+              )}
+            </div>
+
+            <div>
+              <p className="k-cap mb-1.5"><Users className="mr-1 inline h-3 w-3" />custom.product_variants rewritten on {run.familyUpdated.length} product{run.familyUpdated.length === 1 ? '' : 's'}</p>
+              <p className="m-0 text-xs leading-relaxed text-[var(--k-ink-3)]">
+                {run.familyUpdated.length ? run.familyUpdated.map(f => f.title).join(' · ') : 'Not updated (run failed before the family step).'}
+              </p>
+            </div>
+
+            {run.errors.length > 0 && (
+              <div className="space-y-1 rounded-[12px] p-2.5 text-xs" style={{ background: 'var(--error-bg)', color: 'var(--error-text)' }}>
+                <p className="m-0 flex items-center gap-1 font-semibold"><AlertTriangle className="h-3.5 w-3.5" /> {run.errors.length} note{run.errors.length === 1 ? '' : 's'}</p>
+                {run.errors.slice(0, 8).map((e, i) => <p key={i} className="m-0">{e}</p>)}
+                {run.errors.length > 8 && <p className="m-0">… and {run.errors.length - 8} more</p>}
+              </div>
+            )}
+          </Panel>
+        )
+      })()}
+    </div>
   )
 }
 
@@ -184,8 +189,8 @@ function ImageDrop({ productId, onUpload }: { productId: string; onUpload: (id: 
         onDrop={e => { e.preventDefault(); void send(e.dataTransfer.files) }}
         title="Add images (click or drop)"
         aria-label="Add images to this product"
-        className="p-1 rounded-md"
-        style={{ color: busy ? 'var(--text-tertiary)' : 'var(--text-link)' }}
+        className="k-icon-btn"
+        style={{ color: busy ? 'var(--k-mute-2)' : 'var(--k-brown)' }}
         disabled={busy}
       >
         {busy ? <Spinner size={14} /> : <ImagePlus className="w-3.5 h-3.5" />}

@@ -1,138 +1,61 @@
 'use client'
 
 import { useWizard, currentStep } from '@/context/wizard'
-import { motion } from 'framer-motion'
-import { springSoft, springSnappy } from '@/lib/motion'
-import { Check } from 'lucide-react'
 
-const STEPS = [
-  { n: 1, label: 'Upload' },
-  { n: 2, label: 'Validate' },
-  { n: 3, label: 'Publish' },
-  { n: 4, label: 'Results' },
-]
+const STEPS = ['Upload', 'Validate', 'Publish', 'Results']
+/** Station centres in the 384-wide viewBox — the centres of four equal columns, so the
+ *  HTML labels below (a 4-column grid) sit exactly under them at any width. */
+const XS = [48, 144, 240, 336]
 
+/** Upload journey: four stations on a dotted track, the done part drawn yellow → green and a
+ *  small receipt that rides to the current step. Progress comes from the wizard state. */
 export default function Stepper() {
   const { state } = useWizard()
   const cur = currentStep(state)
+  const idx = cur - 1
 
   return (
-    <>
-      {/* Desktop: horizontal progress bar */}
-      <ol
-        aria-label="Upload progress"
-        className="hidden md:flex items-center px-6 py-3 border-b gap-0"
-        style={{
-          background: 'var(--bg-white)',
-          borderColor: 'var(--border-primary)',
-        }}
-      >
-        {STEPS.map((s, i) => (
-          <li key={s.n} aria-current={s.n === cur ? 'step' : undefined} className="flex items-center flex-1 last:flex-none">
-            <div className="flex items-center gap-2">
-              <div className="relative flex-shrink-0">
-                {/* Active ring glides between steps without overshoot. */}
-                {s.n === cur && (
-                  <motion.span
-                    layoutId="stepper-active-ring"
-                    transition={springSnappy}
-                    className="absolute -inset-1 rounded-full"
-                    style={{
-                      boxShadow: '0 0 0 2px var(--brand-primary)',
-                    }}
-                    aria-hidden="true"
-                  />
-                )}
-                <motion.div
-                  initial={false}
-                  animate={{ scale: s.n === cur ? 1.05 : 1 }}
-                  transition={springSoft}
-                  className="w-8 h-8 rounded-full flex items-center justify-center text-xs font-bold tabular-nums"
-                  style={
-                    s.n < cur
-                      ? {
-                          background: 'var(--brand-primary)',
-                          color: 'var(--primary-foreground)',
-                        }
-                      : s.n === cur
-                      ? {
-                          background: 'var(--brand-primary)',
-                          color: 'var(--primary-foreground)',
-                        }
-                      : {
-                          background: 'var(--bg-muted)',
-                          color: 'var(--text-tertiary)',
-                          border: '1px solid var(--border-mid)',
-                        }
-                  }
-                >
-                  {s.n < cur ? <Check className="w-4 h-4" aria-hidden="true" /> : s.n}
-                </motion.div>
-              </div>
-              <span
-                className="text-sm font-medium"
-                style={{
-                  color: s.n < cur ? 'var(--text-secondary)' : s.n === cur ? 'var(--text-primary)' : 'var(--text-tertiary)',
-                  fontWeight: s.n === cur ? 600 : 400,
-                }}
-              >
-                {s.label}
-              </span>
-            </div>
-            {i < STEPS.length - 1 && (
-              <div
-                className="flex-1 mx-3 h-[3px] rounded-full overflow-hidden"
-                style={{ background: 'var(--border-mid)' }}
-              >
-                <motion.div
-                  initial={false}
-                  animate={{ scaleX: s.n < cur ? 1 : 0 }}
-                  transition={springSoft}
-                  className="h-full w-full origin-left rounded-full brand-gradient"
-                />
-              </div>
-            )}
-          </li>
-        ))}
-      </ol>
-
-      {/* Mobile: compact progress shelf below the app header. */}
-      <div className="md:hidden px-4 py-2.5" role="status" aria-live="polite" aria-atomic="true">
-        <motion.div
-          initial={{ y: 6, opacity: 0 }}
-          animate={{ y: 0, opacity: 1 }}
-          transition={springSoft}
-          className="flex items-center justify-between gap-3"
-        >
-          <span className="text-xs font-medium tabular-nums" style={{ color: 'var(--text-tertiary)' }}>
-            Step {cur} of {STEPS.length}
-          </span>
-          <div className="flex items-center gap-1.5" aria-hidden="true">
-            {STEPS.map(s => (
-              <motion.div
-                key={s.n}
-                initial={false}
-                animate={{ scaleX: s.n === cur ? 1 : 0.33 }}
-                transition={springSoft}
-                className={`rounded-full h-2 w-6 ${s.n === cur ? 'brand-gradient' : ''}`}
-                style={{
-                  transformOrigin: 'left',
-                  background:
-                    s.n === cur
-                      ? undefined
-                      : s.n < cur
-                      ? 'var(--brand-primary)'
-                      : 'var(--border-mid)',
-                  boxShadow: 'none',
-                }}
-              />
-            ))}
-          </div>
-          <span className="text-sm font-semibold font-display" style={{ color: 'var(--text-primary)' }}>
-            {STEPS.find(s => s.n === cur)?.label}
-          </span>
-        </motion.div>
+    <section
+      aria-label={`Upload progress: step ${cur} of ${STEPS.length}, ${STEPS[idx]}`}
+      className="rounded-[18px] border border-dashed border-[var(--k-hero-line)] bg-[radial-gradient(120%_140%_at_50%_0%,var(--k-cream-3),var(--k-cream-4)_70%)] px-[10px] pb-3 pt-1"
+    >
+      <div className="mx-auto max-w-[560px]">
+        <svg viewBox="0 14 384 52" className="block h-auto w-full" fill="none" aria-hidden="true">
+          <defs>
+            <linearGradient id="up-jn" x1="0" x2="1"><stop offset="0" stopColor="#F0C61E" /><stop offset="1" stopColor="#4F7C4D" /></linearGradient>
+          </defs>
+          <path d={`M${XS[0]} 50H${XS[3]}`} stroke="var(--k-ring-tick)" strokeWidth="3.4" strokeLinecap="round" strokeDasharray="0.1 8" />
+          {idx > 0 && <path d={`M${XS[0]} 50H${XS[idx]}`} stroke="url(#up-jn)" strokeWidth="4.4" strokeLinecap="round" />}
+          {XS.map((x, i) => {
+            const done = i < idx, now = i === idx
+            return (
+              <g key={x}>
+                {now && <circle cx={x} cy="50" r="15" fill="#F0C61E" opacity=".22" />}
+                <circle cx={x} cy="50" r={now ? 12 : 11}
+                  fill={done ? 'var(--k-green)' : now ? 'var(--k-paper)' : 'var(--k-chip-bg)'}
+                  stroke={done ? 'var(--k-green)' : now ? 'var(--k-ink)' : 'var(--k-line-hover)'}
+                  strokeWidth={now ? 3 : 2} strokeDasharray={done || now ? undefined : '3 3'} />
+                {done
+                  ? <path d={`M${x - 4.6} 50.4l3.2 3.2 6-6.6`} stroke="#FFFDF9" strokeWidth="2.4" strokeLinecap="round" strokeLinejoin="round" />
+                  : <text x={x} y="54.2" textAnchor="middle" fontSize="11.5" fontWeight="800" fill="var(--k-ink)">{i + 1}</text>}
+              </g>
+            )
+          })}
+          {/* The receipt rides above the current station; it moves only when the step changes. */}
+          <g className="transition-transform duration-[900ms] ease-[cubic-bezier(.5,0,.2,1)] motion-reduce:transition-none" style={{ transform: `translate(${XS[idx] - 9}px, 15px)` }}>
+            <path d="M1 3.5a2.5 2.5 0 0 1 2.5-2.5h11a2.5 2.5 0 0 1 2.5 2.5V16l-2.7-1.8-2.7 1.8-2.7-1.8-2.7 1.8-2.7-1.8L1 16z" fill="#FFF3C4" stroke="#161513" strokeWidth="1.4" />
+            <path d="M5 6h8M5 10h5" stroke="#4F7C4D" strokeWidth="1.7" strokeLinecap="round" />
+          </g>
+        </svg>
+        <ol className="m-0 grid list-none grid-cols-4 p-0">
+          {STEPS.map((label, i) => (
+            <li key={label} aria-current={i === idx ? 'step' : undefined}
+              className={`text-center text-[12.5px] font-extrabold ${i <= idx ? 'text-[var(--k-ink)]' : 'text-[var(--k-mute-2)]'}`}>
+              {label}
+            </li>
+          ))}
+        </ol>
       </div>
-    </>
+    </section>
   )
 }

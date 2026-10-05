@@ -10,10 +10,11 @@ export default async function ColorLaunchLayout({ children }: { children: React.
 
   return (
     <AppShell
-      title="New Color Launch Listing"
+      title="New Color Launch"
       subtitle="Launch new colorways across a product family, and see every run"
       user={user}
       current="color-launch"
+      hideHeader
     >
       {children}
     </AppShell>
