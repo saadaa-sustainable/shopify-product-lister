@@ -6,6 +6,7 @@ import type { TaxonomyRow } from '@/lib/product-taxonomy'
 import type { OverviewItem, ProductMasterFamilyRow } from '@/lib/master-hub'
 import { fetchFamilyOverview } from './api'
 import { IdChip, KCard, Status } from '@/components/kit'
+import { FamilyStrip } from './FamilyStrip'
 import { ProductOverview } from './ProductOverview'
 import './master-hub.css'
 
@@ -25,6 +26,8 @@ const GROUP_LABELS: Record<GroupBy, string> = {
 interface ProductMasterDashboardProps {
   families: ProductMasterFamilyRow[]
   taxonomy: TaxonomyRow[]
+  /** Product code → colour photos (first four). */
+  images?: Record<string, string[]>
 }
 
 /** One row/card per product code (base SKU) — the unit of this whole view. */
@@ -86,7 +89,7 @@ const taxOf = (f: Family) => [
   { label: 'Fit', code: f.fit_nom, value: f.fit },
 ]
 
-export function ProductMasterDashboard({ families: familyRows, taxonomy }: ProductMasterDashboardProps) {
+export function ProductMasterDashboard({ families: familyRows, taxonomy, images = {} }: ProductMasterDashboardProps) {
   const [view, setView] = useState<ViewMode>('kanban')
   const [groupBy, setGroupBy] = useState<GroupBy>('category')
   const [q, setQ] = useState('')
@@ -286,6 +289,7 @@ export function ProductMasterDashboard({ families: familyRows, taxonomy }: Produ
                     {col.items.map(f => (
                       <KCard key={f.base_sku} onClick={() => setOverviewFor(f)} selected={overviewFor?.base_sku === f.base_sku}
                         title="Open overview" className="flex flex-none flex-col gap-[7px] !rounded-[14px] p-3">
+                        <FamilyStrip images={images[f.base_sku]} colors={f.colors} label={f.product_type || f.title || f.base_sku} />
                         <span className="flex w-full items-center gap-2"><IdChip>{f.base_sku}</IdChip><span className="ml-auto"><StatusChip status={f.status} /></span></span>
                         <span className="text-[13.5px] font-extrabold leading-[1.3]">{f.product_type || f.title}</span>
                         <span className="text-[12px] text-[var(--k-mute)]">{f.colors} colours · {f.variants} SKUs · {priceText(f)}</span>
@@ -310,7 +314,7 @@ export function ProductMasterDashboard({ families: familyRows, taxonomy }: Produ
       ) : (
         /* ── List view — one row per product code ── */
         <div className="k-panel overflow-x-auto !p-0">
-          <table className="w-full min-w-[1080px] text-left">
+          <table className="w-full min-w-[1200px] text-left">
             <thead>
               <tr className="border-b border-[var(--k-line-2)] bg-[var(--k-chip-bg)]">
                 {['Product code', 'Product', 'Colours', 'SKUs', 'Price', 'Master category', 'Sub category', 'Fabric', 'Fit', 'Status', 'Overview'].map(h => (
@@ -322,8 +326,10 @@ export function ProductMasterDashboard({ families: familyRows, taxonomy }: Produ
               {visible.map(f => (
                 <tr key={f.base_sku} className="hover:bg-[var(--k-cream-4)]">
                   <td className="whitespace-nowrap px-3 py-2"><IdChip>{f.base_sku}</IdChip></td>
-                  <td className="max-w-[300px] px-3 py-2 text-[12.5px] font-bold">{f.product_type || f.title}</td>
-                  <td className="px-3 py-2 text-[12px] text-[var(--k-mute)]">{f.colors}</td>
+                  <td className="min-w-[220px] max-w-[300px] px-3 py-2 text-[12.5px] font-bold">{f.product_type || f.title}</td>
+                  <td className="whitespace-nowrap px-3 py-2 text-[12px] text-[var(--k-mute)]">
+                    <span className="inline-flex items-center gap-2"><FamilyStrip variant="row" images={images[f.base_sku]} colors={f.colors} label={f.product_type || f.title || f.base_sku} />{f.colors}</span>
+                  </td>
                   <td className="px-3 py-2 text-[12px] text-[var(--k-mute)]">{f.variants}</td>
                   <td className="whitespace-nowrap px-3 py-2 text-[12px] text-[var(--k-mute)]">{priceText(f)}</td>
                   <td className="px-3 py-2"><Chip code={f.cat_nom} label={f.category} /></td>
@@ -359,6 +365,8 @@ export function ProductMasterDashboard({ families: familyRows, taxonomy }: Produ
           baseSku={overviewFor.base_sku}
           productType={overviewFor.product_type || overviewFor.title}
           items={overviewItems}
+          images={images[overviewFor.base_sku]}
+          colors={overviewFor.colors}
           loading={overviewLoading}
           tax={taxOf(overviewFor)}
           onClose={() => setOverviewFor(null)}

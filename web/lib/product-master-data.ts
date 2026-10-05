@@ -1,6 +1,9 @@
+import { unstable_cache } from 'next/cache'
 import { taxonomyClient } from '@/lib/product-taxonomy'
+import { familyImages } from '@/lib/master-hub'
 import type {
   CountKind,
+  FamilyImageRow,
   ProductMasterFamilyRow,
   ProductMasterRow,
   ProductTaxonomyCountRow,
@@ -36,6 +39,21 @@ export function fetchProductMasterFamilies(): Promise<ProductMasterFamilyRow[]> 
     db.from('product_master_families_v2').select('*').order('base_sku').range(from, to),
   )
 }
+
+/**
+ * Product code → colour photos for the Master Hub cards. Same source as the DAM's
+ * product_family_images_v1 (product_master.image_url, synced from Shopify), so no
+ * Shopify call per page load. The warehouse syncs twice a day; 15 min cache.
+ */
+export const fetchFamilyImages = unstable_cache(async () => {
+  const db = taxonomyClient()
+  const rows = await readAll<FamilyImageRow>('product family images', (from, to) =>
+    db.from('product_master').select('base_sku,variant_sku,color_sku,product_url,image_url,shopify_status')
+      .eq('is_active', true).neq('shopify_status', 'ARCHIVED').not('image_url', 'is', null)
+      .order('variant_sku').range(from, to),
+  )
+  return familyImages(rows)
+}, ['master-hub-family-images-v1'], { revalidate: 900 })
 
 export function fetchProductTaxonomyCounts(): Promise<ProductTaxonomyCountRow[]> {
   const db = taxonomyClient()

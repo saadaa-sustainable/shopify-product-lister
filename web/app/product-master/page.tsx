@@ -5,6 +5,7 @@ import { KnowMoreButton } from '@/components/product-master/KnowMore'
 import { MasterHubTabs } from '@/components/product-master/MasterHubTabs'
 import { MASTER_HUB_HERO } from '@/components/product-master/hero'
 import { PageHero } from '@/components/kit'
+import { fetchFamilyImages } from '@/lib/product-master-data'
 import { loadMasterHub } from './data'
 
 export const dynamic = 'force-dynamic'
@@ -21,12 +22,17 @@ export default async function ProductMasterPage() {
   const tools = <><HistoryButton area="product_master" title="Master Hub history" /><KnowMoreButton /></>
 
   try {
-    const { families, taxonomyCounts, taxonomy } = await loadMasterHub()
+    // Photos are decoration: a failed read shows placeholders, never an error page.
+    const [{ families, taxonomyCounts, taxonomy }, images] = await Promise.all([
+      loadMasterHub(),
+      fetchFamilyImages().catch(() => ({} as Record<string, string[]>)),
+    ])
     return (
       <MasterHubTabs
         families={families}
         taxonomyCounts={taxonomyCounts}
         taxonomy={taxonomy}
+        images={images}
         canManageTaxonomy={canManageTaxonomy}
         tools={tools}
       />
