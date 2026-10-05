@@ -12,7 +12,7 @@ export function NavHistory({ history }: { history: NavPush[] }) {
   if (!history.length) return null
 
   return (
-    <section className="overflow-hidden rounded-2xl border" style={{ borderColor: 'var(--border-primary)', background: 'var(--bg-white)' }}>
+    <section className="k-panel overflow-hidden !p-0">
       <header className="border-b px-4 py-3 sm:px-5" style={{ borderColor: 'var(--border-soft)' }}>
         <h2 className="flex items-center gap-2 text-sm font-bold"><History className="h-4 w-4" aria-hidden="true" /> Push history</h2>
         <p className="text-xs" style={{ color: 'var(--text-mid)' }}>{history.length} push{history.length === 1 ? '' : 'es'} to the drawer.</p>

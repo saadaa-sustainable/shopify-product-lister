@@ -1,8 +1,11 @@
 import { TriangleAlert } from 'lucide-react'
 import { getSessionUser } from '@/lib/auth'
-import { listTaxonomy } from '@/lib/product-taxonomy'
-import { fetchProductMasterFamilies, fetchProductTaxonomyCounts } from '@/lib/product-master-data'
+import { HistoryButton } from '@/components/history/HistoryButton'
+import { KnowMoreButton } from '@/components/product-master/KnowMore'
 import { MasterHubTabs } from '@/components/product-master/MasterHubTabs'
+import { MASTER_HUB_HERO } from '@/components/product-master/hero'
+import { PageHero } from '@/components/kit'
+import { loadMasterHub } from './data'
 
 export const dynamic = 'force-dynamic'
 
@@ -15,26 +18,27 @@ export default async function ProductMasterPage() {
   const user = await getSessionUser()
   // The API enforces this too; the flag only hides controls the server would reject.
   const canManageTaxonomy = user?.role === 'admin'
+  const tools = <><HistoryButton area="product_master" title="Master Hub history" /><KnowMoreButton /></>
 
   try {
-    const [families, taxonomyCounts, taxonomy] = await Promise.all([
-      fetchProductMasterFamilies(),
-      fetchProductTaxonomyCounts(),
-      listTaxonomy(),
-    ])
+    const { families, taxonomyCounts, taxonomy } = await loadMasterHub()
     return (
       <MasterHubTabs
         families={families}
         taxonomyCounts={taxonomyCounts}
         taxonomy={taxonomy}
         canManageTaxonomy={canManageTaxonomy}
+        tools={tools}
       />
     )
   } catch (e) {
     return (
-      <div role="alert" className="flex items-start gap-2.5 rounded-[12px] border border-[var(--error-mid)]/40 bg-[var(--error-bg)] px-4 py-3.5 text-[13px] text-[var(--error-text)]">
-        <TriangleAlert size={16} className="mt-0.5 shrink-0" aria-hidden />
-        <span>{e instanceof Error ? e.message : String(e)}</span>
+      <div className="flex flex-col gap-6">
+        <PageHero {...MASTER_HUB_HERO} actions={tools} />
+        <div role="alert" className="flex items-start gap-2.5 rounded-[14px] border border-[var(--error-mid)]/40 bg-[var(--error-bg)] px-4 py-3.5 text-[13px] text-[var(--error-text)]">
+          <TriangleAlert size={16} className="mt-0.5 shrink-0" aria-hidden />
+          <span>{e instanceof Error ? e.message : String(e)}</span>
+        </div>
       </div>
     )
   }

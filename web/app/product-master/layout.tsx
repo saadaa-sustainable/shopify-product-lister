@@ -1,8 +1,7 @@
 import AppShell from '@/components/AppShell'
-import { HistoryButton } from '@/components/history/HistoryButton'
-import { KnowMoreButton } from '@/components/product-master/KnowMore'
 import { getSessionUser } from '@/lib/auth'
 import { redirect } from 'next/navigation'
+import { loadMasterHub, masterHubErrorCount } from './data'
 
 export default async function ProductMasterLayout({ children }: { children: React.ReactNode }) {
   const user = await getSessionUser()
@@ -10,14 +9,13 @@ export default async function ProductMasterLayout({ children }: { children: Reac
     redirect('/login')
   }
 
+  // Nav badge = the Error Portal count. Shares the page's memoised reads; a failed read just
+  // drops the badge (the page shows the error itself).
+  const errors = await loadMasterHub().then(masterHubErrorCount).catch(() => 0)
+
+  // The page renders its own PageHero (History + Know more live in its actions).
   return (
-    <AppShell
-      title="Master Hub"
-      subtitle="The nomenclature masters — Shopify-synced product warehouse plus the product taxonomy and its codes"
-      user={user}
-      current="product-master"
-      headerActions={<div className="flex items-center gap-2"><HistoryButton area="product_master" title="Master Hub history" /><KnowMoreButton /></div>}
-    >
+    <AppShell title="Master Hub" user={user} current="product-master" navBadges={errors ? { 'product-master': errors } : undefined} hideHeader>
       {children}
     </AppShell>
   )

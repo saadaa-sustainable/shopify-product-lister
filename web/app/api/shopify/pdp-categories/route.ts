@@ -23,10 +23,21 @@ interface CollectionRow {
   legacy: boolean
 }
 
-// GET — every collection with its PDP-category flag
-export async function GET() {
+// GET — every collection with its PDP-category flag.
+// ?sample=<collection gid> instead returns that collection's best-selling product (title + photo),
+// which the page hero uses to show what the breadcrumb looks like on a real product page.
+export async function GET(req: NextRequest) {
   try {
     const client = clientFromEnv()
+    const sample = req.nextUrl.searchParams.get('sample')
+    if (sample) {
+      if (!/^gid:\/\/shopify\/Collection\/\d+$/.test(sample)) return NextResponse.json({ error: 'Bad collection id' }, { status: 400 })
+      const d = await client.graphql<{ collection: { products: { nodes: { title: string; featuredImage: { url: string } | null }[] } } | null }>(
+        `query($id: ID!) { collection(id: $id) { products(first: 1, sortKey: BEST_SELLING) { nodes { title featuredImage { url(transform: { maxWidth: 240 }) } } } } }`,
+        { id: sample })
+      const p = d.collection?.products.nodes[0]
+      return NextResponse.json({ product: p ? { title: p.title, image: p.featuredImage?.url ?? null } : null })
+    }
     const out: CollectionRow[] = []
     let cursor: string | null = null
     const query = `

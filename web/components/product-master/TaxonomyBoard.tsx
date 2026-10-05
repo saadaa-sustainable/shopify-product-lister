@@ -140,7 +140,7 @@ export function TaxonomyBoard({ kind, title, hint, linked, overviewField, values
   const Card = ({ v, showStatus }: { v: TaxonomyRow; showStatus?: boolean }) => {
     const err = isErrorValue(v)
     return (
-    <div className={`flex h-full flex-col rounded-[10px] border p-2.5 shadow-[0_1px_3px_rgba(180,150,120,0.08)] ${
+    <div className={`flex h-full flex-col rounded-[14px] border p-3 shadow-[0_1px_3px_rgba(180,150,120,0.08)] ${
       err ? 'border-[#E05252]/40 bg-[#E05252]/6' : 'bg-white border-[#E7E2D2]'
     } ${v.is_active ? '' : 'opacity-70'}`}>
       <div className="flex items-center justify-between gap-2">
@@ -191,7 +191,7 @@ export function TaxonomyBoard({ kind, title, hint, linked, overviewField, values
 
   return (
     <div className="flex flex-col gap-3">
-      <div className="hscroll flex flex-wrap items-center gap-2 rounded-[12px] border border-[#E7E2D2] bg-white px-3 py-2.5">
+      <div className="hscroll flex flex-wrap items-center gap-2 rounded-[18px] border border-[var(--k-line)] bg-[var(--k-paper)] shadow-[var(--k-shadow)] px-3 py-2.5">
         <div className="inline-flex items-center gap-1 rounded-full border border-[#E7E2D2] bg-[#FBFAF6] p-0.5" role="group" aria-label="Board view">
           {(['cards', 'list', 'kanban'] as const).map(m => (
             <button
@@ -271,7 +271,7 @@ export function TaxonomyBoard({ kind, title, hint, linked, overviewField, values
           </div>
         </div>
       ) : (
-        <div className="rounded-[12px] border border-[#E7E2D2] bg-white overflow-x-auto">
+        <div className="rounded-[18px] border border-[var(--k-line)] bg-[var(--k-paper)] shadow-[var(--k-shadow)] overflow-x-auto">
           <table className="w-full min-w-[900px] text-left">
             <thead>
               <tr className="border-b border-[#F1ECDE] bg-[#FBFAF6]">

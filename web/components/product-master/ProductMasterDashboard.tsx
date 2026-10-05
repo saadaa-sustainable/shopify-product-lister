@@ -1,12 +1,13 @@
 'use client'
 
-import { useEffect, useMemo, useState, type ReactNode } from 'react'
-import { Eye, LayoutList, Search, SquareKanban, TriangleAlert } from 'lucide-react'
+import { useEffect, useMemo, useState, type CSSProperties } from 'react'
+import { Eye, LayoutList, Search, SlidersHorizontal, SquareKanban } from 'lucide-react'
 import type { TaxonomyRow } from '@/lib/product-taxonomy'
 import type { OverviewItem, ProductMasterFamilyRow } from '@/lib/master-hub'
 import { fetchFamilyOverview } from './api'
-import { Drilldown, type DrillSpec } from './Drilldown'
+import { IdChip, KCard, Status } from '@/components/kit'
 import { ProductOverview } from './ProductOverview'
+import './master-hub.css'
 
 const PAGE_SIZE = 60
 const VIEW_STORAGE_KEY = 'product-master-view'
@@ -47,59 +48,43 @@ interface Family {
   is_working: boolean
 }
 
-function Chip({ code, label }: { code: string | null; label: string | null }) {
-  if (!code && !label) {
-    return (
-      <span className="inline-flex items-center gap-1 rounded-full bg-[#F0A732]/12 px-2 py-0.5 text-[10.5px] font-semibold text-[#B26B38]">
-        <TriangleAlert size={10} aria-hidden /> unmapped
-      </span>
-    )
-  }
-  return (
-    <span className="inline-flex items-center gap-1.5 whitespace-nowrap">
-      <span className="rounded-md bg-[#F0EAD6] px-1.5 py-0.5 text-[10.5px] font-bold text-[#8C5A2B]">{code ?? '—'}</span>
-      <span className="text-[12px] text-[#2C2420]">{label ?? ''}</span>
-    </span>
-  )
+/** Taxonomy code chip on a card; unmapped dimensions show as a rust warning. */
+function MiniChip({ code, label, dim }: { code: string | null; label: string | null; dim: string }) {
+  if (!code && !label) return <span className="mh-chip warn" title={`${dim}: unmapped`}>! {dim}</span>
+  return <span className="mh-chip" title={`${dim}: ${label ?? ''}`}>{code ?? label}</span>
 }
 
-function MiniChip({ code, label, dim }: { code: string | null; label: string | null; dim: string }) {
-  if (!code && !label) {
-    return (
-      <span className="inline-flex items-center gap-1 rounded-full bg-[#F0A732]/12 px-1.5 py-0.5 text-[9.5px] font-semibold text-[#B26B38]" title={`${dim}: unmapped`}>
-        <TriangleAlert size={9} aria-hidden /> {dim}
-      </span>
-    )
-  }
+function Chip({ code, label }: { code: string | null; label: string | null }) {
+  if (!code && !label) return <span className="mh-chip warn">! unmapped</span>
   return (
-    <span className="inline-flex items-center rounded-full bg-[#F0EAD6]/70 px-1.5 py-0.5 text-[9.5px] font-bold text-[#8C5A2B]" title={`${dim}: ${label ?? ''}`}>
-      {code}
+    <span className="inline-flex items-center gap-1.5 whitespace-nowrap">
+      <span className="mh-chip">{code ?? '—'}</span>
+      <span className="text-[12px] text-[var(--k-ink-2)]">{label ?? ''}</span>
     </span>
   )
 }
 
 function StatusChip({ status }: { status: string | null }) {
-  const cfg =
-    status === 'ACTIVE' ? { text: 'Active', cls: 'bg-[#4CAF7D]/25 text-[#1E6B42]' }
-    : status === 'DRAFT' ? { text: 'Draft', cls: 'bg-[#E05252]/20 text-[#B23B3B]' }
-    : status === 'ARCHIVED' ? { text: 'Archived', cls: 'bg-[#9A9384]/15 text-[#6B5F58]' }
-    : { text: 'Not in Shopify', cls: 'bg-[#9A9384]/10 text-[#9A9384]' }
-  return <span className={`rounded-full px-2 py-0.5 text-[10.5px] font-semibold whitespace-nowrap ${cfg.cls}`}>{cfg.text}</span>
+  return status === 'ACTIVE' ? <Status tone="ok">Active</Status>
+    : status === 'DRAFT' ? <Status tone="warn">Draft</Status>
+    : status === 'ARCHIVED' ? <Status tone="muted">Archived</Status>
+    : <Status tone="muted">Not in Shopify</Status>
 }
 
-// Per-column accent palette — cycles when a dimension has more columns.
-const COLUMN_COLORS = [
-  '#3B6FD4', '#4CAF7D', '#7B4FBF', '#B26B38', '#0E9AA7',
-  '#D4589A', '#5B8C5A', '#C0392B', '#8C5A2B', '#4A6FA5',
-]
+// Per-column accent palette (kit tones) — cycles when a dimension has more columns.
+const COLUMN_COLORS = ['#7B55B8', '#3F6FB5', '#4A8F5E', '#D99A1E', '#2E8494', '#B25A2B', '#8C5A2B', '#A16207']
 
 const priceText = (f: Family) => {
   if (f.priceMin == null) return '—'
   return f.priceMin === f.priceMax ? `₹${f.priceMin}` : `₹${f.priceMin}–${f.priceMax}`
 }
 
-const selectCls =
-  'rounded-[8px] border border-[#E7E2D2] bg-white px-2 py-1.5 text-[12px] text-[#2C2420] focus:outline-none focus:border-[#C9A882]'
+const taxOf = (f: Family) => [
+  { label: 'Master category', code: f.cat_nom, value: f.category },
+  { label: 'Sub category', code: f.sub_cat_nom, value: f.sub_category },
+  { label: 'Fabric', code: f.fabric_nom, value: f.fabric },
+  { label: 'Fit', code: f.fit_nom, value: f.fit },
+]
 
 export function ProductMasterDashboard({ families: familyRows, taxonomy }: ProductMasterDashboardProps) {
   const [view, setView] = useState<ViewMode>('kanban')
@@ -115,7 +100,7 @@ export function ProductMasterDashboard({ families: familyRows, taxonomy }: Produ
   const [overviewFor, setOverviewFor] = useState<Family | null>(null)
   const [overviewItems, setOverviewItems] = useState<OverviewItem[]>([])
   const [overviewLoading, setOverviewLoading] = useState(false)
-  const [drill, setDrill] = useState<DrillSpec | null>(null)
+  const [showFilters, setShowFilters] = useState(false)
 
   // Remember the chosen view on this device.
   useEffect(() => {
@@ -182,16 +167,6 @@ export function ProductMasterDashboard({ families: familyRows, taxonomy }: Produ
     [allFamilies, filteredCodes],
   )
 
-  // Coverage over the working set (Active + Draft, is_active) — archived and
-  // plus-size-split noise excluded.
-  const stats = useMemo(() => ({
-    families: familyRows.filter(row => row.is_working).length,
-    variants: familyRows.reduce((sum, row) => sum + row.working_variants, 0),
-    sub: familyRows.reduce((sum, row) => sum + row.working_sub_mapped, 0),
-    fabric: familyRows.reduce((sum, row) => sum + row.working_fabric_mapped, 0),
-    fit: familyRows.reduce((sum, row) => sum + row.working_fit_mapped, 0),
-  }), [familyRows])
-
   useEffect(() => {
     if (!overviewFor) return
     let cancelled = false
@@ -230,223 +205,141 @@ export function ProductMasterDashboard({ families: familyRows, taxonomy }: Produ
     return cols
   }, [visible, groupBy, masterOptions, subOptions, fabricOptions, fitOptions])
 
-  const pct = (n: number) => (stats.variants ? Math.round((n / stats.variants) * 100) : 0)
-  const workingRows = useMemo(() => familyRows.filter(row => row.is_working), [familyRows])
-  const openCoverage = (
-    title: string,
-    mappedKey?: 'working_sub_mapped' | 'working_fabric_mapped' | 'working_fit_mapped',
-  ) => setDrill({
-    title,
-    note: mappedKey
-      ? 'Family-level contributors. Card percentage uses mapped variants divided by working variants.'
-      : 'Active and draft product families contributing to this KPI.',
-    columns: [
-      { key: 'product_code', label: 'Product Code', width: 140 },
-      { key: 'product', label: 'Product', width: 260 },
-      { key: 'status', label: 'Status', width: 110, filterable: true },
-      { key: 'variants', label: 'Working Variants', width: 150, align: 'right' },
-      ...(mappedKey ? [
-        { key: 'mapped', label: 'Mapped Variants', width: 145, align: 'right' as const },
-        { key: 'coverage', label: 'Coverage', width: 110, align: 'right' as const },
-      ] : []),
-    ],
-    rows: workingRows.map(row => ({
-      product_code: row.base_sku,
-      product: row.title ?? row.product_type ?? '—',
-      status: row.status ?? '—',
-      variants: row.working_variants,
-      ...(mappedKey ? {
-        mapped: row[mappedKey],
-        coverage: row.working_variants ? `${Math.round((row[mappedKey] / row.working_variants) * 100)}%` : '—',
-      } : {}),
-    })),
-  })
   const resetPage = <T,>(setter: (v: T) => void) => (v: T) => { setter(v); setPage(0) }
 
-  const toggleBtn = (mode: ViewMode, icon: ReactNode, label: string) => (
-    <button
-      type="button"
-      onClick={() => switchView(mode)}
-      aria-pressed={view === mode}
-      className={`inline-flex items-center gap-1.5 rounded-full px-2.5 py-1 text-[11px] font-semibold transition-colors ${
-        view === mode
-          ? 'bg-white text-[#161513] shadow-sm border border-[#E7E2D2]'
-          : 'text-[#9A9384] hover:text-[#6B5F58]'
-      }`}
-    >
-      {icon} {label}
-    </button>
-  )
+  const activeFilters = [master, sub, fabric, fit, statusFilter].filter(Boolean).length + (showArchived ? 1 : 0)
 
   return (
-    <div className="flex flex-col gap-3">
-      {/* Coverage chips — Active + Draft working set */}
-      <div className="grid grid-cols-2 sm:grid-cols-5 gap-2">
-        {[
-          { label: 'Product codes', value: String(stats.families), sub: 'active + draft', open: () => openCoverage('Product Codes') },
-          { label: 'Variants', value: String(stats.variants), sub: 'active + draft SKUs', open: () => openCoverage('Variants') },
-          { label: 'Sub category', value: `${pct(stats.sub)}%`, sub: `${stats.sub} mapped`, open: () => openCoverage('Sub-category Coverage', 'working_sub_mapped') },
-          { label: 'Fabric', value: `${pct(stats.fabric)}%`, sub: `${stats.fabric} mapped`, open: () => openCoverage('Fabric Coverage', 'working_fabric_mapped') },
-          { label: 'Fit', value: `${pct(stats.fit)}%`, sub: `${stats.fit} mapped`, open: () => openCoverage('Fit Coverage', 'working_fit_mapped') },
-        ].map(c => (
-          <button key={c.label} type="button" onClick={c.open} className="rounded-[12px] border border-[#E7E2D2] bg-white px-3 py-2.5 text-left transition hover:border-[#C9A882] hover:shadow-sm focus-visible:outline-none focus-visible:ring-2 focus-visible:ring-[#F0C61E]">
-            <p className="text-[10.5px] font-bold uppercase tracking-[0.06em] text-[#9A9384]">{c.label}</p>
-            <p className="text-[18px] font-semibold text-[#161513] leading-tight">{c.value}</p>
-            <p className="text-[10.5px] text-[#9A9384]">{c.sub}</p>
-          </button>
-        ))}
-      </div>
-
-      {/* Filter bar */}
-      <div className="hscroll flex flex-wrap items-center gap-2 rounded-[12px] border border-[#E7E2D2] bg-white px-3 py-2.5">
-        <div className="inline-flex items-center gap-1 rounded-full border border-[#E7E2D2] bg-[#FBFAF6] p-0.5" role="group" aria-label="Board view">
-          {toggleBtn('list', <LayoutList size={12} aria-hidden />, 'List')}
-          {toggleBtn('kanban', <SquareKanban size={12} aria-hidden />, 'Kanban')}
+    <div className="flex flex-col gap-4">
+      {/* Toolbar: view, grouping, search; the five filters fold behind "Filters". */}
+      <div className="flex flex-wrap items-center gap-2">
+        <div className="inline-flex rounded-[12px] border border-[var(--k-line)] bg-[var(--k-paper)] p-[3px]" role="group" aria-label="Board view">
+          {([['list', <LayoutList key="l" size={14} aria-hidden />, 'List'], ['kanban', <SquareKanban key="k" size={14} aria-hidden />, 'Kanban']] as const).map(([mode, icon, label]) => (
+            <button key={mode} type="button" onClick={() => switchView(mode)} aria-pressed={view === mode}
+              className={view === mode ? 'k-btn on !min-h-[34px]' : 'k-btn !min-h-[34px] !border-transparent'}>
+              {icon} {label}
+            </button>
+          ))}
         </div>
         {view === 'kanban' && (
-          <select value={groupBy} onChange={e => setGroupBy(e.target.value as GroupBy)} className={selectCls} aria-label="Group kanban by">
+          <select value={groupBy} onChange={e => setGroupBy(e.target.value as GroupBy)} className="k-field !w-auto !min-h-10 !rounded-[12px] font-bold" aria-label="Group kanban by">
             {(Object.keys(GROUP_LABELS) as GroupBy[]).map(k => (
               <option key={k} value={k}>Group: {GROUP_LABELS[k]}</option>
             ))}
           </select>
         )}
-        <div className="relative">
-          <Search size={13} className="absolute left-2.5 top-1/2 -translate-y-1/2 text-[#9A9384]" aria-hidden />
-          <input
-            value={q}
-            onChange={e => { setQ(e.target.value); setPage(0) }}
-            placeholder="Search code / SKU / title / color"
-            className="w-[220px] rounded-[8px] border border-[#E7E2D2] bg-white pl-7 pr-2 py-1.5 text-[12px] text-[#2C2420] placeholder:text-[#B8AEA0] focus:outline-none focus:border-[#C9A882]"
-          />
-        </div>
-        <select value={master} onChange={e => resetPage(setMaster)(e.target.value)} className={selectCls} aria-label="Master category">
-          <option value="">Master category — all</option>
-          {masterOptions.map(c => <option key={c} value={c}>{c}</option>)}
-        </select>
-        <select value={sub} onChange={e => resetPage(setSub)(e.target.value)} className={selectCls} aria-label="Sub category">
-          <option value="">Sub category — all</option>
-          {subOptions.map(t => <option key={t.row_id} value={t.label}>{t.label} ({t.code})</option>)}
-        </select>
-        <select value={fabric} onChange={e => resetPage(setFabric)(e.target.value)} className={selectCls} aria-label="Fabric">
-          <option value="">Fabric — all</option>
-          {fabricOptions.map(t => <option key={t.row_id} value={t.label}>{t.label} ({t.code})</option>)}
-        </select>
-        <select value={fit} onChange={e => resetPage(setFit)(e.target.value)} className={selectCls} aria-label="Fit">
-          <option value="">Fit — all</option>
-          {fitOptions.map(t => <option key={t.row_id} value={t.label}>{t.label} ({t.code})</option>)}
-        </select>
-        <select value={statusFilter} onChange={e => resetPage(setStatusFilter)(e.target.value)} className={selectCls} aria-label="Shopify status">
-          <option value="">Shopify status — all</option>
-          <option value="ACTIVE">Active</option>
-          <option value="DRAFT">Draft</option>
-          <option value="ARCHIVED">Archived</option>
-        </select>
-        <label className="inline-flex items-center gap-1.5 text-[12px] text-[#6B5F58] cursor-pointer select-none">
-          <input type="checkbox" checked={showArchived} onChange={e => resetPage(setShowArchived)(e.target.checked)} className="h-3.5 w-3.5 rounded border-[#C9C2AE] accent-[#F0A732]" />
-          Show archived / inactive
+        <label className="k-search min-w-0 flex-[1_1_220px]">
+          <Search size={15} aria-hidden />
+          <input type="search" value={q} onChange={e => { setQ(e.target.value); setPage(0) }} placeholder="Search code / SKU / title / colour" aria-label="Search products" />
         </label>
-        <span className="ml-auto text-[11.5px] text-[#9A9384]">{families.length} product codes</span>
+        <button type="button" className={showFilters ? 'k-btn on' : 'k-btn'} onClick={() => setShowFilters(v => !v)} aria-expanded={showFilters} aria-controls="mh-filters">
+          <SlidersHorizontal size={14} aria-hidden /> Filters{activeFilters > 0 && ` · ${activeFilters}`}
+        </button>
+        <span className="text-[12px] text-[var(--k-mute)]">{families.length} product codes</span>
       </div>
 
+      {showFilters && (
+        <div id="mh-filters" className="k-panel k-panel--soft grid grid-cols-2 gap-2 !p-3 sm:grid-cols-3 lg:grid-cols-6 lg:items-center">
+          <select value={master} onChange={e => resetPage(setMaster)(e.target.value)} className="k-field" aria-label="Master category">
+            <option value="">Master category — all</option>
+            {masterOptions.map(c => <option key={c} value={c}>{c}</option>)}
+          </select>
+          <select value={sub} onChange={e => resetPage(setSub)(e.target.value)} className="k-field" aria-label="Sub category">
+            <option value="">Sub category — all</option>
+            {subOptions.map(t => <option key={t.row_id} value={t.label}>{t.label} ({t.code})</option>)}
+          </select>
+          <select value={fabric} onChange={e => resetPage(setFabric)(e.target.value)} className="k-field" aria-label="Fabric">
+            <option value="">Fabric — all</option>
+            {fabricOptions.map(t => <option key={t.row_id} value={t.label}>{t.label} ({t.code})</option>)}
+          </select>
+          <select value={fit} onChange={e => resetPage(setFit)(e.target.value)} className="k-field" aria-label="Fit">
+            <option value="">Fit — all</option>
+            {fitOptions.map(t => <option key={t.row_id} value={t.label}>{t.label} ({t.code})</option>)}
+          </select>
+          <select value={statusFilter} onChange={e => resetPage(setStatusFilter)(e.target.value)} className="k-field" aria-label="Shopify status">
+            <option value="">Shopify status — all</option>
+            <option value="ACTIVE">Active</option>
+            <option value="DRAFT">Draft</option>
+            <option value="ARCHIVED">Archived</option>
+          </select>
+          <label className="inline-flex min-h-[44px] cursor-pointer select-none items-center gap-2 text-[12.5px] text-[var(--k-ink-3)]">
+            <input type="checkbox" checked={showArchived} onChange={e => resetPage(setShowArchived)(e.target.checked)} className="h-4 w-4 accent-[#D9B113]" />
+            Show archived / inactive
+          </label>
+        </div>
+      )}
+
       {view === 'kanban' ? (
-        /* ── Kanban board — one card per product code ── */
-        <div className="overflow-x-auto pb-2">
-          <div className="flex items-start gap-3 min-w-max">
+        /* ── Kanban board — one card per product code; the board scrolls sideways inside itself ── */
+        <div className="-mx-1 overflow-x-auto px-1 pb-2">
+          <div className="flex items-start gap-3">
             {kanbanColumns.map((col, i) => {
-              const accent = col.label === 'Unmapped' ? '#F0A732' : COLUMN_COLORS[i % COLUMN_COLORS.length]
+              const accent = col.label === 'Unmapped' ? '#B25A2B' : COLUMN_COLORS[i % COLUMN_COLORS.length]
               return (
-              <div
-                key={col.label}
-                className="w-[280px] shrink-0 rounded-[12px] border"
-                style={{ borderColor: `${accent}55`, background: `${accent}0A` }}
-              >
-                <div
-                  className="flex items-center justify-between rounded-t-[12px] border-b px-3 py-2"
-                  style={{ borderColor: `${accent}40`, background: `${accent}1F` }}
-                >
-                  <p className="text-[11px] font-bold uppercase tracking-[0.06em]" style={{ color: accent }}>
-                    {col.label}
-                  </p>
-                  <span
-                    className="rounded-full px-1.5 py-0.5 text-[10px] font-bold text-white"
-                    style={{ background: accent }}
-                  >{col.items.length}</span>
-                </div>
-                <div className="flex flex-col gap-2 p-2 max-h-[62vh] overflow-y-auto">
-                  {col.items.map(f => (
-                    <div key={f.base_sku} className="rounded-[10px] border border-[#E7E2D2] bg-white p-2.5 shadow-[0_1px_3px_rgba(180,150,120,0.08)]">
-                      <div className="flex items-center justify-between gap-2">
-                        <span className="text-[12px] font-bold text-[#161513]">{f.base_sku}</span>
-                        <StatusChip status={f.status} />
-                      </div>
-                      <p className="mt-0.5 text-[11px] text-[#6B5F58] leading-snug line-clamp-2">{f.product_type || f.title}</p>
-                      <p className="mt-0.5 text-[10px] text-[#9A9384]">{f.colors} colors · {f.variants} SKUs · {priceText(f)}</p>
-                      <div className="mt-1.5 flex flex-wrap items-center gap-1">
-                        <MiniChip code={f.cat_nom} label={f.category} dim="master" />
-                        <MiniChip code={f.sub_cat_nom} label={f.sub_category} dim="sub" />
-                        <MiniChip code={f.fabric_nom} label={f.fabric} dim="fabric" />
-                        <MiniChip code={f.fit_nom} label={f.fit} dim="fit" />
-                      </div>
-                      <button
-                        type="button"
-                        onClick={() => setOverviewFor(f)}
-                        className="mt-2 flex w-full items-center justify-center gap-1.5 rounded-[8px] border border-[#E7E2D2] bg-[#FBFAF6] px-2 py-1.5 text-[11.5px] font-semibold text-[#6B5F58] hover:bg-white hover:border-[#C9A882]/60 transition-colors"
-                      >
-                        <Eye size={13} aria-hidden /> Overview
-                      </button>
-                    </div>
-                  ))}
-                  {col.items.length === 0 && (
-                    <p className="px-2 py-3 text-center text-[11px] text-[#9A9384]">Empty</p>
-                  )}
-                </div>
-              </div>
+                <section key={col.label} className="mh-col" style={{ '--c': accent } as CSSProperties} aria-label={col.label}>
+                  <h2 className="m-0 mb-0.5 flex items-center gap-2 text-[11.5px] font-extrabold uppercase tracking-[.08em]">
+                    <span className="h-2 w-2 flex-none rounded-full" style={{ background: accent }} />
+                    <span className="min-w-0">{col.label}</span>
+                    <span className="k-count ml-auto !px-2 !py-px !text-[11.5px] tabular-nums">{col.items.length}</span>
+                  </h2>
+                  <div className="flex max-h-[62vh] flex-col gap-2.5 overflow-y-auto pr-0.5">
+                    {col.items.map(f => (
+                      <KCard key={f.base_sku} onClick={() => setOverviewFor(f)} selected={overviewFor?.base_sku === f.base_sku}
+                        title="Open overview" className="flex flex-none flex-col gap-[7px] !rounded-[14px] p-3">
+                        <span className="flex w-full items-center gap-2"><IdChip>{f.base_sku}</IdChip><span className="ml-auto"><StatusChip status={f.status} /></span></span>
+                        <span className="text-[13.5px] font-extrabold leading-[1.3]">{f.product_type || f.title}</span>
+                        <span className="text-[12px] text-[var(--k-mute)]">{f.colors} colours · {f.variants} SKUs · {priceText(f)}</span>
+                        <span className="flex flex-wrap gap-1">
+                          <MiniChip code={f.cat_nom} label={f.category} dim="cat" />
+                          <MiniChip code={f.sub_cat_nom} label={f.sub_category} dim="sub" />
+                          <MiniChip code={f.fabric_nom} label={f.fabric} dim="fabric" />
+                          <MiniChip code={f.fit_nom} label={f.fit} dim="fit" />
+                        </span>
+                      </KCard>
+                    ))}
+                    {col.items.length === 0 && <p className="px-2 py-3 text-center text-[12px] text-[var(--k-mute)]">Empty</p>}
+                  </div>
+                </section>
               )
             })}
             {kanbanColumns.length === 0 && (
-              <div className="rounded-[12px] border border-[#E7E2D2] bg-white px-4 py-6 text-[12px] text-[#9A9384]">
-                No products match the current filters.
-              </div>
+              <div className="k-panel text-[13px] text-[var(--k-mute)]">No products match the current filters.</div>
             )}
           </div>
         </div>
       ) : (
         /* ── List view — one row per product code ── */
-        <div className="rounded-[12px] border border-[#E7E2D2] bg-white overflow-x-auto">
+        <div className="k-panel overflow-x-auto !p-0">
           <table className="w-full min-w-[1080px] text-left">
             <thead>
-              <tr className="border-b border-[#F1ECDE] bg-[#FBFAF6]">
-                {['Product code', 'Product', 'Colors', 'SKUs', 'Price', 'Master category', 'Sub category', 'Fabric', 'Fit', 'Status', 'Overview'].map(h => (
-                  <th key={h} className="px-3 py-2 text-[10.5px] font-bold uppercase tracking-[0.06em] text-[#9A9384] whitespace-nowrap">{h}</th>
+              <tr className="border-b border-[var(--k-line-2)] bg-[var(--k-chip-bg)]">
+                {['Product code', 'Product', 'Colours', 'SKUs', 'Price', 'Master category', 'Sub category', 'Fabric', 'Fit', 'Status', 'Overview'].map(h => (
+                  <th key={h} className="k-cap whitespace-nowrap px-3 py-2.5">{h}</th>
                 ))}
               </tr>
             </thead>
-            <tbody className="divide-y divide-[#F5F1E6]">
+            <tbody className="divide-y divide-[var(--k-line-4)]">
               {visible.map(f => (
-                <tr key={f.base_sku} className="hover:bg-[#FDFBF7]">
-                  <td className="px-3 py-2 text-[12.5px] font-bold text-[#161513] whitespace-nowrap">{f.base_sku}</td>
-                  <td className="px-3 py-2 text-[12px] text-[#2C2420] max-w-[280px] truncate" title={f.title}>{f.product_type || f.title}</td>
-                  <td className="px-3 py-2 text-[12px] text-[#6B5F58]">{f.colors}</td>
-                  <td className="px-3 py-2 text-[12px] text-[#6B5F58]">{f.variants}</td>
-                  <td className="px-3 py-2 text-[12px] text-[#6B5F58] whitespace-nowrap">{priceText(f)}</td>
+                <tr key={f.base_sku} className="hover:bg-[var(--k-cream-4)]">
+                  <td className="whitespace-nowrap px-3 py-2"><IdChip>{f.base_sku}</IdChip></td>
+                  <td className="max-w-[300px] px-3 py-2 text-[12.5px] font-bold">{f.product_type || f.title}</td>
+                  <td className="px-3 py-2 text-[12px] text-[var(--k-mute)]">{f.colors}</td>
+                  <td className="px-3 py-2 text-[12px] text-[var(--k-mute)]">{f.variants}</td>
+                  <td className="whitespace-nowrap px-3 py-2 text-[12px] text-[var(--k-mute)]">{priceText(f)}</td>
                   <td className="px-3 py-2"><Chip code={f.cat_nom} label={f.category} /></td>
                   <td className="px-3 py-2"><Chip code={f.sub_cat_nom} label={f.sub_category} /></td>
                   <td className="px-3 py-2"><Chip code={f.fabric_nom} label={f.fabric} /></td>
                   <td className="px-3 py-2"><Chip code={f.fit_nom} label={f.fit} /></td>
                   <td className="px-3 py-2"><StatusChip status={f.status} /></td>
                   <td className="px-3 py-2">
-                    <button
-                      type="button"
-                      onClick={() => setOverviewFor(f)}
-                      className="inline-flex items-center gap-1.5 rounded-[8px] border border-[#E7E2D2] bg-[#FBFAF6] px-2.5 py-1 text-[11.5px] font-semibold text-[#6B5F58] hover:bg-white hover:border-[#C9A882]/60 transition-colors"
-                    >
-                      <Eye size={12} aria-hidden /> Overview
+                    <button type="button" onClick={() => setOverviewFor(f)} className="k-btn !min-h-[34px] !px-3 !text-[12.5px]">
+                      <Eye size={13} aria-hidden /> Overview
                     </button>
                   </td>
                 </tr>
               ))}
               {visible.length === 0 && (
-                <tr><td colSpan={11} className="px-3 py-6 text-center text-[12px] text-[#9A9384]">No products match the current filters.</td></tr>
+                <tr><td colSpan={11} className="px-3 py-6 text-center text-[12px] text-[var(--k-mute)]">No products match the current filters.</td></tr>
               )}
             </tbody>
           </table>
@@ -454,24 +347,10 @@ export function ProductMasterDashboard({ families: familyRows, taxonomy }: Produ
       )}
 
       {pages > 1 && (
-        <div className="flex items-center justify-between">
-          <button
-            type="button"
-            onClick={() => setPage(Math.max(0, safePage - 1))}
-            disabled={safePage === 0}
-            className="rounded-[8px] border border-[#E7E2D2] bg-white px-3 py-1.5 text-[12px] font-semibold text-[#6B5F58] hover:bg-[#FDFBF7] disabled:opacity-40"
-          >
-            Previous
-          </button>
-          <span className="text-[11.5px] text-[#9A9384]">Showing {safePage * PAGE_SIZE + 1}–{Math.min((safePage + 1) * PAGE_SIZE, families.length)} of {families.length}</span>
-          <button
-            type="button"
-            onClick={() => setPage(Math.min(pages - 1, safePage + 1))}
-            disabled={safePage >= pages - 1}
-            className="rounded-[8px] border border-[#E7E2D2] bg-white px-3 py-1.5 text-[12px] font-semibold text-[#6B5F58] hover:bg-[#FDFBF7] disabled:opacity-40"
-          >
-            Next
-          </button>
+        <div className="flex items-center justify-between gap-2">
+          <button type="button" className="k-btn" onClick={() => setPage(Math.max(0, safePage - 1))} disabled={safePage === 0}>Previous</button>
+          <span className="text-center text-[12px] text-[var(--k-mute)]">Showing {safePage * PAGE_SIZE + 1}–{Math.min((safePage + 1) * PAGE_SIZE, families.length)} of {families.length}</span>
+          <button type="button" className="k-btn" onClick={() => setPage(Math.min(pages - 1, safePage + 1))} disabled={safePage >= pages - 1}>Next</button>
         </div>
       )}
 
@@ -481,10 +360,10 @@ export function ProductMasterDashboard({ families: familyRows, taxonomy }: Produ
           productType={overviewFor.product_type || overviewFor.title}
           items={overviewItems}
           loading={overviewLoading}
+          tax={taxOf(overviewFor)}
           onClose={() => setOverviewFor(null)}
         />
       )}
-      {drill && <Drilldown spec={drill} onClose={() => setDrill(null)} />}
     </div>
   )
 }

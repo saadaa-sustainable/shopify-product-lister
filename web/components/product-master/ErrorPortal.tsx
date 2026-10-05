@@ -75,7 +75,7 @@ export function ErrorPortal({ errors, unmapped }: ErrorPortalProps) {
                 </p>
               </button>
 
-              <div className="rounded-[12px] border border-[#E7E2D2] bg-white overflow-x-auto">
+              <div className="rounded-[18px] border border-[var(--k-line)] bg-[var(--k-paper)] shadow-[var(--k-shadow)] overflow-x-auto">
                 <table className="w-full min-w-[640px] text-left">
                   <thead>
                     <tr className="border-b border-[#F1ECDE] bg-[#FBFAF6]">
@@ -122,7 +122,7 @@ export function ErrorPortal({ errors, unmapped }: ErrorPortalProps) {
             </p>
           </button>
 
-            <div className="rounded-[12px] border border-[#E7E2D2] bg-white overflow-x-auto">
+            <div className="rounded-[18px] border border-[var(--k-line)] bg-[var(--k-paper)] shadow-[var(--k-shadow)] overflow-x-auto">
               <table className="w-full min-w-[640px] text-left">
                 <thead>
                   <tr className="border-b border-[#F1ECDE] bg-[#FBFAF6]">

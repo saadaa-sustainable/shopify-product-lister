@@ -66,6 +66,8 @@ interface ProductOverviewProps {
   items: OverviewItem[]
   loading?: boolean
   onClose: () => void
+  /** Taxonomy codes of this product code (master category, sub category, fabric, fit). */
+  tax?: { label: string; code: string | null; value: string | null }[]
 }
 
 /**
@@ -74,7 +76,7 @@ interface ProductOverviewProps {
  * fetched LIVE from Shopify on open; the synced copy shows until (or if) the
  * live numbers arrive. Clicking a card opens the live product page.
  */
-export function ProductOverview({ baseSku, productType, items, loading = false, onClose }: ProductOverviewProps) {
+export function ProductOverview({ baseSku, productType, items, loading = false, onClose, tax }: ProductOverviewProps) {
   // Live SKU → qty from Shopify; null = still loading / failed (stored values shown).
   const [live, setLive] = useState<Record<string, number> | null>(null)
 
@@ -94,13 +96,14 @@ export function ProductOverview({ baseSku, productType, items, loading = false, 
       className="fixed inset-0 z-[500] flex items-center justify-center bg-black/45 backdrop-blur-[2px] p-4"
       onClick={e => { if (e.target === e.currentTarget) onClose() }}
     >
-      <div className="flex max-h-[88vh] w-full max-w-3xl flex-col overflow-hidden rounded-2xl bg-white shadow-xl">
-        <div className="flex items-center justify-between gap-3 border-b border-[#F1ECDE] px-5 py-4">
-          <div>
-            <p className="text-[15px] font-semibold text-[#161513] leading-tight">
-              {baseSku} <span className="font-normal text-[#9A9384]">· {productType}</span>
+      <div role="dialog" aria-modal="true" aria-label={`${baseSku} overview`} className="flex max-h-[88vh] w-full max-w-3xl flex-col overflow-hidden rounded-[22px] border border-[var(--k-line)] bg-[var(--k-paper)] text-[var(--k-ink)] shadow-xl">
+        <div className="flex items-start justify-between gap-3 border-b border-[var(--k-line-2)] bg-[radial-gradient(120%_140%_at_0%_0%,var(--k-cream),var(--k-hero-end)_70%)] px-5 py-4">
+          <div className="min-w-0">
+            <span className="k-cap">Product overview</span>
+            <p className="mt-1 flex flex-wrap items-center gap-2 text-[18px] font-extrabold leading-tight">
+              <code className="k-id">{baseSku}</code> <span>{productType}</span>
             </p>
-            <p className="mt-0.5 text-[11.5px] text-[#9A9384]">
+            <p className="mt-1 text-[12px] text-[var(--k-mute)]">
               {items.length} product{items.length === 1 ? '' : 's'} — click a card to open the live product page ·{' '}
               <span className={live ? 'text-[#2E7D52] font-semibold' : ''}>
                 {live ? 'inventory live from Shopify' : 'inventory from last sync…'}
@@ -109,11 +112,22 @@ export function ProductOverview({ baseSku, productType, items, loading = false, 
           </div>
           <div className="flex shrink-0 items-center gap-2">
             <SyncFamilyButton code={baseSku} count={items.length} />
-            <button type="button" onClick={onClose} className="text-[#9A9384] hover:text-[#161513] transition-colors" aria-label="Close">
+            <button type="button" onClick={onClose} className="k-icon-btn" aria-label="Close">
               <X size={16} />
             </button>
           </div>
         </div>
+        {tax && (
+          <div className="grid grid-cols-2 gap-2.5 border-b border-[var(--k-line-2)] px-5 py-3.5 sm:grid-cols-4">
+            {tax.map(t => (
+              <div key={t.label} className={`flex flex-col gap-1 rounded-[14px] border p-3 ${t.code ? 'border-[var(--k-line-2)] bg-[var(--k-cream-4)]' : 'border-[#F2C9B5] bg-[#FDF3EE]'}`}>
+                <span className="k-cap">{t.label}</span>
+                <span className="font-mono text-[15px] font-medium">{t.code || 'not mapped'}</span>
+                {t.value && <span className="text-[11.5px] text-[var(--k-mute)]">{t.value}</span>}
+              </div>
+            ))}
+          </div>
+        )}
 
         <div className="flex-1 overflow-y-auto px-5 py-4">
           <div className="grid grid-cols-2 sm:grid-cols-3 md:grid-cols-4 gap-4">
@@ -121,15 +135,15 @@ export function ProductOverview({ baseSku, productType, items, loading = false, 
               const sizes = [...it.sizes].sort((a, b) => sizeRank(a.size) - sizeRank(b.size))
               const card = (
                 <>
-                  <div className="aspect-[3/4] w-full overflow-hidden rounded-[10px] bg-[#F5F1EC] flex items-center justify-center">
+                  <div className="aspect-[3/4] w-full overflow-hidden rounded-[12px] bg-[var(--k-cream-4)] flex items-center justify-center">
                     {it.imageUrl ? (
                       // eslint-disable-next-line @next/next/no-img-element
-                      <img src={it.imageUrl} alt={it.title} loading="lazy" className="h-full w-full object-cover transition-transform duration-200 group-hover:scale-[1.03]" />
+                      <img src={it.imageUrl} alt={it.title} loading="lazy" className="h-full w-full object-contain" />
                     ) : (
                       <ImageOff size={22} className="text-[#C9C2AE]" aria-hidden />
                     )}
                   </div>
-                  <p className="mt-2.5 text-[12px] font-semibold text-[#161513] leading-[1.45] line-clamp-2">{it.title}</p>
+                  <p className="mt-2.5 text-[12px] font-semibold text-[var(--k-ink)] leading-[1.45]">{it.title}</p>
                   <p className="mt-1 text-[11.5px] text-[#9A9384] leading-[1.5]">
                     {it.color ? `${it.color} · ` : ''}{it.price != null ? `₹${it.price}` : ''}
                     {it.productUrl && <ExternalLink size={9} className="ml-1 inline text-[#B8AEA0]" aria-hidden />}
@@ -159,11 +173,11 @@ export function ProductOverview({ baseSku, productType, items, loading = false, 
                 </>
               )
               return it.productUrl ? (
-                <a key={it.key} href={it.productUrl} target="_blank" rel="noreferrer" className="group block rounded-[12px] border border-[#E7E2D2] bg-white p-3 transition-all hover:-translate-y-[2px] hover:shadow-[0_8px_24px_rgba(180,150,120,0.18)] hover:border-[#C9A882]/60">
+                <a key={it.key} href={it.productUrl} target="_blank" rel="noreferrer" className="k-card k-hl group block p-3">
                   {card}
                 </a>
               ) : (
-                <div key={it.key} className="rounded-[12px] border border-[#E7E2D2] bg-white p-3 opacity-80">{card}</div>
+                <div key={it.key} className="k-card p-3 opacity-80">{card}</div>
               )
             })}
           </div>
