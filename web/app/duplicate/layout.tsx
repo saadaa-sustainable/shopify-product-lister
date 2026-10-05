@@ -14,6 +14,7 @@ export default async function DuplicateLayout({ children }: { children: React.Re
       subtitle="Search, transform, and duplicate products"
       user={user}
       current="duplicate"
+      hideHeader
     >
       {children}
     </AppShell>

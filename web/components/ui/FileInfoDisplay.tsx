@@ -1,7 +1,6 @@
 'use client';
 
-import { motion } from 'framer-motion';
-import { FileSpreadsheet } from 'lucide-react';
+import { Glyph } from '@/components/kit';
 
 interface FileInfoProps {
   filename: string;
@@ -10,34 +9,18 @@ interface FileInfoProps {
   onChangeFile?: () => void;
 }
 
+/** The loaded sheet: glyph chip, file name (mono, never truncated), row count, Change. */
 export default function FileInfo({ filename, rowCount, onChangeFile }: FileInfoProps) {
   return (
-    <motion.div
-      initial={{ opacity: 0, y: 10 }}
-      animate={{ opacity: 1, y: 0 }}
-      exit={{ opacity: 0, y: -10 }}
-      className="flex flex-col sm:flex-row items-start sm:items-center justify-between gap-2 sm:gap-3 rounded-lg sm:rounded-xl px-3 sm:px-4 py-3 sm:py-4 border border-[var(--border-primary)] bg-[var(--bg-white)] shadow-[var(--shadow-card)]"
-    >
-      <div className="flex items-center gap-2 sm:gap-3 min-w-0">
-        <div className="w-8 h-8 sm:w-10 sm:h-10 rounded-lg sm:rounded-xl flex items-center justify-center flex-shrink-0 bg-[var(--brand-primary)] border border-[var(--border-primary)]">
-          <FileSpreadsheet className="w-4 h-4 sm:w-5 sm:h-5 text-[var(--primary-foreground)]" aria-hidden="true" />
-        </div>
-        <div className="min-w-0">
-          <p className="text-xs sm:text-sm font-semibold truncate text-[var(--text-primary)]">{filename}</p>
-          <p className="text-xs mt-1 text-[var(--text-secondary)]">
-            <span className="font-mono tabular-nums">{rowCount}</span> product{rowCount !== 1 ? 's' : ''} ready
-          </p>
-        </div>
-      </div>
-      <motion.button
-        type="button"
-        onClick={onChangeFile}
-        whileHover={{ scale: 1.02 }}
-        whileTap={{ scale: 0.98 }}
-        className="btn-secondary flex-shrink-0 text-xs px-3 py-1.5"
-      >
-        Change
-      </motion.button>
-    </motion.div>
+    <div className="k-panel k-rise flex flex-wrap items-center gap-3">
+      <span className="k-chip"><Glyph kind="sheet" size={22} /></span>
+      <span className="flex min-w-0 flex-1 flex-col gap-0.5">
+        <span className="break-all font-[family-name:var(--k-mono)] text-[13.5px] font-medium">{filename}</span>
+        <span className="text-[12.5px] text-[var(--k-mute)]">
+          <span className="tabular-nums">{rowCount}</span> product{rowCount !== 1 ? 's' : ''} ready
+        </span>
+      </span>
+      <button type="button" onClick={onChangeFile} className="k-btn">Change</button>
+    </div>
   );
 }

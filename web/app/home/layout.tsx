@@ -12,6 +12,7 @@ export default async function HomeLayout({ children }: { children: React.ReactNo
       subtitle="Choose a tool to get started"
       user={user}
       current="home"
+      hideHeader
     >
       {children}
     </AppShell>

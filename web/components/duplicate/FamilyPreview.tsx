@@ -1,13 +1,9 @@
 'use client'
 
-import { Users, AlertTriangle, Check } from 'lucide-react'
+import { AlertTriangle } from 'lucide-react'
 import { Spinner } from '@/components/ui/Spinner'
+import { Glyph, IdChip, Panel, Status } from '@/components/kit'
 import type { FamilyGroup } from '@/app/api/shopify/color-family/route'
-
-const STATUS_TONE: Record<string, string> = {
-  ACTIVE: 'var(--success-text)',
-  DRAFT: 'var(--warning-text)',
-}
 
 interface Props {
   families: FamilyGroup[]
@@ -15,69 +11,80 @@ interface Props {
   /** Colour names typed into the launch form, lower-cased. */
   pendingColors: string[]
   sourceIds: Set<string>
+  /** Family code (tag prefix) of the selection, for the header chip. */
+  code?: string | null
 }
 
-/** What the selected products' families already carry. Shows the colours that exist so a
- *  colour is not launched twice, and names the single source each family will duplicate from. */
-export function FamilyPreview({ families, loading, pendingColors, sourceIds }: Props) {
+/** What the selected products' families already carry: every colour live today as a photo
+ *  card, plus a dashed card per colour about to launch. Names the single source each family
+ *  duplicates from, so a colour is not launched twice. */
+export function FamilyPreview({ families, loading, pendingColors, sourceIds, code }: Props) {
   if (!loading && !families.length) return null
 
   return (
-    <section className="solid-card p-4 sm:p-5">
-      <div className="flex items-center justify-between gap-3 mb-3">
-        <h3 className="flex items-center gap-2 text-sm font-semibold" style={{ color: 'var(--text-primary)' }}>
-          <Users className="w-4 h-4" /> Colour famil{families.length === 1 ? 'y' : 'ies'} selected
-        </h3>
-        {loading && <Spinner size={14} label="Loading families" />}
-      </div>
-
-      <div className="space-y-3">
-        {families.map(f => {
-          const source = f.members.find(m => m.id === f.key)
-          const existing = f.members.map(m => (m.colorName || '').trim().toLowerCase()).filter(Boolean)
-          return (
-            <div key={f.key} className="rounded-xl border p-3" style={{ borderColor: 'var(--border-soft)' }}>
-              <div className="flex flex-wrap items-center gap-2 mb-2">
-                <span className="text-xs font-semibold" style={{ color: 'var(--text-secondary)' }}>
-                  {f.members.length} colour{f.members.length === 1 ? '' : 's'} live today
-                </span>
-                {source && (
-                  <span className="inline-flex items-center gap-1 text-[11px] rounded-full px-2 py-0.5" style={{ background: 'var(--brand-tint)', color: 'var(--text-link)' }}>
-                    <Check className="w-3 h-3" /> duplicating from {source.title}
-                  </span>
-                )}
-                {f.requested.length > 1 && (
-                  <span className="text-[11px] rounded-full px-2 py-0.5" style={{ background: 'var(--warning-bg)', color: 'var(--warning-text)' }}>
-                    {f.requested.length - 1} other selection{f.requested.length === 2 ? '' : 's'} in this family will be skipped
-                  </span>
-                )}
-              </div>
-
-              <div className="flex flex-wrap gap-2">
-                {f.members.map(m => {
-                  const clash = m.colorName && pendingColors.includes(m.colorName.trim().toLowerCase())
-                  return (
-                    <span key={m.id} title={`${m.title} · ${m.status}`}
-                      className="inline-flex items-center gap-1.5 rounded-full border px-2 py-1 text-[11px]"
-                      style={{ borderColor: clash ? 'var(--error-text)' : 'var(--border-soft)', background: clash ? 'var(--error-bg)' : 'transparent' }}>
-                      <span className="w-3.5 h-3.5 rounded-full border" style={{ background: m.colorValue ?? 'var(--bg-muted)', borderColor: 'var(--border-strong)' }} />
-                      <b style={{ color: 'var(--text-primary)' }}>{m.colorName || m.title}</b>
-                      <span style={{ color: STATUS_TONE[m.status] ?? 'var(--text-tertiary)' }}>{m.status === 'ACTIVE' ? 'live' : m.status.toLowerCase()}</span>
-                      {sourceIds.has(m.id) && <Check className="w-3 h-3" style={{ color: 'var(--text-link)' }} />}
+    <div id="family" className="flex scroll-mt-16 flex-col gap-4">
+      {loading && !families.length && (
+        <Panel glyph="swatch" title="Reading the family…" actions={<Spinner size={14} label="Loading families" />} />
+      )}
+      {families.map(f => {
+        const source = f.members.find(m => m.id === f.key)
+        const existing = f.members.map(m => (m.colorName || '').trim().toLowerCase()).filter(Boolean)
+        const fresh = pendingColors.filter(c => c && !existing.includes(c))
+        return (
+          <Panel key={f.key} glyph="swatch"
+            title={source?.title ?? f.members[0]?.title ?? 'Colour family'}
+            sub={<span className="inline-flex flex-wrap items-center gap-1.5">
+              {code && <IdChip>{code}</IdChip>}
+              {f.members.length} colour{f.members.length === 1 ? '' : 's'} live today
+              {source?.colorName && <> · copies from {source.colorName}</>}
+            </span>}
+            actions={loading ? <Spinner size={14} label="Loading families" /> : undefined}>
+            {f.requested.length > 1 && (
+              <p className="mb-3 mt-0 rounded-[12px] px-3 py-2 text-[12.5px]" style={{ background: 'var(--warning-bg)', color: 'var(--warning-text)' }}>
+                {f.requested.length - 1} other selection{f.requested.length === 2 ? '' : 's'} in this family will be skipped — one source per family.
+              </p>
+            )}
+            <div className="grid grid-cols-2 gap-[10px] sm:grid-cols-[repeat(auto-fill,minmax(140px,1fr))]">
+              {f.members.map(m => {
+                const clash = !!m.colorName && pendingColors.includes(m.colorName.trim().toLowerCase())
+                return (
+                  <div key={m.id} title={`${m.title} · ${m.status}`} className="flex min-w-0 flex-col gap-1.5">
+                    <span className={`block aspect-[3/4] overflow-hidden rounded-[14px] border bg-[var(--k-chip-bg)] ${clash ? 'border-[var(--k-rust)] ring-2 ring-[color-mix(in_srgb,var(--k-rust)_30%,transparent)]' : sourceIds.has(m.id) ? 'border-[var(--k-y-line)] ring-2 ring-[var(--k-halo)]' : 'border-[var(--k-line-2)]'}`}>
+                      {m.image && <img src={m.image} alt={m.colorName ?? m.title} loading="lazy" className="h-full w-full object-contain" />}
                     </span>
-                  )
-                })}
-              </div>
-
-              {existing.some(c => pendingColors.includes(c)) && (
-                <p className="mt-2 flex items-center gap-1.5 text-xs" style={{ color: 'var(--error-text)' }}>
-                  <AlertTriangle className="w-3.5 h-3.5" /> A colour you are about to launch already exists in this family.
-                </p>
-              )}
+                    <span className="flex items-center gap-1.5 text-[13px] font-bold">
+                      <span className="inline-block h-2.5 w-2.5 flex-none rounded-full shadow-[inset_0_0_0_1px_rgba(22,21,19,.25)]" style={{ background: m.colorValue ?? 'var(--k-line)' }} />
+                      {m.colorName || m.title}
+                    </span>
+                    <span className="flex flex-wrap items-center gap-2">
+                      <Status tone={m.status === 'ACTIVE' ? 'ok' : m.status === 'DRAFT' ? 'warn' : 'muted'}>{m.status === 'ACTIVE' ? 'Live' : m.status.toLowerCase()}</Status>
+                      {sourceIds.has(m.id) && <span className="text-[11px] font-bold text-[var(--k-brown)]">source</span>}
+                      {clash && <span className="text-[11px] font-bold text-[var(--k-rust)]">already exists</span>}
+                    </span>
+                  </div>
+                )
+              })}
+              {(fresh.length ? fresh : ['']).map((c, i) => (
+                <div key={`new-${i}`} className="flex min-w-0 flex-col gap-1.5">
+                  <span className="flex aspect-[3/4] items-center justify-center rounded-[14px] border-[1.5px] border-dashed border-[var(--k-line-hover)] bg-[radial-gradient(120%_140%_at_50%_0%,var(--k-cream-3),var(--k-cream-4)_70%)]">
+                    <Glyph kind="spark" size={34} />
+                  </span>
+                  <span className="flex items-center gap-1.5 text-[13px] font-bold capitalize">
+                    <span className="inline-block h-2.5 w-2.5 flex-none rounded-full border-[1.5px] border-dashed border-[var(--k-sand)]" />
+                    {c || 'New colour'}
+                  </span>
+                  <Status tone="warn">To launch</Status>
+                </div>
+              ))}
             </div>
-          )
-        })}
-      </div>
-    </section>
+            {existing.some(c => pendingColors.includes(c)) && (
+              <p className="mb-0 mt-3 flex items-center gap-1.5 text-xs" style={{ color: 'var(--error-text)' }}>
+                <AlertTriangle className="h-3.5 w-3.5" /> A colour you are about to launch already exists in this family.
+              </p>
+            )}
+          </Panel>
+        )
+      })}
+    </div>
   )
 }

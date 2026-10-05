@@ -9,6 +9,8 @@ import { Spinner } from '@/components/ui/Spinner'
 import { useToast } from '@/components/ui/Toast'
 import { celebrateSuccess } from '@/lib/celebration'
 import { ProductFilter } from '@/components/duplicate/ProductFilter'
+import { PageHero } from '@/components/kit'
+import { cdnImg } from '@/lib/cdn'
 import { DuplicatorView } from '@/components/duplicate/DuplicatorView'
 import type { FilterRule, Product, TransformSettings, DuplicateBatch } from '@/components/duplicate/types'
 
@@ -32,6 +34,25 @@ const DUPE_TOTAL_PHASES = 4
 
 function genId() {
   return Math.random().toString(36).slice(2, 9)
+}
+
+/** Hero art: the real source product and a dashed draft copy with the handle it will get. */
+function CopyArt({ product, urlSuffix, copies }: { product: Product; urlSuffix: string; copies: number }) {
+  const img = cdnImg(product.image, 160)
+  const lbl = 'absolute whitespace-nowrap rounded-[8px] border border-[var(--k-line-2)] bg-[var(--k-paper)] px-[7px] py-[2px] font-[family-name:var(--k-mono)] text-[10.5px] text-[var(--k-brown)]'
+  return (
+    <div role="img" aria-label={`${product.title} as the source, and its draft copy`} className="relative mx-auto h-[232px] w-full max-w-[360px]">
+      {/* eslint-disable-next-line @next/next/no-img-element */}
+      <img src={img} alt="" className="absolute left-[46%] top-[22px] h-[170px] w-[128px] rounded-[14px] border-2 border-dashed border-[var(--k-sand)] bg-[var(--k-paper)] object-contain opacity-60" />
+      <svg viewBox="0 0 360 232" className="absolute inset-0 h-full w-full" fill="none" aria-hidden="true">
+        <path className="k-draw" pathLength={1} d="M146 70 C 170 40, 190 40, 206 52" stroke="var(--k-sand)" strokeWidth="1.8" strokeLinecap="round" />
+      </svg>
+      {/* eslint-disable-next-line @next/next/no-img-element */}
+      <img src={img} alt="" className="absolute left-[4%] top-[14px] h-[186px] w-[138px] rounded-[14px] border-[3px] border-[var(--k-paper)] bg-[var(--k-paper)] object-contain shadow-[0_18px_30px_-18px_rgba(140,90,43,.6),0_1px_2px_rgba(44,36,32,.08)]" />
+      <span className={`${lbl} left-[4%] top-[206px]`}>source · {product.status === 'ACTIVE' ? 'active' : 'draft'}</span>
+      <span className={`${lbl} left-[46%] top-[198px]`}>…{urlSuffix || '-copy'} · draft{copies > 1 ? ` ×${copies}` : ''}</span>
+    </div>
+  )
 }
 
 // ─── Component ───────────────────────────────────────────────────────────────
@@ -70,7 +91,6 @@ export default function DuplicatePage() {
     newPrice: '',
     sheetTabName: '',
   })
-  const [showTransform, setShowTransform] = useState(false)
   const [batches, setBatches] = useState<DuplicateBatch[]>([])
   const [loadingBatches, setLoadingBatches] = useState(true)
   const [selectedBatch, setSelectedBatch] = useState<DuplicateBatch | null>(null)
@@ -135,6 +155,7 @@ export default function DuplicatePage() {
   }
 
   const selectedProducts = products.filter(p => selected.has(p.gid))
+  const heroProduct = selectedProducts[0] ?? products[0]
 
   const openConfirm = () => {
     if (!selected.size) return
@@ -199,7 +220,7 @@ export default function DuplicatePage() {
             setCurrentPhase(DUPE_TOTAL_PHASES)
             setDoneProducts(total)
             if (data.success > 0) {
-              setSelected(new Set()); setShowTransform(false); void celebrateSuccess()
+              setSelected(new Set()); void celebrateSuccess()
               toast.show(`Duplicated ${data.success} product(s) as draft${data.failed > 0 ? `, ${data.failed} failed` : ''}`, { tone: 'success' })
             } else if (data.failed > 0) {
               toast.show(`Duplicate failed for ${data.failed} product(s)`, { tone: 'error' })
@@ -238,11 +259,16 @@ export default function DuplicatePage() {
   // ─────────────────────────────────────────────────────────────────────────
 
   return (
-    <div className="space-y-4 sm:space-y-6 overflow-x-hidden">
+    <div className="space-y-6">
+      <PageHero
+        glyph="copy"
+        kicker="Create · Duplicate"
+        title="Duplicate products"
+        text="Find a family, tick the products, and clone them as drafts with a new suffix, tag and price. Every batch writes its old → new URLs to its own sheet tab."
+        art={heroProduct?.image ? <CopyArt product={heroProduct} urlSuffix={transform.urlSuffix} copies={Math.max(1, selected.size)} /> : undefined}
+      />
 
-      {/* ── Shared filter / search (bento tile) ── */}
-      <div className="solid-card p-4 sm:p-5 transition-transform duration-200 hover:-translate-y-0.5">
-        <ProductFilter
+      <ProductFilter
           filters={filters}
           loading={loading}
           tips={DUPLICATE_TIPS}
@@ -251,16 +277,13 @@ export default function DuplicatePage() {
           onRemoveRule={removeRule}
           onSearch={search}
         />
-      </div>
 
-      {/* ── Mode views ── */}
       <DuplicatorView
           products={products}
           selected={selected}
           error={error}
           duplicateResult={duplicateResult}
           transform={transform}
-          showTransform={showTransform}
           duplicating={duplicating}
           dupePct={dupePct}
           currentProductName={currentProductName}
@@ -273,7 +296,7 @@ export default function DuplicatePage() {
           loadingBatches={loadingBatches}
           onToggleSelect={toggleSelect}
           onToggleSelectAll={toggleSelectAll}
-          onToggleShowTransform={() => setShowTransform(s => !s)}
+          onClearSelection={() => setSelected(new Set())}
           onTransformChange={updates => setTransform(t => ({ ...t, ...updates }))}
           onConfigureSubmit={openConfirm}
           onOpenBatch={openBatchModal}

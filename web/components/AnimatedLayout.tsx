@@ -1,7 +1,7 @@
 'use client'
 
 import { motion } from 'framer-motion'
-import { stagger, fadeIn } from '@/lib/motion'
+import { stagger } from '@/lib/motion'
 import { ReactNode } from 'react'
 import { cn } from '@/lib/utils'
 
@@ -33,24 +33,6 @@ export function AnimatedMain({ children, className = '' }: Props) {
 export function AnimatedSection({ children, className = '' }: Props) {
   return (
     <motion.div variants={stagger.item} className={className}>
-      {children}
-    </motion.div>
-  )
-}
-
-/** Sticky progress shelf below the app header. */
-export function AnimatedStepper({ children }: { children: ReactNode }) {
-  return (
-    <motion.div
-      variants={fadeIn}
-      initial="hidden"
-      animate="visible"
-      className={cn(
-        'sticky top-0 z-30',
-        'bg-[var(--bg-white)]',
-        'border-b border-[var(--border-primary)]',
-      )}
-    >
       {children}
     </motion.div>
   )

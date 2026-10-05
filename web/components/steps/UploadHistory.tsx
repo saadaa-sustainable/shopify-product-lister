@@ -1,10 +1,11 @@
 'use client'
 
-import { useCallback, useEffect, useState } from 'react'
-import { ChevronDown, ChevronUp, ExternalLink, History, AlertTriangle, Rocket, Undo2, FileSpreadsheet, Users, Download, RefreshCw, Pin, GitCompare, RotateCcw } from 'lucide-react'
+import { useCallback, useEffect, useRef, useState } from 'react'
+import { ChevronDown, ChevronUp, ExternalLink, AlertTriangle, Rocket, Undo2, FileSpreadsheet, Users, Download, RefreshCw, Pin, GitCompare, RotateCcw } from 'lucide-react'
 import { Spinner } from '@/components/ui/Spinner'
 import { Button } from '@/components/ui/Button'
 import { Modal } from '@/components/ui/Modal'
+import { Panel } from '@/components/kit'
 import { useToast } from '@/components/ui/Toast'
 import { useWizard } from '@/context/wizard'
 import type { UploadRun } from '@/lib/upload-history'
@@ -28,8 +29,11 @@ const ROW_TONE: Record<string, string> = {
 
 /** Every spreadsheet upload, newest first: what each row produced, the live state of those
  *  products, the colour families rewritten afterwards, and what went wrong where. */
-export function UploadHistory() {
+export function UploadHistory({ onLoaded }: { onLoaded?: (d: { history: UploadRun[]; products: Record<string, LiveUploadProduct> }) => void } = {}) {
   const toast = useToast()
+  // A ref, so a new callback each parent render does not re-create load() and refetch.
+  const onLoadedRef = useRef(onLoaded)
+  useEffect(() => { onLoadedRef.current = onLoaded })
   const { dispatch } = useWizard()
   const [history, setHistory] = useState<UploadRun[]>([])
   const [products, setProducts] = useState<Record<string, LiveUploadProduct>>({})
@@ -50,6 +54,7 @@ export function UploadHistory() {
         setProducts(d.products ?? {})
         if (d.storeBase) setStoreBase(d.storeBase)
         setOpen(prev => prev ?? d.history?.[0]?.id ?? null)
+        onLoadedRef.current?.({ history: d.history ?? [], products: d.products ?? {} })
       }
     } catch { /* history is a nicety */ } finally { setLoading(false) }
   }, [])
@@ -133,18 +138,13 @@ export function UploadHistory() {
   if (!loading && !history.length) return null
 
   return (
-    <section className="solid-card p-4 sm:p-5">
-      <div className="flex items-center justify-between gap-3 mb-3">
-        <h3 className="flex items-center gap-2 font-display text-[16px] font-bold" style={{ color: 'var(--text-primary)' }}>
-          <History className="w-4 h-4" /> Upload history
-        </h3>
-        <span className="text-[13px]" style={{ color: 'var(--text-tertiary)' }}>{history.length} upload{history.length === 1 ? '' : 's'}</span>
-      </div>
+    <Panel id="history" className="scroll-mt-16" glyph="calendar" title="Upload history" sub="Every run, who ran it, what it created"
+      actions={<span className="text-[13px] text-[var(--k-mute)]">{history.length} upload{history.length === 1 ? '' : 's'}</span>}>
 
       {!loading && history.length > 0 && (() => {
         const s = statsFor(history)
         return (
-          <div className="mb-3 flex flex-wrap items-center gap-x-5 gap-y-1.5 rounded-xl px-3.5 py-2.5" style={{ background: 'var(--bg-surface)' }}>
+          <div className="mb-3 flex flex-wrap items-center gap-x-5 gap-y-1.5 rounded-[16px] border border-[var(--k-line-2)] bg-[var(--k-cream-3)] px-4 py-3">
             <span className="text-[11px] font-semibold uppercase tracking-wide" style={{ color: 'var(--text-tertiary)' }}>Last 7 days</span>
             <span className="text-[13px]" style={{ color: 'var(--text-secondary)', fontVariantNumeric: 'tabular-nums' }}><b style={{ color: 'var(--text-primary)' }}>{s.created}</b> created</span>
             <span className="text-[13px]" style={{ color: 'var(--text-secondary)', fontVariantNumeric: 'tabular-nums' }}><b style={{ color: 'var(--text-primary)' }}>{s.runs}</b> upload{s.runs === 1 ? '' : 's'}</span>
@@ -176,10 +176,10 @@ export function UploadHistory() {
             const made = run.products.filter(p => p.id)
             const deleted = made.filter(p => !products[p.id]).length
             return (
-              <div key={run.id} className="rounded-xl border" style={{ borderColor: 'var(--border-soft)' }}>
-                <button type="button" onClick={() => setOpen(isOpen ? null : run.id)} className="w-full flex flex-wrap items-center gap-x-3 gap-y-1 p-3 text-left">
+              <div key={run.id} className={`rounded-[16px] border ${isOpen ? 'border-[var(--k-line-hover)] bg-[var(--k-paper)]' : 'border-[var(--k-line-2)] bg-[var(--k-cream-4)]'}`}>
+                <button type="button" onClick={() => setOpen(isOpen ? null : run.id)} className="w-full min-h-[44px] flex flex-wrap items-center gap-x-3 gap-y-1 p-3 text-left">
                   <FileSpreadsheet className="w-4 h-4 flex-shrink-0" style={{ color: run.pinned ? 'var(--text-link)' : 'var(--text-tertiary)' }} />
-                  <span className="text-sm font-semibold truncate max-w-[16rem]" style={{ color: 'var(--text-primary)' }}>{run.filename || 'Spreadsheet upload'}</span>
+                  <span className="min-w-0 break-all font-[family-name:var(--k-mono)] text-[13px] font-medium" style={{ color: 'var(--text-primary)' }}>{run.filename || 'Spreadsheet upload'}</span>
                   <span className="text-xs" style={{ color: 'var(--text-tertiary)' }}>{stamp(run.ts)}{run.user ? ` · ${run.user}` : ''}</span>
                   <span className="ml-auto flex items-center gap-2 text-xs" style={{ color: 'var(--text-secondary)', fontVariantNumeric: 'tabular-nums' }}>
                     <span style={{ color: 'var(--success-text)' }}>{run.created} created</span>
@@ -243,14 +243,14 @@ export function UploadHistory() {
                           const live = p.id ? products[p.id] : undefined
                           const status = p.id ? (live?.status ?? 'DELETED') : null
                           return (
-                            <div key={`${p.row}-${p.title}`} className="flex items-center gap-2.5 rounded-lg border p-2" style={{ borderColor: 'var(--border-soft)' }}>
-                              <span className="w-9 h-11 rounded-md overflow-hidden flex-shrink-0" style={{ background: 'var(--bg-muted)' }}>
-                                {live?.image ? <img src={live.image} alt="" className="w-full h-full object-cover" loading="lazy" /> : null}
+                            <div key={`${p.row}-${p.title}`} className="flex items-center gap-2.5 rounded-[12px] border border-[var(--k-line-4)] bg-[var(--k-paper)] p-2">
+                              <span className="w-9 h-11 rounded-md overflow-hidden flex-shrink-0 bg-[var(--k-chip-bg)]">
+                                {live?.image ? <img src={live.image} alt="" className="w-full h-full object-contain" loading="lazy" /> : null}
                               </span>
                               <span className="min-w-0 flex-1">
-                                <span className="flex items-center gap-1.5">
-                                  <span className="text-[10px] font-mono" style={{ color: 'var(--text-tertiary)' }}>row {p.row}</span>
-                                  <span className="text-xs font-semibold truncate" style={{ color: 'var(--text-primary)' }}>{live?.title ?? p.title}</span>
+                                <span className="flex items-baseline gap-1.5">
+                                  <span className="flex-none text-[10px] font-mono" style={{ color: 'var(--text-tertiary)' }}>row {p.row}</span>
+                                  <span className="text-xs font-semibold" style={{ color: 'var(--text-primary)' }}>{live?.title ?? p.title}</span>
                                 </span>
                                 <span className="flex flex-wrap items-center gap-1.5 mt-0.5">
                                   <span className="text-[10px] font-semibold uppercase" style={{ color: ROW_TONE[p.status] }}>{p.status}</span>
@@ -321,6 +321,6 @@ export function UploadHistory() {
           </Modal>
         )
       })()}
-    </section>
+    </Panel>
   )
 }
