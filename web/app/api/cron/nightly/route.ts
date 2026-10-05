@@ -1,4 +1,6 @@
 import { NextResponse } from 'next/server'
+import { finishRun, startRun } from '@/lib/lister-db'
+import { sendEmail } from '@/lib/email'
 
 export const runtime = 'nodejs'
 export const maxDuration = 300
@@ -22,7 +24,18 @@ export const maxDuration = 300
  *
  *  The tasks are independent: one failing must not skip the others, so all run and all report.
  *  Vercel Cron can only issue a GET, so this hands off to the real endpoints with the shared secret.
+ *
+ *  Each night is recorded in the Lister DB as one 'nightly' run with a child run per task (no-op
+ *  when the DB is not configured). A failed task also emails ALERT_TO.
  */
+const ALERT_TO = 'devesh@saadaa.in'
+
+type TaskResult = { ok: boolean; error?: string; [k: string]: unknown }
+
+function esc(s: string) {
+  return s.replace(/[&<>"]/g, c => ({ '&': '&amp;', '<': '&lt;', '>': '&gt;', '"': '&quot;' }[c]!))
+}
+
 export async function GET(req: Request) {
   const secret = process.env.CRON_SECRET
   if (!secret) return NextResponse.json({ error: 'CRON_SECRET is not set' }, { status: 500 })
@@ -54,14 +67,41 @@ export async function GET(req: Request) {
     }
   }
 
+  const trigger = fromVercel ? 'cron' : 'manual'
+  const nightlyId = await startRun('nightly', { trigger })
+
+  async function tracked(jobKey: string, task: () => Promise<TaskResult>): Promise<TaskResult> {
+    const runId = await startRun(jobKey, { trigger, parentId: nightlyId })
+    const result = await task()
+    await finishRun(runId, { status: result.ok ? 'ok' : 'failed', summary: result, error: result.ok ? null : String(result.error ?? 'failed') })
+    return result
+  }
+
   const [sizeCharts, tabs, discover, reviews, subpages] = await Promise.all([
-    run('/api/shopify/size-charts', 'reapply'),
-    run('/api/shopify/most-loved-tabs', 'publish'),
-    run('/api/shopify/discover-map', 'publish'),
-    runGet('/api/cron/loox-reviews'),
-    run('/api/shopify/subpage-snapshots', 'publish'),
+    tracked('size_charts', () => run('/api/shopify/size-charts', 'reapply')),
+    tracked('most_loved_tabs', () => run('/api/shopify/most-loved-tabs', 'publish')),
+    tracked('discover_map', () => run('/api/shopify/discover-map', 'publish')),
+    tracked('loox_reviews', () => runGet('/api/cron/loox-reviews')),
+    tracked('subpages', () => run('/api/shopify/subpage-snapshots', 'publish')),
   ])
 
-  const allOk = sizeCharts.ok && tabs.ok && discover.ok && reviews.ok && subpages.ok
+  const tasks = { size_charts: sizeCharts, most_loved_tabs: tabs, discover_map: discover, loox_reviews: reviews, subpages }
+  const failed = Object.entries(tasks).filter(([, r]) => !r.ok)
+  const allOk = failed.length === 0
+  await finishRun(nightlyId, {
+    status: allOk ? 'ok' : 'failed',
+    summary: Object.fromEntries(Object.entries(tasks).map(([k, r]) => [k, r.ok])),
+    error: allOk ? null : `failed: ${failed.map(([k]) => k).join(', ')}`,
+  })
+  if (!allOk) {
+    const sent = await sendEmail(
+      `Nightly job: ${failed.length} task(s) failed`,
+      'Nightly job failure',
+      failed.map(([k, r]) => ({ label: k, value: esc(String(r.error ?? 'failed').slice(0, 500)) })),
+      nightlyId ? `Run id: ${nightlyId}` : undefined,
+      ALERT_TO,
+    )
+    if (!sent) console.error('[nightly] failure alert email was not sent (GOOGLE_APPS_SCRIPT_EMAIL_URL unset or send failed)')
+  }
   return NextResponse.json({ ranAt: new Date().toISOString(), sizeCharts, tabs, discover, reviews, subpages }, { status: allOk ? 200 : 502 })
 }

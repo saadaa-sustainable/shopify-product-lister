@@ -1,5 +1,13 @@
-import { readThemeFiles } from '../theme-file'
+import { readThemeFiles, writeThemeFile } from '../theme-file'
+import * as listerDb from '../lister-db'
 import type { ShopifyClient } from '../shopify-client'
+
+jest.mock('../lister-db', () => ({
+  ...jest.requireActual('../lister-db'),
+  listerDbEnabled: jest.fn(() => false),
+  recordChange: jest.fn(async () => 'c1'),
+  saveSnapshot: jest.fn(async () => 's1'),
+}))
 
 describe('readThemeFiles', () => {
   const realFetch = global.fetch
@@ -26,5 +34,40 @@ describe('readThemeFiles', () => {
     const client = { graphql: jest.fn().mockResolvedValue({ theme: { files: { nodes: [{ filename: 'assets/big.json', body: { url: 'https://x' } }] } } }) } as unknown as ShopifyClient
     global.fetch = jest.fn().mockResolvedValue({ ok: false, status: 403 }) as unknown as typeof fetch
     await expect(readThemeFiles(client, 't', ['assets/big.json'])).rejects.toThrow(/403/)
+  })
+})
+
+describe('writeThemeFile + Lister DB', () => {
+  const upsertOk = { themeFilesUpsert: { userErrors: [] } }
+  beforeEach(() => jest.clearAllMocks())
+
+  it('only upserts when the DB is off', async () => {
+    const client = { graphql: jest.fn().mockResolvedValue(upsertOk) } as unknown as ShopifyClient
+    await writeThemeFile(client, 't', 'assets/a.json', 'new')
+    expect(client.graphql).toHaveBeenCalledTimes(1)
+    expect(listerDb.recordChange).not.toHaveBeenCalled()
+  })
+
+  it('reads the old version, writes, then records the change and both snapshots', async () => {
+    ;(listerDb.listerDbEnabled as jest.Mock).mockReturnValue(true)
+    const client = { graphql: jest.fn()
+      .mockResolvedValueOnce({ theme: { files: { nodes: [{ filename: 'assets/a.json', body: { content: 'old' } }] } } })
+      .mockResolvedValueOnce(upsertOk) } as unknown as ShopifyClient
+    await writeThemeFile(client, 't', 'assets/a.json', 'new')
+    expect(listerDb.recordChange).toHaveBeenCalledWith(expect.objectContaining({
+      area: 'theme', target: { kind: 'theme_file', id: 'assets/a.json' },
+      before: { sha256: listerDb.sha256('old'), bytes: 3 }, after: { sha256: listerDb.sha256('new'), bytes: 3 },
+    }))
+    expect(listerDb.saveSnapshot).toHaveBeenNthCalledWith(1, expect.objectContaining({ key: 'theme:assets/a.json', content: 'old', changeId: 'c1' }))
+    expect(listerDb.saveSnapshot).toHaveBeenNthCalledWith(2, expect.objectContaining({ content: 'new', changeId: 'c1' }))
+  })
+
+  it('records nothing when the Shopify write fails', async () => {
+    ;(listerDb.listerDbEnabled as jest.Mock).mockReturnValue(true)
+    const client = { graphql: jest.fn()
+      .mockResolvedValueOnce({ theme: { files: { nodes: [] } } })
+      .mockResolvedValueOnce({ themeFilesUpsert: { userErrors: [{ filename: 'f', message: 'bad' }] } }) } as unknown as ShopifyClient
+    await expect(writeThemeFile(client, 't', 'f', 'x')).rejects.toThrow(/bad/)
+    expect(listerDb.recordChange).not.toHaveBeenCalled()
   })
 })
