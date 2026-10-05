@@ -1,0 +1,5 @@
+/* Master Hub — page-local pieces of the approved spec (MasterHub.dc.html). */
+.mh-col { --c: var(--k-tone-amber); flex: 1 0 min(260px, 78vw); max-width: 340px; display: flex; flex-direction: column; gap: 10px; padding: 12px; border-radius: 18px; color: var(--k-ink); background: color-mix(in srgb, var(--c) 8%, var(--k-bg)); border: 1px solid color-mix(in srgb, var(--c) 22%, var(--k-line)); border-top: 3px solid var(--c); scroll-snap-align: start; }
+.mh-chip { font-family: var(--k-mono); font-size: 10.5px; border-radius: 6px; padding: 2px 6px; background: var(--k-track); color: var(--k-ink-2); white-space: nowrap; }
+.mh-chip.warn { background: #FDECEA; color: #9B2C1F; }
+html.dark .mh-chip.warn { background: rgba(224, 138, 85, .16); color: var(--k-rust); }

@@ -9,12 +9,8 @@ export default async function SizeChartsLayout({ children }: { children: React.R
   }
 
   return (
-    <AppShell
-      title="Size Charts"
-      subtitle="Measurement guides and product assignments"
-      user={user}
-      current="size-charts"
-    >
+    // The list renders its own PageHero; the open chart keeps its EditorHeader.
+    <AppShell title="Size Charts" user={user} current="size-charts" hideHeader>
       {children}
     </AppShell>
   )

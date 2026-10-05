@@ -1,0 +1,35 @@
+/* Phone frame (spec HomeNav.dc.html .ph-*) + the storefront drawer, values copied from the live
+   theme's assets/mobile-app-nav.css. The drawer is storefront chrome, so it stays light in dark mode. */
+.ph-frame { position: relative; margin: 0; width: 300px; height: 640px; flex: none; border-radius: 50px; background: #1B1B1D; padding: 11px; box-sizing: border-box; box-shadow: 0 30px 50px -28px rgba(22, 21, 19, .6), inset 0 0 0 1.5px #3A3A3D; }
+.ph-btn { position: absolute; width: 4px; border-radius: 2px; background: #2A2A2D; }
+.ph-screen { position: relative; width: 100%; height: 100%; border-radius: 40px; overflow: hidden; background: #fff; }
+.ph-island { position: absolute; top: 9px; left: 50%; transform: translateX(-50%); width: 88px; height: 26px; border-radius: 14px; background: #000; z-index: 3; }
+.ph-home { position: absolute; bottom: 7px; left: 50%; transform: translateX(-50%); width: 104px; height: 4px; border-radius: 2px; background: #111; z-index: 3; }
+
+.sd-root { position: absolute; left: 0; top: 0; transform-origin: 0 0; display: flex; flex-direction: column; font-family: Helvetica, Arial, sans-serif; font-size: 14px; color: #363636; text-align: left; }
+.sd-status { height: 44px; flex: none; background: #fff; }
+.sd-stage { position: relative; flex: 1; min-height: 0; background: rgba(54, 54, 54, .5); }
+.sd-drawer { position: absolute; inset: 0 auto 0 0; width: 92%; background: #fff; display: flex; flex-direction: column; }
+.sd-head { flex: none; display: flex; align-items: center; justify-content: space-between; height: 60px; padding: 0 1rem; background: #fff; border-bottom: 1px solid #ccc; box-shadow: 0 4px 14px -2px rgba(0, 0, 0, .08); position: relative; z-index: 1; }
+.sd-login { margin-right: 17px; border: 1px solid #000; padding: 4px 18px; color: #fff; background: #000; border-radius: 17px; display: flex; align-items: center; gap: 5px; height: 40px; box-sizing: border-box; }
+.sd-scroller { flex: 1; min-height: 0; overflow-y: auto; scrollbar-width: none; }
+.sd-scroller::-webkit-scrollbar { display: none; }
+.sd-sec { border-bottom: 1px solid #f3f3f3; }
+.sd-title { display: flex; align-items: center; justify-content: space-between; padding: 13px 9px; background: none; border: 0; width: 100%; font: inherit; font-weight: bold; font-size: .82rem; letter-spacing: .3px; color: #363636; cursor: pointer; text-align: left; box-sizing: border-box; line-height: 1.4; }
+.sd-icon { font-size: 1rem; margin-right: 14px; }
+.sd-list, .sd-sublist { list-style: none; margin: 0; padding: 0; }
+.sd-list > .sd-li:not(:last-child) { border-bottom: 1px solid #f3f3f3; }
+.sd-sublist { border-bottom: 1px solid #f3f3f3; }
+.sd-sublist > .sd-li { border-bottom: 1px solid #f3f3f3; }
+.sd-sum { display: flex; align-items: center; width: 100%; padding: 2px 20px 2px 3px; font: inherit; font-weight: 500; color: #363636; background: none; border: 0; border-bottom: 1px solid #f3f3f3; cursor: pointer; text-align: left; box-sizing: border-box; }
+.sd-sum.open { background: #f5f5f5; }
+.sd-a { display: flex; align-items: center; padding: 2px 3px; font-size: 14px; font-weight: 500; letter-spacing: .2px; box-sizing: border-box; }
+.sd-a--item { padding-left: 17px; }
+.sd-img { width: 32px; margin-right: 12px; flex: none; }
+.sd-badge { padding: .5px 4px; border-radius: 2px; font-size: 9px; letter-spacing: .3px; display: inline-flex; font-weight: 600; margin-left: 5px; align-self: center; white-space: nowrap; }
+.sd-content { background: #fafafa; padding: 4px 2px 4px 19px; display: flex; flex-direction: column; }
+.sd-textlink { color: #363636; }
+.sd-trust { flex: none; display: flex; flex-direction: column; align-items: center; justify-content: center; padding: 20px 16px; background: #faf8f6; border-top: 1px solid #f0e7d9; box-shadow: 0 -2px 8px 0 rgba(0, 0, 0, .04); }
+.sd-stars { display: flex; gap: 6px; margin-bottom: 13px; }
+.sd-stars svg { width: 18px; height: 18px; fill: #F5B400; }
+.sd-trust-text { font-weight: 800; color: #000; font-size: 16px; line-height: 1; letter-spacing: .4px; text-transform: uppercase; white-space: nowrap; overflow: hidden; text-overflow: ellipsis; max-width: 100%; }

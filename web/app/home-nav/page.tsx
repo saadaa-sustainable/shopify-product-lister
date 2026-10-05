@@ -6,6 +6,7 @@ import {
   Eye, EyeOff, AlertTriangle, Pencil, CornerUpRight, Link2Off, FileText, Link2, PackageOpen,
 } from 'lucide-react'
 import { Button } from '@/components/ui/Button'
+import { Glyph, PageHero } from '@/components/kit'
 import { Input } from '@/components/ui/Input'
 import { Select } from '@/components/ui/Select'
 import { Spinner } from '@/components/ui/Spinner'
@@ -24,6 +25,7 @@ import { NavPreview } from '@/components/home-nav/NavPreview'
 import { NavHistory } from '@/components/home-nav/NavHistory'
 import { NavRankDialog, SortButton, HiddenByStock, KeepMarker } from '@/components/home-nav/NavRank'
 import type { HiddenEntry, KeepEntry } from '@/lib/nav-rank'
+import './home-nav.css'
 
 const KINDS: { kind: NavKind; label: string; hint: string }[] = [
   { kind: 'category_parent', label: 'Parent accordion', hint: 'A top-level group like SHOP WOMEN.' },
@@ -49,7 +51,11 @@ export default function HomeNavPage() {
   const [editing, setEditing] = useState<string | null>(null)
   const [dragId, setDragId] = useState<string | null>(null)
   const [dropOn, setDropOn] = useState<string | null>(null)
-  const [showPreview, setShowPreview] = useState(false)
+  // The phone preview is part of the page now (it was a toggle-on extra); the toggle still hides it.
+  const [showPreview, setShowPreview] = useState(true)
+  const [activeTab, setActiveTab] = useState('tree')
+  /** The drawer's bottom badge text, so the phone preview matches the storefront. */
+  const [trustText, setTrustText] = useState('')
   const [showAdd, setShowAdd] = useState(false)
   const [moveTarget, setMoveTarget] = useState<NavRow | null>(null)
   /** The accordion whose own + button was pressed — the add dialog opens scoped to it. */
@@ -76,6 +82,7 @@ export default function HomeNavPage() {
       setTheme(json.theme ?? '')
       setHistory((json.history ?? []) as NavPush[])
       setOwner(json.owner ?? 'me')
+      setTrustText(json.trustText ?? '')
       setRankHidden((json.rankHidden ?? []) as HiddenEntry[])
       setRankKeep((json.rankKeep ?? []) as KeepEntry[])
     } catch (e) {
@@ -150,280 +157,337 @@ export default function HomeNavPage() {
     if (json.rankKeep) setRankKeep(json.rankKeep)
   }
 
+  // Hero staging card: real drawer thumbnails, badged rows first (they are what shoppers notice).
+  const heroThumbs = rows.filter(r => r.imageRef && shopImageUrl(r.imageRef))
+    .sort((a, b) => Number(!!b.badge) - Number(!!a.badge)).slice(0, 5)
+
+  const tabs = [
+    { id: 'tree', label: 'Menu tree' },
+    ...(showPreview ? [{ id: 'preview', label: 'Live preview' }] : []),
+    { id: 'hidden', label: 'Hidden by stock', count: rankHidden.length || undefined },
+    ...(history.length ? [{ id: 'history', label: 'Push history', count: history.length }] : []),
+  ]
+
   return (
-    <div className="mx-auto max-w-4xl space-y-4 px-3 py-4 sm:px-6 sm:py-5 lg:px-8">
-      <div className="flex flex-wrap items-start justify-between gap-3">
-        <p className="max-w-2xl text-sm" style={{ color: 'var(--text-mid)' }}>
-          The drawer menu behind the storefront hamburger{theme ? `, on ${theme}` : ''}. Add, edit, reorder and
-          remove any row — <b>everything stages here</b> and one <b>Push</b> writes the lot, so a delete is
-          undoable until you push it.
-        </p>
-        <div className="flex flex-wrap gap-2">
+    <div className="flex flex-col gap-6">
+      <PageHero
+        glyph="menu"
+        kicker="Catalog · Storefront drawer"
+        title="Home Nav"
+        count={loading && !live.length ? undefined : `${rows.length} rows`}
+        text={<>The hamburger menu shoppers open on saadaa.in{theme ? ` (${theme})` : ''}. Add, edit, reorder and remove any row — <b>everything stages here</b> and the phone shows it exactly; one <b>Push</b> writes the lot, so a delete is undoable until you push it.</>}
+        actions={<>
           <SortButton onClick={() => setShowRank(true)} disabled={loading || busy || !live.length} />
-          <Button variant="secondary" size="sm" className="text-xs" onClick={() => setShowPreview(p => !p)}>
-            {showPreview ? <EyeOff className="h-3.5 w-3.5" aria-hidden="true" /> : <Eye className="h-3.5 w-3.5" aria-hidden="true" />}
+          <button type="button" className="k-btn" onClick={() => setShowPreview(p => !p)}>
+            {showPreview ? <EyeOff className="h-4 w-4" aria-hidden="true" /> : <Eye className="h-4 w-4" aria-hidden="true" />}
             {showPreview ? 'Hide preview' : 'Preview'}
-          </Button>
-          <Button variant="secondary" size="sm" className="text-xs" onClick={() => void load()} disabled={loading || busy}>
-            {loading ? <Spinner /> : <RotateCcw className="h-3.5 w-3.5" aria-hidden="true" />} Reload
-          </Button>
-          <Button size="sm" className="text-xs" onClick={() => setShowAdd(true)} disabled={busy}>
-            <Plus className="h-3.5 w-3.5" aria-hidden="true" /> Add
-          </Button>
-        </div>
-      </div>
+          </button>
+          <button type="button" className="k-btn" onClick={() => void load()} disabled={loading || busy}>
+            {loading ? <Spinner size={16} /> : <RotateCcw className="h-4 w-4" aria-hidden="true" />} Reload
+          </button>
+          <button type="button" className="k-btn k-btn--y" onClick={() => setShowAdd(true)} disabled={busy}>
+            <Plus className="h-4 w-4" aria-hidden="true" /> Add
+          </button>
+        </>}
+        art={
+          <div className="hn-stage">
+            <span className="k-cap">Staging</span>
+            <div className="flex items-baseline gap-2.5">
+              <span className="text-[34px] font-extrabold leading-none tabular-nums">{stage.pending}</span>
+              <span className="text-[13px] text-[var(--k-ink-3)]">change{stage.pending === 1 ? '' : 's'} waiting to push</span>
+            </div>
+            {heroThumbs.length > 0 && (
+              <div className="flex flex-wrap gap-1.5">
+                {heroThumbs.map(r => (
+                  <span key={r.id} className="flex w-[52px] flex-col items-center gap-1.5" title={r.title}>
+                    {/* eslint-disable-next-line @next/next/no-img-element */}
+                    <img src={`${shopImageUrl(r.imageRef)}?width=120`} alt={r.title} width={44} height={58} className="hn-thumb k-rise" />
+                    {r.badge
+                      ? <span className="max-w-full truncate rounded-[3px] px-[5px] py-[2px] text-[9px] font-bold leading-tight" style={{ background: r.badgeBg || '#06c167', color: r.badgeFg || '#fff' }}>{r.badge}</span>
+                      : <span className="max-w-full truncate text-[10px] text-[var(--k-mute)]">{r.title}</span>}
+                  </span>
+                ))}
+              </div>
+            )}
+            <div className="flex flex-wrap gap-2">
+              <button type="button" className="k-btn" onClick={stage.discard} disabled={busy || !stage.dirty}>
+                <Undo2 className="h-4 w-4" aria-hidden="true" /> Discard
+              </button>
+              <button type="button" className="k-btn k-btn--k" onClick={() => void push()} disabled={busy || !stage.dirty}>
+                {busy ? <Spinner size={16} /> : <UploadCloud className="h-4 w-4" aria-hidden="true" />} Push to theme
+              </button>
+            </div>
+          </div>
+        }
+      />
 
       {stage.stale.length > 0 && (
-        <div className="flex items-start gap-2 rounded-xl border px-3.5 py-2.5 text-xs"
+        <div role="alert" className="flex items-start gap-2 rounded-[14px] border px-3.5 py-2.5 text-[13px]"
           style={{ borderColor: 'color-mix(in srgb, var(--error-mid) 40%, transparent)', background: 'var(--error-bg)', color: 'var(--error-text)' }}>
-          <AlertTriangle className="mt-0.5 h-3.5 w-3.5 flex-shrink-0" aria-hidden="true" />
+          <AlertTriangle className="mt-0.5 h-4 w-4 flex-shrink-0" aria-hidden="true" />
           <span>{stage.stale.length} staged change(s) point at rows that are no longer in the menu. Reload and redo those, or Discard.</span>
         </div>
       )}
 
-      {stage.dirty && (
-        <div className="sticky top-2 z-20 flex flex-wrap items-center justify-between gap-2 rounded-xl border px-3.5 py-2.5"
-          style={{ borderColor: 'color-mix(in srgb, var(--warning-mid) 45%, transparent)', background: 'var(--warning-bg)', color: 'var(--warning-text)' }}>
-          <span className="text-xs font-semibold">
-            {stage.pending} staged change{stage.pending === 1 ? '' : 's'} on this device. The storefront still shows the old menu.
+      {/* Sticky: section jumps, and — once something is staged — Discard / Push stay in reach while scrolling the tree. */}
+      <nav className="k-tabs items-center" aria-label="On this page">
+        {tabs.map(t => (
+          <a key={t.id} href={`#${t.id}`} className={activeTab === t.id ? 'k-tab on' : 'k-tab'} aria-current={activeTab === t.id ? 'location' : undefined}
+            onClick={() => setActiveTab(t.id)}>
+            {t.label}{t.count != null && <span className="opacity-60 tabular-nums">{t.count}</span>}
+          </a>
+        ))}
+        {stage.dirty && (
+          <span className="ml-auto flex flex-none items-center gap-1.5 pl-2">
+            <span className="hidden whitespace-nowrap text-[12px] font-bold text-[var(--k-brown)] sm:inline">{stage.pending} staged · storefront unchanged</span>
+            <button type="button" className="k-btn !min-h-9 !px-3 !text-[12.5px]" onClick={stage.discard} disabled={busy}>Discard</button>
+            <button type="button" className="k-btn k-btn--k !min-h-9 !px-3 !text-[12.5px]" onClick={() => void push()} disabled={busy}>
+              {busy ? <Spinner size={14} /> : <UploadCloud className="h-3.5 w-3.5" aria-hidden="true" />} Push
+            </button>
           </span>
-          <div className="flex gap-2">
-            <Button variant="ghost" size="sm" className="text-xs" onClick={stage.discard} disabled={busy}>
-              <Undo2 className="h-3.5 w-3.5" aria-hidden="true" /> Discard
-            </Button>
-            <Button size="sm" className="text-xs" onClick={() => void push()} loading={busy} disabled={busy}>
-              <UploadCloud className="h-3.5 w-3.5" aria-hidden="true" /> Push to theme
-            </Button>
-          </div>
-        </div>
-      )}
+        )}
+      </nav>
 
-      {showPreview && <NavPreview rows={rows} emptyCollections={emptyLinks} />}
+      <div className="flex flex-wrap items-start gap-[18px]">
+        <section id="tree" className="flex min-w-0 flex-[999_1_480px] scroll-mt-16 flex-col gap-3" aria-label="Menu tree">
+          <label className="k-search">
+            <Search className="h-4 w-4 flex-none" aria-hidden="true" />
+            <input type="search" value={query} onChange={e => setQuery(e.target.value)} placeholder={`Search ${rows.length} rows by label, url or badge…`} aria-label="Search rows" />
+          </label>
 
-      <div className="relative">
-        <Search className="pointer-events-none absolute left-3 top-1/2 h-4 w-4 -translate-y-1/2" style={{ color: 'var(--text-tertiary)' }} aria-hidden="true" />
-        <Input value={query} onChange={e => setQuery(e.target.value)} placeholder={`Search ${rows.length} rows by label, url or badge…`} className="w-full pl-9 text-sm" />
+          {loading && !live.length && <div className="k-panel flex justify-center py-10"><Spinner /></div>}
+          {!loading && !rows.length && <div className="k-panel"><EmptyState title="No drawer menu found" hint="mobile-app-nav has no blocks." /></div>}
+
+          {rows.length > 0 && (
+            <div className="k-panel overflow-hidden !p-0">
+              <ul>
+                {shown.map((r, idx) => {
+                  const img = shopImageUrl(r.imageRef)
+                  const removed = stage.isRemoved(r.id)
+                  const dragging = dragId === r.id
+                  const droppable = dragId !== null && canDrop(rows, dragId, r.id)
+                  const target = parseNavUrl(r.url)
+                  const dead = (target.kind === 'collection' || target.kind === 'page') && deadLinks.includes(target.handle)
+                  const links = r.kind === 'text_accordion' ? accordionLinks(r.content) : []
+                  // Every way a row can exist in the file and never reach a shopper. The theme
+                  // applies the empty-collection skip to items AND to in-parent image links.
+                  const skippable = r.kind === 'category_item' || r.kind === 'category_direct_link'
+                  const emptyCollection = skippable && target.kind === 'collection' && emptyLinks.includes(target.handle)
+                  // A dropdown whose every child is skipped still renders, as an empty dropdown.
+                  const emptyGroup = r.kind === 'category_sub' && (() => {
+                    const at = rows.findIndex(x => x.id === r.id)
+                    const kids = rows.slice(at + 1, at + r.span)
+                    if (!kids.length) return true
+                    return kids.every(k => {
+                      const t = parseNavUrl(k.url)
+                      return k.disabled || (t.kind === 'collection' && emptyLinks.includes(t.handle))
+                    })
+                  })()
+                  const hidden = r.disabled || emptyCollection
+                  const reason = r.disabled ? 'Turned off in the theme, so shoppers never see it.'
+                    : emptyCollection ? `The drawer skips this row: the collection "${target.handle}" has no products visible on the storefront.`
+                    : emptyGroup ? 'Every row inside this dropdown is hidden or empty, so it opens onto nothing.'
+                    : ''
+                  const indent = `calc(12px + ${r.depth * 22}px)`
+                  return (
+                    <li key={r.id} className={idx ? 'border-t border-[var(--k-line-4)]' : ''}>
+                      <div
+                        onDragOver={e => { if (droppable) { e.preventDefault(); setDropOn(r.id) } }}
+                        onDragLeave={() => setDropOn(c => (c === r.id ? null : c))}
+                        onDrop={e => { if (droppable && dragId) { e.preventDefault(); stage.move(dragId, r.id) } setDragId(null); setDropOn(null) }}
+                        className="nv-row"
+                        style={{
+                          paddingLeft: indent,
+                          opacity: dragging ? 0.4 : removed ? 0.45 : 1,
+                          boxShadow: dropOn === r.id && droppable ? 'inset 0 2px 0 0 var(--k-y)' : undefined,
+                          background: stage.isAdded(r.id) ? 'var(--success-bg)' : stage.isEdited(r.id) ? 'var(--k-cream-3)' : r.depth === 0 ? 'var(--k-chip-bg)' : undefined,
+                        }}
+                      >
+                        <span className="flex min-w-0 flex-[1_1_220px] items-center gap-2">
+                          <span draggable={!removed} onDragStart={() => setDragId(r.id)} onDragEnd={() => { setDragId(null); setDropOn(null) }}
+                            title={r.span > 1 ? `Drag to reorder — carries ${r.span - 1} nested row(s)` : 'Drag to reorder'}
+                            aria-label={`Reorder ${r.title}`}
+                            className="hidden flex-shrink-0 cursor-grab text-[var(--k-mute-2)] active:cursor-grabbing sm:inline-flex">
+                            <GripVertical className="h-4 w-4" aria-hidden="true" />
+                          </span>
+
+                          <span className="flex flex-shrink-0 flex-col">
+                            <button type="button" aria-label={`Move ${r.title} up`} title="Move up" disabled={removed}
+                              onClick={() => stage.bump(r.id, 'up')} className="nv-step">
+                              <ChevronUp className="h-3.5 w-3.5" aria-hidden="true" />
+                            </button>
+                            <button type="button" aria-label={`Move ${r.title} down`} title="Move down" disabled={removed}
+                              onClick={() => stage.bump(r.id, 'down')} className="nv-step">
+                              <ChevronDown className="h-3.5 w-3.5" aria-hidden="true" />
+                            </button>
+                          </span>
+
+                          {img
+                            // eslint-disable-next-line @next/next/no-img-element
+                            ? <img src={`${img}?width=80`} alt="" width={28} height={40} className="h-10 w-7 flex-shrink-0 rounded-md border border-[var(--k-line-2)] bg-white object-contain" style={{ opacity: hidden ? 0.5 : 1 }} />
+                            : r.kind !== 'category_parent' && r.kind !== 'text_accordion' && r.kind !== 'secondary_link'
+                              ? <span className="h-10 w-7 flex-shrink-0 rounded-md border border-dashed border-[var(--k-line)]" aria-hidden="true" />
+                              : null}
+
+                          <button type="button" onClick={() => setEditing(editing === r.id ? null : r.id)} disabled={removed}
+                            className={`min-w-0 flex-1 text-left leading-snug [overflow-wrap:anywhere] ${r.depth === 0 ? 'text-[12.5px] font-extrabold uppercase tracking-[.06em]' : r.depth === 1 ? 'text-[14px] font-extrabold' : 'text-[14px] font-medium'}`}
+                            style={{ textDecoration: removed ? 'line-through' : undefined, color: hidden ? 'var(--k-mute-2)' : 'var(--k-ink)' }}>
+                            {r.title || <em className="text-[var(--k-mute)]">untitled</em>}
+                          </button>
+                        </span>
+
+                        <span className="flex flex-wrap items-center gap-1.5">
+                          {dead && (
+                            <span className="nv-chip nv-chip--bad" title={`The ${target.kind} "${target.handle}" no longer exists in Shopify`}>
+                              <Link2Off className="h-3 w-3" aria-hidden="true" /> dead {target.kind}
+                            </span>
+                          )}
+                          {r.kind === 'text_accordion' && (
+                            <span className="nv-chip"><FileText className="h-3 w-3" aria-hidden="true" /> {links.length} link{links.length === 1 ? '' : 's'}</span>
+                          )}
+                          {r.disabled && (
+                            <span className="nv-chip" title="Turned off in the theme — not shown to shoppers"><EyeOff className="h-3 w-3" aria-hidden="true" /> hidden</span>
+                          )}
+                          {emptyGroup && !r.disabled && (
+                            <span className="nv-chip nv-chip--warn" title={reason}><PackageOpen className="h-3 w-3" aria-hidden="true" /> opens onto nothing</span>
+                          )}
+                          {emptyCollection && (
+                            <span className="nv-chip nv-chip--warn" title={reason}><PackageOpen className="h-3 w-3" aria-hidden="true" /> not shown · empty</span>
+                          )}
+                          {(() => {
+                            const kept = rankKeep.find(k => k.blockId === r.id)
+                            return kept ? <KeepMarker entry={kept} onRemoved={setRankKeep} /> : null
+                          })()}
+                          {/* The drawer paints each badge from the block's own colours, so the editor does too. */}
+                          {r.badge && (
+                            <span className="rounded-[3px] px-[5px] py-[2px] text-[9.5px] font-bold uppercase leading-tight"
+                              style={{ background: r.badgeBg || '#06c167', color: r.badgeFg || '#ffffff' }}>{r.badge}</span>
+                          )}
+                          <span className="hidden whitespace-nowrap text-[11.5px] text-[var(--k-mute-2)] md:inline">
+                            {KIND_LABEL(r.kind)}{r.span > 1 && ` · +${r.span - 1}`}
+                          </span>
+                        </span>
+
+                        <span className="ml-auto flex flex-none items-center gap-0.5">
+                          {(r.kind === 'category_parent' || r.kind === 'category_sub' || r.kind === 'text_accordion') && !removed && (
+                            <button type="button" title={`Add inside ${r.title}`} aria-label={`Add inside ${r.title}`}
+                              onClick={() => {
+                                if (r.kind === 'text_accordion') {
+                                  stage.edit(r.id, { content: linksToHtml([...accordionLinks(r.content), { label: 'New link', href: '/pages/' }]) })
+                                  setEditing(r.id)
+                                } else setAddInto(r)
+                              }}
+                              className="nv-ic text-[var(--k-brown)]">
+                              <Plus className="h-4 w-4" aria-hidden="true" />
+                            </button>
+                          )}
+                          {r.depth > 0 && !removed && (
+                            <button type="button" title="Move into another group" aria-label={`Move ${r.title} into another group`}
+                              onClick={() => setMoveTarget(r)} className="nv-ic">
+                              <CornerUpRight className="h-4 w-4" aria-hidden="true" />
+                            </button>
+                          )}
+                          {!removed && (
+                            <button type="button" title={r.disabled ? 'Show on the storefront' : 'Hide from the storefront'}
+                              aria-label={r.disabled ? `Show ${r.title}` : `Hide ${r.title}`}
+                              onClick={() => stage.edit(r.id, { disabled: !r.disabled })}
+                              className={r.disabled ? 'nv-ic text-[var(--k-brown)]' : 'nv-ic'}>
+                              {r.disabled ? <Eye className="h-4 w-4" aria-hidden="true" /> : <EyeOff className="h-4 w-4" aria-hidden="true" />}
+                            </button>
+                          )}
+                          {!removed && (
+                            <button type="button" title="Edit" aria-label={`Edit ${r.title}`}
+                              onClick={() => setEditing(editing === r.id ? null : r.id)} className="nv-ic">
+                              <Pencil className="h-4 w-4" aria-hidden="true" />
+                            </button>
+                          )}
+                          {removed
+                            ? <button type="button" className="k-btn !min-h-9 !px-3 !text-[12.5px]" onClick={() => stage.restore(r.id)}>
+                                <Undo2 className="h-3.5 w-3.5" aria-hidden="true" /> Undo
+                              </button>
+                            : <button type="button" title="Remove" aria-label={`Remove ${r.title}`} onClick={() => stage.remove(r.id)}
+                                className="nv-ic text-[var(--k-rust)]">
+                                <Trash2 className="h-4 w-4" aria-hidden="true" />
+                              </button>}
+                        </span>
+                      </div>
+
+                      {reason && !removed && (
+                        <p className="flex items-start gap-1.5 pb-2 pr-3 text-[11.5px] text-[var(--k-mute)]" style={{ paddingLeft: `calc(${indent} + 44px)` }}>
+                          <AlertTriangle className="mt-0.5 h-3 w-3 flex-shrink-0" aria-hidden="true" /> {reason}
+                        </p>
+                      )}
+
+                      {/* A text accordion's links are not theme blocks, but they are rows to a
+                          reader, so the tree draws them as rows and edits them as rows. */}
+                      {r.kind === 'text_accordion' && !removed && links.map((l, i) => (
+                        <AccordionLinkRow
+                          key={`${r.id}-${i}`}
+                          link={l}
+                          first={i === 0}
+                          last={i === links.length - 1}
+                          onChange={next => stage.edit(r.id, { content: linksToHtml(links.map((x, j) => (j === i ? next : x))) })}
+                          onRemove={() => stage.edit(r.id, { content: linksToHtml(links.filter((_, j) => j !== i)) })}
+                          onMove={dir => {
+                            const to = dir === 'up' ? i - 1 : i + 1
+                            if (to < 0 || to >= links.length) return
+                            const next = [...links]
+                            ;[next[i], next[to]] = [next[to], next[i]]
+                            stage.edit(r.id, { content: linksToHtml(next) })
+                          }}
+                        />
+                      ))}
+
+                      {editing === r.id && !removed && (
+                        <NavRowEditor
+                          row={r} busy={busy}
+                          onPatch={patch => stage.edit(r.id, patch)}
+                          onUploadImage={uploadImage}
+                          onRemove={() => { stage.remove(r.id); setEditing(null) }}
+                          onClose={() => setEditing(null)}
+                        />
+                      )}
+                    </li>
+                  )
+                })}
+                {dragId && (
+                  <li onDragOver={e => e.preventDefault()}
+                    onDrop={e => { e.preventDefault(); stage.move(dragId, null); setDragId(null); setDropOn(null) }}
+                    className="border-t border-[var(--k-line-4)] bg-[var(--k-cream-4)] px-4 py-3 text-center text-[12px] text-[var(--k-mute)]">
+                    Drop here to move to the end
+                  </li>
+                )}
+              </ul>
+              {query && shown.length === 0 && (
+                <p className="px-4 py-6 text-center text-[13px] text-[var(--k-mute)]">Nothing matches “{query}”.</p>
+              )}
+            </div>
+          )}
+        </section>
+
+        {showPreview && (
+          <aside id="preview" className="hn-aside" aria-label="Live preview">
+            <span className="k-cap self-start">Live preview · exactly as on saadaa.in</span>
+            <NavPreview rows={rows} emptyCollections={emptyLinks} trustText={trustText} />
+          </aside>
+        )}
       </div>
 
-      {loading && !live.length && <div className="py-10 text-center"><Spinner /></div>}
-      {!loading && !rows.length && <EmptyState title="No drawer menu found" hint="mobile-app-nav has no blocks." />}
-
-      {rows.length > 0 && (
-        <div className="overflow-hidden rounded-2xl border" style={{ borderColor: 'var(--border-primary)', background: 'var(--bg-white)' }}>
-          <ul className="divide-y" style={{ borderColor: 'var(--border-soft)' }}>
-            {shown.map(r => {
-              const img = shopImageUrl(r.imageRef)
-              const removed = stage.isRemoved(r.id)
-              const dragging = dragId === r.id
-              const droppable = dragId !== null && canDrop(rows, dragId, r.id)
-              const target = parseNavUrl(r.url)
-              const dead = (target.kind === 'collection' || target.kind === 'page') && deadLinks.includes(target.handle)
-              const links = r.kind === 'text_accordion' ? accordionLinks(r.content) : []
-              // Every way a row can exist in the file and never reach a shopper. The theme
-              // applies the empty-collection skip to items AND to in-parent image links.
-              const skippable = r.kind === 'category_item' || r.kind === 'category_direct_link'
-              const emptyCollection = skippable && target.kind === 'collection' && emptyLinks.includes(target.handle)
-              // A dropdown whose every child is skipped still renders, as an empty dropdown.
-              const emptyGroup = r.kind === 'category_sub' && (() => {
-                const at = rows.findIndex(x => x.id === r.id)
-                const kids = rows.slice(at + 1, at + r.span)
-                if (!kids.length) return true
-                return kids.every(k => {
-                  const t = parseNavUrl(k.url)
-                  return k.disabled || (t.kind === 'collection' && emptyLinks.includes(t.handle))
-                })
-              })()
-              const hidden = r.disabled || emptyCollection
-              const reason = r.disabled ? 'Turned off in the theme, so shoppers never see it.'
-                : emptyCollection ? `The drawer skips this row: the collection "${target.handle}" has no products visible on the storefront.`
-                : emptyGroup ? 'Every row inside this dropdown is hidden or empty, so it opens onto nothing.'
-                : ''
-              return (
-                <li key={r.id}>
-                  <div
-                    onDragOver={e => { if (droppable) { e.preventDefault(); setDropOn(r.id) } }}
-                    onDragLeave={() => setDropOn(c => (c === r.id ? null : c))}
-                    onDrop={e => { if (droppable && dragId) { e.preventDefault(); stage.move(dragId, r.id) } setDragId(null); setDropOn(null) }}
-                    className="flex items-center gap-2 px-4 py-2 sm:px-5"
-                    style={{
-                      paddingLeft: `calc(1rem + ${r.depth * 1.25}rem)`,
-                      opacity: dragging ? 0.4 : removed ? 0.45 : 1,
-                      boxShadow: dropOn === r.id && droppable ? 'inset 0 2px 0 0 var(--brand-primary)' : undefined,
-                      background: stage.isAdded(r.id) ? 'var(--success-bg)' : stage.isEdited(r.id) ? 'var(--warning-bg)' : undefined,
-                    }}
-                  >
-                    <span draggable={!removed} onDragStart={() => setDragId(r.id)} onDragEnd={() => { setDragId(null); setDropOn(null) }}
-                      title={r.span > 1 ? `Drag to reorder — carries ${r.span - 1} nested row(s)` : 'Drag to reorder'}
-                      aria-label={`Reorder ${r.title}`}
-                      className="flex-shrink-0 cursor-grab p-1 active:cursor-grabbing" style={{ color: 'var(--text-mid)' }}>
-                      <GripVertical className="h-4 w-4" aria-hidden="true" />
-                    </span>
-
-                    <span className="flex flex-shrink-0 flex-col">
-                      <button type="button" aria-label={`Move ${r.title} up`} title="Move up" disabled={removed}
-                        onClick={() => stage.bump(r.id, 'up')} className="p-0.5 disabled:opacity-25" style={{ color: 'var(--text-mid)' }}>
-                        <ChevronUp className="h-3 w-3" aria-hidden="true" />
-                      </button>
-                      <button type="button" aria-label={`Move ${r.title} down`} title="Move down" disabled={removed}
-                        onClick={() => stage.bump(r.id, 'down')} className="p-0.5 disabled:opacity-25" style={{ color: 'var(--text-mid)' }}>
-                        <ChevronDown className="h-3 w-3" aria-hidden="true" />
-                      </button>
-                    </span>
-
-                    {img
-                      ? <img src={img} alt="" className="h-7 w-7 flex-shrink-0 rounded object-cover" style={{ opacity: hidden ? 0.5 : 1 }} />
-                      : <span className="h-7 w-7 flex-shrink-0 rounded border border-dashed" style={{ borderColor: 'var(--border-mid)' }} aria-hidden="true" />}
-
-                    <button type="button" onClick={() => setEditing(editing === r.id ? null : r.id)} disabled={removed}
-                      className={`min-w-0 flex-1 truncate text-left text-sm ${r.depth === 0 ? 'font-bold uppercase tracking-wide' : r.depth === 1 ? 'font-semibold' : ''}`}
-                      style={{ textDecoration: removed ? 'line-through' : undefined, color: hidden ? 'var(--text-tertiary)' : undefined }}>
-                      {r.title || <em style={{ color: 'var(--text-mid)' }}>untitled</em>}
-                    </button>
-
-                    {dead && (
-                      <span className="inline-flex flex-shrink-0 items-center gap-1 rounded px-1.5 py-0.5 text-[10px] font-semibold"
-                        style={{ background: 'var(--error-bg)', color: 'var(--error-text)' }}
-                        title={`The ${target.kind} "${target.handle}" no longer exists in Shopify`}>
-                        <Link2Off className="h-3 w-3" aria-hidden="true" /> dead {target.kind}
-                      </span>
-                    )}
-                    {r.kind === 'text_accordion' && (
-                      <span className="inline-flex flex-shrink-0 items-center gap-1 rounded px-1.5 py-0.5 text-[10px] font-semibold"
-                        style={{ background: 'var(--bg-muted)', color: 'var(--text-mid)' }}>
-                        <FileText className="h-3 w-3" aria-hidden="true" /> {links.length} link{links.length === 1 ? '' : 's'}
-                      </span>
-                    )}
-                    {r.disabled && (
-                      <span className="inline-flex flex-shrink-0 items-center gap-1 rounded px-1.5 py-0.5 text-[10px] font-semibold"
-                        style={{ background: 'var(--bg-muted)', color: 'var(--text-mid)' }} title="Turned off in the theme — not shown to shoppers">
-                        <EyeOff className="h-3 w-3" aria-hidden="true" /> hidden
-                      </span>
-                    )}
-                    {emptyGroup && !r.disabled && (
-                      <span className="inline-flex flex-shrink-0 items-center gap-1 rounded px-1.5 py-0.5 text-[10px] font-semibold"
-                        style={{ background: 'var(--warning-bg)', color: 'var(--warning-text)' }} title={reason}>
-                        <PackageOpen className="h-3 w-3" aria-hidden="true" /> opens onto nothing
-                      </span>
-                    )}
-                    {emptyCollection && (
-                      <span className="inline-flex flex-shrink-0 items-center gap-1 rounded px-1.5 py-0.5 text-[10px] font-semibold"
-                        style={{ background: 'var(--warning-bg)', color: 'var(--warning-text)' }}
-                        title={reason}>
-                        <PackageOpen className="h-3 w-3" aria-hidden="true" /> not shown · empty
-                      </span>
-                    )}
-                    {(() => {
-                      const kept = rankKeep.find(k => k.blockId === r.id)
-                      return kept ? <KeepMarker entry={kept} onRemoved={setRankKeep} /> : null
-                    })()}
-                    {/* The drawer paints each badge from the block's own colours, so the editor does too. */}
-                    {r.badge && (
-                      <span className="flex-shrink-0 rounded px-1.5 py-0.5 text-[10px] font-bold uppercase"
-                        style={{ background: r.badgeBg || '#06c167', color: r.badgeFg || '#ffffff' }}>{r.badge}</span>
-                    )}
-                    <span className="hidden flex-shrink-0 rounded px-1.5 py-0.5 font-mono text-[10px] sm:inline" style={{ background: 'var(--bg-muted)', color: 'var(--text-mid)' }}>
-                      {KIND_LABEL(r.kind)}
-                    </span>
-                    {r.span > 1 && <span className="flex-shrink-0 font-mono text-[10px]" style={{ color: 'var(--text-mid)' }}>+{r.span - 1}</span>}
-
-                    {(r.kind === 'category_parent' || r.kind === 'category_sub' || r.kind === 'text_accordion') && !removed && (
-                      <button type="button" title={`Add inside ${r.title}`} aria-label={`Add inside ${r.title}`}
-                        onClick={() => {
-                          if (r.kind === 'text_accordion') {
-                            stage.edit(r.id, { content: linksToHtml([...accordionLinks(r.content), { label: 'New link', href: '/pages/' }]) })
-                            setEditing(r.id)
-                          } else setAddInto(r)
-                        }}
-                        className="rounded p-1" style={{ color: 'var(--text-link)' }}>
-                        <Plus className="h-3.5 w-3.5" aria-hidden="true" />
-                      </button>
-                    )}
-                    {r.depth > 0 && !removed && (
-                      <button type="button" title="Move into another group" aria-label={`Move ${r.title} into another group`}
-                        onClick={() => setMoveTarget(r)} className="rounded p-1" style={{ color: 'var(--text-mid)' }}>
-                        <CornerUpRight className="h-3.5 w-3.5" aria-hidden="true" />
-                      </button>
-                    )}
-                    {!removed && (
-                      <button type="button" title={r.disabled ? 'Show on the storefront' : 'Hide from the storefront'}
-                        aria-label={r.disabled ? `Show ${r.title}` : `Hide ${r.title}`}
-                        onClick={() => stage.edit(r.id, { disabled: !r.disabled })}
-                        className="rounded p-1" style={{ color: r.disabled ? 'var(--text-link)' : 'var(--text-mid)' }}>
-                        {r.disabled ? <Eye className="h-3.5 w-3.5" aria-hidden="true" /> : <EyeOff className="h-3.5 w-3.5" aria-hidden="true" />}
-                      </button>
-                    )}
-                    {!removed && (
-                      <button type="button" title="Edit" aria-label={`Edit ${r.title}`}
-                        onClick={() => setEditing(editing === r.id ? null : r.id)} className="rounded p-1" style={{ color: 'var(--text-mid)' }}>
-                        <Pencil className="h-3.5 w-3.5" aria-hidden="true" />
-                      </button>
-                    )}
-                    {removed
-                      ? <Button size="sm" variant="ghost" className="text-xs" onClick={() => stage.restore(r.id)}>
-                          <Undo2 className="h-3.5 w-3.5" aria-hidden="true" /> Undo
-                        </Button>
-                      : <button type="button" title="Remove" aria-label={`Remove ${r.title}`} onClick={() => stage.remove(r.id)}
-                          className="rounded p-1" style={{ color: 'var(--error-text)' }}>
-                          <Trash2 className="h-4 w-4" aria-hidden="true" />
-                        </button>}
-                  </div>
-
-                  {reason && !removed && (
-                    <p className="flex items-start gap-1.5 px-4 pb-1.5 text-[11px] sm:px-5"
-                      style={{ paddingLeft: `calc(1rem + ${r.depth * 1.25}rem + 3.25rem)`, color: 'var(--text-tertiary)' }}>
-                      <AlertTriangle className="mt-0.5 h-3 w-3 flex-shrink-0" aria-hidden="true" /> {reason}
-                    </p>
-                  )}
-
-                  {/* A text accordion's links are not theme blocks, but they are rows to a
-                      reader, so the tree draws them as rows and edits them as rows. */}
-                  {r.kind === 'text_accordion' && !removed && links.map((l, i) => (
-                    <AccordionLinkRow
-                      key={`${r.id}-${i}`}
-                      link={l}
-                      first={i === 0}
-                      last={i === links.length - 1}
-                      onChange={next => stage.edit(r.id, { content: linksToHtml(links.map((x, j) => (j === i ? next : x))) })}
-                      onRemove={() => stage.edit(r.id, { content: linksToHtml(links.filter((_, j) => j !== i)) })}
-                      onMove={dir => {
-                        const to = dir === 'up' ? i - 1 : i + 1
-                        if (to < 0 || to >= links.length) return
-                        const next = [...links]
-                        ;[next[i], next[to]] = [next[to], next[i]]
-                        stage.edit(r.id, { content: linksToHtml(next) })
-                      }}
-                    />
-                  ))}
-
-                  {editing === r.id && !removed && (
-                    <NavRowEditor
-                      row={r} busy={busy}
-                      onPatch={patch => stage.edit(r.id, patch)}
-                      onUploadImage={uploadImage}
-                      onRemove={() => { stage.remove(r.id); setEditing(null) }}
-                      onClose={() => setEditing(null)}
-                    />
-                  )}
-                </li>
-              )
-            })}
-            {dragId && (
-              <li onDragOver={e => e.preventDefault()}
-                onDrop={e => { e.preventDefault(); stage.move(dragId, null); setDragId(null); setDropOn(null) }}
-                className="px-4 py-3 text-center text-xs sm:px-5" style={{ background: 'var(--bg-page-alt)', color: 'var(--text-mid)' }}>
-                Drop here to move to the end
-              </li>
-            )}
-          </ul>
-          {query && shown.length === 0 && (
-            <p className="px-4 py-6 text-center text-sm" style={{ color: 'var(--text-mid)' }}>Nothing matches “{query}”.</p>
+      <section id="hidden" className="scroll-mt-16">
+        {rankHidden.length > 0
+          ? <HiddenByStock entries={rankHidden} blocked={stage.dirty} onChanged={rankApplied} />
+          : (
+            <div className="k-panel flex flex-wrap items-center gap-3.5">
+              <span className="k-chip"><Glyph kind="alert" size={22} /></span>
+              <span className="flex min-w-0 flex-[1_1_240px] flex-col gap-[3px]">
+                <span className="text-[14.5px] font-extrabold">Hidden by stock</span>
+                <span className="text-[13px] text-[var(--k-mute)]">Nothing is hidden right now. Sort by best sellers + stock hides links whose products are all at 0 stock and lists them here, with a way back.</span>
+              </span>
+            </div>
           )}
-        </div>
-      )}
+      </section>
 
-      <HiddenByStock entries={rankHidden} blocked={stage.dirty} onChanged={rankApplied} />
-
-      <NavHistory history={history} />
+      {history.length > 0 && <section id="history" className="scroll-mt-16"><NavHistory history={history} /></section>}
 
       <NavRankDialog open={showRank} onClose={() => setShowRank(false)} blocked={stage.dirty} onApplied={rankApplied} />
 

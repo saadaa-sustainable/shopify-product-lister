@@ -357,7 +357,7 @@ function SizeChartsScreen() {
     const grid = gridFromStrings(draft.sizes, draft.headers, draft.cells)
     const pickerRule = pickerFor !== null ? draft.rules[pickerFor] : undefined
     return (
-      <div className="mx-auto max-w-[1480px] px-3 pb-6 sm:px-4 lg:px-6">
+      <div>
         {overlays}
         <EditorHeader draft={draft} busy={busy} dirty={dirty} hasDraft={!!current?.hasDraft} blocked={blocked} deleted={!!current?.deleted} productCount={(current?.products ?? 0) + (current?.productsDraft ?? 0)}
           onBack={close} onName={v => patch({ name: v })}

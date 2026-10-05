@@ -1,10 +1,12 @@
 'use client'
 
 import { useEffect, useMemo, useState } from 'react'
-import { Search, CheckCircle2, Info, Sparkles } from 'lucide-react'
 import { Spinner } from '@/components/ui/Spinner'
 import { EmptyState } from '@/components/ui/EmptyState'
 import { useToast } from '@/components/ui/Toast'
+import { HistoryButton } from '@/components/history/HistoryButton'
+import { CoverRing, PageHero } from '@/components/kit'
+import './pdp.css'
 
 interface CollectionRow {
   id: string
@@ -28,7 +30,10 @@ const genderOf = (title: string): GenderKey => {
 }
 
 const GENDERS: GenderFilter[] = ['All', 'Women', 'Men', 'Unisex', 'Other']
+const STATES: { id: StateFilter; label: string }[] = [{ id: 'all', label: 'All states' }, { id: 'on', label: 'On' }, { id: 'off', label: 'Off' }]
 const NEW_COUNT = 8
+
+const isOn = (r: CollectionRow) => r.isCategory || r.legacy
 
 export default function PdpCategoriesPage() {
   const toast = useToast()
@@ -37,6 +42,7 @@ export default function PdpCategoriesPage() {
   const [gender, setGender] = useState<GenderFilter>('All')
   const [state, setState] = useState<StateFilter>('all')
   const [busy, setBusy] = useState<string | null>(null)
+  const [sample, setSample] = useState<{ collection: CollectionRow; title: string; image: string | null } | null>(null)
 
   const load = () => {
     setRows(null)
@@ -47,8 +53,21 @@ export default function PdpCategoriesPage() {
   }
   useEffect(load, []) // eslint-disable-line react-hooks/exhaustive-deps
 
+  // Hero preview: the newest switched-on collection with products, shown on its best seller.
+  const sampleId = rows?.find(r => isOn(r) && r.productsCount > 0)?.id ?? null
+  useEffect(() => {
+    const from = rows?.find(r => r.id === sampleId)
+    if (!from) return
+    let live = true
+    fetch(`/api/shopify/pdp-categories?sample=${encodeURIComponent(from.id)}`)
+      .then(r => r.json())
+      .then(j => { if (live && j.product) setSample({ collection: from, title: j.product.title, image: j.product.image }) })
+      .catch(() => {})
+    return () => { live = false }
+  }, [sampleId]) // eslint-disable-line react-hooks/exhaustive-deps
+
   const toggle = async (row: CollectionRow) => {
-    const next = !(row.isCategory || row.legacy)
+    const next = !isOn(row)
     setBusy(row.id)
     try {
       const res = await fetch('/api/shopify/pdp-categories', {
@@ -67,8 +86,6 @@ export default function PdpCategoriesPage() {
     }
   }
 
-  const isOn = (r: CollectionRow) => r.isCategory || r.legacy
-
   const filtered = useMemo(() => {
     if (!rows) return []
     const needle = q.trim().toLowerCase()
@@ -79,129 +96,98 @@ export default function PdpCategoriesPage() {
   }, [rows, q, gender, state])
 
   // API returns newest first — the head of the unfiltered list is "recently created"
-  const newest = useMemo(() => (rows ? rows.slice(0, NEW_COUNT) : []), [rows])
-  const newestIds = useMemo(() => new Set(newest.map(r => r.id)), [newest])
-  const rest = useMemo(() => filtered.filter(r => !newestIds.has(r.id)), [filtered, newestIds])
-  const newestShown = useMemo(() => filtered.filter(r => newestIds.has(r.id)), [filtered, newestIds])
+  const newestIds = useMemo(() => new Set((rows ?? []).slice(0, NEW_COUNT).map(r => r.id)), [rows])
+  const sections = [
+    { key: 'new', title: 'Recently created', items: filtered.filter(r => newestIds.has(r.id)) },
+    { key: 'all', title: gender === 'All' ? 'All collections' : gender, items: filtered.filter(r => !newestIds.has(r.id)) },
+  ].filter(s => s.items.length > 0)
 
+  const total = rows?.length ?? 0
   const onCount = rows?.filter(isOn).length ?? 0
 
-  const Card = ({ r }: { r: CollectionRow }) => {
-    const on = isOn(r)
-    return (
-      <li className={`flex items-center gap-2 rounded-xl border p-2.5 ${on ? 'border-[var(--success-mid)] bg-[var(--bg-page-alt)]' : 'border-[var(--border-soft)]'}`}>
-        <div className="min-w-0 flex-1">
-          <p className="truncate text-[13px] font-semibold leading-tight">{r.title}</p>
-          <p className="truncate text-[11px] text-[var(--text-mid)]">
-            {r.productsCount} products{r.legacy && !r.isCategory ? ' · in theme list' : ''}
-          </p>
-        </div>
-        <button
-          type="button"
-          onClick={() => toggle(r)}
-          disabled={busy !== null}
-          aria-pressed={on}
-          aria-label={`${on ? 'Disable' : 'Enable'} ${r.title}`}
-          className={`relative h-5 w-9 shrink-0 rounded-full transition-colors ${on ? 'bg-[var(--success-mid)]' : 'bg-[var(--bg-muted)]'} disabled:opacity-50`}
-        >
-          <span className={`absolute top-0.5 h-4 w-4 rounded-full bg-white shadow transition-all ${on ? 'left-[18px]' : 'left-0.5'}`} />
-        </button>
-      </li>
-    )
-  }
-
-  const Grid = ({ items }: { items: CollectionRow[] }) => (
-    <ul className="grid grid-cols-2 gap-2 lg:grid-cols-3 xl:grid-cols-4">
-      {items.map(r => <Card key={r.id} r={r} />)}
-    </ul>
-  )
-
   return (
-    <div className="mx-auto max-w-[1480px] space-y-3 px-2 py-3 sm:px-4 sm:py-4 lg:px-6">
-      <section className="rounded-xl border border-[var(--border-primary)] bg-[var(--bg-white)] p-3 sm:p-4">
-        <p className="mb-3 flex items-start gap-2 text-[12.5px] leading-snug text-[var(--text-mid)]">
-          <Info className="mt-0.5 h-3.5 w-3.5 shrink-0" aria-hidden="true" />
-          <span>PDP FAQ + breadcrumb come from a product&apos;s <b>category collection</b>. Newest collections are listed first. Ones already wired into the theme show <b>on</b>.</span>
-        </p>
+    <div className="flex flex-col gap-6">
+      <PageHero
+        glyph="toggle"
+        kicker="Catalog · PDP categories"
+        title="PDP categories"
+        text={<>A product&apos;s <b>category collection</b> becomes its breadcrumb and FAQ on the product page. Newest collections are listed first; ones already wired into the theme show on. Each switch saves on its own.</>}
+        actions={<HistoryButton area="pdp_categories" title="PDP Categories history" />}
+        art={rows ? (
+          <div className="pc-art">
+            <CoverRing value={total ? (onCount / total) * 100 : 0} display={String(onCount)} label="Switched on" sub={`of ${total} listed`} size={124} />
+            {sample && (
+              <div className="pc-pdp k-rise">
+                <div className="flex gap-2.5 border-b border-[var(--k-line-2)] p-2.5">
+                  {sample.image
+                    // eslint-disable-next-line @next/next/no-img-element
+                    ? <img src={sample.image} alt="" width={56} height={74} className="h-[74px] w-14 flex-none rounded-[9px] bg-[var(--k-cream-4)] object-contain" />
+                    : <span className="h-[74px] w-14 flex-none rounded-[9px] bg-[var(--k-cream-4)]" aria-hidden="true" />}
+                  <span className="flex min-w-0 flex-col gap-1.5">
+                    <span className="text-[10.5px] leading-[1.4] text-[var(--k-mute)]">Home › <b className="rounded bg-[var(--k-cream-3)] px-[3px] text-[var(--k-brown)]">{sample.collection.title}</b></span>
+                    <span className="text-[12px] font-extrabold leading-snug">{sample.title}</span>
+                  </span>
+                </div>
+                <div className="flex flex-col gap-1 p-2.5">
+                  <span className="k-cap !text-[9.5px]">FAQ + breadcrumb from</span>
+                  <span className="text-[11.5px] font-bold leading-snug">{sample.collection.title}</span>
+                  <span className="text-[11px] text-[var(--k-mute)]">{sample.collection.productsCount} products share it</span>
+                </div>
+              </div>
+            )}
+          </div>
+        ) : undefined}
+      />
 
-        <div className="mb-3 flex flex-wrap gap-2 text-[11px]">
-          <span className="rounded-full bg-[var(--success-bg,#e8f5ee)] px-2.5 py-1 font-bold text-[var(--success-mid)] tabular-nums">{onCount} on</span>
-          <span className="rounded-full bg-[var(--bg-muted)] px-2.5 py-1 font-bold tabular-nums">{rows?.length ?? '—'} listed</span>
-        </div>
-
-        <label className="relative block">
-          <Search className="pointer-events-none absolute left-3 top-1/2 h-4 w-4 -translate-y-1/2 text-[var(--text-mid)]" aria-hidden="true" />
-          <input
-            value={q}
-            onChange={e => setQ(e.target.value)}
-            placeholder="Search collections…"
-            className="w-full rounded-lg border border-[var(--border-primary)] bg-[var(--bg-white)] py-2 pl-9 pr-3 text-sm focus-visible:outline-none focus-visible:ring-2 focus-visible:ring-[var(--ring)]"
-          />
-        </label>
-
-        <div className="mt-2.5 flex flex-wrap gap-1.5">
-          {GENDERS.map(g => (
-            <button
-              key={g}
-              type="button"
-              onClick={() => setGender(g)}
-              className={`rounded-full px-3 py-1.5 text-xs font-semibold transition-colors ${gender === g ? 'bg-[var(--brand-primary)] text-[var(--primary-foreground)]' : 'border border-[var(--border-soft)] hover:bg-[var(--bg-muted)]'}`}
-            >
-              {g}
-            </button>
-          ))}
-          <span className="mx-1 w-px bg-[var(--border-soft)]" aria-hidden="true" />
-          {(['all', 'on', 'off'] as StateFilter[]).map(s => (
-            <button
-              key={s}
-              type="button"
-              onClick={() => setState(s)}
-              className={`rounded-full px-3 py-1.5 text-xs font-semibold capitalize transition-colors ${state === s ? 'bg-[var(--brand-primary)] text-[var(--primary-foreground)]' : 'border border-[var(--border-soft)] hover:bg-[var(--bg-muted)]'}`}
-            >
-              {s === 'all' ? 'All states' : s}
-            </button>
-          ))}
-        </div>
-      </section>
+      <label className="k-search">
+        <svg width="16" height="16" viewBox="0 0 24 24" fill="none" stroke="currentColor" strokeWidth="2" strokeLinecap="round" aria-hidden="true"><circle cx="11" cy="11" r="7" /><path d="M20 20l-3.5-3.5" /></svg>
+        <input type="search" value={q} onChange={e => setQ(e.target.value)} placeholder="Search collections…" aria-label="Search collections" />
+      </label>
+      <nav className="k-tabs" aria-label="Filters">
+        {GENDERS.map(g => (
+          <button key={g} type="button" className={gender === g ? 'k-tab on' : 'k-tab'} aria-pressed={gender === g} onClick={() => setGender(g)}>{g}</button>
+        ))}
+        <span className="mx-1 my-1 w-px flex-none bg-[var(--k-line)]" aria-hidden="true" />
+        {STATES.map(s => (
+          <button key={s.id} type="button" className={state === s.id ? 'k-tab on' : 'k-tab'} aria-pressed={state === s.id} onClick={() => setState(s.id)}>
+            {s.label}{s.id !== 'all' && rows && <span className="opacity-60 tabular-nums">{s.id === 'on' ? onCount : total - onCount}</span>}
+          </button>
+        ))}
+      </nav>
 
       {!rows ? (
         <div className="flex justify-center py-14"><Spinner /></div>
       ) : filtered.length === 0 ? (
-        <section className="rounded-xl border border-[var(--border-primary)] bg-[var(--bg-white)] p-4">
-          <EmptyState title="No collections" hint="Nothing matches those filters." />
+        <section className="k-panel"><EmptyState title="No collections" hint="Nothing matches those filters." /></section>
+      ) : sections.map(s => (
+        <section key={s.key} className="flex flex-col gap-[10px]" aria-label={s.title}>
+          <h2 className="m-0 flex items-center gap-[10px]">
+            <span className="k-cap">{s.title}</span>
+            <span className="h-px flex-1 bg-[var(--k-line-3)]" />
+            <span className="k-count tabular-nums">{s.items.filter(isOn).length} / {s.items.length} on</span>
+          </h2>
+          <div className="pc-grid">
+            {s.items.map(r => {
+              const on = isOn(r)
+              return (
+                <button key={r.id} type="button" role="switch" aria-checked={on} disabled={busy !== null}
+                  aria-label={`${on ? 'Disable' : 'Enable'} ${r.title}`}
+                  className={on ? 'pc-tg on' : 'pc-tg'} onClick={() => toggle(r)}>
+                  <span className="flex min-w-0 flex-1 flex-col gap-[3px]">
+                    <span className="text-[13.5px] font-extrabold leading-[1.3] [overflow-wrap:anywhere]">{r.title}</span>
+                    <span className="text-[12px] text-[var(--k-mute)]">
+                      {r.productsCount} products{r.legacy && !r.isCategory ? ' · in theme list' : ''}
+                    </span>
+                  </span>
+                  {busy === r.id
+                    ? <span className="flex h-[26px] w-[46px] flex-none items-center justify-center"><Spinner size={16} /></span>
+                    : <span className="pc-track" aria-hidden="true"><span className="pc-knob" /></span>}
+                </button>
+              )
+            })}
+          </div>
         </section>
-      ) : (
-        <>
-          {newestShown.length > 0 && (
-            <section className="rounded-xl border border-[var(--brand-primary)] bg-[var(--bg-white)] p-3 sm:p-4">
-              <div className="mb-2.5 flex items-center justify-between">
-                <h2 className="flex items-center gap-1.5 text-[13px] font-bold">
-                  <Sparkles className="h-3.5 w-3.5 text-[var(--brand-primary)]" aria-hidden="true" /> Recently created
-                </h2>
-                <span className="rounded-full bg-[var(--bg-muted)] px-2 py-0.5 text-[11px] font-bold tabular-nums">
-                  {newestShown.filter(isOn).length} / {newestShown.length} on
-                </span>
-              </div>
-              <Grid items={newestShown} />
-            </section>
-          )}
-
-          {rest.length > 0 && (
-            <section className="rounded-xl border border-[var(--border-primary)] bg-[var(--bg-white)] p-3 sm:p-4">
-              <div className="mb-2.5 flex items-center justify-between">
-                <h2 className="flex items-center gap-1.5 text-[13px] font-bold">
-                  <CheckCircle2 className="h-3.5 w-3.5 text-[var(--text-mid)]" aria-hidden="true" />
-                  {gender === 'All' ? 'All collections' : gender}
-                </h2>
-                <span className="rounded-full bg-[var(--bg-muted)] px-2 py-0.5 text-[11px] font-bold tabular-nums">
-                  {rest.filter(isOn).length} / {rest.length} on
-                </span>
-              </div>
-              <Grid items={rest} />
-            </section>
-          )}
-        </>
-      )}
+      ))}
     </div>
   )
 }

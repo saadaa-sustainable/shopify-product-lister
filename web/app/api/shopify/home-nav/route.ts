@@ -53,7 +53,9 @@ export async function GET() {
     ])
     // The signed-in email scopes the browser's staging stash, so two people never adopt
     // each other's half-finished drawer.
-    return NextResponse.json({ theme: theme.name, tree: navTree(section), rows: navRows(section), history, rankHidden, rankKeep, owner: user.email })
+    // trustText: the drawer's bottom badge, so the editor's phone preview matches the storefront.
+    const trustText = String((section as { settings?: Record<string, unknown> }).settings?.trust_text ?? '')
+    return NextResponse.json({ theme: theme.name, tree: navTree(section), rows: navRows(section), history, rankHidden, rankKeep, owner: user.email, trustText })
   } catch (e) {
     return NextResponse.json({ error: e instanceof Error ? e.message : 'Read failed' }, { status: 500 })
   }

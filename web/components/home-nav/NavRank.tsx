@@ -172,9 +172,9 @@ export function NavRankDialog({ open, onClose, blocked, onApplied }: {
 
 export function SortButton({ onClick, disabled }: { onClick: () => void; disabled?: boolean }) {
   return (
-    <Button variant="secondary" size="sm" className="text-xs" onClick={onClick} disabled={disabled}>
-      <ArrowDownWideNarrow className="h-3.5 w-3.5" aria-hidden="true" /> Sort by best sellers + stock
-    </Button>
+    <button type="button" className="k-btn" onClick={onClick} disabled={disabled}>
+      <ArrowDownWideNarrow className="h-4 w-4" aria-hidden="true" /> Sort by best sellers + stock
+    </button>
   )
 }
 
@@ -206,7 +206,7 @@ export function HiddenByStock({ entries, blocked, onChanged }: {
   }
 
   return (
-    <section className="overflow-hidden rounded-2xl border" style={{ borderColor: 'var(--border-primary)', background: 'var(--bg-white)' }}>
+    <section className="k-panel overflow-hidden !p-0">
       <header className="border-b px-4 py-3 sm:px-5" style={{ borderColor: 'var(--border-soft)' }}>
         <h2 className="flex items-center gap-2 text-sm font-bold"><EyeOff className="h-4 w-4" aria-hidden="true" /> Hidden by stock</h2>
         <p className="text-xs" style={{ color: 'var(--text-mid)' }}>
