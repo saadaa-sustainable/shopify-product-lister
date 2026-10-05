@@ -1,15 +1,14 @@
 import Skeleton from '@/components/ui/Skeleton';
 
+/** Kit-shaped placeholder: hero card, stat strip, then content rows. */
 export default function Loading() {
   return (
-    <div style={{ padding: 'var(--space-6)', display: 'grid', gap: 'var(--space-4)' }}>
-      {/* Section header */}
-      <Skeleton height="32px" borderRadius="6px" width="200px" />
-      {/* Table header */}
-      <Skeleton height="40px" borderRadius="8px" />
-      {/* Table rows */}
-      {Array.from({ length: 6 }).map((_, i) => (
-        <Skeleton key={i} height="56px" borderRadius="8px" />
+    <div style={{ display: 'grid', gap: 24 }}>
+      <Skeleton height="180px" borderRadius="22px" />
+      <Skeleton height="72px" borderRadius="20px" />
+      <Skeleton height="46px" borderRadius="14px" />
+      {Array.from({ length: 4 }).map((_, i) => (
+        <Skeleton key={i} height="72px" borderRadius="14px" />
       ))}
     </div>
   );

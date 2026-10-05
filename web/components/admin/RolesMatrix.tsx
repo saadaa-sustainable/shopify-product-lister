@@ -1,82 +1,59 @@
 'use client'
 
-import { Check, Minus, ShieldCheck, Upload, ImageIcon } from 'lucide-react'
 import { NAV_ITEMS, NAV_GROUPS } from '@/lib/nav-items'
 import type { UserRole } from '@/lib/auth'
+import { Glyph } from '@/components/kit'
+import { RolePill } from './member-ui'
 
-const ROLES: { id: UserRole; label: string; blurb: string; icon: typeof ShieldCheck; cls: string }[] = [
-  { id: 'admin',    label: 'Admin',    blurb: 'Everything, plus this panel.',              icon: ShieldCheck, cls: 'bg-[var(--warning-bg)] text-[var(--warning-text)]' },
-  { id: 'uploader', label: 'Uploader', blurb: 'Lists, catalog tools and size charts.',       icon: Upload,      cls: 'bg-[var(--info-bg)] text-[var(--info-text)]' },
-  { id: 'graphic',  label: 'Graphic',  blurb: 'Images and colours only.',                    icon: ImageIcon,   cls: 'bg-[var(--bg-muted)] text-[var(--text-secondary)]' },
+const ROLES: { id: UserRole; blurb: string }[] = [
+  { id: 'admin', blurb: 'Everything, plus this panel.' },
+  { id: 'uploader', blurb: 'Lists, catalog tools and size charts.' },
+  { id: 'graphic', blurb: 'Images and colours only.' },
 ]
 
+/** Every page in nav order, so the chips read the same way the sidebar does. */
+const PAGES = NAV_GROUPS.flatMap(g => NAV_ITEMS.filter(i => i.group === g))
+
+/** One role's access map: a chip per page, green when the role can open it, struck through when not. */
+export function AccessMap({ role }: { role: UserRole }) {
+  return (
+    <ul className="m-0 grid list-none grid-cols-2 gap-1.5 p-0 sm:grid-cols-3">
+      {PAGES.map(i => {
+        const ok = i.roles.includes(role)
+        return (
+          <li key={i.id} title={`${i.label} · ${i.href}`}
+            className={`flex min-h-[30px] min-w-0 items-center gap-1.5 rounded-[9px] border px-2 text-[11.5px] font-bold ${ok
+              ? 'border-[color-mix(in_srgb,var(--k-green)_30%,transparent)] bg-[color-mix(in_srgb,var(--k-green)_12%,var(--k-paper))] text-[var(--k-green)]'
+              : 'border-dashed border-[var(--k-line)] bg-[var(--k-track)] text-[var(--k-mute-2)] line-through'}`}>
+            <Glyph kind={i.glyph} size={16} className={ok ? undefined : 'opacity-50'} />
+            <span className="truncate">{i.label}</span>
+            <span className="sr-only">{ok ? 'allowed' : 'no access'}</span>
+          </li>
+        )
+      })}
+    </ul>
+  )
+}
+
 /** Which pages each role can open — read straight from the navigation definition, so this
- *  matrix cannot drift from what the sidebar and proxy actually enforce. */
+ *  cannot drift from what the sidebar and proxy actually enforce. */
 export function RolesMatrix({ counts }: { counts: Record<UserRole, number> }) {
   return (
-    <div className="space-y-4">
-      <div className="grid gap-3 sm:grid-cols-3">
-        {ROLES.map(r => {
-          const Icon = r.icon
-          return (
-            <div key={r.id} className="rounded-2xl border border-[var(--border-primary)] bg-[var(--bg-white)] p-4">
-              <div className="flex items-center gap-2">
-                <span className={`flex h-8 w-8 items-center justify-center rounded-lg ${r.cls}`}><Icon className="h-4 w-4" /></span>
-                <div>
-                  <div className="text-[14px] font-semibold text-[var(--text-primary)]">{r.label}</div>
-                  <div className="text-[11.5px] text-[var(--text-tertiary)]">{counts[r.id]} member{counts[r.id] === 1 ? '' : 's'}</div>
-                </div>
-              </div>
-              <p className="mt-2.5 text-[12.5px] text-[var(--text-secondary)]">{r.blurb}</p>
-            </div>
-          )
-        })}
+    <section className="flex flex-col gap-3" aria-label="Roles and permissions">
+      <div className="grid gap-3 [grid-template-columns:repeat(auto-fit,minmax(260px,1fr))]">
+        {ROLES.map(r => (
+          <div key={r.id} className="k-panel flex flex-col gap-2.5">
+            <span className="flex items-center gap-2">
+              <RolePill role={r.id} />
+              <span className="text-[12px] text-[var(--k-mute)]">{counts[r.id]} member{counts[r.id] === 1 ? '' : 's'}</span>
+              <span className="ml-auto text-[12px] font-bold text-[var(--k-ink-3)]">{PAGES.filter(i => i.roles.includes(r.id)).length}/{PAGES.length} pages</span>
+            </span>
+            <span className="text-[13px] text-[var(--k-ink-3)]">{r.blurb}</span>
+            <AccessMap role={r.id} />
+          </div>
+        ))}
       </div>
-
-      <div className="overflow-hidden rounded-2xl border border-[var(--border-primary)] bg-[var(--bg-white)]">
-        <div className="overflow-x-auto">
-          <table className="w-full text-[13px]">
-            <thead className="bg-[var(--bg-page-alt)]">
-              <tr>
-                <th className="px-4 py-2.5 text-left text-[10.5px] font-semibold uppercase tracking-[0.06em] text-[var(--text-tertiary)]">Page</th>
-                {ROLES.map(r => <th key={r.id} className="px-4 py-2.5 text-center text-[10.5px] font-semibold uppercase tracking-[0.06em] text-[var(--text-tertiary)]">{r.label}</th>)}
-              </tr>
-            </thead>
-            <tbody>
-              {NAV_GROUPS.map(group => {
-                const items = NAV_ITEMS.filter(i => i.group === group)
-                if (!items.length) return null
-                return [
-                  <tr key={`g-${group}`} className="border-t border-[var(--border-soft)] bg-[var(--bg-page-alt)]/60">
-                    <td colSpan={ROLES.length + 1} className="px-4 py-1.5 text-[10.5px] font-semibold uppercase tracking-[0.08em] text-[var(--text-tertiary)]">{group}</td>
-                  </tr>,
-                  ...items.map(i => {
-                    const Icon = i.icon
-                    return (
-                      <tr key={i.id} className="border-t border-[var(--border-soft)]">
-                        <td className="px-4 py-2.5">
-                          <span className="inline-flex items-center gap-2 text-[var(--text-primary)]"><Icon className="h-3.5 w-3.5 text-[var(--text-tertiary)]" /> {i.label}</span>
-                          <span className="ml-2 text-[11px] text-[var(--text-tertiary)]">{i.href}</span>
-                        </td>
-                        {ROLES.map(r => (
-                          <td key={r.id} className="px-4 py-2.5 text-center">
-                            {i.roles.includes(r.id)
-                              ? <Check className="mx-auto h-4 w-4 text-[var(--success-text)]" aria-label="allowed" />
-                              : <Minus className="mx-auto h-4 w-4 text-[var(--border-mid)]" aria-label="no access" />}
-                          </td>
-                        ))}
-                      </tr>
-                    )
-                  }),
-                ]
-              })}
-            </tbody>
-          </table>
-        </div>
-        <p className="border-t border-[var(--border-soft)] px-4 py-2.5 text-[11.5px] text-[var(--text-tertiary)]">
-          Roles are fixed in code. Changing what a role can reach is a code change, not a setting — which is what keeps it honest.
-        </p>
-      </div>
-    </div>
+      <p className="k-ps m-0">Roles are fixed in code. Changing what a role can reach is a code change, not a setting — which is what keeps it honest.</p>
+    </section>
   )
 }

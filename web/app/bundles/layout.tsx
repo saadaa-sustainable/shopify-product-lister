@@ -14,6 +14,7 @@ export default async function BundlesLayout({ children }: { children: React.Reac
       subtitle="Pick Any N combos and what each one actually contains"
       user={user}
       current="bundles"
+      hideHeader
     >
       {children}
     </AppShell>
