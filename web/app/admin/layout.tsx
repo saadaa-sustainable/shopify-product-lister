@@ -1,5 +1,4 @@
 import AppShell from '@/components/AppShell'
-import { HistoryButton } from '@/components/history/HistoryButton'
 import { getSessionUser } from '@/lib/auth'
 import { redirect } from 'next/navigation'
 
@@ -15,7 +14,7 @@ export default async function AdminLayout({ children }: { children: React.ReactN
       subtitle="Who can sign in, and what each role can reach"
       user={user}
       current="admin"
-      headerActions={<HistoryButton area="users" title="User Panel history" />}
+      hideHeader
     >
       {children}
     </AppShell>

@@ -1,16 +1,17 @@
 'use client'
 
-import { useState, type ReactNode } from 'react'
+import { useState } from 'react'
 import { motion, AnimatePresence } from 'framer-motion'
 import { stagger } from '@/lib/motion'
-import { ClipboardList, ChevronDown, Search, Fingerprint, MapPin, BarChart3, Target, ShoppingBag, Ruler, CreditCard, Pin, User, Tag as TagIcon, CheckCircle2, ArrowLeft, ArrowRight } from 'lucide-react'
+import { Search, User, Tag as TagIcon, CheckCircle2, ArrowLeft, X } from 'lucide-react'
 import { Button } from '@/components/ui/Button'
-import { FilterBar } from '@/components/ui/FilterBar'
-import { Tag } from '@/components/ui/Tag'
 import { Spinner } from '@/components/ui/Spinner'
 import { EmptyState } from '@/components/ui/EmptyState'
 import { Modal } from '@/components/ui/Modal'
+import HelpTips from '@/components/ui/HelpTips'
 import { useToast } from '@/components/ui/Toast'
+import { HistoryButton } from '@/components/history/HistoryButton'
+import { Glyph, IdChip, PageHero, Panel, StickyTabs, type GlyphKind } from '@/components/kit'
 
 const TAGGER_TIPS = [
   { icon: <Search className="w-4 h-4" />, text: 'Search customers by ID, email, name, tag, city, or state.' },
@@ -78,15 +79,25 @@ interface TagPreview {
   existingTags: string[]
 }
 
-const groupIcons: Record<string, ReactNode> = {
-  'IDENTITY': <Fingerprint className="w-4 h-4 sm:w-[18px] sm:h-[18px]" />,
-  'DEMOGRAPHICS': <MapPin className="w-4 h-4 sm:w-[18px] sm:h-[18px]" />,
-  'ORDER METRICS': <BarChart3 className="w-4 h-4 sm:w-[18px] sm:h-[18px]" />,
-  'SEGMENTS': <Target className="w-4 h-4 sm:w-[18px] sm:h-[18px]" />,
-  'PURCHASE PREFERENCES': <ShoppingBag className="w-4 h-4 sm:w-[18px] sm:h-[18px]" />,
-  'SIZE & FIT': <Ruler className="w-4 h-4 sm:w-[18px] sm:h-[18px]" />,
-  'PAYMENT BEHAVIOR': <CreditCard className="w-4 h-4 sm:w-[18px] sm:h-[18px]" />,
+/** The seven property groups compute-customer-tags returns, with their spec tone. */
+const GROUP_TONE: Record<string, string> = {
+  'IDENTITY': 'var(--k-tone-blue)',
+  'DEMOGRAPHICS': 'var(--k-tone-violet)',
+  'ORDER METRICS': 'var(--k-tone-amber)',
+  'SEGMENTS': 'var(--k-tone-green)',
+  'PURCHASE PREFERENCES': 'var(--k-rust)',
+  'SIZE & FIT': 'var(--k-tone-teal)',
+  'PAYMENT BEHAVIOR': 'var(--k-brown)',
 }
+
+const HOW: { glyph: GlyphKind; title: string; text: string }[] = [
+  { glyph: 'people', title: 'Static', text: 'customer_id, city, zone — read once from the customer record.' },
+  { glyph: 'calendar', title: 'Dynamic', text: 'Orders, spend and dormancy — recomputed from order history every time.' },
+  { glyph: 'tag', title: 'Format', text: 'Every tag follows one naming format so Shopify filters stay predictable.' },
+]
+
+const initials = (c: Customer) => ((c.firstName?.[0] ?? '') + (c.lastName?.[0] ?? '')).toUpperCase() || (c.email?.[0] ?? '?').toUpperCase()
+const spend = (c: Customer) => `₹${Math.round(parseFloat(c.totalSpent)).toLocaleString()}`
 
 export default function CustomerTaggerPage() {
   const toast = useToast()
@@ -101,7 +112,6 @@ export default function CustomerTaggerPage() {
   const [computing, setComputing] = useState(false)
   const [applying, setApplying] = useState(false)
   const [searched, setSearched] = useState(false)
-  const [showLogic, setShowLogic] = useState(false)
   const [confirmOpen, setConfirmOpen] = useState(false)
 
   const addRule = () => {
@@ -150,6 +160,10 @@ export default function CustomerTaggerPage() {
     setSelectedCustomer(customer)
     setComputing(true)
     setTagPreview(null)
+    // Stacked layout: the overview sits under the list, so bring it into view.
+    if (window.matchMedia('(max-width: 1023px)').matches) {
+      requestAnimationFrame(() => document.getElementById('customer')?.scrollIntoView({ behavior: 'smooth', block: 'start' }))
+    }
 
     try {
       const res = await fetch('/api/shopify/compute-customer-tags', {
@@ -200,360 +214,196 @@ export default function CustomerTaggerPage() {
     return acc
   }, {} as Record<string, ComputedProperty[]>) || {}
 
+  const back = () => { setSelectedCustomer(null); setTagPreview(null) }
+
   return (
-    <div className="grid grid-cols-1 lg:grid-cols-3 gap-3 sm:gap-4 [grid-auto-flow:dense]">
+    <>
+      <PageHero
+        glyph="people"
+        kicker="Customers · Tagging"
+        title="Tag customers"
+        text="Find a customer, compute their properties from order history, and apply only the tags they don't have yet — previewed before anything reaches Shopify."
+        actions={<HistoryButton area="customer_tags" title="Customer Tagger history" />}
+        art={<FlowArt />}
+      />
 
-      {/* Left rail tile: How it Works + Filter (stacked) */}
-      <div className="lg:col-span-1 lg:row-span-2 flex flex-col gap-3 sm:gap-4">
-
-      {/* How it Works — accordion */}
-      <motion.div
-        initial={{ opacity: 0, y: 10 }}
-        animate={{ opacity: 1, y: 0 }}
-        transition={{ duration: 0.25, ease: [0.22, 1, 0.36, 1] }}
-        className="card overflow-hidden transition-transform duration-200 hover:-translate-y-0.5"
-      >
-        <button
-          onClick={() => setShowLogic(!showLogic)}
-          className="w-full flex items-center justify-between px-4 sm:px-5 py-3 sm:py-4 text-left"
-          aria-expanded={showLogic}
-          style={{ minHeight: 44 }}
-        >
-          <div className="flex items-center gap-2 sm:gap-3">
-            <ClipboardList className="w-4 h-4 sm:w-[18px] sm:h-[18px] flex-shrink-0" aria-hidden="true" style={{ color: 'var(--text-secondary)' }} />
-            <div>
-              <p className="font-semibold text-xs sm:text-sm" style={{ color: 'var(--text-primary)' }}>
-                How Tagging Works
-              </p>
-              <p className="text-xs sm:text-xs" style={{ color: 'var(--text-tertiary)' }}>
-                Logic &amp; format
-              </p>
-            </div>
+      <section className="grid grid-cols-2 gap-2.5 sm:grid-cols-3 sm:gap-3" aria-label="How tagging works">
+        {HOW.map((h, i) => (
+          <div key={h.title} className={`k-panel k-hl flex gap-3 !p-3 sm:!p-4 ${i === 2 ? 'col-span-2 sm:col-span-1' : ''}`}>
+            <span className="k-chip hidden sm:inline-flex"><Glyph kind={h.glyph} size={22} /></span>
+            <span className="flex min-w-0 flex-col gap-1">
+              <span className="flex items-center gap-2 text-[14.5px] font-extrabold"><span className="sm:hidden"><Glyph kind={h.glyph} size={18} /></span>{h.title}</span>
+              <span className="text-[13px] leading-[1.45] text-[var(--k-ink-3)]">{h.text}</span>
+              {h.title === 'Format' && <span className="mt-1 flex flex-wrap gap-1.5"><IdChip>total_orders - 5</IdChip><IdChip>zone - North</IdChip></span>}
+            </span>
           </div>
-          <motion.span
-            animate={{ rotate: showLogic ? 180 : 0 }}
-            transition={{ duration: 0.2, ease: 'easeOut' }}
-            className="flex items-center"
-            aria-hidden="true"
-            style={{ color: 'var(--text-tertiary)' }}
-          >
-            <ChevronDown className="w-4 h-4" />
-          </motion.span>
-        </button>
+        ))}
+      </section>
 
-        <AnimatePresence initial={false}>
-          {showLogic && (
-            <motion.div
-              initial={{ opacity: 0, y: -4, scaleY: 0.98 }}
-              animate={{ opacity: 1, y: 0, scaleY: 1 }}
-              exit={{ opacity: 0, y: -4, scaleY: 0.98 }}
-              transition={{ duration: 0.18, ease: [0.22, 1, 0.36, 1] }}
-              className="origin-top overflow-hidden"
-            >
-              <div className="px-4 sm:px-5 pb-4 sm:pb-5 border-t" style={{ borderColor: 'var(--border-soft)' }}>
-                <div className="grid grid-cols-2 gap-2 sm:gap-4 mt-3 sm:mt-4">
-                  <div style={{ background: 'var(--bg-surface)', borderRadius: 'var(--radius-md)', padding: 'var(--space-3)' }}>
-                    <h4 className="font-semibold text-xs sm:text-sm mb-1 sm:mb-2" style={{ color: 'var(--text-primary)' }}>
-                      Static
-                    </h4>
-                    <p className="text-xs sm:text-xs" style={{ color: 'var(--text-secondary)' }}>
-                      customer_id, city, zone
-                    </p>
-                  </div>
+      <StickyTabs items={[{ id: 'find', label: 'Find a customer', count: customers.length || undefined }, { id: 'customer', label: 'Customer overview' }]} />
 
-                  <div style={{ background: 'var(--bg-surface)', borderRadius: 'var(--radius-md)', padding: 'var(--space-3)' }}>
-                    <h4 className="font-semibold text-xs sm:text-sm mb-1 sm:mb-2" style={{ color: 'var(--text-primary)' }}>
-                      Dynamic
-                    </h4>
-                    <p className="text-xs sm:text-xs" style={{ color: 'var(--text-secondary)' }}>
-                      orders, spend, dormancy
-                    </p>
-                  </div>
-
-                  <div className="col-span-2" style={{ background: 'var(--bg-surface)', borderRadius: 'var(--radius-md)', padding: 'var(--space-3)' }}>
-                    <h4 className="font-semibold text-xs sm:text-sm mb-1 sm:mb-2" style={{ color: 'var(--text-primary)' }}>
-                      Format
-                    </h4>
-                    <div className="flex flex-wrap gap-1 sm:gap-2">
-                      <Tag tone="success" className="text-xs">total_orders - 5</Tag>
-                      <Tag tone="success" className="text-xs">zone - North</Tag>
-                    </div>
-                  </div>
+      <div className="flex flex-wrap items-start gap-[18px]">
+        {/* ── Find ── */}
+        <Panel id="find" glyph="search" title="Filter customers" sub="By ID, email, name, tag, city or state" className="min-w-0 flex-[1_1_320px] scroll-mt-16 lg:sticky lg:top-16">
+          <div className="flex flex-col gap-2.5" role="group" aria-label="Filter rules">
+            {filters.map(rule => (
+              <div key={rule.id} className="flex flex-col gap-2 rounded-[14px] border border-[var(--k-line-2)] bg-[var(--k-cream-4)] p-2.5">
+                <div className="flex gap-2">
+                  <select value={rule.field} onChange={e => updateRule(rule.id, { field: e.target.value as CustomerFilterField })} aria-label="Filter field" className="k-field min-w-0 flex-1 !font-bold">
+                    {FIELDS.map(f => <option key={f.value} value={f.value}>{f.label}</option>)}
+                  </select>
+                  <select value={rule.operator} onChange={e => updateRule(rule.id, { operator: e.target.value as CustomerFilterOperator })} aria-label="Filter operator" className="k-field min-w-0 flex-1">
+                    {OPERATORS.map(o => <option key={o.value} value={o.value}>{o.label}</option>)}
+                  </select>
+                  {filters.length > 1 && (
+                    <button type="button" onClick={() => removeRule(rule.id)} aria-label="Remove rule" className="k-icon-btn !h-[42px] !w-[42px] text-[var(--k-rust)]">
+                      <X className="h-4 w-4" aria-hidden />
+                    </button>
+                  )}
                 </div>
+                <input
+                  type="text"
+                  value={rule.value}
+                  onChange={e => updateRule(rule.id, { value: e.target.value })}
+                  placeholder="Search…"
+                  aria-label="Filter value"
+                  className="k-field"
+                  onKeyDown={e => { if (e.key === 'Enter') searchCustomers() }}
+                />
               </div>
+            ))}
+          </div>
+          <div className="mt-2.5 flex items-center gap-2">
+            <button type="button" onClick={addRule} className="k-btn !border-transparent !bg-transparent text-[var(--k-brown)]">+ Add rule</button>
+            <button type="button" onClick={searchCustomers} disabled={loading} className="k-btn k-btn--y ml-auto">
+              {loading ? <><Spinner size={14} /> Searching…</> : 'Search'}
+            </button>
+          </div>
+          <HelpTips tips={TAGGER_TIPS} label="How does this work?" />
+
+          {/* Results */}
+          <AnimatePresence>
+            {customers.length > 0 && (
+              <motion.div variants={stagger.container} initial="hidden" animate="visible" exit={{ opacity: 0, transition: { duration: 0.15 } }} className="mt-3 flex flex-col gap-2">
+                <span className="k-cap" style={{ fontVariantNumeric: 'tabular-nums' }}>{customers.length} customer{customers.length !== 1 ? 's' : ''} found</span>
+                {customers.map(c => {
+                  const on = selectedCustomer?.id === c.id
+                  return (
+                    <motion.button
+                      key={c.id}
+                      type="button"
+                      variants={stagger.item}
+                      onClick={() => computeProperties(c)}
+                      aria-pressed={on}
+                      className={`flex min-h-[44px] items-center gap-3 rounded-[14px] border p-3 text-left transition-colors ${on ? 'border-[var(--k-y-line)] bg-[var(--k-cream-3)] shadow-[0_0_0_3px_var(--k-halo)]' : 'border-[var(--k-line-2)] bg-[var(--k-cream-4)] hover:border-[var(--k-line-hover)]'}`}
+                    >
+                      <span className="inline-flex h-9 w-9 flex-none items-center justify-center rounded-full bg-[var(--k-inv)] text-[12px] font-extrabold text-[var(--k-y)]">{initials(c)}</span>
+                      <span className="flex min-w-0 flex-1 flex-col gap-0.5">
+                        <span className="text-[13.5px] font-extrabold">{c.firstName} {c.lastName}</span>
+                        <span className="truncate text-[12px] text-[var(--k-mute)]">{c.email}</span>
+                        <span className="text-[12px] text-[var(--k-mute)]" style={{ fontVariantNumeric: 'tabular-nums' }}>
+                          {c.ordersCount} orders · {spend(c)}{c.defaultAddress && ` · ${c.defaultAddress.city}`}
+                        </span>
+                      </span>
+                      <span className="flex-none text-[12.5px] font-extrabold text-[var(--k-brown)]">Compute →</span>
+                    </motion.button>
+                  )
+                })}
+              </motion.div>
+            )}
+          </AnimatePresence>
+
+          {searched && !loading && customers.length === 0 && (
+            <div className="mt-3 rounded-[14px] border border-dashed border-[var(--k-hero-line)] bg-[var(--k-cream-4)]">
+              <EmptyState icon={<Search className="w-7 h-7 mx-auto" />} title="No customers found" hint="Try a different filter or broaden your search." />
+            </div>
+          )}
+        </Panel>
+
+        {/* ── Overview ── */}
+        <Panel
+          id="customer"
+          glyph="people"
+          title={selectedCustomer ? `${selectedCustomer.firstName} ${selectedCustomer.lastName}` : 'Customer overview'}
+          sub={selectedCustomer
+            ? <>{selectedCustomer.email}{tagPreview && <> · Existing tags ({tagPreview.existingTags.length})</>}</>
+            : 'Pick a customer on the left to compute their tags'}
+          actions={selectedCustomer && <button type="button" onClick={back} className="k-btn !min-h-[36px] text-[12.5px]"><ArrowLeft className="h-3.5 w-3.5" aria-hidden /> Back</button>}
+          className="min-w-0 flex-[999_1_460px] scroll-mt-16"
+        >
+          {!selectedCustomer && (
+            <p className="k-ps m-0 rounded-[14px] border border-dashed border-[var(--k-hero-line)] bg-[var(--k-cream-4)] p-4 text-[13px]">
+              Search, then tap a customer. Their seven property groups are computed from order history and the new tags show here before anything is written.
+            </p>
+          )}
+
+          {computing && (
+            <div className="flex flex-col items-center gap-3 py-8">
+              <Spinner size={32} label="Computing customer properties" />
+              <p className="k-ps m-0 text-[13px]" aria-live="polite" aria-atomic="true">Computing properties…</p>
+            </div>
+          )}
+
+          {tagPreview && selectedCustomer && !computing && (
+            <motion.div variants={stagger.container} initial="hidden" animate="visible" className="flex flex-col gap-3.5">
+              {tagPreview.existingTags.length > 0 && (
+                <motion.div variants={stagger.item} className="flex flex-wrap items-center gap-1.5">
+                  {tagPreview.existingTags.slice(0, 10).map(tag => <IdChip key={tag}>{tag}</IdChip>)}
+                  {tagPreview.existingTags.length > 10 && (
+                    <span className="text-[12px] text-[var(--k-mute)]" style={{ fontVariantNumeric: 'tabular-nums' }}>+{tagPreview.existingTags.length - 10} more</span>
+                  )}
+                </motion.div>
+              )}
+
+              <div className="columns-2 gap-2.5 lg:columns-3">
+                {Object.entries(groupedProperties).map(([group, props]) => (
+                  <motion.div key={group} variants={stagger.item} className="mb-2.5 flex min-w-0 break-inside-avoid flex-col gap-2 rounded-[14px] border border-[var(--k-line-2)] bg-[var(--k-cream-4)] p-3">
+                    <span className="flex items-center gap-[7px]">
+                      <span className="h-2 w-2 flex-none rounded-full" style={{ background: GROUP_TONE[group] ?? 'var(--k-sand)' }} />
+                      <span className="k-cap !text-[var(--k-ink-2)]">{group}</span>
+                      <span className="ml-auto text-[11px] font-extrabold text-[var(--k-green)]" style={{ fontVariantNumeric: 'tabular-nums' }}>{props.length}</span>
+                    </span>
+                    {props.map(prop => (
+                      <span key={prop.name} className="flex min-w-0 flex-col gap-1">
+                        <span className="text-[12.5px] font-bold leading-tight [overflow-wrap:anywhere]">{prop.name}<span className="font-normal text-[var(--k-mute)]"> · {prop.source}</span></span>
+                        <code className="k-id inline-block max-w-full self-start !whitespace-normal [overflow-wrap:anywhere]">{prop.tag}</code>
+                      </span>
+                    ))}
+                  </motion.div>
+                ))}
+              </div>
+
+              <motion.div variants={stagger.item} className="flex flex-col gap-2.5 border-t border-[var(--k-line-2)] pt-3.5">
+                <div className="flex flex-wrap items-center gap-2.5">
+                  <span className="flex flex-col">
+                    <span className="text-[14px] font-extrabold">New tags</span>
+                    <span className="text-[12.5px] text-[var(--k-mute)]" style={{ fontVariantNumeric: 'tabular-nums' }}>{tagPreview.newTags.length} to add · previewed here before anything is written</span>
+                  </span>
+                  {tagPreview.newTags.length > 0 && (
+                    <button type="button" className="k-btn k-btn--y ml-auto" onClick={() => setConfirmOpen(true)} disabled={applying} aria-label={`Apply ${tagPreview.newTags.length} new tags to Shopify`}>
+                      {applying ? <><Spinner size={14} /> Applying…</> : `Apply ${tagPreview.newTags.length}`}
+                    </button>
+                  )}
+                </div>
+                {tagPreview.newTags.length > 0 ? (
+                  <div className="flex flex-wrap gap-1.5">
+                    {tagPreview.newTags.map(tag => (
+                      <motion.span key={tag} initial={{ opacity: 0, scale: 0.9 }} animate={{ opacity: 1, scale: 1 }} transition={{ duration: 0.15, ease: 'easeOut' }}>
+                        <code className="k-id !border-[#CFE0CA] !bg-[#ECF1E9] !text-[#2F5A2D]">{tag}</code>
+                      </motion.span>
+                    ))}
+                  </div>
+                ) : (
+                  <EmptyState title="All tags already exist" hint="This customer is fully tagged. There is nothing new to add." />
+                )}
+                <p aria-live="polite" aria-atomic="true" className="sr-only">{applying ? 'Applying tags to Shopify, please wait…' : ''}</p>
+              </motion.div>
             </motion.div>
           )}
-        </AnimatePresence>
-      </motion.div>
+        </Panel>
+      </div>
 
-      {/* Multi-Filter Search */}
-      <motion.div
-        initial={{ opacity: 0, y: 10 }}
-        animate={{ opacity: 1, y: 0 }}
-        transition={{ duration: 0.25, ease: [0.22, 1, 0.36, 1], delay: 0.06 }}
-      >
-        <FilterBar
-          filters={filters}
-          fields={FIELDS}
-          operators={OPERATORS}
-          loading={loading}
-          tips={TAGGER_TIPS}
-          onUpdateRule={updateRule as (id: string, updates: { field?: string; operator?: string; value?: string }) => void}
-          onAddRule={addRule}
-          onRemoveRule={removeRule}
-          onSearch={searchCustomers}
-          title="Filter customers"
-          subtitle="Search by ID, email, name, city…"
-          valuePlaceholder="Search..."
-          helpLabel="How does this work?"
-        />
-      </motion.div>
-
-      </div>{/* /Left rail tile */}
-
-      {/* Main results / detail tile — wide hero, spans 2 cols on desktop */}
-      <div className="lg:col-span-2 flex flex-col gap-3 sm:gap-4 min-w-0">
-
-      {/* Customer List — staggered entrance */}
-      <AnimatePresence>
-        {customers.length > 0 && !selectedCustomer && (
-          <motion.div
-            variants={stagger.container}
-            initial="hidden"
-            animate="visible"
-            exit={{ opacity: 0, transition: { duration: 0.15 } }}
-            className="card overflow-hidden"
-          >
-            <div className="px-4 sm:px-5 py-2 sm:py-3 border-b" style={{ borderColor: 'var(--border-soft)' }}>
-              <p className="font-semibold text-xs sm:text-sm" style={{ color: 'var(--text-primary)', fontVariantNumeric: 'tabular-nums' }}>
-                {customers.length} customer{customers.length !== 1 ? 's' : ''} found
-              </p>
-            </div>
-            <div className="grid grid-cols-1 sm:grid-cols-2">
-              {customers.map((c) => (
-                <motion.button
-                  key={c.id}
-                  variants={stagger.item}
-                  onClick={() => computeProperties(c)}
-                  className="px-4 sm:px-5 py-3 sm:py-4 flex justify-between items-center text-left border-b sm:border-r sm:last:border-r-0 last:border-b-0 transition-colors"
-                  style={{ borderColor: 'var(--border-soft)', minHeight: 44 }}
-                  whileHover={{ backgroundColor: 'var(--accent-warm-tint)' }}
-                  whileTap={{ scale: 0.98 }}
-                >
-                  <div className="min-w-0 flex-1">
-                    <p className="font-medium text-xs sm:text-sm truncate" style={{ color: 'var(--text-primary)' }}>
-                      {c.firstName} {c.lastName}
-                    </p>
-                    <p className="text-xs sm:text-xs truncate" style={{ color: 'var(--text-tertiary)' }}>
-                      {c.email}
-                    </p>
-                    <p className="text-xs sm:text-xs mt-0.5 sm:mt-1 truncate" style={{ color: 'var(--text-tertiary)', fontVariantNumeric: 'tabular-nums' }}>
-                      {c.ordersCount} orders, ₹{Math.round(parseFloat(c.totalSpent)).toLocaleString()}
-                      {c.defaultAddress && `, ${c.defaultAddress.city}`}
-                    </p>
-                  </div>
-                  <Tag tone="default" className="text-xs sm:text-xs flex-shrink-0 ml-3 inline-flex items-center gap-1">
-                    Compute <ArrowRight className="w-3 h-3" aria-hidden="true" />
-                  </Tag>
-                </motion.button>
-              ))}
-            </div>
-          </motion.div>
-        )}
-      </AnimatePresence>
-
-      {/* Empty state after search with no results */}
-      <AnimatePresence>
-        {searched && !loading && customers.length === 0 && !selectedCustomer && (
-          <motion.div
-            initial={{ opacity: 0, y: 6 }}
-            animate={{ opacity: 1, y: 0 }}
-            exit={{ opacity: 0 }}
-            transition={{ duration: 0.2, ease: 'easeOut' }}
-            className="card"
-          >
-            <EmptyState
-              icon={<Search className="w-7 h-7 mx-auto" />}
-              title="No customers found"
-              hint="Try a different filter or broaden your search."
-            />
-          </motion.div>
-        )}
-      </AnimatePresence>
-
-      {/* Computing spinner */}
-      <AnimatePresence>
-        {computing && (
-          <motion.div
-            initial={{ opacity: 0, scale: 0.97 }}
-            animate={{ opacity: 1, scale: 1 }}
-            exit={{ opacity: 0, scale: 0.97 }}
-            transition={{ duration: 0.2, ease: 'easeOut' }}
-            className="card p-10 flex flex-col items-center gap-4"
-          >
-            <Spinner size={32} label="Computing customer properties" />
-            <p
-              className="text-sm"
-              style={{ color: 'var(--text-secondary)' }}
-              aria-live="polite"
-              aria-atomic="true"
-            >
-              Computing properties…
-            </p>
-          </motion.div>
-        )}
-      </AnimatePresence>
-
-      {/* Tag Preview */}
-      <AnimatePresence>
-        {tagPreview && selectedCustomer && !computing && (
-          <motion.div
-            variants={stagger.container}
-            initial="hidden"
-            animate="visible"
-            className="space-y-3 sm:space-y-4"
-          >
-            {/* Customer Header */}
-            <motion.div variants={stagger.item} className="card p-4 sm:p-5">
-              <div className="flex justify-between items-start mb-3 sm:mb-4">
-                <div className="min-w-0 flex-1">
-                  <h2 className="text-sm sm:text-lg font-bold truncate" style={{ color: 'var(--text-primary)' }}>
-                    {selectedCustomer.firstName} {selectedCustomer.lastName}
-                  </h2>
-                  <p className="text-xs sm:text-sm truncate" style={{ color: 'var(--text-secondary)' }}>
-                    {selectedCustomer.email}
-                  </p>
-                </div>
-                <Button
-                  variant="ghost"
-                  size="sm"
-                  onClick={() => { setSelectedCustomer(null); setTagPreview(null) }}
-                  className="flex-shrink-0 ml-2 inline-flex items-center gap-1"
-                >
-                  <ArrowLeft className="w-3.5 h-3.5" aria-hidden="true" /> Back
-                </Button>
-              </div>
-
-              {tagPreview.existingTags.length > 0 && (
-                <div>
-                  <p className="text-xs sm:text-xs font-medium mb-1.5 sm:mb-2" style={{ color: 'var(--text-tertiary)', fontVariantNumeric: 'tabular-nums' }}>
-                    Existing Tags ({tagPreview.existingTags.length})
-                  </p>
-                  <div className="flex flex-wrap gap-1 sm:gap-1.5">
-                    {tagPreview.existingTags.slice(0, 10).map((tag) => (
-                      <Tag key={tag} tone="default" className="text-xs sm:text-xs">{tag}</Tag>
-                    ))}
-                    {tagPreview.existingTags.length > 10 && (
-                      <span className="text-xs sm:text-xs" style={{ color: 'var(--text-tertiary)', fontVariantNumeric: 'tabular-nums' }}>
-                        +{tagPreview.existingTags.length - 10} more
-                      </span>
-                    )}
-                  </div>
-                </div>
-              )}
-            </motion.div>
-
-            {/* Property Groups */}
-            {Object.entries(groupedProperties).map(([group, props]) => (
-              <motion.div
-                key={group}
-                variants={stagger.item}
-                className="card overflow-hidden"
-              >
-                <div className="px-4 sm:px-5 py-2 sm:py-3 border-b flex items-center gap-1.5 sm:gap-2" style={{ borderColor: 'var(--border-soft)' }}>
-                  <span className="flex items-center" aria-hidden="true" style={{ color: 'var(--text-secondary)' }}>{groupIcons[group] || <Pin className="w-4 h-4 sm:w-[18px] sm:h-[18px]" />}</span>
-                  <p className="font-semibold text-xs sm:text-sm" style={{ color: 'var(--text-primary)' }}>{group}</p>
-                  <span
-                    className="ml-auto badge text-xs sm:text-xs"
-                    style={{ fontVariantNumeric: 'tabular-nums', background: 'var(--success-bg)', color: 'var(--success-text)' }}
-                  >
-                    {props.length}
-                  </span>
-                </div>
-                <div className="grid grid-cols-1 sm:grid-cols-2">
-                  {props.map((prop) => (
-                    <div
-                      key={prop.name}
-                      className="px-4 sm:px-5 py-2 sm:py-3 flex justify-between items-center border-b sm:border-r sm:last:border-r-0 last:border-b-0"
-                      style={{ borderColor: 'var(--border-soft)' }}
-                    >
-                      <div className="min-w-0 flex-1">
-                        <p className="font-medium text-xs sm:text-sm truncate" style={{ color: 'var(--text-primary)' }}>{prop.name}</p>
-                        <p className="text-xs sm:text-xs truncate" style={{ color: 'var(--text-tertiary)' }}>{prop.source}</p>
-                      </div>
-                      <Tag tone="success" className="text-xs sm:text-xs font-mono flex-shrink-0 ml-2">{prop.tag}</Tag>
-                    </div>
-                  ))}
-                </div>
-              </motion.div>
-            ))}
-
-            {/* Apply Tags */}
-            <motion.div variants={stagger.item} className="card p-4 sm:p-5">
-              <div className="flex items-center justify-between mb-3 sm:mb-4">
-                <div>
-                  <p className="font-semibold text-xs sm:text-sm" style={{ color: 'var(--text-primary)' }}>
-                    New Tags
-                  </p>
-                  <p className="text-xs sm:text-xs" style={{ color: 'var(--text-tertiary)', fontVariantNumeric: 'tabular-nums' }}>
-                    {tagPreview.newTags.length} to add
-                  </p>
-                </div>
-                {tagPreview.newTags.length > 0 && (
-                  <Button
-                    variant="primary"
-                    size="sm"
-                    onClick={() => setConfirmOpen(true)}
-                    loading={applying}
-                    aria-label={`Apply ${tagPreview.newTags.length} new tags to Shopify`}
-                  >
-                    {applying ? 'Applying…' : `Apply ${tagPreview.newTags.length}`}
-                  </Button>
-                )}
-              </div>
-
-              {tagPreview.newTags.length > 0 ? (
-                <div className="flex flex-wrap gap-1.5 sm:gap-2">
-                  {tagPreview.newTags.map((tag) => (
-                    <motion.span
-                      key={tag}
-                      initial={{ opacity: 0, scale: 0.9 }}
-                      animate={{ opacity: 1, scale: 1 }}
-                      transition={{ duration: 0.15, ease: 'easeOut' }}
-                    >
-                      <Tag tone="success" className="text-xs sm:text-xs font-mono">{tag}</Tag>
-                    </motion.span>
-                  ))}
-                </div>
-              ) : (
-                <EmptyState
-                  title="All tags already exist"
-                  hint="This customer is fully tagged. There is nothing new to add."
-                />
-              )}
-
-              {/* aria-live region for apply progress */}
-              <p
-                aria-live="polite"
-                aria-atomic="true"
-                className="sr-only"
-              >
-                {applying ? 'Applying tags to Shopify, please wait…' : ''}
-              </p>
-            </motion.div>
-          </motion.div>
-        )}
-      </AnimatePresence>
-
-      </div>{/* /Main results+detail tile */}
-
-      {/* Apply Confirm Modal — overlay; contents wrapper so it never claims a grid cell */}
-      <div className="contents">
-      <Modal
-        open={confirmOpen}
-        onClose={() => setConfirmOpen(false)}
-        title="Apply tags to Shopify?"
-      >
+      <Modal open={confirmOpen} onClose={() => setConfirmOpen(false)} title="Apply tags to Shopify?">
         <p className="text-sm mb-1" style={{ color: 'var(--text-secondary)' }}>
           This will add{' '}
           <strong style={{ fontVariantNumeric: 'tabular-nums', color: 'var(--text-primary)' }}>
@@ -566,9 +416,7 @@ export default function CustomerTaggerPage() {
           on the live store. Only new tags are added.
         </p>
         <div className="flex flex-wrap gap-1.5 mt-3 mb-5">
-          {tagPreview?.newTags.slice(0, 8).map(t => (
-            <Tag key={t} tone="success" className="text-xs font-mono">{t}</Tag>
-          ))}
+          {tagPreview?.newTags.slice(0, 8).map(t => <IdChip key={t}>{t}</IdChip>)}
           {(tagPreview?.newTags.length ?? 0) > 8 && (
             <span className="text-xs" style={{ color: 'var(--text-tertiary)', fontVariantNumeric: 'tabular-nums' }}>
               +{(tagPreview?.newTags.length ?? 0) - 8} more
@@ -576,16 +424,34 @@ export default function CustomerTaggerPage() {
           )}
         </div>
         <div className="flex justify-end gap-3">
-          <Button variant="ghost" size="md" onClick={() => setConfirmOpen(false)}>
-            Cancel
-          </Button>
-          <Button variant="primary" size="md" onClick={applyTags} loading={applying}>
-            {applying ? 'Applying…' : 'Confirm & Apply'}
-          </Button>
+          <Button variant="ghost" size="md" onClick={() => setConfirmOpen(false)}>Cancel</Button>
+          <Button variant="primary" size="md" onClick={applyTags} loading={applying}>{applying ? 'Applying…' : 'Confirm & Apply'}</Button>
         </div>
       </Modal>
-      </div>{/* /Modal contents wrapper */}
+    </>
+  )
+}
 
+/** Hero diagram: order history feeds the seven property groups, which produce the new tags. */
+function FlowArt() {
+  return (
+    <div
+      role="img"
+      aria-label="Order history feeds seven property groups, which produce the new tags"
+      className="grid w-full items-center rounded-[18px] border border-dashed border-[var(--k-hero-line)] bg-[radial-gradient(120%_140%_at_50%_0%,var(--k-cream-3),var(--k-cream-4)_70%)] p-3 [grid-template-columns:64px_16px_minmax(0,1fr)_16px_58px] sm:p-4 sm:[grid-template-columns:92px_28px_minmax(0,1fr)_28px_80px]"
+    >
+      <span className="flex h-[52px] items-center justify-center rounded-[14px] border border-[var(--k-line)] bg-[var(--k-paper)] text-center text-[10px] font-extrabold leading-[1.3] tracking-[.08em] text-[var(--k-brown)]">ORDER<br />HISTORY</span>
+      <span className="h-0 border-t-[1.5px] border-dotted border-[var(--k-sand)]" />
+      <span className="flex min-w-0 flex-col gap-[5px]">
+        {Object.entries(GROUP_TONE).map(([g, tone]) => (
+          <span key={g} className="flex h-[22px] items-center gap-[7px] overflow-hidden whitespace-nowrap rounded-[11px] border border-[var(--k-line)] bg-[var(--k-paper)] px-2.5 text-[9.5px] font-extrabold tracking-[.06em] text-[var(--k-ink-2)]">
+            <span className="h-[7px] w-[7px] flex-none rounded-full" style={{ background: tone }} />
+            {g.replace('PURCHASE PREFERENCES', 'PURCHASE PREFS')}
+          </span>
+        ))}
+      </span>
+      <span className="h-0 border-t-[1.5px] border-dotted border-[var(--k-sand)]" />
+      <span className="flex h-[52px] items-center justify-center rounded-[14px] border border-[#D9B113] bg-[#F0C61E] text-center text-[10px] font-extrabold leading-[1.3] tracking-[.08em] text-[#161513]">NEW<br />TAGS</span>
     </div>
   )
 }

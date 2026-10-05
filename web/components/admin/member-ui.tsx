@@ -26,6 +26,8 @@ export const fmtDate = (iso: string) => iso ? new Date(iso).toLocaleDateString('
 export const initials = (name: string, email: string) =>
   (name.trim().split(/\s+/).map(w => w[0]).slice(0, 2).join('') || email[0] || '?').toUpperCase()
 const hue = (s: string) => [...s].reduce((h, c) => (h * 31 + c.charCodeAt(0)) % 360, 0)
+/** The member's avatar colour — also the top rule on their card and their dot in the hero ring. */
+export const avatarColor = (email: string) => `hsl(${hue(email)} 55% 45%)`
 
 export const isOnline = (m: Pick<Member, 'lastLogin'>) => !!m.lastLogin && Date.now() - new Date(m.lastLogin).getTime() < DAY
 
@@ -34,29 +36,33 @@ export function Avatar({ m, size = 44, className = '' }: { m: Pick<Member, 'name
     <span className={`relative inline-block shrink-0 ${className}`} style={{ width: size, height: size }}>
       {m.picture
         ? <img src={m.picture} alt="" referrerPolicy="no-referrer" className="h-full w-full rounded-full object-cover" />
-        : <span className="flex h-full w-full items-center justify-center rounded-full font-bold text-white" style={{ background: `hsl(${hue(m.email)} 55% 45%)`, fontSize: size * 0.34 }}>{initials(m.name, m.email)}</span>}
-      {isOnline(m) && <span className="absolute -bottom-0.5 -right-0.5 rounded-full border-2 border-[var(--bg-white)] bg-[var(--success-mid)]" style={{ width: size * 0.28, height: size * 0.28 }} title="Signed in today" />}
+        : <span className="flex h-full w-full items-center justify-center rounded-full font-bold text-white" style={{ background: avatarColor(m.email), fontSize: size * 0.34 }}>{initials(m.name, m.email)}</span>}
+      {isOnline(m) && <span className="absolute -bottom-0.5 -right-0.5 rounded-full border-2 border-[var(--k-paper)] bg-[var(--k-green)]" style={{ width: size * 0.28, height: size * 0.28 }} title="Signed in today" />}
     </span>
   )
 }
 
+const ROLE_CLS: Record<UserRole, string> = {
+  admin: 'bg-[var(--k-inv)] text-[var(--k-y)] border-transparent',
+  uploader: 'bg-[var(--k-chip-bg)] text-[var(--k-brown)] border-[var(--k-line-2)]',
+  graphic: 'bg-[color-mix(in_srgb,var(--k-tone-blue)_14%,transparent)] text-[var(--k-tone-blue)] border-transparent',
+}
+
 export function RolePill({ role, size = 'md' }: { role: UserRole; size?: 'sm' | 'md' }) {
   return (
-    <span className={`inline-flex items-center gap-1 rounded-full border border-[var(--success-mid)]/40 bg-[var(--success-bg)] font-semibold text-[var(--success-text)] ${size === 'sm' ? 'px-2 py-0.5 text-[10.5px]' : 'px-2.5 py-0.5 text-[11.5px]'}`}>
-      <ShieldCheck className={size === 'sm' ? 'h-3 w-3' : 'h-3.5 w-3.5'} /> {ROLE_LABEL[role]}
+    <span className={`inline-flex items-center gap-1 rounded-full border font-extrabold ${ROLE_CLS[role]} ${size === 'sm' ? 'px-2 py-0.5 text-[10.5px]' : 'px-2.5 py-0.5 text-[11px]'}`}>
+      {role === 'admin' && <ShieldCheck className={size === 'sm' ? 'h-3 w-3' : 'h-3.5 w-3.5'} aria-hidden />} {ROLE_LABEL[role]}
     </span>
   )
 }
 
 export function StatusPill({ m, size = 'md' }: { m: Pick<Member, 'status' | 'lastLogin'>; size?: 'sm' | 'md' }) {
-  const cls = size === 'sm' ? 'px-2 py-0.5 text-[10.5px]' : 'px-2.5 py-0.5 text-[11.5px]'
-  if (m.status === 'deactivated') {
-    return <span className={`inline-flex items-center gap-1.5 rounded-full border border-[var(--border-mid)] bg-[var(--bg-muted)] font-semibold text-[var(--text-secondary)] ${cls}`}><span className="h-1.5 w-1.5 rounded-full bg-[var(--border-strong)]" /> Deactivated</span>
-  }
+  const cls = size === 'sm' ? 'text-[11px]' : 'text-[12px]'
+  if (m.status === 'deactivated') return <span className={`k-st ${cls}`} style={{ color: 'var(--k-mute)' }}>Deactivated</span>
   return (
-    <span className="inline-flex flex-wrap items-center gap-1.5">
-      <span className={`inline-flex items-center gap-1.5 rounded-full border border-[var(--success-mid)]/40 bg-[var(--success-bg)] font-semibold text-[var(--success-text)] ${cls}`}><span className="h-1.5 w-1.5 rounded-full bg-[var(--success-mid)]" /> Active</span>
-      {!m.lastLogin && <span className={`inline-flex items-center gap-1 rounded-full border border-[var(--warning-border)] bg-[var(--warning-bg)] font-semibold text-[var(--warning-text)] ${cls}`}>⏱ Awaiting login</span>}
+    <span className="inline-flex flex-wrap items-center gap-x-2 gap-y-1">
+      <span className={`k-st ${cls}`} style={{ color: 'var(--k-green)' }}>Active</span>
+      {!m.lastLogin && <span className={`k-st ${cls}`} style={{ color: 'var(--k-rust)' }}>Awaiting login</span>}
     </span>
   )
 }
@@ -68,10 +74,10 @@ export function ActivityBar({ count, width = 96 }: { count: number; width?: numb
     <span className="inline-flex items-center gap-2">
       <span className="inline-flex items-end gap-px" style={{ width }} aria-hidden="true">
         {Array.from({ length: 30 }, (_, i) => (
-          <span key={i} className={`flex-1 rounded-sm ${i < lit ? 'bg-[var(--success-mid)]' : 'bg-[var(--border-soft)]'}`} style={{ height: i < lit ? 8 : 3 }} />
+          <span key={i} className={`flex-1 rounded-sm ${i < lit ? 'bg-[var(--k-green)]' : 'bg-[var(--k-line)]'}`} style={{ height: i < lit ? 8 : 3 }} />
         ))}
       </span>
-      <span className="text-[12px] font-semibold tabular-nums text-[var(--text-primary)]">{count}</span>
+      <span className="text-[12px] font-bold tabular-nums text-[var(--k-ink-3)]">{count}</span>
     </span>
   )
 }

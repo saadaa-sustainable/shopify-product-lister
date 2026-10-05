@@ -7,18 +7,31 @@ import { LoginFrame, type LoginStats } from '@/components/auth/LoginFrame'
 
 export const revalidate = 0
 
-/** Aggregate counts for the hero panel — no PII, and any failure falls back to dashes so the
- *  login page never breaks because Shopify or the sheet is slow. */
+type LoginQuery = {
+  productsCount: { count: number }
+  collectionsCount: { count: number }
+  products: { nodes: { title: string; productType: string; featuredImage: { url: string } | null }[] }
+}
+
+/** Aggregate counts plus a few real product photos for the hero — no PII, and any failure
+ *  falls back to dashes and no photos so the login page never breaks because Shopify or the
+ *  sheet is slow. Photos: best-stocked active products, one per garment kind for variety. */
 async function getLoginStats(): Promise<LoginStats> {
-  const fallback = { products: '—', collections: '—', members: '—' }
+  const fallback = { products: '—', collections: '—', members: '—', photos: [] }
   try {
-    const [counts, users] = await Promise.all([
-      clientFromEnv().graphql<{ productsCount: { count: number }; collectionsCount: { count: number } }>(
-        '{ productsCount { count } collectionsCount { count } }'),
+    const [data, users] = await Promise.all([
+      clientFromEnv().graphql<LoginQuery>(
+        '{ productsCount { count } collectionsCount { count } products(first: 100, sortKey: INVENTORY_TOTAL, reverse: true, query: "status:active") { nodes { title productType featuredImage { url } } } }'),
       getAuthUsers(),
     ])
     const nf = new Intl.NumberFormat('en-IN')
-    return { products: nf.format(counts.productsCount.count), collections: nf.format(counts.collectionsCount.count), members: nf.format(users.length) }
+    const withImage = data.products.nodes.filter(p => p.featuredImage?.url)
+    // One per garment kind ("…Linen Pant - Beige" → "pant") so the row is not five of the same thing.
+    const kind = (p: { title: string; productType: string }) => p.title.split(' - ')[0].trim().split(/\s+/).pop()?.toLowerCase() || p.productType
+    const seen = new Set<string>()
+    const varied = withImage.filter(p => !seen.has(kind(p)) && !!seen.add(kind(p)))
+    const photos = [...varied, ...withImage.filter(p => !varied.includes(p))].slice(0, 5).map(p => ({ src: p.featuredImage!.url, alt: p.title }))
+    return { products: nf.format(data.productsCount.count), collections: nf.format(data.collectionsCount.count), members: nf.format(users.length), photos }
   } catch { return fallback }
 }
 

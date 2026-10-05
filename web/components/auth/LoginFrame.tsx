@@ -1,79 +1,86 @@
 'use client'
 
 import { Suspense } from 'react'
-import { motion } from 'framer-motion'
+import { motion, useReducedMotion } from 'framer-motion'
+import { Backdrop } from '@/components/kit'
+import { cdnImg } from '@/lib/cdn'
 import { GoogleSignIn } from './GoogleSignIn'
 import { PasswordSignIn } from './PasswordSignIn'
 
-export interface LoginStats { products: string; collections: string; members: string }
+export interface LoginStats { products: string; collections: string; members: string; photos?: { src: string; alt: string }[] }
 
-const DOTS = { backgroundImage: 'radial-gradient(rgba(255,255,255,0.35) 1px, transparent 1px)', backgroundSize: '24px 24px' }
-const DOTS_LIGHT = { backgroundImage: 'radial-gradient(rgba(0,0,0,0.04) 1px, transparent 1px)', backgroundSize: '24px 24px' }
+const EASE = [0.05, 0.7, 0.1, 1] as const
 
-/** Split-screen sign-in, same shape as the Creator Hub and DAM login pages: dark brand panel
- *  with live counts on the left, one white card on the right. The server decides which sign-in
- *  goes in the card because only it can see whether Google OAuth is configured. */
+/** Split sign-in on the kit backdrop: brand, live counts and a straight row of real product
+ *  photos on the left, one cream card on the right. The server decides which sign-in goes in
+ *  the card because only it can see whether Google OAuth is configured. */
 export function LoginFrame({ googleEnabled, stats }: { googleEnabled: boolean; stats: LoginStats }) {
+  const reduce = useReducedMotion()
   const items = [
-    { label: 'Products', value: stats.products },
-    { label: 'Collections', value: stats.collections },
-    { label: 'Team', value: stats.members },
+    { label: 'products', value: stats.products },
+    { label: 'collections', value: stats.collections },
+    { label: 'team members', value: stats.members },
   ]
+  const photos = stats.photos ?? []
+
   return (
-    <div className="grid min-h-dvh grid-cols-1 bg-[var(--bg-base)] lg:grid-cols-2">
-      <motion.aside initial={{ opacity: 0 }} animate={{ opacity: 1 }} transition={{ duration: 0.6 }}
-        className="relative overflow-hidden bg-[#0E0C0A] text-white">
-        <div className="absolute inset-0 opacity-[0.18]" style={DOTS} aria-hidden="true" />
-        <div className="relative flex h-full min-h-[320px] flex-col justify-between p-8 lg:min-h-[420px] lg:p-12">
-          <header className="flex items-center gap-3">
-            <span className="grid h-9 w-9 place-items-center overflow-hidden rounded-md bg-white shadow-[0_0_0_4px_rgba(255,255,255,0.14)]">
-              {/* eslint-disable-next-line @next/next/no-img-element */}
-              <img src="/brand/saadaa-logo.png" alt="Saadaa logo" className="h-full w-full object-contain" />
-            </span>
-            <span className="text-[0.72rem] font-semibold uppercase tracking-[0.18em] text-white/55">Saadaa · Internal</span>
-          </header>
+    <div className="k-root relative isolate flex min-h-dvh flex-wrap content-center items-stretch bg-[var(--k-bg)] font-[family-name:var(--k-font)]">
+      <Backdrop />
 
-          <div className="my-8 max-w-md space-y-5 lg:space-y-6">
-            <span className="inline-flex items-center gap-2 rounded-full border border-[var(--brand-primary)]/40 bg-[var(--brand-primary)]/10 px-3 py-1 text-[0.7rem] font-bold uppercase tracking-[0.16em] text-[var(--brand-primary)]">
-              <span className="inline-block h-1.5 w-1.5 rounded-full bg-[var(--brand-primary)] shadow-[0_0_8px_var(--brand-primary)]" />
-              Shopify Operations
-            </span>
-            <h1 className="font-display text-5xl font-bold leading-[0.95] tracking-tight lg:text-7xl">Product Lister</h1>
-            <p className="max-w-sm text-base leading-relaxed text-white/65 lg:text-lg">One place to list, price, launch, and size every Saadaa product.</p>
-          </div>
+      <section className="flex min-w-0 flex-[999_1_560px] flex-col justify-center gap-[26px] px-5 py-[26px] sm:px-14 sm:py-12">
+        <span className="flex items-center gap-2.5">
+          <span className="grid h-[38px] w-[38px] flex-none place-items-center overflow-hidden rounded-xl border border-[var(--k-line)] bg-white">
+            {/* eslint-disable-next-line @next/next/no-img-element */}
+            <img src="/brand/saadaa-logo.png" alt="Saadaa logo" className="h-full w-full object-contain" />
+          </span>
+          <span className="text-[11px] font-extrabold uppercase tracking-[.16em] text-[var(--k-brown)]">Saadaa · Internal · Shopify Operations</span>
+        </span>
 
-          <footer className="space-y-6">
-            <div className="grid max-w-md grid-cols-3 gap-3">
+        <div className="flex flex-wrap items-center gap-[30px]">
+          <div className="flex flex-[1_1_300px] flex-col gap-3">
+            <h1 className="k-h1 !text-[38px] !leading-none !tracking-[-.04em] sm:!text-[54px]">Product Lister</h1>
+            <p className="m-0 max-w-[420px] text-[16px] leading-[1.55] text-[var(--k-ink-3)]">One place to list, price, launch and size every Saadaa product.</p>
+            <div className="mt-2 flex flex-wrap gap-[26px]">
               {items.map(it => (
-                <div key={it.label} className="rounded-md border border-white/10 bg-white/[0.03] px-3.5 py-3 backdrop-blur-sm">
-                  <div className="text-[0.62rem] font-semibold uppercase tracking-[0.14em] text-white/45">{it.label}</div>
-                  <div className="mt-1 font-display text-2xl font-bold tabular-nums text-white">{it.value}</div>
-                </div>
+                <span key={it.label} className="flex flex-col gap-0.5">
+                  <span className="text-[28px] font-extrabold tabular-nums leading-tight">{it.value}</span>
+                  <span className="text-[12.5px] text-[var(--k-mute)]">{it.label}</span>
+                </span>
               ))}
             </div>
-            <p className="text-[0.7rem] font-medium tracking-wide text-white/40">Google OAuth · Shopify Admin API · Google Sheets</p>
-          </footer>
-        </div>
-      </motion.aside>
-
-      <main id="main-content" className="relative grid place-items-center px-6 py-12 lg:px-12">
-        <div className="pointer-events-none absolute inset-0 opacity-50" style={DOTS_LIGHT} aria-hidden="true" />
-        <motion.div initial={{ opacity: 0, y: 12 }} animate={{ opacity: 1, y: 0 }} transition={{ duration: 0.45, delay: 0.12 }}
-          className="relative w-full max-w-md space-y-6 rounded-lg border border-[var(--border-soft)] bg-[var(--bg-white)] p-8 shadow-[0_24px_60px_-24px_rgba(0,0,0,0.18)] lg:p-10">
-          <div className="space-y-1">
-            <p className="text-[0.7rem] font-bold uppercase tracking-[0.16em] text-[var(--text-tertiary)]">Sign in</p>
-            <h2 className="font-display text-3xl font-bold leading-tight tracking-tight text-[var(--text-primary)]">Welcome back</h2>
-            <p className="text-sm text-[var(--text-secondary)]">
-              Use your <span className="rounded-sm bg-[var(--bg-muted)] px-1.5 py-0.5 font-mono text-[0.82rem] text-[var(--text-primary)]">@saadaa.in</span> Google account.
-            </p>
           </div>
 
+          {photos.length > 0 && (
+            <ul className="m-0 flex flex-none list-none items-end gap-2 p-0" aria-label="Saadaa products">
+              {photos.map((p, i) => (
+                <motion.li key={p.src} initial={reduce ? false : { opacity: 0, y: 14 }} animate={{ opacity: 1, y: 0 }} transition={{ duration: 0.7, ease: EASE, delay: i * 0.09 }}>
+                  {/* eslint-disable-next-line @next/next/no-img-element */}
+                  <img src={cdnImg(p.src, 84)} alt={p.alt} width={76} height={101}
+                    className="block aspect-[3/4] h-auto w-[56px] rounded-2xl border-[3px] border-[var(--k-paper)] bg-[var(--k-paper)] object-contain shadow-[0_22px_34px_-20px_rgba(140,90,43,.65),0_1px_2px_rgba(44,36,32,.08)] sm:w-[84px]" />
+                </motion.li>
+              ))}
+            </ul>
+          )}
+        </div>
+
+        <span className="font-[family-name:var(--k-mono)] text-[11.5px] text-[var(--k-mute-2)]">Google sign-in · Shopify Admin API · Google Sheets</span>
+      </section>
+
+      <main id="main-content" className="flex min-w-0 flex-[1_1_420px] items-center justify-center px-4 pb-10 pt-2 sm:px-5 sm:py-8">
+        <motion.div initial={reduce ? false : { opacity: 0, y: 12 }} animate={{ opacity: 1, y: 0 }} transition={{ duration: 0.45, delay: 0.12 }}
+          className="flex w-full max-w-[380px] flex-col gap-3.5 rounded-[22px] border border-[var(--k-hero-line)] bg-[radial-gradient(120%_150%_at_0%_0%,var(--k-cream)_0%,var(--k-cream-2)_45%,var(--k-hero-end)_100%)] p-6 shadow-[var(--k-shadow-hero)] sm:p-[30px]">
+          <span className="text-[11px] font-extrabold uppercase tracking-[.14em] text-[var(--k-brown)]">Sign in</span>
+          <h2 className="k-pt !text-[28px] !font-extrabold !tracking-[-.02em]">Welcome back</h2>
+          <p className="m-0 text-[14px] text-[var(--k-ink-3)]">
+            Use your <code className="k-id">@saadaa.in</code> Google account.
+          </p>
+
           {googleEnabled
-            ? <Suspense fallback={<div className="h-12 animate-pulse rounded-md bg-[var(--bg-muted)]" />}><GoogleSignIn /></Suspense>
+            ? <Suspense fallback={<div className="h-[50px] animate-pulse rounded-[14px] bg-[var(--k-line-2)]" />}><GoogleSignIn /></Suspense>
             : <PasswordSignIn />}
 
-          <div className="flex items-center justify-between border-t border-[var(--border-soft)] pt-4 text-[0.72rem] text-[var(--text-tertiary)]">
-            <span>SSO via Google Workspace</span>
+          <div className="flex items-center justify-between gap-3 text-[12px] text-[var(--k-mute)]">
+            <span>Google Workspace sign-in</span>
             <span>Access by invitation</span>
           </div>
         </motion.div>

@@ -15,7 +15,7 @@ const ERRORS: Record<string, string> = {
 
 function GoogleGlyph() {
   return (
-    <svg width="18" height="18" viewBox="0 0 18 18" aria-hidden="true" focusable="false">
+    <svg width="14" height="14" viewBox="0 0 18 18" aria-hidden="true" focusable="false">
       <path d="M17.64 9.2c0-.64-.06-1.25-.16-1.84H9v3.48h4.84a4.14 4.14 0 0 1-1.79 2.72v2.26h2.9c1.7-1.57 2.69-3.88 2.69-6.62Z" fill="#4285F4" />
       <path d="M9 18c2.43 0 4.47-.81 5.96-2.18l-2.9-2.26c-.81.54-1.84.86-3.06.86-2.35 0-4.34-1.59-5.05-3.71H.96v2.34A9 9 0 0 0 9 18Z" fill="#34A853" />
       <path d="M3.95 10.71A5.41 5.41 0 0 1 3.65 9c0-.6.1-1.17.3-1.71V4.95H.96A9 9 0 0 0 0 9c0 1.45.35 2.83.96 4.05l2.99-2.34Z" fill="#FBBC05" />
@@ -33,18 +33,18 @@ export function GoogleSignIn() {
   const warn = error === 'config'
 
   return (
-    <div className="space-y-3">
+    <div className="flex flex-col gap-3">
       <div role="alert" aria-live="assertive" aria-atomic="true">
         {message && (
-          <div className="rounded-md border px-3 py-2 text-[0.78rem]"
-            style={{ background: warn ? 'var(--warning-bg)' : 'var(--error-bg)', borderColor: warn ? 'var(--warning-border)' : 'var(--error-bg)', color: warn ? 'var(--warning-text)' : 'var(--error-text)' }}>
+          <div className="rounded-[14px] border px-3 py-2.5 text-[13px] leading-snug"
+            style={{ background: warn ? 'var(--k-cream-3)' : 'color-mix(in srgb, var(--k-rust) 10%, var(--k-paper))', borderColor: warn ? 'var(--k-hero-line)' : 'color-mix(in srgb, var(--k-rust) 35%, transparent)', color: warn ? 'var(--k-brown)' : 'var(--k-rust)' }}>
             {message}
           </div>
         )}
       </div>
       <a href="/api/auth/google"
-        className="inline-flex w-full items-center justify-center gap-3 rounded-md border border-[var(--border-primary)] bg-[var(--bg-white)] px-4 py-3 text-sm font-semibold text-[var(--text-primary)] transition-colors hover:border-[var(--border-strong)] hover:bg-[var(--bg-page-alt)] focus-visible:outline-none focus-visible:ring-2 focus-visible:ring-[var(--brand-primary)] focus-visible:ring-offset-2">
-        <GoogleGlyph /><span>Continue with Google</span>
+        className="inline-flex min-h-[50px] w-full items-center justify-center gap-2.5 rounded-[14px] border border-[var(--k-inv)] bg-[var(--k-inv)] px-4 text-[15px] font-bold text-[var(--k-inv-fg)] no-underline transition-shadow hover:text-[var(--k-inv-fg)] hover:shadow-[0_10px_24px_-12px_rgba(22,21,19,.6)] focus-visible:outline-none focus-visible:ring-2 focus-visible:ring-[var(--k-y-line)] focus-visible:ring-offset-2">
+        <span className="grid h-[22px] w-[22px] place-items-center rounded-full bg-white"><GoogleGlyph /></span><span>Continue with Google</span>
       </a>
     </div>
   )
