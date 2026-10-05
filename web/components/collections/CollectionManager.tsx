@@ -4,8 +4,6 @@ import { useState, useCallback } from 'react'
 import dynamic from 'next/dynamic'
 import CollectionList from './CollectionList'
 import { Spinner } from '@/components/ui'
-import { PageHero } from '@/components/kit'
-import { HistoryButton } from '@/components/history/HistoryButton'
 
 const CreateCollectionForm = dynamic(() => import('./CreateCollectionForm'), {
   loading: () => <Spinner />,
@@ -39,15 +37,6 @@ export default function CollectionManager({ role }: { role: string }) {
 
   return (
     <div className="space-y-6">
-      {/* The list renders its own full hero (with live art); the editors get a compact one. */}
-      {mode.name !== 'list' && (
-        <PageHero
-          glyph="folder"
-          kicker="Catalog · Collections"
-          title="Collections"
-          actions={<HistoryButton area="collections" title="Collections history" />}
-        />
-      )}
       {mode.name === 'list' && (
         <CollectionList onOpen={openDetail} onCreate={openCreate} onBulkEdit={isAdmin ? openBulk : undefined} canCreate={isAdmin} />
       )}
