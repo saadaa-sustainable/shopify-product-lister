@@ -176,7 +176,8 @@ export async function POST(req: NextRequest) {
         error: failed ?? 'Bundle differs from requested values. Reload and review.', changed,
         historyRecorded: true,
       }, { status: 502 })
-      if (changed.length) void logChange(user.name, user.role, 'Bundle updated', `${draft.title.trim()} · ${id} · ${changed.join(', ')} · ${parents.length} linked product(s)`)
+      if (changed.length) void logChange(user.name, user.role, 'Bundle updated', `${draft.title.trim()} · ${id} · ${changed.join(', ')} · ${parents.length} linked product(s)`,
+        { db: { before: expected, after: actual } })
       return NextResponse.json({ changed, productsAffected: parents.length, historyRecorded: true })
     }
 

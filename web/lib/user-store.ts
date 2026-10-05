@@ -54,6 +54,13 @@ async function getSheetsClient() {
   return { sheets: google.sheets({ version: 'v4', auth }), sheetId }
 }
 
+/** Mirror a member change into the Lister database (members). Lazy import keeps supabase-js out of
+ *  anything that only needs this file's types; syncMember never throws. */
+async function mirror(email: string, patch: import('./lister-db').MemberPatch, create = false): Promise<void> {
+  const { syncMember } = await import('./lister-db')
+  await syncMember(email, patch, create)
+}
+
 // ── Simple in-process cache ──────────────────────────────────────────────────
 
 let _cache: SheetUser[] | null = null
@@ -187,6 +194,7 @@ export async function addAuthUser(user: { email: string; name: string; role: Use
     requestBody: { values: [newRow] },
   })
   invalidateCache()
+  await mirror(user.email, { name: user.name, role: user.role, status: user.status ?? 'active', notes: user.notes || null, invited_by_email: user.invitedBy || undefined }, true)
 }
 
 export async function removeAuthUser(email: string): Promise<void> {
@@ -215,6 +223,8 @@ export async function removeAuthUser(email: string): Promise<void> {
     },
   })
   invalidateCache()
+  // The row stays in the database (change history points at it); removal = deactivated there.
+  await mirror(email, { status: 'deactivated' })
 }
 
 export async function updateAuthUserPassword(email: string, newPassword: string): Promise<void> {
@@ -257,6 +267,7 @@ export async function updateAuthUserRole(email: string, role: UserRole): Promise
     requestBody: { values: [[role]] },
   })
   invalidateCache()
+  await mirror(email, { role })
 }
 
 export async function updateAuthUserName(email: string, name: string): Promise<void> {
@@ -266,6 +277,7 @@ export async function updateAuthUserName(email: string, name: string): Promise<v
   if (!row) return
   await writeCell(client, row, COLS.name, name)
   invalidateCache()
+  await mirror(email, { name })
 }
 
 /** Record a sign-in. Called after the session cookie is already set, so a sheet hiccup here
@@ -282,6 +294,7 @@ export async function touchLogin(email: string, picture: string | null): Promise
   await writeCell(client, row, COLS.logins, logins.join(','))
   if (picture) await writeCell(client, row, COLS.picture, picture)
   invalidateCache()
+  await mirror(email, { last_login_at: now, ...(picture ? { picture_url: picture } : {}) })
 }
 
 export async function updateAuthUserNotes(email: string, notes: string): Promise<void> {
@@ -291,6 +304,7 @@ export async function updateAuthUserNotes(email: string, notes: string): Promise
   if (!row) return
   await writeCell(client, row, COLS.notes, notes)
   invalidateCache()
+  await mirror(email, { notes: notes || null })
 }
 
 export async function updateAuthUserStatus(email: string, status: MemberStatus): Promise<void> {
@@ -300,6 +314,7 @@ export async function updateAuthUserStatus(email: string, status: MemberStatus):
   if (!row) return
   await writeCell(client, row, COLS.status, status)
   invalidateCache()
+  await mirror(email, { status })
 }
 
 // ── Env var fallback ─────────────────────────────────────────────────────────

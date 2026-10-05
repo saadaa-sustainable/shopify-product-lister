@@ -77,9 +77,12 @@ export async function logChange(
     entryType?: ChangeEntryType
     /** Also record this change in the page's own history panel (lib/lister-history). */
     history?: { area: HistoryArea; subjectId?: string; subject?: string; changes?: string[]; images?: HistoryImageChange[] }
+    /** Structured before/after for the Lister database row (change_events), when the route has it. */
+    db?: { before?: unknown; after?: unknown }
   },
 ): Promise<void> {
   if (opts?.history) scheduleHistory(userName, role, action, details, opts.history)
+  scheduleDb(userName, role, action, details, opts)
   const creds   = await loadCredentials()
   const sheetId = process.env.GOOGLE_SHEET_ID
   if (!creds || !sheetId) return
@@ -144,6 +147,34 @@ function scheduleHistory(
     } catch (e) {
       console.error('[lister-history]', h.area, action, e instanceof Error ? e.message : e)
     }
+  }
+  try { after(run) } catch { void run() }
+}
+
+/**
+ * Every logChange also lands in the Lister database (change_events) — one hook, so each of the ~40
+ * routes that log to the sheet is recorded without touching them. Runs after the response like the
+ * page history; recordChange never throws and is a no-op when the database is switched off.
+ */
+function scheduleDb(userName: string, role: string, action: string, details: string, opts?: Parameters<typeof logChange>[4]): void {
+  const run = async () => {
+    const { recordChange, changeArea, changeTarget } = await import('@/lib/lister-db')
+    const h = opts?.history
+    const area = h?.area ?? changeArea(action)
+    const target = h?.subjectId ? { ...changeTarget(action, details, area), id: h.subjectId, ...(h.subject ? { label: h.subject } : {}) } : changeTarget(action, details, area)
+    const imgBefore = h?.images?.filter(i => i.before.length).map(i => ({ field: i.field, urls: i.before }))
+    await recordChange({
+      area, action, target,
+      summary: details ? `${action}: ${details}` : action,
+      before: opts?.db?.before ?? (imgBefore?.length ? { images: imgBefore } : null),
+      after: opts?.db?.after ?? {
+        ...(h?.changes?.length ? { changes: h.changes } : {}),
+        ...(h?.images?.length ? { images: h.images.map(i => ({ field: i.field, urls: i.after })) } : {}),
+        ...(role ? { role } : {}),
+        type: opts?.entryType ?? classifyAction(action),
+      },
+      actor: { label: userName || 'unknown' },
+    })
   }
   try { after(run) } catch { void run() }
 }

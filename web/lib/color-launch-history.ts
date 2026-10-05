@@ -50,6 +50,7 @@ export async function updateLaunchRun(client: ShopifyClient, id: string, patch: 
   await client.graphql(
     `mutation($m: [MetafieldsSetInput!]!) { metafieldsSet(metafields: $m) { userErrors { message } } }`,
     { m: [{ ownerId: shopId, namespace: NAMESPACE, key: KEY, type: 'json', value: JSON.stringify(next) }] })
+  await mirrorLaunch(next[i])
   return next[i]
 }
 
@@ -59,6 +60,17 @@ export async function appendLaunchRun(client: ShopifyClient, run: LaunchRun): Pr
   await client.graphql(
     `mutation($m: [MetafieldsSetInput!]!) { metafieldsSet(metafields: $m) { userErrors { message } } }`,
     { m: [{ ownerId: shopId, namespace: NAMESPACE, key: KEY, type: 'json', value: JSON.stringify(next) }] })
+  await mirrorLaunch(run)
+}
+
+/** Lister database copy of a launch run (job_runs, same id the backfill derived). */
+async function mirrorLaunch(run: LaunchRun): Promise<void> {
+  const { upsertRun, runStatus } = await import('@/lib/lister-db')
+  await upsertRun('color_launch', run.id, {
+    status: runStatus(run.success, run.failed), startedAt: run.ts, error: run.errors.join('; ') || null, actor: run.user,
+    summary: { source: `mf:color_launch_history:${run.id}`, family: run.family, colors: run.colors, success: run.success, failed: run.failed,
+      errors: run.errors, undoneAt: run.undoneAt, activatedAt: run.activatedAt, actor: run.user },
+  })
 }
 
 export function adminProductBase(): string {
