@@ -1,10 +1,12 @@
 'use client'
 
-import { useState, useEffect, useMemo } from 'react'
+import { useState, useEffect, useMemo, useRef } from 'react'
 import { motion } from 'framer-motion'
 import type { ColorSwatch } from '@/lib/shopify-client'
 import { extractPalette, colorDistance, parseColor, rgbToHex, MATCH_THRESHOLD, type RGB } from '@/lib/image-color'
-import { Button, Input, Tag, EmptyState, Spinner, useToast } from '@/components/ui'
+import { Tag, EmptyState, Spinner, useToast } from '@/components/ui'
+import { Glyph, PageHero, StickyTabs } from '@/components/kit'
+import '@/components/g2/g2.css'
 import { stagger, gridContainer } from '@/lib/motion'
 import { Modal } from '@/components/ui/Modal'
 import { cdnImg } from '@/lib/cdn'
@@ -23,26 +25,10 @@ function CopyIcon({ done }: { done: boolean }) {
   )
 }
 
-function ScanIcon() {
-  return (
-    <svg width="15" height="15" viewBox="0 0 24 24" fill="none" stroke="currentColor" strokeWidth="2" strokeLinecap="round" strokeLinejoin="round" aria-hidden="true">
-      <path d="M12 3a9 9 0 1 0 9 9" /><path d="M12 7v5l3 2" />
-    </svg>
-  )
-}
-
 function SearchIcon() {
   return (
     <svg width="16" height="16" viewBox="0 0 24 24" fill="none" stroke="currentColor" strokeWidth="2" strokeLinecap="round" strokeLinejoin="round" aria-hidden="true">
       <circle cx="11" cy="11" r="8" /><path d="m21 21-4.3-4.3" />
-    </svg>
-  )
-}
-
-function ArrowRightIcon() {
-  return (
-    <svg width="14" height="14" viewBox="0 0 24 24" fill="none" stroke="currentColor" strokeWidth="2.2" strokeLinecap="round" strokeLinejoin="round" aria-hidden="true">
-      <path d="M5 12h14M12 5l7 7-7 7" />
     </svg>
   )
 }
@@ -83,6 +69,8 @@ export default function ColorRepository() {
   const [q, setQ] = useState('')
   const [copied, setCopied] = useState<string | null>(null)
   const [active, setActive] = useState<ColorSwatch | null>(null)
+  const [focusName, setFocusName] = useState<string | null>(null)
+  const overviewRef = useRef<HTMLElement>(null)
 
   // Image-analysis state (palette = top colour clusters per image)
   const [swatchImg, setSwatchImg] = useState<Record<string, RGB[]>>({}) // color name -> palette of first product image
@@ -181,64 +169,103 @@ export default function ColorRepository() {
     [analyzed, filtered, swatchImg], // eslint-disable-line react-hooks/exhaustive-deps
   )
 
+  // ── Overview + hero ring ───────────────────────────────────────────────────
+
+  // Overview follows the picked swatch; defaults to the most-used colour.
+  const busiest = useMemo(() => colors.reduce<ColorSwatch | null>((a, c) => (!a || c.products.length > a.products.length ? c : a), null), [colors])
+  const focus = colors.find(c => c.name === focusName) ?? busiest
+  const focusHex = focus ? focus.hex ?? focus.rgb : ''
+  const focusImg = focus?.products.find(p => p.image) ?? null
+  const focusAnalysis = focus && analyzed ? analyze(focus.rgb, swatchImg[focus.name]) : null
+
+  function pick(c: ColorSwatch) {
+    setFocusName(c.name)
+    if (window.matchMedia('(max-width: 767px)').matches) {
+      const smooth = !window.matchMedia('(prefers-reduced-motion: reduce)').matches
+      requestAnimationFrame(() => overviewRef.current?.scrollIntoView({ behavior: smooth ? 'smooth' : 'auto', block: 'start' }))
+    }
+  }
+
+  // Hero art: every colour as one ring, each segment as long as its product count.
+  const ring = useMemo(() => {
+    const sorted = colors.filter(c => c.products.length > 0).sort((a, b) => b.products.length - a.products.length)
+    const total = sorted.reduce((n, c) => n + c.products.length, 0)
+    let acc = 0
+    const segs = sorted.map(c => {
+      const len = c.products.length
+      const seg = { name: c.name, fill: c.rgb, n: len, dash: Math.max(0.6, len - 0.6), off: -acc, mid: (acc + len / 2) / Math.max(1, total) }
+      acc += len
+      return seg
+    })
+    return { total, segs }
+  }, [colors])
+
+  const heroArt = ring.total > 0 ? (
+    <svg viewBox="0 0 420 240" fill="none" className="block h-auto w-full" role="img"
+      aria-label={`All ${colors.length} colours as one ring, each segment as long as its product count; ${ring.segs.slice(0, 2).map(s => s.name).join(' and ')} are the largest`}>
+      <ellipse cx="210" cy="120" rx="150" ry="110" fill="var(--k-halo)" opacity=".6" />
+      <g transform="translate(210 120) rotate(-90)">
+        <circle r="92" stroke="var(--k-ring-track)" strokeWidth="22" />
+        {ring.segs.map((s, i) => (
+          <circle key={s.name} className="g2-seg" r="92" stroke={s.fill} strokeWidth="22" pathLength={ring.total}
+            strokeDasharray={`${s.dash} ${ring.total - s.dash}`} strokeDashoffset={s.off} style={{ animationDelay: `${i * 18}ms` }} />
+        ))}
+        <circle r="80" stroke="var(--k-paper)" strokeWidth="1.5" />
+      </g>
+      <text x="210" y="116" textAnchor="middle" fontSize="30" fontWeight="800" fill="var(--k-ink)" style={{ fontFamily: 'var(--k-font)' }}>{colors.length}</text>
+      <text x="210" y="136" textAnchor="middle" fontSize="11" fontWeight="700" fill="var(--k-ink-3)" style={{ fontFamily: 'var(--k-font)' }}>colours · {ring.total.toLocaleString('en-IN')} uses</text>
+      {ring.segs.slice(0, 2).map(s => {
+        // Label the two biggest segments just outside the ring, at their midpoints.
+        const a = s.mid * Math.PI * 2 - Math.PI / 2
+        const x0 = 210 + Math.cos(a) * 104, y0 = 120 + Math.sin(a) * 104
+        const x1 = 210 + Math.cos(a) * 124, y1 = Math.min(228, Math.max(14, 120 + Math.sin(a) * 116))
+        const right = Math.cos(a) >= 0
+        return (
+          <g key={s.name}>
+            <path d={`M${x0.toFixed(1)} ${y0.toFixed(1)} L${x1.toFixed(1)} ${y1.toFixed(1)}`} stroke="var(--k-sand)" strokeWidth="1" />
+            <text x={(x1 + (right ? 4 : -4)).toFixed(1)} y={(y1 + 4).toFixed(1)} textAnchor={right ? 'start' : 'end'} fontSize="10.5" fontWeight="800" fill="var(--k-ink)" style={{ fontFamily: 'var(--k-font)' }}>{s.name} {s.n}</text>
+          </g>
+        )
+      })}
+    </svg>
+  ) : undefined
+
+  const copyBtn = 'flex w-full min-h-9 items-center justify-between gap-2 rounded-lg px-2 text-left transition-colors pointer-coarse:min-h-11 focus-visible:outline-none focus-visible:ring-2 focus-visible:ring-[var(--ring)]'
+
   // ── Render ─────────────────────────────────────────────────────────────────
 
   return (
-    <div className="space-y-5">
-      {/* Header */}
-      <div className="flex items-start justify-between gap-3">
-        <div>
-          <h1 className="text-lg sm:text-2xl font-bold tracking-tight font-display" style={{ color: 'var(--text)' }}>
-            Color repository
-          </h1>
-          <span
-            className="block mt-2 h-px w-16"
-            style={{ background: 'var(--border-strong)' }}
-            aria-hidden="true"
-          />
-          <p className="text-xs sm:text-sm mt-0.5 tabular-nums" style={{ color: 'var(--text3)' }}>
-            {loading
-              ? 'Loading swatches…'
-              : `${colors.length} colors. Tap a name or hex value to copy, or open a swatch to view products.`}
-          </p>
-        </div>
-
-        {!loading && colors.length > 0 && (
-          <Button
-            variant="secondary"
-            size="sm"
+    <div className="space-y-6">
+      <PageHero
+        glyph="swatch"
+        kicker="Catalog · Colours"
+        title="Colour library"
+        count={loading ? undefined : colors.length}
+        text="Every swatch in the store. Copy a name or hex, open one to see its products, or check the swatches against the colours in the product photos."
+        actions={!loading && colors.length > 0 ? (
+          <button
+            type="button"
+            className="k-btn k-btn--y"
             onClick={runAnalysis}
             disabled={analyzing}
-            loading={analyzing}
-            icon={!analyzing ? <ScanIcon /> : undefined}
             title="Compare each swatch to its product image colour"
             aria-label={analyzing ? `Analyzing swatches, ${progress} of ${colors.length} done` : analyzed ? 'Re-analyze swatches vs product images' : 'Analyze swatches vs product images'}
-            className="shrink-0"
           >
-            {analyzing
-              ? <span style={{ fontVariantNumeric: 'tabular-nums' }}>{progress}/{colors.length}</span>
-              : analyzed ? 'Re-analyze' : 'Analyze vs images'}
-          </Button>
-        )}
-      </div>
+            {analyzing ? <><Spinner size={14} label="Analyzing" /><span className="tabular-nums">{progress}/{colors.length}</span></> : analyzed ? 'Re-analyze' : 'Analyze vs images'}
+          </button>
+        ) : undefined}
+        art={heroArt}
+      />
 
       {/* Analysis summary banner */}
       {analyzed && (
-        <div
-          className="px-3 py-2 rounded-xl text-xs sm:text-sm flex items-center gap-2"
-          style={{
-            background: mismatchCount ? 'var(--accent-warm-tint)' : 'var(--bg-muted)',
-            color: 'var(--text2)',
-          }}
-        >
+        <div className="k-row flex-wrap !gap-2 text-[13px]" role="status">
           {mismatchCount > 0 ? (
-            <Tag tone="warning">
-              {mismatchCount} mismatch{mismatchCount === 1 ? '' : 'es'}
-            </Tag>
+            <Tag tone="warning">{mismatchCount} mismatch{mismatchCount === 1 ? '' : 'es'}</Tag>
           ) : (
             <Tag tone="success">All match</Tag>
           )}
-          <span>
+          <span className="text-[var(--k-ink-3)]">
             {mismatchCount > 0
               ? `${mismatchCount} swatch${mismatchCount === 1 ? '' : 'es'} differ from their product image. The image colour is available to copy below.`
               : 'All swatches roughly match their product images.'}
@@ -246,165 +273,193 @@ export default function ColorRepository() {
         </div>
       )}
 
-      {/* Search */}
-      <div className="relative">
-        <span className="absolute left-3 top-1/2 -translate-y-1/2 pointer-events-none" style={{ color: 'var(--text3)' }}>
-          <SearchIcon />
-        </span>
-        <Input
-          value={q}
-          onChange={e => setQ(e.target.value)}
-          placeholder="Search by name or hex…"
-          className="pl-9"
-          aria-label="Search colors by name or hex value"
-        />
-      </div>
+      <label className="k-search">
+        <SearchIcon />
+        <input type="search" value={q} onChange={e => setQ(e.target.value)} placeholder="Search by name or hex…" aria-label="Search colors by name or hex value" />
+      </label>
 
       {/* Error */}
       {error && (
-        <div
-          className="px-4 py-3 rounded-xl text-sm flex items-center gap-2"
-          role="alert"
-          style={{ background: 'var(--error-bg)', color: 'var(--error-text)' }}
-        >
+        <div className="px-4 py-3 rounded-xl text-sm flex items-center gap-2" role="alert" style={{ background: 'var(--error-bg)', color: 'var(--error-text)' }}>
           <svg width="16" height="16" viewBox="0 0 24 24" fill="none" stroke="currentColor" strokeWidth="2" strokeLinecap="round" strokeLinejoin="round" aria-hidden="true"><circle cx="12" cy="12" r="10" /><path d="M12 8v4M12 16h.01" /></svg>
           {error}
         </div>
       )}
 
-      {/* Grid */}
+      {!loading && filtered.length > 0 && (
+        <StickyTabs items={[
+          { id: 'library', label: 'Library', count: filtered.length },
+          ...(focus ? [{ id: 'overview', label: `Overview · ${focus.name}` }] : []),
+        ]} />
+      )}
+
       {loading ? (
-        <div className="grid grid-cols-2 sm:grid-cols-3 lg:grid-cols-4 xl:grid-cols-5 gap-2 sm:gap-3">
-          {Array.from({ length: 10 }).map((_, i) => (
-            <div
-              key={i}
-              className="rounded-2xl border animate-pulse"
-              style={{ background: 'var(--surface)', borderColor: 'var(--border)', height: 130 }}
-            />
+        <div className="grid grid-cols-2 gap-[10px] sm:grid-cols-[repeat(auto-fill,minmax(128px,1fr))]">
+          {Array.from({ length: 12 }).map((_, i) => (
+            <div key={i} className="animate-pulse rounded-2xl border border-[var(--k-line)] bg-[var(--k-paper)]" style={{ height: 136 }} />
           ))}
         </div>
       ) : filtered.length === 0 ? (
-        <EmptyState
-          icon={<PaletteEmptyIcon />}
-          title={q ? 'No colors match your search' : 'No colors found'}
-          hint={q ? `Try a different name or hex value.` : undefined}
-        />
+        <div className="k-panel">
+          <EmptyState
+            icon={<PaletteEmptyIcon />}
+            title={q ? 'No colors match your search' : 'No colors found'}
+            hint={q ? `Try a different name or hex value.` : undefined}
+          />
+        </div>
       ) : (
-        <motion.div
-          className="grid grid-cols-2 sm:grid-cols-3 lg:grid-cols-4 xl:grid-cols-5 gap-2 sm:gap-3"
-          variants={gridContainer(filtered.length)}
-          initial="hidden"
-          animate="visible"
-        >
-          {filtered.map(c => {
-            const hex = c.hex ?? c.rgb
-            const { st, imgHex } = analyzed ? analyze(c.rgb, swatchImg[c.name]) : { st: 'unknown' as const, imgHex: null }
-            return (
-              <motion.div
-                key={c.name}
-                variants={stagger.item}
-                className="rounded-xl sm:rounded-2xl border overflow-hidden flex flex-col"
-                style={{
-                  background: 'var(--surface)',
-                  borderColor: st === 'off' ? 'var(--warning-mid)' : 'var(--border)',
-                  boxShadow: 'var(--shadow-sm)',
-                }}
-              >
-                {/* Swatch click area */}
-                <button
-                  type="button"
-                  onClick={() => setActive(c)}
-                  className="relative w-full h-16 sm:h-28 group transition-transform duration-200 hover:-translate-y-0.5 active:scale-[0.98]"
-                  style={{ background: c.rgb }}
-                  aria-label={`${c.name}: view ${c.products.length} product${c.products.length === 1 ? '' : 's'}`}
-                >
-                  {/* Match/mismatch badge — icon + color (never color alone) */}
-                  {analyzed && st !== 'unknown' && (
-                    <span
-                      className="absolute top-1.5 right-1.5 w-5 h-5 rounded-full flex items-center justify-center text-[var(--primary-foreground)]"
-                      style={{ background: st === 'match' ? 'var(--success-mid)' : 'var(--warning-mid)' }}
-                      title={st === 'match' ? 'Matches product image' : 'Differs from product image'}
-                      aria-label={st === 'match' ? 'Color matches product image' : 'Color differs from product image'}
-                    >
-                      {st === 'match' ? <MatchIcon /> : <WarnIcon />}
-                    </span>
-                  )}
-
-                  {/* Product count overlay */}
-                  <span
-                    className="absolute inset-x-0 bottom-0 flex items-center justify-between px-2.5 py-1.5 text-xs font-semibold text-white"
-                    style={{ background: 'linear-gradient(to top, rgba(0,0,0,0.45), transparent)' }}
-                  >
-                    {c.products.length} product{c.products.length === 1 ? '' : 's'}
-                    <ArrowRightIcon />
-                  </span>
-                </button>
-
-                {/* Name + hex copy buttons */}
-                <div className="p-2 space-y-1">
-                  <button
-                    type="button"
-                    onClick={() => copy(c.name, `${c.name}:n`, 'name')}
-                    className="w-full flex items-center justify-between gap-2 px-2 py-2 rounded-lg text-xs sm:text-sm font-semibold transition-colors active:scale-[0.98]"
+        <div className="flex flex-wrap items-start gap-[18px]">
+          <section id="library" className="min-w-0 flex-[999_1_480px] scroll-mt-20" aria-label="Colour library">
+            <motion.div
+              className="grid grid-cols-2 gap-[10px] sm:grid-cols-[repeat(auto-fill,minmax(128px,1fr))]"
+              variants={gridContainer(filtered.length)}
+              initial="hidden"
+              animate="visible"
+            >
+              {filtered.map(c => {
+                const hex = c.hex ?? c.rgb
+                const { st, imgHex } = analyzed ? analyze(c.rgb, swatchImg[c.name]) : { st: 'unknown' as const, imgHex: null }
+                const on = focus?.name === c.name
+                return (
+                  <motion.div
+                    key={c.name}
+                    variants={stagger.item}
+                    className="flex flex-col gap-0.5 rounded-2xl border bg-[var(--k-paper)] p-1.5 transition-[border-color,box-shadow] duration-150"
                     style={{
-                      color: 'var(--text)',
-                      background: copied === `${c.name}:n` ? 'var(--accent-soft)' : 'transparent',
+                      borderColor: on ? 'var(--k-y-line)' : st === 'off' ? 'var(--warning-mid)' : 'var(--k-line)',
+                      boxShadow: on ? '0 0 0 3px var(--k-halo)' : undefined,
                     }}
-                    aria-label={`Copy color name: ${c.name}`}
                   >
-                    <span className="truncate text-left">{c.name}</span>
-                    <span className="shrink-0" style={{ color: copied === `${c.name}:n` ? 'var(--success-mid)' : 'var(--text3)' }}>
-                      <CopyIcon done={copied === `${c.name}:n`} />
-                    </span>
-                  </button>
-
-                  <button
-                    type="button"
-                    onClick={() => copy(hex, `${c.name}:h`, hex)}
-                    className="w-full flex items-center justify-between gap-2 px-2 py-2 rounded-lg text-xs font-mono transition-colors active:scale-[0.98] focus-visible:outline-none focus-visible:ring-2 focus-visible:ring-[var(--ring)]"
-                    style={{
-                      color: 'var(--text2)',
-                      background: copied === `${c.name}:h` ? 'var(--accent-soft)' : 'var(--bg-muted)',
-                      fontVariantNumeric: 'tabular-nums',
-                    }}
-                    aria-label={`Copy hex value: ${hex}`}
-                  >
-                    <span className="truncate text-left">{hex}</span>
-                    <span className="shrink-0" style={{ color: copied === `${c.name}:h` ? 'var(--success-mid)' : 'var(--text3)' }}>
-                      <CopyIcon done={copied === `${c.name}:h`} />
-                    </span>
-                  </button>
-
-                  {/* Suggested colour from the product image when it differs from the stored swatch */}
-                  {st === 'off' && imgHex && (
+                    {/* Swatch: picks it for the overview */}
                     <button
                       type="button"
-                      onClick={() => copy(imgHex, `${c.name}:i`, `image ${imgHex}`)}
-                      className="w-full flex items-center gap-2 px-2 py-2 rounded-lg text-xs font-mono transition-colors active:scale-[0.98] focus-visible:outline-none focus-visible:ring-2 focus-visible:ring-[var(--ring)]"
-                      style={{
-                        background: 'var(--accent-warm-tint)',
-                        color: 'var(--text)',
-                        fontVariantNumeric: 'tabular-nums',
-                      }}
-                      title="Colour sampled from the product image"
-                      aria-label={`Copy image color: ${imgHex}`}
+                      onClick={() => pick(c)}
+                      aria-pressed={on}
+                      className="relative block h-16 w-full rounded-[11px] shadow-[inset_0_0_0_1px_rgba(22,21,19,.12)] focus-visible:outline-none focus-visible:ring-2 focus-visible:ring-[var(--ring)]"
+                      style={{ background: c.rgb }}
+                      aria-label={`${c.name}: show overview, ${c.products.length} product${c.products.length === 1 ? '' : 's'}`}
                     >
-                      <span
-                        className="w-3.5 h-3.5 rounded shrink-0 border"
-                        style={{ background: imgHex, borderColor: 'var(--border)' }}
-                        aria-hidden="true"
-                      />
-                      <span className="truncate text-left">image {imgHex}</span>
-                      <span className="ml-auto shrink-0" style={{ color: copied === `${c.name}:i` ? 'var(--success-mid)' : 'var(--text3)' }}>
-                        <CopyIcon done={copied === `${c.name}:i`} />
+                      {/* Match/mismatch badge — icon + color (never color alone) */}
+                      {analyzed && st !== 'unknown' && (
+                        <span
+                          className="absolute top-1.5 right-1.5 w-5 h-5 rounded-full flex items-center justify-center text-[var(--primary-foreground)]"
+                          style={{ background: st === 'match' ? 'var(--success-mid)' : 'var(--warning-mid)' }}
+                          title={st === 'match' ? 'Matches product image' : 'Differs from product image'}
+                          aria-label={st === 'match' ? 'Color matches product image' : 'Color differs from product image'}
+                        >
+                          {st === 'match' ? <MatchIcon /> : <WarnIcon />}
+                        </span>
+                      )}
+                    </button>
+
+                    <button
+                      type="button"
+                      onClick={() => copy(c.name, `${c.name}:n`, 'name')}
+                      className={`${copyBtn} mt-1 text-[12.5px] font-extrabold leading-tight`}
+                      style={{ background: copied === `${c.name}:n` ? 'var(--accent-soft)' : 'transparent' }}
+                      aria-label={`Copy color name: ${c.name}`}
+                    >
+                      <span className="min-w-0">{c.name}</span>
+                      <span className="shrink-0" style={{ color: copied === `${c.name}:n` ? 'var(--success-mid)' : 'var(--k-mute-2)' }}>
+                        <CopyIcon done={copied === `${c.name}:n`} />
                       </span>
                     </button>
-                  )}
+
+                    <div className="flex items-center gap-1">
+                      <button
+                        type="button"
+                        onClick={() => copy(hex, `${c.name}:h`, hex)}
+                        className={`${copyBtn} min-w-0 flex-1 font-mono text-[11px] text-[var(--k-mute)]`}
+                        style={{ background: copied === `${c.name}:h` ? 'var(--accent-soft)' : 'var(--k-cream-4)', fontVariantNumeric: 'tabular-nums' }}
+                        aria-label={`Copy hex value: ${hex}`}
+                      >
+                        <span className="truncate">{hex}</span>
+                        <span className="shrink-0" style={{ color: copied === `${c.name}:h` ? 'var(--success-mid)' : 'var(--k-mute-2)' }}>
+                          <CopyIcon done={copied === `${c.name}:h`} />
+                        </span>
+                      </button>
+                      <span className="shrink-0 px-1 text-[11px] font-bold tabular-nums text-[var(--k-brown)]" title={`${c.products.length} products`}>{c.products.length}</span>
+                    </div>
+
+                    {/* Suggested colour from the product image when it differs from the stored swatch */}
+                    {st === 'off' && imgHex && (
+                      <button
+                        type="button"
+                        onClick={() => copy(imgHex, `${c.name}:i`, `image ${imgHex}`)}
+                        className={`${copyBtn} !justify-start font-mono text-[11px]`}
+                        style={{ background: 'var(--accent-warm-tint)', color: 'var(--k-ink)', fontVariantNumeric: 'tabular-nums' }}
+                        title="Colour sampled from the product image"
+                        aria-label={`Copy image color: ${imgHex}`}
+                      >
+                        <span className="w-3.5 h-3.5 rounded shrink-0 border" style={{ background: imgHex, borderColor: 'var(--k-line)' }} aria-hidden="true" />
+                        <span className="truncate">image {imgHex}</span>
+                        <span className="ml-auto shrink-0" style={{ color: copied === `${c.name}:i` ? 'var(--success-mid)' : 'var(--k-mute-2)' }}>
+                          <CopyIcon done={copied === `${c.name}:i`} />
+                        </span>
+                      </button>
+                    )}
+                  </motion.div>
+                )
+              })}
+            </motion.div>
+          </section>
+
+          {focus && (
+            <aside id="overview" ref={overviewRef} className="k-panel min-w-0 flex-[1_1_300px] scroll-mt-20 overflow-hidden !p-0 md:sticky md:top-[64px]" aria-label="Colour overview">
+              <div className="h-[110px] border-b border-[var(--k-line)]" style={{ background: focus.rgb }} />
+              <div className="flex flex-col gap-[14px] p-[18px]">
+                <span className="k-cap">Colour overview</span>
+                <div className="flex flex-wrap items-baseline gap-x-[10px] gap-y-1">
+                  <h2 className="k-pt !text-[22px]">{focus.name}</h2>
+                  <span className="text-[13px] text-[var(--k-mute)]">{focus.products.length} product{focus.products.length === 1 ? '' : 's'}</span>
                 </div>
-              </motion.div>
-            )
-          })}
-        </motion.div>
+                <div className="flex flex-wrap gap-2">
+                  <button type="button" className="k-btn !font-medium" style={{ fontFamily: 'var(--k-mono)', fontSize: 12.5 }}
+                    onClick={() => copy(focusHex, 'm:h', focusHex)} aria-label={`Copy hex: ${focusHex}`}>
+                    {focusHex} <CopyIcon done={copied === 'm:h'} />
+                  </button>
+                  <button type="button" className="k-btn !font-medium" style={{ fontFamily: 'var(--k-mono)', fontSize: 12.5 }}
+                    onClick={() => copy(focus.rgb, 'm:r', focus.rgb)} aria-label={`Copy RGB: ${focus.rgb}`}>
+                    {focus.rgb} <CopyIcon done={copied === 'm:r'} />
+                  </button>
+                </div>
+                {focusAnalysis && focusAnalysis.st !== 'unknown' ? (
+                  <div className="k-row !gap-[10px] text-[12.5px]">
+                    <span className="h-6 w-6 shrink-0 rounded-md border border-[var(--k-line)]" style={{ background: focus.rgb }} aria-hidden="true" />
+                    <span className="text-[var(--k-mute)]">vs</span>
+                    {focusAnalysis.imgHex && (
+                      <button type="button" onClick={() => copy(focusAnalysis.imgHex!, 'm:i', `image ${focusAnalysis.imgHex}`)}
+                        className="inline-flex items-center gap-1.5 font-mono text-[12px]" aria-label={`Copy image color ${focusAnalysis.imgHex}`}>
+                        <span className="h-6 w-6 rounded-md border border-[var(--k-line)]" style={{ background: focusAnalysis.imgHex }} aria-hidden="true" />
+                        {focusAnalysis.imgHex} <CopyIcon done={copied === 'm:i'} />
+                      </button>
+                    )}
+                    <span className="ml-auto inline-flex items-center gap-1 font-bold" style={{ color: focusAnalysis.st === 'match' ? 'var(--success-mid)' : 'var(--warning-mid)' }}>
+                      {focusAnalysis.st === 'match' ? <MatchIcon /> : <WarnIcon />}
+                      {focusAnalysis.st === 'match' ? 'Matches photo' : 'Differs from photo'}
+                    </span>
+                  </div>
+                ) : (
+                  <div className="k-row !gap-[10px] text-[12.5px] text-[var(--k-ink-3)]">
+                    <Glyph kind="image" size={24} />
+                    Run &quot;Analyze vs images&quot; to compare this swatch with each product photo.
+                  </div>
+                )}
+                {focusImg && (
+                  <a href={`https://admin.shopify.com/store/${ADMIN_STORE}/products/${numericId(focusImg.id)}`} target="_blank" rel="noreferrer"
+                    className="flex items-center gap-3 rounded-[14px] border border-[var(--k-line-2)] p-2 text-[var(--k-ink)] hover:border-[var(--k-line-hover)]">
+                    {/* eslint-disable-next-line @next/next/no-img-element */}
+                    <img src={cdnImg(focusImg.image, 50)} alt="" width={50} height={66} loading="lazy" decoding="async" className="h-[66px] w-[50px] shrink-0 rounded-[9px] bg-[#F6F1E7] object-contain" />
+                    <span className="flex-1 text-[13px] font-bold leading-snug">{focusImg.title}</span>
+                  </a>
+                )}
+                <button type="button" onClick={() => setActive(focus)} className="self-start text-[13px] font-extrabold text-[var(--k-brown)] hover:underline">
+                  Open all {focus.products.length} product{focus.products.length === 1 ? '' : 's'} →
+                </button>
+              </div>
+            </aside>
+          )}
+        </div>
       )}
 
       {/* Products dialog */}
@@ -474,7 +529,7 @@ export default function ColorRepository() {
                           className="group block"
                           aria-label={`Open ${p.title} in Shopify admin`}
                         >
-                          <div className="aspect-[3/4]" style={{ background: 'var(--bg-muted)' }}>
+                          <div className="aspect-[3/4]" style={{ background: '#F6F1E7' }}>
                             {p.image ? (
                               // eslint-disable-next-line @next/next/no-img-element
                               <img

@@ -2,11 +2,14 @@
 
 import { useState, useCallback, useRef, useEffect } from 'react'
 import { convertToWebP, fileToBase64 } from '@/lib/image-webp'
-import { EmptyState, Skeleton, Tabs } from '@/components/ui'
+import { EmptyState, Skeleton } from '@/components/ui'
+import { PageHero, StickyTabs } from '@/components/kit'
+import '@/components/g2/g2.css'
 import { useToast } from '@/components/ui/Toast'
 import ActivityTimeline from './ActivityTimeline'
 import { emitActivity } from './activity-feed'
 import ImageSearchBar, { type FilterRule } from './ImageSearchBar'
+import { cdnImg } from '@/lib/cdn'
 import ImageGrid from './ImageGrid'
 import RenameDialog from './RenameDialog'
 import DeleteConfirm from './DeleteConfirm'
@@ -388,6 +391,35 @@ export default function GraphicUploader() {
   }
 
   const hasResults = products.length > 0
+  const filterSummary = filters.filter(f => f.value.trim()).map(f => `${f.field.replace('_', ' ')} ${f.value.trim()}`).join(' · ')
+
+  // Hero art: the first four real images of the first product on screen, in order, with their
+  // real file names — the order + rename this page manages. Nothing loaded yet → no art.
+  const heroProduct = products.find(p => (productImages[p.id]?.length ?? 0) >= 2)
+  const heroImgs = heroProduct ? (productImages[heroProduct.id] ?? []).slice(0, 4) : []
+  const fileStem = (url: string) => (url.split('/').pop() ?? '').split('?')[0].replace(/\.[a-z0-9]+$/i, '')
+  const heroStrip = heroProduct ? (
+    <div className="ml-auto w-full max-w-[420px]" role="img"
+      aria-label={`${heroProduct.title}: its first ${heroImgs.length} images in order — ${heroImgs.map(i => fileStem(i.url)).join(', ')}`}>
+      <div className="relative grid grid-cols-4 gap-[6px] pt-[22px]">
+        {heroImgs.map((img, i) => (
+          <div key={img.gid} className="flex min-w-0 flex-col items-start gap-1.5" style={{ transform: i === 1 ? 'translateY(-14px)' : undefined }}>
+            <span className="relative block w-full">
+              {/* eslint-disable-next-line @next/next/no-img-element */}
+              <img src={cdnImg(img.url, 96)} alt="" className="g2-photo aspect-[3/4] w-full" style={i === 1 ? { borderColor: '#F0C61E', boxShadow: '0 22px 34px -18px rgba(140,90,43,.75)' } : undefined} />
+              <span className="absolute left-1.5 top-1.5 inline-flex h-5 min-w-5 items-center justify-center rounded-full bg-[#161513] px-1 text-[11px] font-extrabold text-[#FFFDF9]">{i + 1}</span>
+            </span>
+            <span className="g2-lbl max-w-full truncate !text-[9.5px]">{fileStem(img.url)}</span>
+          </div>
+        ))}
+        {heroImgs.length >= 3 && (
+          <svg viewBox="0 0 100 20" className="pointer-events-none absolute left-[12%] top-0 h-[22px] w-[30%]" fill="none" aria-hidden="true">
+            <path className="k-draw" pathLength={1} d="M4 18 C 30 0, 70 0, 94 14" stroke="var(--k-sand)" strokeWidth="1.8" strokeLinecap="round" />
+          </svg>
+        )}
+      </div>
+    </div>
+  ) : undefined
   const canRename = (p: Product) => !!p.sku && (productImages[p.id]?.length ?? 0) > 0
 
   return (
@@ -449,15 +481,24 @@ export default function GraphicUploader() {
         </div>
       )}
 
-      <div className="space-y-5">
+      <div className="space-y-6">
+        <PageHero
+          glyph="image"
+          kicker="Catalog · Product images"
+          title="Product images"
+          text="Find products, drag their images into order, rename them to the SKU, add or remove. Every change is logged in Activity with who made it."
+          art={heroStrip}
+        />
+
         {/* Images | Activity view toggle */}
-        <Tabs
-          tabs={[
-            { id: 'images', label: 'Images' },
+        <StickyTabs
+          label="Images tabs"
+          items={[
+            { id: 'images', label: hasResults ? `Images · ${products.length} product${products.length === 1 ? '' : 's'}` : 'Images' },
             { id: 'activity', label: 'Activity' },
           ]}
-          active={view}
-          onChange={setView}
+          value={view}
+          onChange={id => setView(id as 'images' | 'activity')}
         />
 
         {view === 'activity' ? (
@@ -479,6 +520,13 @@ export default function GraphicUploader() {
         />
 
         {/* Product grid */}
+        {hasResults && (
+          <div className="flex flex-wrap items-center gap-x-[10px] gap-y-1">
+            <span className="k-cap">{products.length} product{products.length === 1 ? '' : 's'}{filterSummary ? ` · ${filterSummary}` : ''}</span>
+            <span className="h-px min-w-6 flex-1 bg-[var(--k-line-3)]" aria-hidden="true" />
+            <span className="text-[12.5px] text-[var(--k-mute)]">Drag to reorder, or focus an image for controls</span>
+          </div>
+        )}
         {hasResults && (
           <ImageGrid
             products={products}

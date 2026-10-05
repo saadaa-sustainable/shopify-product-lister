@@ -14,6 +14,7 @@ export default async function GraphicLayout({ children }: { children: React.Reac
       subtitle="Shopify product images"
       user={user}
       current="graphic"
+      hideHeader
     >
       {children}
     </AppShell>

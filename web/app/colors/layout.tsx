@@ -14,6 +14,7 @@ export default async function ColorsLayout({ children }: { children: React.React
       subtitle="Swatch library and image-color comparison"
       user={user}
       current="colors"
+      hideHeader
     >
       {children}
     </AppShell>

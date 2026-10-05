@@ -2,7 +2,7 @@
 
 import type { ReactNode } from 'react'
 import HelpTips from '@/components/ui/HelpTips'
-import { Button, Input, Select } from '@/components/ui'
+import { Glyph } from '@/components/kit'
 
 export type FilterField = 'tag' | 'title' | 'status' | 'vendor' | 'product_type'
 export type FilterOperator = 'contains_all' | 'contains_any' | 'equals' | 'not_contains'
@@ -42,43 +42,37 @@ interface ImageSearchBarProps {
   onLoadRecent: () => void
 }
 
+/** Filter panel. Desktop: one row per rule. Phone: a 2-column grid (field | operator, value, search). */
 export default function ImageSearchBar({
   filters, searching, searchError, hasResults, helpTips,
   onAddRule, onRemoveRule, onUpdateRule, onSearch, onLoadRecent,
 }: ImageSearchBarProps) {
   return (
-    <section className="rounded-2xl border border-[var(--border-primary)] bg-[var(--bg-white)] p-4 shadow-[var(--shadow-xs)] sm:p-5">
-      <div className="mb-4 flex flex-wrap items-center gap-3">
-        <span className="flex h-10 w-10 shrink-0 items-center justify-center rounded-lg bg-[var(--brand-tint)] text-[var(--text-link)]" aria-hidden="true">
-          <svg viewBox="0 0 24 24" fill="none" stroke="currentColor" strokeWidth={2} strokeLinecap="round" strokeLinejoin="round" className="h-5 w-5">
-            <rect x="3" y="3" width="18" height="18" rx="2" /><circle cx="8.5" cy="8.5" r="1.5" /><path d="M21 15l-5-5L5 21" />
-          </svg>
+    <section className="k-panel !p-3 sm:!p-[18px]" aria-label="Find products">
+      <div className="mb-3 flex flex-wrap items-center gap-3">
+        <span className="k-chip max-sm:!hidden"><Glyph kind="search" size={22} /></span>
+        <span className="flex min-w-0 flex-1 flex-col gap-px">
+          <h2 className="k-pt">Find products</h2>
+          <span className="k-ps">Filter by tag, title, status, vendor, or product type.</span>
         </span>
-        <div className="min-w-0 flex-1">
-          <h2 className="font-display text-base font-bold text-[var(--text-primary)]">Find products</h2>
-          <p className="mt-0.5 text-xs text-[var(--text-tertiary)]">Filter by tag, title, status, vendor, or product type.</p>
-        </div>
         {!hasResults && !searching && (
-          <button onClick={onLoadRecent} className="min-h-11 rounded-lg px-3 text-xs font-semibold text-[var(--text-link)] transition-colors hover:bg-[var(--brand-tint)] focus-visible:outline-none focus-visible:ring-2 focus-visible:ring-[var(--ring)]">
-            Show recent
-          </button>
+          <button type="button" onClick={onLoadRecent} className="k-btn min-h-[44px]">Show recent</button>
         )}
       </div>
 
-      <div className="space-y-2.5">
+      <div className="space-y-2">
         {filters.map(rule => (
-          // Mobile: field + operator inline on row 1, value (+ remove) on row 2. ≥sm: one 4-column row.
           <div key={rule.id} className="grid grid-cols-2 gap-2 sm:grid-cols-[9rem_11rem_minmax(12rem,1fr)_2.75rem]">
-            <Select aria-label="Filter field" className="min-w-0" value={rule.field} onChange={event => onUpdateRule(rule.id, { field: event.target.value as FilterField })}>
+            <select aria-label="Filter field" className="k-field min-w-0 !min-h-[44px] font-bold" value={rule.field} onChange={event => onUpdateRule(rule.id, { field: event.target.value as FilterField })}>
               {FIELDS.map(field => <option key={field.value} value={field.value}>{field.label}</option>)}
-            </Select>
-            <Select aria-label="Filter operator" className="min-w-0" value={rule.operator} onChange={event => onUpdateRule(rule.id, { operator: event.target.value as FilterOperator })}>
+            </select>
+            <select aria-label="Filter operator" className="k-field min-w-0 !min-h-[44px]" value={rule.operator} onChange={event => onUpdateRule(rule.id, { operator: event.target.value as FilterOperator })}>
               {OPERATORS.map(operator => <option key={operator.value} value={operator.value}>{operator.label}</option>)}
-            </Select>
+            </select>
             <div className="col-span-2 flex gap-2 sm:contents">
-              <Input
+              <input
                 type="text"
-                className="min-w-0 flex-1"
+                className="k-field min-w-0 flex-1 !min-h-[44px]"
                 value={rule.value}
                 onChange={event => onUpdateRule(rule.id, { value: event.target.value })}
                 placeholder="Enter filter value"
@@ -86,7 +80,7 @@ export default function ImageSearchBar({
                 onKeyDown={event => { if (event.key === 'Enter') onSearch() }}
               />
               {filters.length > 1 ? (
-                <button onClick={() => onRemoveRule(rule.id)} className="inline-flex h-11 w-11 flex-shrink-0 items-center justify-center rounded-lg text-[var(--error-text)] transition-colors hover:bg-[var(--error-bg)] focus-visible:outline-none focus-visible:ring-2 focus-visible:ring-[var(--ring)]" aria-label="Remove rule" title="Remove rule">
+                <button type="button" onClick={() => onRemoveRule(rule.id)} className="k-icon-btn !h-11 !w-11 text-[var(--error-text)]" aria-label="Remove rule" title="Remove rule">
                   <svg viewBox="0 0 24 24" fill="none" stroke="currentColor" strokeWidth={2} strokeLinecap="round" strokeLinejoin="round" className="h-4 w-4" aria-hidden="true">
                     <line x1="18" y1="6" x2="6" y2="18" /><line x1="6" y1="6" x2="18" y2="18" />
                   </svg>
@@ -97,9 +91,11 @@ export default function ImageSearchBar({
         ))}
       </div>
 
-      <div className="mt-4 flex flex-col-reverse gap-2 sm:flex-row sm:items-center">
-        <Button variant="ghost" size="sm" onClick={onAddRule} className="self-center !px-2 sm:self-auto" style={{ color: 'var(--text-link)' }}>+ Add rule</Button>
-        <Button onClick={onSearch} loading={searching} disabled={searching} className="w-full sm:w-auto">{searching ? 'Searching…' : 'Search products'}</Button>
+      <div className="mt-3 grid grid-cols-2 gap-2 sm:flex sm:items-center">
+        <button type="button" onClick={onAddRule} className="k-btn min-h-[44px]">+ Add rule</button>
+        <button type="button" onClick={onSearch} disabled={searching} className="k-btn k-btn--y min-h-[44px] sm:ml-auto">
+          {searching ? 'Searching…' : 'Search products'}
+        </button>
       </div>
 
       {searchError && <p className="mt-3 rounded-lg bg-[var(--error-bg)] px-4 py-2.5 text-sm text-[var(--error-text)]" role="alert">{searchError}</p>}
