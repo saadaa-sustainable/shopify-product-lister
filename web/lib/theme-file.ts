@@ -1,4 +1,5 @@
 import type { ShopifyClient } from '@/lib/shopify-client'
+import { listerDbEnabled, recordChange, saveSnapshot, sha256 } from '@/lib/lister-db'
 
 /** Reading and writing files on the published theme. */
 
@@ -44,7 +45,32 @@ export async function readThemeFiles(client: ShopifyClient, themeId: string, fil
   return out
 }
 
+/** Every theme write in the app goes through here, so this is where the Lister DB records it: the
+ *  version being replaced is read first, and after a successful write a change_event plus both
+ *  versions (before and after, deduped by sha256) are stored. Skipped entirely when the DB is off. */
 export async function writeThemeFile(client: ShopifyClient, themeId: string, filename: string, body: string): Promise<void> {
+  let previous: string | null = null
+  if (listerDbEnabled()) {
+    try { previous = (await readThemeFiles(client, themeId, [filename])).get(filename) ?? null }
+    catch (e) { console.error(`[lister-db] could not read ${filename} before writing:`, e instanceof Error ? e.message : e) }
+  }
+  await upsertThemeFile(client, themeId, filename, body)
+  if (!listerDbEnabled()) return
+  const key = `theme:${filename}`
+  const changeId = await recordChange({
+    area: 'theme', action: 'write',
+    target: { kind: 'theme_file', id: filename },
+    summary: `Wrote ${filename}`,
+    before: previous === null ? null : { sha256: sha256(previous), bytes: Buffer.byteLength(previous, 'utf8') },
+    after: { sha256: sha256(body), bytes: Buffer.byteLength(body, 'utf8') },
+    actor: { label: 'lister' },
+    themeId,
+  })
+  if (previous !== null) await saveSnapshot({ key, content: previous, themeId, changeId })
+  await saveSnapshot({ key, content: body, themeId, changeId })
+}
+
+async function upsertThemeFile(client: ShopifyClient, themeId: string, filename: string, body: string): Promise<void> {
   const d = await client.graphql<{ themeFilesUpsert: { userErrors: { filename: string; message: string }[] } }>(
     `mutation($id: ID!, $files: [OnlineStoreThemeFilesUpsertFileInput!]!) {
        themeFilesUpsert(themeId: $id, files: $files) {

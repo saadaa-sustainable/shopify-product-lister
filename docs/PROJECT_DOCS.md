@@ -328,6 +328,9 @@ Weights are always in grams. Values < 10 are auto-multiplied by 1000 (`0.140` �
 | `GOOGLE_SERVICE_ACCOUNT_JSON_BASE64` | ✅ | `base64(service_account.json)` |
 | `ANTHROPIC_API_KEY` | ⬜ | Enables Claude Haiku enrichment (optional) |
 | `GOOGLE_APPS_SCRIPT_EMAIL_URL` | ⬜ | Apps Script web app URL for emails (optional) |
+| `SUPABASE_PRODUCT_LISTER_URL` | ⬜ | Lister DB (Supabase project `shopify-product-lister`) URL — with the key below, records nightly runs, change events and theme-file snapshots (`lib/lister-db.ts`) |
+| `PRODUCT_LISTER_SERVICE_ROLE_KEY` | ⬜ | Service-role key for the Lister DB (server-only). Missing either var = DB writes skipped |
+| `LISTER_DB_WRITE` | ⬜ | Set to `0` to switch Lister DB writes off without removing the keys |
 
 Required Shopify API scopes: `read_products`, `write_products`, `read_metaobjects`, `read_publications`, `write_publications`
 
