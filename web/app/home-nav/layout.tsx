@@ -14,6 +14,7 @@ export default async function HomeNavLayout({ children }: { children: React.Reac
       subtitle="The storefront drawer menu — labels, badges, images, links"
       user={user}
       current="home-nav"
+      hideHeader
     >
       {children}
     </AppShell>
