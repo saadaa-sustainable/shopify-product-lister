@@ -4,6 +4,7 @@ import './globals.css'
 import './kit.css'
 import { ToastProvider } from '@/components/ui/Toast'
 import { MotionProvider } from '@/lib/motion'
+import { RAIL_BOOT_SCRIPT } from '@/lib/rail'
 
 const geistSans = Geist({
   subsets: ['latin'],
@@ -50,6 +51,7 @@ export const viewport: Viewport = {
 export default function RootLayout({ children }: { children: React.ReactNode }) {
   return (
     <html
+      suppressHydrationWarning
       lang="en"
       className={`h-full antialiased ${geistSans.variable} ${spaceGrotesk.variable} ${geistMono.variable} ${jetbrainsMono.variable}`}
     >
@@ -65,6 +67,8 @@ export default function RootLayout({ children }: { children: React.ReactNode }) 
             } catch(e) {}
           })();
         `}} />
+        {/* Side-nav rail: pinned-open choice applied before first paint (lib/rail.ts). */}
+        <script dangerouslySetInnerHTML={{ __html: RAIL_BOOT_SCRIPT }} />
       </head>
       <body className="min-h-full flex flex-col">
         <a
