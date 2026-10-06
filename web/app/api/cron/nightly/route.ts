@@ -1,6 +1,7 @@
 import { NextResponse } from 'next/server'
 import { finishRun, startRun } from '@/lib/lister-db'
 import { sendEmail } from '@/lib/email'
+import { readBody, taskBase } from '@/lib/nightly-tasks'
 
 export const runtime = 'nodejs'
 export const maxDuration = 300
@@ -44,34 +45,32 @@ export async function GET(req: Request) {
   const authed = req.headers.get('authorization') === `Bearer ${secret}`
   if (!fromVercel && !authed) return NextResponse.json({ error: 'Unauthorized' }, { status: 401 })
 
-  async function run(path: string, action: string) {
-    try {
-      const r = await fetch(new URL(path, req.url), {
-        method: 'POST',
-        headers: { 'Content-Type': 'application/json', 'x-cron-key': secret! },
-        body: JSON.stringify({ action }),
-      })
-      return { ok: r.ok, ...(await r.json()) }
-    } catch (e) {
-      return { ok: false, error: e instanceof Error ? e.message : String(e) }
-    }
-  }
+  // Vercel Cron calls the deployment URL, which sits behind Vercel deployment protection, so
+  // task calls built from req.url were bounced before reaching the app. Call the production
+  // domain instead (not protected); fall back to req.url locally.
+  const base = taskBase(req.url)
 
-  // loox-reviews only answers GET (it is its own scheduled-style endpoint), so it is called directly
-  async function runGet(path: string) {
+  async function call(path: string, init: RequestInit): Promise<TaskResult> {
     try {
-      const r = await fetch(new URL(path, req.url), { headers: { authorization: `Bearer ${secret}` } })
-      return { ok: r.ok, ...(await r.json()) }
+      const r = await fetch(new URL(path, base), init)
+      return { ok: r.ok, ...(await readBody(r)) }
     } catch (e) {
       return { ok: false, error: e instanceof Error ? e.message : String(e) }
     }
   }
+  const run = (path: string, action: string) => call(path, {
+    method: 'POST',
+    headers: { 'Content-Type': 'application/json', 'x-cron-key': secret! },
+    body: JSON.stringify({ action }),
+  })
+  // loox-reviews only answers GET (it is its own scheduled-style endpoint), so it is called directly
+  const runGet = (path: string) => call(path, { headers: { authorization: `Bearer ${secret}` } })
 
   const trigger = fromVercel ? 'cron' : 'manual'
   const nightlyId = await startRun('nightly', { trigger })
 
   async function tracked(jobKey: string, task: () => Promise<TaskResult>): Promise<TaskResult> {
-    const runId = await startRun(jobKey, { trigger, parentId: nightlyId })
+    const runId = await startRun(`nightly.${jobKey}`, { trigger, parentId: nightlyId })
     const result = await task()
     await finishRun(runId, { status: result.ok ? 'ok' : 'failed', summary: result, error: result.ok ? null : String(result.error ?? 'failed') })
     return result
