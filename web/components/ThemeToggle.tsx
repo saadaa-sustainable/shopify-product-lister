@@ -2,38 +2,43 @@
 
 import { useEffect, useState } from 'react'
 import { Moon, Sun } from 'lucide-react'
-import { Toggle } from '@/components/ui/Toggle'
 
+/**
+ * Dark-mode switch in the sidebar footer, shaped like a nav row: icon tile + label +
+ * track. On the collapsed rail the label and track fade out and only the icon tile
+ * remains — an icon button that still reads "Dark mode" to screen readers.
+ */
 export default function ThemeToggle() {
   const [dark, setDark] = useState(false)
   const [mounted, setMounted] = useState(false)
 
   useEffect(() => {
     setMounted(true)
-    const isDark = document.documentElement.classList.contains('dark')
-    setDark(isDark)
+    setDark(document.documentElement.classList.contains('dark'))
   }, [])
 
-  function toggle(next: boolean) {
+  function toggle() {
+    const next = !dark
     setDark(next)
-    if (next) {
-      document.documentElement.classList.add('dark')
-      localStorage.setItem('theme', 'dark')
-    } else {
-      document.documentElement.classList.remove('dark')
-      localStorage.setItem('theme', 'light')
-    }
+    document.documentElement.classList.toggle('dark', next)
+    try { localStorage.setItem('theme', next ? 'dark' : 'light') } catch { /* storage blocked */ }
   }
 
   return (
-    <div
-      className="flex shrink-0 items-center gap-1.5 rounded-xl border border-[var(--border-primary)] bg-[var(--bg-white)] px-2 text-[var(--text-secondary)]"
+    <button
+      type="button"
+      role="switch"
+      aria-checked={dark}
+      aria-label="Dark mode"
+      title="Dark mode"
+      onClick={toggle}
+      disabled={!mounted}
+      className="k-sb-item k-hl k-rail-theme w-full focus-visible:outline-none focus-visible:ring-2 focus-visible:ring-[var(--ring)]"
       style={{ visibility: mounted ? 'visible' : 'hidden' }}
     >
-      {dark
-        ? <Moon className="w-4 h-4" aria-hidden="true" />
-        : <Sun className="w-4 h-4" aria-hidden="true" />}
-      <Toggle checked={dark} onChange={toggle} label="Dark mode" disabled={!mounted} />
-    </div>
+      <span className="k-sb-tile">{dark ? <Moon size={17} aria-hidden /> : <Sun size={17} aria-hidden />}</span>
+      <span className="k-rail-fade k-rail-label">Dark mode</span>
+      <span className="k-rail-fade k-rail-track" data-on={dark || undefined} aria-hidden />
+    </button>
   )
 }

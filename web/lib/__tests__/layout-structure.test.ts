@@ -14,8 +14,8 @@ describe('authenticated workspace structure', () => {
   const imageGrid = source('components/graphic/ImageGrid.tsx')
   const imageCard = source('components/graphic/ImageCard.tsx')
 
-  // Shell structure (DAM 2026-09-02, kit redesign 2026-10-05): persistent 232px
-  // desktop sidebar that slides in on mobile, a 56px breadcrumb top bar (.k-top),
+  // Shell structure (DAM 2026-09-02, kit redesign 2026-10-05): 232px
+  // desktop sidebar (72px rail when collapsed) that slides in on mobile, a 56px breadcrumb top bar (.k-top),
   // breadcrumb as its own row on phones, optional page header inside the content.
   it('uses a persistent desktop sidebar with a breadcrumb top bar', () => {
     expect(shell).toContain('<Sidebar')
@@ -29,6 +29,22 @@ describe('authenticated workspace structure', () => {
     expect(sidebar).toContain('k-side')
     expect(kit).toMatch(/\.k-side \{ width: 232px;/)
     expect(kit).toMatch(/\.k-top \{\s+height: 56px;/)
+  })
+
+  // DAM-style rail (owner 2026-10-06): 72px icon rail on desktop, hover/focus opens it
+  // over the page, a pin keeps it open; the pinned state is applied before first paint.
+  it('collapses the desktop sidebar to a pinnable icon rail like DAM', () => {
+    const layout = source('app/layout.tsx')
+    expect(sidebar).toContain('k-rail-slot')
+    expect(sidebar).toContain('aria-expanded={expanded}')
+    expect(sidebar).toContain('saveRailPinned')
+    expect(kit).toMatch(/\.k-rail-slot \{[^}]*width: 72px;/)
+    expect(kit).toContain('html[data-rail="pinned"] .k-rail-slot { width: 232px; }')
+    expect(kit).toMatch(/prefers-reduced-motion[^}]*\.k-rail,/)
+    expect(layout).toContain('RAIL_BOOT_SCRIPT')
+    // Footer (theme switch + user) sits below a nav that scrolls on its own.
+    expect(sidebar).toMatch(/<nav className="[^"]*min-h-0 flex-1[^"]*overflow-y-auto/)
+    expect(sidebar.indexOf('<ThemeToggle')).toBeGreaterThan(sidebar.indexOf('</nav>'))
   })
 
   it('uses a task directory instead of the previous fixed bento grid', () => {

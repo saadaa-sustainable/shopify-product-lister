@@ -71,7 +71,7 @@ export default function AppShell({ title, subtitle, user, current, navBadges, be
       {/* Sidebar — always in DOM; slides in on mobile */}
       <div
         className={cn(
-          'fixed inset-y-0 left-0 z-40 transition-transform duration-200 ease-in-out md:relative md:z-auto md:flex md:flex-col',
+          'fixed inset-y-0 left-0 z-40 transition-transform duration-200 ease-in-out md:relative md:flex md:flex-col',
           sidebarOpen ? 'translate-x-0' : '-translate-x-full md:translate-x-0',
         )}
       >
