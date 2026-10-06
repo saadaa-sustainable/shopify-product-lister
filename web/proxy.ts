@@ -37,10 +37,21 @@ async function verifyJwt(token: string, secret: string): Promise<Record<string, 
   }
 }
 
+export function isCronRequest(req: NextRequest): boolean {
+  const secret = process.env.CRON_SECRET
+  if (!secret) return false
+  return req.headers.get('authorization') === `Bearer ${secret}` || req.headers.get('x-cron-key') === secret
+}
+
 export async function proxy(req: NextRequest) {
   const { pathname } = req.nextUrl
 
   if (PUBLIC_PATHS.some(p => pathname.startsWith(p))) return NextResponse.next()
+
+  // Cron traffic has no session cookie: Vercel Cron sends `Authorization: Bearer <CRON_SECRET>`
+  // and the nightly route calls its task routes with `x-cron-key: <CRON_SECRET>`. Each route
+  // re-checks the secret itself; without this pass-through every nightly call died here with 401.
+  if (pathname.startsWith('/api/') && isCronRequest(req)) return NextResponse.next()
 
   const token = req.cookies.get('auth')?.value
   if (!token) {
