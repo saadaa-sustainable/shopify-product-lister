@@ -15,6 +15,8 @@ const MOVE_BATCH = 250
 export interface ScanProduct { id: string; title: string; status: string; tags: string[]; qty: number[] }
 type Wait = (ms: number) => Promise<void>
 const sleep: Wait = ms => new Promise(r => setTimeout(r, ms))
+/** 45 polls x 2 s = up to 90 s for the collection count to catch up (task runs ~26 s, cap 270 s). */
+const COUNT_POLLS = 45
 const secs = (since: number) => Math.round((Date.now() - since) / 100) / 10
 const hasTag = (tags: string[], tag: string) => tags.some(t => t.trim().toLowerCase() === tag)
 
@@ -102,7 +104,8 @@ async function productsCount(client: ShopifyClient): Promise<number> {
  *  smart-collection rebuild: it reports why the reorder was skipped instead. */
 async function resort(client: ShopifyClient, expected: number, wait: Wait): Promise<{ reordered: boolean; skipped?: string; errors: string[] }> {
   let count = await productsCount(client)
-  for (let i = 0; i < 10 && count !== expected; i++) { await wait(2000); count = await productsCount(client) }
+  // Shopify can take well over 20 s to refresh a smart collection after tag edits (06 Oct: 140 vs 142 at 20 s).
+  for (let i = 0; i < COUNT_POLLS && count !== expected; i++) { await wait(2000); count = await productsCount(client) }
   if (count !== expected) return { reordered: false, skipped: `collection has ${count} products, expected ${expected} — order left for tomorrow`, errors: [] }
 
   const desired = orderBroken(await collectionIds(client, 'BEST_SELLING')).map(p => p.id)

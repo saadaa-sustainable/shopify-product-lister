@@ -97,7 +97,7 @@ describe('syncBrokenInventory', () => {
     expect(r.ok).toBe(true)
     expect(r.reordered).toBe(false)
     expect(r.reorderSkipped).toMatch(/expected 1/)
-    expect(calls.filter(q => q.includes('productsCount'))).toHaveLength(11)
+    expect(calls.filter(q => q.includes('productsCount'))).toHaveLength(46) // first check + 45 polls (90 s)
   })
 
   it('preview writes nothing', async () => {
