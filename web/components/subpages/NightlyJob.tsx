@@ -37,7 +37,7 @@ export function NightlyJob({ run, className = '' }: { run: LastRun | null; class
         </p>
         <p className="m-0 text-[13px] leading-normal" style={{ color: 'var(--text-secondary)' }}>
           Rebuilds each Shop All page’s product file with the latest 30-day sales and stock. Runs inside the Lister
-          nightly job with size charts, Most Loved tabs, Discover map and Loox reviews.
+          nightly job with size charts, Most Loved tabs, Discover map, Loox reviews and Broken Inventory.
         </p>
       </div>
 

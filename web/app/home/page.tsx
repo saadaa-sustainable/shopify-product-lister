@@ -40,7 +40,7 @@ const GROUPS: { title: string; tone: string; has: (n: NavItem) => boolean }[] = 
 ]
 
 /** The nightly job's tasks, in run order (app/api/cron/nightly; vercel.json cron 20:30 UTC). */
-const NIGHTLY = ['Size charts', 'Most Loved tabs', 'Discover map', 'Loox reviews', 'Shop All sub-pages']
+const NIGHTLY = ['Size charts', 'Most Loved tabs', 'Discover map', 'Loox reviews', 'Shop All sub-pages', 'Broken Inventory']
 
 /** Resolves to null on error or after `ms`, so one slow source never blocks the page. */
 async function settle<T>(fn: () => Promise<T>, ms = 4000): Promise<T | null> {
