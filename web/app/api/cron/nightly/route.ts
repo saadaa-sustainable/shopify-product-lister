@@ -30,6 +30,7 @@ export const maxDuration = 300
  *  when the DB is not configured). A failed task also emails ALERT_TO.
  */
 const ALERT_TO = 'devesh@saadaa.in'
+const TASK_TIMEOUT_MS = 270_000
 
 type TaskResult = { ok: boolean; error?: string; [k: string]: unknown }
 
@@ -52,7 +53,8 @@ export async function GET(req: Request) {
 
   async function call(path: string, init: RequestInit): Promise<TaskResult> {
     try {
-      const r = await fetch(new URL(path, base), init)
+      // abort before the 300 s function limit so the run is always recorded (and alerted)
+      const r = await fetch(new URL(path, base), { ...init, signal: AbortSignal.timeout(TASK_TIMEOUT_MS) })
       return { ok: r.ok, ...(await readBody(r)) }
     } catch (e) {
       return { ok: false, error: e instanceof Error ? e.message : String(e) }
