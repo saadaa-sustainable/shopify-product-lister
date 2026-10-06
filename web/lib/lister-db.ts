@@ -273,3 +273,77 @@ export function changeTarget(action: string, details: string, area = changeArea(
   const label = added ?? tag ?? quoted
   return { kind: id.startsWith('gid://shopify/MediaImage/') ? 'file' : KINDS[area] ?? 'item', id, ...(label ? { label } : {}) }
 }
+
+// ── Reads for the Nightly jobs page (/nightly) and the Home "Tonight" panel ──────────────────
+// Each returns null when the database is off or the read failed, so a page can tell "no data
+// source" from "no runs yet" ([]); like the writes above, they never throw.
+
+export interface JobRunRow {
+  id: string
+  job_key: string
+  trigger: RunTrigger
+  status: RunStatus
+  started_at: string
+  finished_at: string | null
+  error: string | null
+  parent_run_id: string | null
+  summary?: unknown
+}
+
+const RUN_COLS = 'id,job_key,trigger,status,started_at,finished_at,error,parent_run_id'
+
+async function read<T>(what: string, q: (c: SupabaseClient) => PromiseLike<{ data: unknown; error: unknown }>): Promise<T | null> {
+  const c = db()
+  if (!c) return null
+  try {
+    const { data, error } = await q(c)
+    if (error) throw error
+    return data as T
+  } catch (e) { report(what, e); return null }
+}
+
+/** jobs rows whose key starts with "nightly." — a task added there shows up by itself. */
+export const listNightlyJobs = () => read<{ key: string; title: string | null }[]>('listNightlyJobs', c =>
+  c.from('jobs').select('key,title').like('key', 'nightly.%'))
+
+/** The latest umbrella runs (job_key 'nightly'), newest first. */
+export const listNightlyRuns = (limit = 10) => read<JobRunRow[]>('listNightlyRuns', c =>
+  c.from('job_runs').select(`${RUN_COLS},summary`).eq('job_key', 'nightly').order('started_at', { ascending: false }).limit(limit))
+
+/** Task runs under the given umbrella runs, without their (large) summaries. */
+export async function childRuns(parentIds: string[]): Promise<JobRunRow[] | null> {
+  if (!parentIds.length) return []
+  return read<JobRunRow[]>('childRuns', c => c.from('job_runs').select(RUN_COLS).in('parent_run_id', parentIds))
+}
+
+/** Each task's latest run, with its summary. One small query per key. */
+export async function latestTaskRuns(keys: string[]): Promise<JobRunRow[] | null> {
+  if (!db()) return null
+  const rows = await Promise.all(keys.map(k => read<JobRunRow | null>(`latestTaskRuns(${k})`, c =>
+    c.from('job_runs').select(`${RUN_COLS},summary`).eq('job_key', k).order('started_at', { ascending: false }).limit(1).maybeSingle())))
+  return rows.filter((r): r is JobRunRow => !!r)
+}
+
+/** What a run wrote, counted by time window: task routes record changes without a run id, so
+ *  change_events in [from, to] are the run's; theme files = distinct theme writes; snapshots =
+ *  rows linked to those writes. Edits people make inside the same minutes are counted too. */
+export async function runWindowCounts(from: string, to: string): Promise<{ changes: number; themeFiles: number; snapshots: number } | null> {
+  const c = db()
+  if (!c) return null
+  try {
+    const [all, writes] = await Promise.all([
+      c.from('change_events').select('id', { count: 'exact', head: true }).gte('occurred_at', from).lte('occurred_at', to),
+      c.from('change_events').select('id,target_id').eq('area', 'theme').eq('action', 'write').gte('occurred_at', from).lte('occurred_at', to),
+    ])
+    if (all.error) throw all.error
+    if (writes.error) throw writes.error
+    const rows = (writes.data ?? []) as { id: string; target_id: string }[]
+    let snapshots = 0
+    if (rows.length) {
+      const s = await c.from('snapshots').select('id', { count: 'exact', head: true }).in('change_id', rows.map(r => r.id))
+      if (s.error) throw s.error
+      snapshots = s.count ?? 0
+    }
+    return { changes: all.count ?? 0, themeFiles: new Set(rows.map(r => r.target_id)).size, snapshots }
+  } catch (e) { report('runWindowCounts', e); return null }
+}

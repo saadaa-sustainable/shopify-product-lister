@@ -1,12 +1,12 @@
-import { Home, Upload, Copy, Sparkles, Library, Palette, ImageIcon, Users, Settings, BadgePercent, ListTree, Menu, Boxes, Ruler, Package, Layers, History, type LucideIcon } from 'lucide-react'
+import { Home, Upload, Copy, Sparkles, Library, Palette, ImageIcon, Users, Settings, BadgePercent, ListTree, Menu, Boxes, Ruler, Package, Layers, History, AlarmClock, type LucideIcon } from 'lucide-react'
 import type { GlyphKind } from '@/components/kit/Glyph'
 
 export type NavId =
   | 'home' | 'changelog' | 'dashboard' | 'duplicate' | 'collections'
   | 'colors' | 'graphic' | 'customer-tagger' | 'prelaunch-pricing' | 'pdp-categories' | 'home-nav'
-  | 'product-master' | 'size-charts' | 'admin' | 'color-launch' | 'bundles' | 'subpages'
+  | 'product-master' | 'size-charts' | 'admin' | 'color-launch' | 'bundles' | 'subpages' | 'nightly'
 
-export const NAV_GROUPS = ['Home', 'Create', 'Catalog', 'Customers', 'Settings'] as const
+export const NAV_GROUPS = ['Home', 'Create', 'Catalog', 'Operations', 'Customers', 'Settings'] as const
 export type NavGroup = (typeof NAV_GROUPS)[number]
 
 export interface NavItem {
@@ -38,6 +38,7 @@ export const NAV_ITEMS: NavItem[] = [
   { href: '/size-charts',      label: 'Size Charts', id: 'size-charts',   roles: ['admin', 'uploader'],   group: 'Catalog',   icon: Ruler, glyph: 'ruler' },
   { href: '/bundles',          label: 'Bundles',     id: 'bundles',       roles: ['admin', 'uploader'],   group: 'Catalog',   icon: Package, glyph: 'box' },
   { href: '/subpages',         label: 'Sub-pages',   id: 'subpages',      roles: ['admin', 'uploader'],   group: 'Catalog',   icon: Layers, glyph: 'layers' },
+  { href: '/nightly',          label: 'Nightly jobs', id: 'nightly',      roles: ['admin', 'uploader'],   group: 'Operations', icon: AlarmClock, glyph: 'alarm' },
   { href: '/admin',           label: 'User Panel',    id: 'admin',           roles: ['admin'],                        group: 'Settings',  icon: Users, glyph: 'key' },
 ]
 
