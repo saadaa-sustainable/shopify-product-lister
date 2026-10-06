@@ -10,6 +10,7 @@ import { clientFromEnv } from '@/lib/shopify-client'
 import { readUploadHistory } from '@/lib/upload-history'
 import { readLaunchHistory } from '@/lib/color-launch-history'
 import { homeFacts, toolFact } from '@/lib/home-facts'
+import TonightPanel from '@/components/nightly/TonightPanel'
 
 export const dynamic = 'force-dynamic'
 
@@ -31,16 +32,14 @@ const DOES: Partial<Record<NavId, string>> = {
   'customer-tagger': 'Tags from order history, previewed first',
   admin: 'Who can sign in and what each role reaches',
   changelog: 'Every change the website team shipped',
+  nightly: 'What the 2:00 AM job ran and changed',
 }
 
 const GROUPS: { title: string; tone: string; has: (n: NavItem) => boolean }[] = [
   { title: 'Create and launch', tone: 'var(--k-tone-amber)', has: n => n.group === 'Create' },
   { title: 'Manage catalog', tone: 'var(--k-tone-green)', has: n => n.group === 'Catalog' },
-  { title: 'Operations', tone: 'var(--k-tone-violet)', has: n => n.group === 'Customers' || n.group === 'Settings' || n.id === 'changelog' },
+  { title: 'Operations', tone: 'var(--k-tone-violet)', has: n => n.group === 'Operations' || n.group === 'Customers' || n.group === 'Settings' || n.id === 'changelog' },
 ]
-
-/** The nightly job's tasks, in run order (app/api/cron/nightly; vercel.json cron 20:30 UTC). */
-const NIGHTLY = ['Size charts', 'Most Loved tabs', 'Discover map', 'Loox reviews', 'Shop All sub-pages', 'Broken Inventory']
 
 /** Resolves to null on error or after `ms`, so one slow source never blocks the page. */
 async function settle<T>(fn: () => Promise<T>, ms = 4000): Promise<T | null> {
@@ -173,21 +172,7 @@ export default async function HomePage() {
             )}
           </Panel>
 
-          <Panel id="tonight" className="scroll-mt-16" soft glyph="alarm" title="Tonight, 2:00 AM IST" sub={`Nightly job · ${NIGHTLY.length} tasks, one after another`}>
-            <ol className="m-0 flex list-none flex-col gap-2 p-0">
-              {NIGHTLY.map((t, i) => (
-                <li key={t} className="flex items-center gap-[10px] text-[13px] font-bold">
-                  <span className="inline-flex h-6 w-6 flex-none items-center justify-center rounded-full border-[1.6px] border-[var(--k-ink)] bg-[var(--k-paper)] text-[11px] font-extrabold">{i + 1}</span>
-                  {t}
-                  <span className="h-px flex-1 border-t-[1.5px] border-dotted border-[var(--k-line-hover)]" />
-                  {i === 0 && <span className="text-[11.5px] font-semibold text-[var(--k-mute-2)]">2:00 AM</span>}
-                </li>
-              ))}
-            </ol>
-            {can('/subpages') && (
-              <Link href="/subpages" className="mt-2 inline-flex min-h-[44px] items-center text-[13px] font-extrabold text-[var(--k-brown)] no-underline">See the nightly sub-page runs →</Link>
-            )}
-          </Panel>
+          <TonightPanel canOpen={can('/nightly')} />
         </aside>
       </div>
     </div>

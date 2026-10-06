@@ -70,8 +70,10 @@ export function NightlyJob({ run, className = '' }: { run: LastRun | null; class
             )}
           </>
         )}
-        <a href="#sync-history" className="-my-2.5 inline-flex min-h-11 items-center self-start text-[13px] font-semibold underline-offset-4 hover:underline focus-visible:outline-none focus-visible:ring-2 focus-visible:ring-[var(--ring)]"
-          style={{ color: 'var(--text-link)' }}>Run log ↓</a>
+        <div className="-my-2.5 flex flex-wrap gap-x-4">
+          <a href="#sync-history" className="inline-flex min-h-11 items-center text-[13px] font-semibold underline-offset-4 hover:underline focus-visible:outline-none focus-visible:ring-2 focus-visible:ring-[var(--ring)]" style={{ color: 'var(--text-link)' }}>Run log ↓</a>
+          <a href="/nightly" className="inline-flex min-h-11 items-center text-[13px] font-semibold underline-offset-4 hover:underline focus-visible:outline-none focus-visible:ring-2 focus-visible:ring-[var(--ring)]" style={{ color: 'var(--text-link)' }}>All nightly tasks →</a>
+        </div>
       </div>
     </section>
   )
