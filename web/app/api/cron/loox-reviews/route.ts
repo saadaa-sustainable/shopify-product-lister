@@ -1,5 +1,7 @@
 import { NextRequest, NextResponse } from 'next/server'
 import { clientFromEnv } from '@/lib/shopify-client'
+import { lastNextOffset } from '@/lib/lister-db'
+import { rotate } from '@/lib/rotate'
 
 export const runtime = 'nodejs'
 export const maxDuration = 300
@@ -20,6 +22,9 @@ const LOOX_API = 'https://api.loox.io/api/v1/store'
 const UA = 'saadaa-lister-cron'
 const CONCURRENCY = 5          // Loox rate limits at 429; five in flight stays under it
 const SAMPLE = 100             // newest reviews used for the average; the count is the API's own total
+// ponytail: ~200 s of Loox lookups per run (5 at a time) cannot cover every active product, so each run
+// starts where the last stopped (nextOffset, read from the Lister DB) and full coverage takes a few nights.
+const BUDGET_MS = 200_000
 
 type Product = { id: string; title: string }
 type Stats = { rating: number; count: number } | null
@@ -56,14 +61,14 @@ async function looxStats(storeId: string, key: string, gid: string): Promise<Sta
   return null
 }
 
-/** run `work` over `items`, `limit` at a time */
-async function pool<T, R>(items: T[], limit: number, work: (item: T) => Promise<R>): Promise<R[]> {
-  const out: R[] = new Array(items.length)
+/** run `work` over `items`, `limit` at a time; stops starting new items once `stopAt` has passed */
+async function pool<T, R>(items: T[], limit: number, stopAt: number, work: (item: T) => Promise<R>): Promise<R[]> {
+  const out: R[] = []
   let next = 0
   await Promise.all(Array.from({ length: Math.min(limit, items.length) }, async () => {
     for (;;) {
       const i = next++
-      if (i >= items.length) return
+      if (i >= items.length || Date.now() > stopAt) return
       out[i] = await work(items[i])
     }
   }))
@@ -83,8 +88,12 @@ export async function GET(req: NextRequest) {
 
   const started = Date.now()
   const client = clientFromEnv()
-  const products = await allProducts(client)
-  const stats = await pool(products, CONCURRENCY, p => looxStats(looxStore, looxKey, p.id).catch(() => null))
+  const all = await allProducts(client)
+  const q = req.nextUrl.searchParams.get('offset')
+  const offset = (q !== null ? Math.max(0, Number(q) || 0) : await lastNextOffset('nightly.loox_reviews')) % Math.max(all.length, 1)
+  const queue = rotate(all, offset)
+  const stats = await pool(queue, CONCURRENCY, started + BUDGET_MS, p => looxStats(looxStore, looxKey, p.id).catch(() => null))
+  const products = queue.slice(0, stats.length)   // only the ones actually checked this run
 
   const metafields: { ownerId: string; namespace: string; key: string; type: string; value: string }[] = []
   let withReviews = 0
@@ -110,6 +119,9 @@ export async function GET(req: NextRequest) {
   return NextResponse.json({
     ok: errors.length === 0,
     products: products.length,
+    activeProducts: all.length,
+    offset,
+    nextOffset: all.length ? (offset + products.length) % all.length : 0,
     withReviews,
     withoutReviews: products.length - withReviews,
     metafieldsWritten: metafields.length,

@@ -57,6 +57,21 @@ export async function finishRun(id: string | null, opts: { status: Exclude<RunSt
   } catch (e) { report(`finishRun(${id})`, e) }
 }
 
+/** `summary.nextOffset` of a job's latest finished run (0 when none / disabled) — lets a job that
+ *  cannot cover everything in one run continue where the last one stopped. */
+export async function lastNextOffset(jobKey: string): Promise<number> {
+  const c = db()
+  if (!c) return 0
+  try {
+    const { data, error } = await c.from('job_runs').select('summary')
+      .eq('job_key', jobKey).not('finished_at', 'is', null)
+      .order('started_at', { ascending: false }).limit(1).maybeSingle()
+    if (error) throw error
+    const n = Number((data as { summary?: { nextOffset?: unknown } } | null)?.summary?.nextOffset)
+    return Number.isFinite(n) && n > 0 ? Math.floor(n) : 0
+  } catch (e) { report(`lastNextOffset(${jobKey})`, e); return 0 }
+}
+
 export interface ChangeInput {
   area: string
   action: string
