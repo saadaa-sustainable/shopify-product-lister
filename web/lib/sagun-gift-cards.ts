@@ -38,6 +38,7 @@ export const LOOKBACK_DAYS = 7
 const MF = { namespace: 'custom', key: 'sagun_gift_card_id' }
 const BAD_FINANCIAL = new Set(['REFUNDED', 'PARTIALLY_REFUNDED', 'VOIDED'])
 export const PROGRAM = 'saadaa_sagun'
+const CONFLICT_TAG = /undeliver|\brto\b/i
 
 /** What the nightly needs from the program row. */
 export interface SagunConfig {
@@ -106,9 +107,10 @@ export function issueDecision(o: SagunOrder, minOrderValue = 0): { issue: true }
   if (o.cancelledAt) return no('cancelled')
   if (BAD_FINANCIAL.has(o.displayFinancialStatus ?? '')) return no('refunded')
   if (orderValue(o) < minOrderValue) return no('below-min-order')
-  // some orders carry both Delivered and Undelivered tags, so the fulfillment must confirm it too
+  // the Delivered tag is the signal (owner: tagging an order Delivered sends its card). Some orders carry
+  // both Delivered and Undelivered / RTO tags: those also need the fulfillment to say DELIVERED.
   if (!o.tags.includes(DELIVERED_TAG)) return no('no-delivered-tag')
-  if (!o.fulfillments.some(f => f.displayStatus === 'DELIVERED')) return no('not-delivered')
+  if (o.tags.some(t => CONFLICT_TAG.test(t)) && !o.fulfillments.some(f => f.displayStatus === 'DELIVERED')) return no('not-delivered')
   if (!o.customer) return no('no-customer')
   return { issue: true }
 }
@@ -153,6 +155,11 @@ async function ordersMatching(client: ShopifyClient, query: string): Promise<Sag
   }
 }
 
+async function orderById(client: ShopifyClient, id: string): Promise<SagunOrder | null> {
+  const d = await client.graphql<{ order: SagunOrder | null }>(`query($id: ID!) { order(id: $id) { ${ORDER_FIELDS} } }`, { id })
+  return d.order
+}
+
 type UserErrors = { field?: string[] | null; message: string }[]
 const errText = (e: UserErrors) => e.map(x => x.message).join('; ')
 
@@ -191,7 +198,7 @@ export interface SagunSummary {
 
 export async function runSagunGiftCards(
   client: ShopifyClient,
-  opts: { dry: boolean; actor: { name: string; role: string }; now?: Date; runId?: string | null },
+  opts: { dry: boolean; actor: { name: string; role: string }; now?: Date; runId?: string | null; /** this one order only (instant run), no card sync */ orderId?: string },
 ): Promise<SagunSummary> {
   const now = opts.now ?? new Date()
   const since = new Date(now.getTime() - LOOKBACK_DAYS * 86_400_000).toISOString()
@@ -200,13 +207,16 @@ export async function runSagunGiftCards(
   const hold = readFailed || cfg.status !== 'live'
   if (readFailed && !opts.dry) s.errors.push(`could not read the ${PROGRAM} program from the Lister DB — no cards issued tonight`)
   // events are history: none on dry runs (logGiftCardEvent is itself a no-op with the DB off)
-  const actor = opts.actor.role === 'system' ? 'nightly' : opts.actor.name
+  const actor = opts.actor.role === 'system' ? (opts.orderId ? 'instant' : 'nightly') : opts.actor.name
   const ev = (e: Omit<GiftCardEventInsert, 'program_id' | 'run_id' | 'actor'>) =>
     opts.dry ? Promise.resolve() : logGiftCardEvent({ program_id: cfg.programId, run_id: opts.runId ?? null, actor, ...e })
   const cardRow = (c: RawCard) => ({ ...toGiftCardInsert(c, [], todayIST(now), new Date()), program_id: cfg.programId, source: 'program' })
 
   // ── Issue. The search only narrows (tags can lag); issueDecision re-checks every rule.
-  const candidates = await ordersMatching(client, `tag:${DELIVERED_TAG} -tag:${SENT_TAG} updated_at:>='${since}' created_at:>=${SAGUN_START}`)
+  const one = opts.orderId ? await orderById(client, opts.orderId) : null
+  const candidates = opts.orderId
+    ? (one && one.tags.includes(DELIVERED_TAG) && !one.tags.includes(SENT_TAG) ? [one] : [])
+    : await ordersMatching(client, `tag:${DELIVERED_TAG} -tag:${SENT_TAG} updated_at:>='${since}' created_at:>=${SAGUN_START}`)
   s.scanned.issue = candidates.length
   for (const o of candidates.filter(c => hasSagunLine(c, cfg.productIds))) {
     s.sagunOrders++
@@ -295,7 +305,9 @@ export async function runSagunGiftCards(
   }
 
   // ── Revoke (whatever the program status: a card already out must go off on refund)
-  const sent = await ordersMatching(client, `tag:${SENT_TAG} -tag:${REVOKED_TAG} updated_at:>='${since}'`)
+  const sent = opts.orderId
+    ? (one && one.tags.includes(SENT_TAG) && !one.tags.includes(REVOKED_TAG) ? [one] : [])
+    : await ordersMatching(client, `tag:${SENT_TAG} -tag:${REVOKED_TAG} updated_at:>='${since}'`)
   s.scanned.revoke = sent.length
   for (const o of sent.filter(revokeDecision)) {
     const id = o.metafield?.value ?? null
@@ -336,7 +348,7 @@ export async function runSagunGiftCards(
   }
 
   // ── Mirror every store gift card into gift_cards (Lister DB only; nothing is written to Shopify)
-  if (!opts.dry && listerDbEnabled()) {
+  if (!opts.dry && !opts.orderId && listerDbEnabled()) {
     const programs = await listPrograms()
     try {
       s.sync = programs ? await syncGiftCards(client, programs, { now, runId: opts.runId }) : { cards: 0, upserted: 0, events: 0, error: 'programs unreadable' }

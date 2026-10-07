@@ -1,5 +1,5 @@
 import { NextResponse } from 'next/server'
-import { closeStaleRuns, finishRun, startRun } from '@/lib/lister-db'
+import { closeStaleRuns, finishRun, jobEnabled, startRun } from '@/lib/lister-db'
 import { sendEmail } from '@/lib/email'
 import { readBody, taskBase } from '@/lib/nightly-tasks'
 
@@ -84,6 +84,7 @@ export async function GET(req: Request) {
   const nightlyId = await startRun('nightly', { trigger })
 
   async function tracked(jobKey: string, task: (runId: string | null) => Promise<TaskResult>): Promise<TaskResult> {
+    if (!(await jobEnabled(`nightly.${jobKey}`))) return { ok: true, skipped: 'switched off (jobs.enabled = false)' }
     const runId = await startRun(`nightly.${jobKey}`, { trigger, parentId: nightlyId })
     const result = await task(runId)
     await finishRun(runId, { status: result.ok ? 'ok' : 'failed', summary: result, error: result.ok ? null : String(result.error ?? 'failed') })
