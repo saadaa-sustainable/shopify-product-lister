@@ -420,7 +420,7 @@ function StatsStrip({ entries, now, layout }: { entries: ChangelogEntry[]; now: 
 
 function Row({ e, selected, onOpen, i, last, compact }: { e: ChangelogEntry; selected: boolean; onOpen: () => void; i: number; last: boolean; compact: boolean }) {
   const impact = firstLine(e.impact)
-  const { title, summary } = splitTitle(e.description)
+  const { title, summary } = e.cleanTitle ? { title: e.cleanTitle, summary: e.cleanSummary } : splitTitle(e.description)
   const sub = firstLine(summary)
   const hue = pageHue(e.pageLabel)
   const state = selected

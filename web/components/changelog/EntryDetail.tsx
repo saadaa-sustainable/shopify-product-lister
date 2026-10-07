@@ -97,7 +97,7 @@ function SideCard({ label, text, after }: { label: string; text: string; after?:
  * sheet header and makes the sheet link a full-width button.
  */
 export function EntryDetail({ entry, sheetId, inDialog, phone }: { entry: ChangelogEntry; sheetId: string; inDialog?: boolean; phone?: boolean }) {
-  const { title, summary } = splitTitle(entry.description)
+  const { title, summary } = entry.cleanTitle ? { title: entry.cleanTitle, summary: entry.cleanSummary } : splitTitle(entry.description)
   const Heading = inDialog ? Dialog.Title : 'h2'
   const meta = [
     entry.reportedOn && entry.reportedOn !== entry.day ? `Reported ${dayLabel(entry.reportedOn)}` : '',

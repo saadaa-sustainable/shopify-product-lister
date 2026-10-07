@@ -83,6 +83,7 @@ export async function logChange(
 ): Promise<void> {
   if (opts?.history) scheduleHistory(userName, role, action, details, opts.history)
   scheduleDb(userName, role, action, details, opts)
+  scheduleMaster(userName, action, details, opts)
   const creds   = await loadCredentials()
   const sheetId = process.env.GOOGLE_SHEET_ID
   if (!creds || !sheetId) return
@@ -175,6 +176,22 @@ function scheduleDb(userName: string, role: string, action: string, details: str
       },
       actor: { label: userName || 'unknown' },
     })
+  }
+  try { after(run) } catch { void run() }
+}
+
+/**
+ * Site-changing actions are also mirrored into the website team's "Master Change Log 2.0" sheet
+ * (lib/master-change-log — spec ~/Documents/standards/MASTER-CHANGE-LOG.md), after the response
+ * like the page history. Skipped actions (sign-ins, drafts, single-image edits) stay Lister-only.
+ */
+function scheduleMaster(userName: string, action: string, details: string, opts?: Parameters<typeof logChange>[4]): void {
+  const run = async () => {
+    const { isSiteChange, masterRow, appendMasterChange } = await import('@/lib/master-change-log')
+    if (!isSiteChange(action)) return
+    const creds = await loadCredentials()
+    if (!creds) return
+    await appendMasterChange(creds, masterRow({ at: new Date(), by: userName, action, details, area: opts?.history?.area, before: opts?.db?.before, after: opts?.db?.after }))
   }
   try { after(run) } catch { void run() }
 }
