@@ -41,6 +41,14 @@ export interface ChangelogEntry {
   doc: { label: string; url: string } | null
   /** The Time cell is often a HYPERLINK to the code change. */
   codeUrl: string
+  /** Clean columns N–U (shared spec ~/Documents/standards/MASTER-CHANGE-LOG.md); '' on rows not cleaned yet. */
+  type: string
+  cleanTitle: string
+  cleanSummary: string
+  version: string
+  styleCodes: string[]
+  visibility: string
+  madeIn: string
 }
 
 const IST = 330 * 60_000
@@ -93,7 +101,7 @@ export function hyperlinkOf(raw: unknown): { url: string; label: string } | null
 const isUrl = (s: string) => /^https?:\/\//i.test(s)
 
 /**
- * Sheet values (A1:M, formatted, header in row 1) → entries, newest first.
+ * Sheet values (A1:U, formatted, header in row 1) → entries, newest first. N–U are the clean columns.
  * `links` are the same sheet's Time (C) and Doc (M) columns read as formulas, so HYPERLINK targets
  * survive; both are optional.
  */
@@ -130,6 +138,13 @@ export function normaliseRows(values: unknown[][], links: { time?: unknown[][]; 
       after: text(r[11]),
       doc: docLabel || docUrl ? { label, url: docUrl } : null,
       codeUrl: hyperlinkOf(links.time?.[i]?.[0])?.url ?? '',
+      type: oneLine(r[13]),
+      cleanTitle: oneLine(r[14]),
+      cleanSummary: text(r[15]),
+      version: oneLine(r[16]),
+      styleCodes: oneLine(r[17]).split(/\s*,\s*/).filter(Boolean),
+      visibility: oneLine(r[18]),
+      madeIn: oneLine(r[19]),
     })
   }
   // A person's name typed into Page / Module is a mis-entry, so labels need everyone in column H first.

@@ -31,7 +31,7 @@ export async function GET() {
     const tab = `'${MASTER_CHANGELOG_TAB}'`
     // Time (C) and Doc (M) are often =HYPERLINK(...) cells: read them again as formulas to keep the links.
     const [shown, formulas] = await Promise.all([
-      sheets.spreadsheets.values.get({ spreadsheetId: sheetId, range: `${tab}!A1:M` }),
+      sheets.spreadsheets.values.get({ spreadsheetId: sheetId, range: `${tab}!A1:U` }),
       sheets.spreadsheets.values.batchGet({ spreadsheetId: sheetId, ranges: [`${tab}!C1:C`, `${tab}!M1:M`], valueRenderOption: 'FORMULA' }),
     ])
     const [time, doc] = formulas.data.valueRanges ?? []
