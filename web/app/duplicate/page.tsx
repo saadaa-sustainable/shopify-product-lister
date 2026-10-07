@@ -12,6 +12,8 @@ import { ProductFilter } from '@/components/duplicate/ProductFilter'
 import { PageHero } from '@/components/kit'
 import { cdnImg } from '@/lib/cdn'
 import { DuplicatorView } from '@/components/duplicate/DuplicatorView'
+import { AbArt, AbCopyView } from '@/components/duplicate/AbCopyView'
+import type { AbProduct } from '@/lib/ab-copy'
 import type { FilterRule, Product, TransformSettings, DuplicateBatch } from '@/components/duplicate/types'
 
 // ─── Constants ──────────────────────────────────────────────────────────────
@@ -60,10 +62,19 @@ function CopyArt({ product, urlSuffix, copies }: { product: Product; urlSuffix: 
 export default function DuplicatePage() {
   const toast = useToast()
   const router = useRouter()
+  // Copy type: 'price' (price test copy) or 'ab' (A/B test copy, ?mode=ab).
+  const [mode, setMode] = useState<'price' | 'ab'>('price')
+  const [abHero, setAbHero] = useState<AbProduct | null>(null)
   // Old deep link: /duplicate?mode=color-launch now lives at /color-launch.
   useEffect(() => {
-    if (new URLSearchParams(window.location.search).get('mode') === 'color-launch') router.replace('/color-launch')
+    const m = new URLSearchParams(window.location.search).get('mode')
+    if (m === 'color-launch') router.replace('/color-launch')
+    else if (m === 'ab') setMode('ab')
   }, [router])
+  const pickMode = (m: 'price' | 'ab') => {
+    setMode(m)
+    window.history.replaceState(null, '', m === 'ab' ? '?mode=ab' : window.location.pathname)
+  }
 
   // ── Shared: filters + search ──
   const [filters, setFilters] = useState<FilterRule[]>([
@@ -264,10 +275,27 @@ export default function DuplicatePage() {
         glyph="copy"
         kicker="Create · Duplicate"
         title="Duplicate products"
-        text="Find a family, tick the products, and clone them as drafts with a new suffix, tag and price. Every batch writes its old → new URLs to its own sheet tab."
-        art={heroProduct?.image ? <CopyArt product={heroProduct} urlSuffix={transform.urlSuffix} copies={Math.max(1, selected.size)} /> : undefined}
+        text={mode === 'ab'
+          ? 'A/B test copy makes a hidden twin of a live product on another PDP template. Shoppers only reach it through its own link, so ads can split traffic between the two pages.'
+          : 'Find a family, tick the products, and clone them as drafts with a new suffix, tag and price. Every batch writes its old → new URLs to its own sheet tab.'}
+        actions={
+          <div className="k-seg" role="tablist" aria-label="Copy type">
+            {([['price', 'Price test copy'], ['ab', 'A/B test copy']] as const).map(([m, label]) => (
+              <button key={m} type="button" role="tab" aria-selected={mode === m} className={mode === m ? 'on' : ''} onClick={() => pickMode(m)}>{label}</button>
+            ))}
+          </div>
+        }
+        art={mode === 'ab'
+          ? (abHero?.image ? <AbArt image={abHero.image} title={abHero.title} /> : undefined)
+          : (heroProduct?.image ? <CopyArt product={heroProduct} urlSuffix={transform.urlSuffix} copies={Math.max(1, selected.size)} /> : undefined)}
       />
 
+      {/* Both modes stay mounted so switching keeps each one's search and selection. */}
+      <div hidden={mode !== 'ab'} className="space-y-6">
+        <AbCopyView onHero={setAbHero} />
+      </div>
+
+      <div hidden={mode !== 'price'} className="space-y-6">
       <ProductFilter
           filters={filters}
           loading={loading}
@@ -301,6 +329,7 @@ export default function DuplicatePage() {
           onConfigureSubmit={openConfirm}
           onOpenBatch={openBatchModal}
         />
+      </div>
 
       {/* ─── Duplicator confirm modal ─── */}
       <Modal open={showConfirm} onClose={() => setShowConfirm(false)} title="Confirm Duplicate">

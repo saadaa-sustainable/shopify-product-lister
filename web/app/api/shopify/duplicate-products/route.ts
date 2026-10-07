@@ -2,10 +2,12 @@ import { NextRequest, NextResponse } from 'next/server'
 import { clientFromEnv } from '@/lib/shopify-client'
 import { getSessionUser } from '@/lib/auth'
 import { logChange } from '@/lib/change-log'
+import { createAbCopies } from '@/lib/ab-copy'
 import path from 'path'
 import fs from 'fs'
 
 export const runtime = 'nodejs'
+export const maxDuration = 300
 
 interface TransformSettings {
   titleSuffix: string
@@ -16,6 +18,8 @@ interface TransformSettings {
 }
 
 interface RequestBody {
+  /** 'ab' = A/B test copy (lib/ab-copy.ts); anything else = the price test copy below. */
+  mode?: 'price' | 'ab'
   productIds: string[]
   transform?: TransformSettings
   sheetTabName?: string
@@ -76,6 +80,23 @@ export async function POST(req: NextRequest) {
 
   if (productIds.length > 50) {
     return NextResponse.json({ error: 'Maximum 50 products per request' }, { status: 400 })
+  }
+
+  if (body.mode === 'ab') {
+    try {
+      const results = await createAbCopies(clientFromEnv(), productIds)
+      const ok = results.filter(r => r.ok)
+      logChange(
+        caller?.name ?? 'Unknown',
+        caller?.role ?? '',
+        'Product Duplicate (A/B copy)',
+        `${ok.length}/${results.length} A/B copies created (${results.length - ok.length} failed)` +
+          (ok.length ? ` · ${ok.map(r => r.copyUrl).join(', ')}` : ''),
+      )
+      return NextResponse.json({ results })
+    } catch (e) {
+      return NextResponse.json({ error: e instanceof Error ? e.message : 'A/B copy failed' }, { status: 500 })
+    }
   }
 
   if (sheetTabName) {
