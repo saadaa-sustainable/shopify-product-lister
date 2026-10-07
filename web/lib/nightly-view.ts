@@ -45,6 +45,11 @@ export const TASK_META: Record<string, TaskMeta> = {
     does: 'Tags products with half their sizes sold out (some still left), untags recovered ones, and orders the collection goodbye edition first, best-selling within.',
     writes: 'broken-inventory product tag + Broken Inventory collection order',
   },
+  'nightly.sagun_gift_cards': {
+    title: 'Saadaa Sagun gift cards', short: 'Sagun gift cards',
+    does: 'Issues the ₹500 Saadaa Sagun gift card (60 days, emailed by Shopify) on delivered orders with the GoKwik freebie line, and deactivates it on orders cancelled or refunded since.',
+    writes: 'gift cards + sagun-gc-sent / sagun-gc-revoked order tags + custom.sagun_gift_card_id',
+  },
   'nightly.ab-stock-sync': {
     title: 'A/B test copies stock', short: 'A/B copies stock',
     does: 'Runs after the other tasks: copies each original’s per-size stock onto its hidden A/B test copy (the -2 product), so B never sells what A does not have.',
@@ -175,6 +180,13 @@ export function taskLine(key: string, summary: unknown, state: RunState, error?:
     case 'nightly.broken_inventory': {
       const b = num(s.broken)
       return b === null ? 'Done' : `${plural(b, 'product')} broken · +${arr(s.added).length} / −${arr(s.removed).length}${s.reordered ? ' · re-sorted' : ''}`
+    }
+    case 'nightly.sagun_gift_cards': {
+      const issued = arr(s.issued).length, revoked = arr(s.revoked).length
+      if (!Array.isArray(s.issued)) return 'Done'
+      const skipped = Object.entries(obj(s.skipped)).map(([k, v]) => `${k.replace(/-/g, ' ')} ${arr(v).length}`).join(', ')
+      const used = arr(s.usedBeforeRefund).length
+      return [`Issued ${n(issued)}`, `revoked ${n(revoked)}`, used && `${n(used)} used before refund`, skipped && `skipped: ${skipped}`].filter(Boolean).join(' · ')
     }
     case 'nightly.ab-stock-sync': {
       const c = num(s.copies), u = num(s.updated)

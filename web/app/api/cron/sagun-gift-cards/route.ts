@@ -1,0 +1,36 @@
+import { NextRequest, NextResponse } from 'next/server'
+import { clientFromEnv } from '@/lib/shopify-client'
+import { getSessionUser } from '@/lib/auth'
+import { isCronRequest } from '@/proxy'
+import { runSagunGiftCards } from '@/lib/sagun-gift-cards'
+
+export const runtime = 'nodejs'
+export const maxDuration = 300
+export const dynamic = 'force-dynamic'
+
+/** Saadaa Sagun ₹500 gift cards (lib/sagun-gift-cards): issue after delivery, revoke on cancel/refund.
+ *  GET is always a dry run (what WOULD be issued / revoked) — any signed-in member or the cron key.
+ *  POST writes — an admin, or the nightly job (x-cron-key); body { action: 'preview' } is a dry run. */
+
+async function handle(req: NextRequest, dry: boolean) {
+  const isCron = isCronRequest(req)
+  const sessionUser = await getSessionUser()
+  if (!sessionUser && !isCron) return NextResponse.json({ error: 'Unauthorized' }, { status: 401 })
+  if (!dry && !isCron && sessionUser?.role !== 'admin') return NextResponse.json({ error: 'Forbidden' }, { status: 403 })
+  const actor = sessionUser ?? { name: 'Nightly job', role: 'system' }
+  try {
+    const r = await runSagunGiftCards(clientFromEnv(), { dry, actor })
+    return NextResponse.json({ ...r, ...(r.ok ? {} : { error: r.errors.join('; ').slice(0, 500) }) }, { status: r.ok ? 200 : 500 })
+  } catch (e) {
+    return NextResponse.json({ ok: false, error: e instanceof Error ? e.message : String(e) }, { status: 500 })
+  }
+}
+
+export async function GET(req: NextRequest) {
+  return handle(req, true)
+}
+
+export async function POST(req: NextRequest) {
+  const body = (await req.json().catch(() => ({}))) as { action?: unknown }
+  return handle(req, body.action === 'preview')
+}

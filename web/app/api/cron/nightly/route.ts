@@ -25,7 +25,9 @@ export const maxDuration = 300
  *  6. broken-inventory `publish` — tags products with half their sizes sold out (but some left)
  *     `broken-inventory`, untags recovered ones, and orders the Broken Inventory collection
  *     goodbye_edition first, best-selling within.
- *  7. ab-copies `sync` — runs after the others: copies each original's per-size stock onto its
+ *  7. sagun-gift-cards — issues the Saadaa Sagun ₹500 gift card on delivered orders that carry the
+ *     GoKwik freebie line, and deactivates it on orders cancelled / refunded since (lib/sagun-gift-cards).
+ *  8. ab-copies `sync` — runs after the others: copies each original's per-size stock onto its
  *     A/B test copy (`<handle>-2`, tagged ab-hide). It gets what is left of the time budget.
  *
  *  The tasks are independent: one failing must not skip the others, so all run and all report.
@@ -84,18 +86,19 @@ export async function GET(req: Request) {
     return result
   }
 
-  const [sizeCharts, tabs, discover, reviews, subpages, brokenInventory] = await Promise.all([
+  const [sizeCharts, tabs, discover, reviews, subpages, brokenInventory, sagunGiftCards] = await Promise.all([
     tracked('size_charts', () => run('/api/shopify/size-charts', 'reapply')),
     tracked('most_loved_tabs', () => run('/api/shopify/most-loved-tabs', 'publish')),
     tracked('discover_map', () => run('/api/shopify/discover-map', 'publish')),
     tracked('loox_reviews', () => runGet('/api/cron/loox-reviews')),
     tracked('subpages', () => run('/api/shopify/subpage-snapshots', 'publish')),
     tracked('broken_inventory', () => run('/api/shopify/broken-inventory', 'publish')),
+    tracked('sagun_gift_cards', () => run('/api/cron/sagun-gift-cards', 'run')),
   ])
   // After the others (so it copies tonight's settled stock), inside the same abort budget.
   const abStockSync = await tracked('ab-stock-sync', () => run('/api/shopify/ab-copies', 'sync', Math.max(1000, TASK_TIMEOUT_MS - (Date.now() - t0))))
 
-  const tasks = { size_charts: sizeCharts, most_loved_tabs: tabs, discover_map: discover, loox_reviews: reviews, subpages, broken_inventory: brokenInventory, ab_stock_sync: abStockSync }
+  const tasks = { size_charts: sizeCharts, most_loved_tabs: tabs, discover_map: discover, loox_reviews: reviews, subpages, broken_inventory: brokenInventory, sagun_gift_cards: sagunGiftCards, ab_stock_sync: abStockSync }
   const failed = Object.entries(tasks).filter(([, r]) => !r.ok)
   const allOk = failed.length === 0
   await finishRun(nightlyId, {
@@ -113,5 +116,5 @@ export async function GET(req: Request) {
     )
     if (!sent) console.error('[nightly] failure alert email was not sent (GOOGLE_APPS_SCRIPT_EMAIL_URL unset or send failed)')
   }
-  return NextResponse.json({ ranAt: new Date().toISOString(), sizeCharts, tabs, discover, reviews, subpages, brokenInventory, abStockSync }, { status: allOk ? 200 : 502 })
+  return NextResponse.json({ ranAt: new Date().toISOString(), sizeCharts, tabs, discover, reviews, subpages, brokenInventory, sagunGiftCards, abStockSync }, { status: allOk ? 200 : 502 })
 }
