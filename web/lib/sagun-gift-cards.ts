@@ -119,6 +119,17 @@ export function issueDecision(o: SagunOrder, minOrderValue = 0): { issue: true }
 export const revokeDecision = (o: SagunOrder) =>
   o.tags.includes(SENT_TAG) && !o.tags.includes(REVOKED_TAG) && (!!o.cancelledAt || BAD_FINANCIAL.has(o.displayFinancialStatus ?? ''))
 
+const REASON_TEXT: Record<string, string> = { cancelled: 'order cancelled', refunded: 'order refunded', partially_refunded: 'order partly refunded', voided: 'payment voided' }
+
+/** The card's note once it is turned off: the old note + "Turned off 07 Oct 2026 — order cancelled".
+ *  null when the note already says so (a re-run must not stack reasons). */
+export function revokeNote(old: string | null, reason: string, now: Date, used = 0): string | null {
+  if ((old ?? '').includes('Turned off')) return null
+  const day = new Date(now.getTime() + 330 * 60_000).toLocaleDateString('en-GB', { day: '2-digit', month: 'short', year: 'numeric', timeZone: 'UTC' })
+  const why = REASON_TEXT[reason] ?? `order ${reason.replace(/_/g, ' ')}`
+  return `${old ? `${old.trim()} · ` : ''}Turned off ${day} — ${why}${used > 0 ? ` (₹${used} used before)` : ''}`
+}
+
 /** Today in IST + `days`, as YYYY-MM-DD. */
 export function expiresOnIST(now: Date, days = VALID_DAYS): string {
   const ist = new Date(now.getTime() + 330 * 60_000)
@@ -193,6 +204,8 @@ export interface SagunSummary {
   sync?: SyncSummary
   usedBeforeRefund: string[]
   notifyFailed: string[]
+  /** Cards turned off whose note (the reason) could not be written. */
+  noteFailed: string[]
   errors: string[]
 }
 
@@ -203,7 +216,7 @@ export async function runSagunGiftCards(
   const now = opts.now ?? new Date()
   const since = new Date(now.getTime() - LOOKBACK_DAYS * 86_400_000).toISOString()
   const { cfg, readFailed } = await loadSagunConfig()
-  const s: SagunSummary = { ok: true, dry: opts.dry, scanned: { issue: 0, revoke: 0 }, sagunOrders: 0, issued: [], alreadyClaimed: [], revoked: [], skipped: {}, program: { status: cfg.status, fromDb: !!cfg.programId }, held: [], usedBeforeRefund: [], notifyFailed: [], errors: [] }
+  const s: SagunSummary = { ok: true, dry: opts.dry, scanned: { issue: 0, revoke: 0 }, sagunOrders: 0, issued: [], alreadyClaimed: [], revoked: [], skipped: {}, program: { status: cfg.status, fromDb: !!cfg.programId }, held: [], usedBeforeRefund: [], notifyFailed: [], noteFailed: [], errors: [] }
   const hold = readFailed || cfg.status !== 'live'
   if (readFailed && !opts.dry) s.errors.push(`could not read the ${PROGRAM} program from the Lister DB — no cards issued tonight`)
   // events are history: none on dry runs (logGiftCardEvent is itself a no-op with the DB off)
@@ -238,7 +251,7 @@ export async function runSagunGiftCards(
     const claim = await claimGiftCard({
       program: PROGRAM, program_id: cfg.programId, order_gid: o.id, order_name: o.name, customer_gid: row.input.customerId,
       amount: cfg.amount, expires_on: row.input.expiresOn ?? null, run_id: opts.runId ?? null,
-    })
+    }, actor)
     if (claim === 'taken') {
       s.issued.pop(); s.alreadyClaimed.push(o.name)
       await ev({ event: 'skipped', meta: { order: o.name, orderGid: o.id, reason: 'already-claimed' } })
@@ -284,21 +297,14 @@ export async function runSagunGiftCards(
       await ev({ event: 'failed', gift_card_id: giftCardId, gift_card_order_id: orderRow, meta: { order: o.name, reason: 'tagging-failed' } })
       break
     }
-    if (cfg.notify) {
-      // giftCardCreate has no notify flag in this API version; this sends Shopify's gift card email
-      const n = await client.graphql<{ giftCardSendNotificationToCustomer: { userErrors: UserErrors } }>(
-        `mutation($id: ID!) { giftCardSendNotificationToCustomer(id: $id) { userErrors { field message } } }`, { id: gc.id })
-        .catch(e => ({ giftCardSendNotificationToCustomer: { userErrors: [{ message: String(e) }] } }))
-      row.notified = !n.giftCardSendNotificationToCustomer.userErrors.length
-      if (!row.notified) {
-        s.notifyFailed.push(`${o.name}: ${errText(n.giftCardSendNotificationToCustomer.userErrors)}`)
-        await ev({ event: 'failed', gift_card_id: giftCardId, gift_card_order_id: orderRow, meta: { order: o.name, reason: 'email-failed' } })
-      } else if (ledger) {
-        await updateGiftCardOrder(PROGRAM, o.id, { notified: true })
-        await upsertGiftCards([{ ...card, notified_at: new Date().toISOString() }])
-        await ev({ event: 'emailed', gift_card_id: giftCardId, gift_card_order_id: orderRow, meta: { order: o.name } })
-      }
-    } else row.notified = false
+    // Shopify emails the card itself when giftCardCreate carries a customerId (test order #1569849 got two
+    // emails while Lister also called giftCardSendNotificationToCustomer), so nothing more is sent here.
+    row.notified = true
+    if (ledger) {
+      await updateGiftCardOrder(PROGRAM, o.id, { notified: true })
+      await upsertGiftCards([{ ...card, notified_at: new Date().toISOString() }])
+      await ev({ event: 'emailed', gift_card_id: giftCardId, gift_card_order_id: orderRow, meta: { order: o.name, by: 'shopify' } })
+    }
     await logChange(opts.actor.name, opts.actor.role, 'Sagun gift card issued',
       `₹${cfg.amount} gift card ${gc.id} for order ${o.name} (customer ${row.input.customerId}, expires ${row.input.expiresOn ?? 'never'})${row.notified ? '' : ' — email NOT sent'}`,
       { entryType: 'New Addition', db: { after: { order: o.name, orderId: o.id, giftCardId: gc.id, ...row.input, notified: row.notified } }, runId: opts.runId })
@@ -329,6 +335,14 @@ export async function runSagunGiftCards(
       }
       await tagOrder(client, o.id, REVOKED_TAG)
       const reason = o.cancelledAt ? 'cancelled' : (o.displayFinancialStatus ?? 'refunded').toLowerCase()
+      // Shopify's gift card timeline takes no app comments, so the reason goes on the card's note (Notes panel)
+      const note = revokeNote(g.giftCard.note, reason, now, Number(g.giftCard.initialValue.amount) - Number(g.giftCard.balance.amount))
+      if (note) {
+        const u = await client.graphql<{ giftCardUpdate: { userErrors: UserErrors } }>(
+          `mutation($id: ID!, $input: GiftCardUpdateInput!) { giftCardUpdate(id: $id, input: $input) { userErrors { field message } } }`, { id, input: { note } })
+          .catch(e => ({ giftCardUpdate: { userErrors: [{ message: String(e) }] } }))
+        if (u.giftCardUpdate.userErrors.length) s.noteFailed.push(`${o.name}: ${errText(u.giftCardUpdate.userErrors)}`)
+      }
       const at = new Date().toISOString()
       const giftCardId = (await upsertGiftCards([{ ...cardRow(g.giftCard), status: 'disabled', disabled_at: g.giftCard.deactivatedAt ?? at, disabled_reason: reason }]))?.get(id) ?? null
       // no row for cards issued before the ledger existed: the update then matches nothing

@@ -1,4 +1,5 @@
-import { expiresOnIST, giftCardInput, hasSagunLine, issueDecision, revokeDecision, SAGUN_PRODUCT_ID, type SagunOrder } from '../sagun-gift-cards'
+import {
+  revokeNote, expiresOnIST, giftCardInput, hasSagunLine, issueDecision, revokeDecision, SAGUN_PRODUCT_ID, type SagunOrder } from '../sagun-gift-cards'
 import { taskLine } from '../nightly-view'
 import { isSiteChange } from '../master-change-log'
 
@@ -79,5 +80,12 @@ describe('Sagun gift cards', () => {
       .toBe('Issued 2 · revoked 1 · 1 used before refund · skipped: not delivered 2, cancelled 1')
     expect(taskLine('nightly.sagun_gift_cards', { issued: [], revoked: [], skipped: {} }, 'ok')).toBe('Issued 0 · revoked 0')
     expect(isSiteChange('Sagun gift card issued')).toBe(false)
+  })
+
+  it('turned-off note: reason appended once', () => {
+    const now = new Date('2026-10-07T17:30:00Z')
+    expect(revokeNote('Saadaa Sagun ₹500 for order #1569849', 'cancelled', now)).toBe('Saadaa Sagun ₹500 for order #1569849 · Turned off 07 Oct 2026 — order cancelled')
+    expect(revokeNote(null, 'partially_refunded', now, 200)).toBe('Turned off 07 Oct 2026 — order partly refunded (₹200 used before)')
+    expect(revokeNote('x · Turned off 07 Oct 2026 — order cancelled', 'refunded', now)).toBeNull()
   })
 })

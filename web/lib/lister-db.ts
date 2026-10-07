@@ -425,7 +425,7 @@ export type GiftCardEventInsert = T['gift_card_events']['Insert']
  *  already claimed this order (skip) · 'error' = DB on but the lock failed (do not issue). A 'failed' row
  *  (Shopify refused the card) is re-claimed, so a refused order is retried next night; an 'issuing' row
  *  (reply lost) never is — a human checks it in Shopify. A claim also writes its 'claimed' event. */
-export async function claimGiftCard(row: T['gift_card_orders']['Insert']): Promise<'off' | 'claimed' | 'taken' | 'error'> {
+export async function claimGiftCard(row: T['gift_card_orders']['Insert'], actor = 'nightly'): Promise<'off' | 'claimed' | 'taken' | 'error'> {
   const c = db()
   if (!c) return 'off'
   try {
@@ -441,7 +441,7 @@ export async function claimGiftCard(row: T['gift_card_orders']['Insert']): Promi
       id = retry.data[0]?.id
     }
     if (!id) return 'taken'
-    await logGiftCardEvent({ event: 'claimed', program_id: row.program_id ?? null, gift_card_order_id: id, amount: row.amount ?? null, run_id: row.run_id ?? null, meta: { order: row.order_name } })
+    await logGiftCardEvent({ event: 'claimed', program_id: row.program_id ?? null, gift_card_order_id: id, amount: row.amount ?? null, run_id: row.run_id ?? null, actor, meta: { order: row.order_name } })
     return 'claimed'
   } catch (e) { report(`claimGiftCard(${row.order_name})`, e); return 'error' }
 }
