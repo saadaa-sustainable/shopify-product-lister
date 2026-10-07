@@ -25,6 +25,8 @@ export const maxDuration = 300
  *  6. broken-inventory `publish` — tags products with half their sizes sold out (but some left)
  *     `broken-inventory`, untags recovered ones, and orders the Broken Inventory collection
  *     goodbye_edition first, best-selling within.
+ *  7. ab-copies `sync` — runs after the others: copies each original's per-size stock onto its
+ *     A/B test copy (`<handle>-2`, tagged ab-hide). It gets what is left of the time budget.
  *
  *  The tasks are independent: one failing must not skip the others, so all run and all report.
  *  Vercel Cron can only issue a GET, so this hands off to the real endpoints with the shared secret.
@@ -54,20 +56,21 @@ export async function GET(req: Request) {
   // domain instead (not protected); fall back to req.url locally.
   const base = taskBase(req.url)
 
-  async function call(path: string, init: RequestInit): Promise<TaskResult> {
+  const t0 = Date.now()
+  async function call(path: string, init: RequestInit, timeoutMs = TASK_TIMEOUT_MS): Promise<TaskResult> {
     try {
       // abort before the 300 s function limit so the run is always recorded (and alerted)
-      const r = await fetch(new URL(path, base), { ...init, signal: AbortSignal.timeout(TASK_TIMEOUT_MS) })
+      const r = await fetch(new URL(path, base), { ...init, signal: AbortSignal.timeout(timeoutMs) })
       return { ok: r.ok, ...(await readBody(r)) }
     } catch (e) {
       return { ok: false, error: e instanceof Error ? e.message : String(e) }
     }
   }
-  const run = (path: string, action: string) => call(path, {
+  const run = (path: string, action: string, timeoutMs?: number) => call(path, {
     method: 'POST',
     headers: { 'Content-Type': 'application/json', 'x-cron-key': secret! },
     body: JSON.stringify({ action }),
-  })
+  }, timeoutMs)
   // loox-reviews only answers GET (it is its own scheduled-style endpoint), so it is called directly
   const runGet = (path: string) => call(path, { headers: { authorization: `Bearer ${secret}` } })
 
@@ -89,8 +92,10 @@ export async function GET(req: Request) {
     tracked('subpages', () => run('/api/shopify/subpage-snapshots', 'publish')),
     tracked('broken_inventory', () => run('/api/shopify/broken-inventory', 'publish')),
   ])
+  // After the others (so it copies tonight's settled stock), inside the same abort budget.
+  const abStockSync = await tracked('ab-stock-sync', () => run('/api/shopify/ab-copies', 'sync', Math.max(1000, TASK_TIMEOUT_MS - (Date.now() - t0))))
 
-  const tasks = { size_charts: sizeCharts, most_loved_tabs: tabs, discover_map: discover, loox_reviews: reviews, subpages, broken_inventory: brokenInventory }
+  const tasks = { size_charts: sizeCharts, most_loved_tabs: tabs, discover_map: discover, loox_reviews: reviews, subpages, broken_inventory: brokenInventory, ab_stock_sync: abStockSync }
   const failed = Object.entries(tasks).filter(([, r]) => !r.ok)
   const allOk = failed.length === 0
   await finishRun(nightlyId, {
@@ -108,5 +113,5 @@ export async function GET(req: Request) {
     )
     if (!sent) console.error('[nightly] failure alert email was not sent (GOOGLE_APPS_SCRIPT_EMAIL_URL unset or send failed)')
   }
-  return NextResponse.json({ ranAt: new Date().toISOString(), sizeCharts, tabs, discover, reviews, subpages, brokenInventory }, { status: allOk ? 200 : 502 })
+  return NextResponse.json({ ranAt: new Date().toISOString(), sizeCharts, tabs, discover, reviews, subpages, brokenInventory, abStockSync }, { status: allOk ? 200 : 502 })
 }

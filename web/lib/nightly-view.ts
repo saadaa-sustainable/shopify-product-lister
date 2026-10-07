@@ -45,6 +45,11 @@ export const TASK_META: Record<string, TaskMeta> = {
     does: 'Tags products with half their sizes sold out (some still left), untags recovered ones, and orders the collection goodbye edition first, best-selling within.',
     writes: 'broken-inventory product tag + Broken Inventory collection order',
   },
+  'nightly.ab-stock-sync': {
+    title: 'A/B test copies stock', short: 'A/B copies stock',
+    does: 'Runs after the other tasks: copies each original’s per-size stock onto its hidden A/B test copy (the -2 product), so B never sells what A does not have.',
+    writes: 'inventory (available) on ab-hide products',
+  },
 }
 
 const ORDER = Object.keys(TASK_META)
@@ -170,6 +175,10 @@ export function taskLine(key: string, summary: unknown, state: RunState, error?:
     case 'nightly.broken_inventory': {
       const b = num(s.broken)
       return b === null ? 'Done' : `${plural(b, 'product')} broken · +${arr(s.added).length} / −${arr(s.removed).length}${s.reordered ? ' · re-sorted' : ''}`
+    }
+    case 'nightly.ab-stock-sync': {
+      const c = num(s.copies), u = num(s.updated)
+      return c === null ? 'Done' : `${n(c)} A/B ${c === 1 ? 'copy' : 'copies'} · ${plural(u ?? 0, 'size')} updated`
     }
   }
   return 'Done'

@@ -432,3 +432,36 @@ html.dark .k-pill--bad { color: #EE8A7F; }
 /* opt-in: on a 2-up phone strip an odd last stat takes the full row */
 @container (max-width: 560px) { .k-stat-odd .k-stat > div:last-child:nth-child(odd) { grid-column: span 2; } }
 }
+
+/* ── Segmented control, A/B compare grid, tag chips (Duplicate · A/B test copy) ── */
+@layer components {
+.k-seg { display: inline-flex; padding: 4px; gap: 4px; border: 1px solid var(--k-line); border-radius: 14px; background: var(--k-paper); align-self: flex-start; }
+.k-seg button {
+  min-height: 38px; padding: 0 14px; border: 0; border-radius: 10px; background: transparent; font: inherit; font-size: 13.5px;
+  font-weight: 700; color: var(--k-mute); cursor: pointer; display: inline-flex; align-items: center; justify-content: center; gap: 8px;
+  transition: color .16s, background-color .16s;
+}
+.k-seg button:hover { color: var(--k-ink); }
+.k-seg button.on { background: var(--k-inv); color: var(--k-inv-fg); box-shadow: 0 10px 20px -14px rgba(22, 21, 19, .7); }
+@container (max-width: 760px) { .k-seg { display: flex; width: 100%; } .k-seg button { flex: 1; padding: 0 8px; } }
+@media (pointer: coarse) { .k-seg button { min-height: 44px; } }
+
+.k-cmp { display: grid; grid-template-columns: 120px minmax(0, 1fr) minmax(0, 1fr); border: 1px solid var(--k-line-2); border-radius: 14px; overflow: hidden; font-size: 12.5px; }
+.k-cmp > span { padding: 9px 10px; border-top: 1px solid var(--k-line-4); min-width: 0; overflow-wrap: anywhere; }
+.k-cmp > .h { border-top: 0; background: var(--k-chip-bg); font-weight: 800; font-size: 11px; letter-spacing: .1em; text-transform: uppercase; color: var(--k-brown); }
+.k-cmp > .l { color: var(--k-mute); font-weight: 700; }
+.k-cmp > .b { background: var(--k-cream-2); font-weight: 700; }
+@media (max-width: 640px) { .k-cmp { grid-template-columns: 92px minmax(0, 1fr) minmax(0, 1fr); font-size: 12px; } }
+
+.k-tg { display: inline-flex; align-items: center; min-height: 26px; padding: 0 9px; border-radius: 999px; font-size: 12px; font-weight: 700; border: 1px solid var(--k-line); background: var(--k-paper); color: var(--k-ink); white-space: nowrap; }
+.k-tg--keep { border-color: color-mix(in srgb, var(--k-green) 38%, transparent); background: color-mix(in srgb, var(--k-green) 8%, var(--k-paper)); color: color-mix(in srgb, var(--k-green) 75%, var(--k-ink)); }
+.k-tg--add { border-color: var(--k-y-line); background: var(--k-cream-3); color: color-mix(in srgb, var(--k-brown) 65%, var(--k-ink)); }
+.k-tg--rm { color: var(--k-mute); text-decoration: line-through; text-decoration-color: var(--k-sand); }
+
+/* Green "done" panel: tinted wash, border and chip. */
+.k-panel--ok { border-color: color-mix(in srgb, var(--k-green) 30%, transparent); background: radial-gradient(120% 140% at 0% 0%, color-mix(in srgb, var(--k-green) 10%, var(--k-panel)), var(--k-panel) 70%); }
+.k-panel--ok .k-chip { background: color-mix(in srgb, var(--k-green) 12%, var(--k-paper)); border-color: color-mix(in srgb, var(--k-green) 30%, transparent); }
+
+.k-grow { transform-origin: left center; animation: kBarGrow .8s var(--k-ease-out) both; }
+@media (prefers-reduced-motion: reduce) { .k-grow { animation: none; } }
+}

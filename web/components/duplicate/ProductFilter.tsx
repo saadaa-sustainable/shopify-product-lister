@@ -18,7 +18,7 @@ interface Props {
 }
 
 /** Native select in kit-button dress, with a chevron (native = free keyboard + phone pickers). */
-function KSelect({ className = '', ...rest }: React.SelectHTMLAttributes<HTMLSelectElement>) {
+export function KSelect({ className = '', ...rest }: React.SelectHTMLAttributes<HTMLSelectElement>) {
   return (
     <span className={`relative inline-flex ${className}`}>
       <select {...rest} className="k-btn w-full appearance-none !justify-start !pr-8 !min-h-[42px]" />
