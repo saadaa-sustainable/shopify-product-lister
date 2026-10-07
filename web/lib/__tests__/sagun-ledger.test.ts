@@ -18,7 +18,7 @@ const events = listerDb.logGiftCardEvent as jest.Mock
 const order = (n: number): SagunOrder => ({
   id: `gid://shopify/Order/${n}`, name: `#${n}`, tags: ['Delivered'], cancelledAt: null, displayFinancialStatus: 'PAID',
   customer: { id: 'gid://shopify/Customer/9' }, fulfillments: [{ displayStatus: 'DELIVERED' }],
-  lineItems: { nodes: [{ title: 'Saadaa Sagun - ₹500.00', product: { id: SAGUN_PRODUCT_ID } }] }, metafield: null,
+  lineItems: { nodes: [{ title: 'Men Grey Cotton Pant', product: { id: 'gid://shopify/Product/2' }, originalUnitPriceSet: { shopMoney: { amount: '1599.0' } }, currentQuantity: 1 }, { title: 'Saadaa Sagun - ₹500.00', product: { id: SAGUN_PRODUCT_ID } }] }, metafield: null,
 })
 
 /** Fake Admin API: the issue search returns `orders`, the revoke search nothing; `create` answers giftCardCreate. */

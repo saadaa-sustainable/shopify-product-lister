@@ -2,7 +2,7 @@ import type { ShopifyClient } from '@/lib/shopify-client'
 import { listerDbEnabled, listGiftCardOrders, listPrograms, type GiftCardOrder, type GiftCardProgram } from '@/lib/lister-db'
 import {
   AMOUNT, DELIVERED_TAG, PROGRAM, REVOKED_TAG, SAGUN_PRODUCT_IDS, SAGUN_START, SENT_TAG, VALID_DAYS,
-  hasSagunLine, issueDecision, type SagunOrder, type SkipReason,
+  hasSagunLine, issueDecision, orderValue, SAGUN_FALLBACK, type SagunOrder, type SkipReason,
 } from '@/lib/sagun-gift-cards'
 import { CARD_FIELDS, programForNote, type RawCard } from '@/lib/gift-card-sync'
 import { inr, offersText, sendAfterText, todayIST, triggerText, type Stage } from '@/lib/giftcards-format'
@@ -124,14 +124,14 @@ export interface SagunRow {
 
 /** A cancelled order whose money went back reads "refunded"; one that never paid (VOIDED, COD) "cancelled". */
 const offWhy = (o: SagunOrder) => (/REFUNDED/.test(o.displayFinancialStatus ?? '') ? 'refunded' : 'cancelled')
-const NOT_WHY: Partial<Record<SkipReason, (o: SagunOrder) => string>> = { cancelled: offWhy, refunded: offWhy, 'no-customer': () => 'no customer' }
+const NOT_WHY: Partial<Record<SkipReason, (o: SagunOrder) => string>> = { cancelled: offWhy, refunded: offWhy, 'no-customer': () => 'no customer', 'below-min-order': o => `order ${inr(orderValue(o))}, under the minimum` }
 
 /** A ledger row still 'issuing' after this long lost its giftCardCreate reply: the card may exist. */
 const ISSUING_STALE_MS = 3_600_000
 
 /** Where an order with the Sagun line stands. `cards` = the store's gift cards by id; `issue` = its
  *  gift_card_orders row when the Lister DB has one (it wins over the order tags, which can lag or fail). */
-export function sagunStage(o: SagunListOrder, cards: Map<string, GiftCardRow>, issue?: GiftCardOrder | null, now = new Date()): SagunRow {
+export function sagunStage(o: SagunListOrder, cards: Map<string, GiftCardRow>, issue?: GiftCardOrder | null, now = new Date(), minOrderValue = 0): SagunRow {
   const cardId = o.metafield?.value ?? issue?.gift_card_gid ?? null
   const card = cardId ? cards.get(cardId) ?? null : null
   const delivered = o.tags.includes(DELIVERED_TAG) && o.fulfillments.some(f => f.displayStatus === 'DELIVERED')
@@ -153,7 +153,7 @@ export function sagunStage(o: SagunListOrder, cards: Map<string, GiftCardRow>, i
   }
   if (issue?.status === 'failed')
     return { ...base, stage: 'wait', status: 'Card failed · retried tonight', tone: 'warn', steps: [true, true, false, false] }
-  const d = issueDecision(o)
+  const d = issueDecision(o, minOrderValue)
   if (d.issue) return { ...base, stage: 'wait', status: 'Delivered · card not made yet', tone: 'warn', steps: [true, true, false, false] }
   const why = NOT_WHY[d.reason]
   if (why) return { ...base, stage: 'not', status: `Not eligible · ${why(o)}`, tone: 'muted', steps: [true, false, false, false] }
@@ -196,7 +196,7 @@ const ORDERS_Q = `query($q: String!, $a: String) { orders(first: 50, after: $a, 
   nodes { id name createdAt tags cancelledAt displayFinancialStatus customer { id }
     shippingAddress { city } totalPriceSet { shopMoney { amount } }
     fulfillments(first: 10) { displayStatus }
-    lineItems(first: 25) { nodes { title product { id } originalUnitPriceSet { shopMoney { amount } } } }
+    lineItems(first: 25) { nodes { title product { id } originalUnitPriceSet { shopMoney { amount } } currentQuantity } }
     metafield(namespace: "custom", key: "sagun_gift_card_id") { value } } } }`
 
 export interface GiftCardsData {
@@ -231,7 +231,7 @@ export async function loadGiftCards(client: ShopifyClient, now = new Date()): Pr
   const cards = raw.map(c => toRow(c, today, refs))
   const byId = new Map(cards.map(c => [c.id, c]))
   // the search narrows by product; hasSagunLine re-checks (it also matches by title)
-  const rows = orders.filter(o => hasSagunLine(o, ids)).map(o => sagunStage(o, byId, ledger.get(o.id), now))
+  const rows = orders.filter(o => hasSagunLine(o, ids)).map(o => sagunStage(o, byId, ledger.get(o.id), now, sagunRow ? Number(sagunRow.min_order_value ?? 0) : SAGUN_FALLBACK.minOrderValue))
   const sagunCards = cards.filter(c => c.program === program.name)
   return {
     cards,

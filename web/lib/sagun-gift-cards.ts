@@ -49,17 +49,19 @@ export interface SagunConfig {
   productIds: string[]
   notePrefix: string
   notify: boolean
+  /** the order (before discounts, after removals) must reach this; 0 = no minimum */
+  minOrderValue: number
 }
 /** Used when the Lister DB is switched off: the flow as it ran before the programs table. */
 export const SAGUN_FALLBACK: SagunConfig = {
-  programId: null, status: 'live', amount: Number(AMOUNT), validDays: VALID_DAYS, productIds: SAGUN_PRODUCT_IDS, notePrefix: 'Saadaa Sagun', notify: true,
+  programId: null, status: 'live', amount: Number(AMOUNT), validDays: VALID_DAYS, productIds: SAGUN_PRODUCT_IDS, notePrefix: 'Saadaa Sagun', notify: true, minOrderValue: 1499,
 }
 
 export const sagunConfigFrom = (p: GiftCardProgram): SagunConfig => ({
   programId: p.id, status: p.status, amount: Number(p.card_value), validDays: p.validity_days,
   // an emptied product list would make every order search match nothing: keep the known products
   productIds: p.trigger_product_gids.length ? p.trigger_product_gids : SAGUN_PRODUCT_IDS,
-  notePrefix: p.note_prefix, notify: p.notify_customer,
+  notePrefix: p.note_prefix, notify: p.notify_customer, minOrderValue: Number(p.min_order_value ?? 0),
 })
 
 /** The saadaa_sagun program. DB off → SAGUN_FALLBACK; DB on but the row unreadable → the fallback values
@@ -78,11 +80,11 @@ export interface SagunOrder {
   displayFinancialStatus: string | null
   customer: { id: string } | null
   fulfillments: { displayStatus: string | null }[]
-  lineItems: { nodes: { title: string; product: { id: string } | null; originalUnitPriceSet?: { shopMoney: { amount: string } } | null }[] }
+  lineItems: { nodes: { title: string; product: { id: string } | null; originalUnitPriceSet?: { shopMoney: { amount: string } } | null; currentQuantity?: number }[] }
   metafield: { value: string } | null
 }
 
-export type SkipReason = 'already-sent' | 'cancelled' | 'refunded' | 'no-delivered-tag' | 'not-delivered' | 'no-customer'
+export type SkipReason = 'already-sent' | 'cancelled' | 'refunded' | 'below-min-order' | 'no-delivered-tag' | 'not-delivered' | 'no-customer'
 
 /** Only the free ₹0 line GoKwik adds counts: a customer who BUYS the ₹500 Saadaa Sagun gift card product
  *  already gets that card from Shopify, so a paid line must never earn a second, free one. */
@@ -91,12 +93,19 @@ const isFree = (l: SagunOrder['lineItems']['nodes'][number]) => Number(l.origina
 export const hasSagunLine = (o: SagunOrder, productIds: string[] = SAGUN_PRODUCT_IDS) =>
   o.lineItems.nodes.some(l => (productIds.includes(l.product?.id ?? '') || l.title.startsWith('Saadaa Sagun')) && isFree(l))
 
+/** Order value for the minimum: every line at its price before discounts × the quantity still on the order.
+ *  GoKwik checks ₹1,499+ in the cart, but the free ₹0 Sagun product is also on the Online Store, so anyone
+ *  could add it to a small order — the nightly checks the value itself. */
+export const orderValue = (o: SagunOrder) =>
+  o.lineItems.nodes.reduce((t, l) => t + Number(l.originalUnitPriceSet?.shopMoney.amount ?? 0) * (l.currentQuantity ?? 1), 0)
+
 /** Should this order (already known to carry the Sagun line) get its card now? */
-export function issueDecision(o: SagunOrder): { issue: true } | { issue: false; reason: SkipReason } {
+export function issueDecision(o: SagunOrder, minOrderValue = 0): { issue: true } | { issue: false; reason: SkipReason } {
   const no = (reason: SkipReason) => ({ issue: false as const, reason })
   if (o.tags.includes(SENT_TAG)) return no('already-sent')
   if (o.cancelledAt) return no('cancelled')
   if (BAD_FINANCIAL.has(o.displayFinancialStatus ?? '')) return no('refunded')
+  if (orderValue(o) < minOrderValue) return no('below-min-order')
   // some orders carry both Delivered and Undelivered tags, so the fulfillment must confirm it too
   if (!o.tags.includes(DELIVERED_TAG)) return no('no-delivered-tag')
   if (!o.fulfillments.some(f => f.displayStatus === 'DELIVERED')) return no('not-delivered')
@@ -127,7 +136,7 @@ export function giftCardInput(o: SagunOrder, now: Date, cfg: SagunConfig = SAGUN
 
 const ORDER_FIELDS = `id name tags cancelledAt displayFinancialStatus customer { id }
   fulfillments(first: 10) { displayStatus }
-  lineItems(first: 25) { nodes { title product { id } originalUnitPriceSet { shopMoney { amount } } } }
+  lineItems(first: 25) { nodes { title product { id } originalUnitPriceSet { shopMoney { amount } } currentQuantity } }
   metafield(namespace: "${MF.namespace}", key: "${MF.key}") { value }`
 
 async function ordersMatching(client: ShopifyClient, query: string): Promise<SagunOrder[]> {
@@ -201,7 +210,7 @@ export async function runSagunGiftCards(
   s.scanned.issue = candidates.length
   for (const o of candidates.filter(c => hasSagunLine(c, cfg.productIds))) {
     s.sagunOrders++
-    const d = issueDecision(o)
+    const d = issueDecision(o, cfg.minOrderValue)
     if (!d.issue) {
       (s.skipped[d.reason] ??= []).push(o.name)
       await ev({ event: 'skipped', meta: { order: o.name, orderGid: o.id, reason: d.reason } })
