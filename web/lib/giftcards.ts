@@ -196,7 +196,7 @@ const ORDERS_Q = `query($q: String!, $a: String) { orders(first: 50, after: $a, 
   nodes { id name createdAt tags cancelledAt displayFinancialStatus customer { id }
     shippingAddress { city } totalPriceSet { shopMoney { amount } }
     fulfillments(first: 10) { displayStatus }
-    lineItems(first: 25) { nodes { title product { id } } }
+    lineItems(first: 25) { nodes { title product { id } originalUnitPriceSet { shopMoney { amount } } } }
     metafield(namespace: "custom", key: "sagun_gift_card_id") { value } } } }`
 
 export interface GiftCardsData {

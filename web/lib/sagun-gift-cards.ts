@@ -78,14 +78,18 @@ export interface SagunOrder {
   displayFinancialStatus: string | null
   customer: { id: string } | null
   fulfillments: { displayStatus: string | null }[]
-  lineItems: { nodes: { title: string; product: { id: string } | null }[] }
+  lineItems: { nodes: { title: string; product: { id: string } | null; originalUnitPriceSet?: { shopMoney: { amount: string } } | null }[] }
   metafield: { value: string } | null
 }
 
 export type SkipReason = 'already-sent' | 'cancelled' | 'refunded' | 'no-delivered-tag' | 'not-delivered' | 'no-customer'
 
+/** Only the free ₹0 line GoKwik adds counts: a customer who BUYS the ₹500 Saadaa Sagun gift card product
+ *  already gets that card from Shopify, so a paid line must never earn a second, free one. */
+const isFree = (l: SagunOrder['lineItems']['nodes'][number]) => Number(l.originalUnitPriceSet?.shopMoney.amount ?? 0) === 0
+
 export const hasSagunLine = (o: SagunOrder, productIds: string[] = SAGUN_PRODUCT_IDS) =>
-  o.lineItems.nodes.some(l => productIds.includes(l.product?.id ?? '') || l.title.startsWith('Saadaa Sagun'))
+  o.lineItems.nodes.some(l => (productIds.includes(l.product?.id ?? '') || l.title.startsWith('Saadaa Sagun')) && isFree(l))
 
 /** Should this order (already known to carry the Sagun line) get its card now? */
 export function issueDecision(o: SagunOrder): { issue: true } | { issue: false; reason: SkipReason } {
@@ -123,7 +127,7 @@ export function giftCardInput(o: SagunOrder, now: Date, cfg: SagunConfig = SAGUN
 
 const ORDER_FIELDS = `id name tags cancelledAt displayFinancialStatus customer { id }
   fulfillments(first: 10) { displayStatus }
-  lineItems(first: 25) { nodes { title product { id } } }
+  lineItems(first: 25) { nodes { title product { id } originalUnitPriceSet { shopMoney { amount } } } }
   metafield(namespace: "${MF.namespace}", key: "${MF.key}") { value }`
 
 async function ordersMatching(client: ShopifyClient, query: string): Promise<SagunOrder[]> {

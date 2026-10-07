@@ -15,6 +15,10 @@ describe('Sagun gift cards', () => {
     expect(hasSagunLine(order({ lineItems: { nodes: [{ title: 'Saadaa Sagun - ₹500.00', product: null }] } }))).toBe(true)
     expect(hasSagunLine(order({ lineItems: { nodes: [{ title: 'Gift', product: { id: 'gid://shopify/Product/10331064959222' } }] } }))).toBe(true)
     expect(hasSagunLine(order({ lineItems: { nodes: [{ title: 'Men Grey Cotton Pant', product: { id: 'gid://shopify/Product/2' } }] } }))).toBe(false)
+    // a bought ₹500 Saadaa Sagun gift card already gets its card from Shopify — no second, free one
+    const paid = { shopMoney: { amount: '500.0' } }, free = { shopMoney: { amount: '0.0' } }
+    expect(hasSagunLine(order({ lineItems: { nodes: [{ title: 'Saadaa Sagun', product: { id: SAGUN_PRODUCT_ID }, originalUnitPriceSet: paid }] } }))).toBe(false)
+    expect(hasSagunLine(order({ lineItems: { nodes: [{ title: 'Saadaa Sagun - ₹500.00', product: { id: 'gid://shopify/Product/10331064959222' }, originalUnitPriceSet: free }] } }))).toBe(true)
   })
 
   it('issues only on Delivered tag + a DELIVERED fulfillment', () => {
