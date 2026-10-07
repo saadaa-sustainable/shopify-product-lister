@@ -41,6 +41,13 @@ describe('Sagun gift cards', () => {
     expect(issueDecision(order({ displayFinancialStatus: 'PENDING' }))).toEqual({ issue: true })   // COD, delivered
     expect(issueDecision(order({ tags: ['Delivered', 'sagun-gc-sent'] }))).toEqual({ issue: false, reason: 'already-sent' })
     expect(issueDecision(order({ customer: null }))).toEqual({ issue: false, reason: 'no-customer' })
+    // the free ₹0 product is also on the Online Store: a small order must not earn a card
+    const pant = (amount: string, currentQuantity = 1) => ({ title: 'Men Grey Cotton Pant', product: { id: 'gid://shopify/Product/2' }, originalUnitPriceSet: { shopMoney: { amount } }, currentQuantity })
+    const sagun = { title: 'Saadaa Sagun - ₹500.00', product: { id: SAGUN_PRODUCT_ID }, originalUnitPriceSet: { shopMoney: { amount: '0.0' } }, currentQuantity: 1 }
+    expect(issueDecision(order({ lineItems: { nodes: [pant('399.0'), sagun] } }), 1499)).toEqual({ issue: false, reason: 'below-min-order' })
+    expect(issueDecision(order({ lineItems: { nodes: [pant('1499.0'), sagun] } }), 1499)).toEqual({ issue: true })
+    expect(issueDecision(order({ lineItems: { nodes: [pant('899.0', 2), sagun] } }), 1499)).toEqual({ issue: true })
+    expect(issueDecision(order({ lineItems: { nodes: [pant('899.0', 1), sagun] } }), 1499)).toEqual({ issue: false, reason: 'below-min-order' })   // one returned
   })
 
   it('expires 60 days after today in IST', () => {
