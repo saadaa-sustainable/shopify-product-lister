@@ -25,6 +25,7 @@
 
 import type { ShopifyClient } from '@/lib/shopify-client'
 import { salesLast30d } from '@/lib/sales-30d'
+import { isAbHidden } from '@/lib/ab-copy'
 
 export const TABS_FILE = 'assets/saw-tabs.json'
 
@@ -92,7 +93,7 @@ async function catalogue(client: ShopifyClient): Promise<RawProduct[]> {
              }
            }
          }`, { a: cursor })
-    out.push(...d.products.nodes)
+    out.push(...d.products.nodes.filter(p => !isAbHidden(p.tags)))
     if (!d.products.pageInfo.hasNextPage) return out
     cursor = d.products.pageInfo.endCursor
   }

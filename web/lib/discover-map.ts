@@ -1,4 +1,5 @@
 import type { ShopifyClient } from '@/lib/shopify-client'
+import { isAbHidden } from '@/lib/ab-copy'
 
 /** Builds assets/discover-map.json for the lean collection template's Discover panel: one card per
  *  product type, grouped into tabs, each card fronted by a representative product chosen for stock
@@ -19,18 +20,18 @@ async function catalogue(client: ShopifyClient, handle: string): Promise<Prod[]>
   let cursor: string | null = null
   for (;;) {
     const d: { collectionByHandle: { products: { pageInfo: { hasNextPage: boolean; endCursor: string }; nodes: {
-      handle: string; productType: string; status: string; totalInventory: number | null; featuredImage: { url: string } | null
+      handle: string; productType: string; status: string; tags: string[]; totalInventory: number | null; featuredImage: { url: string } | null
       colour: { value: string } | null; variants: { nodes: { inventoryQuantity: number | null }[] } }[] } } | null } =
       await client.graphql(
         `query($h: String!, $a: String) { collectionByHandle(handle: $h) { products(first: 250, after: $a, sortKey: BEST_SELLING) {
            pageInfo { hasNextPage endCursor }
-           nodes { handle productType status totalInventory featuredImage { url }
+           nodes { handle productType status tags totalInventory featuredImage { url }
                    colour: metafield(namespace: "custom", key: "product_variant_name") { value }
                    variants(first: 30) { nodes { inventoryQuantity } } } } } }`, { h: handle, a: cursor })
     const page = d.collectionByHandle?.products
     if (!page) break
     for (const p of page.nodes) {
-      if (p.status !== 'ACTIVE' || !p.productType) continue
+      if (p.status !== 'ACTIVE' || !p.productType || isAbHidden(p.tags)) continue
       const qs = p.variants.nodes.map(v => v.inventoryQuantity ?? 0)
       out.push({ handle: p.handle, ptype: p.productType, rank: out.length, inv: p.totalInventory ?? 0,
         skuCount: qs.length, skuGt0: qs.filter(q => q > 0).length, image: p.featuredImage?.url ?? null, colour: p.colour?.value ?? '' })

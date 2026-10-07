@@ -1,4 +1,5 @@
 import type { ShopifyClient } from '@/lib/shopify-client'
+import { isAbHidden } from '@/lib/ab-copy'
 
 /** Keeps the "Broken Inventory" smart collection (rule: product tag `broken-inventory`) current.
  *  A product is broken when at least half its sizes are sold out but at least one is still in stock —
@@ -20,9 +21,10 @@ const COUNT_POLLS = 45
 const secs = (since: number) => Math.round((Date.now() - since) / 100) / 10
 const hasTag = (tags: string[], tag: string) => tags.some(t => t.trim().toLowerCase() === tag)
 
-/** skuCount >= 2 && skuGt0 >= 1 && (skuCount - skuGt0) / skuCount >= 0.5, on active topwear/bottomwear. */
+/** skuCount >= 2 && skuGt0 >= 1 && (skuCount - skuGt0) / skuCount >= 0.5, on active topwear/bottomwear.
+ *  Never an A/B copy (ab-hide): one that somehow carries the tag loses it on the next run. */
 export function isBroken(p: ScanProduct): boolean {
-  if (p.status !== 'ACTIVE' || /^pick any/i.test(p.title.trim())) return false
+  if (p.status !== 'ACTIVE' || /^pick any/i.test(p.title.trim()) || isAbHidden(p.tags)) return false
   if (!p.tags.some(t => CATEGORY_TAGS.includes(t.trim().toLowerCase()))) return false
   const n = p.qty.length
   const inStock = p.qty.filter(q => q > 0).length

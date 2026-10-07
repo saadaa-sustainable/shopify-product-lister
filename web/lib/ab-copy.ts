@@ -29,6 +29,9 @@ export function computeAbTags(originalTags: string[], keepSet: readonly string[]
   return { keep, remove, final: [...keep, AB_TAG] }
 }
 
+/** True for an A/B copy. Copies live only on their own PDP, so every nightly listing task
+ *  (broken inventory, Most Loved tabs, discover map, sub-page snapshots, Loox) skips them. */
+export const isAbHidden = (tags: readonly string[] | null | undefined) => !!tags?.some(t => t.trim().toLowerCase() === AB_TAG)
 export const abHandle = (handle: string) => `${handle}${AB_SUFFIX}`
 /** "x-2" → "x"; a handle without the suffix is not a copy → null. */
 export const originalHandleOf = (copyHandle: string) =>

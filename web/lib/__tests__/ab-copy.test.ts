@@ -1,5 +1,15 @@
 import { taskLine } from '../nightly-view'
-import { AB_TAG, abHandle, abUrls, computeAbTags, originalHandleOf, planStockCopy, productUrl } from '../ab-copy'
+import { AB_TAG, abHandle, abUrls, computeAbTags, isAbHidden, originalHandleOf, planStockCopy, productUrl } from '../ab-copy'
+
+describe('isAbHidden', () => {
+  it('spots the ab-hide tag, case and spaces ignored', () => {
+    expect(isAbHidden(['Fly Bundles', 'ab-hide'])).toBe(true)
+    expect(isAbHidden([' AB-Hide '])).toBe(true)
+    expect(isAbHidden(['Fly Bundles', 'women bottomwear'])).toBe(false)
+    expect(isAbHidden([])).toBe(false)
+    expect(isAbHidden(undefined)).toBe(false)
+  })
+})
 
 describe('computeAbTags', () => {
   it('keeps only KEEP tags, adds ab-hide, lists the rest as removed', () => {

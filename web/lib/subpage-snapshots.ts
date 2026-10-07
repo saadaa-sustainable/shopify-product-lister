@@ -20,6 +20,7 @@
 
 import type { ShopifyClient } from '@/lib/shopify-client'
 import { salesLast30d } from '@/lib/sales-30d'
+import { isAbHidden } from '@/lib/ab-copy'
 import { mainTheme, readThemeFiles, type Theme } from '@/lib/theme-file'
 
 const STOREFRONT_API = 'https://saadaa-design.myshopify.com/api/2025-10/graphql.json'
@@ -185,7 +186,7 @@ export function trimNode(n: RawNode, units: Map<string, number>): SnapNode {
 }
 
 export function buildSnapshot(raw: RawNode[], units: Map<string, number>, t = Math.floor(Date.now() / 1000)): { snapshot: Snapshot; body: string } {
-  const snapshot = { t, format: 2, nodes: raw.map(n => trimNode(n, units)) }
+  const snapshot = { t, format: 2, nodes: raw.filter(n => !isAbHidden(n.tags as string[] | undefined)).map(n => trimNode(n, units)) }
   return { snapshot, body: JSON.stringify(snapshot) }
 }
 

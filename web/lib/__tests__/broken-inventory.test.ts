@@ -19,6 +19,7 @@ describe('isBroken', () => {
     expect(isBroken(prod(1, [0, 5], ['Accessories']))).toBe(false)
     expect(isBroken(prod(1, [0, 5], undefined, { status: 'DRAFT' }))).toBe(false)
     expect(isBroken(prod(1, [0, 5], undefined, { title: 'Pick Any 3 Women Kurta' }))).toBe(false)
+    expect(isBroken(prod(1, [0, 5], ['women bottomwear', 'ab-hide']))).toBe(false)   // A/B copy
   })
 })
 
@@ -98,6 +99,18 @@ describe('syncBrokenInventory', () => {
     expect(r.reordered).toBe(false)
     expect(r.reorderSkipped).toMatch(/expected 1/)
     expect(calls.filter(q => q.includes('productsCount'))).toHaveLength(46) // first check + 45 polls (90 s)
+  })
+
+  it('never tags an A/B copy; one already carrying the tag only loses broken-inventory', async () => {
+    const products = [
+      prod(5, [0, 5], ['Women Bottomwear', 'ab-hide']),             // broken shape, A/B copy
+      prod(6, [0, 5], ['Women Bottomwear', 'ab-hide', BROKEN_TAG]), // copy tagged by mistake
+    ]
+    const { client, calls } = fake(products, [], [])
+    const r = await syncBrokenInventory(client, { publish: true, wait: async () => {} })
+    expect(r).toMatchObject({ broken: 0, added: [], removed: ['P6'] })
+    expect(calls.some(q => q.includes('tagsAdd'))).toBe(false)
+    expect(calls.find(q => q.includes('tagsRemove'))).toContain(`tags: [${JSON.stringify(BROKEN_TAG)}]`)
   })
 
   it('preview writes nothing', async () => {
