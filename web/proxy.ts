@@ -53,6 +53,10 @@ export async function proxy(req: NextRequest) {
   // re-checks the secret itself; without this pass-through every nightly call died here with 401.
   if (pathname.startsWith('/api/') && isCronRequest(req)) return NextResponse.next()
 
+  // Shopify webhooks have no session either: they carry X-Shopify-Hmac-Sha256, and each route under
+  // /api/webhooks/ refuses any request whose signature doesn't match SHOPIFY_WEBHOOK_SECRET.
+  if (pathname.startsWith('/api/webhooks/') && req.headers.has('x-shopify-hmac-sha256')) return NextResponse.next()
+
   const token = req.cookies.get('auth')?.value
   if (!token) {
     if (pathname.startsWith('/api/')) return NextResponse.json({ error: 'Unauthorized' }, { status: 401 })
