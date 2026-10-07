@@ -47,8 +47,8 @@ export const TASK_META: Record<string, TaskMeta> = {
   },
   'nightly.sagun_gift_cards': {
     title: 'Saadaa Sagun gift cards', short: 'Sagun gift cards',
-    does: 'Issues the ₹500 Saadaa Sagun gift card (60 days, emailed by Shopify) on delivered orders with the GoKwik freebie line, and deactivates it on orders cancelled or refunded since.',
-    writes: 'gift cards + sagun-gc-sent / sagun-gc-revoked order tags + custom.sagun_gift_card_id',
+    does: 'Issues the ₹500 Saadaa Sagun gift card (60 days, emailed by Shopify) on delivered orders with the GoKwik freebie line while the program is live, deactivates it on orders cancelled or refunded since, and mirrors every store gift card into the Lister DB.',
+    writes: 'gift cards + sagun-gc-sent / sagun-gc-revoked order tags + custom.sagun_gift_card_id; Lister DB gift_cards, gift_card_orders, gift_card_events',
   },
   'nightly.ab_stock_sync': {
     title: 'A/B test copies stock', short: 'A/B copies stock',
@@ -185,8 +185,9 @@ export function taskLine(key: string, summary: unknown, state: RunState, error?:
       const issued = arr(s.issued).length, revoked = arr(s.revoked).length
       if (!Array.isArray(s.issued)) return 'Done'
       const skipped = Object.entries(obj(s.skipped)).map(([k, v]) => `${k.replace(/-/g, ' ')} ${arr(v).length}`).join(', ')
-      const used = arr(s.usedBeforeRefund).length, claimed = arr(s.alreadyClaimed).length
-      return [`Issued ${n(issued)}`, `revoked ${n(revoked)}`, used && `${n(used)} used before refund`, claimed && `${n(claimed)} already claimed`, skipped && `skipped: ${skipped}`].filter(Boolean).join(' · ')
+      const used = arr(s.usedBeforeRefund).length, claimed = arr(s.alreadyClaimed).length, held = arr(s.held).length
+      const synced = num(obj(s.sync).cards), status = String(obj(s.program).status ?? 'live')
+      return [`Issued ${n(issued)}`, `revoked ${n(revoked)}`, held && `${n(held)} held (program ${status})`, used && `${n(used)} used before refund`, claimed && `${n(claimed)} already claimed`, skipped && `skipped: ${skipped}`, synced !== null && `${n(synced)} cards synced`].filter(Boolean).join(' · ')
     }
     case 'nightly.ab_stock_sync':
     case 'nightly.ab-stock-sync': {   // old key (renamed 2026-10-07); its jobs row goes in phase 2

@@ -16,6 +16,12 @@
   `change_events.op` + backfill, `gift_card_issues`, `members.sort_order` / `updated_at`, `jobs.state` / `updated_at`.
   The full plan (phase 2: check constraints, `target_kind` relabel, reader switches, drops) lives in the
   lister-db review notes.
+- `20261007150000_gift_card_tables.sql`: applied 2026-10-07 — `gift_card_programs` (Saadaa Sagun = row 1),
+  `gift_card_issues` renamed to `gift_card_orders` (+ `program_id`, `gift_card_id`), `gift_cards` (every
+  Shopify card, last characters only — never the full code), `gift_card_events`. Leaves a compat view
+  `gift_card_issues` for the code deployed before the rename.
+- `20261007150100_drop_gift_card_issues_view.sql`: drops that view. Apply only AFTER the gift card tables
+  PR is deployed (until then the live code still reads the view).
 
 There is no baseline dump of the tables created before October 2026 yet (`supabase db pull` needs a
 linked project, Docker and the DB password, and offers to write the remote migration history table).

@@ -121,7 +121,75 @@ export type Database = {
           },
         ]
       }
-      gift_card_issues: {
+      gift_card_events: {
+        Row: {
+          actor: string
+          amount: number | null
+          created_at: string
+          event: string
+          gift_card_id: string | null
+          gift_card_order_id: string | null
+          id: number
+          meta: Json
+          program_id: string | null
+          run_id: string | null
+        }
+        Insert: {
+          actor?: string
+          amount?: number | null
+          created_at?: string
+          event: string
+          gift_card_id?: string | null
+          gift_card_order_id?: string | null
+          id?: number
+          meta?: Json
+          program_id?: string | null
+          run_id?: string | null
+        }
+        Update: {
+          actor?: string
+          amount?: number | null
+          created_at?: string
+          event?: string
+          gift_card_id?: string | null
+          gift_card_order_id?: string | null
+          id?: number
+          meta?: Json
+          program_id?: string | null
+          run_id?: string | null
+        }
+        Relationships: [
+          {
+            foreignKeyName: "gift_card_events_gift_card_id_fkey"
+            columns: ["gift_card_id"]
+            isOneToOne: false
+            referencedRelation: "gift_cards"
+            referencedColumns: ["id"]
+          },
+          {
+            foreignKeyName: "gift_card_events_gift_card_order_id_fkey"
+            columns: ["gift_card_order_id"]
+            isOneToOne: false
+            referencedRelation: "gift_card_orders"
+            referencedColumns: ["id"]
+          },
+          {
+            foreignKeyName: "gift_card_events_program_id_fkey"
+            columns: ["program_id"]
+            isOneToOne: false
+            referencedRelation: "gift_card_programs"
+            referencedColumns: ["id"]
+          },
+          {
+            foreignKeyName: "gift_card_events_run_id_fkey"
+            columns: ["run_id"]
+            isOneToOne: false
+            referencedRelation: "job_runs"
+            referencedColumns: ["id"]
+          },
+        ]
+      }
+      gift_card_orders: {
         Row: {
           amount: number
           claimed_at: string
@@ -129,6 +197,7 @@ export type Database = {
           customer_gid: string | null
           expires_on: string | null
           gift_card_gid: string | null
+          gift_card_id: string | null
           id: string
           issued_at: string | null
           not_eligible_reason: string | null
@@ -136,6 +205,7 @@ export type Database = {
           order_gid: string
           order_name: string
           program: string
+          program_id: string | null
           revoke_reason: string | null
           revoked_at: string | null
           run_id: string | null
@@ -150,6 +220,7 @@ export type Database = {
           customer_gid?: string | null
           expires_on?: string | null
           gift_card_gid?: string | null
+          gift_card_id?: string | null
           id?: string
           issued_at?: string | null
           not_eligible_reason?: string | null
@@ -157,6 +228,7 @@ export type Database = {
           order_gid: string
           order_name: string
           program: string
+          program_id?: string | null
           revoke_reason?: string | null
           revoked_at?: string | null
           run_id?: string | null
@@ -171,6 +243,7 @@ export type Database = {
           customer_gid?: string | null
           expires_on?: string | null
           gift_card_gid?: string | null
+          gift_card_id?: string | null
           id?: string
           issued_at?: string | null
           not_eligible_reason?: string | null
@@ -178,6 +251,7 @@ export type Database = {
           order_gid?: string
           order_name?: string
           program?: string
+          program_id?: string | null
           revoke_reason?: string | null
           revoked_at?: string | null
           run_id?: string | null
@@ -191,6 +265,165 @@ export type Database = {
             columns: ["run_id"]
             isOneToOne: false
             referencedRelation: "job_runs"
+            referencedColumns: ["id"]
+          },
+          {
+            foreignKeyName: "gift_card_orders_gift_card_id_fkey"
+            columns: ["gift_card_id"]
+            isOneToOne: false
+            referencedRelation: "gift_cards"
+            referencedColumns: ["id"]
+          },
+          {
+            foreignKeyName: "gift_card_orders_program_id_fkey"
+            columns: ["program_id"]
+            isOneToOne: false
+            referencedRelation: "gift_card_programs"
+            referencedColumns: ["id"]
+          },
+        ]
+      }
+      gift_card_programs: {
+        Row: {
+          card_value: number
+          combine_with_offers: boolean
+          created_at: string
+          created_by: string | null
+          currency: string
+          design: Json
+          id: string
+          min_order_value: number | null
+          name: string
+          note_prefix: string
+          notify_customer: boolean
+          send_after: string
+          slug: string
+          status: string
+          trigger_product_gids: string[]
+          trigger_type: string
+          updated_at: string
+          validity_days: number | null
+        }
+        Insert: {
+          card_value: number
+          combine_with_offers?: boolean
+          created_at?: string
+          created_by?: string | null
+          currency?: string
+          design?: Json
+          id?: string
+          min_order_value?: number | null
+          name: string
+          note_prefix: string
+          notify_customer?: boolean
+          send_after?: string
+          slug: string
+          status?: string
+          trigger_product_gids?: string[]
+          trigger_type: string
+          updated_at?: string
+          validity_days?: number | null
+        }
+        Update: {
+          card_value?: number
+          combine_with_offers?: boolean
+          created_at?: string
+          created_by?: string | null
+          currency?: string
+          design?: Json
+          id?: string
+          min_order_value?: number | null
+          name?: string
+          note_prefix?: string
+          notify_customer?: boolean
+          send_after?: string
+          slug?: string
+          status?: string
+          trigger_product_gids?: string[]
+          trigger_type?: string
+          updated_at?: string
+          validity_days?: number | null
+        }
+        Relationships: [
+          {
+            foreignKeyName: "gift_card_programs_created_by_fkey"
+            columns: ["created_by"]
+            isOneToOne: false
+            referencedRelation: "members"
+            referencedColumns: ["id"]
+          },
+        ]
+      }
+      gift_cards: {
+        Row: {
+          balance: number
+          created_at: string
+          currency: string
+          customer_gid: string | null
+          disabled_at: string | null
+          disabled_reason: string | null
+          expires_on: string | null
+          id: string
+          initial_value: number
+          issued_at: string | null
+          last_characters: string
+          last_synced_at: string | null
+          note: string | null
+          notified_at: string | null
+          program_id: string | null
+          shopify_gift_card_gid: string
+          source: string
+          status: string
+          updated_at: string
+        }
+        Insert: {
+          balance: number
+          created_at?: string
+          currency?: string
+          customer_gid?: string | null
+          disabled_at?: string | null
+          disabled_reason?: string | null
+          expires_on?: string | null
+          id?: string
+          initial_value: number
+          issued_at?: string | null
+          last_characters: string
+          last_synced_at?: string | null
+          note?: string | null
+          notified_at?: string | null
+          program_id?: string | null
+          shopify_gift_card_gid: string
+          source?: string
+          status?: string
+          updated_at?: string
+        }
+        Update: {
+          balance?: number
+          created_at?: string
+          currency?: string
+          customer_gid?: string | null
+          disabled_at?: string | null
+          disabled_reason?: string | null
+          expires_on?: string | null
+          id?: string
+          initial_value?: number
+          issued_at?: string | null
+          last_characters?: string
+          last_synced_at?: string | null
+          note?: string | null
+          notified_at?: string | null
+          program_id?: string | null
+          shopify_gift_card_gid?: string
+          source?: string
+          status?: string
+          updated_at?: string
+        }
+        Relationships: [
+          {
+            foreignKeyName: "gift_cards_program_id_fkey"
+            columns: ["program_id"]
+            isOneToOne: false
+            referencedRelation: "gift_card_programs"
             referencedColumns: ["id"]
           },
         ]

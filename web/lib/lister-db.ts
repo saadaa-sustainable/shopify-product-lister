@@ -272,6 +272,7 @@ const AREAS: [RegExp, string][] = [
   [/duplicat/, 'duplicate'], [/nav/, 'home_nav'], [/pre-launch|countdown/, 'prelaunch'], [/pdp categor/, 'pdp_categories'],
   [/colou?r family/, 'colors'], [/new colou?r launch|colou?r launch/, 'color_launch'], [/member|role|password|signed in/, 'users'],
   [/sub-page/, 'subpages'], [/bundle/, 'bundles'], [/customer/, 'customer_tags'],
+  [/gift card program/, 'giftcards'],
   [/most loved|discover/, 'theme'],
 ]
 export function changeArea(action: string): string {
@@ -297,7 +298,7 @@ export function changeOp(action: string, area?: string): string {
 const KINDS: Record<string, string> = {
   images: 'product', collections: 'collection', upload: 'product', duplicate: 'product', home_nav: 'menu', prelaunch: 'tag',
   pdp_categories: 'pdp_category', colors: 'family', color_launch: 'family', users: 'member', size_charts: 'size_chart',
-  subpages: 'theme', bundles: 'bundle', customer_tags: 'customer', product_master: 'product',
+  subpages: 'theme', bundles: 'bundle', customer_tags: 'customer', product_master: 'product', giftcards: 'gift_card_program',
 }
 
 /** Best target for a change_log row, read from its action + details text. */
@@ -397,44 +398,97 @@ export async function runCounts(runIds: string[], from: string, to: string): Pro
   } catch (e) { report('runCounts', e); return null }
 }
 
-// ── Gift card ledger (gift_card_issues): one row per order and program, the lock that stops a
+// ── Gift card ledger (gift_card_orders): one row per order and program, the lock that stops a
 // second card for the same order. Unlike the helpers above, claimGiftCard tells "DB off" from
 // "DB failing", because the caller must not issue a card when the lock could not be taken.
 
-export type GiftCardIssue = Database['public']['Tables']['gift_card_issues']['Row']
-type GiftCardIssueInsert = Database['public']['Tables']['gift_card_issues']['Insert']
+type T = Database['public']['Tables']
+export type GiftCardOrder = T['gift_card_orders']['Row']
+export type GiftCardProgram = T['gift_card_programs']['Row']
+export type GiftCardProgramInsert = T['gift_card_programs']['Insert']
+export type GiftCardInsert = T['gift_cards']['Insert']
+export type GiftCardEventInsert = T['gift_card_events']['Insert']
 
 /** 'off' = DB not configured (issue as before) · 'claimed' = row taken, go ahead · 'taken' = another run
  *  already claimed this order (skip) · 'error' = DB on but the lock failed (do not issue). A 'failed' row
  *  (Shopify refused the card) is re-claimed, so a refused order is retried next night; an 'issuing' row
- *  (reply lost) never is — a human checks it in Shopify. */
-export async function claimGiftCard(row: GiftCardIssueInsert): Promise<'off' | 'claimed' | 'taken' | 'error'> {
+ *  (reply lost) never is — a human checks it in Shopify. A claim also writes its 'claimed' event. */
+export async function claimGiftCard(row: T['gift_card_orders']['Insert']): Promise<'off' | 'claimed' | 'taken' | 'error'> {
   const c = db()
   if (!c) return 'off'
   try {
     // insert … on conflict (program, order_gid) do nothing returning id
-    const ins = await c.from('gift_card_issues').upsert({ ...row, status: 'issuing' }, { onConflict: 'program,order_gid', ignoreDuplicates: true }).select('id')
+    const ins = await c.from('gift_card_orders').upsert({ ...row, status: 'issuing' }, { onConflict: 'program,order_gid', ignoreDuplicates: true }).select('id')
     if (ins.error) throw ins.error
-    if (ins.data.length) return 'claimed'
-    const retry = await c.from('gift_card_issues')
-      .update({ status: 'issuing', claimed_at: new Date().toISOString(), run_id: row.run_id ?? null })
-      .eq('program', row.program).eq('order_gid', row.order_gid).eq('status', 'failed').select('id')
-    if (retry.error) throw retry.error
-    return retry.data.length ? 'claimed' : 'taken'
+    let id = ins.data[0]?.id
+    if (!id) {
+      const retry = await c.from('gift_card_orders')
+        .update({ status: 'issuing', claimed_at: new Date().toISOString(), run_id: row.run_id ?? null })
+        .eq('program', row.program).eq('order_gid', row.order_gid).eq('status', 'failed').select('id')
+      if (retry.error) throw retry.error
+      id = retry.data[0]?.id
+    }
+    if (!id) return 'taken'
+    await logGiftCardEvent({ event: 'claimed', program_id: row.program_id ?? null, gift_card_order_id: id, amount: row.amount ?? null, run_id: row.run_id ?? null, meta: { order: row.order_name } })
+    return 'claimed'
   } catch (e) { report(`claimGiftCard(${row.order_name})`, e); return 'error' }
 }
 
-/** Updates the ledger row of (program, order); never throws. Returns false when off, failed or no row. */
-export async function updateGiftCardIssue(program: string, orderGid: string, patch: Database['public']['Tables']['gift_card_issues']['Update']): Promise<boolean> {
+/** Updates the ledger row of (program, order); never throws. Returns its id, or null when off, failed or no row. */
+export async function updateGiftCardOrder(program: string, orderGid: string, patch: T['gift_card_orders']['Update']): Promise<string | null> {
   const c = db()
-  if (!c) return false
+  if (!c) return null
   try {
-    const { data, error } = await c.from('gift_card_issues').update(patch).eq('program', program).eq('order_gid', orderGid).select('id')
+    const { data, error } = await c.from('gift_card_orders').update(patch).eq('program', program).eq('order_gid', orderGid).select('id')
     if (error) throw error
-    return data.length > 0
-  } catch (e) { report(`updateGiftCardIssue(${orderGid})`, e); return false }
+    return data[0]?.id ?? null
+  } catch (e) { report(`updateGiftCardOrder(${orderGid})`, e); return null }
 }
 
 /** Every ledger row of a program (null when off or failed) — /giftcards reads stages from it. */
-export const listGiftCardIssues = (program: string) => read<GiftCardIssue[]>('listGiftCardIssues', c =>
-  c.from('gift_card_issues').select('*').eq('program', program))
+export const listGiftCardOrders = (program: string) => read<GiftCardOrder[]>('listGiftCardOrders', c =>
+  c.from('gift_card_orders').select('*').eq('program', program))
+
+// ── Gift card programs, the card mirror and the event history ────────────────────────────────
+
+/** Every program, oldest first (null when off or failed). */
+export const listPrograms = () => read<GiftCardProgram[]>('listPrograms', c =>
+  c.from('gift_card_programs').select('*').order('created_at'))
+
+/** One program by slug (null when off, failed or missing). */
+export const getProgram = (slug: string) => read<GiftCardProgram | null>(`getProgram(${slug})`, c =>
+  c.from('gift_card_programs').select('*').eq('slug', slug).maybeSingle())
+
+/** Creates or updates a program by slug; returns the saved row, or null when off or failed. */
+export const upsertProgram = (row: GiftCardProgramInsert) => read<GiftCardProgram>(`upsertProgram(${row.slug})`, c =>
+  c.from('gift_card_programs').upsert(row, { onConflict: 'slug' }).select('*').single())
+
+/** The mirrored cards (null when off or failed) — the nightly sync compares balances against them. */
+export const listGiftCards = () => read<Pick<T['gift_cards']['Row'], 'id' | 'shopify_gift_card_gid' | 'balance' | 'status' | 'program_id'>[]>('listGiftCards', c =>
+  c.from('gift_cards').select('id,shopify_gift_card_gid,balance,status,program_id'))
+
+/** Upserts cards by shopify_gift_card_gid (500 per call); returns gid → gift_cards.id, or null when off or
+ *  failed. Rows carry the last characters only — never the full code. */
+export async function upsertGiftCards(rows: GiftCardInsert[]): Promise<Map<string, string> | null> {
+  const c = db()
+  if (!c) return null
+  try {
+    const ids = new Map<string, string>()
+    for (let i = 0; i < rows.length; i += 500) {
+      const { data, error } = await c.from('gift_cards').upsert(rows.slice(i, i + 500), { onConflict: 'shopify_gift_card_gid' }).select('id,shopify_gift_card_gid')
+      if (error) throw error
+      for (const r of data) ids.set(r.shopify_gift_card_gid, r.id)
+    }
+    return ids
+  } catch (e) { report(`upsertGiftCards(${rows.length})`, e); return null }
+}
+
+/** Appends gift_card_events rows; never throws. */
+export async function logGiftCardEvent(...events: GiftCardEventInsert[]): Promise<void> {
+  const c = db()
+  if (!c || !events.length) return
+  try {
+    const { error } = await c.from('gift_card_events').insert(events)
+    if (error) throw error
+  } catch (e) { report(`logGiftCardEvent(${events[0].event})`, e) }
+}

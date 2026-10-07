@@ -1,6 +1,6 @@
 import { cardStatus, programOf, readiness, sagunStage, stageCounts, toRow, totals, type GiftCardRow, type SagunListOrder } from '../giftcards'
 import { dayText, inr, monthText } from '../giftcards-format'
-import type { GiftCardIssue } from '../lister-db'
+import type { GiftCardOrder } from '../lister-db'
 
 const TODAY = '2026-10-07'
 const raw = (o: Partial<Parameters<typeof toRow>[0]> = {}) => ({
@@ -84,9 +84,9 @@ describe('Sagun order stage', () => {
 
   it('reads the ledger row when there is one: issuing (stale after 1 h), failed, issued without the tag', () => {
     const now = new Date('2026-10-08T21:00:00Z')
-    const issue = (o: Partial<GiftCardIssue>): GiftCardIssue => ({
+    const issue = (o: Partial<GiftCardOrder>): GiftCardOrder => ({
       id: 'g', program: 'saadaa_sagun', order_gid: 'gid://shopify/Order/1', order_name: '#1568108', customer_gid: null, status: 'issuing',
-      gift_card_gid: null, amount: 500, currency: 'INR', expires_on: null, notified: false, not_eligible_reason: null, revoke_reason: null,
+      gift_card_gid: null, gift_card_id: null, program_id: null, amount: 500, currency: 'INR', expires_on: null, notified: false, not_eligible_reason: null, revoke_reason: null,
       used_before_revoke: null, run_id: null, claimed_at: '2026-10-08T20:30:00Z', issued_at: null, revoked_at: null, updated_at: '', ...o,
     })
     const o = order(delivered)
@@ -109,10 +109,11 @@ describe('Sagun order stage', () => {
 })
 
 describe('readiness + formatting', () => {
-  it('ticks gift card access from the token scopes; the flow stays off until merged', () => {
+  it('ticks gift card access from the token scopes; the last check follows the program status', () => {
     const on = readiness(['read_gift_cards', 'write_gift_cards'])
     expect(on.map(c => c.ok)).toEqual([true, true, false, false, false])
-    expect(on[4]).toEqual({ ok: false, t: 'Lister flow live', d: 'PR #52 waiting' })
+    expect(on[4]).toEqual({ ok: false, t: 'Program live', d: 'draft · set it live in Edit program' })
+    expect(readiness([], 'live')[4].ok).toBe(true)
     expect(readiness(['read_gift_cards'])[0]).toEqual({ ok: false, t: 'Gift card access', d: 'needs the write_gift_cards scope' })
   })
 
