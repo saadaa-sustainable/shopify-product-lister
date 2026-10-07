@@ -297,21 +297,14 @@ export async function runSagunGiftCards(
       await ev({ event: 'failed', gift_card_id: giftCardId, gift_card_order_id: orderRow, meta: { order: o.name, reason: 'tagging-failed' } })
       break
     }
-    if (cfg.notify) {
-      // giftCardCreate has no notify flag in this API version; this sends Shopify's gift card email
-      const n = await client.graphql<{ giftCardSendNotificationToCustomer: { userErrors: UserErrors } }>(
-        `mutation($id: ID!) { giftCardSendNotificationToCustomer(id: $id) { userErrors { field message } } }`, { id: gc.id })
-        .catch(e => ({ giftCardSendNotificationToCustomer: { userErrors: [{ message: String(e) }] } }))
-      row.notified = !n.giftCardSendNotificationToCustomer.userErrors.length
-      if (!row.notified) {
-        s.notifyFailed.push(`${o.name}: ${errText(n.giftCardSendNotificationToCustomer.userErrors)}`)
-        await ev({ event: 'failed', gift_card_id: giftCardId, gift_card_order_id: orderRow, meta: { order: o.name, reason: 'email-failed' } })
-      } else if (ledger) {
-        await updateGiftCardOrder(PROGRAM, o.id, { notified: true })
-        await upsertGiftCards([{ ...card, notified_at: new Date().toISOString() }])
-        await ev({ event: 'emailed', gift_card_id: giftCardId, gift_card_order_id: orderRow, meta: { order: o.name } })
-      }
-    } else row.notified = false
+    // Shopify emails the card itself when giftCardCreate carries a customerId (test order #1569849 got two
+    // emails while Lister also called giftCardSendNotificationToCustomer), so nothing more is sent here.
+    row.notified = true
+    if (ledger) {
+      await updateGiftCardOrder(PROGRAM, o.id, { notified: true })
+      await upsertGiftCards([{ ...card, notified_at: new Date().toISOString() }])
+      await ev({ event: 'emailed', gift_card_id: giftCardId, gift_card_order_id: orderRow, meta: { order: o.name, by: 'shopify' } })
+    }
     await logChange(opts.actor.name, opts.actor.role, 'Sagun gift card issued',
       `₹${cfg.amount} gift card ${gc.id} for order ${o.name} (customer ${row.input.customerId}, expires ${row.input.expiresOn ?? 'never'})${row.notified ? '' : ' — email NOT sent'}`,
       { entryType: 'New Addition', db: { after: { order: o.name, orderId: o.id, giftCardId: gc.id, ...row.input, notified: row.notified } }, runId: opts.runId })
