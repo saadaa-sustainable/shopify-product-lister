@@ -21,17 +21,18 @@ describe('Sagun gift cards', () => {
     expect(hasSagunLine(order({ lineItems: { nodes: [{ title: 'Saadaa Sagun - ₹500.00', product: { id: 'gid://shopify/Product/10331064959222' }, originalUnitPriceSet: free }] } }))).toBe(true)
   })
 
-  it('issues only on Delivered tag + a DELIVERED fulfillment', () => {
+  it('the Delivered tag is the signal (owner tags by hand: no fulfillment needed)', () => {
     expect(issueDecision(order())).toEqual({ issue: true })
     expect(issueDecision(order({ tags: ['GoKwik'] }))).toEqual({ issue: false, reason: 'no-delivered-tag' })
-    expect(issueDecision(order({ fulfillments: [{ displayStatus: 'IN_TRANSIT' }] }))).toEqual({ issue: false, reason: 'not-delivered' })
-    expect(issueDecision(order({ fulfillments: [] }))).toEqual({ issue: false, reason: 'not-delivered' })
+    expect(issueDecision(order({ fulfillments: [{ displayStatus: 'IN_TRANSIT' }] }))).toEqual({ issue: true })
+    expect(issueDecision(order({ fulfillments: [] }))).toEqual({ issue: true })
   })
 
   it('both Delivered and Undelivered tags: the fulfillment decides', () => {
     const both = ['Delivered', 'Undelivered']
     expect(issueDecision(order({ tags: both }))).toEqual({ issue: true })
     expect(issueDecision(order({ tags: both, fulfillments: [{ displayStatus: 'ATTEMPTED_DELIVERY' }] }))).toEqual({ issue: false, reason: 'not-delivered' })
+    expect(issueDecision(order({ tags: ['Delivered', 'RTO'], fulfillments: [] }))).toEqual({ issue: false, reason: 'not-delivered' })
   })
 
   it('skips cancelled, refunded, already sent and customer-less orders', () => {

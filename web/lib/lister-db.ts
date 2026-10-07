@@ -49,6 +49,18 @@ export async function startRun(jobKey: string, opts: { trigger: RunTrigger; pare
   } catch (e) { report(`startRun(${jobKey})`, e); return null }
 }
 
+/** jobs.enabled for a key — the switch that turns a nightly task off without a deploy. Unknown key,
+ *  DB off or a failed read → true (a task is never skipped by accident). */
+export async function jobEnabled(jobKey: string): Promise<boolean> {
+  const c = db()
+  if (!c) return true
+  try {
+    const { data, error } = await c.from('jobs').select('enabled').eq('key', jobKey).maybeSingle()
+    if (error) throw error
+    return data?.enabled ?? true
+  } catch (e) { report(`jobEnabled(${jobKey})`, e); return true }
+}
+
 /** Marks runs left 'running' for more than 15 min as failed (rpc close_stale_runs); returns how many,
  *  or null when disabled or the call failed. Called at the start of each nightly. */
 export async function closeStaleRuns(): Promise<number | null> {
