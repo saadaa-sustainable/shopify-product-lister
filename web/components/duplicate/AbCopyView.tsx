@@ -1,13 +1,13 @@
 'use client'
 
-import { useState, type KeyboardEvent } from 'react'
+import { useCallback, useEffect, useState, type KeyboardEvent } from 'react'
 import { X } from 'lucide-react'
 import { Glyph, IdChip, Panel, Status } from '@/components/kit'
 import { Modal } from '@/components/ui/Modal'
 import { useToast } from '@/components/ui/Toast'
 import { cdnImg } from '@/lib/cdn'
 import { celebrateSuccess } from '@/lib/celebration'
-import { AB_PUBLICATIONS, abHandle, computeAbTags, type AbCopyResult, type AbProduct } from '@/lib/ab-copy'
+import { AB_PUBLICATIONS, abHandle, computeAbTags, type AbCopyResult, type AbCopyRow, type AbProduct } from '@/lib/ab-copy'
 import { KSelect } from './ProductFilter'
 
 const STEPS: [string, string][] = [
@@ -105,7 +105,7 @@ function ProductCard({ p, on, onToggle }: { p: AbProduct; on: boolean; onToggle:
 
 /** Duplicate → A/B test copy: find products by SKU code, preview what each hidden -2 copy gets,
  *  create them after a confirm, then hand over the A and B links. Owns its own state. */
-export function AbCopyView({ onHero }: { onHero: (p: AbProduct | null) => void }) {
+export function AbCopyView({ onHero }: { onHero: (p: { image: string | null; title: string } | null) => void }) {
   const toast = useToast()
   const [field, setField] = useState<'sku' | 'title'>('sku')
   const [codes, setCodes] = useState<string[]>([])
@@ -116,6 +116,26 @@ export function AbCopyView({ onHero }: { onHero: (p: AbProduct | null) => void }
   const [confirm, setConfirm] = useState(false)
   const [creating, setCreating] = useState(false)
   const [results, setResults] = useState<AbCopyResult[]>([])
+  // copies that already exist on the store (tagged ab-hide), loaded when the page opens
+  const [live, setLive] = useState<AbCopyRow[] | null>(null)
+
+  const loadLive = useCallback(async () => {
+    try {
+      const res = await fetch('/api/shopify/ab-copies')
+      const data = await res.json()
+      if (!res.ok) throw new Error(data.error || 'Could not load A/B tests')
+      setLive(data.copies as AbCopyRow[])
+    } catch (e) {
+      setLive([])
+      toast.show(e instanceof Error ? e.message : 'Could not load A/B tests', { tone: 'error' })
+    }
+  }, [toast])
+
+  useEffect(() => { void loadLive() }, [loadLive])
+  useEffect(() => {
+    // hero shows a live test until a search picks products
+    if (!products.length && live?.length) onHero({ image: live[0].copy.image, title: live[0].copy.title })
+  }, [live, products.length, onHero])
 
   const chosen = products.filter(p => selected.has(p.gid))
   const n = selected.size
@@ -173,6 +193,7 @@ export function AbCopyView({ onHero }: { onHero: (p: AbProduct | null) => void }
       if (ok) {
         void celebrateSuccess()
         setSelected(new Set())
+        void loadLive()
       }
       toast.show(`${ok} of ${rs.length} A/B copies created`, { tone: ok === rs.length ? 'success' : 'error' })
     } catch (e) {
@@ -185,7 +206,11 @@ export function AbCopyView({ onHero }: { onHero: (p: AbProduct | null) => void }
   const made = results.filter(r => r.ok)
   const failed = results.filter(r => !r.ok)
   const productOf = (gid: string) => products.find(p => p.gid === gid)
-  const allLinks = made.map(r => `${r.title}\nA: ${r.originalUrl}\nB: ${r.copyUrl}`).join('\n\n')
+  // one row per copy: this visit's results first (they carry stock + warnings), then the rest of the store's copies
+  type Row = { key: string; title: string; image: string | null; originalUrl: string | null; copyUrl: string; result?: AbCopyResult }
+  const rows: Row[] = made.map(r => ({ key: r.copyUrl, title: r.title, image: productOf(r.gid)?.image ?? null, originalUrl: r.originalUrl, copyUrl: r.copyUrl, result: r }))
+  for (const l of live ?? []) if (!rows.some(r => r.copyUrl === l.copyUrl)) rows.push({ key: l.copyUrl, title: l.copy.title, image: l.copy.image, originalUrl: l.originalUrl, copyUrl: l.copyUrl })
+  const allLinks = rows.map(r => `${r.title}\nA: ${r.originalUrl ?? '(original not found)'}\nB: ${r.copyUrl}`).join('\n\n')
 
   return (
     <>
@@ -265,29 +290,31 @@ export function AbCopyView({ onHero }: { onHero: (p: AbProduct | null) => void }
         </div>
       )}
 
-      {made.length > 0 && (
-        <Panel glyph="check" title="Live A/B tests" sub="Give the A and B links to the ads team. Stock on B follows A." className="k-panel--ok flex flex-col gap-[14px] [&>.k-phead]:mb-0" actions={<CopyAllBtn text={allLinks} />}>
-          {made.map(r => {
-            const p = productOf(r.gid)
+      {(rows.length > 0 || live === null) && (
+        <Panel glyph="check" title="Live A/B tests" sub={live === null && !rows.length ? 'Loading the A/B copies on the store…' : `${rows.length} A/B ${rows.length === 1 ? 'copy' : 'copies'} · give the A and B links to the ads team. Stock on B follows A.`} className="k-panel--ok flex flex-col gap-[14px] [&>.k-phead]:mb-0" actions={rows.length ? <CopyAllBtn text={allLinks} /> : undefined}>
+          {rows.map(r => {
+            const res = r.result
             return (
-              <div key={r.gid} className="grid grid-cols-[56px_minmax(0,1fr)] gap-3 rounded-[16px] border border-[color-mix(in_srgb,var(--k-green)_18%,var(--k-line-4))] bg-[var(--k-paper)] p-3">
+              <div key={r.key} className="grid grid-cols-[56px_minmax(0,1fr)] gap-3 rounded-[16px] border border-[color-mix(in_srgb,var(--k-green)_18%,var(--k-line-4))] bg-[var(--k-paper)] p-3">
                 {/* eslint-disable-next-line @next/next/no-img-element */}
-                {p?.image ? <img src={cdnImg(p.image, 56)} alt="" className="h-[74px] w-14 rounded-[10px] object-cover" /> : <span className="h-[74px] w-14 rounded-[10px] bg-[var(--k-chip-bg)]" />}
+                {r.image ? <img src={cdnImg(r.image, 56)} alt="" className="h-[74px] w-14 rounded-[10px] object-cover" /> : <span className="h-[74px] w-14 rounded-[10px] bg-[var(--k-chip-bg)]" />}
                 <div className="flex min-w-0 flex-col gap-2">
                   <span className="flex flex-wrap items-center gap-2">
                     <b className="text-[14px]">{r.title}</b>
-                    {r.errors.length
-                      ? <Status tone="warn">Created with {r.errors.length} warning{r.errors.length === 1 ? '' : 's'}</Status>
-                      : <Status tone="ok">Stock in sync{r.stock ? ` · ${r.stock.matched} of ${r.stock.total} sizes` : ''}</Status>}
+                    {res
+                      ? (res.errors.length
+                        ? <Status tone="warn">Created with {res.errors.length} warning{res.errors.length === 1 ? '' : 's'}</Status>
+                        : <Status tone="ok">Stock in sync{res.stock ? ` · ${res.stock.matched} of ${res.stock.total} sizes` : ''}</Status>)
+                      : (r.originalUrl ? <Status tone="ok">Stock follows A nightly</Status> : <Status tone="warn">Original not found</Status>)}
                   </span>
-                  {[['A', r.originalUrl, 'k-tg'], ['B', r.copyUrl, 'k-tg k-tg--add']].map(([tag, url, cls]) => (
+                  {([['A', r.originalUrl, 'k-tg'], ['B', r.copyUrl, 'k-tg k-tg--add']] as const).map(([tag, url, cls]) => url && (
                     <span key={tag} className="flex min-w-0 flex-wrap items-center gap-2">
                       <span className={cls}>{tag}</span>
                       <a href={url} target="_blank" rel="noopener noreferrer" className="min-w-0 font-[family-name:var(--k-mono)] text-[12px] text-[var(--k-brown)] [overflow-wrap:anywhere]" style={{ flex: '1 1 260px' }}>{url.replace(/^https:\/\//, '')}</a>
                       <CopyBtn text={url} label={`Copy ${tag} link for ${r.title}`} />
                     </span>
                   ))}
-                  {r.errors.length > 0 && <ul className="list-inside list-disc text-[12px] text-[var(--k-mute)]">{r.errors.map(e => <li key={e}>{e}</li>)}</ul>}
+                  {res && res.errors.length > 0 && <ul className="list-inside list-disc text-[12px] text-[var(--k-mute)]">{res.errors.map(e => <li key={e}>{e}</li>)}</ul>}
                 </div>
               </div>
             )

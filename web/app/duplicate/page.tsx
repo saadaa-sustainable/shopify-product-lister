@@ -13,7 +13,6 @@ import { PageHero } from '@/components/kit'
 import { cdnImg } from '@/lib/cdn'
 import { DuplicatorView } from '@/components/duplicate/DuplicatorView'
 import { AbArt, AbCopyView } from '@/components/duplicate/AbCopyView'
-import type { AbProduct } from '@/lib/ab-copy'
 import type { FilterRule, Product, TransformSettings, DuplicateBatch } from '@/components/duplicate/types'
 
 // ─── Constants ──────────────────────────────────────────────────────────────
@@ -64,7 +63,7 @@ export default function DuplicatePage() {
   const router = useRouter()
   // Copy type: 'price' (price test copy) or 'ab' (A/B test copy, ?mode=ab).
   const [mode, setMode] = useState<'price' | 'ab'>('price')
-  const [abHero, setAbHero] = useState<AbProduct | null>(null)
+  const [abHero, setAbHero] = useState<{ image: string | null; title: string } | null>(null)
   // Old deep link: /duplicate?mode=color-launch now lives at /color-launch.
   useEffect(() => {
     const m = new URLSearchParams(window.location.search).get('mode')
