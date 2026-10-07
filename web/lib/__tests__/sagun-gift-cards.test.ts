@@ -13,6 +13,7 @@ describe('Sagun gift cards', () => {
   it('finds the Sagun line by product id, else by title', () => {
     expect(hasSagunLine(order())).toBe(true)
     expect(hasSagunLine(order({ lineItems: { nodes: [{ title: 'Saadaa Sagun - ₹500.00', product: null }] } }))).toBe(true)
+    expect(hasSagunLine(order({ lineItems: { nodes: [{ title: 'Gift', product: { id: 'gid://shopify/Product/10331064959222' } }] } }))).toBe(true)
     expect(hasSagunLine(order({ lineItems: { nodes: [{ title: 'Men Grey Cotton Pant', product: { id: 'gid://shopify/Product/2' } }] } }))).toBe(false)
   })
 

@@ -7,6 +7,9 @@ import { retryShopify5xx, type ShopifyClient } from '@/lib/shopify-client'
  *  if the order is later cancelled or refunded. Run by /api/cron/sagun-gift-cards (nightly). */
 
 export const SAGUN_PRODUCT_ID = 'gid://shopify/Product/10331009024246'
+/** Both Sagun products: the plain one above, and "Saadaa Sagun - ₹500.00" — the one GoKwik actually adds
+ *  (orders #1568108 / #1568155 carry it). */
+export const SAGUN_PRODUCT_IDS = [SAGUN_PRODUCT_ID, 'gid://shopify/Product/10331064959222']
 export const SENT_TAG = 'sagun-gc-sent'
 export const REVOKED_TAG = 'sagun-gc-revoked'
 export const DELIVERED_TAG = 'Delivered'
@@ -33,7 +36,7 @@ export interface SagunOrder {
 export type SkipReason = 'already-sent' | 'cancelled' | 'refunded' | 'no-delivered-tag' | 'not-delivered' | 'no-customer'
 
 export const hasSagunLine = (o: SagunOrder) =>
-  o.lineItems.nodes.some(l => l.product?.id === SAGUN_PRODUCT_ID || l.title.startsWith('Saadaa Sagun'))
+  o.lineItems.nodes.some(l => SAGUN_PRODUCT_IDS.includes(l.product?.id ?? '') || l.title.startsWith('Saadaa Sagun'))
 
 /** Should this order (already known to carry the Sagun line) get its card now? */
 export function issueDecision(o: SagunOrder): { issue: true } | { issue: false; reason: SkipReason } {
