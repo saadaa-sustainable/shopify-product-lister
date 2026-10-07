@@ -54,52 +54,61 @@ function CopyBtn({ text, label }: { text: string; label: string }) {
 
 function ProductCard({ p, on, onToggle }: { p: AbProduct; on: boolean; onToggle: () => void }) {
   const max = Math.max(1, ...p.sizes.map(s => s.q))
+  const done = !!p.hasCopy
   return (
-    <article className={`k-card flex flex-col gap-[14px] p-[14px] ${on ? 'on' : ''}`}>
-      <div className="flex items-start gap-[14px]">
+    <article className={`k-card flex min-w-0 flex-col gap-2.5 p-2 ${on ? 'on' : ''}`}>
+      <div className="relative">
         {/* eslint-disable-next-line @next/next/no-img-element */}
-        {p.image ? <img src={cdnImg(p.image, 96)} alt={p.title} className="h-[128px] w-[96px] flex-none rounded-[14px] border border-[var(--k-line-2)] object-cover" /> : <span className="h-[128px] w-[96px] flex-none rounded-[14px] border border-[var(--k-line-2)] bg-[var(--k-chip-bg)]" />}
-        <div className="flex min-w-0 flex-1 flex-col gap-1.5">
-          <span className="flex flex-wrap items-center gap-2">{p.code && <IdChip>{p.code}</IdChip>}<Status tone={p.status === 'ACTIVE' ? 'ok' : 'muted'}>{p.status === 'ACTIVE' ? 'Active' : p.status.charAt(0) + p.status.slice(1).toLowerCase()}</Status></span>
-          <span className="text-[16px] font-extrabold leading-[1.25]">{p.title}</span>
-          <span className="text-[13px] tabular-nums text-[var(--k-ink-3)]"><b className="text-[var(--k-ink)]">{rupees(p.price)}</b> · {p.stock.toLocaleString('en-IN')} in stock · {p.tags.length} tags</span>
-        </div>
-        <button
-          type="button" onClick={onToggle} aria-pressed={on} aria-label={`${on ? 'Unselect' : 'Select'} ${p.title}`}
-          className={`inline-flex h-11 w-11 flex-none cursor-pointer items-center justify-center rounded-[12px] border-[1.5px] ${on ? 'border-[var(--k-ink)] bg-[#F0C61E]' : 'border-[var(--k-sand)] bg-[var(--k-paper)]'}`}
-        >
-          {on && <svg width="14" height="14" viewBox="0 0 24 24" fill="none" stroke="#161513" strokeWidth="3.2" strokeLinecap="round" strokeLinejoin="round" aria-hidden="true"><path d="m5 12 5 5 9-10" /></svg>}
-        </button>
+        {p.image ? <img src={cdnImg(p.image, 360)} alt={p.title} className="block aspect-[3/4] w-full rounded-[14px] object-cover" /> : <span className="block aspect-[3/4] w-full rounded-[14px] bg-[var(--k-chip-bg)]" />}
+        {done
+          ? <span className="absolute right-2 top-2 rounded-full border border-[var(--k-line-2)] bg-[var(--k-paper)] px-2 py-1 text-[11px] font-extrabold text-[var(--k-green)]">Copy exists</span>
+          : (
+            <button
+              type="button" onClick={onToggle} aria-pressed={on} aria-label={`${on ? 'Unselect' : 'Select'} ${p.title}`}
+              className={`absolute right-2 top-2 inline-flex h-11 w-11 cursor-pointer items-center justify-center rounded-[12px] border-[1.5px] ${on ? 'border-[var(--k-ink)] bg-[#F0C61E]' : 'border-[var(--k-sand)] bg-[var(--k-paper)]'}`}
+            >
+              {on && <svg width="14" height="14" viewBox="0 0 24 24" fill="none" stroke="#161513" strokeWidth="3.2" strokeLinecap="round" strokeLinejoin="round" aria-hidden="true"><path d="m5 12 5 5 9-10" /></svg>}
+            </button>
+          )}
       </div>
-
-      <div className="k-cmp">
-        <span className="h" /><span className="h">A · Original</span><span className="h">B · Copy</span>
-        <span className="l">Link</span><span className="font-[family-name:var(--k-mono)] !text-[11.5px]">/products/{p.handle}</span><span className="b font-[family-name:var(--k-mono)] !text-[11.5px]">/products/{abHandle(p.handle)}</span>
-        <span className="l">Template</span><span>{p.templateSuffix || 'Default product'}</span><span className="b">PDP v2</span>
-        <span className="l">Shows on</span><span>Shop pages, collections, search</span><span className="b">Its own link only</span>
-        <span className="l">Channels</span><span>{p.channels == null ? '—' : `${p.channels} channels`}</span><span className="b">{CHANNELS_B}</span>
-        <span className="l">Reviews</span><span>Its own</span><span className="b">Same as A</span>
-        <span className="l">Price</span><span>{rupees(p.price)}</span><span className="b">{rupees(p.price)}</span>
-        <span className="l">Stock</span><span>{p.stock.toLocaleString('en-IN')}</span><span className="b">Copied from A, kept equal</span>
+      <div className="flex min-w-0 flex-col gap-1 px-1">
+        <span className="flex flex-wrap items-center gap-1.5">{p.code && <IdChip>{p.code}</IdChip>}<Status tone={p.status === 'ACTIVE' ? 'ok' : 'muted'}>{p.status === 'ACTIVE' ? 'Active' : p.status.charAt(0) + p.status.slice(1).toLowerCase()}</Status></span>
+        <span className="text-[14px] font-extrabold leading-[1.3] max-sm:text-[13px]">{p.title}</span>
+        <span className="text-[12.5px] tabular-nums text-[var(--k-ink-3)]"><b className="text-[var(--k-ink)]">{rupees(p.price)}</b> · {p.stock.toLocaleString('en-IN')} in stock</span>
+        <span className="truncate font-[family-name:var(--k-mono)] text-[11px] text-[var(--k-brown)]" title={`/products/${abHandle(p.handle)}`}>B · /products/{abHandle(p.handle)}</span>
       </div>
-
       {p.sizes.length > 0 && (
-        <div className="flex flex-col gap-2">
-          <span className="k-cap">Stock copied per size</span>
-          <div className="grid items-end gap-1.5" style={{ gridTemplateColumns: `repeat(${p.sizes.length}, minmax(0, 1fr))` }}>
-            {p.sizes.map((s, j) => (
-              <span key={`${s.n}-${j}`} className="flex min-w-0 flex-col items-center gap-1">
-                <span className="font-[family-name:var(--k-mono)] text-[11px] text-[var(--k-ink-2)]">{s.q}</span>
-                <span className="flex h-[54px] w-full items-end overflow-hidden rounded-[8px] bg-[var(--k-chip-bg)]">
-                  <span className="k-grow block w-full" style={{ height: `${Math.max(8, Math.round((s.q / max) * 100))}%`, background: 'linear-gradient(180deg, #F0C61E, #C9A882)', animationDelay: `${j * 60}ms` }} />
-                </span>
-                <span className="text-[11.5px] font-extrabold">{s.n}</span>
+        <div className="grid items-end gap-1 px-1 pb-1" style={{ gridTemplateColumns: `repeat(${p.sizes.length}, minmax(0, 1fr))` }} aria-label="Stock per size">
+          {p.sizes.map((s, j) => (
+            <span key={`${s.n}-${j}`} className="flex min-w-0 flex-col items-center gap-0.5" title={`${s.n}: ${s.q}`}>
+              <span className="font-[family-name:var(--k-mono)] text-[10px] text-[var(--k-ink-2)] max-sm:hidden">{s.q}</span>
+              <span className="flex h-[30px] w-full items-end overflow-hidden rounded-[6px] bg-[var(--k-chip-bg)]">
+                <span className="k-grow block w-full" style={{ height: `${Math.max(8, Math.round((s.q / max) * 100))}%`, background: 'linear-gradient(180deg, #F0C61E, #C9A882)', animationDelay: `${j * 60}ms` }} />
               </span>
-            ))}
-          </div>
+              <span className="text-[10px] font-extrabold">{s.n}</span>
+            </span>
+          ))}
         </div>
       )}
     </article>
+  )
+}
+
+/** The A-vs-B facts are the same for every product, so they show once instead of on each card. */
+function CompareCard() {
+  return (
+    <Panel glyph="copy" title="What changes on B" sub="Same for every product below" className="flex flex-col gap-3 [&>.k-phead]:mb-0">
+      <div className="k-cmp">
+        <span className="h" /><span className="h">A · Original</span><span className="h">B · Copy</span>
+        <span className="l">Link</span><span className="font-[family-name:var(--k-mono)] !text-[11.5px]">/products/&lt;handle&gt;</span><span className="b font-[family-name:var(--k-mono)] !text-[11.5px]">/products/&lt;handle&gt;-2</span>
+        <span className="l">Template</span><span>Default product</span><span className="b">PDP v2</span>
+        <span className="l">Shows on</span><span>Shop pages, collections, search</span><span className="b">Its own link only</span>
+        <span className="l">Channels</span><span>All</span><span className="b">{CHANNELS_B}</span>
+        <span className="l">Reviews</span><span>Its own</span><span className="b">Same as A</span>
+        <span className="l">Price</span><span>Same</span><span className="b">Same as A</span>
+        <span className="l">Stock</span><span>Live</span><span className="b">Copied from A, kept equal</span>
+      </div>
+    </Panel>
   )
 }
 
@@ -161,7 +170,7 @@ export function AbCopyView({ onHero }: { onHero: (p: { image: string | null; tit
       const data = await res.json()
       if (!res.ok) throw new Error(data.error || 'Search failed')
       setProducts(data.products)
-      const active = (data.products as AbProduct[]).filter(p => p.status === 'ACTIVE')
+      const active = (data.products as AbProduct[]).filter(p => p.status === 'ACTIVE' && !p.hasCopy)
       setSelected(new Set(active.map(p => p.gid)))
       onHero(active[0] ?? data.products[0] ?? null)
       if (!data.products.length) toast.show('No products found', { tone: 'error' })
@@ -242,7 +251,8 @@ export function AbCopyView({ onHero }: { onHero: (p: { image: string | null; tit
             <span className="h-px flex-1 bg-[var(--k-line-3)]" />
             <span className="text-[12.5px] font-bold tabular-nums">{n} selected</span>
           </div>
-          <div className="grid gap-4 [grid-template-columns:repeat(auto-fill,minmax(min(100%,440px),1fr))]">
+          <CompareCard />
+          <div className="grid grid-cols-2 gap-3 lg:grid-cols-3 lg:gap-4">
             {products.map(p => <ProductCard key={p.gid} p={p} on={selected.has(p.gid)} onToggle={() => toggle(p.gid)} />)}
           </div>
         </>
