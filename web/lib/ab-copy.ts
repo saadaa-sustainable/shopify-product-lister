@@ -74,6 +74,8 @@ export interface AbProduct {
   templateSuffix: string | null
   channels: number | null
   sizes: { n: string; q: number }[]
+  /** a -2 copy already exists on the store */
+  hasCopy?: boolean
 }
 
 export interface AbCopyResult {
@@ -118,6 +120,9 @@ export async function lookupAbProducts(client: ShopifyClient, field: 'sku' | 'ti
       ${VARIANTS(20)}
     } }
   }`, { q })
+  // handles of copies that already exist, so the page can mark (and not pre-select) those products
+  const ex = await client.graphql<{ products: { nodes: { handle: string }[] } }>(`query AbExisting($q: String!) { products(first: 250, query: $q) { nodes { handle } } }`, { q: `tag:"${AB_TAG}"` })
+  const existing = new Set(ex.products.nodes.map(n => n.handle))
   return data.products.nodes.map(p => {
     const vs = p.variants.nodes
     return {
@@ -129,6 +134,7 @@ export async function lookupAbProducts(client: ShopifyClient, field: 'sku' | 'ti
       tags: p.tags, templateSuffix: p.templateSuffix,
       channels: p.resourcePublicationsCount?.count ?? null,
       sizes: vs.map(v => ({ n: v.selectedOptions.find(o => o.name.toLowerCase() === 'size')?.value ?? v.title, q: Math.max(0, v.inventoryQuantity ?? 0) })),
+      hasCopy: existing.has(abHandle(p.handle)),
     }
   })
 }
