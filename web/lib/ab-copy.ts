@@ -255,14 +255,14 @@ export async function createAbCopies(client: ShopifyClient, gids: string[]): Pro
 }
 
 export interface AbCopyRow {
-  copy: { id: string; title: string; handle: string; status: string }
+  copy: { id: string; title: string; handle: string; status: string; image: string | null }
   originalHandle: string | null
   original: { id: string; title: string; status: string } | null
   originalUrl: string | null
   copyUrl: string
 }
 
-type CopyNode = { id: string; title: string; handle: string; status: string; tags: string[]; variants: { nodes: CopyVariantNode[] } }
+type CopyNode = { id: string; title: string; handle: string; status: string; tags: string[]; featuredImage?: { url: string } | null; variants: { nodes: CopyVariantNode[] } }
 type OriginalNode = { id: string; title: string; status: string; variants: { nodes: VariantNode[] } }
 
 async function fetchPairs(client: ShopifyClient): Promise<{ copy: CopyNode; original: OriginalNode | null; originalHandle: string | null }[]> {
@@ -271,7 +271,7 @@ async function fetchPairs(client: ShopifyClient): Promise<{ copy: CopyNode; orig
   type P = { products: { nodes: CopyNode[]; pageInfo: { hasNextPage: boolean; endCursor: string | null } } }
   do {
     const page: P = await client.graphql<P>(`query AbCopies($q: String!, $cursor: String) {
-      products(first: 10, query: $q, after: $cursor) { nodes { id title handle status tags ${COPY_VARIANTS(30)} } pageInfo { hasNextPage endCursor } }
+      products(first: 10, query: $q, after: $cursor) { nodes { id title handle status tags featuredImage { url } ${COPY_VARIANTS(30)} } pageInfo { hasNextPage endCursor } }
     }`, { q: `tag:"${AB_TAG}"`, cursor })
     copies.push(...page.products.nodes.filter(p => p.tags.includes(AB_TAG)))
     cursor = page.products.pageInfo.hasNextPage ? page.products.pageInfo.endCursor : null
@@ -291,7 +291,7 @@ async function fetchPairs(client: ShopifyClient): Promise<{ copy: CopyNode; orig
 /** Every product tagged ab-hide, with the original it copies (its handle minus "-2"). */
 export async function listAbCopies(client: ShopifyClient): Promise<AbCopyRow[]> {
   return (await fetchPairs(client)).map(({ copy, original, originalHandle }) => ({
-    copy: { id: copy.id, title: copy.title, handle: copy.handle, status: copy.status },
+    copy: { id: copy.id, title: copy.title, handle: copy.handle, status: copy.status, image: copy.featuredImage?.url ?? null },
     originalHandle,
     original: original && { id: original.id, title: original.title, status: original.status },
     originalUrl: originalHandle && productUrl(originalHandle),
