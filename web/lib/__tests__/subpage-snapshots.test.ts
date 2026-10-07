@@ -49,6 +49,14 @@ describe('trimNode / buildSnapshot (saw3_catalog.py parity)', () => {
     expect(body.startsWith('{"t":123,"format":2,"nodes":[{"id":')).toBe(true)
     expect(trimNode({ id: 'gid://shopify/Product/9', variants: { edges: [] } }, new Map()).u30).toBe(0)
   })
+  it('leaves A/B copies (ab-hide) out of the snapshot', () => {
+    const v = { edges: [] }
+    const { snapshot } = buildSnapshot([
+      { id: 'gid://shopify/Product/1', tags: ['women bottomwear'], variants: v },
+      { id: 'gid://shopify/Product/2', tags: ['Fly Bundles', 'ab-hide'], variants: v },
+    ], new Map(), 1)
+    expect(snapshot.nodes.map(n => n.id)).toEqual(['gid://shopify/Product/1'])
+  })
 })
 
 describe('ranking', () => {

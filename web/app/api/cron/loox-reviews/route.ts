@@ -2,6 +2,7 @@ import { NextRequest, NextResponse } from 'next/server'
 import { clientFromEnv } from '@/lib/shopify-client'
 import { lastNextOffset } from '@/lib/lister-db'
 import { rotate } from '@/lib/rotate'
+import { isAbHidden } from '@/lib/ab-copy'
 
 export const runtime = 'nodejs'
 export const maxDuration = 300
@@ -26,7 +27,7 @@ const SAMPLE = 100             // newest reviews used for the average; the count
 // starts where the last stopped (nextOffset, read from the Lister DB) and full coverage takes a few nights.
 const BUDGET_MS = 200_000
 
-type Product = { id: string; title: string }
+type Product = { id: string; title: string; tags: string[] }
 type Stats = { rating: number; count: number } | null
 
 const sleep = (ms: number) => new Promise(r => setTimeout(r, ms))
@@ -38,8 +39,8 @@ async function allProducts(client: ReturnType<typeof clientFromEnv>): Promise<Pr
   for (;;) {
     const d: Page = await client.graphql<Page>(
       `query($a: String) { products(first: 250, after: $a, query: "status:active") {
-         pageInfo { hasNextPage endCursor } nodes { id title } } }`, { a: after })
-    out.push(...d.products.nodes)
+         pageInfo { hasNextPage endCursor } nodes { id title tags } } }`, { a: after })
+    out.push(...d.products.nodes.filter(p => !isAbHidden(p.tags)))   // A/B copies show the original's reviews
     if (!d.products.pageInfo.hasNextPage) return out
     after = d.products.pageInfo.endCursor
   }
