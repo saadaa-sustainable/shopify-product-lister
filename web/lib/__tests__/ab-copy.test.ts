@@ -74,6 +74,7 @@ describe('planStockCopy', () => {
 
 describe('nightly line', () => {
   it('summarises an ab-stock-sync run', () => {
-    expect(taskLine('nightly.ab-stock-sync', { copies: 2, updated: 3 }, 'ok')).toBe('2 A/B copies · 3 sizes updated')
+    expect(taskLine('nightly.ab_stock_sync', { copies: 2, updated: 3 }, 'ok')).toBe('2 A/B copies · 3 sizes updated')
+    expect(taskLine('nightly.ab-stock-sync', { copies: 1, updated: 0 }, 'ok')).toBe('1 A/B copy · 0 sizes updated')
   })
 })

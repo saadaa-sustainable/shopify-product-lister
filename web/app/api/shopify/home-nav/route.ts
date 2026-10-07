@@ -272,7 +272,7 @@ export async function POST(req: NextRequest) {
         applyRank(section, r)
         // Theme first: if the record write then fails, a hidden row is only un-tracked (stays hidden,
         // un-hide by hand) — never tracked-but-not-hidden, which could later un-hide a manual hide.
-        await writeThemeFile(client, theme.id, SETTINGS_FILE, joinSettings(banner, doc))
+        await writeThemeFile(client, theme.id, SETTINGS_FILE, joinSettings(banner, doc), { actor: user.name })
       }
       let warning: string | undefined
       if (recordChanged) {
@@ -298,7 +298,7 @@ export async function POST(req: NextRequest) {
       const exists = !!section.blocks[entry.blockId]
       if (exists) {
         updateBlock(section, entry.blockId, { disabled: false })
-        await writeThemeFile(client, theme.id, SETTINGS_FILE, joinSettings(banner, doc))
+        await writeThemeFile(client, theme.id, SETTINGS_FILE, joinSettings(banner, doc), { actor: user.name })
       }
       const rest = entries.filter(e => e.blockId !== entry.blockId)
       await writeRankHidden(client, shopId, rest)
@@ -454,7 +454,7 @@ export async function POST(req: NextRequest) {
         removed: (stage.removes ?? []).length,
         reordered: !!stage.order,
       }
-      await writeThemeFile(client, theme.id, SETTINGS_FILE, joinSettings(banner, doc))
+      await writeThemeFile(client, theme.id, SETTINGS_FILE, joinSettings(banner, doc), { actor: user.name })
       void appendNavPush(client, push).catch(() => {})
       logChange(user.name, user.role, 'Home Nav — drawer menu', note)
       const history = await readNavHistory(client).then(h => h.history).catch(() => [])
@@ -481,7 +481,7 @@ export async function POST(req: NextRequest) {
       return NextResponse.json({ error: 'Unknown action' }, { status: 400 })
     }
 
-    await writeThemeFile(client, theme.id, SETTINGS_FILE, joinSettings(banner, doc))
+    await writeThemeFile(client, theme.id, SETTINGS_FILE, joinSettings(banner, doc), { actor: user.name })
     logChange(user.name, user.role, 'Home Nav — drawer menu', note)
     return NextResponse.json({ ok: true, tree: navTree(section), rows: navRows(section), note })
   } catch (e) {

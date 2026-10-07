@@ -77,7 +77,7 @@ export async function POST(req: Request) {
     return NextResponse.json({ error: `${page.file} would exceed Shopify's 256KB file limit` }, { status: 409 })
 
   const before = parseCountdowns(page.file, raw).find(c => c.key === key)
-  await writeThemeFile(client, theme.id, page.file, next)
+  await writeThemeFile(client, theme.id, page.file, next, { actor: user.name })
   const row = parseCountdowns(page.file, next).find(c => c.key === key)
   if (!row) return NextResponse.json({ error: 'Written, but the countdown could not be read back' }, { status: 500 })
 

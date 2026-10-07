@@ -121,7 +121,7 @@ export async function POST(req: Request) {
     return NextResponse.json({ error: `${file} would exceed Shopify's 256KB file limit` }, { status: 409 })
 
   if (next !== body) {
-    await writeThemeFile(client, theme.id, file, next)
+    await writeThemeFile(client, theme.id, file, next, { actor: user.name })
     void logChange(user.name, user.role, on ? 'Pre-launch override enabled' : 'Pre-launch override disabled',
       `${file} — pre-launch prices ${on ? 'now honoured' : 'no longer honoured'} on this template`,
       { history: { area: 'prelaunch', subject: `Template · ${file}` } })

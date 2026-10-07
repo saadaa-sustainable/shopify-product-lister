@@ -1,5 +1,6 @@
 import { createHash } from 'crypto'
 import { createClient, type SupabaseClient } from '@supabase/supabase-js'
+import type { Database, Json } from '@/lib/lister-db.types'
 
 /** The Lister's own Supabase database (project "shopify-product-lister"), Phase 2: dual write.
  *  Every existing write (shop metafields, the Google Sheet) stays; these helpers record runs,
@@ -9,17 +10,18 @@ import { createClient, type SupabaseClient } from '@supabase/supabase-js'
  *  LISTER_DB_WRITE=0, turns every helper into a silent no-op. Helpers never throw into callers —
  *  a database hiccup must not fail a theme write or the nightly job. */
 
-export type RunStatus = 'running' | 'ok' | 'partial' | 'failed' | 'refused'
-export type RunTrigger = 'cron' | 'manual' | 'retry'
+export type RunStatus = Database['public']['Enums']['run_status']
+export type RunTrigger = Database['public']['Enums']['run_trigger']
+type Db = SupabaseClient<Database>
 
-let cached: SupabaseClient | null = null
+let cached: Db | null = null
 
-function db(): SupabaseClient | null {
+function db(): Db | null {
   if (process.env.LISTER_DB_WRITE === '0') return null
   const url = process.env.SUPABASE_PRODUCT_LISTER_URL
   const key = process.env.PRODUCT_LISTER_SERVICE_ROLE_KEY
   if (!url || !key) return null
-  return cached ??= createClient(url, key, { auth: { persistSession: false } })
+  return cached ??= createClient<Database>(url, key, { auth: { persistSession: false } })
 }
 
 export function listerDbEnabled(): boolean {
@@ -30,17 +32,33 @@ function report(what: string, e: unknown) {
   console.error(`[lister-db] ${what} failed:`, e instanceof Error ? e.message : e)
 }
 
-/** Opens a job_runs row; returns its id, or null when disabled or the insert failed. */
+/** Opens a job_runs row; returns its id, or null when disabled or the insert failed.
+ *  Registers the job key first (job_runs.job_key → jobs.key), so a new task never needs a seed
+ *  migration: without the jobs row its runs were silently rejected. */
 export async function startRun(jobKey: string, opts: { trigger: RunTrigger; parentId?: string | null; actorId?: string | null }): Promise<string | null> {
   const c = db()
   if (!c) return null
   try {
+    const reg = await c.from('jobs').upsert({ key: jobKey, title: jobKey }, { onConflict: 'key', ignoreDuplicates: true })
+    if (reg.error) report(`startRun(${jobKey}) register job`, reg.error)
     const { data, error } = await c.from('job_runs')
       .insert({ job_key: jobKey, trigger: opts.trigger, parent_run_id: opts.parentId ?? null, actor_id: opts.actorId ?? null })
       .select('id').single()
     if (error) throw error
-    return (data as { id: string }).id
+    return data.id
   } catch (e) { report(`startRun(${jobKey})`, e); return null }
+}
+
+/** Marks runs left 'running' for more than 15 min as failed (rpc close_stale_runs); returns how many,
+ *  or null when disabled or the call failed. Called at the start of each nightly. */
+export async function closeStaleRuns(): Promise<number | null> {
+  const c = db()
+  if (!c) return null
+  try {
+    const { data, error } = await c.rpc('close_stale_runs')
+    if (error) throw error
+    return data
+  } catch (e) { report('closeStaleRuns', e); return null }
 }
 
 export async function finishRun(id: string | null, opts: { status: Exclude<RunStatus, 'running'>; summary?: unknown; error?: string | null }): Promise<void> {
@@ -50,7 +68,7 @@ export async function finishRun(id: string | null, opts: { status: Exclude<RunSt
     const { error } = await c.from('job_runs').update({
       status: opts.status,
       finished_at: new Date().toISOString(),
-      ...(opts.summary !== undefined ? { summary: opts.summary } : {}),
+      ...(opts.summary !== undefined ? { summary: opts.summary as Json } : {}),
       error: opts.error ?? null,
     }).eq('id', id)
     if (error) throw error
@@ -67,7 +85,7 @@ export async function lastNextOffset(jobKey: string): Promise<number> {
       .eq('job_key', jobKey).not('finished_at', 'is', null)
       .order('started_at', { ascending: false }).limit(1).maybeSingle()
     if (error) throw error
-    const n = Number((data as { summary?: { nextOffset?: unknown } } | null)?.summary?.nextOffset)
+    const n = Number((data?.summary as { nextOffset?: unknown } | null)?.nextOffset)
     return Number.isFinite(n) && n > 0 ? Math.floor(n) : 0
   } catch (e) { report(`lastNextOffset(${jobKey})`, e); return 0 }
 }
@@ -75,6 +93,8 @@ export async function lastNextOffset(jobKey: string): Promise<number> {
 export interface ChangeInput {
   area: string
   action: string
+  /** Normalised operation (create, update, delete, …); derived from `action` by changeOp() when omitted. */
+  op?: string
   target: { kind: string; id: string; label?: string }
   summary?: string
   before?: unknown
@@ -93,19 +113,20 @@ export async function recordChange(ch: ChangeInput): Promise<string | null> {
     const { data, error } = await c.from('change_events').insert({
       area: ch.area,
       action: ch.action,
+      op: ch.op ?? changeOp(ch.action, ch.area),
       target_kind: ch.target.kind,
       target_id: ch.target.id,
       target_label: ch.target.label ?? null,
       summary: ch.summary ?? `${ch.action} ${ch.target.kind} ${ch.target.label ?? ch.target.id}`,
-      before: ch.before ?? null,
-      after: ch.after ?? null,
+      before: (ch.before ?? null) as Json,
+      after: (ch.after ?? null) as Json,
       actor_id: ch.actor?.id ?? await memberId(ch.actor?.label),
       actor_label: ch.actor?.label ?? 'system',
       run_id: ch.runId ?? null,
       theme_id: ch.themeId ?? null,
     }).select('id').single()
     if (error) throw error
-    return (data as { id: string }).id
+    return data.id
   } catch (e) { report(`recordChange(${ch.area}/${ch.action})`, e); return null }
 }
 
@@ -114,17 +135,22 @@ export function sha256(content: string): string {
 }
 
 /** Stores a file version. The body goes to the private "snapshots" bucket under its sha256, so an
- *  unchanged file is uploaded once no matter how often it is snapshotted; every call still adds a
- *  row, which is the version history. Returns the row id. */
+ *  unchanged file is uploaded once no matter how often it is snapshotted. A row is added per new
+ *  version; when the body equals the newest row for that key nothing is added and that row's id is
+ *  returned (writeThemeFile saves the replaced body, which is usually the last write's body). */
 export async function saveSnapshot(s: { key: string; content: string; themeId?: string | null; runId?: string | null; changeId?: string | null }): Promise<string | null> {
   const c = db()
   if (!c) return null
   try {
     const hash = sha256(s.content)
+    const { data: latest, error: latestErr } = await c.from('snapshots')
+      .select('id,sha256').eq('key', s.key).order('created_at', { ascending: false }).limit(1).maybeSingle()
+    if (latestErr) throw latestErr
+    if (latest?.sha256 === hash) return latest.id
     const { data: existing, error: lookupErr } = await c.from('snapshots')
       .select('storage_path').eq('sha256', hash).limit(1).maybeSingle()
     if (lookupErr) throw lookupErr
-    let path = (existing as { storage_path: string } | null)?.storage_path
+    let path = existing?.storage_path
     if (!path) {
       path = `sha256/${hash.slice(0, 2)}/${hash}`
       const { error: upErr } = await c.storage.from('snapshots')
@@ -142,7 +168,7 @@ export async function saveSnapshot(s: { key: string; content: string; themeId?: 
       change_id: s.changeId ?? null,
     }).select('id').single()
     if (error) throw error
-    return (data as { id: string }).id
+    return data.id
   } catch (e) { report(`saveSnapshot(${s.key})`, e); return null }
 }
 
@@ -159,7 +185,7 @@ async function memberId(label: string | null | undefined): Promise<string | null
     if (!memberCache || Date.now() - memberCache.at > 300_000) {
       const { data, error } = await c.from('members').select('id,email,name')
       if (error) throw error
-      memberCache = { at: Date.now(), rows: (data ?? []) as { id: string; email: string; name: string }[] }
+      memberCache = { at: Date.now(), rows: data ?? [] }
     }
     return memberCache.rows.find(m => m.email.toLowerCase() === l || m.name.trim().toLowerCase() === l)?.id ?? null
   } catch (e) { report('memberId', e); return null }
@@ -167,7 +193,7 @@ async function memberId(label: string | null | undefined): Promise<string | null
 
 export interface MemberPatch {
   name?: string
-  role?: 'admin' | 'uploader' | 'graphic'
+  role?: Database['public']['Enums']['member_role']
   status?: 'active' | 'deactivated'
   notes?: string | null
   picture_url?: string | null
@@ -182,11 +208,12 @@ export async function syncMember(email: string, patch: MemberPatch, create = fal
   if (!c) return
   try {
     const { invited_by_email, ...fields } = patch
-    const row: Record<string, unknown> = { ...fields }
+    const row: Database['public']['Tables']['members']['Update'] = { ...fields }
     if (invited_by_email) row.invited_by = await memberId(invited_by_email)
     const key = email.trim().toLowerCase()
     const { error } = create
-      ? await c.from('members').upsert({ email: key, ...row }, { onConflict: 'email' })
+      // create callers always pass name + role (the Insert type requires them)
+      ? await c.from('members').upsert({ email: key, ...row } as Database['public']['Tables']['members']['Insert'], { onConflict: 'email' })
       : await c.from('members').update(row).eq('email', key)
     if (error) throw error
     memberCache = null
@@ -217,7 +244,7 @@ export async function upsertRun(jobKey: string, sourceId: string, r: {
     const id = stableUuid(`${jobKey}:${sourceId}`)
     const { error } = await c.from('job_runs').upsert({
       id, job_key: jobKey, trigger: 'manual', status: r.status, started_at: r.startedAt, finished_at: r.finishedAt ?? r.startedAt,
-      summary: r.summary ?? {}, error: r.error ?? null, actor_id: await memberId(r.actor),
+      summary: (r.summary ?? {}) as Json, error: r.error ?? null, actor_id: await memberId(r.actor),
     }, { onConflict: 'id' })
     if (error) throw error
     return id
@@ -230,7 +257,7 @@ export async function upsertUploadRows(runId: string | null, rows: { row: number
   try {
     const seen = new Set<number>()
     const { error } = await c.from('upload_rows').upsert(
-      rows.filter(r => !seen.has(r.row) && seen.add(r.row)).map(r => ({ run_id: runId, row_no: r.row, status: r.status, error: r.error ?? null, raw: r.raw })),
+      rows.filter(r => !seen.has(r.row) && seen.add(r.row)).map(r => ({ run_id: runId, row_no: r.row, status: r.status, error: r.error ?? null, raw: r.raw as Json })),
       { onConflict: 'run_id,row_no' })
     if (error) throw error
   } catch (e) { report(`upsertUploadRows(${runId})`, e) }
@@ -250,6 +277,21 @@ const AREAS: [RegExp, string][] = [
 export function changeArea(action: string): string {
   const a = action.toLowerCase()
   return AREAS.find(([re]) => re.test(a))?.[1] ?? 'lister'
+}
+
+/** action text → change_events.op. Mirrors the backfill CASE in
+ *  supabase/migrations/20261007120000_lister_db_phase1.sql (Postgres `~*` = case-insensitive regex);
+ *  keep the two in step. Website rows carry the sheet status in `action`, hence the area branch. */
+const OPS: [RegExp, string][] = [
+  [/(delet|remov)/i, 'delete'], [/unpublish/i, 'unpublish'], [/publish/i, 'publish'], [/(pushed|drawer menu)/i, 'push'],
+  [/(synced|re-applied)/i, 'sync'], [/applied/i, 'apply'], [/cleared/i, 'clear'], [/rebuilt/i, 'rebuild'], [/^write$/, 'write'],
+  [/issued/i, 'issue'], [/revoked/i, 'revoke'], [/signed in/i, 'sign_in'], [/(creat|added|upload|duplicat|launch)/i, 'create'],
+  [/(updat|changed|renam|reorder|enabled|disabled|saved|metafield)/i, 'update'],
+]
+export function changeOp(action: string, area?: string): string {
+  if (area === 'website') return action === 'live' ? 'publish' : 'other'
+  if (action === 'live') return 'publish'   // exact match, like the SQL (no earlier rule can match 'live')
+  return OPS.find(([re]) => re.test(action))?.[1] ?? 'other'
 }
 
 const KINDS: Record<string, string> = {
@@ -292,7 +334,7 @@ export interface JobRunRow {
 
 const RUN_COLS = 'id,job_key,trigger,status,started_at,finished_at,error,parent_run_id'
 
-async function read<T>(what: string, q: (c: SupabaseClient) => PromiseLike<{ data: unknown; error: unknown }>): Promise<T | null> {
+async function read<T>(what: string, q: (c: Db) => PromiseLike<{ data: unknown; error: unknown }>): Promise<T | null> {
   const c = db()
   if (!c) return null
   try {
@@ -324,26 +366,75 @@ export async function latestTaskRuns(keys: string[]): Promise<JobRunRow[] | null
   return rows.filter((r): r is JobRunRow => !!r)
 }
 
-/** What a run wrote, counted by time window: task routes record changes without a run id, so
- *  change_events in [from, to] are the run's; theme files = distinct theme writes; snapshots =
- *  rows linked to those writes. Edits people make inside the same minutes are counted too. */
-export async function runWindowCounts(from: string, to: string): Promise<{ changes: number; themeFiles: number; snapshots: number } | null> {
+/** What a run wrote. Nightly tasks now stamp their child run id on change_events (x-run-id → logChange /
+ *  writeThemeFile), so the run's rows are `run_id in runIds`. Older runs have no stamped rows: for those
+ *  the rows in [from, to] count instead (edits people made in those minutes included).
+ *  ponytail: a new run that wrote nothing also falls back to its window; harmless at 02:00 IST.
+ *  theme files = distinct theme writes; snapshots = rows linked to those writes. */
+export async function runCounts(runIds: string[], from: string, to: string): Promise<{ changes: number; themeFiles: number; snapshots: number } | null> {
   const c = db()
   if (!c) return null
   try {
-    const [all, writes] = await Promise.all([
-      c.from('change_events').select('id', { count: 'exact', head: true }).gte('occurred_at', from).lte('occurred_at', to),
-      c.from('change_events').select('id,target_id').eq('area', 'theme').eq('action', 'write').gte('occurred_at', from).lte('occurred_at', to),
-    ])
-    if (all.error) throw all.error
-    if (writes.error) throw writes.error
-    const rows = (writes.data ?? []) as { id: string; target_id: string }[]
+    const count = async (byRun: boolean) => {
+      const allQ = c.from('change_events').select('id', { count: 'exact', head: true })
+      const writesQ = c.from('change_events').select('id,target_id').eq('area', 'theme').eq('action', 'write')
+      const [all, writes] = await Promise.all(byRun
+        ? [allQ.in('run_id', runIds), writesQ.in('run_id', runIds)]
+        : [allQ.gte('occurred_at', from).lte('occurred_at', to), writesQ.gte('occurred_at', from).lte('occurred_at', to)])
+      if (all.error) throw all.error
+      if (writes.error) throw writes.error
+      return { changes: all.count ?? 0, writes: writes.data ?? [] }
+    }
+    let r = runIds.length ? await count(true) : { changes: 0, writes: [] }
+    if (!r.changes) r = await count(false)
     let snapshots = 0
-    if (rows.length) {
-      const s = await c.from('snapshots').select('id', { count: 'exact', head: true }).in('change_id', rows.map(r => r.id))
+    if (r.writes.length) {
+      const s = await c.from('snapshots').select('id', { count: 'exact', head: true }).in('change_id', r.writes.map(w => w.id))
       if (s.error) throw s.error
       snapshots = s.count ?? 0
     }
-    return { changes: all.count ?? 0, themeFiles: new Set(rows.map(r => r.target_id)).size, snapshots }
-  } catch (e) { report('runWindowCounts', e); return null }
+    return { changes: r.changes, themeFiles: new Set(r.writes.map(w => w.target_id)).size, snapshots }
+  } catch (e) { report('runCounts', e); return null }
 }
+
+// ── Gift card ledger (gift_card_issues): one row per order and program, the lock that stops a
+// second card for the same order. Unlike the helpers above, claimGiftCard tells "DB off" from
+// "DB failing", because the caller must not issue a card when the lock could not be taken.
+
+export type GiftCardIssue = Database['public']['Tables']['gift_card_issues']['Row']
+type GiftCardIssueInsert = Database['public']['Tables']['gift_card_issues']['Insert']
+
+/** 'off' = DB not configured (issue as before) · 'claimed' = row taken, go ahead · 'taken' = another run
+ *  already claimed this order (skip) · 'error' = DB on but the lock failed (do not issue). A 'failed' row
+ *  (Shopify refused the card) is re-claimed, so a refused order is retried next night; an 'issuing' row
+ *  (reply lost) never is — a human checks it in Shopify. */
+export async function claimGiftCard(row: GiftCardIssueInsert): Promise<'off' | 'claimed' | 'taken' | 'error'> {
+  const c = db()
+  if (!c) return 'off'
+  try {
+    // insert … on conflict (program, order_gid) do nothing returning id
+    const ins = await c.from('gift_card_issues').upsert({ ...row, status: 'issuing' }, { onConflict: 'program,order_gid', ignoreDuplicates: true }).select('id')
+    if (ins.error) throw ins.error
+    if (ins.data.length) return 'claimed'
+    const retry = await c.from('gift_card_issues')
+      .update({ status: 'issuing', claimed_at: new Date().toISOString(), run_id: row.run_id ?? null })
+      .eq('program', row.program).eq('order_gid', row.order_gid).eq('status', 'failed').select('id')
+    if (retry.error) throw retry.error
+    return retry.data.length ? 'claimed' : 'taken'
+  } catch (e) { report(`claimGiftCard(${row.order_name})`, e); return 'error' }
+}
+
+/** Updates the ledger row of (program, order); never throws. Returns false when off, failed or no row. */
+export async function updateGiftCardIssue(program: string, orderGid: string, patch: Database['public']['Tables']['gift_card_issues']['Update']): Promise<boolean> {
+  const c = db()
+  if (!c) return false
+  try {
+    const { data, error } = await c.from('gift_card_issues').update(patch).eq('program', program).eq('order_gid', orderGid).select('id')
+    if (error) throw error
+    return data.length > 0
+  } catch (e) { report(`updateGiftCardIssue(${orderGid})`, e); return false }
+}
+
+/** Every ledger row of a program (null when off or failed) — /giftcards reads stages from it. */
+export const listGiftCardIssues = (program: string) => read<GiftCardIssue[]>('listGiftCardIssues', c =>
+  c.from('gift_card_issues').select('*').eq('program', program))

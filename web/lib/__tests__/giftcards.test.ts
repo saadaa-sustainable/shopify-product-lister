@@ -1,5 +1,6 @@
 import { cardStatus, programOf, readiness, sagunStage, stageCounts, toRow, totals, type GiftCardRow, type SagunListOrder } from '../giftcards'
 import { dayText, inr, monthText } from '../giftcards-format'
+import type { GiftCardIssue } from '../lister-db'
 
 const TODAY = '2026-10-07'
 const raw = (o: Partial<Parameters<typeof toRow>[0]> = {}) => ({
@@ -79,6 +80,24 @@ describe('Sagun order stage', () => {
     // cancelled and refunded (#1568155) reads refunded
     expect(sagunStage(order({ cancelledAt: '2026-10-06T11:20:24Z', displayFinancialStatus: 'REFUNDED' }), cards).status).toBe('Not eligible · refunded')
     expect(sagunStage(order({ ...delivered, customer: null }), cards).status).toBe('Not eligible · no customer')
+  })
+
+  it('reads the ledger row when there is one: issuing (stale after 1 h), failed, issued without the tag', () => {
+    const now = new Date('2026-10-08T21:00:00Z')
+    const issue = (o: Partial<GiftCardIssue>): GiftCardIssue => ({
+      id: 'g', program: 'saadaa_sagun', order_gid: 'gid://shopify/Order/1', order_name: '#1568108', customer_gid: null, status: 'issuing',
+      gift_card_gid: null, amount: 500, currency: 'INR', expires_on: null, notified: false, not_eligible_reason: null, revoke_reason: null,
+      used_before_revoke: null, run_id: null, claimed_at: '2026-10-08T20:30:00Z', issued_at: null, revoked_at: null, updated_at: '', ...o,
+    })
+    const o = order(delivered)
+    expect(sagunStage(o, cards, issue({}), now).status).toBe('Card being made')
+    const stale = sagunStage(o, cards, issue({ claimed_at: '2026-10-08T19:30:00Z' }), now)
+    expect([stale.stage, stale.status, stale.tone]).toEqual(['wait', 'Card may exist · check in Shopify', 'warn'])
+    expect(sagunStage(o, cards, issue({ status: 'failed' }), now).status).toBe('Card failed · retried tonight')
+    const s = sagunStage(o, cards, issue({ status: 'issued', gift_card_gid: sent.id }), now)
+    expect([s.stage, s.card]).toEqual(['sent', 'ab12'])
+    expect(sagunStage(o, cards, issue({ status: 'revoked', gift_card_gid: sent.id }), now).stage).toBe('off')
+    expect(sagunStage(o, cards, null, now).status).toBe('Delivered · card not made yet')
   })
 
   it('keeps the order facts and counts each stage', () => {

@@ -107,7 +107,7 @@ export async function POST(req: NextRequest) {
       if (!changed.length) return NextResponse.json({ error: `${code} is already in all ${targets.length} matching pill(s)` }, { status: 409 })
     }
 
-    await writeThemeFile(client, theme.id, INDEX_TEMPLATE, joinIndex(banner, doc))
+    await writeThemeFile(client, theme.id, INDEX_TEMPLATE, joinIndex(banner, doc), { actor: user.name })
 
     const where = changed.map(p => p.title).join(', ')
     logChange(user.name, user.role,

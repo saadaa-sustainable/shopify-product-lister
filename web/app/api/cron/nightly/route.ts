@@ -1,5 +1,5 @@
 import { NextResponse } from 'next/server'
-import { finishRun, startRun } from '@/lib/lister-db'
+import { closeStaleRuns, finishRun, startRun } from '@/lib/lister-db'
 import { sendEmail } from '@/lib/email'
 import { readBody, taskBase } from '@/lib/nightly-tasks'
 
@@ -34,7 +34,9 @@ export const maxDuration = 300
  *  Vercel Cron can only issue a GET, so this hands off to the real endpoints with the shared secret.
  *
  *  Each night is recorded in the Lister DB as one 'nightly' run with a child run per task (no-op
- *  when the DB is not configured). A failed task also emails ALERT_TO.
+ *  when the DB is not configured); each task gets its child run id as header x-run-id, so the rows it
+ *  writes point at that run. Runs left 'running' by an earlier crash are closed first. A failed task
+ *  also emails ALERT_TO.
  */
 const ALERT_TO = 'devesh@saadaa.in'
 const TASK_TIMEOUT_MS = 270_000
@@ -68,35 +70,37 @@ export async function GET(req: Request) {
       return { ok: false, error: e instanceof Error ? e.message : String(e) }
     }
   }
-  const run = (path: string, action: string, timeoutMs?: number) => call(path, {
+  const runHeader = (runId: string | null): Record<string, string> => (runId ? { 'x-run-id': runId } : {})
+  const run = (path: string, action: string, runId: string | null, timeoutMs?: number) => call(path, {
     method: 'POST',
-    headers: { 'Content-Type': 'application/json', 'x-cron-key': secret! },
+    headers: { 'Content-Type': 'application/json', 'x-cron-key': secret!, ...runHeader(runId) },
     body: JSON.stringify({ action }),
   }, timeoutMs)
   // loox-reviews only answers GET (it is its own scheduled-style endpoint), so it is called directly
-  const runGet = (path: string) => call(path, { headers: { authorization: `Bearer ${secret}` } })
+  const runGet = (path: string, runId: string | null) => call(path, { headers: { authorization: `Bearer ${secret}`, ...runHeader(runId) } })
 
   const trigger = fromVercel ? 'cron' : 'manual'
+  await closeStaleRuns()
   const nightlyId = await startRun('nightly', { trigger })
 
-  async function tracked(jobKey: string, task: () => Promise<TaskResult>): Promise<TaskResult> {
+  async function tracked(jobKey: string, task: (runId: string | null) => Promise<TaskResult>): Promise<TaskResult> {
     const runId = await startRun(`nightly.${jobKey}`, { trigger, parentId: nightlyId })
-    const result = await task()
+    const result = await task(runId)
     await finishRun(runId, { status: result.ok ? 'ok' : 'failed', summary: result, error: result.ok ? null : String(result.error ?? 'failed') })
     return result
   }
 
   const [sizeCharts, tabs, discover, reviews, subpages, brokenInventory, sagunGiftCards] = await Promise.all([
-    tracked('size_charts', () => run('/api/shopify/size-charts', 'reapply')),
-    tracked('most_loved_tabs', () => run('/api/shopify/most-loved-tabs', 'publish')),
-    tracked('discover_map', () => run('/api/shopify/discover-map', 'publish')),
-    tracked('loox_reviews', () => runGet('/api/cron/loox-reviews')),
-    tracked('subpages', () => run('/api/shopify/subpage-snapshots', 'publish')),
-    tracked('broken_inventory', () => run('/api/shopify/broken-inventory', 'publish')),
-    tracked('sagun_gift_cards', () => run('/api/cron/sagun-gift-cards', 'run')),
+    tracked('size_charts', id => run('/api/shopify/size-charts', 'reapply', id)),
+    tracked('most_loved_tabs', id => run('/api/shopify/most-loved-tabs', 'publish', id)),
+    tracked('discover_map', id => run('/api/shopify/discover-map', 'publish', id)),
+    tracked('loox_reviews', id => runGet('/api/cron/loox-reviews', id)),
+    tracked('subpages', id => run('/api/shopify/subpage-snapshots', 'publish', id)),
+    tracked('broken_inventory', id => run('/api/shopify/broken-inventory', 'publish', id)),
+    tracked('sagun_gift_cards', id => run('/api/cron/sagun-gift-cards', 'run', id)),
   ])
   // After the others (so it copies tonight's settled stock), inside the same abort budget.
-  const abStockSync = await tracked('ab-stock-sync', () => run('/api/shopify/ab-copies', 'sync', Math.max(1000, TASK_TIMEOUT_MS - (Date.now() - t0))))
+  const abStockSync = await tracked('ab_stock_sync', id => run('/api/shopify/ab-copies', 'sync', id, Math.max(1000, TASK_TIMEOUT_MS - (Date.now() - t0))))
 
   const tasks = { size_charts: sizeCharts, most_loved_tabs: tabs, discover_map: discover, loox_reviews: reviews, subpages, broken_inventory: brokenInventory, sagun_gift_cards: sagunGiftCards, ab_stock_sync: abStockSync }
   const failed = Object.entries(tasks).filter(([, r]) => !r.ok)

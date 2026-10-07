@@ -1,4 +1,4 @@
-import { readBody, taskBase } from '../nightly-tasks'
+import { readBody, runIdFrom, taskBase } from '../nightly-tasks'
 
 describe('nightly task helpers', () => {
   it('calls the production domain when Vercel provides it', () => {
@@ -11,5 +11,24 @@ describe('nightly task helpers', () => {
     expect(await readBody(new Response('{"updated":3}'))).toEqual({ updated: 3 })
     const html = await readBody(new Response('<!doctype html><title>Authentication Required</title>', { status: 401 }))
     expect(html.error).toMatch(/^HTTP 401: <!doctype html>/)
+  })
+})
+
+describe('runIdFrom', () => {
+  const ENV = { ...process.env }
+  afterEach(() => { process.env = { ...ENV } })
+  const id = '0b6f0a52-3f6e-4c1e-9d8a-2a4b5c6d7e8f'
+  const req = (h: Record<string, string>) => new Request('https://x/api', { headers: h })
+
+  it('takes a uuid x-run-id only from a CRON_SECRET caller', () => {
+    process.env.CRON_SECRET = 's'
+    expect(runIdFrom(req({ 'x-cron-key': 's', 'x-run-id': id }))).toBe(id)
+    expect(runIdFrom(req({ authorization: 'Bearer s', 'x-run-id': id }))).toBe(id)
+    expect(runIdFrom(req({ 'x-run-id': id }))).toBeNull()
+    expect(runIdFrom(req({ 'x-cron-key': 'nope', 'x-run-id': id }))).toBeNull()
+    expect(runIdFrom(req({ 'x-cron-key': 's', 'x-run-id': 'not-a-uuid' }))).toBeNull()
+    expect(runIdFrom(req({ 'x-cron-key': 's' }))).toBeNull()
+    delete process.env.CRON_SECRET
+    expect(runIdFrom(req({ 'x-cron-key': 's', 'x-run-id': id }))).toBeNull()
   })
 })

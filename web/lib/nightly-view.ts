@@ -50,7 +50,7 @@ export const TASK_META: Record<string, TaskMeta> = {
     does: 'Issues the ₹500 Saadaa Sagun gift card (60 days, emailed by Shopify) on delivered orders with the GoKwik freebie line, and deactivates it on orders cancelled or refunded since.',
     writes: 'gift cards + sagun-gc-sent / sagun-gc-revoked order tags + custom.sagun_gift_card_id',
   },
-  'nightly.ab-stock-sync': {
+  'nightly.ab_stock_sync': {
     title: 'A/B test copies stock', short: 'A/B copies stock',
     does: 'Runs after the other tasks: copies each original’s per-size stock onto its hidden A/B test copy (the -2 product), so B never sells what A does not have.',
     writes: 'inventory (available) on ab-hide products',
@@ -185,10 +185,11 @@ export function taskLine(key: string, summary: unknown, state: RunState, error?:
       const issued = arr(s.issued).length, revoked = arr(s.revoked).length
       if (!Array.isArray(s.issued)) return 'Done'
       const skipped = Object.entries(obj(s.skipped)).map(([k, v]) => `${k.replace(/-/g, ' ')} ${arr(v).length}`).join(', ')
-      const used = arr(s.usedBeforeRefund).length
-      return [`Issued ${n(issued)}`, `revoked ${n(revoked)}`, used && `${n(used)} used before refund`, skipped && `skipped: ${skipped}`].filter(Boolean).join(' · ')
+      const used = arr(s.usedBeforeRefund).length, claimed = arr(s.alreadyClaimed).length
+      return [`Issued ${n(issued)}`, `revoked ${n(revoked)}`, used && `${n(used)} used before refund`, claimed && `${n(claimed)} already claimed`, skipped && `skipped: ${skipped}`].filter(Boolean).join(' · ')
     }
-    case 'nightly.ab-stock-sync': {
+    case 'nightly.ab_stock_sync':
+    case 'nightly.ab-stock-sync': {   // old key (renamed 2026-10-07); its jobs row goes in phase 2
       const c = num(s.copies), u = num(s.updated)
       return c === null ? 'Done' : `${n(c)} A/B ${c === 1 ? 'copy' : 'copies'} · ${plural(u ?? 0, 'size')} updated`
     }

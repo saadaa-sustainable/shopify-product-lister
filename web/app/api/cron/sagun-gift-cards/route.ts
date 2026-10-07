@@ -3,6 +3,7 @@ import { clientFromEnv } from '@/lib/shopify-client'
 import { getSessionUser } from '@/lib/auth'
 import { isCronRequest } from '@/proxy'
 import { runSagunGiftCards } from '@/lib/sagun-gift-cards'
+import { runIdFrom } from '@/lib/nightly-tasks'
 
 export const runtime = 'nodejs'
 export const maxDuration = 300
@@ -19,7 +20,7 @@ async function handle(req: NextRequest, dry: boolean) {
   if (!dry && !isCron && sessionUser?.role !== 'admin') return NextResponse.json({ error: 'Forbidden' }, { status: 403 })
   const actor = sessionUser ?? { name: 'Nightly job', role: 'system' }
   try {
-    const r = await runSagunGiftCards(clientFromEnv(), { dry, actor })
+    const r = await runSagunGiftCards(clientFromEnv(), { dry, actor, runId: runIdFrom(req) })
     return NextResponse.json({ ...r, ...(r.ok ? {} : { error: r.errors.join('; ').slice(0, 500) }) }, { status: r.ok ? 200 : 500 })
   } catch (e) {
     return NextResponse.json({ ok: false, error: e instanceof Error ? e.message : String(e) }, { status: 500 })

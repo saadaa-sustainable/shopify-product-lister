@@ -53,13 +53,23 @@ describe('writeThemeFile + Lister DB', () => {
     const client = { graphql: jest.fn()
       .mockResolvedValueOnce({ theme: { files: { nodes: [{ filename: 'assets/a.json', body: { content: 'old' } }] } } })
       .mockResolvedValueOnce(upsertOk) } as unknown as ShopifyClient
-    await writeThemeFile(client, 't', 'assets/a.json', 'new')
+    await writeThemeFile(client, 't', 'assets/a.json', 'new', { actor: 'Dev B', runId: 'r1' })
     expect(listerDb.recordChange).toHaveBeenCalledWith(expect.objectContaining({
-      area: 'theme', target: { kind: 'theme_file', id: 'assets/a.json' },
+      area: 'theme', op: 'write', actor: { label: 'Dev B' }, runId: 'r1', target: { kind: 'theme_file', id: 'assets/a.json' },
       before: { sha256: listerDb.sha256('old'), bytes: 3 }, after: { sha256: listerDb.sha256('new'), bytes: 3 },
     }))
-    expect(listerDb.saveSnapshot).toHaveBeenNthCalledWith(1, expect.objectContaining({ key: 'theme:assets/a.json', content: 'old', changeId: 'c1' }))
-    expect(listerDb.saveSnapshot).toHaveBeenNthCalledWith(2, expect.objectContaining({ content: 'new', changeId: 'c1' }))
+    expect(listerDb.saveSnapshot).toHaveBeenNthCalledWith(1, expect.objectContaining({ key: 'theme:assets/a.json', content: 'old', changeId: 'c1', runId: 'r1' }))
+    expect(listerDb.saveSnapshot).toHaveBeenNthCalledWith(2, expect.objectContaining({ content: 'new', changeId: 'c1', runId: 'r1' }))
+  })
+
+  it("without opts the actor is 'lister' and there is no run", async () => {
+    ;(listerDb.listerDbEnabled as jest.Mock).mockReturnValue(true)
+    const client = { graphql: jest.fn()
+      .mockResolvedValueOnce({ theme: { files: { nodes: [] } } })
+      .mockResolvedValueOnce(upsertOk) } as unknown as ShopifyClient
+    await writeThemeFile(client, 't', 'assets/a.json', 'new')
+    expect(listerDb.recordChange).toHaveBeenCalledWith(expect.objectContaining({ actor: { label: 'lister' }, runId: null }))
+    expect(listerDb.saveSnapshot).toHaveBeenCalledTimes(1)
   })
 
   it('records nothing when the Shopify write fails', async () => {

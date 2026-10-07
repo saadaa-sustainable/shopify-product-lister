@@ -47,8 +47,13 @@ export async function readThemeFiles(client: ShopifyClient, themeId: string, fil
 
 /** Every theme write in the app goes through here, so this is where the Lister DB records it: the
  *  version being replaced is read first, and after a successful write a change_event plus both
- *  versions (before and after, deduped by sha256) are stored. Skipped entirely when the DB is off. */
-export async function writeThemeFile(client: ShopifyClient, themeId: string, filename: string, body: string): Promise<void> {
+ *  versions (before and after) are stored — saveSnapshot skips a body equal to the key's newest row.
+ *  `actor` = the signed-in person's name (or 'Nightly job'); `runId` = the nightly child run.
+ *  Skipped entirely when the DB is off. */
+export async function writeThemeFile(
+  client: ShopifyClient, themeId: string, filename: string, body: string,
+  opts: { actor?: string; runId?: string | null } = {},
+): Promise<void> {
   let previous: string | null = null
   if (listerDbEnabled()) {
     try { previous = (await readThemeFiles(client, themeId, [filename])).get(filename) ?? null }
@@ -58,16 +63,18 @@ export async function writeThemeFile(client: ShopifyClient, themeId: string, fil
   if (!listerDbEnabled()) return
   const key = `theme:${filename}`
   const changeId = await recordChange({
-    area: 'theme', action: 'write',
+    area: 'theme', action: 'write', op: 'write',
     target: { kind: 'theme_file', id: filename },
     summary: `Wrote ${filename}`,
     before: previous === null ? null : { sha256: sha256(previous), bytes: Buffer.byteLength(previous, 'utf8') },
     after: { sha256: sha256(body), bytes: Buffer.byteLength(body, 'utf8') },
-    actor: { label: 'lister' },
+    actor: { label: opts.actor || 'lister' },
+    runId: opts.runId ?? null,
     themeId,
   })
-  if (previous !== null) await saveSnapshot({ key, content: previous, themeId, changeId })
-  await saveSnapshot({ key, content: body, themeId, changeId })
+  const runId = opts.runId ?? null
+  if (previous !== null) await saveSnapshot({ key, content: previous, themeId, runId, changeId })
+  await saveSnapshot({ key, content: body, themeId, runId, changeId })
 }
 
 async function upsertThemeFile(client: ShopifyClient, themeId: string, filename: string, body: string): Promise<void> {

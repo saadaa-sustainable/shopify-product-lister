@@ -1,10 +1,16 @@
 import { logChange } from '@/lib/change-log'
+import { claimGiftCard, updateGiftCardIssue } from '@/lib/lister-db'
 import { retryShopify5xx, type ShopifyClient } from '@/lib/shopify-client'
 
 /** "Saadaa Sagun": orders that qualify get a free ₹0 line from GoKwik (product SAGUN_PRODUCT_ID,
  *  title "Saadaa Sagun - ₹500.00", property _gokwik_freebie). That line is not a Shopify gift card,
  *  so Lister issues the real ₹500 card — only once the order is delivered — and deactivates it again
- *  if the order is later cancelled or refunded. Run by /api/cron/sagun-gift-cards (nightly). */
+ *  if the order is later cancelled or refunded. Run by /api/cron/sagun-gift-cards (nightly).
+ *
+ *  Ledger: each order is claimed in the Lister DB (gift_card_issues, unique per program + order) before
+ *  giftCardCreate, then marked issued / failed / revoked. A taken claim skips the order, so an order
+ *  whose tagging failed never gets a second card. DB switched off → issued as before (tag only); DB on
+ *  but the claim fails → no card is issued that night. */
 
 export const SAGUN_PRODUCT_ID = 'gid://shopify/Product/10331009024246'
 /** Both Sagun products: the plain one above, and "Saadaa Sagun - ₹500.00" — the one GoKwik actually adds
@@ -20,6 +26,7 @@ export const SAGUN_START = '2026-10-06'
 export const LOOKBACK_DAYS = 7
 const MF = { namespace: 'custom', key: 'sagun_gift_card_id' }
 const BAD_FINANCIAL = new Set(['REFUNDED', 'PARTIALLY_REFUNDED', 'VOIDED'])
+export const PROGRAM = 'saadaa_sagun'
 
 export interface SagunOrder {
   id: string
@@ -112,6 +119,8 @@ export interface SagunSummary {
   scanned: { issue: number; revoke: number }
   sagunOrders: number
   issued: IssueRow[]
+  /** Orders the ledger says another run already claimed (issued, or in flight / lost reply). */
+  alreadyClaimed: string[]
   revoked: RevokeRow[]
   skipped: Partial<Record<SkipReason, string[]>>
   usedBeforeRefund: string[]
@@ -121,11 +130,11 @@ export interface SagunSummary {
 
 export async function runSagunGiftCards(
   client: ShopifyClient,
-  opts: { dry: boolean; actor: { name: string; role: string }; now?: Date },
+  opts: { dry: boolean; actor: { name: string; role: string }; now?: Date; runId?: string | null },
 ): Promise<SagunSummary> {
   const now = opts.now ?? new Date()
   const since = new Date(now.getTime() - LOOKBACK_DAYS * 86_400_000).toISOString()
-  const s: SagunSummary = { ok: true, dry: opts.dry, scanned: { issue: 0, revoke: 0 }, sagunOrders: 0, issued: [], revoked: [], skipped: {}, usedBeforeRefund: [], notifyFailed: [], errors: [] }
+  const s: SagunSummary = { ok: true, dry: opts.dry, scanned: { issue: 0, revoke: 0 }, sagunOrders: 0, issued: [], alreadyClaimed: [], revoked: [], skipped: {}, usedBeforeRefund: [], notifyFailed: [], errors: [] }
 
   // ── Issue. The search only narrows (tags can lag); issueDecision re-checks every rule.
   const candidates = await ordersMatching(client, `tag:${DELIVERED_TAG} -tag:${SENT_TAG} updated_at:>='${since}' created_at:>=${SAGUN_START}`)
@@ -138,13 +147,37 @@ export async function runSagunGiftCards(
     s.issued.push(row)
     if (opts.dry) continue
 
+    const claim = await claimGiftCard({
+      program: PROGRAM, order_gid: o.id, order_name: o.name, customer_gid: row.input.customerId,
+      amount: Number(AMOUNT), expires_on: row.input.expiresOn, run_id: opts.runId ?? null,
+    })
+    if (claim === 'taken') { s.issued.pop(); s.alreadyClaimed.push(o.name); continue }
+    if (claim === 'error') {
+      // a missing lock must not turn into a double card: no cards tonight, the next run retries
+      s.issued.pop(); s.errors.push(`${o.name}: could not claim the order in the gift card ledger — issuing stopped for tonight`)
+      break
+    }
+    const ledger = claim === 'claimed'
+
     // giftCardCreate is never retried (a retry after a lost reply would issue a second card)
+    let lost = null as string | null
     const c = await client.graphql<{ giftCardCreate: { giftCard: { id: string } | null; userErrors: UserErrors } }>(
       `mutation($input: GiftCardCreateInput!) { giftCardCreate(input: $input) { giftCard { id } userErrors { field message } } }`,
-      { input: row.input }).catch(e => ({ giftCardCreate: { giftCard: null, userErrors: [{ message: e instanceof Error ? e.message : String(e) }] } }))
+      { input: row.input }).catch(e => {
+        lost = e instanceof Error ? e.message : String(e)
+        return { giftCardCreate: { giftCard: null, userErrors: [{ message: lost }] } }
+      })
     const gc = c.giftCardCreate.giftCard
-    if (!gc) { s.issued.pop(); s.errors.push(`${o.name}: giftCardCreate failed — ${errText(c.giftCardCreate.userErrors)}`); continue }
+    if (!gc) {
+      s.issued.pop()
+      // Shopify refused it → 'failed' (re-claimed next night). No reply → the row stays 'issuing': the card
+      // may exist, so it is never re-issued automatically; /giftcards asks a human to check in Shopify.
+      if (ledger && !lost) await updateGiftCardIssue(PROGRAM, o.id, { status: 'failed' })
+      s.errors.push(`${o.name}: giftCardCreate failed — ${errText(c.giftCardCreate.userErrors)}${ledger && lost ? ' (no reply: check Shopify before re-issuing)' : ''}`)
+      continue
+    }
     row.giftCardId = gc.id
+    if (ledger) await updateGiftCardIssue(PROGRAM, o.id, { status: 'issued', gift_card_gid: gc.id, issued_at: new Date().toISOString() })
     try {
       await tagOrder(client, o.id, SENT_TAG, gc.id)
     } catch (e) {
@@ -158,9 +191,10 @@ export async function runSagunGiftCards(
       .catch(e => ({ giftCardSendNotificationToCustomer: { userErrors: [{ message: String(e) }] } }))
     row.notified = !n.giftCardSendNotificationToCustomer.userErrors.length
     if (!row.notified) s.notifyFailed.push(`${o.name}: ${errText(n.giftCardSendNotificationToCustomer.userErrors)}`)
+    else if (ledger) await updateGiftCardIssue(PROGRAM, o.id, { notified: true })
     await logChange(opts.actor.name, opts.actor.role, 'Sagun gift card issued',
       `₹${AMOUNT} gift card ${gc.id} for order ${o.name} (customer ${row.input.customerId}, expires ${row.input.expiresOn})${row.notified ? '' : ' — email NOT sent'}`,
-      { entryType: 'New Addition', db: { after: { order: o.name, orderId: o.id, giftCardId: gc.id, ...row.input, notified: row.notified } } })
+      { entryType: 'New Addition', db: { after: { order: o.name, orderId: o.id, giftCardId: gc.id, ...row.input, notified: row.notified } }, runId: opts.runId })
   }
 
   // ── Revoke
@@ -186,9 +220,15 @@ export async function runSagunGiftCards(
         if (d.giftCardDeactivate.userErrors.length) throw new Error(`giftCardDeactivate: ${errText(d.giftCardDeactivate.userErrors)}`)
       }
       await tagOrder(client, o.id, REVOKED_TAG)
+      // no row for cards issued before the ledger existed: the update then matches nothing
+      await updateGiftCardIssue(PROGRAM, o.id, {
+        status: 'revoked', revoked_at: new Date().toISOString(),
+        revoke_reason: o.cancelledAt ? 'cancelled' : (o.displayFinancialStatus ?? 'refunded').toLowerCase(),
+        used_before_revoke: Math.max(0, Number(g.giftCard.initialValue.amount) - Number(g.giftCard.balance.amount)),
+      })
       await logChange(opts.actor.name, opts.actor.role, 'Sagun gift card revoked',
         `gift card ${id} deactivated for order ${o.name} (${o.cancelledAt ? 'cancelled' : o.displayFinancialStatus?.toLowerCase()})${row.usedBeforeRefund ? ` — used before refund, balance ₹${row.balance}` : ''}`,
-        { db: { before: { giftCardId: id, balance: row.balance }, after: { deactivated: true, order: o.name } } })
+        { db: { before: { giftCardId: id, balance: row.balance }, after: { deactivated: true, order: o.name } }, runId: opts.runId })
     } catch (e) {
       if (s.revoked.at(-1) === row) s.revoked.pop()
       s.errors.push(`${o.name}: revoke failed — ${e instanceof Error ? e.message : e}`)

@@ -46,3 +46,6 @@ C:*
 !README.txt
 
 .vercel
+
+# Supabase CLI cache (npm run db:types)
+supabase/.temp/

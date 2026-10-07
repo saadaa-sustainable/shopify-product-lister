@@ -1,6 +1,7 @@
 import type { ShopifyClient } from '@/lib/shopify-client'
+import { listGiftCardIssues, type GiftCardIssue } from '@/lib/lister-db'
 import {
-  AMOUNT, DELIVERED_TAG, REVOKED_TAG, SAGUN_PRODUCT_IDS, SAGUN_START, SENT_TAG, VALID_DAYS,
+  AMOUNT, DELIVERED_TAG, PROGRAM, REVOKED_TAG, SAGUN_PRODUCT_IDS, SAGUN_START, SENT_TAG, VALID_DAYS,
   hasSagunLine, issueDecision, type SagunOrder, type SkipReason,
 } from '@/lib/sagun-gift-cards'
 import { inr, todayIST, type Stage } from '@/lib/giftcards-format'
@@ -107,9 +108,14 @@ export interface SagunRow {
 const offWhy = (o: SagunOrder) => (/REFUNDED/.test(o.displayFinancialStatus ?? '') ? 'refunded' : 'cancelled')
 const NOT_WHY: Partial<Record<SkipReason, (o: SagunOrder) => string>> = { cancelled: offWhy, refunded: offWhy, 'no-customer': () => 'no customer' }
 
-/** Where an order with the Sagun line stands. `cards` = the store's gift cards by id. */
-export function sagunStage(o: SagunListOrder, cards: Map<string, GiftCardRow>): SagunRow {
-  const card = o.metafield?.value ? cards.get(o.metafield.value) ?? null : null
+/** A ledger row still 'issuing' after this long lost its giftCardCreate reply: the card may exist. */
+const ISSUING_STALE_MS = 3_600_000
+
+/** Where an order with the Sagun line stands. `cards` = the store's gift cards by id; `issue` = its
+ *  gift_card_issues row when the Lister DB has one (it wins over the order tags, which can lag or fail). */
+export function sagunStage(o: SagunListOrder, cards: Map<string, GiftCardRow>, issue?: GiftCardIssue | null, now = new Date()): SagunRow {
+  const cardId = o.metafield?.value ?? issue?.gift_card_gid ?? null
+  const card = cardId ? cards.get(cardId) ?? null : null
   const delivered = o.tags.includes(DELIVERED_TAG) && o.fulfillments.some(f => f.displayStatus === 'DELIVERED')
   const used = !!card && card.balance < card.initial
   const base = {
@@ -117,12 +123,18 @@ export function sagunStage(o: SagunListOrder, cards: Map<string, GiftCardRow>): 
     value: Number(o.totalPriceSet.shopMoney.amount), card: card ? card.last4 : null,
   }
   const usedText = card ? ` · ${inr(card.initial - card.balance)} used` : ''
-  if (o.tags.includes(REVOKED_TAG))
+  if (o.tags.includes(REVOKED_TAG) || issue?.status === 'revoked')
     return { ...base, stage: 'off', status: `Turned off · ${offWhy(o)}`, tone: 'muted', steps: [true, true, true, used] }
-  if (o.tags.includes(SENT_TAG))
+  if (o.tags.includes(SENT_TAG) || issue?.status === 'issued')
     return used
       ? { ...base, stage: 'used', status: `Redeemed${usedText}`, tone: 'ok', steps: [true, true, true, true] }
       : { ...base, stage: 'sent', status: 'Sent', tone: 'ok', steps: [true, true, true, false] }
+  if (issue?.status === 'issuing') {
+    const stale = now.getTime() - new Date(issue.claimed_at).getTime() > ISSUING_STALE_MS
+    return { ...base, stage: 'wait', status: stale ? 'Card may exist · check in Shopify' : 'Card being made', tone: 'warn', steps: [true, true, false, false] }
+  }
+  if (issue?.status === 'failed')
+    return { ...base, stage: 'wait', status: 'Card failed · retried tonight', tone: 'warn', steps: [true, true, false, false] }
   const d = issueDecision(o)
   if (d.issue) return { ...base, stage: 'wait', status: 'Delivered · card not made yet', tone: 'warn', steps: [true, true, false, false] }
   const why = NOT_WHY[d.reason]
@@ -187,16 +199,18 @@ export interface GiftCardsData {
 export async function loadGiftCards(client: ShopifyClient, now = new Date()): Promise<GiftCardsData> {
   const today = todayIST(now)
   const productQ = SAGUN_PRODUCT_IDS.map(id => `product_id:${id.split('/').pop()}`).join(' OR ')
-  const [raw, orders, scopes] = await Promise.all([
+  const [raw, orders, scopes, issues] = await Promise.all([
     pages<RawCard>(client, CARDS_Q, 'giftCards'),
     pages<SagunListOrder>(client, ORDERS_Q, 'orders', { q: `(${productQ}) created_at:>=${SAGUN_START}` }),
     client.graphql<{ currentAppInstallation: { accessScopes: { handle: string }[] } }>(
       `{ currentAppInstallation { accessScopes { handle } } }`).then(d => d.currentAppInstallation.accessScopes.map(s => s.handle)),
+    listGiftCardIssues(PROGRAM),   // null when the Lister DB is off: stages then come from the order tags alone
   ])
+  const ledger = new Map((issues ?? []).map(i => [i.order_gid, i]))
   const cards = raw.map(c => toRow(c, today))
   const byId = new Map(cards.map(c => [c.id, c]))
   // the search narrows by product; hasSagunLine re-checks (it also matches by title)
-  const rows = orders.filter(hasSagunLine).map(o => sagunStage(o, byId))
+  const rows = orders.filter(hasSagunLine).map(o => sagunStage(o, byId, ledger.get(o.id), now))
   const sagunCards = cards.filter(c => c.program === 'Saadaa Sagun')
   return {
     cards,
