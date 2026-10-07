@@ -6,7 +6,8 @@
     "dev": "next dev",
     "build": "next build",
     "start": "next start",
-    "test": "jest"
+    "test": "jest",
+    "db:types": "supabase gen types typescript --project-id xiriytsyufovfwfymcpz --schema public > lib/lister-db.types.ts"
   },
   "dependencies": {
     "@anthropic-ai/sdk": "^0.90.0",

@@ -79,6 +79,8 @@ export async function logChange(
     history?: { area: HistoryArea; subjectId?: string; subject?: string; changes?: string[]; images?: HistoryImageChange[] }
     /** Structured before/after for the Lister database row (change_events), when the route has it. */
     db?: { before?: unknown; after?: unknown }
+    /** The nightly child run this change belongs to (runIdFrom(req)); fills change_events.run_id. */
+    runId?: string | null
   },
 ): Promise<void> {
   if (opts?.history) scheduleHistory(userName, role, action, details, opts.history)
@@ -175,6 +177,7 @@ function scheduleDb(userName: string, role: string, action: string, details: str
         type: opts?.entryType ?? classifyAction(action),
       },
       actor: { label: userName || 'unknown' },
+      runId: opts?.runId ?? null,
     })
   }
   try { after(run) } catch { void run() }

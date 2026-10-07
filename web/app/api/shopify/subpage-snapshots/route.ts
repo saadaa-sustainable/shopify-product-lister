@@ -7,6 +7,7 @@ import {
   appendSnapshotPush, discoverSubPages, historyForDisplay, historyRow, planSync, readLastRun, readSnapshotHistory, readSnapshots,
   runPages, snapshotFile, summarisePage, summaryLine, writeLastRun, type LastRun,
 } from '@/lib/subpage-snapshots'
+import { runIdFrom } from '@/lib/nightly-tasks'
 
 export const runtime = 'nodejs'
 export const maxDuration = 300
@@ -52,6 +53,7 @@ export async function POST(req: Request) {
   const user = await auth(req)
   if (!user) return NextResponse.json({ error: 'Unauthorized' }, { status: 401 })
 
+  const runId = runIdFrom(req)
   const body = (await req.json().catch(() => ({}))) as { action?: unknown }
   const action = body.action === 'status' ? 'status' : body.action === 'preview' ? 'preview' : 'publish'
 
@@ -74,7 +76,7 @@ export async function POST(req: Request) {
       const file = bodies.get(d.page.source)
       if (d.error || !d.changed || !file) continue
       try {
-        await writeThemeFile(client, theme.id, snapshotFile(d.page.source), file)
+        await writeThemeFile(client, theme.id, snapshotFile(d.page.source), file, { actor: user.name, runId })
         written.push(d.page.source)
       } catch (e) {
         d.error = `Write failed: ${e instanceof Error ? e.message : String(e)}`
@@ -93,7 +95,7 @@ export async function POST(req: Request) {
         id: crypto.randomUUID(), ts: new Date().toISOString(), user: user.name, theme: theme.name,
         lines, rows: reported.map(historyRow), written: written.length, failed: failed.length,
       }).catch(() => undefined)
-      await logChange(user.name, user.role, 'Sub-page snapshots rebuilt', lines.join('\n'))
+      await logChange(user.name, user.role, 'Sub-page snapshots rebuilt', lines.join('\n'), { runId })
     }
 
     await writeLastRun(client, run(runPages(diffs, written))).catch(() => {})

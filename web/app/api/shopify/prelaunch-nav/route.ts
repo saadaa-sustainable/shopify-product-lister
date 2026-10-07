@@ -181,7 +181,7 @@ export async function POST(req: NextRequest) {
         next = upsertDraft(next, { ...d, publishedBlockId: blockId })
         placed.push(d.title)
       }
-      await writeThemeFile(client, theme.id, SETTINGS_FILE, joinSettings(banner, doc))
+      await writeThemeFile(client, theme.id, SETTINGS_FILE, joinSettings(banner, doc), { actor: user.name })
       tree = navTree(section)
       const left = targets.length - ready.length
       note = `${placed.length} entr${placed.length === 1 ? 'y' : 'ies'} added to the drawer menu: ${placed.join(', ')}${left ? ` — ${left} skipped (not ready)` : ''}`
@@ -195,14 +195,14 @@ export async function POST(req: NextRequest) {
           return NextResponse.json({ error: 'Needs a title, a collection, a group and an image before it can go live' }, { status: 400 })
         }
         const blockId = insertItem(section, target)
-        await writeThemeFile(client, theme.id, SETTINGS_FILE, joinSettings(banner, doc))
+        await writeThemeFile(client, theme.id, SETTINGS_FILE, joinSettings(banner, doc), { actor: user.name })
         next = upsertDraft(drafts, { ...target, publishedBlockId: blockId })
         const group = navTree(section).find(n => n.id === target.target)
         note = `"${target.title}" added to the drawer menu under ${group?.path ?? target.target}`
       } else {
         if (!target.publishedBlockId) return NextResponse.json({ error: 'Not in the nav' }, { status: 409 })
         removeItem(section, target.publishedBlockId)
-        await writeThemeFile(client, theme.id, SETTINGS_FILE, joinSettings(banner, doc))
+        await writeThemeFile(client, theme.id, SETTINGS_FILE, joinSettings(banner, doc), { actor: user.name })
         next = upsertDraft(drafts, { ...target, publishedBlockId: undefined })
         note = `"${target.title}" removed from the drawer menu`
       }

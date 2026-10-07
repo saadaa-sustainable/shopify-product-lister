@@ -3,6 +3,7 @@ import { clientFromEnv } from '@/lib/shopify-client'
 import { getSessionUser } from '@/lib/auth'
 import { recordChange } from '@/lib/lister-db'
 import { BROKEN_COLLECTION, syncBrokenInventory } from '@/lib/broken-inventory'
+import { runIdFrom } from '@/lib/nightly-tasks'
 
 export const runtime = 'nodejs'
 export const maxDuration = 300
@@ -29,6 +30,7 @@ export async function POST(req: Request) {
         before: { count: r.before },
         after: { count: r.broken, added: r.added, removed: r.removed, reordered: r.reordered },
         actor: { label: user.name },
+        runId: runIdFrom(req),
       })
     }
     return NextResponse.json({ action: publish ? 'publish' : 'preview', ...r, ...(r.ok ? {} : { error: r.errors?.join('; ') }) }, { status: r.ok ? 200 : 500 })

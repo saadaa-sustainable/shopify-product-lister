@@ -3,6 +3,7 @@ import { clientFromEnv, type ShopifyClient } from '@/lib/shopify-client'
 import { getSessionUser } from '@/lib/auth'
 import { logChange } from '@/lib/change-log'
 import { mainTheme, readThemeFiles, writeThemeFile } from '@/lib/theme-file'
+import { runIdFrom } from '@/lib/nightly-tasks'
 import {
   SEED_FILE, SEED_SIZE_LIMIT, DRAFTS_METAFIELD,
   parseSeed, serialiseSeed, validateChart, ruleTerm,
@@ -658,7 +659,7 @@ export async function POST(req: Request) {
     if (Buffer.byteLength(out) > SEED_SIZE_LIMIT) {
       return NextResponse.json({ error: `Chart file would be ${Buffer.byteLength(out)} bytes, over the ${SEED_SIZE_LIMIT} limit` }, { status: 400 })
     }
-    await writeThemeFile(client, theme.id, SEED_FILE, out)
+    await writeThemeFile(client, theme.id, SEED_FILE, out, { actor: user.name })
     const stamped = await restampProducts(client, id, charts[id])
 
     /* Publish also runs the chart's own conditions, but only onto products that have no chart or
@@ -712,7 +713,7 @@ export async function POST(req: Request) {
     ])))
 
     charts[id] = { ...table, rules, match: mode, updatedAt: new Date().toISOString() } as ChartTable
-    await writeThemeFile(client, theme.id, SEED_FILE, serialiseSeed(charts))
+    await writeThemeFile(client, theme.id, SEED_FILE, serialiseSeed(charts), { actor: user.name })
 
     await record(client, id, { by: user.name, action: 'applied', products: withAdmin(matched),
       changes: [`Applied to ${matched.length} product${matched.length === 1 ? '' : 's'} · ${rules.map(r => `${r.kind}:${r.value}`).join(', ')}`] })
@@ -800,7 +801,7 @@ export async function POST(req: Request) {
     }
     await setProductMetafields(client, writes)
     const n = new Set(touched).size
-    if (n) void logChange(user.name, user.role, 'Size charts re-applied', `${n} products updated from stored conditions`)
+    if (n) void logChange(user.name, user.role, 'Size charts re-applied', `${n} products updated from stored conditions`, { runId: runIdFrom(req) })
     return NextResponse.json({ ok: true, productsUpdated: n, writes: writes.length })
   }
 
@@ -831,7 +832,7 @@ export async function POST(req: Request) {
     const drafts = await readDrafts(client)
     drafts[id] = { ...live, updatedAt: new Date().toISOString() }
     delete charts[id]
-    await writeThemeFile(client, theme.id, SEED_FILE, serialiseSeed(charts))
+    await writeThemeFile(client, theme.id, SEED_FILE, serialiseSeed(charts), { actor: user.name })
     await writeDrafts(client, drafts)
     await record(client, id, { by: user.name, action: 'unpublished', changes: ['Taken off the site, kept as a draft'] })
     void logChange(user.name, user.role, `Size chart ${id} unpublished`, 'kept as a draft')
@@ -848,7 +849,7 @@ export async function POST(req: Request) {
     if (!charts[id] && !drafts[id]) return NextResponse.json({ error: `Chart ${id} does not exist` }, { status: 404 })
     delete charts[id]
     if (drafts[id]) { delete drafts[id]; await writeDrafts(client, drafts) }
-    await writeThemeFile(client, theme.id, SEED_FILE, serialiseSeed(charts))
+    await writeThemeFile(client, theme.id, SEED_FILE, serialiseSeed(charts), { actor: user.name })
     const cleared = await unstampProducts(client, id)
     await record(client, id, { by: user.name, action: 'deleted', products: withAdmin(cleared),
       changes: [`Chart deleted · cleared from ${cleared.length} product${cleared.length === 1 ? '' : 's'}`] })

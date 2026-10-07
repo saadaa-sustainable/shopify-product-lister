@@ -1,7 +1,7 @@
 import type { ReactNode } from 'react'
 import { IdChip, PageHero, Panel, StatStrip, Status, StickyTabs, type Stat } from '@/components/kit'
 import { loadNightly } from '@/lib/nightly-data'
-import { runWindowCounts } from '@/lib/lister-db'
+import { runCounts } from '@/lib/lister-db'
 import {
   ALERT_TO, LIMIT_S, STATE_TONE, STATE_WORD, TASK_CAP_S, TRIGGER_LABEL, historyLine, istStamp, looxCoverage, nextRunIST,
   numberWord, runPill, runSeconds, runState, runWindow, sortByTask, squares, squaresLabel, taskLine, taskMeta, whatChanged,
@@ -24,7 +24,7 @@ export default async function NightlyPage() {
   const { dbOn, tasks, runs } = await loadNightly(10)
   const latest = runs[0] ?? null
   const counts = await Promise.all(runs.map(r => runState(r.run, t) === 'ok' || r === latest
-    ? runWindowCounts(runWindow(r.run).from, runWindow(r.run).to) : null))
+    ? runCounts([r.run.id, ...r.children.map(c => c.id)], runWindow(r.run).from, runWindow(r.run).to) : null))
   const latestCounts = counts[0] ?? null
 
   const kids = latest ? sortByTask(latest.children, c => c.job_key) : []

@@ -30,6 +30,7 @@ const DOES: Partial<Record<NavId, string>> = {
   bundles: 'Pick Any N combos and what is inside',
   subpages: 'Nightly product order of the Shop All pages',
   'customer-tagger': 'Tags from order history, previewed first',
+  giftcards: 'Gift card programs and every card on the store',
   admin: 'Who can sign in and what each role reaches',
   changelog: 'Every change the website team shipped',
   nightly: 'What the 2:00 AM job ran and changed',

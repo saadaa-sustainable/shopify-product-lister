@@ -4,6 +4,7 @@ import { getSessionUser } from '@/lib/auth'
 import { logChange } from '@/lib/change-log'
 import { mainTheme, writeThemeFile } from '@/lib/theme-file'
 import { buildTabs, TABS_FILE } from '@/lib/most-loved-tabs'
+import { runIdFrom } from '@/lib/nightly-tasks'
 
 export const runtime = 'nodejs'
 export const maxDuration = 300
@@ -22,6 +23,7 @@ export async function POST(req: Request) {
   const sessionUser = await getSessionUser()
   if (!sessionUser && !isCron) return NextResponse.json({ error: 'Unauthorized' }, { status: 401 })
   const user = sessionUser ?? { name: 'Nightly job', role: 'system' }
+  const runId = runIdFrom(req)
 
   const body = (await req.json().catch(() => ({}))) as { action?: unknown }
   const action = body.action === 'preview' ? 'preview' : 'publish'
@@ -43,11 +45,11 @@ export async function POST(req: Request) {
     if (action === 'preview') return NextResponse.json({ action, counts, bytes: file.length })
 
     const theme = await mainTheme(client)
-    await writeThemeFile(client, theme.id, TABS_FILE, file)
+    await writeThemeFile(client, theme.id, TABS_FILE, file, { actor: user.name, runId })
 
     const summary = (['best', 'top', 'drop'] as const)
       .map(k => `${k} ${counts[k].total} (${counts[k].airy} Airy Linen)`).join(', ')
-    await logChange(user.name, user.role, 'Most Loved tabs rebuilt', `${TABS_FILE}: ${summary}`)
+    await logChange(user.name, user.role, 'Most Loved tabs rebuilt', `${TABS_FILE}: ${summary}`, { runId })
 
     return NextResponse.json({ action, counts, bytes: file.length, theme: theme.name })
   } catch (e) {
