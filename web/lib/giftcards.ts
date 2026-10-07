@@ -1,15 +1,18 @@
 import type { ShopifyClient } from '@/lib/shopify-client'
-import { listGiftCardIssues, type GiftCardIssue } from '@/lib/lister-db'
+import { listerDbEnabled, listGiftCardOrders, listPrograms, type GiftCardOrder, type GiftCardProgram } from '@/lib/lister-db'
 import {
   AMOUNT, DELIVERED_TAG, PROGRAM, REVOKED_TAG, SAGUN_PRODUCT_IDS, SAGUN_START, SENT_TAG, VALID_DAYS,
   hasSagunLine, issueDecision, type SagunOrder, type SkipReason,
 } from '@/lib/sagun-gift-cards'
-import { inr, todayIST, type Stage } from '@/lib/giftcards-format'
+import { CARD_FIELDS, programForNote, type RawCard } from '@/lib/gift-card-sync'
+import { inr, offersText, sendAfterText, todayIST, triggerText, type Stage } from '@/lib/giftcards-format'
 
 /** Gift cards page (/giftcards, GET /api/giftcards): every Shopify gift card with the program that made
- *  it, plus every order carrying the Saadaa Sagun line and where it is on the way to a card. Read only. */
+ *  it, plus every order carrying the Saadaa Sagun line and where it is on the way to a card. Programs
+ *  come from gift_card_programs (SAGUN_PROGRAM when the Lister DB is off). Writes: POST/PATCH programs. */
 
-export type Program = 'Saadaa Sagun' | 'Manual'
+/** A program's name, or 'Manual'. */
+export type Program = string
 export type CardStatus = 'active' | 'off' | 'expired'
 
 export interface GiftCardRow {
@@ -28,11 +31,13 @@ export interface GiftCardRow {
 
 export interface CardTotals { count: number; active: number; unspent: number; off: number }
 
-/** The Saadaa Sagun program. ponytail: a constant until there is a second program; then a table. */
+/** The Saadaa Sagun program as the page shows it: built from its gift_card_programs row; this constant
+ *  is the fallback when the Lister DB is off or the read failed. */
 export const SAGUN_PROGRAM = {
   name: 'Saadaa Sagun',
+  status: 'live',
   value: Number(AMOUNT),
-  validDays: VALID_DAYS,
+  validDays: VALID_DAYS as number | null,
   trigger: 'Order ₹1,499+',
   sendAfter: 'After delivery',
   combineWithOffers: false,
@@ -44,27 +49,40 @@ export const SAGUN_PROGRAM = {
     gokwik: { t: 'GoKwik takes gift cards', ok: true, d: 'tested 7 Oct, ₹500 applied' },
     allProducts: { t: 'Offer on all products', ok: false, d: 'still the test shirt only' },
     notShipped: { t: 'Sagun line not shipped', ok: false, d: 'marked to ship today' },
-    flow: { t: 'Lister flow live', ok: false, d: 'PR #52 waiting' },
+    flow: { t: 'Program live', ok: 'set live in Lister', no: 'set it live in Edit program' },
   },
+}
+export type SagunProgramView = typeof SAGUN_PROGRAM
+
+export function sagunView(p: GiftCardProgram | null | undefined): SagunProgramView {
+  if (!p) return SAGUN_PROGRAM
+  return {
+    ...SAGUN_PROGRAM, name: p.name, status: p.status, value: Number(p.card_value), validDays: p.validity_days,
+    trigger: triggerText(p), sendAfter: sendAfterText(p.send_after), combineWithOffers: p.combine_with_offers, offersText: offersText(p.combine_with_offers),
+  }
 }
 
 export interface Check { ok: boolean; t: string; d: string }
 
-export function readiness(scopes: string[]): Check[] {
+export function readiness(scopes: string[], status = 'draft'): Check[] {
   const c = SAGUN_PROGRAM.checks
   const scope = scopes.includes('write_gift_cards')
+  const live = status === 'live'
   return [
     { ok: scope, t: c.scope.t, d: scope ? c.scope.ok : c.scope.no },
     { ok: c.gokwik.ok, t: c.gokwik.t, d: c.gokwik.d },
     { ok: c.allProducts.ok, t: c.allProducts.t, d: c.allProducts.d },
     { ok: c.notShipped.ok, t: c.notShipped.t, d: c.notShipped.d },
-    { ok: c.flow.ok, t: c.flow.t, d: c.flow.d },
+    { ok: live, t: c.flow.t, d: live ? c.flow.ok : `${status} · ${c.flow.no}` },
   ]
 }
 
-/** PR #52 writes the note "Saadaa Sagun ₹500 for order #…" on every card it makes. */
-export const programOf = (note: string | null | undefined): Program =>
-  (note ?? '').trimStart().startsWith('Saadaa Sagun') ? 'Saadaa Sagun' : 'Manual'
+type ProgramRef = Pick<GiftCardProgram, 'id' | 'name' | 'note_prefix'>
+const SAGUN_REF: ProgramRef = { id: '', name: 'Saadaa Sagun', note_prefix: 'Saadaa Sagun' }
+
+/** A program's cards carry a note starting with its note_prefix ("Saadaa Sagun ₹500 for order #…"). */
+export const programOf = (note: string | null | undefined, programs: ProgramRef[] = [SAGUN_REF]): Program =>
+  programForNote(note, programs)?.name ?? 'Manual'
 
 export function cardStatus(c: { enabled: boolean; expiresOn: string | null }, today: string): CardStatus {
   if (!c.enabled) return 'off'
@@ -112,8 +130,8 @@ const NOT_WHY: Partial<Record<SkipReason, (o: SagunOrder) => string>> = { cancel
 const ISSUING_STALE_MS = 3_600_000
 
 /** Where an order with the Sagun line stands. `cards` = the store's gift cards by id; `issue` = its
- *  gift_card_issues row when the Lister DB has one (it wins over the order tags, which can lag or fail). */
-export function sagunStage(o: SagunListOrder, cards: Map<string, GiftCardRow>, issue?: GiftCardIssue | null, now = new Date()): SagunRow {
+ *  gift_card_orders row when the Lister DB has one (it wins over the order tags, which can lag or fail). */
+export function sagunStage(o: SagunListOrder, cards: Map<string, GiftCardRow>, issue?: GiftCardOrder | null, now = new Date()): SagunRow {
   const cardId = o.metafield?.value ?? issue?.gift_card_gid ?? null
   const card = cardId ? cards.get(cardId) ?? null : null
   const delivered = o.tags.includes(DELIVERED_TAG) && o.fulfillments.some(f => f.displayStatus === 'DELIVERED')
@@ -150,17 +168,11 @@ export function stageCounts(rows: SagunRow[]): Record<Stage | 'all', number> {
 
 // ── Shopify ──────────────────────────────────────────────────────────────────────────────────
 
-type Money = { amount: string }
-interface RawCard {
-  id: string; lastCharacters: string; initialValue: Money; balance: Money; expiresOn: string | null
-  enabled: boolean; createdAt: string; customer: { id: string } | null; note: string | null
-}
-
-export function toRow(c: RawCard, today: string): GiftCardRow {
+export function toRow(c: RawCard, today: string, programs?: ProgramRef[]): GiftCardRow {
   return {
     id: c.id, last4: c.lastCharacters, initial: Number(c.initialValue.amount), balance: Number(c.balance.amount),
     expiresOn: c.expiresOn, enabled: c.enabled, createdAt: c.createdAt, customerId: c.customer?.id ?? null, note: c.note,
-    program: programOf(c.note), status: cardStatus(c, today),
+    program: programOf(c.note, programs), status: cardStatus(c, today),
   }
 }
 
@@ -177,7 +189,7 @@ async function pages<N>(client: ShopifyClient, query: string, key: string, vars:
 
 const CARDS_Q = `query($a: String) { giftCards(first: 100, after: $a, sortKey: CREATED_AT, reverse: true) {
   pageInfo { hasNextPage endCursor }
-  nodes { id lastCharacters initialValue { amount } balance { amount } expiresOn enabled createdAt customer { id } note } } }`
+  nodes { ${CARD_FIELDS} } } }`
 
 const ORDERS_Q = `query($q: String!, $a: String) { orders(first: 50, after: $a, query: $q, sortKey: CREATED_AT, reverse: true) {
   pageInfo { hasNextPage endCursor }
@@ -192,26 +204,35 @@ export interface GiftCardsData {
   totals: CardTotals
   sagun: { rows: SagunRow[]; counts: Record<Stage | 'all', number>; cardsMade: number; redeemed: number }
   checks: Check[]
-  program: typeof SAGUN_PROGRAM
+  program: SagunProgramView
+  /** Every gift_card_programs row ([] when the Lister DB is off or the read failed). */
+  programs: GiftCardProgram[]
+  /** Programs can be created / edited (the Lister DB is configured). */
+  dbOn: boolean
   fetchedAt: string
 }
 
 export async function loadGiftCards(client: ShopifyClient, now = new Date()): Promise<GiftCardsData> {
   const today = todayIST(now)
-  const productQ = SAGUN_PRODUCT_IDS.map(id => `product_id:${id.split('/').pop()}`).join(' OR ')
+  const programs = await listPrograms()   // null when the Lister DB is off or failed: SAGUN_PROGRAM then
+  const sagunRow = programs?.find(p => p.slug === PROGRAM)
+  const program = sagunView(sagunRow)
+  const ids = sagunRow?.trigger_product_gids.length ? sagunRow.trigger_product_gids : SAGUN_PRODUCT_IDS
+  const productQ = ids.map(id => `product_id:${id.split('/').pop()}`).join(' OR ')
+  const refs = programs?.length ? programs : [SAGUN_REF]
   const [raw, orders, scopes, issues] = await Promise.all([
     pages<RawCard>(client, CARDS_Q, 'giftCards'),
     pages<SagunListOrder>(client, ORDERS_Q, 'orders', { q: `(${productQ}) created_at:>=${SAGUN_START}` }),
     client.graphql<{ currentAppInstallation: { accessScopes: { handle: string }[] } }>(
       `{ currentAppInstallation { accessScopes { handle } } }`).then(d => d.currentAppInstallation.accessScopes.map(s => s.handle)),
-    listGiftCardIssues(PROGRAM),   // null when the Lister DB is off: stages then come from the order tags alone
+    listGiftCardOrders(PROGRAM),   // null when the Lister DB is off: stages then come from the order tags alone
   ])
   const ledger = new Map((issues ?? []).map(i => [i.order_gid, i]))
-  const cards = raw.map(c => toRow(c, today))
+  const cards = raw.map(c => toRow(c, today, refs))
   const byId = new Map(cards.map(c => [c.id, c]))
   // the search narrows by product; hasSagunLine re-checks (it also matches by title)
-  const rows = orders.filter(hasSagunLine).map(o => sagunStage(o, byId, ledger.get(o.id), now))
-  const sagunCards = cards.filter(c => c.program === 'Saadaa Sagun')
+  const rows = orders.filter(o => hasSagunLine(o, ids)).map(o => sagunStage(o, byId, ledger.get(o.id), now))
+  const sagunCards = cards.filter(c => c.program === program.name)
   return {
     cards,
     totals: totals(cards),
@@ -221,8 +242,10 @@ export async function loadGiftCards(client: ShopifyClient, now = new Date()): Pr
       cardsMade: sagunCards.length,
       redeemed: Math.round(sagunCards.reduce((s, c) => s + Math.max(0, c.initial - c.balance), 0) * 100) / 100,
     },
-    checks: readiness(scopes),
-    program: SAGUN_PROGRAM,
+    checks: readiness(scopes, program.status),
+    program,
+    programs: programs ?? [],
+    dbOn: listerDbEnabled(),
     fetchedAt: now.toISOString(),
   }
 }

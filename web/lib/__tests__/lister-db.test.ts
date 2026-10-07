@@ -25,7 +25,7 @@ jest.mock('@supabase/supabase-js', () => ({ createClient: (...a: unknown[]) => (
 
 import {
   changeArea, changeOp, changeTarget, claimGiftCard, closeStaleRuns, finishRun, recordChange, runCounts, runStatus, saveSnapshot, sha256,
-  stableUuid, startRun, syncMember, updateGiftCardIssue, upsertRun, upsertUploadRows,
+  stableUuid, startRun, syncMember, updateGiftCardOrder, upsertRun, upsertUploadRows,
 } from '../lister-db'
 
 const ENV = { ...process.env }
@@ -254,24 +254,25 @@ describe('gift card ledger', () => {
   const row = { program: 'saadaa_sagun', order_gid: 'gid://shopify/Order/1', order_name: '#1', amount: 500 }
 
   it('claims with insert … on conflict do nothing', async () => {
-    results['gift_card_issues.select'] = { data: [{ id: 'g1' }], error: null }
+    results['gift_card_orders.select'] = { data: [{ id: 'g1' }], error: null }
     expect(await claimGiftCard(row)).toBe('claimed')
-    expect(calls[0]).toEqual({ table: 'gift_card_issues', method: 'upsert', args: [{ ...row, status: 'issuing' }, { onConflict: 'program,order_gid', ignoreDuplicates: true }] })
+    expect(calls[0]).toEqual({ table: 'gift_card_orders', method: 'upsert', args: [{ ...row, status: 'issuing' }, { onConflict: 'program,order_gid', ignoreDuplicates: true }] })
+    expect(calls.find(c => c.table === 'gift_card_events')?.args[0]).toEqual([expect.objectContaining({ event: 'claimed', gift_card_order_id: 'g1', amount: 500 })])
   })
 
   it('a taken order is skipped; a failed one is re-claimed', async () => {
-    results['gift_card_issues.select'] = [{ data: [], error: null }, { data: [], error: null }]
+    results['gift_card_orders.select'] = [{ data: [], error: null }, { data: [], error: null }]
     expect(await claimGiftCard(row)).toBe('taken')
     expect(calls.filter(c => c.method === 'eq').map(c => c.args)).toEqual([['program', 'saadaa_sagun'], ['order_gid', row.order_gid], ['status', 'failed']])
-    results['gift_card_issues.select'] = [{ data: [], error: null }, { data: [{ id: 'g1' }], error: null }]
+    results['gift_card_orders.select'] = [{ data: [], error: null }, { data: [{ id: 'g1' }], error: null }]
     expect(await claimGiftCard(row)).toBe('claimed')
   })
 
   it("tells 'off' from 'error'", async () => {
-    results['gift_card_issues.select'] = { data: null, error: { message: 'db down' } }
+    results['gift_card_orders.select'] = { data: null, error: { message: 'db down' } }
     expect(await claimGiftCard(row)).toBe('error')
     process.env.LISTER_DB_WRITE = '0'
     expect(await claimGiftCard(row)).toBe('off')
-    expect(await updateGiftCardIssue('saadaa_sagun', 'o', { status: 'issued' })).toBe(false)
+    expect(await updateGiftCardOrder('saadaa_sagun', 'o', { status: 'issued' })).toBeNull()
   })
 })

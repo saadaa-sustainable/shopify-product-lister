@@ -3,15 +3,21 @@
 import { useCallback, useEffect, useState } from 'react'
 import { Glyph, IdChip, PageHero, Panel, Status, type GlyphKind } from '@/components/kit'
 import CardFace from '@/components/giftcards/CardFace'
+import ProgramForm from '@/components/giftcards/ProgramForm'
 import Skeleton from '@/components/ui/Skeleton'
-import { STAGES, dayText, inr, monthText, todayIST, type Stage } from '@/lib/giftcards-format'
+import { STAGES, dayText, inr, monthText, offersText, sendAfterText, todayIST, triggerText, type Stage } from '@/lib/giftcards-format'
 import type { GiftCardRow, GiftCardsData, SagunRow } from '@/lib/giftcards'
+import type { GiftCardProgram } from '@/lib/lister-db'
 
 /** Gift cards (approved spec gc-canvas/Main.dc.html): programs that send Shopify gift cards on
  *  their own, the Saadaa Sagun orders on their way to a card, and every card on the store.
- *  Data: GET /api/giftcards (read only). "New program" / "Edit program" are not built yet. */
+ *  Data: GET /api/giftcards; "New program" / "Edit program" save through POST / PATCH /api/giftcards
+ *  (gift_card_programs). Only Saadaa Sagun has a nightly flow so far; other programs are config only. */
 
-const SOON = { 'aria-disabled': true, title: 'Coming soon', onClick: (e: React.MouseEvent) => e.preventDefault() } as const
+const SAGUN = 'saadaa_sagun'
+const PROG_TONE = { live: 'ok', draft: 'warn', paused: 'warn', archived: 'muted' } as const
+const cap = (s: string) => s[0].toUpperCase() + s.slice(1)
+const days = (d: number | null) => (d ? `${d} days` : 'No expiry')
 
 const EMPTY: Record<Stage | 'all', [string, string]> = {
   all: ['No Sagun orders yet', 'Orders with the free Saadaa Sagun line show here, from order to redemption.'],
@@ -28,12 +34,13 @@ const CARD_WORD = { active: 'Active', off: 'Off', expired: 'Expired' } as const
 const title = (s: string) => s.toLowerCase().replace(/\b\w/g, c => c.toUpperCase())
 const validity = (c: GiftCardRow) => (c.expiresOn ? `Till ${dayText(c.expiresOn, false)}` : 'No expiry')
 
-interface DryRun { issued: unknown[]; revoked: unknown[]; sagunOrders: number; errors?: string[]; error?: string }
+interface DryRun { issued: unknown[]; revoked: unknown[]; sagunOrders: number; program?: { status: string }; errors?: string[]; error?: string }
 
 export default function GiftCardsPage() {
   const [data, setData] = useState<GiftCardsData | null>(null)
   const [error, setError] = useState<string | null>(null)
-  const [prog, setProg] = useState<'sagun' | 'manual'>('sagun')
+  const [prog, setProg] = useState<string>('sagun')   // 'sagun' | 'manual' | another program's slug
+  const [form, setForm] = useState<{ program: GiftCardProgram | null } | null>(null)
   const [lane, setLane] = useState<Stage | 'all'>('all')
   const [dry, setDry] = useState<{ busy: boolean; text?: string; bad?: boolean }>({ busy: false })
 
@@ -61,7 +68,7 @@ export default function GiftCardsPage() {
       const n = (x: number, w: string) => `${x} ${w}${x === 1 ? '' : 's'}`
       setDry({
         busy: false, bad: !!j.errors?.length,
-        text: `Dry run: would send ${n(j.issued.length, 'card')} and turn off ${j.revoked.length} · ${n(j.sagunOrders, 'delivered Sagun order')} in the last 7 days${j.errors?.length ? ` · ${j.errors.join('; ')}` : ''}`,
+        text: `Dry run: would send ${n(j.issued.length, 'card')} and turn off ${j.revoked.length} · ${n(j.sagunOrders, 'delivered Sagun order')} in the last 7 days${j.program && j.program.status !== 'live' ? ` · program is ${j.program.status}: tonight's run holds them` : ''}${j.errors?.length ? ` · ${j.errors.join('; ')}` : ''}`,
       })
     } catch (e) {
       setDry({ busy: false, bad: true, text: `Dry run failed: ${e instanceof Error ? e.message : e}` })
@@ -85,25 +92,29 @@ export default function GiftCardsPage() {
     )
   }
 
-  const { cards, totals, sagun, checks, program } = data
+  const { cards, totals, sagun, checks, program, programs, dbOn } = data
+  const sagunRow = programs.find(p => p.slug === SAGUN) ?? null
+  const others = programs.filter(p => p.slug !== SAGUN)
+  const other = others.find(p => p.slug === prog) ?? null
+  const formOff = dbOn ? {} : { disabled: true, title: 'The Lister database is not configured' }
   const manual = cards.filter(c => c.program === 'Manual')
   const manualActive = manual.filter(c => c.status === 'active')
   const newestManual = manual[0] ?? null                                  // API sorts newest first
   const heroManual = manualActive[0] ?? newestManual
-  const lastSagun = cards.find(c => c.program === 'Saadaa Sagun')
+  const lastSagun = cards.find(c => c.program === program.name)
   const sagunCode = `•••• •••• ${lastSagun?.last4 ?? '••••'}`
   const ready = checks.filter(c => c.ok).length
-  const live = ready === checks.length
+  const live = program.status === 'live'
   const values = manual.map(c => c.initial)
   const oldest = manual.at(-1)
   const shown = sagun.rows.filter(r => lane === 'all' || r.stage === lane)
-  const expiry = dayText(todayIST(new Date(Date.now() + program.validDays * 86_400_000)))
+  const expiry = program.validDays ? dayText(todayIST(new Date(Date.now() + program.validDays * 86_400_000))) : null
   const value = inr(program.value)
 
   const journey: [GlyphKind, string, string, string][] = [
-    ['box', 'Order of ₹1,499+', 'GoKwik adds the free Saadaa Sagun line to the cart', String(sagun.counts.all)],
+    ['box', program.trigger, 'GoKwik adds the free Saadaa Sagun line to the cart', String(sagun.counts.all)],
     ['moon', 'Waits for delivery', 'Order tagged Delivered and Shopify shows it delivered', String(sagun.counts.wait)],
-    ['spark', 'Card is made', `${value} Shopify gift card for that customer, valid ${program.validDays} days`, String(sagun.cardsMade)],
+    ['spark', 'Card is made', `${value} Shopify gift card for that customer, ${program.validDays ? `valid ${program.validDays} days` : 'no expiry'}`, String(sagun.cardsMade)],
     ['people', 'Customer gets the email', 'Shopify sends its gift card email with the code', String(sagun.cardsMade)],
     ['check', 'Redeemed at checkout', 'Code goes in the Gift Card box at GoKwik checkout', inr(sagun.redeemed)],
     ['key', 'Turned off on refund', 'Cancel or refund after sending turns the card off', String(sagun.counts.off)],
@@ -118,12 +129,12 @@ export default function GiftCardsPage() {
         text="Programs that send Shopify gift cards on their own, and every card already on the store in one place."
         actions={<>
           <div className="gc-sum">
-            <span><b>1</b> program{live ? '' : ' (draft)'}</span>
+            <span><b>{Math.max(programs.length, 1)}</b> program{programs.length === 1 ? '' : 's'}{live ? '' : ` (Sagun ${program.status})`}</span>
             <span><b>{totals.count}</b> cards on the store</span>
             <span><b>{totals.active}</b> active</span>
             <span><b>{inr(Math.round(totals.unspent))}</b> unspent</span>
           </div>
-          <button type="button" className="k-btn k-btn--y btn-soon" {...SOON}>+ New program</button>
+          <button type="button" className="k-btn k-btn--y" onClick={() => setForm({ program: null })} {...formOff}>+ New program</button>
           <button type="button" className="k-btn" onClick={dryRun} disabled={dry.busy}>{dry.busy ? 'Running…' : 'Dry run all'}</button>
         </>}
         art={
@@ -139,7 +150,7 @@ export default function GiftCardsPage() {
               </span>
             </span>
             <span className="gc-front gc-rise" style={{ position: 'absolute', left: 206, top: 58, animationDelay: '180ms' }}>
-              <CardFace size={15} value={value} name={program.name} code={sagunCode} validity={`${program.validDays} days`} />
+              <CardFace size={15} value={value} name={program.name} code={sagunCode} validity={days(program.validDays)} />
             </span>
           </div>
         }
@@ -150,15 +161,24 @@ export default function GiftCardsPage() {
         <div className="flex flex-wrap items-baseline gap-3"><h2 className="gc-h2">Programs</h2><span className="k-ps">Each program decides who gets a card, how much, and when</span></div>
         <div className="gc-shelf">
           <button type="button" className={prog === 'sagun' ? 'gc-prog on' : 'gc-prog'} aria-pressed={prog === 'sagun'} onClick={() => setProg('sagun')}>
-            <span className="gc-stage"><CardFace size={10} value={value} name={program.name} code={sagunCode} validity={`${program.validDays} days`} /></span>
+            <span className="gc-stage"><CardFace size={10} value={value} name={program.name} code={sagunCode} validity={days(program.validDays)} /></span>
             <span className="flex flex-col gap-1.5">
               <span className="flex items-center justify-between gap-2"><b className="text-[16px]">{program.name}</b>
-                <Status tone={live ? 'ok' : 'warn'}>{live ? 'Live' : `Draft · ${ready} of ${checks.length} ready`}</Status></span>
-              <span className="k-ps">{value} for every ₹1,499+ order, sent after delivery</span>
-              <span className="gc-chips"><span className="gc-chip y">{value}</span><span className="gc-chip">{program.trigger}</span><span className="gc-chip">{program.sendAfter}</span><span className="gc-chip">{program.validDays} days</span></span>
+                <Status tone={PROG_TONE[program.status as keyof typeof PROG_TONE] ?? 'warn'}>{live ? 'Live' : `${cap(program.status)} · ${ready} of ${checks.length} ready`}</Status></span>
+              <span className="k-ps">{value} · {program.trigger.toLowerCase()}, {program.sendAfter.toLowerCase()}</span>
+              <span className="gc-chips"><span className="gc-chip y">{value}</span><span className="gc-chip">{program.trigger}</span><span className="gc-chip">{program.sendAfter}</span><span className="gc-chip">{days(program.validDays)}</span></span>
               <span className="mt-1 flex gap-[18px] text-[12.5px] text-[var(--k-mute)]"><span><b className="text-[var(--k-ink)]">{sagun.cardsMade}</b> sent</span><span><b className="text-[var(--k-ink)]">{inr(sagun.redeemed)}</b> redeemed</span></span>
             </span>
           </button>
+          {others.map(p => (
+            <button key={p.slug} type="button" className={prog === p.slug ? 'gc-prog on' : 'gc-prog'} aria-pressed={prog === p.slug} onClick={() => setProg(p.slug)}>
+              <span className="gc-stage"><CardFace size={10} variant={faceOf(p)} value={inr(Number(p.card_value))} name={p.name} code="•••• •••• ••••" validity={days(p.validity_days)} /></span>
+              <span className="flex flex-col gap-1.5">
+                <span className="flex items-center justify-between gap-2"><b className="text-[16px]">{p.name}</b><Status tone={PROG_TONE[p.status as keyof typeof PROG_TONE] ?? 'warn'}>{cap(p.status)}</Status></span>
+                <span className="gc-chips"><span className="gc-chip y">{inr(Number(p.card_value))}</span><span className="gc-chip">{triggerText(p)}</span><span className="gc-chip">{sendAfterText(p.send_after)}</span></span>
+              </span>
+            </button>
+          ))}
           <button type="button" className={prog === 'manual' ? 'gc-prog on' : 'gc-prog'} aria-pressed={prog === 'manual'} onClick={() => setProg('manual')}>
             <span className="gc-stage"><CardFace variant="manual" size={10} value="Any ₹" name="Manual card" code={`•••• ${newestManual?.last4 ?? '••••'}`} validity="No expiry" /></span>
             <span className="flex flex-col gap-1.5">
@@ -175,7 +195,7 @@ export default function GiftCardsPage() {
               </span>
             </span>
           </button>
-          <div className="gc-prog gc-prog--new" title="Coming soon">
+          <button type="button" className="gc-prog gc-prog--new text-left" onClick={() => setForm({ program: null })} {...formOff}>
             <span className="gc-stage !bg-transparent border border-dashed border-[var(--k-line)]">
               <span className="flex flex-col items-center gap-1.5 text-[var(--k-brown)]">
                 <span className="inline-flex h-11 w-11 items-center justify-center rounded-[14px] border border-[color-mix(in_srgb,var(--k-y-line)_60%,var(--k-line))] bg-[var(--k-cream-3)] text-[24px] font-light">+</span>
@@ -188,7 +208,7 @@ export default function GiftCardsPage() {
               <span className="k-cap mt-1">Value</span>
               <span className="gc-chips"><span className="gc-chip">₹250</span><span className="gc-chip">₹500</span><span className="gc-chip">₹1,000</span><span className="gc-chip">Custom</span></span>
             </span>
-          </div>
+          </button>
         </div>
       </section>
 
@@ -197,16 +217,16 @@ export default function GiftCardsPage() {
         <Panel className="flex flex-col gap-[18px]">
           <div className="flex flex-wrap items-center gap-3">
             <span className="k-cap">Program</span><h2 className="gc-h2 flex-[1_1_200px]">{program.name}</h2>
-            <button type="button" className="k-btn btn-soon" {...SOON}>Edit program</button>
+            <button type="button" className="k-btn" onClick={() => setForm({ program: sagunRow })} disabled={!sagunRow} title={sagunRow ? undefined : 'The program row could not be read from the Lister database'}>Edit program</button>
             <button type="button" className="k-btn" onClick={dryRun} disabled={dry.busy}>{dry.busy ? 'Running…' : 'Dry run'}</button>
           </div>
           {dry.text && <div role="status"><Status tone={dry.bad ? 'bad' : 'info'}>{dry.text}</Status></div>}
           <div className="gc-detail">
             <div className="flex flex-col gap-3.5">
-              <div className="gc-big"><CardFace size={17} value={value} name={program.name} code={sagunCode} validity={`${program.validDays} days`} label={`${value} ${program.name} gift card, valid ${program.validDays} days`} /></div>
+              <div className="gc-big"><CardFace size={17} value={value} name={program.name} code={sagunCode} validity={days(program.validDays)} label={`${value} ${program.name} gift card, valid ${program.validDays} days`} /></div>
               <div className="flex flex-col gap-2"><span className="k-cap">Value</span><span className="gc-seg"><span className="on">{value}</span><span title="Coming soon">+ add a value</span></span></div>
               <div className="flex flex-wrap gap-6">
-                <span className="flex flex-col gap-1"><span className="k-cap">Valid for</span><b className="text-[15px]">{program.validDays} days</b></span>
+                <span className="flex flex-col gap-1"><span className="k-cap">Valid for</span><b className="text-[15px]">{days(program.validDays)}</b></span>
                 <span className="flex flex-col gap-1"><span className="k-cap">Other offers</span><b className="text-[15px]">{program.offersText}</b><Status tone="warn">{program.offersNote}</Status></span>
               </div>
             </div>
@@ -266,7 +286,27 @@ export default function GiftCardsPage() {
             )}
           </div>
         </Panel>
-      </> : (
+      </> : other ? (
+        <Panel className="flex flex-col gap-[18px]">
+          <div className="flex flex-wrap items-center gap-3">
+            <span className="k-cap">Program</span><h2 className="gc-h2 flex-[1_1_200px]">{other.name}</h2>
+            <Status tone={PROG_TONE[other.status as keyof typeof PROG_TONE] ?? 'warn'}>{cap(other.status)}</Status>
+            <button type="button" className="k-btn" onClick={() => setForm({ program: other })}>Edit program</button>
+          </div>
+          <div className="gc-detail">
+            <div className="gc-big"><CardFace size={17} variant={faceOf(other)} value={inr(Number(other.card_value))} name={other.name} code="•••• •••• ••••" validity={days(other.validity_days)} label={`${inr(Number(other.card_value))} ${other.name} gift card`} /></div>
+            <div className="gc-tiles !grid-cols-2 content-start">
+              <span className="gc-tile"><span className="k-cap">Send a card when</span><b>{triggerText(other)}</b></span>
+              <span className="gc-tile"><span className="k-cap">Goes out</span><b>{sendAfterText(other.send_after)}</b></span>
+              <span className="gc-tile"><span className="k-cap">Valid for</span><b>{days(other.validity_days)}</b></span>
+              <span className="gc-tile"><span className="k-cap">Other offers</span><b>{offersText(other.combine_with_offers)}</b></span>
+              <span className="gc-tile"><span className="k-cap">Email</span><b>{other.notify_customer ? 'Shopify gift card email' : 'Not sent'}</b></span>
+              <span className="gc-tile"><span className="k-cap">Card note</span><b className="break-words">{other.note_prefix}…</b></span>
+            </div>
+          </div>
+          <Status tone="info">Saved as a program. Only Saadaa Sagun sends cards on its own so far; this one needs its nightly flow before it can.</Status>
+        </Panel>
+      ) : (
         <Panel className="flex flex-col gap-3.5">
           <div className="flex flex-wrap items-center gap-3"><span className="k-cap">Program</span><h2 className="gc-h2 flex-[1_1_200px]">Manual cards</h2><span className="k-ps">No automation: made by hand in Shopify admin → Gift cards</span></div>
           <div className="gc-tiles">
@@ -286,9 +326,9 @@ export default function GiftCardsPage() {
             <div className="flex items-center justify-between border-b border-[var(--k-line-4)] px-[18px] py-3.5"><span className="text-[12.5px] font-extrabold tracking-[.18em]">सादा | SAADAA</span><span className="k-ps">to the customer’s email</span></div>
             <div className="gc-mail-body">
               <span className="text-[17px] font-extrabold tracking-[-.01em]">Your {value} gift card is here</span>
-              <CardFace size={12} value={value} name={program.name} code="•••• •••• ••••" validity={`${program.validDays} days`} />
+              <CardFace size={12} value={value} name={program.name} code="•••• •••• ••••" validity={days(program.validDays)} />
               <span className="gc-code">•••• •••• •••• ••••</span>
-              <span className="k-ps">Use it in the Gift Card box at checkout · valid till {expiry}</span>
+              <span className="k-ps">Use it in the Gift Card box at checkout{expiry ? ` · valid till ${expiry}` : ''}</span>
             </div>
           </div>
         </Panel>
@@ -323,9 +363,15 @@ export default function GiftCardsPage() {
           {cards.length === 0 && <Status tone="muted">No gift cards on the store yet</Status>}
         </Panel>
       </div>
+      {form && (
+        <ProgramForm open program={form.program} onClose={() => setForm(null)}
+          onSaved={() => { const slug = form.program?.slug; setForm(null); if (slug && slug !== SAGUN) setProg(slug); load() }} />
+      )}
     </div>
   )
 }
+
+const faceOf = (p: GiftCardProgram) => ((p.design as { face?: string } | null)?.face === 'cream' ? 'manual' : 'sagun')
 
 function OrderRow({ r }: { r: SagunRow }) {
   const dot = (i: number) => 'gc-dot' + (r.steps[i] ? ' on' : r.stage === 'not' && i === 1 ? ' x' : '')
