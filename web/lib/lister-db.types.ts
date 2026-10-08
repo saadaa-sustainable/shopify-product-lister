@@ -189,6 +189,70 @@ export type Database = {
           },
         ]
       }
+      gift_card_grants: {
+        Row: {
+          actor: string | null
+          batch_id: string
+          created_at: string
+          customer_gid: string
+          gift_card_gid: string | null
+          gift_card_id: string | null
+          id: string
+          program_id: string
+          run_id: string | null
+          status: string
+          updated_at: string
+        }
+        Insert: {
+          actor?: string | null
+          batch_id: string
+          created_at?: string
+          customer_gid: string
+          gift_card_gid?: string | null
+          gift_card_id?: string | null
+          id?: string
+          program_id: string
+          run_id?: string | null
+          status?: string
+          updated_at?: string
+        }
+        Update: {
+          actor?: string | null
+          batch_id?: string
+          created_at?: string
+          customer_gid?: string
+          gift_card_gid?: string | null
+          gift_card_id?: string | null
+          id?: string
+          program_id?: string
+          run_id?: string | null
+          status?: string
+          updated_at?: string
+        }
+        Relationships: [
+          {
+            foreignKeyName: "gift_card_grants_gift_card_id_fkey"
+            columns: ["gift_card_id"]
+            isOneToOne: false
+            referencedRelation: "gift_cards"
+            referencedColumns: ["id"]
+          },
+          {
+            foreignKeyName: "gift_card_grants_program_id_fkey"
+            columns: ["program_id"]
+            isOneToOne: false
+            referencedRelation: "gift_card_programs"
+            referencedColumns: ["id"]
+          },
+          {
+            foreignKeyName: "gift_card_grants_run_id_fkey"
+            columns: ["run_id"]
+            isOneToOne: false
+            referencedRelation: "job_runs"
+            referencedColumns: ["id"]
+          },
+        ]
+      }
       gift_card_orders: {
         Row: {
           amount: number

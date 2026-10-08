@@ -524,3 +524,60 @@ export async function logGiftCardEvent(...events: GiftCardEventInsert[]): Promis
     if (error) throw error
   } catch (e) { report(`logGiftCardEvent(${events[0].event})`, e) }
 }
+
+// ── Gift card grants (gift_card_grants): one row per program + customer, the lock that stops a second
+// card for the same customer in a one-off batch program ("₹5,000+ customers"). Like claimGiftCard, but
+// there is no "issue anyway" mode: DB off counts as 'error', since a batch send must never run unlocked.
+
+export type GiftCardGrant = T['gift_card_grants']['Row']
+
+/** 'claimed' = row taken, go ahead · 'taken' = this customer already has one (issued, or in flight / lost
+ *  reply: skip) · 'error' = DB off or the lock failed (do not issue). A 'failed' row (Shopify refused the
+ *  card, so none exists) is re-claimed for the new batch. */
+export async function claimGrant(row: T['gift_card_grants']['Insert']): Promise<'claimed' | 'taken' | 'error'> {
+  const c = db()
+  if (!c) return 'error'
+  try {
+    // insert … on conflict (program_id, customer_gid) do nothing returning id
+    const ins = await c.from('gift_card_grants').upsert({ ...row, status: 'issuing' }, { onConflict: 'program_id,customer_gid', ignoreDuplicates: true }).select('id')
+    if (ins.error) throw ins.error
+    if (ins.data[0]) return 'claimed'
+    const retry = await c.from('gift_card_grants')
+      .update({ status: 'issuing', batch_id: row.batch_id, actor: row.actor ?? null, run_id: row.run_id ?? null })
+      .eq('program_id', row.program_id).eq('customer_gid', row.customer_gid).eq('status', 'failed').select('id')
+    if (retry.error) throw retry.error
+    return retry.data[0] ? 'claimed' : 'taken'
+  } catch (e) { report(`claimGrant(${row.customer_gid})`, e); return 'error' }
+}
+
+/** Updates the grant of (program, customer); never throws. Returns false when off or failed. */
+export async function updateGrant(programId: string, customerGid: string, patch: T['gift_card_grants']['Update']): Promise<boolean> {
+  const c = db()
+  if (!c) return false
+  try {
+    const { error } = await c.from('gift_card_grants').update(patch).eq('program_id', programId).eq('customer_gid', customerGid)
+    if (error) throw error
+    return true
+  } catch (e) { report(`updateGrant(${customerGid})`, e); return false }
+}
+
+/** customer gid → grant status for the given customers (null when off or failed). */
+export async function listGrantedCustomers(programId: string, customerGids: string[]): Promise<Map<string, string> | null> {
+  if (!customerGids.length) return new Map()
+  const rows = await read<Pick<GiftCardGrant, 'customer_gid' | 'status'>[]>('listGrantedCustomers', c =>
+    c.from('gift_card_grants').select('customer_gid,status').eq('program_id', programId).in('customer_gid', customerGids))
+  return rows && new Map(rows.map(r => [r.customer_gid, r.status]))
+}
+
+/** Cards a program has sent or has in flight ('issued' + 'issuing'), all time or in one batch; null when off or failed. */
+export async function countGrants(programId: string, batchId?: string): Promise<number | null> {
+  const c = db()
+  if (!c) return null
+  try {
+    let q = c.from('gift_card_grants').select('id', { count: 'exact', head: true }).eq('program_id', programId).in('status', ['issued', 'issuing'])
+    if (batchId) q = q.eq('batch_id', batchId)
+    const { count, error } = await q
+    if (error) throw error
+    return count ?? 0
+  } catch (e) { report(`countGrants(${programId})`, e); return null }
+}

@@ -1,17 +1,21 @@
 'use client'
 
-import { useCallback, useEffect, useState } from 'react'
+import { Suspense, useCallback, useEffect, useState } from 'react'
+import Link from 'next/link'
 import { Glyph, IdChip, PageHero, Panel, Status, type GlyphKind } from '@/components/kit'
 import CardFace from '@/components/giftcards/CardFace'
 import ProgramForm from '@/components/giftcards/ProgramForm'
 import SagunOrders from '@/components/giftcards/SagunOrders'
+import LifetimeCustomers from '@/components/giftcards/LifetimeCustomers'
 import Skeleton from '@/components/ui/Skeleton'
-import { dayText, inr, monthText, offersText, sendAfterText, todayIST, triggerText } from '@/lib/giftcards-format'
+import { LIFETIME_SLUG, dayText, inr, monthText, offersText, sendAfterText, todayIST, triggerText } from '@/lib/giftcards-format'
+import { useUrlParam } from '@/lib/use-url-param'
 import type { GiftCardRow, GiftCardsData } from '@/lib/giftcards'
 import type { GiftCardProgram } from '@/lib/lister-db'
 
-/** Gift cards (approved spec gc-canvas/Main.dc.html): programs that send Shopify gift cards on
- *  their own, the Saadaa Sagun orders on their way to a card, and every card on the store.
+/** Gift cards (approved spec gc-canvas/Main.dc.html; tabs: gc-canvas-move/Main.dc.html): programs that send
+ *  Shopify gift cards on their own and every card on the store (tab "Programs & cards"), the Saadaa Sagun orders
+ *  on their way to a card ("orders") and the ₹5,000+ customers batch program ("lifetime"). Tab = ?tab=.
  *  Data: GET /api/giftcards; "New program" / "Edit program" save through POST / PATCH /api/giftcards
  *  (gift_card_programs). Only Saadaa Sagun has a nightly flow so far; other programs are config only. */
 
@@ -25,9 +29,22 @@ const CARD_WORD = { active: 'Active', off: 'Off', expired: 'Expired' } as const
 
 const validity = (c: GiftCardRow) => (c.expiresOn ? `Till ${dayText(c.expiresOn, false)}` : 'No expiry')
 
+const TABS = [
+  { id: 'programs', label: 'Programs & cards' }, { id: 'orders', label: 'Saadaa Sagun orders' }, { id: 'lifetime', label: '₹5,000+ customers' },
+] as const
+
 interface DryRun { issued: unknown[]; revoked: unknown[]; sagunOrders: number; program?: { status: string }; errors?: string[]; error?: string }
 
+/** useSearchParams (the tab) needs a Suspense boundary above it. */
 export default function GiftCardsPage() {
+  return <Suspense fallback={null}><GiftCardsScreen /></Suspense>
+}
+
+function GiftCardsScreen() {
+  const [tabParam] = useUrlParam('tab', 'programs')
+  const tab = TABS.some(t => t.id === tabParam) ? tabParam : 'programs'
+  const [ltCount, setLtCount] = useState<number | null>(null)
+  const [ltVersion, setLtVersion] = useState(0)
   const [data, setData] = useState<GiftCardsData | null>(null)
   const [error, setError] = useState<string | null>(null)
   const [prog, setProg] = useState<string>('sagun')   // 'sagun' | 'manual' | another program's slug
@@ -46,6 +63,11 @@ export default function GiftCardsPage() {
     }
   }, [])
   useEffect(() => { load() }, [load])
+  // the ₹5,000+ customers count for its tab: one cheap call, after the page itself
+  useEffect(() => {
+    fetch('/api/giftcards/lifetime?count=1', { cache: 'no-store' }).then(r => (r.ok ? r.json() : null))
+      .then(j => { if (typeof j?.total === 'number') setLtCount(j.total) }).catch(() => {})
+  }, [])
 
   // GET is always a dry run: what tonight's job WOULD send / turn off. Writes nothing.
   async function dryRun() {
@@ -65,16 +87,47 @@ export default function GiftCardsPage() {
     }
   }
 
+  const tabs = (
+    <nav className="gc-tabs" aria-label="Gift cards sections">
+      {TABS.map(t => {
+        const c = t.id === 'orders' ? data?.sagun.counts.all : t.id === 'lifetime' ? ltCount : null
+        return (
+          <Link key={t.id} href={t.id === 'programs' ? '/giftcards' : `/giftcards?tab=${t.id}`} scroll={false} aria-current={tab === t.id ? 'page' : undefined}>
+            {t.label}{c != null && <span>{c.toLocaleString('en-IN')}</span>}
+          </Link>
+        )
+      })}
+    </nav>
+  )
+  const formEl = form && (
+    <ProgramForm open program={form.program} onClose={() => setForm(null)}
+      onSaved={() => { const slug = form.program?.slug; setForm(null); if (slug && slug !== SAGUN) setProg(slug); setLtVersion(v => v + 1); load() }} />
+  )
+
+  if (tab === 'lifetime') {
+    const ltRow = data?.programs.find(p => p.slug === LIFETIME_SLUG)
+    return (
+      <div className="gc-page">
+        {tabs}
+        <LifetimeCustomers version={ltVersion} onEdit={ltRow ? () => setForm({ program: ltRow }) : undefined} onSent={load} />
+        {formEl}
+      </div>
+    )
+  }
   if (error) {
     return (
+      <div className="gc-page">
+      {tab === 'orders' && tabs}
       <Panel title="Gift cards could not load" glyph="alert" actions={<button type="button" className="k-btn" onClick={load}>Try again</button>}>
         <Status tone="bad">{error}</Status>
       </Panel>
+      </div>
     )
   }
   if (!data) {
     return (
       <div className="grid gap-5" aria-busy="true" aria-label="Loading gift cards">
+        {tab === 'orders' && tabs}
         <Skeleton height="300px" borderRadius="26px" />
         <div className="grid gap-4 md:grid-cols-3">{[0, 1, 2].map(i => <Skeleton key={i} height="300px" borderRadius="22px" />)}</div>
         <Skeleton height="420px" borderRadius="22px" />
@@ -99,6 +152,15 @@ export default function GiftCardsPage() {
   const oldest = manual.at(-1)
   const expiry = program.validDays ? dayText(todayIST(new Date(Date.now() + program.validDays * 86_400_000))) : null
   const value = inr(program.value)
+
+  if (tab === 'orders') {
+    return (
+      <div className="gc-page">
+        {tabs}
+        <SagunOrders rows={sagun.rows} counts={sagun.counts} programName={program.name} />
+      </div>
+    )
+  }
 
   const journey: [GlyphKind, string, string, string][] = [
     ['box', program.trigger, 'GoKwik adds the free Saadaa Sagun line to the cart', String(sagun.counts.all)],
@@ -144,6 +206,8 @@ export default function GiftCardsPage() {
           </div>
         }
       />
+
+      {tabs}
 
       {/* ── Programs ── */}
       <section className="flex flex-col gap-3">
@@ -252,9 +316,6 @@ export default function GiftCardsPage() {
             </div>
           </div>
         </Panel>
-
-        {/* ── Sagun orders ── */}
-        <SagunOrders rows={sagun.rows} counts={sagun.counts} programName={program.name} />
       </> : other ? (
         <Panel className="flex flex-col gap-[18px]">
           <div className="flex flex-wrap items-center gap-3">
@@ -273,7 +334,9 @@ export default function GiftCardsPage() {
               <span className="gc-tile"><span className="k-cap">Card note</span><b className="break-words">{other.note_prefix}…</b></span>
             </div>
           </div>
-          <Status tone="info">Saved as a program. Only Saadaa Sagun sends cards on its own so far; this one needs its nightly flow before it can.</Status>
+          {other.slug === LIFETIME_SLUG
+            ? <Status tone="info">Sent by hand: pick the customers in the <Link href="/giftcards?tab=lifetime" scroll={false}>₹5,000+ customers</Link> tab.</Status>
+            : <Status tone="info">Saved as a program. Only Saadaa Sagun sends cards on its own so far; this one needs its nightly flow before it can.</Status>}
         </Panel>
       ) : (
         <Panel className="flex flex-col gap-3.5">
@@ -332,10 +395,7 @@ export default function GiftCardsPage() {
           {cards.length === 0 && <Status tone="muted">No gift cards on the store yet</Status>}
         </Panel>
       </div>
-      {form && (
-        <ProgramForm open program={form.program} onClose={() => setForm(null)}
-          onSaved={() => { const slug = form.program?.slug; setForm(null); if (slug && slug !== SAGUN) setProg(slug); load() }} />
-      )}
+      {formEl}
     </div>
   )
 }
