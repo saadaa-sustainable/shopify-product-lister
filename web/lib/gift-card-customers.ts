@@ -110,19 +110,22 @@ export function bulkOrders(keep: (customerGid: string) => boolean) {
   }
 }
 
-// ── The ₹5,000+ tab's list query (rpc gift_card_customer_list) ──────────────────────────────────
+// ── The ₹5,000+ tab's list query (rpc gift_card_customer_list, or gift_card_customer_list_range with a period) ──
 
 export const PAGE_SIZE = 50
 /** Table pages use "o<offset>" as the page cursor (the tab keeps its cursor stack either way). */
 export const pageOffset = (after: string | null) => { const m = /^o(\d{1,7})$/.exec(after ?? ''); return m ? Number(m[1]) : 0 }
 
-/** Filters → rpc args: spend 5000 = counted_spent > 5000, 10000 = >= 10000; orders 3 = counted_orders >= 3; period =
- *  last order within N days; fresh = no issued / issuing grant for the program. */
-export function listArgs(f: LifetimeFilters, programId: string | null, offset: number, now: Date, limit = PAGE_SIZE) {
+/** Filters → rpc args: spend 5000 = spent > 5000, 10000 = >= 10000; orders 3 = 3 or more counted orders; fresh = no
+ *  issued / issuing grant for the program. `bounds` (lib/date-range rangeBounds): with either end set the spend and
+ *  orders are the period's (p_from / p_to → gift_card_customer_list_range), else lifetime counted_spent / counted_orders. */
+export function listArgs(f: LifetimeFilters, programId: string | null, offset: number, limit = PAGE_SIZE,
+  bounds: { from: string | null; to: string | null } = { from: null, to: null }) {
   return {
     p_min: f.spend === '10000' ? 10000 : 5000, p_min_inclusive: f.spend === '10000', p_min_orders: f.orders === '3' ? 3 : 0,
     p_fresh: f.fresh, p_offset: offset, p_limit: limit,
     ...(programId ? { p_program: programId } : {}),
-    ...(f.period === 'all' ? {} : { p_since: new Date(now.getTime() - Number(f.period) * 86_400_000).toISOString() }),
+    ...(bounds.from ? { p_from: bounds.from } : {}),
+    ...(bounds.to ? { p_to: bounds.to } : {}),
   }
 }

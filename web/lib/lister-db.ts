@@ -589,10 +589,12 @@ type GiftCustomerInsert = T['gift_card_customers']['Insert']
 type GiftCustomerOrderInsert = T['gift_card_customer_orders']['Insert']
 export type GiftCustomer = T['gift_card_customers']['Row']
 export type GiftCustomerOrder = T['gift_card_customer_orders']['Row']
-export type GiftCustomerListArgs = Database['public']['Functions']['gift_card_customer_list']['Args']
+export type GiftCustomerListArgs = Database['public']['Functions']['gift_card_customer_list_range']['Args']
 export interface GiftCustomerListRow {
   customer_gid: string; display_name: string; city: string | null; orders_count: number; counted_orders: number
   counted_spent: number; shopify_spent: number | null; last_order_at: string | null; grant_status: string | null
+  /** Range rows only: what counts in the period. */
+  period_spent?: number; period_orders?: number
 }
 
 /** Upserts customers (their name / city / Shopify total), then orders (500 per call), then recomputes the given
@@ -636,9 +638,10 @@ export async function giftCustomersSyncedAt(): Promise<string | null> {
   return r?.last_synced_at ?? null
 }
 
-/** One page of the ₹5,000+ tab with the exact count (rpc gift_card_customer_list); null when off or failed. */
+/** One page of the ₹5,000+ tab with the exact count; null when off or failed. With p_from / p_to: rpc
+ *  gift_card_customer_list_range (spend and orders of that period), else gift_card_customer_list (lifetime). */
 export const listGiftCustomers = (args: GiftCustomerListArgs) => read<{ total: number; rows: GiftCustomerListRow[] }>('listGiftCustomers', c =>
-  c.rpc('gift_card_customer_list', args))
+  args.p_from || args.p_to ? c.rpc('gift_card_customer_list_range', args) : c.rpc('gift_card_customer_list', args))
 
 /** One customer and every stored order, newest first; null when off, failed or not in the table. */
 export async function getGiftCustomer(gid: string): Promise<{ customer: GiftCustomer; orders: GiftCustomerOrder[] } | null> {

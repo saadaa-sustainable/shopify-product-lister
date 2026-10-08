@@ -2,7 +2,8 @@
 
 import { useCallback, useEffect, useRef, useState } from 'react'
 import * as Dialog from '@radix-ui/react-dialog'
-import { Status } from '@/components/kit'
+import { usePathname, useRouter, useSearchParams } from 'next/navigation'
+import { DateRangePicker, Status } from '@/components/kit'
 import CardFace from '@/components/giftcards/CardFace'
 import { BadgeChip } from '@/components/giftcards/OrderDrawer'
 import Skeleton from '@/components/ui/Skeleton'
@@ -11,11 +12,13 @@ import {
 } from '@/lib/giftcards-format'
 import { fulfilmentBadge, paymentBadge, type Badge } from '@/lib/giftcards-order'
 import { SKIP_TEXT } from '@/lib/gift-card-customers'
+import { NO_RANGE, rangeBounds, rangeLabel, rangeParams, rangePhrase, type DateRange } from '@/lib/date-range'
 import type { LifetimeCustomer, LifetimePage, LifetimeRow, SendResult } from '@/lib/lifetime-gift-cards'
 
 /** "₹5,000+ customers" tab on /giftcards (approved spec gc-canvas-move/Loyal.dc.html): program header, filters with
- *  a live count, the customers table (lowest lifetime total first, 50 a page), a floating bulk bar, the customer
- *  drawer with every order, and the send dialog with an email preview. Data: GET /api/giftcards/lifetime(+/customer);
+ *  a live count (the period: a date range in the URL, ?from=&to= IST days, decides which orders count), the customers
+ *  table (lowest total first, 50 a page), a floating bulk bar, the customer drawer with every order, and the send
+ *  dialog with an email preview. Data: GET /api/giftcards/lifetime(+/customer);
  *  sending: POST /api/giftcards/lifetime/send in runs of 50, one batch id, at most BATCH_CAP cards. */
 
 const ADMIN = 'https://admin.shopify.com/store/saadaa-design'
@@ -30,7 +33,6 @@ const grantBadge = (g: string | null): Badge => (g && GRANT[g]) || { text: 'Not 
 type Pills<K extends keyof LifetimeFilters> = { key: K; label: string; opts: [LifetimeFilters[K], string][] }
 const SPEND: Pills<'spend'> = { key: 'spend', label: 'Lifetime spent', opts: [['5000', '₹5,000+'], ['10000', '₹10,000+']] }
 const ORDERS: Pills<'orders'> = { key: 'orders', label: 'Orders', opts: [['any', 'Any'], ['3', '3 or more']] }
-const PERIOD: Pills<'period'> = { key: 'period', label: 'Period', opts: [['all', 'Lifetime'], ['180', 'Ordered in last 180 days'], ['90', 'Ordered in last 90 days']] }
 
 export default function LifetimeCustomers({ version = 0, onEdit, onSent }: { version?: number; onEdit?: () => void; onSent?: () => void }) {
   const [f, setF] = useState<LifetimeFilters>(LIFETIME_DEFAULT)
@@ -44,10 +46,15 @@ export default function LifetimeCustomers({ version = 0, onEdit, onSent }: { ver
   const [drawer, setDrawer] = useState<{ row: LifetimeRow; opener: HTMLElement | null } | null>(null)
   const [drawerOpen, setDrawerOpen] = useState(false)
   const [ask, setAsk] = useState<LifetimeRow[] | null>(null)
+  const params = useSearchParams(), router = useRouter(), pathname = usePathname()
+  const today = todayIST(new Date())
+  const range = rangeParams(params, today) ?? NO_RANGE   // a bad ?from / ?to reads as lifetime
 
   useEffect(() => {
     const ac = new AbortController()
-    const q = new URLSearchParams({ spend: f.spend, orders: f.orders, period: f.period, fresh: f.fresh ? '1' : '0' })
+    const q = new URLSearchParams({ spend: f.spend, orders: f.orders, fresh: f.fresh ? '1' : '0' })
+    if (range.from) q.set('from', range.from)
+    if (range.to) q.set('to', range.to)
     const after = cursors.at(-1)
     if (after) q.set('after', after)
     setBusy(true)
@@ -57,9 +64,15 @@ export default function LifetimeCustomers({ version = 0, onEdit, onSent }: { ver
       .catch(e => { if (!ac.signal.aborted) setError(e instanceof Error ? e.message : String(e)) })
       .finally(() => { if (!ac.signal.aborted) setBusy(false) })
     return () => ac.abort()
-  }, [f, cursors, reload, version])
+  }, [f, range.from, range.to, cursors, reload, version])
 
   const setFilter = (patch: Partial<LifetimeFilters>) => { setF(x => ({ ...x, ...patch })); setCursors([null]) }
+  const setRange = (r: DateRange) => {
+    const q = new URLSearchParams(params.toString())
+    for (const k of ['from', 'to'] as const) { if (r[k]) q.set(k, r[k]); else q.delete(k) }
+    router.replace(`${pathname}?${q}`, { scroll: false })
+    setCursors([null])
+  }
   const prog = page?.program ?? null
   const value = prog?.value ?? 500
   const validDays = prog?.validDays ?? 60
@@ -67,6 +80,10 @@ export default function LifetimeCustomers({ version = 0, onEdit, onSent }: { ver
   // table counts are exact (the SQL leaves sent customers out); the live fallback subtracts every card sent
   const count = page ? (f.fresh && page.source === 'live' ? Math.max(0, page.total - sent) : page.total) : null
   const live = page?.source === 'live'
+  // the live fallback (tables not loaded) has no date range: the API ignores it there
+  const ranged = !live && !!(range.from || range.to)
+  const period = ranged ? rangePhrase(range) : null
+  const spendText = f.spend === '10000' ? '₹10,000+' : '₹5,000+'
   const blocked = !page ? 'Loading the program…'
     : !page.dbOn ? 'The Lister database is not configured: sending is off'
     : !prog ? 'The ₹5,000+ customers program is not in the Lister database yet (migration 20261008120000)'
@@ -130,9 +147,9 @@ export default function LifetimeCustomers({ version = 0, onEdit, onSent }: { ver
       {/* ── Filters + live total ── */}
       <section className="gc-lt-box flex flex-col gap-[18px]">
         <div className="flex flex-wrap gap-x-8 gap-y-[18px]">
-          {[SPEND, ORDERS, PERIOD].map(g => (
+          {[SPEND, ORDERS].map(g => (
             <div key={g.key} className="flex flex-col gap-2" role="group" aria-label={g.label}>
-              <div className="lbl">{g.label}</div>
+              <div className="lbl">{g === SPEND && ranged ? 'Spent in period' : g.label}</div>
               <div className="flex flex-wrap gap-1.5">
                 {(g.opts as [string, string][]).map(([v, l]) => (
                   <button key={v} type="button" className="gc-lt-pill" aria-pressed={f[g.key] === v} onClick={() => setFilter({ [g.key]: v } as Partial<LifetimeFilters>)}>{l}</button>
@@ -140,6 +157,11 @@ export default function LifetimeCustomers({ version = 0, onEdit, onSent }: { ver
               </div>
             </div>
           ))}
+          <div className="flex flex-col gap-2">
+            <div className="lbl">Period</div>
+            <DateRangePicker value={live ? NO_RANGE : range} onChange={setRange} today={today} label="Period" disabled={live} />
+            {live && <div className="max-w-[220px] text-[12.5px] text-[var(--k-mute)]">Date ranges work once the customer table is loaded</div>}
+          </div>
           <div className="flex flex-col gap-2">
             <div className="lbl">Gift card</div>
             <label className="inline-flex min-h-10 items-center gap-2.5 text-[14px] font-semibold">
@@ -150,7 +172,7 @@ export default function LifetimeCustomers({ version = 0, onEdit, onSent }: { ver
         <div className="gc-lt-sum" role="status" aria-live="polite">
           <div>
             {count === null ? <Skeleton width="120px" height="30px" className="inline-block align-middle" /> : <span className="gc-lt-big">{n(count)}</span>}{' '}
-            customers match{f.fresh ? ', not sent one before' : ''}
+            {period ? `customers spent ${spendText} ${period}` : 'customers match'}{f.fresh ? ', not sent one before' : ''}
             {f.fresh && live && sent > 0 && page && <div className="text-[12.5px] text-[var(--k-mute)]">{n(page.total)} match, less {n(sent)} already sent</div>}
           </div>
           <div>If every one got {inr(value)}: <b>{count === null ? '…' : cardsTotal(count, value)}</b> in gift cards</div>
@@ -162,7 +184,7 @@ export default function LifetimeCustomers({ version = 0, onEdit, onSent }: { ver
       <section className="gc-lt-box">
         <div className="mb-3.5 flex flex-wrap items-baseline justify-between gap-x-4 gap-y-2">
           <h2 className="gc-h2 !text-[22px]">Customers</h2>
-          <div className="text-[13.5px] text-[var(--k-mute)]">Lowest lifetime total first · click a name to see every order</div>
+          <div className="text-[13.5px] text-[var(--k-mute)]">Lowest {ranged ? 'spend in the period' : 'lifetime total'} first · click a name to see every order</div>
         </div>
         {error && (
           <div className="mb-3 flex flex-wrap items-center gap-3" role="alert">
@@ -175,7 +197,7 @@ export default function LifetimeCustomers({ version = 0, onEdit, onSent }: { ver
             <thead>
               <tr>
                 <th style={{ width: 44 }}><input type="checkbox" className="gc-lt-cbx" aria-label="Select all on this page" checked={allOn} disabled={!selectable.length} onChange={toggleAll} /></th>
-                <th>Customer</th><th>Orders</th><th style={{ width: '22%' }}>Lifetime spent</th><th>Average order</th><th>Last order</th><th>Gift card</th>
+                <th>Customer</th><th>Orders</th><th style={{ width: '22%' }}>{ranged ? 'Spent in period' : 'Lifetime spent'}</th><th>Average order</th><th>Last order</th><th>Gift card</th>
               </tr>
             </thead>
             <tbody>
@@ -195,7 +217,8 @@ export default function LifetimeCustomers({ version = 0, onEdit, onSent }: { ver
                       <b className="min-w-[68px]">{inr(Math.round(r.spent))}</b>
                       <span className="gc-lt-bar" aria-hidden="true"><span style={{ width: `${Math.min(100, Math.round(r.spent / 100))}%` }} /></span>
                     </div>
-                    {r.shopifySpent != null && Math.abs(r.shopifySpent - r.spent) >= 1 && <div className="sub">Shopify {inr(Math.round(r.shopifySpent))}</div>}
+                    {r.lifetimeSpent != null ? <div className="sub">Lifetime {inr(Math.round(r.lifetimeSpent))}</div>
+                      : r.shopifySpent != null && Math.abs(r.shopifySpent - r.spent) >= 1 && <div className="sub">Shopify {inr(Math.round(r.shopifySpent))}</div>}
                   </td>
                   <td>{r.orders ? inr(Math.round(r.spent / r.orders)) : '–'}</td>
                   <td>{r.lastOrderAt ? dayText(r.lastOrderAt) : '–'}</td>
@@ -231,10 +254,10 @@ export default function LifetimeCustomers({ version = 0, onEdit, onSent }: { ver
       )}
 
       {drawer && (
-        <CustomerDrawer open={drawerOpen} row={drawer.row} opener={drawer.opener} value={value} blocked={blocked}
+        <CustomerDrawer open={drawerOpen} row={drawer.row} opener={drawer.opener} value={value} blocked={blocked} range={ranged ? range : null} today={today}
           onClose={() => setDrawerOpen(false)} onAsk={r => { setDrawerOpen(false); setAsk([r]) }} />
       )}
-      {ask && <SendDialog rows={ask} value={value} validDays={validDays} blocked={blocked} onClose={() => setAsk(null)} onDone={done} />}
+      {ask && <SendDialog rows={ask} value={value} validDays={validDays} blocked={blocked} period={period} onClose={() => setAsk(null)} onDone={done} />}
     </div>
   )
 }
@@ -243,8 +266,10 @@ export default function LifetimeCustomers({ version = 0, onEdit, onSent }: { ver
 
 type Load = { id: string; data?: LifetimeCustomer; error?: string }
 
-function CustomerDrawer({ open, row, opener, value, blocked, onClose, onAsk }: {
-  open: boolean; row: LifetimeRow; opener: HTMLElement | null; value: number; blocked: string | null; onClose: () => void; onAsk: (r: LifetimeRow) => void
+function CustomerDrawer({ open, row, opener, value, blocked, range, today, onClose, onAsk }: {
+  open: boolean; row: LifetimeRow; opener: HTMLElement | null; value: number; blocked: string | null
+  /** The tab's date range (null = lifetime): the row's orders / spent are then the period's. */
+  range: DateRange | null; today: string; onClose: () => void; onAsk: (r: LifetimeRow) => void
 }) {
   const [load, setLoad] = useState<Load>({ id: row.id })
   const cache = useRef(new Map<string, LifetimeCustomer>())
@@ -273,8 +298,11 @@ function CustomerDrawer({ open, row, opener, value, blocked, onClose, onAsk }: {
   const err = load.id === row.id ? load.error : undefined
   const grant = d ? d.grant : row.grant
   const got = hasCard(grant)
-  const orders = d?.orders ?? row.orders
-  const spent = d?.spent ?? row.spent
+  const orders = range ? row.orders : d?.orders ?? row.orders
+  const spent = range ? row.spent : d?.spent ?? row.spent
+  const lifetime = d?.spent ?? row.lifetimeSpent ?? null
+  const b = range && rangeBounds(range)
+  const inPeriod = (at: string) => !b || ((!b.from || Date.parse(at) >= Date.parse(b.from)) && (!b.to || Date.parse(at) <= Date.parse(b.to)))
   const shopify = d ? d.shopifySpent : row.shopifySpent ?? null
   const lastAt = d?.lastOrderAt ?? row.lastOrderAt
   const counted = d?.list.filter(o => !o.skip) ?? []
@@ -299,12 +327,17 @@ function CustomerDrawer({ open, row, opener, value, blocked, onClose, onAsk }: {
             <Dialog.Title className="m-0 mt-1.5 text-[26px] font-extrabold tracking-[-.4px]">{row.name}</Dialog.Title>
             <div className="mt-1 text-[14px] text-[var(--k-mute)]">{meta}</div>
             <div className="gc-lt-tiles">
-              <div><span className="lbl !text-[10px]">Orders</span><b>{orders}</b></div>
-              <div><span className="lbl !text-[10px]">{shopify != null ? 'Counted' : 'Total spent'}</span><b>{inr(Math.round(spent))}</b></div>
+              <div><span className="lbl !text-[10px]">{range ? 'Orders in period' : 'Orders'}</span><b>{orders}</b></div>
+              <div><span className="lbl !text-[10px]">{range ? 'In period' : shopify != null ? 'Counted' : 'Total spent'}</span><b>{inr(Math.round(spent))}</b></div>
               <div><span className="lbl !text-[10px]">Average</span><b>{orders ? inr(Math.round(spent / orders)) : '–'}</b></div>
               <div><span className="lbl !text-[10px]">Last order</span><b>{lastAt ? dayText(lastAt, false) : '–'}</b></div>
             </div>
-            {shopify != null && (
+            {range ? (
+              <div className="mt-2.5 text-[13px] text-[var(--k-mute)]">
+                In period <b className="text-[var(--k-ink)]">{inr(Math.round(spent))}</b> ({orders} order{orders === 1 ? '' : 's'})
+                {lifetime != null && <> · Lifetime counted {inr(Math.round(lifetime))}</>}{shopify != null && <> · Shopify {inr(Math.round(shopify))}</>}
+              </div>
+            ) : shopify != null && (
               <div className="mt-2.5 text-[13px] text-[var(--k-mute)]">Counted <b className="text-[var(--k-ink)]">{inr(Math.round(spent))}</b> · Shopify {inr(Math.round(shopify))}</div>
             )}
           </div>
@@ -325,7 +358,7 @@ function CustomerDrawer({ open, row, opener, value, blocked, onClose, onAsk }: {
                     <thead><tr><th>Order</th><th>Date</th><th>Items</th><th>Payment</th><th>Fulfilment</th><th className="!text-right">Total</th></tr></thead>
                     <tbody>
                       {d.list.map(o => (
-                        <tr key={o.id} className={o.skip ? 'x' : ''}>
+                        <tr key={o.id} className={[o.skip && 'x', !inPeriod(o.createdAt) && 'out'].filter(Boolean).join(' ')}>
                           <td className="mono !text-[12.5px]">{o.name}{o.skip && <div className="sub">{SKIP_TEXT[o.skip]} · not counted</div>}</td>
                           <td>{dayText(o.createdAt)}</td>
                           <td><div className="items" title={o.items.join(', ')}>{o.items.join(', ') || '–'}</div></td>
@@ -342,6 +375,7 @@ function CustomerDrawer({ open, row, opener, value, blocked, onClose, onAsk }: {
                   {counted.some(o => o.financial === 'PENDING') && <span>Old COD orders that still show “Pending” payment in Shopify count toward the total, because Shopify counts them.</span>}
                   {d.source === 'live' && Math.abs(sum - d.spent) >= 1 && <span>Shopify’s lifetime total is {inr(d.spent)}: refunds are already taken out of it.</span>}
                   {d.source === 'table' && <span>RTO, cancelled, refunded and test orders are greyed out and left out of the counted total; Shopify’s own total still includes RTO orders.</span>}
+                  {range && <span>Orders outside the period ({rangeLabel(range, today)}) are dimmed; the footer total is every counted order.</span>}
                   {d.capped && <span>Showing the newest {d.list.length} orders.</span>}
                 </div>
               </>
@@ -363,8 +397,10 @@ function CustomerDrawer({ open, row, opener, value, blocked, onClose, onAsk }: {
 
 type Tally = { issued: number; skipped: number; failed: number }
 
-function SendDialog({ rows, value, validDays, blocked, onClose, onDone }: {
-  rows: LifetimeRow[]; value: number; validDays: number | null; blocked: string | null; onClose: () => void; onDone: () => void
+function SendDialog({ rows, value, validDays, blocked, period, onClose, onDone }: {
+  rows: LifetimeRow[]; value: number; validDays: number | null; blocked: string | null
+  /** rangePhrase of the tab's date range ("between 1 Jan and 31 Mar 2026"), null = lifetime. */
+  period: string | null; onClose: () => void; onDone: () => void
 }) {
   const { send, skip } = grantSplit(rows)
   const [phase, setPhase] = useState<'ask' | 'sending' | 'done'>('ask')
@@ -429,6 +465,7 @@ function SendDialog({ rows, value, validDays, blocked, onClose, onDone }: {
                 <div className="gc-lt-row"><span>Email</span><b>“{SUBJECT}”</b></div>
               </div>
             </div>
+            {period && <div className="gc-lt-note mb-2">Selected by spend {period}; every customer is still over ₹5,000 lifetime, and each total is checked again before its card is made.</div>}
             <div className="gc-lt-note">Each send is capped at {BATCH_CAP} cards. Every card shows up in Lister history and on this page under Sent.</div>
 
             {phase !== 'ask' && (
