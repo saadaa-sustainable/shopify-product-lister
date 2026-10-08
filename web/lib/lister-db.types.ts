@@ -121,6 +121,116 @@ export type Database = {
           },
         ]
       }
+      gift_card_customer_orders: {
+        Row: {
+          cancelled_at: string | null
+          counted_amount: number
+          counts: boolean
+          created_at_shop: string | null
+          customer_gid: string
+          financial_status: string | null
+          fulfillment_status: string | null
+          is_rto: boolean
+          line_summary: string | null
+          order_gid: string
+          order_name: string | null
+          refunded: number | null
+          skip_reason: string | null
+          synced_at: string
+          total: number | null
+          updated_at_shop: string | null
+        }
+        Insert: {
+          cancelled_at?: string | null
+          counted_amount?: number
+          counts: boolean
+          created_at_shop?: string | null
+          customer_gid: string
+          financial_status?: string | null
+          fulfillment_status?: string | null
+          is_rto?: boolean
+          line_summary?: string | null
+          order_gid: string
+          order_name?: string | null
+          refunded?: number | null
+          skip_reason?: string | null
+          synced_at?: string
+          total?: number | null
+          updated_at_shop?: string | null
+        }
+        Update: {
+          cancelled_at?: string | null
+          counted_amount?: number
+          counts?: boolean
+          created_at_shop?: string | null
+          customer_gid?: string
+          financial_status?: string | null
+          fulfillment_status?: string | null
+          is_rto?: boolean
+          line_summary?: string | null
+          order_gid?: string
+          order_name?: string | null
+          refunded?: number | null
+          skip_reason?: string | null
+          synced_at?: string
+          total?: number | null
+          updated_at_shop?: string | null
+        }
+        Relationships: [
+          {
+            foreignKeyName: "gift_card_customer_orders_customer_gid_fkey"
+            columns: ["customer_gid"]
+            isOneToOne: false
+            referencedRelation: "gift_card_customers"
+            referencedColumns: ["customer_gid"]
+          },
+        ]
+      }
+      gift_card_customers: {
+        Row: {
+          city: string | null
+          counted_orders: number
+          counted_spent: number
+          created_at: string
+          customer_gid: string
+          display_name: string
+          first_order_at: string | null
+          last_order_at: string | null
+          last_synced_at: string | null
+          orders_count: number
+          shopify_spent: number | null
+          updated_at: string
+        }
+        Insert: {
+          city?: string | null
+          counted_orders?: number
+          counted_spent?: number
+          created_at?: string
+          customer_gid: string
+          display_name: string
+          first_order_at?: string | null
+          last_order_at?: string | null
+          last_synced_at?: string | null
+          orders_count?: number
+          shopify_spent?: number | null
+          updated_at?: string
+        }
+        Update: {
+          city?: string | null
+          counted_orders?: number
+          counted_spent?: number
+          created_at?: string
+          customer_gid?: string
+          display_name?: string
+          first_order_at?: string | null
+          last_order_at?: string | null
+          last_synced_at?: string | null
+          orders_count?: number
+          shopify_spent?: number | null
+          updated_at?: string
+        }
+        Relationships: []
+      }
       gift_card_events: {
         Row: {
           actor: string
@@ -769,6 +879,23 @@ export type Database = {
     Functions: {
       apply_retention: { Args: never; Returns: undefined }
       close_stale_runs: { Args: never; Returns: number }
+      gift_card_customer_list: {
+        Args: {
+          p_fresh: boolean
+          p_limit: number
+          p_min: number
+          p_min_inclusive: boolean
+          p_min_orders: number
+          p_offset: number
+          p_program?: string
+          p_since?: string
+        }
+        Returns: Json
+      }
+      recompute_gift_card_customers: {
+        Args: { p_customers: string[] }
+        Returns: number
+      }
     }
     Enums: {
       member_role: "admin" | "uploader" | "graphic"

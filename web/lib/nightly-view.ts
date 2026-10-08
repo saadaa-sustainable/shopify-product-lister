@@ -50,6 +50,11 @@ export const TASK_META: Record<string, TaskMeta> = {
     does: 'Issues the ₹500 Saadaa Sagun gift card (60 days, emailed by Shopify) on delivered orders with the GoKwik freebie line while the program is live, deactivates it on orders cancelled or refunded since, and mirrors every store gift card into the Lister DB.',
     writes: 'gift cards + sagun-gc-sent / sagun-gc-revoked order tags + custom.sagun_gift_card_id; Lister DB gift_cards, gift_card_orders, gift_card_events',
   },
+  'nightly.gift_card_customers': {
+    title: '₹5,000+ customer tables', short: '₹5,000+ customers',
+    does: 'Reads the orders updated since the last run and refreshes the ₹5,000+ customers tables: totals without cancelled, RTO and refunded orders, and customers newly over ₹5,000. 200 s budget per night; the next night continues where this one stopped.',
+    writes: 'Lister DB gift_card_customers + gift_card_customer_orders (nothing in Shopify)',
+  },
   'nightly.ab_stock_sync': {
     title: 'A/B test copies stock', short: 'A/B copies stock',
     does: 'Runs after the other tasks: copies each original’s per-size stock onto its hidden A/B test copy (the -2 product), so B never sells what A does not have.',
@@ -188,6 +193,12 @@ export function taskLine(key: string, summary: unknown, state: RunState, error?:
       const used = arr(s.usedBeforeRefund).length, claimed = arr(s.alreadyClaimed).length, held = arr(s.held).length
       const synced = num(obj(s.sync).cards), status = String(obj(s.program).status ?? 'live')
       return [`Issued ${n(issued)}`, `revoked ${n(revoked)}`, held && `${n(held)} held (program ${status})`, used && `${n(used)} used before refund`, claimed && `${n(claimed)} already claimed`, skipped && `skipped: ${skipped}`, synced !== null && `${n(synced)} cards synced`].filter(Boolean).join(' · ')
+    }
+    case 'nightly.gift_card_customers': {
+      if (typeof s.skipped === 'string') return s.skipped
+      const o = num(s.orders), c = num(s.customers), a = num(s.added)
+      if (o === null) return 'Done'
+      return [`${n(o)} orders`, `${n(c ?? 0)} customers updated`, a && `${n(a)} new over ₹5,000`, s.done === false && 'continues tomorrow'].filter(Boolean).join(' · ')
     }
     case 'nightly.ab_stock_sync':
     case 'nightly.ab-stock-sync': {   // old key (renamed 2026-10-07); its jobs row goes in phase 2

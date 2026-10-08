@@ -22,6 +22,10 @@
   `gift_card_issues` for the code deployed before the rename.
 - `20261007150100_drop_gift_card_issues_view.sql`: drops that view. Apply only AFTER the gift card tables
   PR is deployed (until then the live code still reads the view).
+- `20261008120000_gift_card_grants.sql`: `gift_card_grants` + the `lifetime_5000` program row.
+- `20261008150000_gift_card_customers.sql`: `gift_card_customers` + `gift_card_customer_orders` (the ₹5,000+ tab's
+  stored totals without cancelled / RTO / refunded orders), `recompute_gift_card_customers()`, `gift_card_customer_list()`.
+  After applying it, run the one-off load from `web/`: `node scripts/load-gift-card-customers.mjs --dry`, then without `--dry`.
 
 There is no baseline dump of the tables created before October 2026 yet (`supabase db pull` needs a
 linked project, Docker and the DB password, and offers to write the remote migration history table).
