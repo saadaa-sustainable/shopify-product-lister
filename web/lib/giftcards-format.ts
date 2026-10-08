@@ -41,7 +41,7 @@ export const TRIGGERS = [
   { id: 'order_value', label: 'Order over a value' }, { id: 'product_in_order', label: 'Product in order' }, { id: 'manual_batch', label: 'One-off batch' },
 ] as const
 export const SEND_AFTER = [{ id: 'order_placed', label: 'When ordered' }, { id: 'delivered', label: 'After delivery' }] as const
-export const FACES = [{ id: 'yellow', label: 'Yellow' }, { id: 'cream', label: 'Cream' }] as const
+export const FACES = [{ id: 'yellow', label: 'Pale gold' }, { id: 'cream', label: 'Cream' }] as const
 
 export interface ProgramLike { trigger_type: string; min_order_value: number | null; send_after: string; combine_with_offers: boolean }
 
@@ -94,4 +94,79 @@ export function programInput(b: Record<string, unknown>): { value: ProgramFields
       note_prefix: notePrefix, design: { face: face === 'cream' ? 'cream' : 'yellow', label: name.toUpperCase() },
     },
   }
+}
+
+
+// ── "₹5,000+ customers" (program lifetime_5000, a one-off batch): filters → Shopify segment query,
+// names, the send's chunks and checks. Customers come from Shopify's lifetime "amount spent", which
+// already leaves out cancelled orders and nets out refunds.
+
+export const LIFETIME_SLUG = 'lifetime_5000'
+/** Customers per send request (the UI sends a batch as sequential requests of this size). */
+export const SEND_CHUNK = 50
+/** Most cards one "Send" (one batch id) may make; the UI and the API both enforce it. */
+export const BATCH_CAP = 500
+
+export interface LifetimeFilters { spend: '5000' | '10000'; orders: 'any' | '3'; period: 'all' | '180' | '90'; fresh: boolean }
+export const LIFETIME_DEFAULT: LifetimeFilters = { spend: '5000', orders: 'any', period: 'all', fresh: true }
+
+/** ShopifyQL segment query for customerSegmentMembers: "amount_spent > 5000 AND number_of_orders >= 3 AND last_order_date >= -90d". */
+export function segmentQuery(f: Pick<LifetimeFilters, 'spend' | 'orders' | 'period'>): string {
+  const q = [f.spend === '10000' ? 'amount_spent >= 10000' : 'amount_spent > 5000']
+  if (f.orders === '3') q.push('number_of_orders >= 3')
+  if (f.period !== 'all') q.push(`last_order_date >= -${f.period}d`)
+  return q.join(' AND ')
+}
+
+/** Query string → filters. A missing key takes its default; any other value → null (the API answers 400). */
+export function lifetimeFilters(p: URLSearchParams): LifetimeFilters | null {
+  const one = <V extends string>(k: string, ok: readonly V[], dflt: V): V | null => {
+    const v = p.get(k)
+    return v === null ? dflt : ok.includes(v as V) ? (v as V) : null
+  }
+  const spend = one('spend', ['5000', '10000'] as const, LIFETIME_DEFAULT.spend)
+  const orders = one('orders', ['any', '3'] as const, LIFETIME_DEFAULT.orders)
+  const period = one('period', ['all', '180', '90'] as const, LIFETIME_DEFAULT.period)
+  const fresh = one('fresh', ['0', '1'] as const, '1')
+  return spend && orders && period && fresh ? { spend, orders, period, fresh: fresh === '1' } : null
+}
+
+/** "Hemlata" + "Singh" → "Hemlata S": the last name is only ever shown as its initial. Only the first word of
+ *  the first name ("Ashu sharma" + "S" → "Ashu S"): some customers type their full name there. */
+export function initialName(first: string | null | undefined, last: string | null | undefined): string {
+  const f = (first ?? '').trim().split(/\s+/)[0], l = (last ?? '').trim()
+  return [f ? f[0].toUpperCase() + f.slice(1) : 'Customer', l && l[0].toUpperCase()].filter(Boolean).join(' ')
+}
+
+/** "₹2,98,23,000" — what `n` cards of `value` add up to. */
+export const cardsTotal = (n: number, value = 500) => inr(n * value)
+
+/** [a..] in runs of `size` (the send's requests). */
+export function chunks<T>(xs: T[], size = SEND_CHUNK): T[][] {
+  const out: T[][] = []
+  for (let i = 0; i < xs.length; i += size) out.push(xs.slice(i, i + size))
+  return out
+}
+
+/** A grant that blocks another card: sent, or in flight / reply lost. 'failed' (Shopify refused) does not. */
+export const hasCard = (grant: string | null | undefined) => grant === 'issued' || grant === 'issuing'
+
+/** Picked customers → who gets a card and who is skipped because they already have one. */
+export function grantSplit<R extends { id: string; grant: string | null }>(picked: R[]): { send: R[]; skip: R[] } {
+  return { send: picked.filter(r => !hasCard(r.grant)), skip: picked.filter(r => hasCard(r.grant)) }
+}
+
+const CUSTOMER_GID = /^gid:\/\/shopify\/Customer\/\d{1,20}$/
+const UUID = /^[0-9a-f]{8}-[0-9a-f]{4}-[0-9a-f]{4}-[0-9a-f]{4}-[0-9a-f]{12}$/i
+
+/** Checks POST /api/giftcards/lifetime/send: { customerIds: 1..50 customer gids, batchId: uuid, confirm: true }. */
+export function sendInput(b: unknown): { value: { customerIds: string[]; batchId: string } } | { error: string } {
+  const o = (b && typeof b === 'object' ? b : {}) as Record<string, unknown>
+  if (o.confirm !== true) return { error: 'Sending needs confirming' }
+  if (typeof o.batchId !== 'string' || !UUID.test(o.batchId)) return { error: 'batchId must be a uuid' }
+  const ids = o.customerIds
+  if (!Array.isArray(ids) || ids.length < 1 || ids.length > SEND_CHUNK) return { error: `customerIds: 1 to ${SEND_CHUNK} per request` }
+  if (!ids.every(id => typeof id === 'string' && CUSTOMER_GID.test(id))) return { error: 'customerIds must be gid://shopify/Customer/… ids' }
+  if (new Set(ids).size !== ids.length) return { error: 'customerIds has duplicates' }
+  return { value: { customerIds: ids as string[], batchId: o.batchId.toLowerCase() } }
 }
