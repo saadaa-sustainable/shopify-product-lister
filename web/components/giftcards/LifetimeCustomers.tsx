@@ -7,9 +7,10 @@ import CardFace from '@/components/giftcards/CardFace'
 import { BadgeChip } from '@/components/giftcards/OrderDrawer'
 import Skeleton from '@/components/ui/Skeleton'
 import {
-  BATCH_CAP, LIFETIME_DEFAULT, cardsTotal, chunks, dayText, grantSplit, hasCard, inr, monthText, todayIST, type LifetimeFilters,
+  BATCH_CAP, LIFETIME_DEFAULT, cardsTotal, chunks, dateTimeText, dayText, grantSplit, hasCard, inr, monthText, todayIST, type LifetimeFilters,
 } from '@/lib/giftcards-format'
 import { fulfilmentBadge, paymentBadge, type Badge } from '@/lib/giftcards-order'
+import { SKIP_TEXT } from '@/lib/gift-card-customers'
 import type { LifetimeCustomer, LifetimePage, LifetimeRow, SendResult } from '@/lib/lifetime-gift-cards'
 
 /** "₹5,000+ customers" tab on /giftcards (approved spec gc-canvas-move/Loyal.dc.html): program header, filters with
@@ -63,7 +64,9 @@ export default function LifetimeCustomers({ version = 0, onEdit, onSent }: { ver
   const value = prog?.value ?? 500
   const validDays = prog?.validDays ?? 60
   const sent = page?.alreadySent ?? 0
-  const count = page ? (f.fresh ? Math.max(0, page.total - sent) : page.total) : null
+  // table counts are exact (the SQL leaves sent customers out); the live fallback subtracts every card sent
+  const count = page ? (f.fresh && page.source === 'live' ? Math.max(0, page.total - sent) : page.total) : null
+  const live = page?.source === 'live'
   const blocked = !page ? 'Loading the program…'
     : !page.dbOn ? 'The Lister database is not configured: sending is off'
     : !prog ? 'The ₹5,000+ customers program is not in the Lister database yet (migration 20261008120000)'
@@ -96,8 +99,15 @@ export default function LifetimeCustomers({ version = 0, onEdit, onSent }: { ver
           <div className="lbl">Program · one-off batch</div>
           <h1 className="gc-lt-h1">₹5,000+ customers</h1>
           <p className="m-0 max-w-[620px] text-[15px] leading-[1.55] text-[var(--k-ink-3)]">
-            Customers whose lifetime orders add up to more than ₹5,000, counted across every order they have ever placed, with cancelled orders and refunds already taken out. Pick who gets a {inr(value)} thank-you gift card; Shopify emails it the moment it is made.
+            Customers whose lifetime orders add up to more than ₹5,000, counted across every order they have ever placed{live
+              ? ', as Shopify counts it (cancelled orders and Shopify refunds taken out)'
+              : ', leaving out cancelled, returned-to-origin (RTO) and refunded orders'}. Pick who gets a {inr(value)} thank-you gift card; Shopify emails it the moment it is made.
           </p>
+          {page && (
+            <div className="mt-2 text-[12.5px] text-[var(--k-mute)]">
+              {live ? 'Customer table not loaded yet: showing Shopify’s live totals, which still count RTO orders.' : page.syncedAt ? `Synced ${dateTimeText(page.syncedAt)}` : null}
+            </div>
+          )}
           <div className="mt-4 flex flex-wrap gap-2">
             <span className="gc-lt-tag">{inr(value)} per customer</span>
             <span className="gc-lt-tag">{validDays ? `Valid ${validDays} days` : 'No expiry'}</span>
@@ -141,7 +151,7 @@ export default function LifetimeCustomers({ version = 0, onEdit, onSent }: { ver
           <div>
             {count === null ? <Skeleton width="120px" height="30px" className="inline-block align-middle" /> : <span className="gc-lt-big">{n(count)}</span>}{' '}
             customers match{f.fresh ? ', not sent one before' : ''}
-            {f.fresh && page && sent > 0 && <div className="text-[12.5px] text-[var(--k-mute)]">{n(page.total)} match, less {n(sent)} already sent</div>}
+            {f.fresh && live && sent > 0 && page && <div className="text-[12.5px] text-[var(--k-mute)]">{n(page.total)} match, less {n(sent)} already sent</div>}
           </div>
           <div>If every one got {inr(value)}: <b>{count === null ? '…' : cardsTotal(count, value)}</b> in gift cards</div>
           <div className="text-[13px] font-bold text-[#8A6A2A]">Sends go out in batches of up to {BATCH_CAP}</div>
@@ -185,6 +195,7 @@ export default function LifetimeCustomers({ version = 0, onEdit, onSent }: { ver
                       <b className="min-w-[68px]">{inr(Math.round(r.spent))}</b>
                       <span className="gc-lt-bar" aria-hidden="true"><span style={{ width: `${Math.min(100, Math.round(r.spent / 100))}%` }} /></span>
                     </div>
+                    {r.shopifySpent != null && Math.abs(r.shopifySpent - r.spent) >= 1 && <div className="sub">Shopify {inr(Math.round(r.shopifySpent))}</div>}
                   </td>
                   <td>{r.orders ? inr(Math.round(r.spent / r.orders)) : '–'}</td>
                   <td>{r.lastOrderAt ? dayText(r.lastOrderAt) : '–'}</td>
@@ -264,10 +275,13 @@ function CustomerDrawer({ open, row, opener, value, blocked, onClose, onAsk }: {
   const got = hasCard(grant)
   const orders = d?.orders ?? row.orders
   const spent = d?.spent ?? row.spent
-  const counted = d?.list.filter(o => !o.cancelled) ?? []
-  const cancelled = (d?.list.length ?? 0) - counted.length
-  const sum = Math.round(counted.reduce((t, o) => t + o.total, 0) * 100) / 100
-  const meta = [row.city, d && `customer since ${monthText(d.since)}`, got ? 'already has a gift card' : 'no gift card yet'].filter(Boolean).join(' · ')
+  const shopify = d ? d.shopifySpent : row.shopifySpent ?? null
+  const lastAt = d?.lastOrderAt ?? row.lastOrderAt
+  const counted = d?.list.filter(o => !o.skip) ?? []
+  const left = (d?.list.length ?? 0) - counted.length
+  const sum = Math.round(counted.reduce((t, o) => t + o.amount, 0) * 100) / 100
+  const since = d && (d.source === 'table' ? `first order ${monthText(d.since)}` : `customer since ${monthText(d.since)}`)
+  const meta = [row.city, since, got ? 'already has a gift card' : 'no gift card yet'].filter(Boolean).join(' · ')
 
   return (
     <Dialog.Root open={open} onOpenChange={o => { if (!o) onClose() }}>
@@ -286,10 +300,13 @@ function CustomerDrawer({ open, row, opener, value, blocked, onClose, onAsk }: {
             <div className="mt-1 text-[14px] text-[var(--k-mute)]">{meta}</div>
             <div className="gc-lt-tiles">
               <div><span className="lbl !text-[10px]">Orders</span><b>{orders}</b></div>
-              <div><span className="lbl !text-[10px]">Total spent</span><b>{inr(Math.round(spent))}</b></div>
+              <div><span className="lbl !text-[10px]">{shopify != null ? 'Counted' : 'Total spent'}</span><b>{inr(Math.round(spent))}</b></div>
               <div><span className="lbl !text-[10px]">Average</span><b>{orders ? inr(Math.round(spent / orders)) : '–'}</b></div>
-              <div><span className="lbl !text-[10px]">Last order</span><b>{row.lastOrderAt ? dayText(row.lastOrderAt, false) : '–'}</b></div>
+              <div><span className="lbl !text-[10px]">Last order</span><b>{lastAt ? dayText(lastAt, false) : '–'}</b></div>
             </div>
+            {shopify != null && (
+              <div className="mt-2.5 text-[13px] text-[var(--k-mute)]">Counted <b className="text-[var(--k-ink)]">{inr(Math.round(spent))}</b> · Shopify {inr(Math.round(shopify))}</div>
+            )}
           </div>
 
           <div className="px-6 py-5">
@@ -308,22 +325,23 @@ function CustomerDrawer({ open, row, opener, value, blocked, onClose, onAsk }: {
                     <thead><tr><th>Order</th><th>Date</th><th>Items</th><th>Payment</th><th>Fulfilment</th><th className="!text-right">Total</th></tr></thead>
                     <tbody>
                       {d.list.map(o => (
-                        <tr key={o.id} className={o.cancelled ? 'x' : ''}>
-                          <td className="mono !text-[12.5px]">{o.name}{o.cancelled && <div className="sub">Cancelled · not counted</div>}</td>
+                        <tr key={o.id} className={o.skip ? 'x' : ''}>
+                          <td className="mono !text-[12.5px]">{o.name}{o.skip && <div className="sub">{SKIP_TEXT[o.skip]} · not counted</div>}</td>
                           <td>{dayText(o.createdAt)}</td>
                           <td><div className="items" title={o.items.join(', ')}>{o.items.join(', ') || '–'}</div></td>
                           <td><BadgeChip b={paymentBadge(o.financial, o.gateways)} /></td>
-                          <td><BadgeChip b={o.cancelled ? { text: 'Cancelled', tone: 'grey' } : fulfilmentBadge(o.fulfillment)} /></td>
-                          <td className="amt !text-right font-bold">{inr(o.total)}</td>
+                          <td><BadgeChip b={o.skip ? { text: SKIP_TEXT[o.skip], tone: 'grey' } : fulfilmentBadge(o.fulfillment)} /></td>
+                          <td className="amt !text-right font-bold">{inr(o.total)}{!o.skip && o.refunded > 0 && <div className="sub">−{inr(o.refunded)} refunded</div>}</td>
                         </tr>
                       ))}
                     </tbody>
-                    <tfoot><tr><td colSpan={5}>{counted.length} order{counted.length === 1 ? '' : 's'}{cancelled ? ` · ${cancelled} cancelled not counted` : ''}</td><td className="!text-right !font-extrabold">{inr(sum)}</td></tr></tfoot>
+                    <tfoot><tr><td colSpan={5}>{counted.length} order{counted.length === 1 ? '' : 's'}{left ? ` · ${left} not counted` : ''}</td><td className="!text-right !font-extrabold">{inr(sum)}</td></tr></tfoot>
                   </table>
                 </div>
                 <div className="mt-2.5 flex flex-col gap-1 text-[12.5px] text-[var(--k-mute-2)]">
                   {counted.some(o => o.financial === 'PENDING') && <span>Old COD orders that still show “Pending” payment in Shopify count toward the total, because Shopify counts them.</span>}
-                  {Math.abs(sum - d.spent) >= 1 && <span>Shopify’s lifetime total is {inr(d.spent)}: refunds are already taken out of it.</span>}
+                  {d.source === 'live' && Math.abs(sum - d.spent) >= 1 && <span>Shopify’s lifetime total is {inr(d.spent)}: refunds are already taken out of it.</span>}
+                  {d.source === 'table' && <span>RTO, cancelled, refunded and test orders are greyed out and left out of the counted total; Shopify’s own total still includes RTO orders.</span>}
                   {d.capped && <span>Showing the newest {d.list.length} orders.</span>}
                 </div>
               </>

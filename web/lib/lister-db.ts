@@ -581,3 +581,86 @@ export async function countGrants(programId: string, batchId?: string): Promise<
     return count ?? 0
   } catch (e) { report(`countGrants(${programId})`, e); return null }
 }
+
+// ── "₹5,000+ customers" tables (gift_card_customers + gift_card_customer_orders, migration 20261008150000):
+// filled by scripts/load-gift-card-customers.mjs, kept fresh by the nightly, read by the /giftcards tab.
+
+type GiftCustomerInsert = T['gift_card_customers']['Insert']
+type GiftCustomerOrderInsert = T['gift_card_customer_orders']['Insert']
+export type GiftCustomer = T['gift_card_customers']['Row']
+export type GiftCustomerOrder = T['gift_card_customer_orders']['Row']
+export type GiftCustomerListArgs = Database['public']['Functions']['gift_card_customer_list']['Args']
+export interface GiftCustomerListRow {
+  customer_gid: string; display_name: string; city: string | null; orders_count: number; counted_orders: number
+  counted_spent: number; shopify_spent: number | null; last_order_at: string | null; grant_status: string | null
+}
+
+/** Upserts customers (their name / city / Shopify total), then orders (500 per call), then recomputes the given
+ *  customers' totals. false when off or anything failed (the caller does not move its cursor past them). */
+export async function storeGiftCustomers(customers: GiftCustomerInsert[], orders: GiftCustomerOrderInsert[], recompute: string[]): Promise<boolean> {
+  const c = db()
+  if (!c) return false
+  try {
+    for (let i = 0; i < customers.length; i += 500) {
+      const { error } = await c.from('gift_card_customers').upsert(customers.slice(i, i + 500), { onConflict: 'customer_gid' })
+      if (error) throw error
+    }
+    for (let i = 0; i < orders.length; i += 500) {
+      const { error } = await c.from('gift_card_customer_orders').upsert(orders.slice(i, i + 500), { onConflict: 'order_gid' })
+      if (error) throw error
+    }
+    for (let i = 0; i < recompute.length; i += 1000) {
+      const { error } = await c.rpc('recompute_gift_card_customers', { p_customers: recompute.slice(i, i + 1000) })
+      if (error) throw error
+    }
+    return true
+  } catch (e) { report(`storeGiftCustomers(${customers.length}/${orders.length})`, e); return false }
+}
+
+/** customer gid → counted_spent for the given customers that are in the table (null when off or failed). */
+export async function giftCustomerSpend(gids: string[]): Promise<Map<string, number> | null> {
+  const out = new Map<string, number>()
+  for (let i = 0; i < gids.length; i += 100) {
+    const rows = await read<Pick<GiftCustomer, 'customer_gid' | 'counted_spent'>[]>('giftCustomerSpend', c =>
+      c.from('gift_card_customers').select('customer_gid,counted_spent').in('customer_gid', gids.slice(i, i + 100)))
+    if (!rows) return null
+    for (const r of rows) out.set(r.customer_gid, Number(r.counted_spent))
+  }
+  return out
+}
+
+/** When the table was last synced: null when it is empty (load not run yet), off or failed. */
+export async function giftCustomersSyncedAt(): Promise<string | null> {
+  const r = await read<{ last_synced_at: string | null } | null>('giftCustomersSyncedAt', c =>
+    c.from('gift_card_customers').select('last_synced_at').not('last_synced_at', 'is', null).order('last_synced_at', { ascending: false }).limit(1).maybeSingle())
+  return r?.last_synced_at ?? null
+}
+
+/** One page of the ₹5,000+ tab with the exact count (rpc gift_card_customer_list); null when off or failed. */
+export const listGiftCustomers = (args: GiftCustomerListArgs) => read<{ total: number; rows: GiftCustomerListRow[] }>('listGiftCustomers', c =>
+  c.rpc('gift_card_customer_list', args))
+
+/** One customer and every stored order, newest first; null when off, failed or not in the table. */
+export async function getGiftCustomer(gid: string): Promise<{ customer: GiftCustomer; orders: GiftCustomerOrder[] } | null> {
+  const customer = await read<GiftCustomer | null>('getGiftCustomer', c => c.from('gift_card_customers').select('*').eq('customer_gid', gid).maybeSingle())
+  if (!customer) return null
+  const orders = await read<GiftCustomerOrder[]>('getGiftCustomer orders', c =>
+    c.from('gift_card_customer_orders').select('*').eq('customer_gid', gid).order('created_at_shop', { ascending: false }).limit(1000))
+  return orders && { customer, orders }
+}
+
+/** jobs.state of a job (null when off, failed or no row) — where a task that spans nights keeps its cursor. */
+export async function jobState(jobKey: string): Promise<Record<string, unknown> | null> {
+  const r = await read<{ state: Json } | null>(`jobState(${jobKey})`, c => c.from('jobs').select('state').eq('key', jobKey).maybeSingle())
+  return r?.state && typeof r.state === 'object' && !Array.isArray(r.state) ? r.state as Record<string, unknown> : null
+}
+
+export async function saveJobState(jobKey: string, state: Record<string, unknown>): Promise<boolean> {
+  const c = db()
+  if (!c) return false
+  try {
+    const { error } = await c.from('jobs').update({ state: state as Json }).eq('key', jobKey)
+    if (error) throw error
+    return true
+  } catch (e) { report(`saveJobState(${jobKey})`, e); return false }
+}

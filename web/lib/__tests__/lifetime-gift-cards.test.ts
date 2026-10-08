@@ -10,6 +10,7 @@ import type { ShopifyClient } from '../shopify-client'
 jest.mock('../lister-db', () => ({
   claimGrant: jest.fn(), updateGrant: jest.fn(async () => true), upsertGiftCards: jest.fn(async () => new Map([['gid://shopify/GiftCard/1', 'c1']])),
   logGiftCardEvent: jest.fn(async () => {}), getProgram: jest.fn(), listGrantedCustomers: jest.fn(), countGrants: jest.fn(), listerDbEnabled: jest.fn(() => true),
+  giftCustomersSyncedAt: jest.fn(async () => null), giftCustomerSpend: jest.fn(), storeGiftCustomers: jest.fn(async () => true),
 }))
 jest.mock('../change-log', () => ({ logChange: jest.fn(async () => {}) }))
 
@@ -120,6 +121,30 @@ describe('sendLifetimeCards', () => {
     expect(String(create[0])).not.toContain('giftCardCode')
     expect(graphql.mock.calls.some(([q]) => String(q).includes('giftCardSendNotificationToCustomer'))).toBe(false)
     expect(update).toHaveBeenCalledWith('p1', C(1), { status: 'issued', gift_card_gid: 'gid://shopify/GiftCard/1', gift_card_id: 'c1' })
+  })
+
+  it('with the tables loaded: re-counts each customer from live orders and skips one that RTO took under the minimum', async () => {
+    const synced = listerDb.giftCustomersSyncedAt as jest.Mock, spend = listerDb.giftCustomerSpend as jest.Mock, store = listerDb.storeGiftCustomers as jest.Mock
+    synced.mockResolvedValueOnce('2026-10-08T00:00:00Z')
+    spend.mockResolvedValueOnce(new Map([[C(1), 6000], [C(2), 6000]]))   // C(3) is not in the table
+    claim.mockResolvedValue('claimed')
+    const o = (id: number, cust: number, amount: string, tags: string[] = []) => ({
+      id: `gid://shopify/Order/${id}`, name: `#${id}`, createdAt: '2026-01-01T00:00:00Z', updatedAt: null, cancelledAt: null, displayFinancialStatus: 'PAID',
+      displayFulfillmentStatus: 'FULFILLED', test: false, tags, totalPriceSet: { shopMoney: { amount } }, totalRefundedSet: { shopMoney: { amount: '0' } },
+      customer: { id: C(cust) }, lineItems: { nodes: [{ title: 'Kurta' }] },
+    })
+    const live: Record<string, unknown[]> = { '1': [o(11, 1, '3000'), o(12, 1, '3000')], '2': [o(21, 2, '3000'), o(22, 2, '3000', ['RTO'])] }
+    let creates = 0
+    const graphql = jest.fn(async (q: string, v?: { q?: string }) => {
+      if (q.includes('orders(first: 250')) return { orders: { pageInfo: { hasNextPage: false, endCursor: null }, nodes: live[String(v?.q).split(':')[1]] ?? [] } }
+      if (q.includes('giftCardCreate')) return card(++creates)
+      throw new Error(`unexpected query ${q.slice(0, 40)}`)
+    })
+    const r = await send({ graphql } as unknown as ShopifyClient, [C(1), C(2), C(3)])
+    expect(r.issued.map(i => i.customerId)).toEqual([C(1)])
+    expect(r.skipped).toEqual([{ customerId: C(2), reason: 'not-eligible' }, { customerId: C(3), reason: 'not-eligible' }])
+    expect(graphql.mock.calls.some(([q]) => String(q).includes('amountSpent'))).toBe(false)
+    expect(store).toHaveBeenCalledWith([], expect.arrayContaining([expect.objectContaining({ order_gid: 'gid://shopify/Order/22', counts: false, is_rto: true })]), [C(2)])
   })
 
   it('stops the request when the lock fails: nothing is issued without it', async () => {
