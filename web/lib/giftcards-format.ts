@@ -107,14 +107,14 @@ export const SEND_CHUNK = 50
 /** Most cards one "Send" (one batch id) may make; the UI and the API both enforce it. */
 export const BATCH_CAP = 500
 
-export interface LifetimeFilters { spend: '5000' | '10000'; orders: 'any' | '3'; period: 'all' | '180' | '90'; fresh: boolean }
-export const LIFETIME_DEFAULT: LifetimeFilters = { spend: '5000', orders: 'any', period: 'all', fresh: true }
+/** The period (from / to) is not here: it travels as a DateRange (lib/date-range) next to these. */
+export interface LifetimeFilters { spend: '5000' | '10000'; orders: 'any' | '3'; fresh: boolean }
+export const LIFETIME_DEFAULT: LifetimeFilters = { spend: '5000', orders: 'any', fresh: true }
 
-/** ShopifyQL segment query for customerSegmentMembers: "amount_spent > 5000 AND number_of_orders >= 3 AND last_order_date >= -90d". */
-export function segmentQuery(f: Pick<LifetimeFilters, 'spend' | 'orders' | 'period'>): string {
+/** ShopifyQL segment query for customerSegmentMembers (live fallback, lifetime only): "amount_spent > 5000 AND number_of_orders >= 3". */
+export function segmentQuery(f: Pick<LifetimeFilters, 'spend' | 'orders'>): string {
   const q = [f.spend === '10000' ? 'amount_spent >= 10000' : 'amount_spent > 5000']
   if (f.orders === '3') q.push('number_of_orders >= 3')
-  if (f.period !== 'all') q.push(`last_order_date >= -${f.period}d`)
   return q.join(' AND ')
 }
 
@@ -126,9 +126,8 @@ export function lifetimeFilters(p: URLSearchParams): LifetimeFilters | null {
   }
   const spend = one('spend', ['5000', '10000'] as const, LIFETIME_DEFAULT.spend)
   const orders = one('orders', ['any', '3'] as const, LIFETIME_DEFAULT.orders)
-  const period = one('period', ['all', '180', '90'] as const, LIFETIME_DEFAULT.period)
   const fresh = one('fresh', ['0', '1'] as const, '1')
-  return spend && orders && period && fresh ? { spend, orders, period, fresh: fresh === '1' } : null
+  return spend && orders && fresh ? { spend, orders, fresh: fresh === '1' } : null
 }
 
 /** "Hemlata" + "Singh" → "Hemlata S": the last name is only ever shown as its initial. Only the first word of

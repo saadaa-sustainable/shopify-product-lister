@@ -892,6 +892,20 @@ export type Database = {
         }
         Returns: Json
       }
+      gift_card_customer_list_range: {
+        Args: {
+          p_fresh: boolean
+          p_from?: string
+          p_limit: number
+          p_min: number
+          p_min_inclusive: boolean
+          p_min_orders: number
+          p_offset: number
+          p_program?: string
+          p_to?: string
+        }
+        Returns: Json
+      }
       recompute_gift_card_customers: {
         Args: { p_customers: string[] }
         Returns: number

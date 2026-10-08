@@ -466,6 +466,44 @@ html.dark .k-pill--bad { color: #EE8A7F; }
 @media (prefers-reduced-motion: reduce) { .k-grow { animation: none; } }
 }
 
+/* ── Date range picker (components/kit/DateRangePicker) ────────── */
+.k-drp-btn {
+  min-height: 44px; padding: 0 16px 0 14px; border: 1px solid var(--k-line); border-radius: 999px; background: var(--k-paper);
+  color: var(--k-ink); font: inherit; font-size: 13.5px; font-weight: 700; display: inline-flex; align-items: center; gap: 9px; cursor: pointer;
+}
+.k-drp-btn:hover, .k-drp-btn[aria-expanded="true"] { border-color: var(--k-line-hover); }
+.k-drp-btn:disabled { opacity: .55; cursor: not-allowed; }
+.k-drp-btn svg { color: var(--k-brown); flex: none; }
+.k-drp {
+  position: fixed; z-index: 70; box-sizing: border-box; overflow: auto; padding: 16px; border: 1px solid var(--k-line-2); border-radius: 20px;
+  background: var(--k-paper); color: var(--k-ink); font-family: var(--k-font); box-shadow: 0 24px 50px -24px rgba(60, 40, 10, .38);
+}
+.k-drp-body { display: flex; gap: 16px; }
+.k-drp-presets { flex: none; width: 148px; display: flex; flex-direction: column; gap: 4px; }
+.k-drp-preset { min-height: 44px; padding: 0 12px; border: 1px solid transparent; border-radius: 12px; background: none; text-align: left; font: inherit; font-size: 13.5px; font-weight: 600; color: var(--k-ink-2); cursor: pointer; }
+.k-drp-preset:hover { background: var(--k-hover); }
+.k-drp-preset[aria-pressed="true"] { background: var(--k-inv); color: var(--k-inv-fg); }
+.k-drp-head { display: flex; align-items: center; gap: 8px; margin-bottom: 6px; }
+.k-drp-title { flex: 1; text-align: center; font-size: 14px; font-weight: 800; }
+.k-drp-nav { flex: none; width: 44px; height: 44px; display: grid; place-items: center; border: 1px solid var(--k-line); border-radius: 12px; background: var(--k-paper); color: var(--k-ink); cursor: pointer; }
+.k-drp-nav:disabled { opacity: .35; cursor: not-allowed; }
+.k-drp-months { display: flex; align-items: flex-start; gap: 20px; }
+.k-drp-grid { display: grid; grid-template-columns: repeat(7, minmax(0, 1fr)); }
+.k-drp-month { width: 308px; max-width: 100%; }
+.k-drp-wd { padding: 4px 0; text-align: center; font-size: 11px; font-weight: 700; letter-spacing: .08em; text-transform: uppercase; color: var(--k-mute-2); }
+.k-drp-day { height: 44px; border: 0; border-radius: 12px; background: none; font: inherit; font-size: 13.5px; color: var(--k-ink); font-variant-numeric: tabular-nums; cursor: pointer; }
+.k-drp-day:hover:not(:disabled) { background: var(--k-hover); }
+.k-drp-day.in { border-radius: 0; background: var(--k-cream-3); }
+.k-drp-day.end { background: #E4CB7E; color: #2E281F; font-weight: 800; }
+.k-drp-day.today:not(.end) { box-shadow: inset 0 0 0 1.5px var(--k-sand); }
+.k-drp-day:disabled { color: var(--k-mute-2); opacity: .45; cursor: not-allowed; }
+.k-drp-foot { display: flex; flex-wrap: wrap; align-items: center; justify-content: space-between; gap: 10px; margin-top: 14px; padding-top: 12px; border-top: 1px solid var(--k-line-4); font-size: 13px; color: var(--k-mute); }
+@media (max-width: 879px) {
+  .k-drp-body { flex-direction: column; gap: 12px; }
+  .k-drp-presets { width: auto; flex-direction: row; flex-wrap: wrap; gap: 6px; }
+  .k-drp-preset { border-color: var(--k-line); border-radius: 999px; }
+}
+
 /* ── Gift card face (components/giftcards/CardFace) + Gift cards page (app/giftcards) ──
    The face is one em-scaled object: set font-size on .gcf-wrap and every part scales.
    It is a physical card, so its colours stay the same in dark mode. */
@@ -798,6 +836,7 @@ html.dark .gc-lt-bulk { border: 1px solid #3B3323; }
 .gc-lt-tiles b { display: block; font-size: 22px; font-weight: 800; margin-top: 4px; white-space: nowrap; }
 .gc-lt-otbl tr.x td { color: var(--k-mute-2); }
 .gc-lt-otbl tr.x td.amt { text-decoration: line-through; }
+.gc-lt-otbl tr.out td { opacity: .42; }
 .gc-lt-otbl .items { width: 84px; white-space: normal; font-size: 12.5px; line-height: 1.3; display: -webkit-box; -webkit-line-clamp: 2; -webkit-box-orient: vertical; overflow: hidden; }
 .gc-otbl.gc-lt-otbl th, .gc-otbl.gc-lt-otbl td { padding-left: 8px; padding-right: 8px; }
 .gc-lt-otbl tfoot td { font-weight: 700; }

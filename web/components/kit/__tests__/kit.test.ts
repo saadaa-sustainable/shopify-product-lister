@@ -4,6 +4,7 @@ import CoverRing, { ringGeometry } from '../CoverRing'
 import StatStrip from '../StatStrip'
 import StickyTabs from '../StickyTabs'
 import Glyph, { GLYPH_KINDS } from '../Glyph'
+import DateRangePicker from '../DateRangePicker'
 
 describe('CoverRing', () => {
   it('maps value to arc offset and end dot, clamped to 0–100', () => {
@@ -69,4 +70,15 @@ describe('Glyph', () => {
     expect(renderToStaticMarkup(h(Glyph, { kind: 'home' }))).not.toContain('is-live')
     expect(renderToStaticMarkup(h(Glyph, { kind: 'home', live: true }))).toContain('is-live')
   })
+})
+
+describe('DateRangePicker', () => {
+  const pick = (value: { from: string; to: string }, disabled = false) =>
+    renderToStaticMarkup(h(DateRangePicker, { value, onChange: () => {}, today: '2026-10-08', label: 'Period', disabled }))
+  it('shows the range on a closed pill', () => {
+    expect(pick({ from: '', to: '' })).toContain('<span>Lifetime</span>')
+    expect(pick({ from: '2026-01-01', to: '2026-03-31' })).toContain('aria-label="Period: 1 Jan – 31 Mar 2026"')
+    expect(pick({ from: '2026-01-01', to: '2026-03-31' })).toContain('aria-expanded="false"')
+  })
+  it('can be disabled', () => expect(pick({ from: '', to: '' }, true)).toContain('disabled=""'))
 })

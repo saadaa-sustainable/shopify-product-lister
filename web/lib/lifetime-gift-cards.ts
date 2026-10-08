@@ -4,6 +4,7 @@ import {
   CANDIDATE_MIN, CUSTOMER_FIELDS, ORDER_FIELDS, cityTitle, countedSpend, customerRow, fromNode, listArgs, orderRow, pageOffset,
   type CustomerNode, type OrderNode, type RawOrder, type SkipReason,
 } from '@/lib/gift-card-customers'
+import { NO_RANGE, rangeBounds, type DateRange } from '@/lib/date-range'
 import { LIFETIME_SLUG, hasCard, initialName, segmentQuery, todayIST, type LifetimeFilters } from '@/lib/giftcards-format'
 import {
   claimGrant, countGrants, getGiftCustomer, getProgram, giftCustomerSpend, giftCustomersSyncedAt, jobState, listGiftCustomers,
@@ -31,8 +32,11 @@ export interface LifetimeRow {
   id: string
   name: string
   city: string
+  /** Counted orders and spend: lifetime, or the period's when a date range is set. */
   orders: number
   spent: number
+  /** Lifetime counted_spent (date-range rows only; `spent` is then the period's). */
+  lifetimeSpent?: number
   lastOrderAt: string | null
   /** gift_card_grants status for this program: 'issued' | 'issuing' | 'failed' | null */
   grant: string | null
@@ -64,11 +68,11 @@ const MEMBERS_Q = `query($q: String!, $a: String) { customerSegmentMembers(first
   totalCount pageInfo { hasNextPage endCursor }
   edges { node { id firstName lastName numberOfOrders amountSpent { amount } defaultAddress { city } lastOrderId } } } }`
 
-/** How many customers match (for the tab count): one cheap call. */
-export async function lifetimeCount(client: ShopifyClient, f: LifetimeFilters): Promise<number> {
+/** How many customers match (for the tab count): one cheap call. The live fallback has no date range. */
+export async function lifetimeCount(client: ShopifyClient, f: LifetimeFilters, range: DateRange = NO_RANGE): Promise<number> {
   if (await giftCustomersSyncedAt()) {
     const p = await getProgram(LIFETIME_SLUG)
-    const r = await listGiftCustomers(listArgs(f, p?.id ?? null, 0, new Date(), 0))
+    const r = await listGiftCustomers(listArgs(f, p?.id ?? null, 0, 0, rangeBounds(range)))
     if (!r) throw new Error('Could not read the customer table')
     return r.total
   }
@@ -77,19 +81,23 @@ export async function lifetimeCount(client: ShopifyClient, f: LifetimeFilters): 
   return d.customerSegmentMembers.totalCount
 }
 
-/** One page of 50, lowest lifetime total first: from the tables once loaded, else live from Shopify. */
-export async function loadLifetimePage(client: ShopifyClient, f: LifetimeFilters, after: string | null): Promise<LifetimePage> {
+/** One page of 50, lowest total first (lifetime, or the date range's): from the tables once loaded, else live from
+ *  Shopify (lifetime only: the range is ignored there and the page says source 'live'). */
+export async function loadLifetimePage(client: ShopifyClient, f: LifetimeFilters, range: DateRange, after: string | null): Promise<LifetimePage> {
   const syncedAt = await giftCustomersSyncedAt()
   if (!syncedAt) return loadLivePage(client, f, after)
   const p = await getProgram(LIFETIME_SLUG)
   const offset = pageOffset(after)
-  const r = await listGiftCustomers(listArgs(f, p?.id ?? null, offset, new Date()))
+  const r = await listGiftCustomers(listArgs(f, p?.id ?? null, offset, undefined, rangeBounds(range)))
   if (!r) throw new Error('Could not read the customer table')
   return {
     total: r.total, alreadySent: null, hidden: 0, next: offset + r.rows.length < r.total ? `o${offset + r.rows.length}` : null,
     rows: r.rows.map(x => ({
-      id: x.customer_gid, name: x.display_name, city: x.city ?? '', orders: x.counted_orders, spent: Number(x.counted_spent),
-      shopifySpent: x.shopify_spent === null ? null : Number(x.shopify_spent), lastOrderAt: x.last_order_at, grant: x.grant_status,
+      id: x.customer_gid, name: x.display_name, city: x.city ?? '', lastOrderAt: x.last_order_at, grant: x.grant_status,
+      shopifySpent: x.shopify_spent === null ? null : Number(x.shopify_spent),
+      ...(x.period_spent === undefined
+        ? { orders: x.counted_orders, spent: Number(x.counted_spent) }
+        : { orders: Number(x.period_orders), spent: Number(x.period_spent), lifetimeSpent: Number(x.counted_spent) }),
     })),
     program: p ? programView(p) : null, dbOn: true, source: 'table', syncedAt,
   }

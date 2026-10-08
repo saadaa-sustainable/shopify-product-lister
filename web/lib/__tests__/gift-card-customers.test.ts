@@ -3,6 +3,7 @@ import {
   bulkOrders, countedSpend, customerRow, isRefundTagged, isRto, lineSummary, listArgs, orderRow, pageOffset, skipReason, type RawOrder,
 } from '../gift-card-customers'
 import { initialName } from '../giftcards-format'
+import { rangeBounds } from '../date-range'
 
 const order = (o: Partial<RawOrder> = {}): RawOrder => ({
   id: 'gid://shopify/Order/1', name: '#1001', createdAt: '2026-01-02T03:04:05Z', updatedAt: '2026-01-03T00:00:00Z', cancelledAt: null,
@@ -89,13 +90,21 @@ describe('bulk JSONL', () => {
 })
 
 describe('list query args', () => {
-  const now = new Date('2026-10-08T00:00:00Z')
   it('maps the filters onto the SQL function', () => {
-    expect(listArgs({ spend: '5000', orders: 'any', period: 'all', fresh: true }, 'p1', 0, now)).toEqual(
+    expect(listArgs({ spend: '5000', orders: 'any', fresh: true }, 'p1', 0)).toEqual(
       { p_min: 5000, p_min_inclusive: false, p_min_orders: 0, p_fresh: true, p_offset: 0, p_limit: 50, p_program: 'p1' })
-    expect(listArgs({ spend: '10000', orders: '3', period: '90', fresh: false }, null, 100, now, 0)).toEqual(
-      { p_min: 10000, p_min_inclusive: true, p_min_orders: 3, p_fresh: false, p_offset: 100, p_limit: 0, p_since: '2026-07-10T00:00:00.000Z' })
-    expect(listArgs({ spend: '5000', orders: 'any', period: '180', fresh: true }, null, 0, now).p_since).toBe('2026-04-11T00:00:00.000Z')
+    expect(listArgs({ spend: '10000', orders: '3', fresh: false }, null, 100, 0)).toEqual(
+      { p_min: 10000, p_min_inclusive: true, p_min_orders: 3, p_fresh: false, p_offset: 100, p_limit: 0 })
+  })
+  it('adds the period bounds (→ the range function) only when set', () => {
+    const f = { spend: '5000', orders: 'any', fresh: true } as const
+    expect(listArgs(f, null, 0, 50, rangeBounds({ from: '2026-01-01', to: '2026-03-31' }))).toMatchObject(
+      { p_from: '2025-12-31T18:30:00.000Z', p_to: '2026-03-31T18:29:59.999Z' })
+    const open = listArgs(f, null, 0, 50, rangeBounds({ from: '2026-01-01', to: '' }))
+    expect(open.p_from).toBe('2025-12-31T18:30:00.000Z')
+    expect('p_to' in open).toBe(false)
+    const none = listArgs(f, null, 0, 50, rangeBounds({ from: '', to: '' }))
+    expect('p_from' in none || 'p_to' in none).toBe(false)
   })
   it('reads table cursors and nothing else', () => {
     expect(pageOffset('o150')).toBe(150)

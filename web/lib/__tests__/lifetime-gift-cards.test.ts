@@ -16,20 +16,19 @@ jest.mock('../change-log', () => ({ logChange: jest.fn(async () => {}) }))
 
 describe('segmentQuery', () => {
   it('builds the Shopify segment query from the filters', () => {
-    expect(segmentQuery({ spend: '5000', orders: 'any', period: 'all' })).toBe('amount_spent > 5000')
-    expect(segmentQuery({ spend: '5000', orders: '3', period: 'all' })).toBe('amount_spent > 5000 AND number_of_orders >= 3')
-    expect(segmentQuery({ spend: '10000', orders: 'any', period: 'all' })).toBe('amount_spent >= 10000')
-    expect(segmentQuery({ spend: '10000', orders: '3', period: '180' })).toBe('amount_spent >= 10000 AND number_of_orders >= 3 AND last_order_date >= -180d')
-    expect(segmentQuery({ spend: '5000', orders: 'any', period: '90' })).toBe('amount_spent > 5000 AND last_order_date >= -90d')
+    expect(segmentQuery({ spend: '5000', orders: 'any' })).toBe('amount_spent > 5000')
+    expect(segmentQuery({ spend: '5000', orders: '3' })).toBe('amount_spent > 5000 AND number_of_orders >= 3')
+    expect(segmentQuery({ spend: '10000', orders: 'any' })).toBe('amount_spent >= 10000')
+    expect(segmentQuery({ spend: '10000', orders: '3' })).toBe('amount_spent >= 10000 AND number_of_orders >= 3')
   })
 })
 
 describe('lifetimeFilters', () => {
   const p = (q: string) => lifetimeFilters(new URLSearchParams(q))
-  it('defaults missing keys', () => expect(p('')).toEqual({ spend: '5000', orders: 'any', period: 'all', fresh: true }))
-  it('reads every key', () => expect(p('spend=10000&orders=3&period=90&fresh=0')).toEqual({ spend: '10000', orders: '3', period: '90', fresh: false }))
+  it('defaults missing keys', () => expect(p('')).toEqual({ spend: '5000', orders: 'any', fresh: true }))
+  it('reads every key', () => expect(p('spend=10000&orders=3&fresh=0')).toEqual({ spend: '10000', orders: '3', fresh: false }))
   it('refuses anything else (no free text reaches the segment query)', () => {
-    for (const q of ['spend=1', 'orders=2', 'period=30', 'fresh=yes', 'spend=5000 OR amount_spent > 0']) expect(p(q)).toBeNull()
+    for (const q of ['spend=1', 'orders=2', 'fresh=yes', 'spend=5000 OR amount_spent > 0']) expect(p(q)).toBeNull()
   })
 })
 
