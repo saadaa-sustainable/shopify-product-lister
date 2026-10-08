@@ -461,6 +461,26 @@ export async function updateGiftCardOrder(program: string, orderGid: string, pat
 export const listGiftCardOrders = (program: string) => read<GiftCardOrder[]>('listGiftCardOrders', c =>
   c.from('gift_card_orders').select('*').eq('program', program))
 
+export type GiftCardEvent = T['gift_card_events']['Row']
+
+/** One order's gift card history for the /giftcards drawer: its ledger rows and every gift_card_events row
+ *  about it — by ledger row, by the order in meta (skipped / failed events carry no ledger row) or by its
+ *  card (redeemed). Read-only; null when off or failed. */
+export async function listGiftCardEvents(orderGid: string, orderName: string): Promise<{ ledger: GiftCardOrder[]; events: GiftCardEvent[] } | null> {
+  const c = db()
+  if (!c) return null
+  try {
+    const l = await c.from('gift_card_orders').select('*').eq('order_gid', orderGid)
+    if (l.error) throw l.error
+    const q = (v: string) => `"${v.replace(/["\\]/g, '')}"`
+    const or = [`meta->>orderGid.eq.${q(orderGid)}`, `meta->>order.eq.${q(orderName)}`,
+      ...l.data.map(r => `gift_card_order_id.eq.${r.id}`), ...l.data.flatMap(r => (r.gift_card_id ? [`gift_card_id.eq.${r.gift_card_id}`] : []))]
+    const e = await c.from('gift_card_events').select('*').or(or.join(',')).order('created_at').order('id').limit(200)
+    if (e.error) throw e.error
+    return { ledger: l.data, events: e.data }
+  } catch (e) { report(`listGiftCardEvents(${orderName})`, e); return null }
+}
+
 // ── Gift card programs, the card mirror and the event history ────────────────────────────────
 
 /** Every program, oldest first (null when off or failed). */

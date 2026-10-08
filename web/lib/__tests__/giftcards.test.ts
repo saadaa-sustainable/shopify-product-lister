@@ -98,11 +98,20 @@ describe('Sagun order stage', () => {
     expect([s.stage, s.card]).toEqual(['sent', 'ab12'])
     expect(sagunStage(o, cards, issue({ status: 'revoked', gift_card_gid: sent.id }), now).stage).toBe('off')
     expect(sagunStage(o, cards, null, now).status).toBe('Delivered · card not made yet')
+    const r = sagunStage(o, cards, issue({ status: 'revoked', gift_card_gid: spent.id, notified: true, issued_at: '2026-10-08T20:30:02Z' }), now)
+    expect([r.deliveredAt, r.emailedAt, r.cardValue, r.used]).toEqual(['2026-10-08T20:30:00Z', '2026-10-08T20:30:02Z', 500, 380])
   })
 
   it('keeps the order facts and counts each stage', () => {
     const r = sagunStage(order(), cards)
     expect([r.order, r.city, r.value, r.card]).toEqual(['#1568108', 'JAIPUR', 2299, null])
+    const t = sagunStage(order({
+      customer: { id: 'c', displayName: 'Devesh Bhargava' }, cancelReason: 'CUSTOMER', totalDiscountsSet: { shopMoney: { amount: '700.0' } },
+      discountCodes: ['nector_38d7'], paymentGatewayNames: ['cash_on_delivery'], displayFulfillmentStatus: 'UNFULFILLED',
+      lineItems: { nodes: [{ title: 'Men Black Linen Shirt', product: null, quantity: 1 }, { title: 'Saadaa Sagun - ₹500.00', product: null, quantity: 1 }] },
+    }), cards)
+    expect([t.customer, t.discount, t.discountLabel, t.gateways, t.fulfillment, t.items, t.itemNames, t.cancelReason, t.deliveredAt, t.cardValue])
+      .toEqual(['Devesh Bhargava', 700, 'Nector', ['cash_on_delivery'], 'UNFULFILLED', 2, 'Linen shirt + Sagun', 'CUSTOMER', null, null])
     const rows = [order(), order({ cancelledAt: 'x' }), order({ displayFinancialStatus: 'REFUNDED' })].map(o => sagunStage(o, cards))
     expect(stageCounts(rows)).toEqual({ all: 3, wait: 1, sent: 0, used: 0, off: 0, not: 2 })
   })

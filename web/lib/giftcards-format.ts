@@ -24,6 +24,15 @@ export function dayText(v: string, year = true): string {
 }
 export const monthText = (v: string) => { const [y, m] = todayIST(new Date(v)).split('-'); return `${MON[Number(m) - 1]} ${y}` }
 
+/** "10:41 PM" (IST) from an ISO timestamp; `seconds` → "10:41:01 PM". */
+export function timeText(iso: string, seconds = false): string {
+  const d = new Date(new Date(iso).getTime() + 330 * 60_000)
+  const h = d.getUTCHours(), pad = (n: number) => String(n).padStart(2, '0')
+  return `${h % 12 || 12}:${pad(d.getUTCMinutes())}${seconds ? `:${pad(d.getUTCSeconds())}` : ''} ${h < 12 ? 'AM' : 'PM'}`
+}
+/** "07 Oct, 10:41 PM" (IST); `year` → "07 Oct 2026, 10:41 PM". */
+export const dateTimeText = (iso: string, year = false) => `${dayText(iso, year)}, ${timeText(iso)}`
+
 
 // ── Gift card programs (gift_card_programs): wording + the create / edit form's checks ─────────
 
