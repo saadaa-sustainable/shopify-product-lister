@@ -4,9 +4,10 @@ import { useCallback, useEffect, useState } from 'react'
 import { Glyph, IdChip, PageHero, Panel, Status, type GlyphKind } from '@/components/kit'
 import CardFace from '@/components/giftcards/CardFace'
 import ProgramForm from '@/components/giftcards/ProgramForm'
+import SagunOrders from '@/components/giftcards/SagunOrders'
 import Skeleton from '@/components/ui/Skeleton'
-import { STAGES, dayText, inr, monthText, offersText, sendAfterText, todayIST, triggerText, type Stage } from '@/lib/giftcards-format'
-import type { GiftCardRow, GiftCardsData, SagunRow } from '@/lib/giftcards'
+import { dayText, inr, monthText, offersText, sendAfterText, todayIST, triggerText } from '@/lib/giftcards-format'
+import type { GiftCardRow, GiftCardsData } from '@/lib/giftcards'
 import type { GiftCardProgram } from '@/lib/lister-db'
 
 /** Gift cards (approved spec gc-canvas/Main.dc.html): programs that send Shopify gift cards on
@@ -19,19 +20,9 @@ const PROG_TONE = { live: 'ok', draft: 'warn', paused: 'warn', archived: 'muted'
 const cap = (s: string) => s[0].toUpperCase() + s.slice(1)
 const days = (d: number | null) => (d ? `${d} days` : 'No expiry')
 
-const EMPTY: Record<Stage | 'all', [string, string]> = {
-  all: ['No Sagun orders yet', 'Orders with the free Saadaa Sagun line show here, from order to redemption.'],
-  wait: ['No orders on the way', 'Orders with the Sagun line wait here until they are delivered.'],
-  sent: ['No cards sent yet', 'The first cards go out once the offer opens to all products and the program is live.'],
-  used: ['Nothing redeemed yet', 'A card moves here when the customer uses it at checkout.'],
-  off: ['Nothing turned off', 'Cards whose order was cancelled or refunded after sending show here.'],
-  not: ['Nothing here', 'Cancelled or refunded orders with the Sagun line show here.'],
-}
-const STEP_NAMES = ['Order', 'Delivered', 'Emailed', 'Redeemed']
 const CARD_TONE = { active: 'ok', off: 'muted', expired: 'muted' } as const
 const CARD_WORD = { active: 'Active', off: 'Off', expired: 'Expired' } as const
 
-const title = (s: string) => s.toLowerCase().replace(/\b\w/g, c => c.toUpperCase())
 const validity = (c: GiftCardRow) => (c.expiresOn ? `Till ${dayText(c.expiresOn, false)}` : 'No expiry')
 
 interface DryRun { issued: unknown[]; revoked: unknown[]; sagunOrders: number; program?: { status: string }; errors?: string[]; error?: string }
@@ -41,7 +32,6 @@ export default function GiftCardsPage() {
   const [error, setError] = useState<string | null>(null)
   const [prog, setProg] = useState<string>('sagun')   // 'sagun' | 'manual' | another program's slug
   const [form, setForm] = useState<{ program: GiftCardProgram | null } | null>(null)
-  const [lane, setLane] = useState<Stage | 'all'>('all')
   const [dry, setDry] = useState<{ busy: boolean; text?: string; bad?: boolean }>({ busy: false })
 
   const load = useCallback(async () => {
@@ -107,7 +97,6 @@ export default function GiftCardsPage() {
   const live = program.status === 'live'
   const values = manual.map(c => c.initial)
   const oldest = manual.at(-1)
-  const shown = sagun.rows.filter(r => lane === 'all' || r.stage === lane)
   const expiry = program.validDays ? dayText(todayIST(new Date(Date.now() + program.validDays * 86_400_000))) : null
   const value = inr(program.value)
 
@@ -265,27 +254,7 @@ export default function GiftCardsPage() {
         </Panel>
 
         {/* ── Sagun orders ── */}
-        <Panel className="flex flex-col gap-3.5">
-          <div className="flex flex-wrap items-center gap-3"><h2 className="gc-h2 flex-[1_1_240px]">Saadaa Sagun orders</h2><span className="k-ps">Every order with the Sagun line, from order to redemption</span></div>
-          <div className="gc-lanes" role="tablist" aria-label="Stage">
-            {STAGES.map(s => (
-              <button key={s.id} type="button" role="tab" aria-selected={lane === s.id} className={lane === s.id ? 'on' : ''} onClick={() => setLane(s.id)}>
-                {s.label} <b>{sagun.counts[s.id]}</b>
-              </button>
-            ))}
-          </div>
-          <div className="gc-box">
-            <div className="gc-row gc-row--head"><span>Order</span><span>Value</span><span>Order · delivered · emailed · redeemed</span><span>Status</span><span>Card</span></div>
-            {shown.map(r => <OrderRow key={r.orderId} r={r} />)}
-            {shown.length === 0 && (
-              <div className="flex flex-col items-center gap-2.5 px-[18px] py-8 text-center">
-                <span className="gc-empty-card" aria-hidden="true" />
-                <b className="text-[14px]">{EMPTY[lane][0]}</b>
-                <span className="k-ps max-w-[46ch]">{EMPTY[lane][1]}</span>
-              </div>
-            )}
-          </div>
-        </Panel>
+        <SagunOrders rows={sagun.rows} counts={sagun.counts} programName={program.name} />
       </> : other ? (
         <Panel className="flex flex-col gap-[18px]">
           <div className="flex flex-wrap items-center gap-3">
@@ -372,19 +341,3 @@ export default function GiftCardsPage() {
 }
 
 const faceOf = (p: GiftCardProgram) => ((p.design as { face?: string } | null)?.face === 'cream' ? 'manual' : 'sagun')
-
-function OrderRow({ r }: { r: SagunRow }) {
-  const dot = (i: number) => 'gc-dot' + (r.steps[i] ? ' on' : r.stage === 'not' && i === 1 ? ' x' : '')
-  const line = (i: number) => 'gc-line' + (r.steps[i] ? ' on' : '')
-  return (
-    <div className="gc-row">
-      <span className="flex min-w-0 flex-col gap-[3px]"><span className="self-start"><IdChip>{r.order}</IdChip></span><span className="text-[12px] text-[var(--k-mute)]">{dayText(r.createdAt, false)}{r.city && ` · ${title(r.city)}`}</span></span>
-      <span className="gc-hide font-bold tabular-nums">{inr(r.value)}</span>
-      <span className="gc-track gc-hide" role="img" aria-label={STEP_NAMES.filter((_, i) => r.steps[i]).join(', ') || 'No step reached'}>
-        <span className={dot(0)} /><span className={line(1)} /><span className={dot(1)} /><span className={line(2)} /><span className={dot(2)} /><span className={line(3)} /><span className={dot(3)} />
-      </span>
-      <Status tone={r.tone}>{r.status}</Status>
-      <span className="gc-hide gc-mono text-[12px]">{r.card ? `••${r.card}` : '—'}</span>
-    </div>
-  )
-}

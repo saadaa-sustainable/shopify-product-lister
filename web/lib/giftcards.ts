@@ -1,11 +1,14 @@
 import type { ShopifyClient } from '@/lib/shopify-client'
-import { listerDbEnabled, listGiftCardOrders, listPrograms, type GiftCardOrder, type GiftCardProgram } from '@/lib/lister-db'
+import { listerDbEnabled, listGiftCardEvents, listGiftCardOrders, listPrograms, type GiftCardOrder, type GiftCardProgram } from '@/lib/lister-db'
 import {
   AMOUNT, DELIVERED_TAG, PROGRAM, REVOKED_TAG, SAGUN_PRODUCT_IDS, SAGUN_START, SENT_TAG, VALID_DAYS,
-  hasSagunLine, issueDecision, orderValue, SAGUN_FALLBACK, type SagunOrder, type SkipReason,
+  hasSagunLine, issueDecision, loadSagunConfig, orderValue, SAGUN_FALLBACK, type SagunOrder, type SkipReason,
 } from '@/lib/sagun-gift-cards'
 import { CARD_FIELDS, programForNote, type RawCard } from '@/lib/gift-card-sync'
 import { inr, offersText, sendAfterText, todayIST, triggerText, type Stage } from '@/lib/giftcards-format'
+import {
+  buildTimeline, discountLabel, gatewayLong, itemsSummary, journeyTimes, reasonWord, type OrderDetail, type ShopifyEvent,
+} from '@/lib/giftcards-order'
 
 /** Gift cards page (/giftcards, GET /api/giftcards): every Shopify gift card with the program that made
  *  it, plus every order carrying the Saadaa Sagun line and where it is on the way to a card. Programs
@@ -101,10 +104,19 @@ export function totals(cards: GiftCardRow[]): CardTotals {
 
 // ── Sagun orders ─────────────────────────────────────────────────────────────────────────────
 
+type Money = { shopMoney: { amount: string } }
 export interface SagunListOrder extends SagunOrder {
   createdAt: string
-  shippingAddress: { city: string | null } | null
-  totalPriceSet: { shopMoney: { amount: string } }
+  shippingAddress: { city: string | null; province?: string | null } | null
+  totalPriceSet: Money
+  // the Orders table's columns (optional: older fixtures and the nightly's query leave them out)
+  cancelReason?: string | null
+  displayFulfillmentStatus?: string | null
+  paymentGatewayNames?: string[]
+  totalDiscountsSet?: Money
+  discountCodes?: string[]
+  customer: { id: string; displayName?: string | null } | null
+  lineItems: { nodes: (SagunOrder['lineItems']['nodes'][number] & { quantity?: number; variantTitle?: string | null; sku?: string | null })[] }
 }
 
 export type Tone = 'ok' | 'warn' | 'muted'
@@ -120,6 +132,25 @@ export interface SagunRow {
   /** Order · delivered · emailed · redeemed. */
   steps: [boolean, boolean, boolean, boolean]
   card: string | null
+  // ── Orders table
+  customer: string | null
+  province: string
+  financial: string | null
+  fulfillment: string | null
+  gateways: string[]
+  cancelledAt: string | null
+  cancelReason: string | null
+  discount: number
+  discountLabel: string
+  items: number
+  itemNames: string
+  /** When the order was tagged Delivered, as far as the ledger knows (its claim). */
+  deliveredAt: string | null
+  /** When Shopify emailed the card (the ledger's issue time once notified, else the card's creation). */
+  emailedAt: string | null
+  cardValue: number | null
+  /** ₹ spent from the card (before it was turned off, for 'off'). */
+  used: number | null
 }
 
 /** A cancelled order whose money went back reads "refunded"; one that never paid (VOIDED, COD) "cancelled". */
@@ -136,9 +167,19 @@ export function sagunStage(o: SagunListOrder, cards: Map<string, GiftCardRow>, i
   const card = cardId ? cards.get(cardId) ?? null : null
   const delivered = o.tags.includes(DELIVERED_TAG) && o.fulfillments.some(f => f.displayStatus === 'DELIVERED')
   const used = !!card && card.balance < card.initial
+  const items = itemsSummary(o.lineItems.nodes)
   const base = {
     order: o.name, orderId: o.id, createdAt: o.createdAt, city: o.shippingAddress?.city ?? '',
     value: Number(o.totalPriceSet.shopMoney.amount), card: card ? card.last4 : null,
+    customer: o.customer?.displayName ?? null, province: o.shippingAddress?.province ?? '',
+    financial: o.displayFinancialStatus, fulfillment: o.displayFulfillmentStatus ?? null, gateways: o.paymentGatewayNames ?? [],
+    cancelledAt: o.cancelledAt, cancelReason: o.cancelReason ?? null,
+    discount: Number(o.totalDiscountsSet?.shopMoney.amount ?? 0), discountLabel: discountLabel(o.discountCodes ?? []),
+    items: items.count, itemNames: items.names,
+    deliveredAt: issue?.claimed_at ?? null,
+    emailedAt: issue?.notified ? issue.issued_at : card?.createdAt ?? null,
+    cardValue: card?.initial ?? (issue ? Number(issue.amount) : null),
+    used: card ? Math.max(0, card.initial - card.balance) : issue?.used_before_revoke != null ? Number(issue.used_before_revoke) : null,
   }
   const usedText = card ? ` · ${inr(card.initial - card.balance)} used` : ''
   if (o.tags.includes(REVOKED_TAG) || issue?.status === 'revoked')
@@ -193,10 +234,11 @@ const CARDS_Q = `query($a: String) { giftCards(first: 100, after: $a, sortKey: C
 
 const ORDERS_Q = `query($q: String!, $a: String) { orders(first: 50, after: $a, query: $q, sortKey: CREATED_AT, reverse: true) {
   pageInfo { hasNextPage endCursor }
-  nodes { id name createdAt tags cancelledAt displayFinancialStatus customer { id }
-    shippingAddress { city } totalPriceSet { shopMoney { amount } }
+  nodes { id name createdAt tags cancelledAt cancelReason displayFinancialStatus displayFulfillmentStatus paymentGatewayNames discountCodes
+    customer { id displayName } shippingAddress { city province }
+    totalPriceSet { shopMoney { amount } } totalDiscountsSet { shopMoney { amount } }
     fulfillments(first: 10) { displayStatus }
-    lineItems(first: 25) { nodes { title product { id } originalUnitPriceSet { shopMoney { amount } } currentQuantity } }
+    lineItems(first: 25) { nodes { title variantTitle sku quantity product { id } originalUnitPriceSet { shopMoney { amount } } currentQuantity } }
     metafield(namespace: "custom", key: "sagun_gift_card_id") { value } } } }`
 
 export interface GiftCardsData {
@@ -247,5 +289,80 @@ export async function loadGiftCards(client: ShopifyClient, now = new Date()): Pr
     programs: programs ?? [],
     dbOn: listerDbEnabled(),
     fetchedAt: now.toISOString(),
+  }
+}
+
+// ── One order, end to end (GET /api/giftcards/order → the /giftcards drawer). Read-only. ─────
+
+type DetailOrder = Omit<SagunListOrder, 'customer' | 'lineItems'> & {
+  sourceName: string | null
+  app: { name: string } | null
+  customer: { id: string; displayName: string | null; numberOfOrders: string } | null
+  totalShippingPriceSet: Money
+  discountApplications: { nodes: { value: { amount?: string; percentage?: number }; code?: string; title?: string }[] }
+  lineItems: { nodes: (SagunListOrder['lineItems']['nodes'][number] & { image: { url: string } | null })[] }
+  events: { nodes: ShopifyEvent[] }
+}
+
+const ORDER_Q = `query($id: ID!) { order(id: $id) {
+  id name createdAt tags cancelledAt cancelReason displayFinancialStatus displayFulfillmentStatus paymentGatewayNames discountCodes sourceName app { name }
+  customer { id displayName numberOfOrders } shippingAddress { city province }
+  totalPriceSet { shopMoney { amount } } totalDiscountsSet { shopMoney { amount } } totalShippingPriceSet { shopMoney { amount } }
+  discountApplications(first: 10) { nodes { value { ... on MoneyV2 { amount } ... on PricingPercentageValue { percentage } }
+    ... on DiscountCodeApplication { code } ... on ManualDiscountApplication { title } ... on AutomaticDiscountApplication { title } ... on ScriptDiscountApplication { title } } }
+  fulfillments(first: 10) { displayStatus }
+  lineItems(first: 25) { nodes { title variantTitle sku quantity currentQuantity product { id } originalUnitPriceSet { shopMoney { amount } } image { url } } }
+  metafield(namespace: "custom", key: "sagun_gift_card_id") { value }
+  events(first: 100, sortKey: CREATED_AT) { nodes { createdAt message appTitle attributeToApp ... on BasicEvent { action } } } } }`
+
+/** null when Shopify has no such order. Never reads the customer's email or phone. */
+export async function loadSagunOrder(client: ShopifyClient, orderGid: string): Promise<OrderDetail | null> {
+  const [{ order: o }, { cfg }] = await Promise.all([
+    client.graphql<{ order: DetailOrder | null }>(ORDER_Q, { id: orderGid }),
+    loadSagunConfig(),
+  ])
+  if (!o) return null
+  const history = await listGiftCardEvents(o.id, o.name)   // null: DB off or failing
+  const issue = history?.ledger.find(r => r.program === PROGRAM) ?? history?.ledger[0]
+  const cardId = o.metafield?.value ?? issue?.gift_card_gid ?? null
+  const card = cardId ? (await client.graphql<{ giftCard: RawCard | null }>(`query($id: ID!) { giftCard(id: $id) { ${CARD_FIELDS} } }`, { id: cardId })).giftCard : null
+  const lines = o.lineItems.nodes
+  const money = (m: Money | undefined) => Number(m?.shopMoney.amount ?? 0)
+  const total = money(o.totalPriceSet)
+  const totalDiscount = money(o.totalDiscountsSet)
+  const apps = o.discountApplications.nodes
+  // a cancelled order has every quantity removed: the minimum is then checked on what was ordered
+  const asOrdered = o.cancelledAt ? { ...o, lineItems: { nodes: lines.map(l => ({ ...l, currentQuantity: l.quantity })) } } : o
+  const gw = gatewayLong(o.paymentGatewayNames ?? [])
+  const n = Number(o.customer?.numberOfOrders ?? 0)
+  const events = history?.events ?? []
+  return {
+    id: o.id, name: o.name, createdAt: o.createdAt, cancelledAt: o.cancelledAt, cancelReason: o.cancelReason ?? null,
+    financial: o.displayFinancialStatus, gateways: o.paymentGatewayNames ?? [],
+    source: o.app?.name ?? o.sourceName, city: o.shippingAddress?.city ?? null, province: o.shippingAddress?.province ?? null,
+    items: lines.map(l => ({
+      title: l.title, variant: l.variantTitle ?? null, sku: l.sku ?? null, quantity: l.quantity ?? 1,
+      price: Number(l.originalUnitPriceSet?.shopMoney.amount ?? 0) * (l.quantity ?? 1), image: l.image?.url ?? null,
+      sagun: hasSagunLine({ ...o, lineItems: { nodes: [l] } }, cfg.productIds),
+    })),
+    subtotal: lines.reduce((t, l) => t + Number(l.originalUnitPriceSet?.shopMoney.amount ?? 0) * (l.quantity ?? 1), 0),
+    discounts: apps.map(a => {
+      const label = a.code ?? a.title ?? 'Discount'
+      const amount = a.value.amount != null ? Number(a.value.amount) : apps.length === 1 ? totalDiscount : null
+      return { label: /^nector_/i.test(label) ? 'Nector coins' : label, amount, pct: a.value.percentage ?? null }
+    }),
+    shipping: money(o.totalShippingPriceSet), total,
+    orderValue: orderValue(asOrdered), minOrderValue: cfg.minOrderValue, cardValue: card ? Number(card.initialValue.amount) : cfg.amount,
+    card: card && {
+      id: card.id, last4: card.lastCharacters, initial: Number(card.initialValue.amount), balance: Number(card.balance.amount),
+      expiresOn: card.expiresOn, enabled: card.enabled, note: card.note,
+    },
+    journey: journeyTimes(events),
+    timeline: buildTimeline(o.events.nodes, events, {
+      placedDetail: [o.customer?.displayName, `${inr(total)}${gw ? ` ${gw.toLowerCase()}` : ''}`, n ? `${n} order${n === 1 ? '' : 's'} so far` : ''].filter(Boolean).join(' · '),
+      cancelDetail: o.cancelReason ? `Reason: ${reasonWord(o.cancelReason)}` : undefined,
+      cardExpires: card?.expiresOn ?? null,
+    }),
+    listerOff: history === null,
   }
 }
