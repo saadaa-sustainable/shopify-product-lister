@@ -8,6 +8,7 @@ import {
   suggestTags,
 } from '../enrichment'
 import { buildTaxonomyIndex } from '../taxonomy-index'
+import { pickTaxonomyNode } from '../taxonomy-pick'
 
 // The only sub-categories the merchandising sheet allows.
 const SUB_CATEGORIES = [
@@ -38,6 +39,41 @@ describe('productTypeFromTitle', () => {
 
   it('returns empty for a blank title', () => {
     expect(productTypeFromTitle('   ')).toBe('')
+  })
+
+  it('strips shade words the old list missed (SMFHK 2026-09-22)', () => {
+    expect(productTypeFromTitle('Men Dark Brown Flowy Linen Half Sleeve Kurta'))
+      .toBe('Men Flowy Linen Half Sleeve Kurta')
+    expect(productTypeFromTitle('Men Germen Grey Flowy Linen Half Sleeve Kurta'))
+      .toBe('Men Flowy Linen Half Sleeve Kurta')
+    expect(productTypeFromTitle('Women Mocha Mousse Cotton Pant')).toBe('Women Cotton Pant')
+  })
+
+  it("strips the row's own colour name even when no list knows it", () => {
+    expect(productTypeFromTitle('Women Saffron Dusk Airy Linen Shirt', 'Saffron Dusk'))
+      .toBe('Women Airy Linen Shirt')
+  })
+})
+
+describe('pickTaxonomyNode', () => {
+  const kids = { id: 'k', name: 'Tunics', fullName: "Apparel & Accessories > Clothing > Baby & Children's Clothing > Baby & Children's Tops > Tunics" }
+  const adult = { id: 'a', name: 'Kurtas & Kurta Sets', fullName: 'Apparel & Accessories > Clothing > Traditional & Ceremonial Clothing > Kurtas & Kurta Sets' }
+
+  it('never picks a Baby & Children category', () => {
+    expect(pickTaxonomyNode([kids, adult], 'Tunics')?.id).toBe('a')
+    expect(pickTaxonomyNode([kids], 'Tunics')).toBeNull()
+  })
+
+  it('skips non-clothing and activewear T-Shirts', () => {
+    const fan = { id: 'f', name: 'T-Shirts', fullName: 'Arts & Entertainment > Hobbies & Creative Arts > Collectibles > Sports Collectibles > Sports Fan Accessories > T-Shirts' }
+    const sport = { id: 's', name: 'T-Shirts', fullName: 'Apparel & Accessories > Clothing > Activewear > Activewear Tops > T-Shirts' }
+    const tee = { id: 't', name: 'T-Shirts', fullName: 'Apparel & Accessories > Clothing > Clothing Tops > T-Shirts' }
+    expect(pickTaxonomyNode([fan, sport, tee], 'T-shirts')?.id).toBe('t')
+  })
+
+  it('prefers an exact name match', () => {
+    const other = { id: 'o', name: 'Kurtas', fullName: 'X > Kurtas' }
+    expect(pickTaxonomyNode([other, adult], 'Kurtas & Kurta Sets')?.id).toBe('a')
   })
 })
 

@@ -1,6 +1,7 @@
 import type { CollectionMetafieldDef } from '@/lib/collection-metafields'
 import type { RuleInput } from '@/lib/collection-rules'
 import { rgbToHex } from '@/lib/color'
+import { pickTaxonomyNode } from '@/lib/taxonomy-pick'
 
 const MAX_RETRIES = 5
 const sleep = (ms: number) => new Promise(r => setTimeout(r, ms))
@@ -258,11 +259,11 @@ export class ShopifyClient {
     const key = search.trim().toLowerCase()
     if (this.taxonomyCache.has(key)) return this.taxonomyCache.get(key)!
     try {
-      const data = await this.graphql<{ taxonomy: { categories: { edges: { node: { id: string } }[] } } }>(
-        `query SearchTax($q: String!) { taxonomy { categories(first: 5, search: $q) { edges { node { id name fullName } } } } }`,
+      const data = await this.graphql<{ taxonomy: { categories: { edges: { node: { id: string; name: string; fullName: string } }[] } } }>(
+        `query SearchTax($q: String!) { taxonomy { categories(first: 10, search: $q) { edges { node { id name fullName } } } } }`,
         { q: search },
       )
-      const gid = data.taxonomy.categories.edges[0]?.node.id ?? null
+      const gid = pickTaxonomyNode(data.taxonomy.categories.edges.map(e => e.node), search)?.id ?? null
       this.taxonomyCache.set(key, gid)
       return gid
     } catch {

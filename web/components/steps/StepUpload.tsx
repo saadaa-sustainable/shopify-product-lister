@@ -9,7 +9,7 @@ import { Panel } from '@/components/kit';
 import PreviewTable from '@/components/steps/PreviewTable';
 import { enrichRule, productTypeFromTitle, suggestTags } from '@/lib/enrichment';
 import type { EnrichResult } from '@/lib/enrichment';
-import { DEFAULT_TEMPLATE_SUFFIX } from '@/lib/product-payload';
+import { DEFAULT_TEMPLATE_SUFFIX, rowColour } from '@/lib/product-payload';
 import { loadTaxonomyIndex, type TaxonomyIndex } from '@/lib/taxonomy-index';
 import { motion, AnimatePresence } from 'framer-motion';
 import { AlertCircle } from 'lucide-react';
@@ -72,7 +72,7 @@ export default function StepUpload() {
     const title = row.product_name?.trim() ?? '';
     return {
       ...row,
-      product_type: productTypeFromTitle(title) || (row.product_type ?? ''),
+      product_type: productTypeFromTitle(title, rowColour(row)) || (row.product_type ?? ''),
       tags: suggestTags(title, row.tags ?? '', enriched[title], row.fit ?? '', taxonomy).join(', '),
       theme_template: state.templateSuffixes[i] ?? DEFAULT_TEMPLATE_SUFFIX,
     };

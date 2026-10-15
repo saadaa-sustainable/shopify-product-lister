@@ -20,7 +20,7 @@ export async function POST(req: NextRequest) {
         max_tokens: 120,
         system: `You are a product catalog assistant for a fashion brand.
 Given a product title, reply with EXACTLY ONE line of compact JSON (no markdown) with:
-  category — Shopify-style category e.g. "T-shirts", "Polo Shirts", "Hoodies & Sweatshirts", "Pants", "Shorts", "Tops", "Skirts", "Dresses", "Tunics"
+  category — Shopify-style category e.g. "T-shirts", "Polo Shirts", "Hoodies & Sweatshirts", "Pants", "Shorts", "Tops", "Skirts", "Dresses", "Kurtas & Kurta Sets"
   wear_type — "Topwear" or "Bottomwear"
   gender    — "Men", "Women", "Unisex", or ""`,
         messages: [{ role: 'user', content: `Product title: ${title}` }],

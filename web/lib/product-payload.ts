@@ -7,6 +7,11 @@ function safeStr(val: string | undefined, fallback = ''): string {
   return s === 'nan' || s === 'NaN' ? fallback : s
 }
 
+/** The row's swatch colour name (same columns sku-generator reads). */
+export function rowColour(row: ProductRow): string {
+  return safeStr(row['metafield_custom.product_variant_name'] ?? row['metafield_custom_product_variant_name'])
+}
+
 function toGrams(value: number): number {
   if (value <= 0) return 0
   return value < 10 ? value * 1000 : value
@@ -177,7 +182,7 @@ export function buildProductPayload(
     body_html: plaintextToHtml(description),
     // product_type is the title minus its colour ("Men Black Cotton Pant" ->
     // "Men Cotton Pant"); the sheet column and the AI category are fallbacks.
-    product_type: productTypeFromTitle(title) || productType || suggestedCategory,
+    product_type: productTypeFromTitle(title, rowColour(row)) || productType || suggestedCategory,
     tags: enrichedTags.join(', '),
     status: 'draft',
     template_suffix: templateSuffix,

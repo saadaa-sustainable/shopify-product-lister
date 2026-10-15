@@ -37,7 +37,8 @@ export function categoryRule(title: string): string | null {
   if (['hoodie','sweatshirt'].some(k => low.includes(k))) return 'Hoodies & Sweatshirts'
   // Garment nouns first: "Short Kurta" and "Short Dress" describe a length, so
   // testing for "short" before them would file both under Shorts.
-  if (['kurta','kurti'].some(k => low.includes(k))) return 'Tunics'
+  // The store files kurtas under "Kurtas & Kurta Sets"; "Tunics" matched Baby & Children's Tunics.
+  if (['kurta','kurti'].some(k => low.includes(k))) return 'Kurtas & Kurta Sets'
   if (low.includes('dress')) return 'Dresses'
   if (low.includes('shirt')) return 'Shirts'
   if (['top','camisole','tank','blouse'].some(k => low.includes(k))) return 'Tops'
@@ -101,20 +102,30 @@ const COLOUR_WORDS = [
   'blush', 'rose', 'salmon', 'blue', 'navy', 'indigo', 'beige', 'khakhi', 'khaki',
   'sand', 'taupe', 'brown', 'coffee', 'tan', 'maroon', 'wine', 'burgundy', 'yellow',
   'mustard', 'purple', 'lilac', 'lavender', 'red', 'cream', 'peach', 'teal', 'charcoal',
+  // Shade words from the store's swatch names. Without them "Dark Brown" left
+  // "Dark" and "Germen Grey" left "Germen" in the type (SMFHK, 2026-09-22).
+  'dark', 'light', 'deep', 'pale', 'german', 'germen', 'mint', 'mocha', 'mousse', 'cement',
+  'peacock', 'raspberry', 'jade', 'fawn', 'mesa', 'midnight', 'brinjal', 'turquoise',
+  'english', 'hot', 'mango', 'slate', 'powder', 'forest',
 ]
+
+const wordRe = (w: string) => new RegExp(`\\s${w.trim().replace(/[.*+?^${}()|[\]\\]/g, '\\$&')}\\s`, 'gi')
 
 /**
  * product_type is the title with the colour taken out:
  *   "Men Black Cotton Pant"  -> "Men Cotton Pant"
  *   "Women Salmon Pink Airy Linen Short Kurta" -> "Women Airy Linen Short Kurta"
+ * `colour` is the row's own colour name (swatch name column); it goes first, whole
+ * and word by word, so a shade missing from the word list never stays in the type.
  * Returns '' for a blank title so callers can fall back to their own default.
  */
-export function productTypeFromTitle(title: string): string {
+export function productTypeFromTitle(title: string, colour = ''): string {
   let out = ' ' + title.trim() + ' '
   if (!out.trim()) return ''
-  for (const colour of COLOUR_WORDS) {
+  const own = colour.trim() ? [colour, ...colour.trim().split(/\s+/)] : []
+  for (const c of [...own, ...COLOUR_WORDS]) {
     // Word-bounded so "Tan" never eats the "tan" inside "Tank".
-    out = out.replace(new RegExp(`\\s${colour.replace(/[.*+?^${}()|[\]\\]/g, '\\$&')}\\s`, 'gi'), ' ')
+    out = out.replace(wordRe(c), ' ')
   }
   return out.replace(/\s+/g, ' ').trim()
 }
