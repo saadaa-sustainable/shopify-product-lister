@@ -20,6 +20,7 @@ import { type Countdown } from '@/lib/countdowns'
 import { Glyph, PageHero, StickyTabs, type GlyphKind } from '@/components/kit'
 import { HistoryButton } from '@/components/history/HistoryButton'
 import { cdnImg } from '@/lib/cdn'
+import LaunchTagsPanel from '@/components/launch-tags/LaunchTagsPanel'
 import '@/components/g2/g2.css'
 
 type CdRow = Countdown & { page: string }
@@ -78,11 +79,12 @@ const MAX_ROWS = 10
 /** Hero art: one real product, its launch price (live, or the last one applied) vs its real price. */
 interface HeroSample { p: TaggedProduct; tag: string; price: string | null; cmp: string | null; live: boolean }
 
-type MainView = 'tool' | 'checklist' | 'code' | 'surfaces' | 'countdown'
+type MainView = 'tool' | 'checklist' | 'code' | 'surfaces' | 'countdown' | 'launch-tags'
 const MAIN_TABS: [MainView, string, GlyphKind][] = [
   ['tool', 'Pricing tool', 'tag'],
   ['checklist', 'Pre-launch checklist', 'clipboard'],
   ['countdown', 'Countdown', 'alarm'],
+  ['launch-tags', 'Launch tags', 'calendar'],
   ['surfaces', 'Templates', 'layers'],
   ['code', 'Theme changes', 'log'],
 ]
@@ -266,7 +268,11 @@ function PrelaunchPricingScreen() {
   // The active tab lives in the URL, so refresh, Back and the sidebar link all land on the tab
   // you were on rather than snapping to the first one.
   const [viewParam, setView] = useUrlParam('view', 'tool')
-  const view = (['tool', 'checklist', 'code', 'surfaces', 'countdown'].includes(viewParam) ? viewParam : 'tool') as 'tool' | 'checklist' | 'code' | 'surfaces' | 'countdown'
+  const view = (MAIN_TABS.some(([id]) => id === viewParam) ? viewParam : 'tool') as MainView
+  // Style code just taken out of pre-launch: offer its launch-list entry (order tag + NEW LAUNCH label).
+  const [launchOffer, setLaunchOffer] = useState<string | null>(null)
+  const [launchPrefill, setLaunchPrefill] = useState<string[] | null>(null)
+  const clearPrefill = useCallback(() => setLaunchPrefill(null), [])
   const [surfaces, setSurfaces] = useState<SurfaceRow[] | null>(null)
   const [surfaceMeta, setSurfaceMeta] = useState<{ theme: string; liveCount: number; total: number } | null>(null)
   const [surfacesBusy, setSurfacesBusy] = useState(false)
@@ -604,6 +610,7 @@ function PrelaunchPricingScreen() {
           : action === 'default-template' ? `${tag}: ${json.count} product(s) back on the default template`
           : `${tag}: pre-launch ended on ${json.count} product(s)`,
         { tone: 'success' })
+      if (action === 'end-prelaunch' && STYLE_TAG.test(tag)) setLaunchOffer(tag.toUpperCase())
       await loadChecklist()
       loadHistory()
     } catch (e) {
@@ -736,6 +743,22 @@ function PrelaunchPricingScreen() {
                 {checkBusy ? <Spinner /> : <RotateCcw className="h-3.5 w-3.5" aria-hidden="true" />} Re-check
               </button>
             </div>
+
+            {launchOffer && (
+              <div className="flex flex-wrap items-center justify-between gap-3 rounded-xl border border-[var(--k-y-line)] bg-[var(--k-cream-3)] px-4 py-3 text-sm">
+                <p>
+                  <Rocket className="mr-1.5 inline h-4 w-4" aria-hidden="true" />
+                  <span className="font-mono font-bold">{launchOffer}</span> is launched. Add it to the launch list so its orders get
+                  the launch tag for 30 days and the product photo shows <b>NEW LAUNCH</b> for 7?
+                </p>
+                <div className="flex gap-2">
+                  <Button variant="ghost" size="sm" onClick={() => setLaunchOffer(null)}>Not now</Button>
+                  <Button size="sm" onClick={() => { setLaunchPrefill([launchOffer]); setLaunchOffer(null); setView('launch-tags') }}>
+                    Add to launch tags
+                  </Button>
+                </div>
+              </div>
+            )}
 
             {checkCounts && (
               <div className="grid grid-cols-2 gap-3 sm:grid-cols-4">
@@ -1225,6 +1248,8 @@ function PrelaunchPricingScreen() {
           )}
         </section>
       )}
+
+      {view === 'launch-tags' && <LaunchTagsPanel prefill={launchPrefill} onPrefillUsed={clearPrefill} />}
 
       {view === 'countdown' && (
         <section className="space-y-4">

@@ -5,7 +5,7 @@
 import { MASTER_CHANGELOG_TAB, masterChangelogSheetId } from '@/lib/website-changelog'
 
 /** Lister-only or not-yet-visible actions: they stay in the Lister's own change_log tab. */
-const SKIP = /^(signed in|invite resent|member (invited|updated|removed)|upload row retried|product upload|image (uploaded|deleted)|images? (reordered|renamed)|bundle created|size chart \S+ (saved as draft|duplicated|unpublished)|sagun gift card|gift card program)/i
+const SKIP = /^(signed in|invite resent|member (invited|updated|removed)|upload row retried|product upload|image (uploaded|deleted)|images? (reordered|renamed)|bundle created|size chart \S+ (saved as draft|duplicated|unpublished)|sagun gift card|gift card program|launch orders tagged)/i
 
 export function isSiteChange(action: string): boolean {
   return !SKIP.test(action.trim())
