@@ -2,6 +2,7 @@ import { cdnImg } from '@/lib/cdn'
 import { nextRun } from '@/lib/subpage-text'
 import type { JobRunRow } from '@/lib/lister-db'
 import type { ColourMove, PageDiff } from '@/lib/subpage-snapshots'
+import type { SnapDiff } from '@/lib/dhv2-home-snap'
 
 /** Pure view helpers for the Nightly jobs page and the Home "Tonight" panel: job_runs rows and
  *  their summaries (whatever each task route answered) → the lines, pills and squares on screen. */
@@ -54,6 +55,11 @@ export const TASK_META: Record<string, TaskMeta> = {
     title: '₹5,000+ customer tables', short: '₹5,000+ customers',
     does: 'Reads the orders updated since the last run and refreshes the ₹5,000+ customers tables: totals without cancelled, RTO and refunded orders, and customers newly over ₹5,000. 200 s budget per night; the next night continues where this one stopped.',
     writes: 'Lister DB gift_card_customers + gift_card_customer_orders (nothing in Shopify)',
+  },
+  'nightly.dhv2_snapshots': {
+    title: 'Dhanteras page snapshots', short: 'Dhanteras snapshots',
+    does: 'Re-ranks the Dhanteras home shop tabs (one card per style: full size run, best seller, stock, no colour twice) and the Pick Any bundles, and writes the snapshot the page reads instead of live API calls.',
+    writes: 'assets/dhv2-home-snap.json + snippets/dhv2-home-first.liquid (DHV2_THEME_ID theme)',
   },
   'nightly.ab_stock_sync': {
     title: 'A/B test copies stock', short: 'A/B copies stock',
@@ -200,6 +206,11 @@ export function taskLine(key: string, summary: unknown, state: RunState, error?:
       if (o === null) return 'Done'
       return [`${n(o)} orders`, `${n(c ?? 0)} customers updated`, a && `${n(a)} new over ₹5,000`, s.done === false && 'continues tomorrow'].filter(Boolean).join(' · ')
     }
+    case 'nightly.dhv2_snapshots': {
+      const pages = arr(s.pages).map(obj)
+      if (!pages.length) return 'Done'
+      return pages.map(p => `${String(p.title ?? 'Page').replace(/\s*\(.*\)$/, '')}: ${plural(Object.values(obj(p.counts)).reduce<number>((k, v) => k + (num(v) ?? 0), 0), 'card')}`).join(' · ') + ' published'
+    }
     case 'nightly.ab_stock_sync':
     case 'nightly.ab-stock-sync': {   // old key (renamed 2026-10-07); its jobs row goes in phase 2
       const c = num(s.copies), u = num(s.updated)
@@ -242,46 +253,50 @@ export function nextRunIST(now: Date): string {
 const WORDS = ['no', 'one', 'two', 'three', 'four', 'five', 'six', 'seven', 'eight', 'nine', 'ten']
 export const numberWord = (k: number) => WORDS[k] ?? String(k)
 
-// ── What changed (sub-pages summary.diffs) ───────────────────────────────────────────────────
+// ── What changed (summary.diffs of the sub-pages and page-snapshot tasks) ───────────────────
 
-export interface MoveView { key: string; img: string; colour: string; style: string; from: number; to: number; up: boolean }
+/** `was` = the colour this card showed before (a page-snapshot card that changed colour, not place). */
+export interface MoveView { key: string; img: string; colour: string; style: string; from: number; to: number; up: boolean; was?: string }
 export interface GroupView { who: string; sub: string; moves: MoveView[] }
 export interface PageView { title: string; tag: string; tone: 'warn' | 'bad'; count: string; groups: GroupView[]; removed: string[] }
 export interface ChangedView { moved: number; pages: PageView[]; left: number; same: string[] }
 
 const WHO: Record<string, string> = { women: 'Women', men: 'Men' }
 
-/** null when the summary carries no diffs (failed run, cut off, or an older run). */
-export function whatChanged(summary: unknown): ChangedView | null {
-  const diffs = arr(obj(summary).diffs) as PageDiff[]
+/** One block per page from every summary given, in order; null when none carries diffs (failed run,
+ *  cut off, or an older run). Sub-page diffs (PageDiff) group by gender, page-snapshot diffs
+ *  (SnapDiff) by tab — `gender` is then the tab's label. */
+export function whatChanged(...summaries: unknown[]): ChangedView | null {
+  const diffs = summaries.flatMap(s => arr(obj(s).diffs)) as (PageDiff | SnapDiff)[]
   if (!diffs.length) return null
   const pages: PageView[] = []
   const same: string[] = []
   let moved = 0, left = 0
   for (const d of diffs) {
-    const genders = arr(d.genders) as PageDiff['genders']
+    const genders = arr(d.genders) as { gender: string; count: number; reordered: boolean; subline: string; moves: (ColourMove & { was?: string })[] }[]
     const moves = genders.reduce((k, g) => k + arr(g.moves).length, 0)
     const reordered = genders.some(g => g.reordered)
     const removed = arr(d.removed).map(String), added = arr(d.added).length
-    const title = String(d.page?.title ?? 'Page')
+    const title = String(d.page?.title ?? 'Page'), unit = ('unit' in d && d.unit) || 'colour'
     moved += moves
     left += removed.length
     if (!d.error && !moves && !reordered && !removed.length && !added) {
-      same.push(`${title} · ${plural(num(d.afterCount) ?? 0, 'colour')} checked`)
+      same.push(`${title} · ${plural(num(d.afterCount) ?? 0, unit)} checked`)
       continue
     }
     const tag = d.error ? 'Not published'
-      : [reordered && 'Styles reorder', moves && `${plural(moves, 'colour')} moved`].filter(Boolean).join(' + ')
+      : [reordered && 'Styles reorder', moves && `${plural(moves, unit)} moved`].filter(Boolean).join(' + ')
         || [removed.length && `${n(removed.length)} left`, added && `${n(added)} new`].filter(Boolean).join(' · ')
     pages.push({
       title, tag,
       tone: d.error ? 'bad' : 'warn',
-      count: d.beforeCount === d.afterCount ? plural(d.afterCount, 'colour') : `${n(d.beforeCount)} → ${plural(d.afterCount, 'colour')}`,
+      count: d.beforeCount === d.afterCount ? plural(d.afterCount, unit) : `${n(d.beforeCount)} → ${plural(d.afterCount, unit)}`,
       groups: d.error ? [{ who: 'Refused', sub: d.error, moves: [] }] : genders.filter(g => g.count || arr(g.moves).length).map(g => ({
         who: WHO[g.gender] ?? g.gender,
         sub: g.subline,
-        moves: (arr(g.moves) as ColourMove[]).map(m => ({
+        moves: (arr(g.moves) as (ColourMove & { was?: string })[]).map(m => ({
           key: `${m.id}:${m.style}`, img: cdnImg(m.img, 52, 2.5), colour: m.colour, style: m.style, from: m.from, to: m.to, up: m.to < m.from,
+          ...(m.was ? { was: m.was } : {}),
         })),
       })),
       removed,
