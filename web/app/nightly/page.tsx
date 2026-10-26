@@ -33,7 +33,9 @@ export default async function NightlyPage() {
   const runOf = (key: string) => tasks.find(x => x.key === key)?.run ?? null
   const loox = runOf('nightly.loox_reviews')?.summary as Record<string, unknown> | undefined
   const subRun = runOf('nightly.subpages')
-  const changed = whatChanged(subRun?.summary)
+  const dhRun = runOf('nightly.dhv2_snapshots')
+  const subChanged = whatChanged(subRun?.summary)
+  const changed = whatChanged(subRun?.summary, dhRun?.summary)
   const tabsRun = runOf('nightly.most_loved_tabs')
   const discRun = runOf('nightly.discover_map')
   const word = numberWord(tasks.length || kids.length)
@@ -43,7 +45,7 @@ export default async function NightlyPage() {
     { value: <span style={{ color: okCount === kids.length ? 'var(--k-green)' : 'var(--k-rust)' }}>{okCount} / {kids.length}</span>, label: 'tasks OK' },
     { value: `${runSeconds(latest.run, t)} s`, label: `of ${LIMIT_S} s limit` },
     { value: num(loox?.products) !== null ? `${n(num(loox?.products)!)} / ${n(num(loox?.activeProducts) ?? 0)}` : '—', label: 'Loox products this run' },
-    { value: changed ? n(changed.moved) : '—', label: 'colours moved on Shop All pages' },
+    { value: subChanged ? n(subChanged.moved) : '—', label: 'colours moved on Shop All pages' },
   ] : []
 
   return (
@@ -163,7 +165,7 @@ export default async function NightlyPage() {
 
       {/* ── What changed ── */}
       <Panel id="changed" className="scroll-mt-16" title="What changed on the store · last run"
-        actions={subRun && <span className="k-ps hidden text-right @min-[760px]:inline">{istStamp(subRun.started_at)} · Shop All pages re-ranked by 30-day sales + live stock</span>}>
+        actions={(subRun || dhRun) && <span className="k-ps hidden text-right @min-[760px]:inline">{istStamp((subRun ?? dhRun)!.started_at)} · {[subRun && 'Shop All pages re-ranked by 30-day sales + live stock', dhRun && 'Dhanteras page snapshots'].filter(Boolean).join(' · ')}</span>}>
         {changed ? <>
           <div className="mb-3.5 flex flex-wrap gap-2">
             {[[changed.moved, 'colours moved'], [changed.pages.length, 'pages changed'], [changed.left, 'products left a page'], [changed.same.length, 'pages unchanged']].map(([k, w]) => (
@@ -195,9 +197,12 @@ export default async function NightlyPage() {
                             <span className="flex min-w-0 flex-col gap-0.5">
                               <b className="truncate text-[13px]">{m.colour}</b>
                               <span className="k-ps truncate">{m.style}</span>
-                              <span className="[font-family:var(--k-mono)] text-[12px] font-medium" style={{ color: m.up ? 'var(--k-green)' : '#B23A2F' }}>
-                                #{m.from} → #{m.to} <span aria-hidden="true">{m.up ? '▲' : '▼'}</span><span className="sr-only">{m.up ? 'up' : 'down'}</span>
-                              </span>
+                              {m.from !== m.to && (
+                                <span className="[font-family:var(--k-mono)] text-[12px] font-medium" style={{ color: m.up ? 'var(--k-green)' : '#B23A2F' }}>
+                                  #{m.from} → #{m.to} <span aria-hidden="true">{m.up ? '▲' : '▼'}</span><span className="sr-only">{m.up ? 'up' : 'down'}</span>
+                                </span>
+                              )}
+                              {m.was && <span className="truncate text-[12px] text-[var(--k-ink-3)]">was {m.was}{m.from === m.to ? ` · #${m.to}` : ''}</span>}
                             </span>
                           </li>
                         ))}
@@ -223,7 +228,7 @@ export default async function NightlyPage() {
             )}
           </div>
         </> : (
-          <Status tone="muted">{subRun ? 'The last sub-page run left no page-by-page result' : 'No sub-page run recorded yet'}</Status>
+          <Status tone="muted">{subRun || dhRun ? 'The last run left no page-by-page result' : 'No sub-page run recorded yet'}</Status>
         )}
         {latest && (
           <div className="mt-3 grid grid-cols-[minmax(0,1fr)] gap-2 @min-[640px]:grid-cols-3">
