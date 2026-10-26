@@ -5,6 +5,7 @@ import { logChange } from '@/lib/change-log'
 import { readThemeFiles, writeThemeFile } from '@/lib/theme-file'
 import { runIdFrom } from '@/lib/nightly-tasks'
 import { buildDhv2Home, type ReadThemeFile, type SnapDiff, type ThemeSnapshot } from '@/lib/dhv2-home-snap'
+import { buildDhv2Diwali } from '@/lib/dhv2-diwali-first'
 
 export const runtime = 'nodejs'
 export const maxDuration = 300
@@ -24,8 +25,7 @@ export const maxDuration = 300
  */
 const SNAPSHOTS: { title: string; build: (readFile: ReadThemeFile) => Promise<ThemeSnapshot> }[] = [
   { title: 'Home · Shop tabs (Dhanteras)', build: buildDhv2Home },
-  // Diwali Special page snapshot goes here once its format is final: a builder in lib/ that returns
-  // { files, counts, diff } like buildDhv2Home. Its page must keep a live fallback too.
+  { title: 'Diwali Special · first row (Dhanteras)', build: readFile => buildDhv2Diwali(readFile) },
 ]
 
 export async function POST(req: Request) {
