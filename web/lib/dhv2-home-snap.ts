@@ -317,7 +317,8 @@ export async function buildDhv2Home(readFile: ReadThemeFile): Promise<ThemeSnaps
   if (!counts['women|0'] || Object.values(counts).some(c => c === 0)) throw new Error(`Empty list — refusing to publish: ${JSON.stringify(counts)}`)
 
   const bar = tabs.women.map((t, i) => '<button type="button" role="tab" class="dhs-tab' + (i === 0 ? ' is-active' : '') + '" data-i="' + i + '">' + esc(t.label) + '</button>').join('')
-  const ssr = lists['women|0'].slice(0, 6).map(p => card(p, p.b!)).join('')
+  // first 3 cards carry BEST SELLER, same as badgeAt() in dhv2-home-shop.js (a NEW badge wins)
+  const ssr = lists['women|0'].slice(0, 6).map((p, i) => card(p, p.b || (i < 3 ? 'BEST SELLER' : ''))).join('')
   const snippet = `{%- comment -%} GENERATED ${new Date(t0).toISOString()} by Product Lister (web/lib/dhv2-home-snap.ts, nightly) — WOMEN tab bar + first 6 WOMEN · Top Wear cards for sections/dhv2-home-shop.liquid (same ranking as assets/dhv2-home-snap.json). Do not edit by hand. {%- endcomment -%}\n`
     + `{%- if part == 'bar' -%}${bar}{%- else -%}${ssr}{%- endif -%}\n`
 
