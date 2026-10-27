@@ -29,6 +29,8 @@ export const maxDuration = 300
  *     GoKwik freebie line, and deactivates it on orders cancelled / refunded since (lib/sagun-gift-cards).
  *  8. gift-card-customers — keeps the "₹5,000+ customers" tables (gift_card_customers + orders) current from the
  *     orders updated since the last sweep; 200 s budget, the next night carries on (lib/lifetime-gift-cards).
+ * 10. customer-count `publish` — writes shop custom.customer_count (customers with 1+ order) for the storefront's
+ *     "X customers" messaging.
  *  9. dhv2-snapshot `publish` — rebuilds the Dhanteras v2 home tabs snapshot (assets/dhv2-home-snap.json +
  *     snippets/dhv2-home-first.liquid) on DHV2_THEME_ID, so its ranking and stock are never a day old.
  *     More page snapshots (Diwali Special) join that endpoint's list, not this one.
@@ -96,7 +98,7 @@ export async function GET(req: Request) {
     return result
   }
 
-  const [sizeCharts, tabs, discover, reviews, subpages, brokenInventory, sagunGiftCards, giftCardCustomers, dhv2Snapshots] = await Promise.all([
+  const [sizeCharts, tabs, discover, reviews, subpages, brokenInventory, sagunGiftCards, giftCardCustomers, dhv2Snapshots, customerCount] = await Promise.all([
     tracked('size_charts', id => run('/api/shopify/size-charts', 'reapply', id)),
     tracked('most_loved_tabs', id => run('/api/shopify/most-loved-tabs', 'publish', id)),
     tracked('discover_map', id => run('/api/shopify/discover-map', 'publish', id)),
@@ -106,11 +108,12 @@ export async function GET(req: Request) {
     tracked('sagun_gift_cards', id => run('/api/cron/sagun-gift-cards', 'run', id)),
     tracked('gift_card_customers', id => run('/api/cron/gift-card-customers', 'run', id)),
     tracked('dhv2_snapshots', id => run('/api/shopify/dhv2-snapshot', 'publish', id)),
+    tracked('customer_count', id => run('/api/shopify/customer-count', 'publish', id)),
   ])
   // After the others (so it copies tonight's settled stock), inside the same abort budget.
   const abStockSync = await tracked('ab_stock_sync', id => run('/api/shopify/ab-copies', 'sync', id, Math.max(1000, TASK_TIMEOUT_MS - (Date.now() - t0))))
 
-  const tasks = { size_charts: sizeCharts, most_loved_tabs: tabs, discover_map: discover, loox_reviews: reviews, subpages, broken_inventory: brokenInventory, sagun_gift_cards: sagunGiftCards, gift_card_customers: giftCardCustomers, dhv2_snapshots: dhv2Snapshots, ab_stock_sync: abStockSync }
+  const tasks = { size_charts: sizeCharts, most_loved_tabs: tabs, discover_map: discover, loox_reviews: reviews, subpages, broken_inventory: brokenInventory, sagun_gift_cards: sagunGiftCards, gift_card_customers: giftCardCustomers, dhv2_snapshots: dhv2Snapshots, customer_count: customerCount, ab_stock_sync: abStockSync }
   const failed = Object.entries(tasks).filter(([, r]) => !r.ok)
   const allOk = failed.length === 0
   await finishRun(nightlyId, {
@@ -128,5 +131,5 @@ export async function GET(req: Request) {
     )
     if (!sent) console.error('[nightly] failure alert email was not sent (GOOGLE_APPS_SCRIPT_EMAIL_URL unset or send failed)')
   }
-  return NextResponse.json({ ranAt: new Date().toISOString(), sizeCharts, tabs, discover, reviews, subpages, brokenInventory, sagunGiftCards, giftCardCustomers, dhv2Snapshots, abStockSync }, { status: allOk ? 200 : 502 })
+  return NextResponse.json({ ranAt: new Date().toISOString(), sizeCharts, tabs, discover, reviews, subpages, brokenInventory, sagunGiftCards, giftCardCustomers, dhv2Snapshots, customerCount, abStockSync }, { status: allOk ? 200 : 502 })
 }

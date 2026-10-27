@@ -61,6 +61,11 @@ export const TASK_META: Record<string, TaskMeta> = {
     does: 'Re-ranks the Dhanteras home shop tabs (one card per style: full size run, best seller, stock, no colour twice) and the Pick Any bundles, and writes the snapshot the page reads instead of live API calls.',
     writes: 'assets/dhv2-home-snap.json + snippets/dhv2-home-first.liquid (DHV2_THEME_ID theme)',
   },
+  'nightly.customer_count': {
+    title: 'Customer count', short: 'Customer count',
+    does: 'Counts the customers with at least one order and stores it for the site\'s "X customers" messaging (header strip, ticker, cart, offer banner, stats). A drop of more than 10% is refused as a bad read.',
+    writes: 'shop metafield custom.customer_count',
+  },
   'nightly.ab_stock_sync': {
     title: 'A/B test copies stock', short: 'A/B copies stock',
     does: 'Runs after the other tasks: copies each original’s per-size stock onto its hidden A/B test copy (the -2 product), so B never sells what A does not have.',
