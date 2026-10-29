@@ -64,7 +64,7 @@ export interface ProductChartHit { id: string; title: string; image: string | nu
 export type Conflict = { id: string; title: string; chartId: string; chartName: string; adminUrl: string | null }
 export type Matched = { count: number; products: ProductLite[]; conflicts: Conflict[]; sizes?: string[] }
 export type Overlap = { id: string; name: string; rule: string }
-export type DriftReport = { count: number; products: { id: string; title: string; chartId: string; reason: string }[] }
+export type DriftReport = { count: number; products: { id: string; title: string; chartId: string; reason: string; adminUrl?: string | null }[]; kind?: 'drift' | 'wrong-chart' }
 
 export type Busy = null | 'save' | 'publish' | 'apply' | 'delete' | 'drift' | 'resync' | 'duplicate' | 'unpublish'
 export type StatusFilter = 'all' | 'draft' | 'assigned' | 'unassigned' | 'deleted'

@@ -252,7 +252,13 @@ function SizeChartsScreen() {
 
   const reapply = () => setConfirmWrite({
     title: 'Re-apply every chart\'s conditions now?', detail: 'Runs what the nightly job does: products with no chart that match a chart\'s conditions get it, and stale copies are refreshed. Nothing is taken off a chart it already has.',
-    run: run('apply', async () => { const j = await post<{ productsUpdated: number }>({ action: 'reapply' }); return j.productsUpdated ? `${plural(j.productsUpdated, 'product')} updated` : 'Everything already matched its conditions' }, 'Re-apply failed'),
+    run: run('apply', async () => {
+      const j = await post<{ productsUpdated: number; flaggedCount?: number; flagged?: DriftReport['products'] }>({ action: 'reapply' })
+      /* Products whose chart id points at a different chart are never moved automatically — list them so someone decides. */
+      if (j.flaggedCount) setDrift({ count: j.flaggedCount, products: j.flagged ?? [], kind: 'wrong-chart' })
+      const done = j.productsUpdated ? `${plural(j.productsUpdated, 'product')} updated` : 'Everything already matched its conditions'
+      return j.flaggedCount ? `${done} · ${plural(j.flaggedCount, 'product')} carry another chart — see the list` : done
+    }, 'Re-apply failed'),
   })
 
   const showUncovered = async () => {
