@@ -780,6 +780,8 @@ export async function POST(req: Request) {
 
     const writes: { ownerId: string; namespace: string; key: string; type: string; value: string }[] = []
     const touched: string[] = []
+    const flagged: { id: string; title: string; chartId: string; reason: string }[] = []
+    const flaggedIds = new Set<string>()
     for (const [chartId, chart] of Object.entries(charts)) {
       const rules = (chart as ChartTable).rules ?? []
       if (!rules.length) continue
@@ -788,8 +790,19 @@ export async function POST(req: Request) {
       for (const p of matched) {
         const now = current.get(p.id)
         if (!now) continue
-        /* Never steal a product from a chart someone assigned by hand or by another rule. */
-        if (now.chartId && now.chartId !== chartId) continue
+        /* Never steal a product from a chart someone assigned by hand or by another rule —
+           but say so: a stale id from an old Kiwi chart can point at an unrelated chart (29 Oct 2026:
+           men linen pants carried the "Women Linen Blend Waist Coat" id) and would otherwise stay wrong. */
+        if (now.chartId && now.chartId !== chartId) {
+          if (!flaggedIds.has(p.id)) {
+            flaggedIds.add(p.id)
+            const carried = charts[now.chartId] as ChartTable | undefined
+            flagged.push({ id: p.id, title: p.title, chartId: now.chartId,
+              reason: carried ? `matches "${(chart as ChartTable).name ?? chartId}" (${chartId}) but carries "${carried.name ?? now.chartId}" (${now.chartId})`
+                              : `matches "${(chart as ChartTable).name ?? chartId}" (${chartId}) but carries ${now.chartId}, which is not in the chart file` })
+          }
+          continue
+        }
         if (!now.chartId) {
           writes.push({ ownerId: p.id, namespace: 'custom', key: 'data_sizing_id_kiwi', type: 'multi_line_text_field', value: chartId })
         }
@@ -802,7 +815,9 @@ export async function POST(req: Request) {
     await setProductMetafields(client, writes)
     const n = new Set(touched).size
     if (n) void logChange(user.name, user.role, 'Size charts re-applied', `${n} products updated from stored conditions`, { runId: runIdFrom(req) })
-    return NextResponse.json({ ok: true, productsUpdated: n, writes: writes.length })
+    if (flagged.length) void logChange(user.name, user.role, 'Size charts: products on another chart',
+      `${flagged.length} products match a chart's conditions but carry a different chart id — ${flagged.slice(0, 5).map(f => f.title).join(', ')}${flagged.length > 5 ? '…' : ''}`, { runId: runIdFrom(req) })
+    return NextResponse.json({ ok: true, productsUpdated: n, writes: writes.length, flaggedCount: flagged.length, flagged: withAdmin(flagged).slice(0, 100) })
   }
 
   /* duplicate — a copy under a fresh id, left as a draft so it cannot go live by accident. */
