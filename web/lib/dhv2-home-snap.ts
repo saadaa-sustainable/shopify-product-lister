@@ -32,7 +32,7 @@ export interface SnapDiff { page: { title: string }; unit: 'card'; beforeCount: 
 export type ReadThemeFile = (filename: string) => Promise<string | null>
 
 type Gender = 'women' | 'men'
-interface Tab { label: string; kind: string; codes: Record<string, 1>; isNew: Record<string, 1>; match: string; va: string }
+interface Tab { label: string; kind: string; codes: Record<string, 1>; isNew: Record<string, 1>; match: string; va: string; extra?: string }
 interface Settings { women_collection: string; men_collection: string; limit: number; tabs: string }
 /* Card fields, in the order the page writes them — key order is what makes the JSON byte-identical. */
 export interface Card {
@@ -87,7 +87,7 @@ function parseTabs(cfg: string) {
       codes[k] = 1
       if ((p[1] || '').trim().toUpperCase() === 'NEW') isNew[k] = 1
     }
-    tabs[g].push({ label: f[1], kind: f[2], codes, isNew, match: (f[3] || '').toLowerCase(), va: f[4] || '' })
+    tabs[g].push({ label: f[1], kind: f[2], codes, isNew, match: (f[3] || '').toLowerCase(), va: f[4] || '', extra: f[2] === 'coll' ? '' : (f[5] || '').toLowerCase() })   // extra = a 2nd collection merged in (Winter Wear: unisex-shop-all)
   }
   return { tabs, best }
 }
@@ -149,7 +149,7 @@ function rankSort(a: Card, b: Card) {
 function families(list: Card[], limit: number): Card[] {
   const fam: Record<string, Card[]> = {}, used: Record<string, 1> = {}
   let order: string[] = []
-  for (const p of list) { if (!fam[p.sc!]) { fam[p.sc!] = []; order.push(p.sc!) } fam[p.sc!].push(p) }
+  for (const p of list) { const k = p.sc! + (/^unisex\s/i.test(p.t || '') ? '|u' : ''); if (!fam[k]) { fam[k] = []; order.push(k) } fam[k].push(p) }   // Unisex = its own card
   if (limit > 0) order = order.slice(0, limit)
   return order.map(k => {
     const arr = fam[k], pk = arr.find(p => !p.col || !used[p.col]) ?? arr[0]
@@ -160,20 +160,26 @@ function families(list: Card[], limit: number): Card[] {
 
 /** A Unisex product is left out when the list holds a Men / Women copy of the same style code for the
  *  gender shown (SUOST today; the winter styles once split) — = dhv2-home-shop.js pick(t, list, g). */
+const dedupe = (l: Card[]) => { const seen = new Set<string>(); return l.filter(p => (seen.has(p.h) ? false : (seen.add(p.h), true))) }
+
 export function pick(t: Tab, list: Card[], limit: number, g: string): Card[] {
   const codesOn = Object.keys(t.codes).length
   const gw = g === 'men' ? /^men\s/i : /^women\s/i
   const gCodes = new Set(list.filter(p => gw.test(p.t || '')).map(p => p.sc))
   const inTab = list.filter(p => {
     if (!(p.inv! > 0) || !p.ns) return false
-    if (/^unisex\s/i.test(p.t || '') && gCodes.has(p.sc)) return false
+    if (/^unisex\s/i.test(p.t || '') && gCodes.has(p.sc) && !t.extra) return false   // a tab with an extra collection keeps Unisex beside the gender copy
+    if (t.extra && (g === 'men' ? /^women\s/i : /^men\s/i).test(p.t || '')) return false   // the extra collection holds both genders' copies
+    if (t.kind === 'coll' && /bottom/i.test(t.label) && /sweatshirt|hoodie/i.test(p.pt + ' ' + p.t)) return false   // winter copies also sit in the bottoms collections
     if (t.kind === 'coll') return /dress/.test(t.match) || !/dress/i.test(p.pt)   // the tab's own collection = every family; dresses only on the Dresses tab
     if (t.kind === 'type') return p.pt.toLowerCase().includes(t.match)
     if (!codesOn) return false
     if (/dress/i.test(p.pt)) return false
     return !!t.codes[p.sc!] || p.tags!.some(x => t.codes[x])
   })
-  return families(inTab.sort(rankSort), limit)
+  inTab.sort(rankSort)
+  if (t.extra) inTab.sort((a, b) => (/^unisex\s/i.test(a.t || '') ? 1 : 0) - (/^unisex\s/i.test(b.t || '') ? 1 : 0))   // gender copies first, Unisex after
+  return families(inTab, limit)
 }
 
 /** = sections/pick-any-bundle-v2.liquid genderOf, title first. */
@@ -218,7 +224,7 @@ function card(p: Card, badge: string) {
   const off = p.cmp > p.price ? Math.round((p.cmp - p.price) / p.cmp * 100) : 0, r = p.r ?? 0, sibs = (p.sibs ?? []) as { h: string; img: string }[]
   let st = ''
   if (r > 0) for (let i = 1; i <= 5; i++) st += '<span' + (i <= Math.round(r) ? ' class="on"' : '') + '>' + STAR + '</span>'
-  const label = String(p.pt || p.t).replace(/^\s*(women|men|unisex)('s)?\s+/i, '')
+  const label = String(p.pt || p.t).replace(/^\s*(women|men)('s)?\s+/i, '')   // Unisex kept so it reads apart from the gender copy
   return '<a class="p-card" href="/products/' + encodeURIComponent(p.h) + '"' + (p.bundle ? '' : ' data-sc="' + esc(p.sc) + '" data-rank="' + p.rank + '" data-inv="' + p.inv + '"') + '>'
     + '<div class="p-img-box">' + (p.img ? '<div class="p-car"' + (sibs.length ? ' data-lazy="' + esc(sibs.map(q => q.h + '^' + cdn(q.img, 440)).join('|')) + '"' : '') + '><img src="' + esc(cdn(p.img, 440)) + '" loading="lazy" decoding="async" alt="' + esc(p.t) + '" width="440" height="587"></div>' : '')
     + (sibs.length ? '<span class="p-bar" aria-hidden="true"><span style="width:' + Math.round(100 / (sibs.length + 1)) + '%"></span></span>' : '')
@@ -297,7 +303,7 @@ export async function buildDhv2Home(readFile: ReadThemeFile): Promise<ThemeSnaps
   async function liveList(g: Gender, t: Tab, pk: number) {
     const list = t.kind === 'pick'
       ? (await pack(pk)).filter(p => p.g === g || p.g === 'both')
-      : pick(t, await coll(t.kind === 'coll' ? t.match : (g === 'men' ? st.men_collection : st.women_collection)), limit, g)
+      : pick(t, dedupe([...await coll(t.kind === 'coll' ? t.match : (g === 'men' ? st.men_collection : st.women_collection)), ...(t.extra ? await coll(t.extra) : [])]), limit, g)
     return list.map(p0 => {
       const p = { ...p0 }
       p.b = p.bundle ? '' : ((t.isNew[p.sc!] || (p.tags ?? []).some(x => t.isNew[x])) ? 'NEW' : (best[g] && (p.tags ?? []).includes(best[g]) ? 'BEST SELLER' : ''))

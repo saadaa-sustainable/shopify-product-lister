@@ -43,6 +43,21 @@ describe('dhv2 home snapshot pick', () => {
   })
   it('keeps the Unisex product when no copy exists for the gender shown', () => {
     const list = [tee('unisex-maroon-oversized-t-shirt', 'Unisex Maroon Oversized T-shirt'), tee('men-maroon-oversized-t-shirt', 'Men Maroon Oversized T-shirt')]
-    expect(pick(tab, list, 10, 'women').map(p => p.h)).toEqual(['unisex-maroon-oversized-t-shirt'])
+    expect(pick(tab, list, 10, 'women').map(p => p.h)).toContain('unisex-maroon-oversized-t-shirt')   // Unisex is its own card (not folded into the Men copy's family)
+  })
+  const sw = (h: string, t: string, sc: string, pt: string): Card => ({ h, t, pt, sc, inv: 10, ns: 5, rank: 0, img: 'x', price: 1, cmp: 2, sz: '' })
+  const winter = [
+    sw('women-maroon-zip-neck-sweatshirt', 'Women Maroon Zip Neck Sweatshirt', 'suzns', 'Women Zip Neck Sweatshirts'),
+    sw('men-maroon-zip-neck-sweatshirt', 'Men Maroon Zip Neck Sweatshirt', 'suzns', 'Men Zip Neck Sweatshirts'),
+    sw('unisex-black-zip-neck-sweatshirt', 'Unisex Black Zip Neck Sweatshirt', 'suzns', 'Unisex Zip Neck Sweatshirts'),
+  ]
+  it('a Winter Wear tab with an extra collection shows the gender copy, then Unisex as its own card', () => {
+    const wt = { kind: 'code', match: 'suzns', codes: { suzns: 1 }, extra: 'unisex-shop-all' } as unknown as Parameters<typeof pick>[0]
+    expect(pick(wt, winter, 10, 'women').map(p => p.h)).toEqual(['women-maroon-zip-neck-sweatshirt', 'unisex-black-zip-neck-sweatshirt'])
+  })
+  it('Bottom Wear never shows sweatshirts or hoodies', () => {
+    const bt = { kind: 'coll', label: 'Bottom Wear', match: 'shop-all-bottoms-old', codes: {} } as unknown as Parameters<typeof pick>[0]
+    const pant = sw('women-black-cotton-pant', 'Women Black Cotton Pant', 'sdcp', 'Women Cotton Pant')
+    expect(pick(bt, [winter[0], pant], 10, 'women').map(p => p.h)).toEqual(['women-black-cotton-pant'])
   })
 })
