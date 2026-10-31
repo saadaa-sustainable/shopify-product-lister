@@ -1,4 +1,4 @@
-import { diffLists, sectionSettings, type Card } from '../dhv2-home-snap'
+import { diffLists, pick, sectionSettings, type Card } from '../dhv2-home-snap'
 import { whatChanged, taskLine } from '../nightly-view'
 
 const c = (h: string, sc: string, col: string): Card => ({ h, t: h, pt: 'Women Airy Linen Shirt', col, sc, img: '', price: 1, cmp: 2, sz: '' })
@@ -31,5 +31,18 @@ describe('dhv2 home snapshot diff', () => {
   it('task line sums the cards per page', () => {
     expect(taskLine('nightly.dhv2_snapshots', { pages: [{ title: 'Home · Shop tabs (Dhanteras)', counts: { 'women|0': 30, 'men|0': 20 } }] }, 'ok'))
       .toBe('Home · Shop tabs: 50 cards published')
+  })
+})
+
+describe('dhv2 home snapshot pick', () => {
+  const tee = (h: string, t: string, inv = 10): Card => ({ h, t, pt: t.replace(/ \w+ Oversized/, ' Oversized'), sc: 'suost', inv, ns: 5, rank: 0, img: 'x', price: 1, cmp: 2, sz: '' })
+  const tab = { kind: 'coll', match: 'men-shop-all-tops', codes: {} } as unknown as Parameters<typeof pick>[0]
+  it('shows the gender copy instead of the Unisex product of the same style code', () => {
+    const list = [tee('unisex-maroon-oversized-t-shirt', 'Unisex Maroon Oversized T-shirt'), tee('men-maroon-oversized-t-shirt', 'Men Maroon Oversized T-shirt')]
+    expect(pick(tab, list, 10, 'men').map(p => p.h)).toEqual(['men-maroon-oversized-t-shirt'])
+  })
+  it('keeps the Unisex product when no copy exists for the gender shown', () => {
+    const list = [tee('unisex-maroon-oversized-t-shirt', 'Unisex Maroon Oversized T-shirt'), tee('men-maroon-oversized-t-shirt', 'Men Maroon Oversized T-shirt')]
+    expect(pick(tab, list, 10, 'women').map(p => p.h)).toEqual(['unisex-maroon-oversized-t-shirt'])
   })
 })

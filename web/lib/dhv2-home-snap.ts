@@ -158,10 +158,15 @@ function families(list: Card[], limit: number): Card[] {
   })
 }
 
-function pick(t: Tab, list: Card[], limit: number): Card[] {
+/** A Unisex product is left out when the list holds a Men / Women copy of the same style code for the
+ *  gender shown (SUOST today; the winter styles once split) — = dhv2-home-shop.js pick(t, list, g). */
+export function pick(t: Tab, list: Card[], limit: number, g: string): Card[] {
   const codesOn = Object.keys(t.codes).length
+  const gw = g === 'men' ? /^men\s/i : /^women\s/i
+  const gCodes = new Set(list.filter(p => gw.test(p.t || '')).map(p => p.sc))
   const inTab = list.filter(p => {
     if (!(p.inv! > 0) || !p.ns) return false
+    if (/^unisex\s/i.test(p.t || '') && gCodes.has(p.sc)) return false
     if (t.kind === 'coll') return /dress/.test(t.match) || !/dress/i.test(p.pt)   // the tab's own collection = every family; dresses only on the Dresses tab
     if (t.kind === 'type') return p.pt.toLowerCase().includes(t.match)
     if (!codesOn) return false
@@ -292,7 +297,7 @@ export async function buildDhv2Home(readFile: ReadThemeFile): Promise<ThemeSnaps
   async function liveList(g: Gender, t: Tab, pk: number) {
     const list = t.kind === 'pick'
       ? (await pack(pk)).filter(p => p.g === g || p.g === 'both')
-      : pick(t, await coll(t.kind === 'coll' ? t.match : (g === 'men' ? st.men_collection : st.women_collection)), limit)
+      : pick(t, await coll(t.kind === 'coll' ? t.match : (g === 'men' ? st.men_collection : st.women_collection)), limit, g)
     return list.map(p0 => {
       const p = { ...p0 }
       p.b = p.bundle ? '' : ((t.isNew[p.sc!] || (p.tags ?? []).some(x => t.isNew[x])) ? 'NEW' : (best[g] && (p.tags ?? []).includes(best[g]) ? 'BEST SELLER' : ''))
