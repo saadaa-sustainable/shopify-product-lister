@@ -7,10 +7,13 @@
 
 import { useEffect, useMemo, useState, useTransition } from 'react'
 import { useRouter } from 'next/navigation'
-import { Check, ChevronLeft, ChevronRight, Copy, FolderOpen, Link2, Maximize2, PanelLeftOpen, Play, X } from 'lucide-react'
+import { Check, ChevronLeft, ChevronRight, Copy, FolderOpen, Link2, Maximize2, PanelLeftOpen, Play, SlidersHorizontal, X } from 'lucide-react'
 import PageHero from '@/components/kit/PageHero'
 import { useToast } from '@/components/ui/Toast'
 import { GENDERS, SHOT_TYPES, cdnThumb, driveLink, type WebsiteMediaData, type WebsiteMediaRow, type WebsiteMediaRun } from '@/lib/website-media'
+import { foldQuery, foldText, matchesFolded } from '@/lib/search/fuzzy'
+import { SearchSuggest } from '@/components/search/SearchSuggest'
+import type { Suggestion } from '@/lib/search/fuzzy'
 import './product-media.css'
 
 type Toast = { success: (m: string) => void; error: (m: string) => void; info: (m: string) => void }
@@ -101,6 +104,8 @@ export default function ProductMediaClient({ data, isAdmin }: { data: WebsiteMed
   const [allRuns, setAllRuns] = useState(false)
   const [zoom, setZoom] = useState<number | null>(null)
   const [libOpen, setLibOpen] = useState(false)
+  const [showFilters, setShowFilters] = useState(false)
+  const [ff, setFf] = useState({ type: '', colour: '', drive: '', spec: '' })
 
   const rows = data.rows
   const styles = useMemo(() => {
@@ -114,11 +119,41 @@ export default function ProductMediaClient({ data, isAdmin }: { data: WebsiteMed
   }, [rows])
 
   const needle = q.trim().toLowerCase()
+  const terms = useMemo(() => foldQuery(q), [q])
+  const folded = useMemo(() => new Map(rows.map((r) => [r.url, foldText(`${r.file_name} ${r.code} ${r.product_title} ${r.style} ${r.style_type} ${r.colour} ${r.shot_type} ${r.current_name ?? ''} ${r.model_spec ?? ''}`)])), [rows])
+  const activeFilters = Object.values(ff).filter(Boolean).length
+  type Sug = Suggestion & { style?: string; gender?: string; code?: string }
+  const pool = useMemo(() => {
+    const out: Sug[] = []
+    const seen = new Set<string>()
+    const add = (x: Sug) => { const k = `${x.kind}|${x.label}`; if (!seen.has(k)) { seen.add(k); out.push(x) } }
+    for (const r of rows) {
+      const st = r.style === '—' ? r.product_title : r.style
+      add({ label: st, kind: 'Style folder', style: st, gender: r.gender })
+      add({ label: r.code, kind: 'Colour', style: st, gender: r.gender, code: r.code })
+      add({ label: r.product_title, kind: 'Product', style: st, gender: r.gender, code: r.code })
+      if (r.style !== '—') add({ label: r.style_type, kind: 'Product type' })
+      add({ label: r.shot_type, kind: 'Shot type' })
+    }
+    return out
+  }, [rows])
+  const pickSuggestion = (x: Sug) => {
+    if (x.style && x.gender) { go({ gender: x.gender, style: x.style }); if (x.code) setCode(x.code); setQ(''); return }
+    if (x.kind === 'Shot type') { setShot(x.label); setQ(''); return }
+    if (x.kind === 'Product type') { setFf((f) => ({ ...f, type: x.label, colour: '' })); setShowFilters(true); setQ(''); return }
+    setQ(x.label)
+  }
+  const typeOptions = useMemo(() => [...new Set(rows.map((r) => r.style_type))].sort(), [rows])
+  const colourOptions = useMemo(() => [...new Set(rows.filter((r) => !ff.type || r.style_type === ff.type).map((r) => r.colour))].sort(), [rows, ff.type])
   const inScope = useMemo(() => rows.filter((r) =>
     (!pick.gender || r.gender === pick.gender) &&
     (!pick.style || (r.style === '—' ? r.product_title : r.style) === pick.style) &&
     (!code || r.code === code) &&
-    (!needle || r.file_name.toLowerCase().includes(needle) || r.code.toLowerCase().includes(needle) || r.product_title.toLowerCase().includes(needle))), [rows, pick, code, needle])
+    (!ff.type || r.style_type === ff.type) &&
+    (!ff.colour || r.colour === ff.colour) &&
+    (!ff.drive || (ff.drive === 'on' ? !!r.drive_file_id : !r.drive_file_id)) &&
+    (!ff.spec || (ff.spec === 'yes' ? !!r.model_spec : !r.model_spec)) &&
+    (!terms.length || matchesFolded(folded.get(r.url) ?? '', terms))), [rows, pick, code, terms, ff, folded])
   const shotCounts = useMemo(() => { const m = new Map<string, number>(); for (const r of inScope) m.set(r.shot_type, (m.get(r.shot_type) ?? 0) + 1); return m }, [inScope])
   const photos = useMemo(() => inScope.filter((r) => shot === 'All' || r.shot_type === shot).sort((a, b) => a.code.localeCompare(b.code) || a.slot - b.slot), [inScope, shot])
   const colours = useMemo(() => {
@@ -127,7 +162,7 @@ export default function ProductMediaClient({ data, isAdmin }: { data: WebsiteMed
     for (const r of rows) if ((r.style === '—' ? r.product_title : r.style) === pick.style) (m.get(r.code) ?? m.set(r.code, []).get(r.code)!).push(r)
     return [...m.entries()].map(([c, list]) => ({ code: c, colour: list[0].colour, cover: list.sort((a, b) => a.slot - b.slot)[0], n: list.length }))
   }, [rows, pick.style])
-  const showFolders = !pick.style && !needle
+  const showFolders = !pick.style && !needle && !activeFilters
   const folderList = styles.filter((s) => !pick.gender || s.gender === pick.gender)
   const selected = photos.filter((r) => sel.has(r.url))
   const onDrive = rows.filter((r) => r.drive_file_id).length
@@ -261,8 +296,18 @@ export default function ProductMediaClient({ data, isAdmin }: { data: WebsiteMed
             <div className="pm-tool">
               <button type="button" className="pm-libbtn" aria-controls="pm-library" aria-expanded={libOpen} onClick={() => setLibOpen(true)}><PanelLeftOpen size={15} />Library</button>
               <span className="pm-crumb">Product media{pick.gender && <> › {pick.gender}</>}{pick.style && <> › <span className="k-id">{pick.style}</span></>}{code && <> › <span className="k-id">{code}</span></>}</span>
-              <input className="pm-search" placeholder="Search code, file name or product" value={q} onChange={(e) => { setQ(e.target.value); setLimit(PAGE) }} aria-label="Search photos" />
+              <SearchSuggest className="pm-search" value={q} onChange={(v) => { setQ(v); setLimit(PAGE) }} pool={pool} onPick={pickSuggestion} placeholder="Search code, product, colour, shot type…" ariaLabel="Search photos" />
+              <button type="button" className="pm-fbtn" aria-pressed={showFilters} onClick={() => setShowFilters((v) => !v)}><SlidersHorizontal size={15} />Filters{activeFilters ? ` · ${activeFilters}` : ''}</button>
             </div>
+            {showFilters && (
+              <div className="pm-filters" role="group" aria-label="Filters">
+                <label><span>Product type</span><select value={ff.type} onChange={(e) => { setFf((f) => ({ ...f, type: e.target.value, colour: '' })); setLimit(PAGE) }}><option value="">All types</option>{typeOptions.map((t) => <option key={t} value={t}>{t}</option>)}</select></label>
+                <label><span>Colour</span><select value={ff.colour} onChange={(e) => { setFf((f) => ({ ...f, colour: e.target.value })); setLimit(PAGE) }}><option value="">All colours</option>{colourOptions.map((c) => <option key={c} value={c}>{c}</option>)}</select></label>
+                <label><span>Drive copy</span><select value={ff.drive} onChange={(e) => { setFf((f) => ({ ...f, drive: e.target.value })); setLimit(PAGE) }}><option value="">Any</option><option value="on">On Drive</option><option value="waiting">Waiting for Drive</option></select></label>
+                <label><span>Model spec</span><select value={ff.spec} onChange={(e) => { setFf((f) => ({ ...f, spec: e.target.value })); setLimit(PAGE) }}><option value="">Any</option><option value="yes">Has model spec</option><option value="no">No model spec</option></select></label>
+                {activeFilters > 0 && <button type="button" className="pm-fclear" onClick={() => setFf({ type: '', colour: '', drive: '', spec: '' })}>Clear filters</button>}
+              </div>
+            )}
 
             {showFolders ? (
               <div className="pm-folders">
