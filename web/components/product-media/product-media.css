@@ -106,3 +106,26 @@
 .wm .pm-zoom-nav.l{left:16px}.wm .pm-zoom-nav.r{right:16px}
 .wm .pm-zoom-x:hover,.wm .pm-zoom-nav:hover{background:rgba(255,253,249,.24)}
 @media (max-width: 860px){.wm .pm-ops{grid-template-columns:minmax(0,1fr)}.wm .pm-lib{max-height:none}.wm .pm-zoom{padding:56px 12px}}
+.wm .pm-zoom-fig{position:relative;display:flex}
+/* Arrows hug the photo (owner 2 Nov: "arrows are far left and far right"); inside it on narrow screens. */
+.wm .pm-zoom-fig .pm-zoom-nav.l{left:-60px}.wm .pm-zoom-fig .pm-zoom-nav.r{right:-60px}
+@media (max-width: 860px){.wm .pm-zoom-fig .pm-zoom-nav{background:rgba(14,13,11,.55)}.wm .pm-zoom-fig .pm-zoom-nav.l{left:8px}.wm .pm-zoom-fig .pm-zoom-nav.r{right:8px}}
+
+/* Phones (owner 2 Nov: "like the Library button in content repo" + "make it mobile responsive"):
+   the folder rail becomes a left drawer opened from a Library button, two photos a row, compact bar. */
+.wm .pm-libbtn,.wm .pm-lib-head,.wm .pm-lib-scrim{display:none}
+@media (max-width: 860px){
+  .wm .pm-libbtn{all:unset;cursor:pointer;display:inline-flex;align-items:center;gap:7px;min-height:40px;padding:0 14px;border-radius:12px;border:1px solid #E6DDC8;background:#161513;color:#FFFDF9;font-size:13px;font-weight:700;box-sizing:border-box}
+  .wm .pm-lib-scrim{all:unset;display:block;position:fixed;inset:0;z-index:70;background:rgba(22,21,19,.45)}
+  .wm .pm-lib{position:fixed;z-index:71;top:max(8px,env(safe-area-inset-top));bottom:max(8px,env(safe-area-inset-bottom));left:max(8px,env(safe-area-inset-left));width:min(300px,calc(100vw - 16px));max-height:none;overflow-y:auto;box-shadow:0 22px 55px rgba(22,21,19,.28);transform:translateX(calc(-100% - 16px));visibility:hidden;transition:transform .22s cubic-bezier(.2,0,0,1),visibility 0s .22s}
+  .wm .pm-lib.is-open{transform:none;visibility:visible;transition:transform .22s cubic-bezier(.2,0,0,1)}
+  .wm .pm-lib-head{display:flex;align-items:center;justify-content:space-between;position:sticky;top:-16px;z-index:2;margin:-16px -12px 6px;padding:12px 14px;background:inherit;border-bottom:1px solid #EFE4C6;font-size:14px}
+  .wm .pm-lib-head button{all:unset;cursor:pointer;width:34px;height:34px;border-radius:10px;display:inline-flex;align-items:center;justify-content:center}
+  .wm .pm-tool{gap:8px}.wm .pm-tool .pm-crumb{flex:1 1 100%;order:3}.wm .pm-search{min-width:0}
+  .wm .pm-grid{grid-template-columns:repeat(2,minmax(0,1fr));gap:10px}
+  .wm .pm-folders{grid-template-columns:repeat(2,minmax(0,1fr));gap:10px}
+  .wm .pm-mo{height:112px}
+  .wm .pm-bar{gap:6px;padding:8px}.wm .pm-bar .k-btn{flex:1 1 auto;min-height:34px;padding:0 10px;font-size:12px}.wm .pm-bar>span:first-child{flex:1 1 100%}
+  .wm .pm-nm button{width:30px;height:30px}
+  .wm .pm-ops{order:5}
+}

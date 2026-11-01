@@ -7,7 +7,7 @@
 
 import { useEffect, useMemo, useState, useTransition } from 'react'
 import { useRouter } from 'next/navigation'
-import { Check, ChevronLeft, ChevronRight, Copy, FolderOpen, Link2, Maximize2, Play, X } from 'lucide-react'
+import { Check, ChevronLeft, ChevronRight, Copy, FolderOpen, Link2, Maximize2, PanelLeftOpen, Play, X } from 'lucide-react'
 import PageHero from '@/components/kit/PageHero'
 import { useToast } from '@/components/ui/Toast'
 import { GENDERS, SHOT_TYPES, cdnThumb, driveLink, type WebsiteMediaData, type WebsiteMediaRow, type WebsiteMediaRun } from '@/lib/website-media'
@@ -100,6 +100,7 @@ export default function ProductMediaClient({ data, isAdmin }: { data: WebsiteMed
   const [busy, setBusy] = useState(false)
   const [allRuns, setAllRuns] = useState(false)
   const [zoom, setZoom] = useState<number | null>(null)
+  const [libOpen, setLibOpen] = useState(false)
 
   const rows = data.rows
   const styles = useMemo(() => {
@@ -143,8 +144,14 @@ export default function ProductMediaClient({ data, isAdmin }: { data: WebsiteMed
     return () => window.removeEventListener('keydown', onKey)
   }, [zoom, photos.length])
   const zoomed = zoom === null ? null : photos[zoom] ?? null
+  useEffect(() => {
+    if (!libOpen) return
+    const onKey = (e: KeyboardEvent) => { if (e.key === 'Escape') setLibOpen(false) }
+    window.addEventListener('keydown', onKey)
+    return () => window.removeEventListener('keydown', onKey)
+  }, [libOpen])
 
-  const go = (p: Pick) => { setPick(p); setCode(null); setShot('All'); setSel(new Set()); setLimit(PAGE) }
+  const go = (p: Pick) => { setLibOpen(false); setPick(p); setCode(null); setShot('All'); setSel(new Set()); setLimit(PAGE) }
   const toggle = (url: string) => setSel((s) => { const n = new Set(s); if (n.has(url)) n.delete(url); else n.add(url); return n })
   const copyAll = (kind: 'name' | 'cdn' | 'drive') => {
     const list = selected.length ? selected : photos
@@ -221,7 +228,9 @@ export default function ProductMediaClient({ data, isAdmin }: { data: WebsiteMed
       </div>
 
       <div className="pm-shell">
-        <aside className="pm-lib" aria-label="Library">
+        {libOpen && <button type="button" className="pm-lib-scrim" aria-label="Close library" onClick={() => setLibOpen(false)} />}
+        <aside id="pm-library" className={`pm-lib${libOpen ? ' is-open' : ''}`} aria-label="Library" role={libOpen ? 'dialog' : undefined} aria-modal={libOpen || undefined}>
+          <div className="pm-lib-head"><b>Library</b><button type="button" aria-label="Close library" onClick={() => setLibOpen(false)}><X size={16} /></button></div>
           <h3>LIBRARY</h3>
           <button type="button" className={`pm-li${!pick.gender && !pick.style ? ' on' : ''}`} onClick={() => go({ gender: null, style: null })}><span className="ic">▦</span>All photos<b>{rows.length.toLocaleString('en-IN')}</b></button>
           <h3>FOLDERS</h3>
@@ -245,6 +254,7 @@ export default function ProductMediaClient({ data, isAdmin }: { data: WebsiteMed
         <div className="pm-body">
           <div style={{ display: 'flex', flexDirection: 'column', gap: 14, minWidth: 0 }}>
             <div className="pm-tool">
+              <button type="button" className="pm-libbtn" aria-controls="pm-library" aria-expanded={libOpen} onClick={() => setLibOpen(true)}><PanelLeftOpen size={15} />Library</button>
               <span className="pm-crumb">Product media{pick.gender && <> › {pick.gender}</>}{pick.style && <> › <span className="k-id">{pick.style}</span></>}{code && <> › <span className="k-id">{code}</span></>}</span>
               <input className="pm-search" placeholder="Search code, file name or product" value={q} onChange={(e) => { setQ(e.target.value); setLimit(PAGE) }} aria-label="Search photos" />
             </div>
@@ -316,15 +326,17 @@ export default function ProductMediaClient({ data, isAdmin }: { data: WebsiteMed
       {zoomed && (
         <div className="pm-zoom" role="dialog" aria-modal="true" aria-label={zoomed.file_name} onClick={() => setZoom(null)}>
           <div className="pm-zoom-in" onClick={(e) => e.stopPropagation()}>
-            <img src={cdnThumb(zoomed.url, 1600)} alt={zoomed.product_title} />
+            <div className="pm-zoom-fig">
+              <img src={cdnThumb(zoomed.url, 1600)} alt={zoomed.product_title} />
+              {zoom! > 0 && <button type="button" className="pm-zoom-nav l" aria-label="Previous photo" onClick={(e) => { e.stopPropagation(); setZoom(zoom! - 1) }}><ChevronLeft size={26} /></button>}
+              {zoom! < photos.length - 1 && <button type="button" className="pm-zoom-nav r" aria-label="Next photo" onClick={(e) => { e.stopPropagation(); setZoom(zoom! + 1) }}><ChevronRight size={26} /></button>}
+            </div>
             <div className="pm-zoom-cap">
               <span className="pm-zoom-t">{zoomed.shot_type} · {zoomed.product_title} · {(zoom ?? 0) + 1} of {photos.length}</span>
               <NameRow r={zoomed} />
             </div>
           </div>
           <button type="button" className="pm-zoom-x" aria-label="Close" onClick={() => setZoom(null)}><X size={20} /></button>
-          {zoom! > 0 && <button type="button" className="pm-zoom-nav l" aria-label="Previous photo" onClick={(e) => { e.stopPropagation(); setZoom(zoom! - 1) }}><ChevronLeft size={26} /></button>}
-          {zoom! < photos.length - 1 && <button type="button" className="pm-zoom-nav r" aria-label="Next photo" onClick={(e) => { e.stopPropagation(); setZoom(zoom! + 1) }}><ChevronRight size={26} /></button>}
         </div>
       )}
     </div>
