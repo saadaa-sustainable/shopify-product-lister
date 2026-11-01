@@ -1,0 +1,93 @@
+/* Product media (owner, 1 Nov 2026) — canvas board WebsiteMediaRepo, ported 1:1. Scoped under .wm. */
+.wm .k-panel{position:relative;background:var(--k-panel);border:1px solid var(--k-line);border-radius:22px;padding:18px;box-shadow:0 1px 2px rgba(44,36,32,.04),0 22px 44px -40px rgba(140,90,43,.45);min-width:0}
+.wm .k-cap{font-size:10.5px;font-weight:800;letter-spacing:.12em;text-transform:uppercase;color:var(--k-brown)}
+.wm .k-id{font-family:'JetBrains Mono',monospace;font-size:11px;font-weight:500;color:var(--k-mute)}
+.wm .k-tabs{display:flex;gap:4px;padding:5px;background:var(--k-track);border:1px solid var(--k-line-4);border-radius:14px;overflow-x:auto}
+.wm .k-tab{flex:none;min-height:36px;padding:0 14px;border-radius:10px;border:0;background:transparent;font:inherit;font-size:13px;font-weight:700;color:var(--k-mute);cursor:pointer;display:inline-flex;align-items:center;gap:7px;white-space:nowrap}
+.wm .k-tab.on{background:var(--k-inv);color:var(--k-inv-fg)}
+.wm .k-tab b{font-size:11px;font-weight:800;padding:1px 7px;border-radius:999px;background:var(--k-chip-bg);color:var(--k-brown)}
+.wm .k-tab.on b{background:var(--k-y);color:var(--k-ink)}
+.wm .k-stats{display:flex;flex-wrap:wrap;gap:22px;margin-top:4px}
+.wm .k-stat{display:flex;flex-direction:column;gap:2px}
+.wm .k-stat b{font-size:22px;font-weight:800;letter-spacing:-.02em}
+.wm .k-stat span{font-size:11.5px;color:var(--k-mute)}
+.wm .pm-crumb{display:flex;align-items:center;gap:6px;flex-wrap:wrap;font-size:13px;color:var(--k-mute)}
+.wm .pm-crumb .k-id{font-size:12px;padding:3px 8px;border-radius:8px;background:var(--k-cream-3);border:1px solid #F0D98A;color:var(--k-brown)}
+.wm .pm-shell{display:grid;grid-template-columns:250px minmax(0,1fr);gap:18px;align-items:start}
+.wm .pm-lib{position:sticky;top:12px;display:flex;flex-direction:column;gap:6px;padding:16px 12px;border:1px solid var(--k-hero-line);border-radius:22px;background:var(--k-cream-4)}
+.wm .pm-lib h3{margin:10px 8px 4px;font-size:10.5px;font-weight:800;letter-spacing:.14em;color:var(--k-brown)}
+.wm .pm-lib h3:first-child{margin-top:0}
+.wm .pm-li{all:unset;cursor:pointer;position:relative;display:flex;align-items:center;gap:9px;min-height:40px;padding:0 10px;border-radius:12px;font-size:13px;font-weight:600;color:var(--k-ink-2);box-sizing:border-box}
+.wm .pm-li:hover{background:var(--k-hover)}
+.wm .pm-li.on{background:var(--k-inv);color:var(--k-inv-fg);font-weight:800;box-shadow:0 10px 18px -12px rgba(22,21,19,.7)}
+.wm .pm-li.on:before{content:"";position:absolute;left:0;top:10px;bottom:10px;width:3px;border-radius:0 3px 3px 0;background:var(--k-y)}
+.wm .pm-li b{margin-left:auto;padding:1px 8px;border-radius:999px;background:var(--k-chip-bg);font-size:11px;font-weight:800;color:var(--k-brown)}
+.wm .pm-li.on b{background:rgba(255,255,255,.16);color:var(--k-inv-fg)}
+.wm .pm-li .ic{width:28px;height:28px;border-radius:9px;flex:none;background:var(--k-paper);border:1px solid var(--k-line-2);display:inline-flex;align-items:center;justify-content:center;font-size:11px;color:var(--k-brown)}
+.wm .pm-li.on .ic{background:var(--k-y);border-color:var(--k-y-line)}
+.wm .pm-sub{display:flex;flex-direction:column;gap:2px;margin-left:16px;padding-left:8px;border-left:1px dashed var(--k-line-hover)}
+.wm .pm-sub .pm-li{min-height:32px;font-size:12px;font-family:'JetBrains Mono',monospace;font-weight:500}
+.wm .pm-new{all:unset;cursor:pointer;margin:2px 8px;padding:7px 10px;border:1px dashed var(--k-line-hover);border-radius:12px;font-size:12.5px;font-weight:700;color:var(--k-brown);text-align:center}
+.wm .pm-body{display:grid;grid-template-columns:minmax(0,1fr) 300px;gap:18px;align-items:start}
+.wm .pm-folders{display:grid;grid-template-columns:repeat(auto-fill,minmax(168px,1fr));gap:12px}
+.wm .pm-fd{all:unset;cursor:pointer;display:flex;flex-direction:column;gap:9px;padding:8px 8px 10px;border-radius:16px;border:1px solid var(--k-line-4);background:var(--k-paper);box-sizing:border-box;transition:border-color .16s cubic-bezier(.2,0,0,1),box-shadow .16s,transform .16s}
+.wm .pm-fd:hover{border-color:var(--k-line-hover);transform:translateY(-1px);box-shadow:0 14px 26px -22px rgba(140,90,43,.7)}
+.wm .pm-fd.on{border-color:var(--k-ink);box-shadow:0 0 0 1px var(--k-ink),0 14px 26px -20px rgba(22,21,19,.6)}
+.wm .pm-mo{display:grid;grid-template-columns:2fr 1fr;grid-template-rows:1fr 1fr;gap:3px;height:132px;border-radius:11px;overflow:hidden;background:var(--k-side)}
+.wm .pm-mo img{width:100%;height:100%;object-fit:cover;display:block}
+.wm .pm-mo img:first-child{grid-row:1 / 3}
+.wm .pm-fd-n{display:flex;align-items:center;gap:8px;padding:0 2px}
+.wm .pm-fd-ic{width:24px;height:24px;flex:none;border-radius:8px;background:var(--k-chip-bg);border:1px solid var(--k-line-2);display:inline-flex;align-items:center;justify-content:center}
+.wm .pm-fd.on .pm-fd-ic{background:var(--k-y);border-color:var(--k-y-line)}
+.wm .pm-fd-n span{font-family:'JetBrains Mono',monospace;font-size:12px;font-weight:500;color:var(--k-ink)}
+.wm .pm-fd-n b{margin-left:auto;padding:1px 8px;border-radius:999px;background:var(--k-chip-bg);color:var(--k-brown);font-size:11px;font-weight:800}
+.wm .pm-fd i{font-style:normal;font-size:11.5px;color:var(--k-mute);white-space:nowrap;overflow:hidden;text-overflow:ellipsis;padding:0 2px}
+.wm .pm-cols{display:flex;gap:10px;overflow-x:auto;padding-bottom:4px}
+.wm .pm-col{flex:none;width:96px;display:flex;flex-direction:column;gap:6px;padding:6px;border-radius:14px;border:1px solid var(--k-line-2);background:var(--k-paper);cursor:pointer;font:inherit;text-align:left}
+.wm .pm-col.on{border-color:var(--k-ink);box-shadow:0 0 0 2px var(--k-y)}
+.wm .pm-col img{width:100%;aspect-ratio:3/4;object-fit:cover;border-radius:9px;display:block}
+.wm .pm-col span{font-family:'JetBrains Mono',monospace;font-size:10.5px;font-weight:500;color:var(--k-ink)}
+.wm .pm-col i{font-style:normal;font-size:10.5px;color:var(--k-mute)}
+.wm .pm-grid{display:grid;grid-template-columns:repeat(5,minmax(0,1fr));gap:12px}
+.wm .pm-ph{position:relative;display:flex;flex-direction:column;gap:6px;min-width:0}
+.wm .pm-ph button{all:unset;cursor:pointer;display:block;border-radius:12px;overflow:hidden;border:2px solid transparent;position:relative}
+.wm .pm-ph button.sel{border-color:var(--k-y);box-shadow:0 10px 22px -14px rgba(140,90,43,.7)}
+.wm .pm-ph img{display:block;width:100%;aspect-ratio:3/4;object-fit:cover;background:var(--k-side)}
+.wm .pm-ck{position:absolute;left:7px;top:7px;width:22px;height:22px;border-radius:7px;background:rgba(255,253,249,.92);border:1px solid var(--k-line-hover);display:inline-flex;align-items:center;justify-content:center}
+.wm .pm-ck.on{background:var(--k-y);border-color:var(--k-y-line)}
+.wm .pm-cat{position:absolute;right:7px;bottom:7px;font-size:10px;font-weight:800;padding:2px 7px;border-radius:999px;background:rgba(22,21,19,.82);color:var(--k-inv-fg)}
+.wm .pm-nm{display:flex;align-items:center;gap:4px;min-width:0;margin-top:-2px}
+.wm .pm-nm button{all:unset;cursor:pointer;flex:none;width:28px;height:26px;border-radius:7px;border:1px solid var(--k-line-2);background:var(--k-paper);display:inline-flex;align-items:center;justify-content:center;color:var(--k-brown)}
+.wm .pm-nm button:hover{background:var(--k-halo)}
+.wm .pm-nm button.ok{background:var(--k-inv);color:var(--k-y)}
+.wm .pm-name{font-family:'JetBrains Mono',monospace;font-size:10.5px;color:var(--k-ink);overflow:hidden;text-overflow:ellipsis;white-space:nowrap}
+.wm .pm-bar{position:sticky;bottom:12px;display:flex;flex-wrap:wrap;align-items:center;gap:8px;padding:10px 12px;border-radius:16px;background:var(--k-inv);color:var(--k-inv-fg)}
+.wm .pm-bar .k-btn{min-height:36px;font-size:12.5px;background:var(--k-ink-2);border-color:var(--k-ink-3);color:var(--k-inv-fg)}
+.wm .pm-bar .k-btn--y{background:var(--k-y);border-color:var(--k-y-line);color:var(--k-ink)}
+.wm .pm-seg{display:inline-flex;border-radius:10px;overflow:hidden;border:1px solid var(--k-ink-3)}
+.wm .pm-seg button{all:unset;cursor:pointer;padding:7px 10px;font-size:12px;font-weight:700;color:var(--k-mute-2)}
+.wm .pm-seg button.on{background:var(--k-y);color:var(--k-ink)}
+.wm .tl{display:flex;flex-direction:column;gap:0}
+.wm .tl-i{display:grid;grid-template-columns:14px minmax(0,1fr);gap:10px;padding-bottom:14px;position:relative}
+.wm .tl-i:before{content:"";position:absolute;left:6px;top:14px;bottom:0;width:2px;background:var(--k-line-2)}
+.wm .tl-i:last-child:before{display:none}
+.wm .tl-dot{width:14px;height:14px;border-radius:50%;margin-top:2px;box-sizing:border-box;border:3px solid var(--k-paper);box-shadow:0 0 0 1px var(--k-line-hover)}
+.wm .tl-t{font-size:13px;font-weight:700;line-height:1.35}
+.wm .tl-m{font-size:11.5px;color:var(--k-mute);margin-top:2px}
+.wm .sw{position:relative;width:42px;height:24px;border-radius:999px;border:0;cursor:pointer;flex:none}
+.wm .sw span{position:absolute;top:3px;width:18px;height:18px;border-radius:50%;background:var(--k-paper);transition:left .16s}
+@media (max-width: 1100px){.wm .pm-body{grid-template-columns:minmax(0,1fr)}.wm .pm-grid{grid-template-columns:repeat(3,minmax(0,1fr))}}
+@media (max-width: 760px){.wm .pm-shell{grid-template-columns:minmax(0,1fr)}.wm .pm-lib{position:static}.wm .pm-grid{grid-template-columns:repeat(2,minmax(0,1fr))}}
+.wm{color:var(--k-ink);display:flex;flex-direction:column;gap:18px}
+.wm .pm-search{min-height:40px;min-width:240px;flex:1;padding:0 14px;border-radius:12px;border:1px solid var(--k-line);background:var(--k-paper);font:inherit;font-size:13.5px}
+.wm .pm-tool{display:flex;flex-wrap:wrap;gap:10px;align-items:center}
+.wm .pm-empty{padding:28px;text-align:center;color:var(--k-mute);font-size:13.5px;border:1px dashed var(--k-line-hover);border-radius:16px}
+.wm .pm-more{all:unset;cursor:pointer;justify-self:center;margin-top:6px;padding:8px 14px;border-radius:12px;border:1px solid var(--k-line);background:var(--k-paper);font-size:13px;font-weight:700}
+@media (prefers-reduced-motion: reduce){.wm *{transition:none!important}}
+
+.wm .k-btn{min-height:40px;padding:0 15px;border-radius:12px;border:1px solid var(--k-line);background:var(--k-paper);font:inherit;font-size:13.5px;font-weight:700;color:var(--k-ink);cursor:pointer;display:inline-flex;align-items:center;justify-content:center;gap:8px}
+.wm .k-btn--y{background:var(--k-y);border-color:var(--k-y-line)}
+/* Fixed ink on fixed backgrounds (the photo badge's dark glass, yellow buttons) in both themes. */
+.wm .pm-cat{color:#FFFDF9}
+.wm .k-btn--y,.wm .pm-seg button.on,.wm .k-tab.on b,.wm .pm-li.on .ic,.wm .pm-ck.on{color:#161513}
+.wm .pm-bar .k-btn--y{color:#161513}
