@@ -5,9 +5,9 @@
 // name / CDN / Drive copy under each name, a selection bar (copy, download, convert, upscale)
 // and the daily check (admin: mode switch + Run the check now) with its change log.
 
-import { useMemo, useState, useTransition } from 'react'
+import { useEffect, useMemo, useState, useTransition } from 'react'
 import { useRouter } from 'next/navigation'
-import { Check, Copy, FolderOpen, Link2, Play } from 'lucide-react'
+import { Check, ChevronLeft, ChevronRight, Copy, FolderOpen, Link2, Maximize2, Play, X } from 'lucide-react'
 import PageHero from '@/components/kit/PageHero'
 import { useToast } from '@/components/ui/Toast'
 import { GENDERS, SHOT_TYPES, cdnThumb, driveLink, type WebsiteMediaData, type WebsiteMediaRow, type WebsiteMediaRun } from '@/lib/website-media'
@@ -64,7 +64,7 @@ async function saveAs(r: WebsiteMediaRow, type: 'image/webp' | 'image/jpeg' | 'i
   setTimeout(() => URL.revokeObjectURL(a.href), 4000)
 }
 
-function NameRow({ r }: { r: WebsiteMediaRow }) {
+function NameRow({ r, onZoom }: { r: WebsiteMediaRow; onZoom?: () => void }) {
   const [ok, setOk] = useState<string | null>(null)
   const hit = (k: string, text: string, what: string) => { if (!text) return toast.info('Not on Drive yet'); void copyText(text, what); setOk(k); setTimeout(() => setOk(null), 1400) }
   return (
@@ -74,6 +74,7 @@ function NameRow({ r }: { r: WebsiteMediaRow }) {
         <button type="button" className={ok === 'n' ? 'ok' : ''} aria-label="Copy file name" title="Copy file name" onClick={() => hit('n', r.file_name, 'Name')}>{ok === 'n' ? <Check size={14} /> : <Copy size={14} />}</button>
         <button type="button" className={ok === 'c' ? 'ok' : ''} aria-label="Copy CDN link" title="Copy CDN link" onClick={() => hit('c', r.url, 'CDN link')}>{ok === 'c' ? <Check size={14} /> : <Link2 size={14} />}</button>
         <button type="button" className={ok === 'd' ? 'ok' : ''} aria-label="Copy Drive link" title={r.drive_file_id ? 'Copy Drive link' : 'Not on Drive yet'} onClick={() => hit('d', driveLink(r.drive_file_id), 'Drive link')}>{ok === 'd' ? <Check size={14} /> : <FolderOpen size={14} />}</button>
+        {onZoom && <button type="button" aria-label="See full size" title="See full size" onClick={onZoom}><Maximize2 size={14} /></button>}
       </span>
     </>
   )
@@ -97,6 +98,8 @@ export default function ProductMediaClient({ data, isAdmin }: { data: WebsiteMed
   const [limit, setLimit] = useState(PAGE)
   const [fmt, setFmt] = useState<'image/webp' | 'image/jpeg' | 'image/png'>('image/jpeg')
   const [busy, setBusy] = useState(false)
+  const [allRuns, setAllRuns] = useState(false)
+  const [zoom, setZoom] = useState<number | null>(null)
 
   const rows = data.rows
   const styles = useMemo(() => {
@@ -128,6 +131,18 @@ export default function ProductMediaClient({ data, isAdmin }: { data: WebsiteMed
   const selected = photos.filter((r) => sel.has(r.url))
   const onDrive = rows.filter((r) => r.drive_file_id).length
   const waiting = rows.length - onDrive
+
+  useEffect(() => {
+    if (zoom === null) return
+    const onKey = (e: KeyboardEvent) => {
+      if (e.key === 'Escape') setZoom(null)
+      if (e.key === 'ArrowRight') setZoom((z) => (z === null ? z : Math.min(photos.length - 1, z + 1)))
+      if (e.key === 'ArrowLeft') setZoom((z) => (z === null ? z : Math.max(0, z - 1)))
+    }
+    window.addEventListener('keydown', onKey)
+    return () => window.removeEventListener('keydown', onKey)
+  }, [zoom, photos.length])
+  const zoomed = zoom === null ? null : photos[zoom] ?? null
 
   const go = (p: Pick) => { setPick(p); setCode(null); setShot('All'); setSel(new Set()); setLimit(PAGE) }
   const toggle = (url: string) => setSel((s) => { const n = new Set(s); if (n.has(url)) n.delete(url); else n.add(url); return n })
@@ -168,6 +183,41 @@ export default function ProductMediaClient({ data, isAdmin }: { data: WebsiteMed
           <div><span className="k-sv">{waiting.toLocaleString('en-IN')}</span><span className="k-sl">waiting for Drive</span></div>
           <div><span className="k-sv">{(shotCounts.get('Unsorted') ?? 0).toLocaleString('en-IN')}</span><span className="k-sl">unsorted here</span></div>
         </div>
+      </div>
+
+      <div className="pm-ops" aria-label="Daily check">
+        <section className="k-panel">
+          <span className="k-cap">Daily check · 06:30 IST</span>
+          <div style={{ display: 'flex', alignItems: 'center', gap: 10, marginTop: 10 }}>
+            <button type="button" className="sw" role="switch" aria-checked={data.mode === 'automatic'} disabled={!isAdmin || pending} onClick={() => setMode(data.mode === 'automatic' ? 'ask' : 'automatic')} style={{ background: data.mode === 'automatic' ? 'var(--k-inv)' : 'var(--k-line-hover)', opacity: isAdmin ? 1 : 0.6 }} aria-label="File new photos automatically">
+              <span style={{ left: data.mode === 'automatic' ? 21 : 3 }} />
+            </button>
+            <div style={{ fontSize: 13, lineHeight: 1.4 }}><b>{data.mode === 'automatic' ? 'Automatic' : 'Ask me first'}</b><br /><span style={{ color: 'var(--k-mute)', fontSize: 12 }}>{data.mode === 'automatic' ? 'New photos go to Drive on their own.' : 'New photos wait until an admin runs the check.'}</span></div>
+          </div>
+          {isAdmin && (
+            <>
+              <button type="button" className="k-btn k-btn--y" style={{ width: '100%', marginTop: 12 }} disabled={pending} onClick={runNow}><Play size={14} />{pending ? 'Running…' : 'Run the check now'}</button>
+              <p style={{ margin: '6px 0 0', fontSize: 11, fontWeight: 800, letterSpacing: '.1em', color: 'var(--k-brown)' }}>ADMIN ONLY</p>
+            </>
+          )}
+        </section>
+        <section className="k-panel">
+          <span className="k-cap">Change log</span>
+          <div className="tl" style={{ marginTop: 12 }}>
+            {data.runs.slice(0, allRuns ? 40 : 3).map((r) => (
+              <div key={r.id} className="tl-i">
+                <span className="tl-dot" style={{ background: runColour(r) }} />
+                <div>
+                  <div className="tl-t">{runTitle(r)}</div>
+                  <div className="tl-m">{fmtWhen(r.started_at)} · {r.trigger === 'cron' ? 'Daily check' : r.trigger === 'run_now' ? `Run now${r.run_by ? ` by ${r.run_by.split('@')[0]}` : ''}` : 'Full copy'}{r.failed ? ` · ${r.failed} failed` : ''}</div>
+                  {r.notes && <div className="tl-m" style={{ whiteSpace: 'pre-line' }}>{r.notes}</div>}
+                </div>
+              </div>
+            ))}
+            {!data.runs.length && <p className="tl-m">No checks yet.</p>}
+            {data.runs.length > 3 && <button type="button" className="pm-more" onClick={() => setAllRuns((v) => !v)}>{allRuns ? 'Show less' : `Show all ${data.runs.length} checks`}</button>}
+          </div>
+        </section>
       </div>
 
       <div className="pm-shell">
@@ -232,14 +282,14 @@ export default function ProductMediaClient({ data, isAdmin }: { data: WebsiteMed
                   ))}
                 </div>
                 <div className="pm-grid">
-                  {photos.slice(0, limit).map((r) => (
+                  {photos.slice(0, limit).map((r, i) => (
                     <div key={r.url} className="pm-ph">
                       <button type="button" className={sel.has(r.url) ? 'sel' : ''} onClick={() => toggle(r.url)} aria-pressed={sel.has(r.url)} aria-label={`Select ${r.file_name}`}>
                         <img src={cdnThumb(r.url)} alt={r.product_title} loading="lazy" />
                         <span className={`pm-ck${sel.has(r.url) ? ' on' : ''}`}>{sel.has(r.url) && <Check size={13} />}</span>
                         <span className="pm-cat">{r.shot_type}</span>
                       </button>
-                      <NameRow r={r} />
+                      <NameRow r={r} onZoom={() => setZoom(i)} />
                     </div>
                   ))}
                 </div>
@@ -261,41 +311,22 @@ export default function ProductMediaClient({ data, isAdmin }: { data: WebsiteMed
             )}
           </div>
 
-          <aside style={{ display: 'flex', flexDirection: 'column', gap: 14 }} aria-label="Daily check">
-            <section className="k-panel">
-              <span className="k-cap">Daily check · 06:30 IST</span>
-              <div style={{ display: 'flex', alignItems: 'center', gap: 10, marginTop: 10 }}>
-                <button type="button" className="sw" role="switch" aria-checked={data.mode === 'automatic'} disabled={!isAdmin || pending} onClick={() => setMode(data.mode === 'automatic' ? 'ask' : 'automatic')} style={{ background: data.mode === 'automatic' ? 'var(--k-inv)' : 'var(--k-line-hover)', opacity: isAdmin ? 1 : 0.6 }} aria-label="File new photos automatically">
-                  <span style={{ left: data.mode === 'automatic' ? 21 : 3 }} />
-                </button>
-                <div style={{ fontSize: 13, lineHeight: 1.4 }}><b>{data.mode === 'automatic' ? 'Automatic' : 'Ask me first'}</b><br /><span style={{ color: 'var(--k-mute)', fontSize: 12 }}>{data.mode === 'automatic' ? 'New photos go to Drive on their own.' : 'New photos wait until an admin runs the check.'}</span></div>
-              </div>
-              {isAdmin && (
-                <>
-                  <button type="button" className="k-btn k-btn--y" style={{ width: '100%', marginTop: 12 }} disabled={pending} onClick={runNow}><Play size={14} />{pending ? 'Running…' : 'Run the check now'}</button>
-                  <p style={{ margin: '6px 0 0', fontSize: 11, fontWeight: 800, letterSpacing: '.1em', color: 'var(--k-brown)' }}>ADMIN ONLY</p>
-                </>
-              )}
-            </section>
-            <section className="k-panel">
-              <span className="k-cap">Change log</span>
-              <div className="tl" style={{ marginTop: 12 }}>
-                {data.runs.map((r) => (
-                  <div key={r.id} className="tl-i">
-                    <span className="tl-dot" style={{ background: runColour(r) }} />
-                    <div>
-                      <div className="tl-t">{runTitle(r)}</div>
-                      <div className="tl-m">{fmtWhen(r.started_at)} · {r.trigger === 'cron' ? 'Daily check' : r.trigger === 'run_now' ? `Run now${r.run_by ? ` by ${r.run_by.split('@')[0]}` : ''}` : 'Full copy'}{r.failed ? ` · ${r.failed} failed` : ''}</div>
-                      {r.notes && <div className="tl-m" style={{ whiteSpace: 'pre-line' }}>{r.notes}</div>}
-                    </div>
-                  </div>
-                ))}
-                {!data.runs.length && <p className="tl-m">No checks yet.</p>}
-              </div>
-            </section>
-          </aside>
         </div>
       </div>
+      {zoomed && (
+        <div className="pm-zoom" role="dialog" aria-modal="true" aria-label={zoomed.file_name} onClick={() => setZoom(null)}>
+          <div className="pm-zoom-in" onClick={(e) => e.stopPropagation()}>
+            <img src={cdnThumb(zoomed.url, 1600)} alt={zoomed.product_title} />
+            <div className="pm-zoom-cap">
+              <span className="pm-zoom-t">{zoomed.shot_type} · {zoomed.product_title} · {(zoom ?? 0) + 1} of {photos.length}</span>
+              <NameRow r={zoomed} />
+            </div>
+          </div>
+          <button type="button" className="pm-zoom-x" aria-label="Close" onClick={() => setZoom(null)}><X size={20} /></button>
+          {zoom! > 0 && <button type="button" className="pm-zoom-nav l" aria-label="Previous photo" onClick={(e) => { e.stopPropagation(); setZoom(zoom! - 1) }}><ChevronLeft size={26} /></button>}
+          {zoom! < photos.length - 1 && <button type="button" className="pm-zoom-nav r" aria-label="Next photo" onClick={(e) => { e.stopPropagation(); setZoom(zoom! + 1) }}><ChevronRight size={26} /></button>}
+        </div>
+      )}
     </div>
   )
 }
