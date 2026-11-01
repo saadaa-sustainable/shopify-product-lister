@@ -135,3 +135,14 @@
 .wm .pm-facts>div{padding:10px 12px;border-radius:12px;border:1px solid var(--k-line-2);background:var(--k-cream-4)}
 .wm .pm-facts dt{font-size:11px;color:var(--k-mute)}
 .wm .pm-facts dd{margin:2px 0 0;font-size:14px;font-weight:800;color:var(--k-ink)}
+
+/* Filters (owner 2 Nov: "filters are missing") — same Filters button + row as the Graphic Repository. */
+.wm .pm-fbtn{all:unset;cursor:pointer;display:inline-flex;align-items:center;gap:7px;min-height:40px;padding:0 14px;border-radius:12px;border:1px solid var(--k-line);background:var(--k-paper);font-size:13px;font-weight:700;color:var(--k-ink);box-sizing:border-box}
+.wm .pm-fbtn[aria-pressed="true"]{background:var(--k-inv);color:var(--k-paper);border-color:var(--k-ink)}
+.wm .pm-filters{display:flex;flex-wrap:wrap;gap:10px;align-items:flex-end;padding:12px;border:1px solid var(--k-line-2);border-radius:16px;background:var(--k-cream-4)}
+.wm .pm-filters label{display:flex;flex-direction:column;gap:4px;flex:1 1 180px;min-width:0}
+.wm .pm-filters span{font-size:11px;font-weight:800;letter-spacing:.08em;text-transform:uppercase;color:var(--k-brown)}
+.wm .pm-filters select{min-height:38px;padding:0 10px;border-radius:10px;border:1px solid var(--k-line);background:var(--k-paper);font:inherit;font-size:13px;color:var(--k-ink);min-width:0}
+.wm .pm-fclear{all:unset;cursor:pointer;min-height:38px;padding:0 12px;border-radius:10px;font-size:12.5px;font-weight:700;color:var(--k-brown);text-decoration:underline}
+.wm .pm-search.ssg{padding:0;border:0;background:none;min-height:0}
+.wm .pm-search.ssg>input{min-height:40px;padding:0 14px;border-radius:12px;border:1px solid var(--k-line);background:var(--k-paper);font:inherit;font-size:13.5px;color:inherit}
