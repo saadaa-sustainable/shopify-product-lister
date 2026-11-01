@@ -89,7 +89,9 @@
 .wm .pm-bar .k-btn--y{color:#161513}
 
 /* Layout (owner 2 Nov: no empty right/bottom space) — daily check row above, grid full width, rail scrolls on its own. */
-.wm .pm-ops{display:grid;grid-template-columns:minmax(0,1fr) minmax(0,1.4fr);gap:14px;align-items:start}
+.wm .pm-ops{display:grid;grid-template-columns:minmax(0,1fr) minmax(0,1.4fr);gap:14px;align-items:stretch}
+.wm .pm-ops>.k-panel{display:flex;flex-direction:column;margin:0}
+.wm .pm-ops>.k-panel>.k-btn--y{margin-top:auto!important}
 .wm .pm-ops .tl{max-height:260px;overflow:auto}
 .wm .pm-body{grid-template-columns:minmax(0,1fr)}
 .wm .pm-lib{max-height:calc(100dvh - 96px);overflow:auto;overscroll-behavior:contain}
@@ -129,3 +131,7 @@
   .wm .pm-nm button{width:30px;height:30px}
   .wm .pm-ops{order:5}
 }
+.wm .pm-facts{display:grid;grid-template-columns:repeat(2,minmax(0,1fr));gap:8px;margin:14px 0}
+.wm .pm-facts>div{padding:10px 12px;border-radius:12px;border:1px solid var(--k-line-2);background:var(--k-cream-4)}
+.wm .pm-facts dt{font-size:11px;color:var(--k-mute)}
+.wm .pm-facts dd{margin:2px 0 0;font-size:14px;font-weight:800;color:var(--k-ink)}

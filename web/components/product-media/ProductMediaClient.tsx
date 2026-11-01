@@ -183,12 +183,11 @@ export default function ProductMediaClient({ data, isAdmin }: { data: WebsiteMed
         text="Each product photo on saadaa.in with its SKU file name, the Shopify CDN link and its copy on the DAM drive (Website Product Media). A check every morning at 06:30 adds new photos."
       />
       <div className="k-stat-c">
-        <div className="k-stat" style={{ ['--n' as string]: 5 }}>
+        <div className="k-stat" style={{ ['--n' as string]: 4 }}>
           <div><span className="k-sv">{styles.length}</span><span className="k-sl">style folders</span></div>
           <div><span className="k-sv">{new Set(rows.map((r) => r.code)).size}</span><span className="k-sl">colours</span></div>
           <div><span className="k-sv">{onDrive.toLocaleString('en-IN')}</span><span className="k-sl">on Drive</span></div>
           <div><span className="k-sv">{waiting.toLocaleString('en-IN')}</span><span className="k-sl">waiting for Drive</span></div>
-          <div><span className="k-sv">{(shotCounts.get('Unsorted') ?? 0).toLocaleString('en-IN')}</span><span className="k-sl">unsorted here</span></div>
         </div>
       </div>
 
@@ -201,6 +200,12 @@ export default function ProductMediaClient({ data, isAdmin }: { data: WebsiteMed
             </button>
             <div style={{ fontSize: 13, lineHeight: 1.4 }}><b>{data.mode === 'automatic' ? 'Automatic' : 'Ask me first'}</b><br /><span style={{ color: 'var(--k-mute)', fontSize: 12 }}>{data.mode === 'automatic' ? 'New photos go to Drive on their own.' : 'New photos wait until an admin runs the check.'}</span></div>
           </div>
+          <dl className="pm-facts">
+            <div><dt>Last check</dt><dd>{data.runs[0] ? fmtWhen(data.runs[0].started_at) : '—'}</dd></div>
+            <div><dt>Next check</dt><dd>Tomorrow, 06:30</dd></div>
+            <div><dt>Waiting for Drive</dt><dd>{waiting.toLocaleString('en-IN')}</dd></div>
+            <div><dt>Unsorted photos</dt><dd>{rows.filter((r) => r.shot_type === 'Unsorted').length.toLocaleString('en-IN')}</dd></div>
+          </dl>
           {isAdmin && (
             <>
               <button type="button" className="k-btn k-btn--y" style={{ width: '100%', marginTop: 12 }} disabled={pending} onClick={runNow}><Play size={14} />{pending ? 'Running…' : 'Run the check now'}</button>
