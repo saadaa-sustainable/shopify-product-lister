@@ -160,12 +160,14 @@ export default function ProductMediaClient({ data, isAdmin }: { data: WebsiteMed
         count={rows.length.toLocaleString('en-IN')}
         text="Each product photo on saadaa.in with its SKU file name, the Shopify CDN link and its copy on the DAM drive (Website Product Media). A check every morning at 06:30 adds new photos."
       />
-      <div className="k-stats" style={{ paddingInline: 4 }}>
-        <span className="k-stat"><b>{styles.length}</b><span>style folders</span></span>
-        <span className="k-stat"><b>{new Set(rows.map((r) => r.code)).size}</b><span>colours</span></span>
-        <span className="k-stat"><b>{onDrive.toLocaleString('en-IN')}</b><span>on Drive</span></span>
-        <span className="k-stat"><b>{waiting.toLocaleString('en-IN')}</b><span>waiting for Drive</span></span>
-        <span className="k-stat"><b>{(shotCounts.get('Unsorted') ?? 0).toLocaleString('en-IN')}</b><span>unsorted here</span></span>
+      <div className="k-stat-c">
+        <div className="k-stat" style={{ ['--n' as string]: 5 }}>
+          <div><span className="k-sv">{styles.length}</span><span className="k-sl">style folders</span></div>
+          <div><span className="k-sv">{new Set(rows.map((r) => r.code)).size}</span><span className="k-sl">colours</span></div>
+          <div><span className="k-sv">{onDrive.toLocaleString('en-IN')}</span><span className="k-sl">on Drive</span></div>
+          <div><span className="k-sv">{waiting.toLocaleString('en-IN')}</span><span className="k-sl">waiting for Drive</span></div>
+          <div><span className="k-sv">{(shotCounts.get('Unsorted') ?? 0).toLocaleString('en-IN')}</span><span className="k-sl">unsorted here</span></div>
+        </div>
       </div>
 
       <div className="pm-shell">
