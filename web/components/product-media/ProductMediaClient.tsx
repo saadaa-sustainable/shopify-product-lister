@@ -6,6 +6,7 @@
 // and the daily check (admin: mode switch + Run the check now) with its change log.
 
 import { useEffect, useMemo, useState, useTransition } from 'react'
+import { createPortal } from 'react-dom'
 import { useRouter } from 'next/navigation'
 import { Check, ChevronLeft, ChevronRight, Copy, FolderOpen, Link2, Maximize2, PanelLeftOpen, Play, SlidersHorizontal, X } from 'lucide-react'
 import PageHero from '@/components/kit/PageHero'
@@ -375,17 +376,23 @@ export default function ProductMediaClient({ data, isAdmin }: { data: WebsiteMed
 
         </div>
       </div>
-      {guide && (
-        <div className="pm-zoom" role="dialog" aria-modal="true" aria-label="Website Media video guide" onClick={() => setGuide(false)}>
-          <div className="pm-zoom-in" onClick={(e) => e.stopPropagation()}>
-            {/* 70-second walkthrough with voice-over (public/guides/website-media.mp4, made with Remotion). */}
-            <video className="pm-guide" src="/guides/website-media.mp4" controls autoPlay playsInline />
-            <div className="pm-zoom-cap"><span className="pm-zoom-t">Website Media in 70 seconds: where to find it, folders, search, copy links, download, filters and the daily check.</span></div>
+      {guide && createPortal(
+        // Portal to <body>: inside the animated main column a fixed overlay only covered the content area.
+        <div className="wm wm-portal">
+          <div className="pm-zoom" role="dialog" aria-modal="true" aria-label="Website Media video guide" onClick={() => setGuide(false)}>
+            <div className="pm-guide-card" onClick={(e) => e.stopPropagation()}>
+              <div className="pm-guide-head">
+                <div><b>Video guide · Website Media</b><span>90 seconds: where to find it, folders, search, copy links, download, filters and the daily check.</span></div>
+                <button type="button" aria-label="Close video guide" onClick={() => setGuide(false)}><X size={18} /></button>
+              </div>
+              <video className="pm-guide" src="/guides/website-media.mp4" controls autoPlay playsInline />
+            </div>
           </div>
-          <button type="button" className="pm-zoom-x" aria-label="Close video guide" onClick={() => setGuide(false)}><X size={20} /></button>
-        </div>
+        </div>,
+        document.body,
       )}
-      {zoomed && (
+      {zoomed && createPortal(
+        <div className="wm wm-portal">
         <div className="pm-zoom" role="dialog" aria-modal="true" aria-label={zoomed.file_name} onClick={() => setZoom(null)}>
           <div className="pm-zoom-in" onClick={(e) => e.stopPropagation()}>
             <div className="pm-zoom-fig">
@@ -400,6 +407,8 @@ export default function ProductMediaClient({ data, isAdmin }: { data: WebsiteMed
           </div>
           <button type="button" className="pm-zoom-x" aria-label="Close" onClick={() => setZoom(null)}><X size={20} /></button>
         </div>
+        </div>,
+        document.body,
       )}
     </div>
   )

@@ -147,3 +147,14 @@
 .wm .pm-search.ssg{padding:0;border:0;background:none;min-height:0}
 .wm .pm-search.ssg>input{min-height:40px;padding:0 14px;border-radius:12px;border:1px solid var(--k-line);background:var(--k-paper);font:inherit;font-size:13.5px;color:inherit}
 .wm .pm-guide{width:min(92vw,1100px);max-height:calc(100dvh - 140px);border-radius:14px;background:#000}
+
+/* Overlays live in a <body> portal (owner 2 Nov: scrim stopped at the sidebar). */
+.wm.wm-portal{display:contents}
+.wm .pm-zoom{z-index:1400}
+.wm .pm-guide-card{display:flex;flex-direction:column;gap:12px;width:min(94vw,1180px);padding:16px;border-radius:20px;background:#161513;box-shadow:0 40px 90px rgba(0,0,0,.45)}
+.wm .pm-guide-head{display:flex;align-items:flex-start;justify-content:space-between;gap:16px;color:#FFFDF9}
+.wm .pm-guide-head b{display:block;font-size:16px}
+.wm .pm-guide-head span{display:block;font-size:13px;color:#CFC8B8;margin-top:3px}
+.wm .pm-guide-head button{all:unset;cursor:pointer;flex:none;width:38px;height:38px;border-radius:999px;display:inline-flex;align-items:center;justify-content:center;background:rgba(255,253,249,.12);color:#FFFDF9}
+.wm .pm-guide-head button:hover{background:rgba(255,253,249,.24)}
+.wm .pm-guide{width:100%;max-height:calc(100dvh - 170px);border-radius:12px;background:#000}
