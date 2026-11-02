@@ -104,6 +104,7 @@ export default function ProductMediaClient({ data, isAdmin }: { data: WebsiteMed
   const [allRuns, setAllRuns] = useState(false)
   const [zoom, setZoom] = useState<number | null>(null)
   const [libOpen, setLibOpen] = useState(false)
+  const [guide, setGuide] = useState(false)
   const [showFilters, setShowFilters] = useState(false)
   const [ff, setFf] = useState({ type: '', colour: '', drive: '', spec: '' })
 
@@ -216,6 +217,7 @@ export default function ProductMediaClient({ data, isAdmin }: { data: WebsiteMed
         title="Every website photo, by colour and shot type"
         count={rows.length.toLocaleString('en-IN')}
         text="Each product photo on saadaa.in with its SKU file name, the Shopify CDN link and its copy on the DAM drive (Website Product Media). A check every morning at 06:30 adds new photos."
+        actions={<button type="button" className="k-btn k-btn--y" onClick={() => setGuide(true)}><Play size={14} />Video guide</button>}
       />
       <div className="k-stat-c">
         <div className="k-stat" style={{ ['--n' as string]: 4 }}>
@@ -373,6 +375,16 @@ export default function ProductMediaClient({ data, isAdmin }: { data: WebsiteMed
 
         </div>
       </div>
+      {guide && (
+        <div className="pm-zoom" role="dialog" aria-modal="true" aria-label="Website Media video guide" onClick={() => setGuide(false)}>
+          <div className="pm-zoom-in" onClick={(e) => e.stopPropagation()}>
+            {/* 70-second walkthrough with voice-over (public/guides/website-media.mp4, made with Remotion). */}
+            <video className="pm-guide" src="/guides/website-media.mp4" controls autoPlay playsInline />
+            <div className="pm-zoom-cap"><span className="pm-zoom-t">Website Media in 70 seconds: where to find it, folders, search, copy links, download, filters and the daily check.</span></div>
+          </div>
+          <button type="button" className="pm-zoom-x" aria-label="Close video guide" onClick={() => setGuide(false)}><X size={20} /></button>
+        </div>
+      )}
       {zoomed && (
         <div className="pm-zoom" role="dialog" aria-modal="true" aria-label={zoomed.file_name} onClick={() => setZoom(null)}>
           <div className="pm-zoom-in" onClick={(e) => e.stopPropagation()}>
