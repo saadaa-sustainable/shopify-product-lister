@@ -146,3 +146,4 @@
 .wm .pm-fclear{all:unset;cursor:pointer;min-height:38px;padding:0 12px;border-radius:10px;font-size:12.5px;font-weight:700;color:var(--k-brown);text-decoration:underline}
 .wm .pm-search.ssg{padding:0;border:0;background:none;min-height:0}
 .wm .pm-search.ssg>input{min-height:40px;padding:0 14px;border-radius:12px;border:1px solid var(--k-line);background:var(--k-paper);font:inherit;font-size:13.5px;color:inherit}
+.wm .pm-guide{width:min(92vw,1100px);max-height:calc(100dvh - 140px);border-radius:14px;background:#000}
