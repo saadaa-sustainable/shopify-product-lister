@@ -8,7 +8,7 @@
 import { useEffect, useMemo, useState, useTransition } from 'react'
 import { createPortal } from 'react-dom'
 import { useRouter } from 'next/navigation'
-import { Check, ChevronLeft, ChevronRight, Copy, FolderOpen, Link2, Maximize2, PanelLeftOpen, Play, SlidersHorizontal, X } from 'lucide-react'
+import { Check, ChevronDown, ChevronLeft, ChevronRight, Copy, Folder, FolderOpen, Images, Link2, Maximize2, PanelLeftOpen, Play, SlidersHorizontal, X } from 'lucide-react'
 import PageHero from '@/components/kit/PageHero'
 import { useToast } from '@/components/ui/Toast'
 import { GENDERS, SHOT_TYPES, cdnThumb, driveLink, type WebsiteMediaData, type WebsiteMediaRow, type WebsiteMediaRun } from '@/lib/website-media'
@@ -73,7 +73,7 @@ function NameRow({ r, onZoom }: { r: WebsiteMediaRow; onZoom?: () => void }) {
   const hit = (k: string, text: string, what: string) => { if (!text) return toast.info('Not on Drive yet'); void copyText(text, what); setOk(k); setTimeout(() => setOk(null), 1400) }
   return (
     <>
-      <span className="pm-name" title={r.file_name}>{r.file_name}</span>
+      <span className="pm-name" title={r.file_name}>{r.file_name.replace(/\.\w+$/, '')}</span>
       <span className="pm-nm">
         <button type="button" className={ok === 'n' ? 'ok' : ''} aria-label="Copy file name" title="Copy file name" onClick={() => hit('n', r.file_name, 'Name')}>{ok === 'n' ? <Check size={14} /> : <Copy size={14} />}</button>
         <button type="button" className={ok === 'c' ? 'ok' : ''} aria-label="Copy CDN link" title="Copy CDN link" onClick={() => hit('c', r.url, 'CDN link')}>{ok === 'c' ? <Check size={14} /> : <Link2 size={14} />}</button>
@@ -84,8 +84,9 @@ function NameRow({ r, onZoom }: { r: WebsiteMediaRow; onZoom?: () => void }) {
   )
 }
 
+const n = (v: number) => v.toLocaleString('en-IN')
 const runTitle = (r: WebsiteMediaRun) =>
-  r.status === 'failed' ? 'Check failed' : r.status === 'running' ? 'Check running…' : r.status === 'waiting_approval' ? `${r.added} new photos waiting for an OK` : r.added || r.moved || r.removed ? `${r.added} new · ${r.moved} filed on Drive · ${r.removed} off the site` : 'No changes'
+  r.status === 'failed' ? 'Check failed' : r.status === 'running' ? 'Check running…' : r.status === 'waiting_approval' ? `${n(r.added)} new photos waiting for an OK` : r.added || r.moved || r.removed ? `${n(r.added)} new · ${n(r.moved)} filed on Drive · ${n(r.removed)} off the site` : 'No changes'
 const runColour = (r: WebsiteMediaRun) => (r.status === 'failed' ? '#E05252' : r.status === 'waiting_approval' ? '#F0A732' : r.added || r.moved ? '#4CAF7D' : 'var(--k-line-hover)')
 const fmtWhen = (iso: string) => new Date(iso).toLocaleString('en-IN', { timeZone: 'Asia/Kolkata', day: 'numeric', month: 'short', hour: 'numeric', minute: '2-digit' })
 
@@ -102,7 +103,7 @@ export default function ProductMediaClient({ data, isAdmin }: { data: WebsiteMed
   const [limit, setLimit] = useState(PAGE)
   const [fmt, setFmt] = useState<'image/webp' | 'image/jpeg' | 'image/png'>('image/jpeg')
   const [busy, setBusy] = useState(false)
-  const [allRuns, setAllRuns] = useState(false)
+  const [logOpen, setLogOpen] = useState(false)
   const [zoom, setZoom] = useState<number | null>(null)
   const [libOpen, setLibOpen] = useState(false)
   const [guide, setGuide] = useState(false)
@@ -169,6 +170,10 @@ export default function ProductMediaClient({ data, isAdmin }: { data: WebsiteMed
   const selected = photos.filter((r) => sel.has(r.url))
   const onDrive = rows.filter((r) => r.drive_file_id).length
   const waiting = rows.length - onDrive
+  const unsorted = rows.filter((r) => r.shot_type === 'Unsorted').length
+  // The full-copy script ran several times on day one; only its latest run is news.
+  const runs = data.runs.filter((r, i, all) => r.trigger !== 'script' || all.findIndex((x) => x.trigger === 'script') === i)
+  const lastRun = runs[0]
 
   useEffect(() => {
     if (zoom === null) return
@@ -215,9 +220,9 @@ export default function ProductMediaClient({ data, isAdmin }: { data: WebsiteMed
       <PageHero
         kicker="Product media · saadaa.in photos"
         glyph="folder"
-        title="Every website photo, by colour and shot type"
+        title="Product media"
         count={rows.length.toLocaleString('en-IN')}
-        text="Each product photo on saadaa.in with its SKU file name, the Shopify CDN link and its copy on the DAM drive (Website Product Media). A check every morning at 06:30 adds new photos."
+        text="Every saadaa.in product photo with its SKU file name, Shopify CDN link and DAM Drive copy"
         actions={<button type="button" className="k-btn k-btn--y" onClick={() => setGuide(true)}><Play size={14} />Video guide</button>}
       />
       <div className="k-stat-c">
@@ -229,53 +234,46 @@ export default function ProductMediaClient({ data, isAdmin }: { data: WebsiteMed
         </div>
       </div>
 
-      <div className="pm-ops" aria-label="Daily check">
-        <section className="k-panel">
+      <section className="pm-check" aria-label="Daily check">
+        <div className="pm-check-row">
           <span className="k-cap">Daily check · 06:30 IST</span>
-          <div style={{ display: 'flex', alignItems: 'center', gap: 10, marginTop: 10 }}>
-            <button type="button" className="sw" role="switch" aria-checked={data.mode === 'automatic'} disabled={!isAdmin || pending} onClick={() => setMode(data.mode === 'automatic' ? 'ask' : 'automatic')} style={{ background: data.mode === 'automatic' ? 'var(--k-inv)' : 'var(--k-line-hover)', opacity: isAdmin ? 1 : 0.6 }} aria-label="File new photos automatically">
-              <span style={{ left: data.mode === 'automatic' ? 21 : 3 }} />
+          <span className="pm-check-mode">
+            <button type="button" className="sw" role="switch" aria-checked={data.mode === 'automatic'} disabled={!isAdmin || pending} onClick={() => setMode(data.mode === 'automatic' ? 'ask' : 'automatic')} data-on={data.mode === 'automatic' || undefined} aria-label="File new photos automatically">
+              <span />
             </button>
-            <div style={{ fontSize: 13, lineHeight: 1.4 }}><b>{data.mode === 'automatic' ? 'Automatic' : 'Ask me first'}</b><br /><span style={{ color: 'var(--k-mute)', fontSize: 12 }}>{data.mode === 'automatic' ? 'New photos go to Drive on their own.' : 'New photos wait until an admin runs the check.'}</span></div>
-          </div>
-          <dl className="pm-facts">
-            <div><dt>Last check</dt><dd>{data.runs[0] ? fmtWhen(data.runs[0].started_at) : '—'}</dd></div>
-            <div><dt>Next check</dt><dd>Tomorrow, 06:30</dd></div>
-            <div><dt>Waiting for Drive</dt><dd>{waiting.toLocaleString('en-IN')}</dd></div>
-            <div><dt>Unsorted photos</dt><dd>{rows.filter((r) => r.shot_type === 'Unsorted').length.toLocaleString('en-IN')}</dd></div>
-          </dl>
-          {isAdmin && (
-            <>
-              <button type="button" className="k-btn k-btn--y" style={{ width: '100%', marginTop: 12 }} disabled={pending} onClick={runNow}><Play size={14} />{pending ? 'Running…' : 'Run the check now'}</button>
-              <p style={{ margin: '6px 0 0', fontSize: 11, fontWeight: 800, letterSpacing: '.1em', color: 'var(--k-brown)' }}>ADMIN ONLY</p>
-            </>
-          )}
-        </section>
-        <section className="k-panel">
-          <span className="k-cap">Change log</span>
-          <div className="tl" style={{ marginTop: 12 }}>
-            {data.runs.slice(0, allRuns ? 40 : 3).map((r) => (
+            <span title={data.mode === 'automatic' ? 'New photos go to Drive on their own' : 'New photos wait until an admin runs the check'}><b>{data.mode === 'automatic' ? 'Automatic' : 'Ask me first'}</b></span>
+          </span>
+          <span className="pm-check-facts">
+            Last {lastRun ? fmtWhen(lastRun.started_at) : '—'} · Next tomorrow 06:30 · <b>{n(waiting)}</b> waiting for Drive · <b>{n(unsorted)}</b> unsorted
+          </span>
+          <span className="pm-check-acts">
+            <button type="button" className="pm-check-log" aria-expanded={logOpen} onClick={() => setLogOpen((v) => !v)}>Change log<span>{n(runs.length)}</span>{logOpen ? <ChevronDown size={14} /> : <ChevronRight size={14} />}</button>
+            {isAdmin && <button type="button" className="k-btn k-btn--y" disabled={pending} onClick={runNow} title="Admin only"><Play size={14} />{pending ? 'Running…' : 'Run the check now'}</button>}
+          </span>
+        </div>
+        {logOpen && (
+          <div className="tl pm-check-tl">
+            {runs.map((r) => (
               <div key={r.id} className="tl-i">
                 <span className="tl-dot" style={{ background: runColour(r) }} />
                 <div>
                   <div className="tl-t">{runTitle(r)}</div>
-                  <div className="tl-m">{fmtWhen(r.started_at)} · {r.trigger === 'cron' ? 'Daily check' : r.trigger === 'run_now' ? `Run now${r.run_by ? ` by ${r.run_by.split('@')[0]}` : ''}` : 'Full copy'}{r.failed ? ` · ${r.failed} failed` : ''}</div>
-                  {r.notes && <div className="tl-m" style={{ whiteSpace: 'pre-line' }}>{r.notes}</div>}
+                  <div className="tl-m">{fmtWhen(r.started_at)} · {r.trigger === 'cron' ? 'Daily check' : r.trigger === 'run_now' ? `Run now${r.run_by ? ` by ${r.run_by.split('@')[0]}` : ''}` : 'Full copy'}{r.failed ? ` · ${n(r.failed)} failed` : ''}</div>
+                  {r.notes && r.trigger !== 'script' && <div className="tl-m" style={{ whiteSpace: 'pre-line' }}>{r.notes}</div>}
                 </div>
               </div>
             ))}
-            {!data.runs.length && <p className="tl-m">No checks yet.</p>}
-            {data.runs.length > 3 && <button type="button" className="pm-more" onClick={() => setAllRuns((v) => !v)}>{allRuns ? 'Show less' : `Show all ${data.runs.length} checks`}</button>}
+            {!runs.length && <p className="tl-m">No checks yet</p>}
           </div>
-        </section>
-      </div>
+        )}
+      </section>
 
       <div className="pm-shell">
         {libOpen && <button type="button" className="pm-lib-scrim" aria-label="Close library" onClick={() => setLibOpen(false)} />}
         <aside id="pm-library" className={`pm-lib${libOpen ? ' is-open' : ''}`} aria-label="Library" role={libOpen ? 'dialog' : undefined} aria-modal={libOpen || undefined}>
           <div className="pm-lib-head"><b>Library</b><button type="button" aria-label="Close library" onClick={() => setLibOpen(false)}><X size={16} /></button></div>
           <h3>LIBRARY</h3>
-          <button type="button" className={`pm-li${!pick.gender && !pick.style ? ' on' : ''}`} onClick={() => go({ gender: null, style: null })}><span className="ic">▦</span>All photos<b>{rows.length.toLocaleString('en-IN')}</b></button>
+          <button type="button" className={`pm-li${!pick.gender && !pick.style ? ' on' : ''}`} onClick={() => go({ gender: null, style: null })}><span className="ic"><Images size={15} /></span>All photos<b>{rows.length.toLocaleString('en-IN')}</b></button>
           <h3>FOLDERS</h3>
           {GENDERS.map((g) => {
             const list = styles.filter((s) => s.gender === g)
@@ -283,7 +281,7 @@ export default function ProductMediaClient({ data, isAdmin }: { data: WebsiteMed
             const open = pick.gender === g
             return (
               <div key={g}>
-                <button type="button" className={`pm-li${open && !pick.style ? ' on' : ''}`} onClick={() => go({ gender: g, style: null })}><span className="ic">{open ? '▾' : '▸'}</span>{g}<b>{list.reduce((n, s) => n + s.rows.length, 0).toLocaleString('en-IN')}</b></button>
+                <button type="button" className={`pm-li${open && !pick.style ? ' on' : ''}`} onClick={() => go({ gender: g, style: null })}><span className="ic">{open ? <ChevronDown size={15} /> : <ChevronRight size={15} />}</span>{g}<b>{list.reduce((n, s) => n + s.rows.length, 0).toLocaleString('en-IN')}</b></button>
                 {open && (
                   <div className="pm-sub">
                     {list.map((s) => <button key={s.style} type="button" className={`pm-li${pick.style === s.style ? ' on' : ''}`} onClick={() => go({ gender: g, style: s.style })} title={s.type}>{s.style.slice(0, 22)}<b>{s.rows.length}</b></button>)}
@@ -299,7 +297,7 @@ export default function ProductMediaClient({ data, isAdmin }: { data: WebsiteMed
             <div className="pm-tool">
               <button type="button" className="pm-libbtn" aria-controls="pm-library" aria-expanded={libOpen} onClick={() => setLibOpen(true)}><PanelLeftOpen size={15} />Library</button>
               <span className="pm-crumb">Product media{pick.gender && <> › {pick.gender}</>}{pick.style && <> › <span className="k-id">{pick.style}</span></>}{code && <> › <span className="k-id">{code}</span></>}</span>
-              <SearchSuggest className="pm-search" value={q} onChange={(v) => { setQ(v); setLimit(PAGE) }} pool={pool} onPick={pickSuggestion} placeholder="Search code, product, colour, shot type…" ariaLabel="Search photos" />
+              <SearchSuggest className="pm-search" value={q} onChange={(v) => { setQ(v); setLimit(PAGE) }} pool={pool} onPick={pickSuggestion} placeholder="Search photos" ariaLabel="Search photos" />
               <button type="button" className="pm-fbtn" aria-pressed={showFilters} onClick={() => setShowFilters((v) => !v)}><SlidersHorizontal size={15} />Filters{activeFilters ? ` · ${activeFilters}` : ''}</button>
             </div>
             {showFilters && (
@@ -320,7 +318,7 @@ export default function ProductMediaClient({ data, isAdmin }: { data: WebsiteMed
                   return (
                     <button key={`${s.gender}|${s.style}`} type="button" className="pm-fd" onClick={() => go({ gender: s.gender, style: s.style })}>
                       <span className="pm-mo">{pics.map((r) => <img key={r.url} src={cdnThumb(r.url, 240)} alt="" loading="lazy" />)}</span>
-                      <span className="pm-fd-n"><span className="pm-fd-ic">▤</span><span>{s.style.slice(0, 18)}</span><b>{s.rows.length}</b></span>
+                      <span className="pm-fd-n"><span className="pm-fd-ic"><Folder size={14} /></span><span>{s.style.slice(0, 18)}</span><b>{s.rows.length}</b></span>
                       <i>{s.type || s.gender}</i>
                     </button>
                   )
