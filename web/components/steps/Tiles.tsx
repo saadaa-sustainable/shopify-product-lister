@@ -13,7 +13,7 @@ export function Tiles({ items, className = '' }: { items: { label: string; value
       {items.map(t => (
         <div key={t.label} className={`flex flex-col gap-1 rounded-[16px] border px-4 py-[14px] ${t.tone ? TONE[t.tone].box : 'border-[var(--k-line-2)] bg-[var(--k-paper)]'}`}>
           <span className="k-cap">{t.label}</span>
-          <b className="text-[24px] font-extrabold leading-none tabular-nums" style={t.tone ? { color: TONE[t.tone].color } : undefined}>{t.value}</b>
+          <b className="text-[24px] font-semibold leading-none tabular-nums" style={t.tone ? { color: TONE[t.tone].color } : undefined}>{t.value}</b>
         </div>
       ))}
     </div>

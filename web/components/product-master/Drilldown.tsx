@@ -111,35 +111,35 @@ export function Drilldown({ spec, onClose }: { spec: DrillSpec; onClose: () => v
       role="dialog" aria-modal="true" aria-label={spec.title}
       onClick={e => { if (e.target === e.currentTarget) onClose() }}
     >
-      <div className="flex max-h-[92dvh] w-full flex-col overflow-hidden rounded-t-[18px] bg-[#FCFBF7] shadow-[0_12px_48px_rgba(40,36,28,0.35)] sm:max-h-[86vh] sm:max-w-5xl sm:rounded-[18px]">
-        <div className="flex items-start justify-between gap-3 border-b border-[#EFE7D8] bg-white px-4 py-3.5 sm:px-5">
+      <div className="flex max-h-[92dvh] w-full flex-col overflow-hidden rounded-t-[18px] bg-[var(--k-paper)] shadow-[0_12px_48px_rgba(40,36,28,0.35)] sm:max-h-[86vh] sm:max-w-5xl sm:rounded-[18px]">
+        <div className="flex items-start justify-between gap-3 border-b border-[var(--k-line-4)] bg-white px-4 py-3.5 sm:px-5">
           <div className="min-w-0">
-            <h2 className="text-[15px] font-bold tracking-[-0.01em] text-[#161513]">{spec.title}</h2>
-            <p className="mt-0.5 text-[11px] text-[#9A9384]">
+            <h2 className="text-[15px] font-semibold tracking-[-0.01em] text-[var(--k-ink)]">{spec.title}</h2>
+            <p className="mt-0.5 text-[11px] text-[var(--k-mute-2)]">
               {filtered.length.toLocaleString('en-IN')} of {spec.rows.length.toLocaleString('en-IN')} rows · matches this KPI definition
             </p>
             {spec.note && <p className="mt-1 text-[10.5px] text-[#B57514]">{spec.note}</p>}
           </div>
           <div className="flex shrink-0 items-center gap-1.5">
             <button type="button" onClick={exportCsv} disabled={filtered.length === 0}
-              className="inline-flex h-8 items-center gap-1.5 rounded-[8px] border border-[#E7E2D2] bg-white px-2.5 text-[11px] font-semibold text-[#6E695E] hover:bg-[#F2EEE3] disabled:cursor-not-allowed disabled:opacity-45">
+              className="inline-flex h-8 items-center gap-1.5 rounded-[8px] border border-[var(--k-line)] bg-white px-2.5 text-[11px] font-semibold text-[var(--k-mute)] hover:bg-[var(--k-chip-bg)] disabled:cursor-not-allowed disabled:opacity-45">
               <Download size={12} aria-hidden /> Export CSV
             </button>
             <button type="button" onClick={onClose} aria-label="Close"
-              className="inline-flex h-8 w-8 items-center justify-center rounded-[8px] border border-[#E7E2D2] bg-white text-[#6E695E] hover:bg-[#F2EEE3]">
+              className="inline-flex h-8 w-8 items-center justify-center rounded-[8px] border border-[var(--k-line)] bg-white text-[var(--k-mute)] hover:bg-[var(--k-chip-bg)]">
               <X size={14} aria-hidden />
             </button>
           </div>
         </div>
 
-        <div className="border-b border-[#EFE7D8] bg-white px-4 py-2.5 sm:px-5">
+        <div className="border-b border-[var(--k-line-4)] bg-white px-4 py-2.5 sm:px-5">
           <label className="relative block">
-            <Search size={13} aria-hidden className="pointer-events-none absolute left-3 top-1/2 -translate-y-1/2 text-[#9A9384]" />
+            <Search size={13} aria-hidden className="pointer-events-none absolute left-3 top-1/2 -translate-y-1/2 text-[var(--k-mute-2)]" />
             <input
               ref={searchRef} aria-label="Search rows" value={query}
               onChange={e => { setQuery(e.target.value); setLimit(PAGE) }}
               placeholder="Search anything in these rows…"
-              className="h-9 w-full rounded-[9px] border border-[#D9D2C5] bg-[#FCFBF7] pl-9 pr-3 text-[12px] text-[#161513] outline-none focus:ring-2 focus:ring-[#C9A882]/30"
+              className="h-9 w-full rounded-[9px] border border-[var(--k-line-hover)] bg-[var(--k-paper)] pl-9 pr-3 text-[12px] text-[var(--k-ink)] outline-none focus:ring-2 focus:ring-[var(--k-sand)]/30"
             />
           </label>
           {optionsByColumn.size > 0 && (
@@ -152,7 +152,7 @@ export function Drilldown({ spec, onClose }: { spec: DrillSpec; onClose: () => v
                     key={col.key} aria-label={`Filter by ${col.label}`}
                     value={columnFilters[col.key] ?? ''}
                     onChange={e => { setColumnFilters(prev => ({ ...prev, [col.key]: e.target.value })); setLimit(PAGE) }}
-                    className="h-8 min-w-0 rounded-[8px] border border-[#D9D2C5] bg-[#FCFBF7] px-2 text-[11.5px] text-[#4A463E] outline-none focus:ring-2 focus:ring-[#C9A882]/30"
+                    className="h-8 min-w-0 rounded-[8px] border border-[var(--k-line-hover)] bg-[var(--k-paper)] px-2 text-[11.5px] text-[#4A463E] outline-none focus:ring-2 focus:ring-[var(--k-sand)]/30"
                   >
                     <option value="">{col.label} — all</option>
                     {options.map(option => <option key={option} value={option}>{option}</option>)}
@@ -162,7 +162,7 @@ export function Drilldown({ spec, onClose }: { spec: DrillSpec; onClose: () => v
               {filtersActive && (
                 <button type="button"
                   onClick={() => { setQuery(''); setColumnFilters({}); setLimit(PAGE) }}
-                  className="inline-flex h-8 items-center gap-1 rounded-[8px] border border-[#E7E2D2] bg-white px-2.5 text-[11px] font-semibold text-[#6E695E] hover:bg-[#F2EEE3]">
+                  className="inline-flex h-8 items-center gap-1 rounded-[8px] border border-[var(--k-line)] bg-white px-2.5 text-[11px] font-semibold text-[var(--k-mute)] hover:bg-[var(--k-chip-bg)]">
                   <X size={11} aria-hidden /> Clear
                 </button>
               )}
@@ -172,14 +172,14 @@ export function Drilldown({ spec, onClose }: { spec: DrillSpec; onClose: () => v
 
         <div className="min-h-0 flex-1 overflow-auto">
           {filtered.length === 0 ? (
-            <p className="px-5 py-10 text-center text-[12px] text-[#9A9384]">No rows match search.</p>
+            <p className="px-5 py-10 text-center text-[12px] text-[var(--k-mute-2)]">No rows match search.</p>
           ) : (
             <table className="w-full border-collapse text-[12px]">
               <thead className="sticky top-0 z-10">
                 <tr className="bg-[#F5F1E6]">
                   {spec.columns.map(col => (
                     <th key={col.key} style={{ minWidth: col.width ?? 120 }}
-                      className={`whitespace-nowrap border-b border-[#E7E2D2] px-3 py-2 text-[10px] font-bold uppercase tracking-[0.05em] text-[#6E695E] ${col.align === 'right' ? 'text-right' : 'text-left'}`}>
+                      className={`whitespace-nowrap border-b border-[var(--k-line)] px-3 py-2 text-[10px] font-semibold uppercase tracking-[0.05em] text-[var(--k-mute)] ${col.align === 'right' ? 'text-right' : 'text-left'}`}>
                       {col.label}
                     </th>
                   ))}
@@ -192,7 +192,7 @@ export function Drilldown({ spec, onClose }: { spec: DrillSpec; onClose: () => v
                       const value = row[col.key]
                       return (
                         <td key={col.key}
-                          className={`whitespace-nowrap px-3 py-1.5 ${col.align === 'right' ? 'text-right tabular-nums' : 'text-left'} ${value === true ? 'font-bold text-[#2E7D52]' : value === false ? 'text-[#C9C2AE]' : 'text-[#161513]'}`}>
+                          className={`whitespace-nowrap px-3 py-1.5 ${col.align === 'right' ? 'text-right tabular-nums' : 'text-left'} ${value === true ? 'font-semibold text-[var(--k-green)]' : value === false ? 'text-[var(--k-mute-2)]' : 'text-[var(--k-ink)]'}`}>
                           {cellText(value)}
                         </td>
                       )
@@ -205,9 +205,9 @@ export function Drilldown({ spec, onClose }: { spec: DrillSpec; onClose: () => v
         </div>
 
         {filtered.length > limit && (
-          <div className="border-t border-[#EFE7D8] bg-white px-4 py-2.5 text-center">
+          <div className="border-t border-[var(--k-line-4)] bg-white px-4 py-2.5 text-center">
             <button type="button" onClick={() => setLimit(n => n + PAGE)}
-              className="h-8 rounded-[8px] border border-[#E7E2D2] bg-white px-4 text-[11.5px] font-semibold text-[#6E695E] hover:bg-[#F2EEE3]">
+              className="h-8 rounded-[8px] border border-[var(--k-line)] bg-white px-4 text-[11.5px] font-semibold text-[var(--k-mute)] hover:bg-[var(--k-chip-bg)]">
               Show more ({(filtered.length - limit).toLocaleString('en-IN')} remaining)
             </button>
           </div>

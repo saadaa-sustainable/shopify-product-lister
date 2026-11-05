@@ -33,7 +33,7 @@ export function LoginFrame({ googleEnabled, stats }: { googleEnabled: boolean; s
             {/* eslint-disable-next-line @next/next/no-img-element */}
             <img src="/brand/saadaa-logo.png" alt="Saadaa logo" className="h-full w-full object-contain" />
           </span>
-          <span className="text-[11px] font-extrabold uppercase tracking-[.16em] text-[var(--k-brown)]">Saadaa · Internal · Shopify Operations</span>
+          <span className="text-[11px] font-semibold uppercase tracking-[.16em] text-[var(--k-brown)]">Saadaa · Internal · Shopify Operations</span>
         </span>
 
         <div className="flex flex-wrap items-center gap-[30px]">
@@ -43,7 +43,7 @@ export function LoginFrame({ googleEnabled, stats }: { googleEnabled: boolean; s
             <div className="mt-2 flex flex-wrap gap-[26px]">
               {items.map(it => (
                 <span key={it.label} className="flex flex-col gap-0.5">
-                  <span className="text-[28px] font-extrabold tabular-nums leading-tight">{it.value}</span>
+                  <span className="text-[28px] font-semibold tabular-nums leading-tight">{it.value}</span>
                   <span className="text-[12.5px] text-[var(--k-mute)]">{it.label}</span>
                 </span>
               ))}
@@ -68,9 +68,9 @@ export function LoginFrame({ googleEnabled, stats }: { googleEnabled: boolean; s
 
       <main id="main-content" className="flex min-w-0 flex-[1_1_420px] items-center justify-center px-4 pb-10 pt-2 sm:px-5 sm:py-8">
         <motion.div initial={reduce ? false : { opacity: 0, y: 12 }} animate={{ opacity: 1, y: 0 }} transition={{ duration: 0.45, delay: 0.12 }}
-          className="flex w-full max-w-[380px] flex-col gap-3.5 rounded-[22px] border border-[var(--k-hero-line)] bg-[radial-gradient(120%_150%_at_0%_0%,var(--k-cream)_0%,var(--k-cream-2)_45%,var(--k-hero-end)_100%)] p-6 shadow-[var(--k-shadow-hero)] sm:p-[30px]">
-          <span className="text-[11px] font-extrabold uppercase tracking-[.14em] text-[var(--k-brown)]">Sign in</span>
-          <h2 className="k-pt !text-[28px] !font-extrabold !tracking-[-.02em]">Welcome back</h2>
+          className="flex w-full max-w-[380px] flex-col gap-3.5 rounded-[22px] border border-[var(--k-hero-line)] bg-[var(--k-cream-2)] p-6 shadow-[var(--k-shadow-hero)] sm:p-[30px]">
+          <span className="text-[11px] font-semibold uppercase tracking-[.14em] text-[var(--k-brown)]">Sign in</span>
+          <h2 className="k-pt !text-[28px] !font-semibold !tracking-[-.02em]">SAADAA Lister</h2>
           <p className="m-0 text-[14px] text-[var(--k-ink-3)]">
             Use your <code className="k-id">@saadaa.in</code> Google account.
           </p>

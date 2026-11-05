@@ -59,7 +59,7 @@ const TONE = {
 function ListReport({ list }: { list: RankList }) {
   return (
     <section className="overflow-hidden rounded-xl border" style={{ borderColor: 'var(--border-primary)' }}>
-      <header className="flex items-center justify-between px-3 py-2 text-xs font-bold" style={{ background: 'var(--bg-page-alt)' }}>
+      <header className="flex items-center justify-between px-3 py-2 text-xs font-semibold" style={{ background: 'var(--bg-page-alt)' }}>
         <span>{list.label}</span>
         <span style={{ color: list.moved ? 'var(--warning-text)' : 'var(--text-mid)' }}>{list.moved ? 'changes' : 'already in order'}</span>
       </header>
@@ -72,7 +72,7 @@ function ListReport({ list }: { list: RankList }) {
                 {i.was === k + 1 ? `#${k + 1}` : `${i.was} → ${k + 1}`}
               </span>
               <span className="min-w-0 flex-1 truncate" style={{ textDecoration: i.willHide ? 'line-through' : undefined }}>{i.title}</span>
-              {i.badgeChange === 'add' && <span className="rounded px-1.5 py-0.5 text-[10px] font-bold" style={{ background: '#ffee03', color: '#1c1c1c' }}>→ Best Seller</span>}
+              {i.badgeChange === 'add' && <span className="rounded px-1.5 py-0.5 text-[10px] font-semibold" style={{ background: '#ffee03', color: '#1c1c1c' }}>→ Best Seller</span>}
               {i.badgeChange === 'remove' && <span className="rounded px-1.5 py-0.5 text-[10px] font-semibold" style={TONE.muted}>Best Seller removed</span>}
               {!i.badgeChange && i.badge && <span className="rounded px-1.5 py-0.5 text-[10px] font-semibold uppercase" style={TONE.muted}>{i.badge}</span>}
               {st && <span className="rounded px-1.5 py-0.5 text-[10px] font-semibold" style={TONE[st.tone]}>{st.text}</span>}
@@ -208,14 +208,14 @@ export function HiddenByStock({ entries, blocked, onChanged }: {
   return (
     <section className="k-panel overflow-hidden !p-0">
       <header className="border-b px-4 py-3 sm:px-5" style={{ borderColor: 'var(--border-soft)' }}>
-        <h2 className="flex items-center gap-2 text-sm font-bold"><EyeOff className="h-4 w-4" aria-hidden="true" /> Hidden by stock</h2>
+        <h2 className="flex items-center gap-2 text-sm font-semibold"><EyeOff className="h-4 w-4" aria-hidden="true" /> Hidden by stock</h2>
         <p className="text-xs" style={{ color: 'var(--text-mid)' }}>
           {entries.length} link{entries.length === 1 ? '' : 's'} hidden because every product is at 0 stock. The next sort shows them again once stock is back.
         </p>
       </header>
       {[...groups].map(([sub, list]) => (
         <div key={sub}>
-          <p className="px-4 pt-2.5 text-[11px] font-bold uppercase tracking-wide sm:px-5" style={{ color: 'var(--text-tertiary)' }}>{sub}</p>
+          <p className="px-4 pt-2.5 text-[11px] font-semibold uppercase tracking-wide sm:px-5" style={{ color: 'var(--text-tertiary)' }}>{sub}</p>
           <ul className="divide-y" style={{ borderColor: 'var(--border-soft)' }}>
             {list.map(e => (
               <li key={e.blockId} className="flex flex-wrap items-center gap-x-3 gap-y-1 px-4 py-2 sm:px-5">

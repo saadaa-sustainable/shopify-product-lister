@@ -28,7 +28,7 @@ describe('/subpages layout', () => {
     const strip = page.slice(page.indexOf('Product photos are never overlaid'), page.indexOf('</div>', page.indexOf('Product photos are never overlaid')))
     expect(strip).not.toContain('absolute')
     expect(page.match(/<h2 className=\{H2\}>/g)).toHaveLength(3) // Live pages, How the order is decided, Sync history
-    expect(source('components/subpages/NightlyJob.tsx')).toContain('font-display m-0 text-[21px] font-bold leading-tight tracking-[-.015em]') // same as H2
+    expect(source('components/subpages/NightlyJob.tsx')).toContain('font-display m-0 text-[21px] font-semibold leading-tight tracking-[-.015em]') // same as H2
     expect(page).not.toMatch(/<h2 className="/)
   })
 

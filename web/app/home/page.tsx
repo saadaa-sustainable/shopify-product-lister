@@ -37,9 +37,9 @@ const DOES: Partial<Record<NavId, string>> = {
 }
 
 const GROUPS: { title: string; tone: string; has: (n: NavItem) => boolean }[] = [
-  { title: 'Create and launch', tone: 'var(--k-tone-amber)', has: n => n.group === 'Create' },
-  { title: 'Manage catalog', tone: 'var(--k-tone-green)', has: n => n.group === 'Catalog' },
-  { title: 'Operations', tone: 'var(--k-tone-violet)', has: n => n.group === 'Operations' || n.group === 'Customers' || n.group === 'Settings' || n.id === 'changelog' },
+  { title: 'Create and launch', tone: 'var(--k-mute-2)', has: n => n.group === 'Create' },
+  { title: 'Manage catalog', tone: 'var(--k-mute-2)', has: n => n.group === 'Catalog' },
+  { title: 'Operations', tone: 'var(--k-mute-2)', has: n => n.group === 'Operations' || n.group === 'Customers' || n.group === 'Settings' || n.id === 'changelog' },
 ]
 
 /** Resolves to null on error or after `ms`, so one slow source never blocks the page. */
@@ -73,19 +73,17 @@ export default async function HomePage() {
   const facts = homeFacts(families, uploads, launches)
 
   const now = new Date()
-  const hour = Number(now.toLocaleString('en-GB', { hour: 'numeric', hour12: false, timeZone: 'Asia/Kolkata' }))
-  const greeting = hour < 12 ? 'Good morning' : hour < 17 ? 'Good afternoon' : 'Good evening'
   const today = now.toLocaleDateString('en-GB', { weekday: 'long', day: 'numeric', month: 'long', timeZone: 'Asia/Kolkata' })
 
   const n = (v: number) => v.toLocaleString('en-IN')
   const stats: Stat[] = [
     ...(facts.catalog ? [
-      { value: n(facts.catalog.codes), label: 'product codes', tone: 'var(--k-tone-blue)' },
-      { value: n(facts.catalog.variants), label: 'variants', tone: 'var(--k-tone-green)' },
-      { value: n(facts.catalog.colourways), label: 'colourways', tone: 'var(--k-tone-violet)' },
+      { value: n(facts.catalog.codes), label: 'product codes', tone: 'var(--k-mute-2)' },
+      { value: n(facts.catalog.variants), label: 'variants', tone: 'var(--k-mute-2)' },
+      { value: n(facts.catalog.colourways), label: 'colourways', tone: 'var(--k-mute-2)' },
     ] : []),
-    ...(facts.uploads ? [{ value: n(facts.uploads.runs), label: 'uploads logged', tone: 'var(--k-tone-amber)' }] : []),
-    ...(facts.launches ? [{ value: n(facts.launches.runs), label: 'colour launches', tone: 'var(--k-rust)' }] : []),
+    ...(facts.uploads ? [{ value: n(facts.uploads.runs), label: 'uploads logged', tone: 'var(--k-mute-2)' }] : []),
+    ...(facts.launches ? [{ value: n(facts.launches.runs), label: 'colour launches', tone: 'var(--k-mute-2)' }] : []),
   ]
 
   const lastUpload = facts.uploads?.last
@@ -104,7 +102,7 @@ export default async function HomePage() {
       <PageHero
         glyph="home"
         kicker={`Workspace · ${today}`}
-        title={`${greeting}, ${user.name.split(' ')[0]}.`}
+        title="Catalog workspace"
         text="Every product's journey through the Lister: a sheet becomes drafts, gets colours, images and a size chart, then goes live. Every Shopify write is previewed and confirmed first."
         actions={<>
           {canUpload
@@ -113,7 +111,7 @@ export default async function HomePage() {
           <Link href="/changelog" className="k-btn">Open change log</Link>
         </>}
         art={facts.catalog && (
-          <div className="grid grid-cols-3 gap-2 rounded-[18px] border border-dashed border-[var(--k-hero-line)] bg-[radial-gradient(120%_140%_at_50%_0%,var(--k-cream-3),var(--k-cream-4)_70%)] p-3 sm:gap-3 sm:p-[18px]">
+          <div className="grid grid-cols-3 gap-2 rounded-[18px] border border-dashed border-[var(--k-hero-line)] bg-[var(--k-cream-4)] p-3 sm:gap-3 sm:p-[18px]">
             {facts.catalog.coverage.map((c, i) => (
               <CoverRing key={c.label} value={c.pct} label={c.label} sub={`${n(c.mapped)} mapped`} size={88}
                 color={['#A16207', 'var(--k-rust)', 'var(--k-green)'][i]} delayMs={i * 140} />
@@ -159,9 +157,9 @@ export default async function HomePage() {
               <div className="flex flex-col gap-2">
                 {attention.map(a => (
                   <Link key={a.what} href={a.href} className="k-row k-hl">
-                    <span className="min-w-[40px] text-right text-[22px] font-extrabold tabular-nums text-[var(--k-rust)]">{n(a.count)}</span>
+                    <span className="min-w-[40px] text-right text-[22px] font-semibold tabular-nums text-[var(--k-rust)]">{n(a.count)}</span>
                     <span className="flex min-w-0 flex-1 flex-col gap-0.5">
-                      <span className="text-[13.5px] font-bold">{a.what}</span>
+                      <span className="text-[13.5px] font-semibold">{a.what}</span>
                       <span className="text-[12px] text-[var(--k-mute-2)]">{a.where}</span>
                     </span>
                     <svg width="14" height="14" viewBox="0 0 24 24" fill="none" stroke="var(--k-sand)" strokeWidth="2.4" strokeLinecap="round" aria-hidden="true"><path d="M9 6l6 6-6 6" /></svg>

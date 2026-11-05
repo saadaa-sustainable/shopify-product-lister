@@ -38,11 +38,11 @@ export function ProductGrid({ products, activeSelected, onToggle }: Props) {
                 {on && <svg width="12" height="12" viewBox="0 0 24 24" fill="none" stroke="#161513" strokeWidth="3.2" strokeLinecap="round" strokeLinejoin="round"><path d="m5 12 5 5 9-10" /></svg>}
               </span>
               <span className="flex min-w-0 flex-1 flex-col gap-1">
-                <span className="text-[12.5px] font-bold leading-[1.3] sm:text-[13.5px]">{p.title}</span>
+                <span className="text-[12.5px] font-semibold leading-[1.3] sm:text-[13.5px]">{p.title}</span>
                 <span className="text-[11.5px] text-[var(--k-mute)]">{p.vendor || p.productType || `${p.variantCount} variants`}</span>
                 <span className="flex flex-wrap items-center gap-2">
                   <Status tone={p.status === 'ACTIVE' ? 'ok' : 'muted'}>{p.status === 'ACTIVE' ? 'Active' : 'Draft'}</Status>
-                  {p.price && <span className="text-[12.5px] font-bold tabular-nums">₹{p.price}</span>}
+                  {p.price && <span className="text-[12.5px] font-semibold tabular-nums">₹{p.price}</span>}
                 </span>
               </span>
             </span>

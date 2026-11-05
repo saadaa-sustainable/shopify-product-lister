@@ -205,9 +205,9 @@ function ChecklistTile({ p, picked, onPick }: { p: ChecklistProduct; picked: boo
     <li className={`flex flex-col overflow-hidden rounded-2xl border bg-[var(--k-paper)] ${picked ? 'border-[var(--k-y-line)] ring-[3px] ring-[var(--k-halo)]' : 'border-[var(--k-line-2)]'}`}>
       <div className="relative">
       <a href={`https://saadaa.in/products/${p.handle}`} target="_blank" rel="noreferrer"
-        className="relative block aspect-[3/4] w-full overflow-hidden bg-[#F6F1E7]">
+        className="relative block aspect-[3/4] w-full overflow-hidden bg-[var(--k-chip-bg)]">
         {p.image && <img src={cdnImg(p.image, 160)} alt={p.title} className="h-full w-full object-contain" loading="lazy" />}
-        <span className={`absolute left-1.5 top-1.5 rounded-full px-1.5 py-0.5 text-[9px] font-bold tracking-wide ${p.status === 'ACTIVE' ? 'bg-[var(--success-bg,#e8f5ee)] text-[var(--success-mid)]' : 'bg-[var(--bg-muted)] text-[var(--text-mid)]'}`}>
+        <span className={`absolute left-1.5 top-1.5 rounded-full px-1.5 py-0.5 text-[9px] font-semibold tracking-wide ${p.status === 'ACTIVE' ? 'bg-[var(--success-bg,#e8f5ee)] text-[var(--success-mid)]' : 'bg-[var(--bg-muted)] text-[var(--text-mid)]'}`}>
           {p.status}
         </span>
       </a>
@@ -219,14 +219,14 @@ function ChecklistTile({ p, picked, onPick }: { p: ChecklistProduct; picked: boo
       <div className="flex flex-1 flex-col gap-1 p-2.5">
         <p className="text-xs font-semibold leading-snug sm:text-[13px]">{p.title}</p>
         <p className="text-[11px] text-[var(--text-mid)]">{p.totalInventory} in stock</p>
-        <p className="mt-auto pt-1 text-sm font-bold">
+        <p className="mt-auto pt-1 text-sm font-semibold">
           {inr(p.price)}
           {p.compareAt && Number(p.compareAt) > Number(p.price) && (
             <s className="ml-1 text-[11px] font-normal text-[var(--text-tertiary)]">{inr(p.compareAt)}</s>
           )}
         </p>
         {p.prelaunchPrice && (
-          <p className="rounded-md bg-[var(--success-bg,#e8f5ee)] px-1.5 py-1 text-[11px] font-bold text-[var(--success-mid)]">
+          <p className="rounded-md bg-[var(--success-bg,#e8f5ee)] px-1.5 py-1 text-[11px] font-semibold text-[var(--success-mid)]">
             LIVE {inr(p.prelaunchPrice)}
             {p.prelaunchCompare && <s className="ml-1 font-normal opacity-70">{inr(p.prelaunchCompare)}</s>}
           </p>
@@ -649,18 +649,18 @@ function PrelaunchPricingScreen() {
           <path className="k-draw" pathLength={1} d="M2 24 H26 M2 72 H26" stroke="var(--k-sand)" strokeWidth="1.6" strokeLinecap="round" />
         </svg>
         <div className="flex min-w-0 flex-1 flex-col gap-[10px]">
-          <div className="rounded-2xl border border-[#F0D98A] bg-[var(--k-cream-3)] px-[14px] py-3 shadow-[0_14px_26px_-20px_rgba(140,90,43,.6)]">
+          <div className="rounded-2xl border border-[var(--k-y-line)] bg-[var(--k-cream-3)] px-[14px] py-3 shadow-[0_14px_26px_-20px_rgba(140,90,43,.6)]">
             <span className="k-cap block !text-[10px]">{hero?.live ? 'Shown on the site' : `Last launch price · ${hero?.tag}`}</span>
             <span className="mt-1 flex flex-wrap items-baseline gap-x-2">
-              <span className="text-[26px] font-extrabold tabular-nums">{inr(hero?.price ?? null)}</span>
+              <span className="text-[26px] font-semibold tabular-nums">{inr(hero?.price ?? null)}</span>
               {hero?.cmp && <s className="text-[13px] text-[var(--k-mute-2)]">{inr(hero.cmp)}</s>}
             </span>
           </div>
           <div className="rounded-2xl border border-[var(--k-line)] bg-[var(--k-paper)] px-[14px] py-3 shadow-[0_14px_26px_-20px_rgba(140,90,43,.5)]">
             <span className="k-cap block !text-[10px]">Charged at checkout</span>
             <span className="mt-1 flex flex-wrap items-center gap-x-2">
-              <span className="text-[26px] font-extrabold tabular-nums">{inr(heroProduct.price)}</span>
-              <span className="text-[11.5px] font-bold text-[var(--k-green)]">real price</span>
+              <span className="text-[26px] font-semibold tabular-nums">{inr(heroProduct.price)}</span>
+              <span className="text-[11.5px] font-semibold text-[var(--k-green)]">real price</span>
             </span>
           </div>
         </div>
@@ -748,7 +748,7 @@ function PrelaunchPricingScreen() {
                   <div key={label} className={`k-panel k-hl flex items-center gap-3 !p-[14px] ${i > 1 && n > 0 ? '!border-[var(--warning-mid,#b45309)] !bg-[var(--warning-bg,#fef6e7)]' : ''}`}>
                     <span className="k-chip max-sm:!hidden"><Glyph kind={glyph} size={22} /></span>
                     <span className="flex min-w-0 flex-col gap-0.5">
-                      <span className="text-2xl font-extrabold tabular-nums leading-none">{n}</span>
+                      <span className="text-2xl font-semibold tabular-nums leading-none">{n}</span>
                       <span className="text-xs font-semibold text-[var(--k-mute)]">{label}</span>
                     </span>
                   </div>
@@ -831,7 +831,7 @@ function PrelaunchPricingScreen() {
                         <input type="checkbox" checked={allPicked} onChange={() => toggleGroup(g)}
                           className="h-4 w-4 accent-[var(--brand)]" />
                         <TagIcon className="h-4 w-4" aria-hidden="true" />
-                        <span className="font-mono font-bold">{g.tag}</span>
+                        <span className="font-mono font-semibold">{g.tag}</span>
                         <span><b>{g.products.length}</b> product(s)</span>
                         {checkView === 'price' && prices.length > 0 && (
                           <span className="font-semibold text-[var(--success-mid)]">showing {prices.map(v => inr(v)).join(' / ')}</span>
@@ -909,7 +909,7 @@ function PrelaunchPricingScreen() {
                           <li key={g.tag} className="flex flex-wrap items-center justify-between gap-3 py-3">
                             <div>
                               <p className="text-sm">
-                                <span className="font-mono font-bold">{g.tag}</span>
+                                <span className="font-mono font-semibold">{g.tag}</span>
                                 <span className="ml-2 text-[var(--text-mid)]">{g.products.length} product(s)</span>
                               </p>
                               <p className="mt-0.5 text-xs">
@@ -991,7 +991,7 @@ function PrelaunchPricingScreen() {
                           <li key={g.tag} className="flex flex-wrap items-center justify-between gap-3 py-3">
                             <div>
                               <p className="text-sm">
-                                <span className="font-mono font-bold">{g.tag}</span>
+                                <span className="font-mono font-semibold">{g.tag}</span>
                                 <span className="ml-2 text-[var(--text-mid)]">{g.products.length} product(s)</span>
                               </p>
                               <p className="mt-0.5 text-xs text-[var(--text-mid)]">
@@ -1128,7 +1128,7 @@ function PrelaunchPricingScreen() {
                     <div className="grid gap-4 sm:grid-cols-2">
                       {navTree.map(n => (
                         <div key={n.id}>
-                          <p className="text-xs font-bold uppercase tracking-wide text-[var(--text-mid)]">{n.path}</p>
+                          <p className="text-xs font-semibold uppercase tracking-wide text-[var(--text-mid)]">{n.path}</p>
                           <ul className="mt-1 space-y-0.5 text-sm">
                             {n.items.slice(0, 8).map(i => (
                               <li key={i.id} className="flex items-center gap-1.5">
@@ -1199,7 +1199,7 @@ function PrelaunchPricingScreen() {
                       </td>
                       <td className="px-4 py-3 text-[var(--text-mid)]">{s.templates.join(', ')}</td>
                       <td className="px-4 py-3">
-                        <span className={`inline-flex items-center gap-1.5 rounded-full px-2.5 py-1 text-xs font-bold ${s.status === 'live' ? 'bg-[var(--success-tint,#e8f5ec)] text-[var(--success-mid)]' : s.status === 'off' ? 'bg-[var(--bg-muted)] text-[var(--text-mid)]' : 'bg-[#fdecec] text-[#b42318]'}`}>
+                        <span className={`inline-flex items-center gap-1.5 rounded-full px-2.5 py-1 text-xs font-semibold ${s.status === 'live' ? 'bg-[var(--success-tint,#e8f5ec)] text-[var(--success-mid)]' : s.status === 'off' ? 'bg-[var(--bg-muted)] text-[var(--text-mid)]' : 'bg-[#fdecec] text-[var(--k-rust)]'}`}>
                           {s.status === 'live' ? 'Live' : s.status === 'off' ? 'Off' : s.status === 'missing' ? 'Missing' : 'Not in theme'}
                         </span>
                       </td>
@@ -1213,7 +1213,7 @@ function PrelaunchPricingScreen() {
                             aria-label={`${s.status === 'live' ? 'Disable' : 'Enable'} pre-launch price in ${s.label}`}
                             className={`relative h-5 w-9 shrink-0 rounded-full transition-colors ${s.status === 'live' ? 'bg-[var(--success-mid)]' : 'bg-[var(--bg-muted)]'} ${surfaceToggling === s.file ? 'animate-pulse' : ''} disabled:opacity-50`}
                           >
-                            <span className={`absolute top-0.5 h-4 w-4 rounded-full bg-white shadow transition-all ${s.status === 'live' ? 'left-[18px]' : 'left-0.5'}`} />
+                            <span className={`absolute top-0.5 h-4 w-4 rounded-full bg-white shadow transition-[color,background-color,border-color,box-shadow,opacity,transform] ${s.status === 'live' ? 'left-[18px]' : 'left-0.5'}`} />
                           </button>
                         )}
                       </td>
@@ -1243,7 +1243,7 @@ function PrelaunchPricingScreen() {
           </div>
 
           {cdMeta?.errors.length ? (
-            <p className="text-sm text-[#b42318]"><AlertTriangle className="mr-1.5 inline h-4 w-4" aria-hidden="true" />{cdMeta.errors.join(' · ')}</p>
+            <p className="text-sm text-[var(--k-rust)]"><AlertTriangle className="mr-1.5 inline h-4 w-4" aria-hidden="true" />{cdMeta.errors.join(' · ')}</p>
           ) : null}
 
           {cdBusy && countdowns === null && <div className="py-10 text-center"><Spinner /></div>}
@@ -1275,7 +1275,7 @@ function PrelaunchPricingScreen() {
                       <div className="min-w-0">
                         <div className="flex flex-wrap items-center gap-x-2 gap-y-1">
                           <span className="font-semibold">{c.page}</span>
-                          <span className={`shrink-0 rounded-full px-2 py-0.5 text-[11px] font-bold ${phase.tone === 'live' ? 'bg-[var(--success-tint,#e8f5ec)] text-[var(--success-mid)]' : phase.tone === 'pre' ? 'bg-[#fff4e5] text-[#b45309]' : 'bg-[var(--bg-muted)] text-[var(--text-mid)]'}`}>
+                          <span className={`shrink-0 rounded-full px-2 py-0.5 text-[11px] font-semibold ${phase.tone === 'live' ? 'bg-[var(--success-tint,#e8f5ec)] text-[var(--success-mid)]' : phase.tone === 'pre' ? 'bg-[#fff4e5] text-[var(--k-tone-amber)]' : 'bg-[var(--bg-muted)] text-[var(--text-mid)]'}`}>
                             {phase.text}
                           </span>
                         </div>
@@ -1338,7 +1338,7 @@ function PrelaunchPricingScreen() {
           {THEME_CHANGES.map(c => (
             <div key={c.file} className="k-panel overflow-hidden !p-0">
               <div className="border-b border-[var(--border-soft)] px-4 py-3">
-                <p className="font-mono text-sm font-bold">{c.file}</p>
+                <p className="font-mono text-sm font-semibold">{c.file}</p>
                 <p className="mt-1 text-sm text-[var(--text-mid)]">{c.what}</p>
               </div>
               <pre className="overflow-x-auto bg-[var(--bg-page-alt)] p-4 text-xs leading-relaxed"><code>{c.code}</code></pre>
@@ -1357,7 +1357,7 @@ function PrelaunchPricingScreen() {
             {active.map(a => (
               <li key={a.tag} className="flex flex-wrap items-center justify-between gap-2 rounded-xl border border-[var(--border-soft)] bg-[var(--bg-page-alt)] px-3 py-2 text-sm sm:justify-start">
                 <span className="flex items-center gap-2">
-                  <span className="font-mono font-bold">{a.tag}</span>
+                  <span className="font-mono font-semibold">{a.tag}</span>
                   <span className="font-semibold">{inr(a.price ?? null)}</span>
                   {a.compareAt && <s className="text-xs text-[var(--text-tertiary)]">{inr(a.compareAt)}</s>}
                   <span className="text-xs text-[var(--text-mid)]">{a.count} products</span>
@@ -1396,7 +1396,7 @@ function PrelaunchPricingScreen() {
             </button>
             <input ref={fileRef} type="file" accept=".xlsx,.xls,.csv" hidden
               onChange={e => { const f = e.target.files?.[0]; if (f) importFile(f); e.target.value = '' }} />
-            <button type="button" onClick={addRow} disabled={rows.length >= MAX_ROWS} className="k-btn !border-[#F0D98A] !bg-[var(--k-cream-3)]">
+            <button type="button" onClick={addRow} disabled={rows.length >= MAX_ROWS} className="k-btn !border-[var(--k-y-line)] !bg-[var(--k-cream-3)]">
               <Plus className="h-4 w-4" aria-hidden="true" /> Add row
             </button>
             <button type="button" onClick={previewAll} disabled={loading !== null || busy !== null} className="k-btn">
@@ -1407,18 +1407,18 @@ function PrelaunchPricingScreen() {
           <ul className="mt-[14px] flex flex-col gap-[10px]">
             {rows.map((r, i) => (
               <li key={r.id} className="flex flex-wrap items-end gap-[10px] rounded-2xl border border-[var(--k-line-2)] bg-[var(--k-cream-4)] p-3">
-                <span className="mb-2 inline-flex h-[26px] w-[26px] shrink-0 items-center justify-center rounded-full bg-[var(--k-inv)] text-[12px] font-extrabold text-[var(--k-y)]" aria-hidden="true">{i + 1}</span>
-                <label className="flex min-w-0 flex-[1_1_140px] flex-col gap-[5px]">
+                <span className="mb-2 inline-flex h-[26px] w-[26px] shrink-0 items-center justify-center rounded-full bg-[var(--k-inv)] text-[12px] font-semibold text-[var(--k-y)]" aria-hidden="true">{i + 1}</span>
+                <label className="flex min-w-0 flex-[1_1_140px] flex-col gap-[4px]">
                   <span className="k-cap">Style tag</span>
                   <input value={r.tag} onChange={e => setRow(r.id, { tag: e.target.value.toUpperCase(), count: null })}
                     placeholder="SMCHS" className={`${inputClass} font-mono uppercase`} />
                 </label>
-                <label className="flex min-w-0 flex-[1_1_110px] flex-col gap-[5px]">
+                <label className="flex min-w-0 flex-[1_1_110px] flex-col gap-[4px]">
                   <span className="k-cap">Launch price ₹</span>
                   <input value={r.price} onChange={e => setRow(r.id, { price: e.target.value.replace(/[^\d.]/g, '') })}
                     placeholder="999" inputMode="decimal" className={inputClass} />
                 </label>
-                <label className="flex min-w-0 flex-[1_1_110px] flex-col gap-[5px]">
+                <label className="flex min-w-0 flex-[1_1_110px] flex-col gap-[4px]">
                   <span className="k-cap">Compare-at ₹</span>
                   <input value={r.compareAt} onChange={e => setRow(r.id, { compareAt: e.target.value.replace(/[^\d.]/g, '') })}
                     placeholder="2399" inputMode="decimal" className={inputClass} />
@@ -1466,7 +1466,7 @@ function PrelaunchPricingScreen() {
                   <div>
                     <p className="text-sm">
                       <TagIcon className="mr-1 inline h-4 w-4" aria-hidden="true" />
-                      <span className="font-mono font-bold">{t}</span>
+                      <span className="font-mono font-semibold">{t}</span>
                       <span className="ml-2"><b>{list.length}</b> product(s)</span>
                       {liveCount > 0 && (
                         <span className="ml-2 text-[var(--success-mid)]">
@@ -1495,23 +1495,23 @@ function PrelaunchPricingScreen() {
                     {list.map(p2 => (
                       <li key={p2.id} className="flex flex-col overflow-hidden rounded-2xl border border-[var(--k-line-2)] bg-[var(--k-paper)]">
                         <a href={`https://saadaa.in/products/${p2.handle}`} target="_blank" rel="noreferrer"
-                          className="relative block aspect-[3/4] w-full overflow-hidden bg-[#F6F1E7]">
+                          className="relative block aspect-[3/4] w-full overflow-hidden bg-[var(--k-chip-bg)]">
                           {p2.image && <img src={cdnImg(p2.image, 200)} alt={p2.title} className="h-full w-full object-contain" loading="lazy" />}
-                          <span className={`absolute left-1.5 top-1.5 rounded-full px-1.5 py-0.5 text-[9px] font-bold tracking-wide ${p2.status === 'ACTIVE' ? 'bg-[var(--success-bg,#e8f5ee)] text-[var(--success-mid)]' : 'bg-[var(--bg-muted)] text-[var(--text-mid)]'}`}>
+                          <span className={`absolute left-1.5 top-1.5 rounded-full px-1.5 py-0.5 text-[9px] font-semibold tracking-wide ${p2.status === 'ACTIVE' ? 'bg-[var(--success-bg,#e8f5ee)] text-[var(--success-mid)]' : 'bg-[var(--bg-muted)] text-[var(--text-mid)]'}`}>
                             {p2.status}
                           </span>
                         </a>
                         <div className="flex flex-1 flex-col gap-1 p-2.5">
                           <p className="text-xs font-semibold leading-snug sm:text-[13px]">{p2.title}</p>
                           <p className="text-[11px] text-[var(--text-mid)]">{p2.totalInventory} in stock</p>
-                          <p className="mt-auto pt-1 text-sm font-bold">
+                          <p className="mt-auto pt-1 text-sm font-semibold">
                             {inr(p2.price)}
                             {p2.compareAt && Number(p2.compareAt) > Number(p2.price) && (
                               <s className="ml-1 text-[11px] font-normal text-[var(--text-tertiary)]">{inr(p2.compareAt)}</s>
                             )}
                           </p>
                           {p2.prelaunchPrice ? (
-                            <p className="rounded-md bg-[var(--success-bg,#e8f5ee)] px-1.5 py-1 text-[11px] font-bold text-[var(--success-mid)]">
+                            <p className="rounded-md bg-[var(--success-bg,#e8f5ee)] px-1.5 py-1 text-[11px] font-semibold text-[var(--success-mid)]">
                               LIVE {inr(p2.prelaunchPrice)}
                               {p2.prelaunchCompare && <s className="ml-1 font-normal opacity-70">{inr(p2.prelaunchCompare)}</s>}
                             </p>
@@ -1539,7 +1539,7 @@ function PrelaunchPricingScreen() {
               <li key={h.ts + i} className="flex flex-wrap items-center gap-x-2.5 gap-y-1 py-2.5">
                 <span className="w-full shrink-0 text-xs text-[var(--text-mid)] sm:w-32">{when(h.ts)}</span>
                 <Tag tone={h.action === 'apply' ? 'success' : 'default'}>{h.action === 'apply' ? 'Applied' : 'Restored'}</Tag>
-                <span className="font-mono font-bold">{h.tag}</span>
+                <span className="font-mono font-semibold">{h.tag}</span>
                 {h.action === 'apply' && (
                   <span className="font-semibold">
                     {inr(h.price ?? null)}
@@ -1571,14 +1571,14 @@ function PrelaunchPricingScreen() {
           <div className="text-sm">
             {confirm.action === 'add' ? (
               <p>
-                Writes <b>templates/index.json</b> on the live theme: <span className="font-mono font-bold">{confirm.tag}</span> is
+                Writes <b>templates/index.json</b> on the live theme: <span className="font-mono font-semibold">{confirm.tag}</span> is
                 prepended with a <b>NEW</b> badge to every pill matching its gender and garment part — read from the products'
                 own Women/Men and Topwear/Bottomwear tags. Pills that expand every colour get the code capped to one card, its
                 highest-inventory colour.
               </p>
             ) : (
               <p>
-                Writes <b>templates/index.json</b> on the live theme: <span className="font-mono font-bold">{confirm.tag}</span> is
+                Writes <b>templates/index.json</b> on the live theme: <span className="font-mono font-semibold">{confirm.tag}</span> is
                 removed from {confirm.pills.length} pill(s) — {confirm.pills.join(', ')}. It disappears from the home page grid
                 immediately; nothing about the products themselves changes.
               </p>
@@ -1603,7 +1603,7 @@ function PrelaunchPricingScreen() {
             <p>
               This writes to Shopify for{' '}
               {STYLE_TAG.test(confirm.tag)
-                ? <><span className="font-mono font-bold">{confirm.tag}</span> — {confirm.ids.length} product(s):</>
+                ? <><span className="font-mono font-semibold">{confirm.tag}</span> — {confirm.ids.length} product(s):</>
                 : <>{confirm.ids.length} selected product(s):</>}
             </p>
             <ul className="mt-2 list-disc space-y-1 pl-5">
@@ -1621,7 +1621,7 @@ function PrelaunchPricingScreen() {
             <ul className="mt-2 space-y-1">
               {validRows.map(r => (
                 <li key={r.id} className="flex items-center gap-2">
-                  <span className="font-mono font-bold">{r.tag.trim()}</span>
+                  <span className="font-mono font-semibold">{r.tag.trim()}</span>
                   <span>{inr(r.price)}</span>
                   {r.compareAt && <s className="text-xs text-[var(--text-tertiary)]">{inr(r.compareAt)}</s>}
                   {r.count != null && <span className="text-xs text-[var(--text-mid)]">{r.count} products</span>}

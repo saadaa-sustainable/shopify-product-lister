@@ -38,7 +38,7 @@ export default function Card({ icon, title, subtitle, children, accent, classNam
           </div>
         )}
         <div className="min-w-0">
-          <h2 className="font-bold text-sm md:text-base leading-tight font-display" style={{ color: 'var(--text-primary)' }}>
+          <h2 className="font-semibold text-sm md:text-base leading-tight font-display" style={{ color: 'var(--text-primary)' }}>
             {title}
           </h2>
           {subtitle && (

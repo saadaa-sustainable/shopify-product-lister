@@ -49,14 +49,14 @@ function LastUpload({ history, products }: Past) {
         <div className="grid grid-cols-3 gap-2">
           {tiles.map(t => (
             <span key={t.l} className={`flex flex-col gap-0.5 rounded-[12px] p-[10px] ${t.on ? 'bg-[color-mix(in_srgb,var(--k-green)_14%,var(--k-paper))]' : 'bg-[var(--k-track)]'}`}>
-              <span className="text-[22px] font-extrabold tabular-nums" style={t.on ? { color: 'var(--k-green)' } : undefined}>{t.n}</span>
-              <span className="text-[11px] font-bold text-[var(--k-mute)]">{t.l}</span>
+              <span className="text-[22px] font-semibold tabular-nums" style={t.on ? { color: 'var(--k-green)' } : undefined}>{t.n}</span>
+              <span className="text-[11px] font-semibold text-[var(--k-mute)]">{t.l}</span>
             </span>
           ))}
         </div>
         {run.products.length > 0 && (
-          <div className="flex flex-col gap-[5px]">
-            <span className="flex justify-between text-[11px] font-extrabold tracking-[.1em] text-[var(--k-brown)]">
+          <div className="flex flex-col gap-[4px]">
+            <span className="flex justify-between text-[11px] font-semibold tracking-[.1em] text-[var(--k-brown)]">
               {run.rows} ROWS<span className="tracking-normal text-[var(--k-green)]">{clean}% clean</span>
             </span>
             <span className="flex h-[10px] gap-[2px]" aria-hidden="true">

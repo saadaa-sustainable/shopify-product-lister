@@ -120,14 +120,14 @@ export const plural = (n: number, word: string) => `${n} ${word}${n === 1 ? '' :
 /* ── style tokens ──────────────────────────────────────────────────────────
  *  One place for the recurring class strings, so the list, the editor and the panel agree. */
 
-/** Colour by condition kind, so a row reads at a glance instead of word by word. */
+/* One neutral chip for every rule kind: the label already says what kind it is (unslop 5 Nov 2026). */
 const RULE_CHIP: Record<RuleKind, string> = {
-  tag:        'border-[#F5D98B] bg-[#FEF6E0] text-[#8A5A12]',
-  collection: 'border-[#BBD9F5] bg-[#EAF3FC] text-[#1B5E9E]',
-  product:    'border-[#D9CDF5] bg-[#F3F0FF] text-[#5B3FA8]',
-  type:       'border-[#B7E3C8] bg-[#E7F6EC] text-[#1C7C46]',
-  vendor:     'border-[#F2C9D9] bg-[#FCEEF4] text-[#A03462]',
-  all:        'border-[var(--border-mid)] bg-[var(--bg-muted)] text-[var(--text-secondary)]',
+  tag: 'border-[var(--k-line)] bg-[var(--k-chip-bg)] text-[var(--k-ink-3)]',
+  collection: 'border-[var(--k-line)] bg-[var(--k-chip-bg)] text-[var(--k-ink-3)]',
+  product: 'border-[var(--k-line)] bg-[var(--k-chip-bg)] text-[var(--k-ink-3)]',
+  type: 'border-[var(--k-line)] bg-[var(--k-chip-bg)] text-[var(--k-ink-3)]',
+  vendor: 'border-[var(--k-line)] bg-[var(--k-chip-bg)] text-[var(--k-ink-3)]',
+  all: 'border-[var(--k-line)] bg-[var(--k-chip-bg)] text-[var(--k-ink-3)]',
 }
 export const chipFor = (k: RuleKind) => `inline-flex max-w-full items-center truncate rounded-full border px-2 py-0.5 text-[11.5px] font-medium ${RULE_CHIP[k]}`
 

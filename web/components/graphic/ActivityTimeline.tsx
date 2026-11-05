@@ -140,7 +140,7 @@ function EventThumb({ url, hidden, onError }: { url: string; hidden: boolean; on
 
 /** "#2 → #4" position change for reorder rows (text fallback when the image can't render). */
 function PositionChange({ from, to }: { from: number; to: number }) {
-  const chip = 'inline-flex items-center rounded-md px-1.5 py-0.5 font-mono text-xs font-bold tabular-nums'
+  const chip = 'inline-flex items-center rounded-md px-1.5 py-0.5 font-mono text-xs font-semibold tabular-nums'
   return (
     <span className="mt-1 inline-flex items-center gap-1.5" aria-label={`Moved from position ${from} to position ${to}`}>
       <span className={chip} style={{ background: 'var(--bg-muted)', color: 'var(--text-secondary)' }}>#{from}</span>
@@ -156,7 +156,7 @@ function PositionChange({ from, to }: { from: number; to: number }) {
  */
 function ReorderVisual({ url, from, to, onError }: { url: string; from: number; to: number; onError: () => void }) {
   const thumb = 'w-10 h-10 rounded-lg object-cover border border-[var(--border-soft)] bg-[var(--bg-muted)]'
-  const label = 'font-mono text-[10px] font-bold tabular-nums leading-none'
+  const label = 'font-mono text-[10px] font-semibold tabular-nums leading-none'
   return (
     <span
       className="flex-shrink-0 inline-flex items-center gap-1.5"

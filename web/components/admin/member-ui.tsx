@@ -9,7 +9,7 @@ import { type Member, ROLE_LABEL } from '@/lib/member-view'
 
 export const DAY = 86_400_000
 export const FIELD = 'w-full rounded-lg border border-[var(--border-primary)] bg-[var(--bg-white)] px-3 py-2 text-[13.5px] text-[var(--text-primary)] placeholder:text-[var(--text-tertiary)] focus:border-[var(--brand-primary)] focus:shadow-[var(--shadow-glow)] focus:outline-none'
-export const LABEL = 'mb-1 block text-[10.5px] font-bold uppercase tracking-[0.1em] text-[var(--text-tertiary)]'
+export const LABEL = 'mb-1 block text-[10.5px] font-semibold uppercase tracking-[0.1em] text-[var(--text-tertiary)]'
 export const CARD = 'rounded-2xl border border-[var(--border-primary)] bg-[var(--bg-white)] shadow-[var(--shadow-xs)]'
 
 export function ago(iso: string): string {
@@ -36,7 +36,7 @@ export function Avatar({ m, size = 44, className = '' }: { m: Pick<Member, 'name
     <span className={`relative inline-block shrink-0 ${className}`} style={{ width: size, height: size }}>
       {m.picture
         ? <img src={m.picture} alt="" referrerPolicy="no-referrer" className="h-full w-full rounded-full object-cover" />
-        : <span className="flex h-full w-full items-center justify-center rounded-full font-bold text-white" style={{ background: avatarColor(m.email), fontSize: size * 0.34 }}>{initials(m.name, m.email)}</span>}
+        : <span className="flex h-full w-full items-center justify-center rounded-full font-semibold text-white" style={{ background: avatarColor(m.email), fontSize: size * 0.34 }}>{initials(m.name, m.email)}</span>}
       {isOnline(m) && <span className="absolute -bottom-0.5 -right-0.5 rounded-full border-2 border-[var(--k-paper)] bg-[var(--k-green)]" style={{ width: size * 0.28, height: size * 0.28 }} title="Signed in today" />}
     </span>
   )
@@ -45,12 +45,12 @@ export function Avatar({ m, size = 44, className = '' }: { m: Pick<Member, 'name
 const ROLE_CLS: Record<UserRole, string> = {
   admin: 'bg-[var(--k-inv)] text-[var(--k-y)] border-transparent',
   uploader: 'bg-[var(--k-chip-bg)] text-[var(--k-brown)] border-[var(--k-line-2)]',
-  graphic: 'bg-[color-mix(in_srgb,var(--k-tone-blue)_14%,transparent)] text-[var(--k-tone-blue)] border-transparent',
+  graphic: 'bg-[var(--k-chip-bg)] text-[var(--k-ink-3)] border-[var(--k-line)]',
 }
 
 export function RolePill({ role, size = 'md' }: { role: UserRole; size?: 'sm' | 'md' }) {
   return (
-    <span className={`inline-flex items-center gap-1 rounded-full border font-extrabold ${ROLE_CLS[role]} ${size === 'sm' ? 'px-2 py-0.5 text-[10.5px]' : 'px-2.5 py-0.5 text-[11px]'}`}>
+    <span className={`inline-flex items-center gap-1 rounded-full border font-semibold ${ROLE_CLS[role]} ${size === 'sm' ? 'px-2 py-0.5 text-[10.5px]' : 'px-2.5 py-0.5 text-[11px]'}`}>
       {role === 'admin' && <ShieldCheck className={size === 'sm' ? 'h-3 w-3' : 'h-3.5 w-3.5'} aria-hidden />} {ROLE_LABEL[role]}
     </span>
   )
@@ -77,7 +77,7 @@ export function ActivityBar({ count, width = 96 }: { count: number; width?: numb
           <span key={i} className={`flex-1 rounded-sm ${i < lit ? 'bg-[var(--k-green)]' : 'bg-[var(--k-line)]'}`} style={{ height: i < lit ? 8 : 3 }} />
         ))}
       </span>
-      <span className="text-[12px] font-bold tabular-nums text-[var(--k-ink-3)]">{count}</span>
+      <span className="text-[12px] font-semibold tabular-nums text-[var(--k-ink-3)]">{count}</span>
     </span>
   )
 }

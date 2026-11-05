@@ -51,7 +51,7 @@ export default function CoverRing({ value, label, sub, color = 'var(--k-tone-amb
                 />
                 <circle
                   className="k-ring-glow" cx={g.dotX.toFixed(1)} cy={g.dotY.toFixed(1)} r={4.5} fill={color}
-                  style={{ filter: `drop-shadow(0 0 4px ${color})`, ...(delayMs ? { animationDelay: `${1300 + delayMs}ms` } : null) }}
+                  style={{ ...(delayMs ? { animationDelay: `${1300 + delayMs}ms` } : null) }}
                 />
               </>
             )}

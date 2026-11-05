@@ -41,7 +41,7 @@ export function BundleMedia({ photos, alt, empty }: { photos: string[]; alt: str
   const rows = Math.ceil(n / cols)
   if (!n) return <span className="flex aspect-[4/3] w-full flex-col items-center justify-center gap-1.5 rounded-[14px] bg-[var(--k-cream-3)] text-[var(--k-mute)]">{empty}</span>
   return (
-    <span className="grid aspect-[4/3] w-full gap-[3px] overflow-hidden rounded-[14px] bg-[var(--k-line-2)]"
+    <span className="grid aspect-[4/3] w-full gap-[4px] overflow-hidden rounded-[14px] bg-[var(--k-line-2)]"
       style={{ gridTemplateColumns: `repeat(${cols}, minmax(0, 1fr))`, gridTemplateRows: `repeat(${rows}, minmax(0, 1fr))` }}>
       {photos.map((src, i) => (
         // eslint-disable-next-line @next/next/no-img-element
@@ -71,12 +71,12 @@ export function BundleCard({ bundle, photos, onOpen }: { bundle: Bundle; photos:
         {bundle.parents.length === 0 ? <Package className="h-6 w-6" /> : <ImageOff className="h-6 w-6" />}
         <span className="text-[11px]">{bundle.parentLinksComplete === false ? 'Product links incomplete' : bundle.parents.length === 0 ? 'No bundle product' : 'No image'}</span>
       </>} />
-      <span className="flex min-w-0 flex-1 flex-col gap-[5px] px-1 pb-0.5 pt-2.5">
+      <span className="flex min-w-0 flex-1 flex-col gap-[4px] px-1 pb-0.5 pt-2.5">
         <span className="flex flex-wrap items-center gap-1.5">
-          <span className="rounded-full bg-[var(--k-inv)] px-2 py-0.5 text-[11px] font-extrabold text-[var(--k-y)]">Pick Any {bundle.slotCount}</span>
+          <span className="rounded-full bg-[var(--k-inv)] px-2 py-0.5 text-[11px] font-semibold text-[var(--k-y)]">Pick Any {bundle.slotCount}</span>
           {parent && <span className="k-st" style={{ color: STATUS_TONE[parent.status] ?? 'var(--k-mute)' }}>{titleCase(parent.status)}</span>}
         </span>
-        <span className="text-[13.5px] font-extrabold leading-[1.3]">{title}</span>
+        <span className="text-[13.5px] font-semibold leading-[1.3]">{title}</span>
         <span className="text-[12.5px] text-[var(--k-ink-3)]">
           {price && <><b>₹{price}</b>{compare && compare !== price && <> <s className="text-[var(--k-mute-2)]">₹{compare}</s></>} · </>}
           {bundle.source === 'combo_family' ? `Colours follow ${bundle.styleCode || 'style code'}` : `${bundle.handles.length} colours to choose from`}

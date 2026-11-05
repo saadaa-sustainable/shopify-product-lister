@@ -28,24 +28,24 @@ function StoreCard({ c, after, eager }: { c: Card; after: boolean; eager: boolea
         style={{ aspectRatio: '3 / 4', background: SF.sand }}>
         {c.img && <img src={c.img} alt={c.colour} loading={eager ? 'eager' : 'lazy'} className="block h-full w-full object-cover" />}
         {moved && (
-          <span className="absolute right-1.5 top-1.5 rounded-full px-1.5 py-0.5 text-[10px] font-bold" style={{ background: SF.off, color: SF.ink }}>
+          <span className="absolute right-1.5 top-1.5 rounded-full px-1.5 py-0.5 text-[10px] font-semibold" style={{ background: SF.off, color: SF.ink }}>
             {c.move! > 0 ? `↑ ${c.move}` : `↓ ${-c.move!}`}
           </span>
         )}
         {after && c.fresh && (
-          <span className="absolute right-1.5 top-1.5 rounded-full px-1.5 py-0.5 text-[10px] font-bold" style={{ background: SF.off, color: SF.ink }}>New</span>
+          <span className="absolute right-1.5 top-1.5 rounded-full px-1.5 py-0.5 text-[10px] font-semibold" style={{ background: SF.off, color: SF.ink }}>New</span>
         )}
-        <div className="absolute inset-x-0 bottom-0 flex min-w-0 justify-between gap-1 px-[7px] pb-1.5 pt-[18px] text-[9px] uppercase tracking-[.04em] text-white"
+        <div className="absolute inset-x-0 bottom-0 flex min-w-0 justify-between gap-1 px-[8px] pb-1.5 pt-[18px] text-[9px] uppercase tracking-[.04em] text-white"
           style={{ background: 'linear-gradient(transparent, rgba(0,0,0,.45))' }}>
           <span className="min-w-0 truncate">{c.colour}</span><span className="flex-none">{c.sizes}</span>
         </div>
       </div>
-      <div className="flex flex-wrap items-center gap-x-1 gap-y-0.5 px-[7px] pb-0.5 pt-[7px] text-[11px]" style={{ color: SF.ink }}>
+      <div className="flex flex-wrap items-center gap-x-1 gap-y-0.5 px-[8px] pb-0.5 pt-[8px] text-[11px]" style={{ color: SF.ink }}>
         <b className="whitespace-nowrap">₹ {rupees(c.price)}</b>
         {c.mrp > c.price && <s className="whitespace-nowrap text-[9px]" style={{ color: '#8A8273' }}>₹{rupees(c.mrp)}</s>}
-        {c.off > 0 && <span className="whitespace-nowrap px-1 py-px text-[8px] font-bold" style={{ background: SF.off }}>{c.off}% OFF</span>}
+        {c.off > 0 && <span className="whitespace-nowrap px-1 py-px text-[8px] font-semibold" style={{ background: SF.off }}>{c.off}% OFF</span>}
       </div>
-      <div className="px-[7px] text-[10px]" style={{ color: SF.mute }}>
+      <div className="px-[8px] text-[10px]" style={{ color: SF.mute }}>
         {c.rating > 0
           ? <><span style={{ color: SF.star }} aria-hidden="true">★★★★★</span> {c.rating.toFixed(1)}{c.count > 0 && ` (${c.count})`}</>
           : 'New'}
@@ -84,13 +84,13 @@ function Phone({ rows, gender, after, empty }: { rows: RowView[]; gender: Gender
           ))}
           <div className="h-20" />
         </div>
-        <div className="absolute bottom-4 left-1/2 flex -translate-x-1/2 items-center gap-[3px] whitespace-nowrap rounded-full p-[3px] text-[9px] font-bold tracking-[.04em]"
+        <div className="absolute bottom-4 left-1/2 flex -translate-x-1/2 items-center gap-[4px] whitespace-nowrap rounded-full p-[4px] text-[9px] font-semibold tracking-[.04em]"
           style={{ background: '#fff', boxShadow: '0 6px 18px rgba(0,0,0,.2)' }} aria-hidden="true">
-          <span className="rounded-full px-[9px] py-[7px]" style={{ background: SF.sand }}>SIZE ⌄</span>
+          <span className="rounded-full px-[8px] py-[8px]" style={{ background: SF.sand }}>SIZE ⌄</span>
           {(['women', 'men'] as Gender[]).map(g => (
-            <span key={g} className="rounded-full px-[9px] py-[7px]" style={g === gender ? { background: SF.ink, color: '#fff' } : { color: SF.mute }}>{GENDER_LABEL[g].toUpperCase()}</span>
+            <span key={g} className="rounded-full px-[8px] py-[8px]" style={g === gender ? { background: SF.ink, color: '#fff' } : { color: SF.mute }}>{GENDER_LABEL[g].toUpperCase()}</span>
           ))}
-          <span className="rounded-full px-2.5 py-[7px]" style={{ background: SF.ink, color: '#fff' }}>FILTER</span>
+          <span className="rounded-full px-2.5 py-[8px]" style={{ background: SF.ink, color: '#fff' }}>FILTER</span>
         </div>
       </div>
     </div>
@@ -129,7 +129,7 @@ function Tile({ c, rank, moved }: { c: Card; rank: number; moved: boolean }) {
     <figure className="m-0 flex-none" style={{ width: TILE }}>
       <div className="relative overflow-hidden rounded-lg" style={{ aspectRatio: '3 / 4', background: 'var(--bg-muted)', boxShadow: moved ? '0 0 0 2px var(--brand-primary)' : undefined }}>
         {c.img && <img src={c.img} alt="" loading="lazy" className="block h-full w-full object-cover" />}
-        <span className="absolute left-1.5 top-1.5 rounded-full px-1.5 py-px text-[10px] font-bold" style={{ background: 'rgba(255,255,255,.92)', color: '#1A1712' }}>{rank}</span>
+        <span className="absolute left-1.5 top-1.5 rounded-full px-1.5 py-px text-[10px] font-semibold" style={{ background: 'rgba(255,255,255,.92)', color: '#1A1712' }}>{rank}</span>
       </div>
       <figcaption className="mt-1 truncate text-[11px] font-medium" title={c.colour}>{c.colour}</figcaption>
     </figure>
@@ -147,7 +147,7 @@ function StyleMoves({ ch }: { ch: StyleChange }) {
   return (
     <section className="flex min-w-0 flex-col gap-3 rounded-2xl border p-4" style={{ background: 'var(--bg-white)', borderColor: 'var(--border-primary)' }}>
       <header className="flex min-w-0 flex-wrap items-baseline justify-between gap-x-3 gap-y-1">
-        <h3 className="font-display m-0 min-w-0 text-base font-bold tracking-[-.01em]">{ch.name}</h3>
+        <h3 className="font-display m-0 min-w-0 text-base font-semibold tracking-[-.01em]">{ch.name}</h3>
         <span className="text-[13px]" style={{ color: 'var(--text-tertiary)' }}>{ch.summary}</span>
       </header>
       {/* One scroll box for both rows, so the connectors stay aligned on narrow screens. */}
@@ -173,7 +173,7 @@ function StyleMoves({ ch }: { ch: StyleChange }) {
             {ch.links.filter(l => l.from !== l.to).map(l => {
               const up = l.to < l.from
               return (
-                <span key={`p${l.from}`} className="absolute -translate-x-1/2 -translate-y-1/2 whitespace-nowrap rounded-full px-2 py-0.5 text-[11px] font-bold"
+                <span key={`p${l.from}`} className="absolute -translate-x-1/2 -translate-y-1/2 whitespace-nowrap rounded-full px-2 py-0.5 text-[11px] font-semibold"
                   style={{ left: (slotX(l.from) + slotX(l.to)) / 2, top: LINK_H / 2, ...(up ? { background: 'var(--success-bg)', color: 'var(--success-text)' } : { background: 'var(--warning-bg)', color: 'var(--warning-text)' }) }}>
                   {up ? `↑${l.from - l.to}` : `↓${l.to - l.from}`}
                 </span>
@@ -196,7 +196,7 @@ function Why({ d, g, gender }: { d: PageDiff; g: GenderDiff | undefined; gender:
   return (
     <div className="flex min-w-0 flex-col gap-2 rounded-2xl border p-5" style={{ background: 'var(--bg-white)', borderColor: 'var(--border-primary)' }}>
       <span className="text-[11px] font-semibold uppercase tracking-[.12em]" style={{ color: 'var(--text-tertiary)' }}>{d.page.title} · {GENDER_LABEL[gender]}</span>
-      <span className="font-display text-[22px] font-bold leading-tight tracking-[-.02em]">{g?.headline ?? 'Nothing moves tonight'}</span>
+      <span className="font-display text-[22px] font-semibold leading-tight tracking-[-.02em]">{g?.headline ?? 'Nothing moves tonight'}</span>
       {g?.subline && <span className="text-sm leading-normal" style={{ color: 'var(--text-secondary)' }}>{g.subline}</span>}
       {d.error && (
         <p className="mt-1 flex items-start gap-1.5 rounded-lg px-3 py-2 text-xs" style={{ background: 'var(--error-bg)', color: 'var(--error-text)' }}>
@@ -226,7 +226,7 @@ function StyleOrder({ cats }: { cats: CategoryMove[] }) {
     <ol className="m-0 mt-1 flex list-none flex-col gap-1.5 p-0 text-[13px]">
       {live.map(c => (
         <li key={c.name} className="flex min-w-0 items-center gap-2.5">
-          <span className="inline-flex h-6 w-6 flex-none items-center justify-center rounded-md text-xs font-bold" style={{ background: 'var(--bg-white)' }}>{c.after}</span>
+          <span className="inline-flex h-6 w-6 flex-none items-center justify-center rounded-md text-xs font-semibold" style={{ background: 'var(--bg-white)' }}>{c.after}</span>
           <span className="min-w-0 truncate">{c.name}</span>
         </li>
       ))}
@@ -339,7 +339,7 @@ export function SyncPreview({ open, onClose, diffs, error, initialPage, onSync }
           <header className="flex flex-wrap items-center gap-x-4 gap-y-3 border-b px-4 py-3.5 sm:px-6" style={{ background: 'var(--bg-white)', borderColor: 'var(--border-primary)' }}>
             <div className="flex min-w-0 flex-1 basis-[240px] flex-col gap-0.5">
               <span className="text-[11px] font-semibold uppercase tracking-[.14em]" style={{ color: 'var(--text-link)' }}>Preview · nothing is written</span>
-              <Dialog.Title className="font-display m-0 text-lg font-bold tracking-[-.02em] sm:text-xl">What changes at tonight’s 2:00 AM sync</Dialog.Title>
+              <Dialog.Title className="font-display m-0 text-lg font-semibold tracking-[-.02em] sm:text-xl">What changes at tonight’s 2:00 AM sync</Dialog.Title>
               <Dialog.Description className="sr-only">Which colours change places on each page tonight, and the page after the sync.</Dialog.Description>
             </div>
             <Dialog.Close asChild>

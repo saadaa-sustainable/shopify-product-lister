@@ -17,7 +17,7 @@ export default function Stepper() {
   return (
     <section
       aria-label={`Upload progress: step ${cur} of ${STEPS.length}, ${STEPS[idx]}`}
-      className="rounded-[18px] border border-dashed border-[var(--k-hero-line)] bg-[radial-gradient(120%_140%_at_50%_0%,var(--k-cream-3),var(--k-cream-4)_70%)] px-[10px] pb-3 pt-1"
+      className="rounded-[18px] border border-dashed border-[var(--k-hero-line)] bg-[var(--k-cream-4)] px-[10px] pb-3 pt-1"
     >
       <div className="mx-auto max-w-[560px]">
         <svg viewBox="0 14 384 52" className="block h-auto w-full" fill="none" aria-hidden="true">
@@ -50,7 +50,7 @@ export default function Stepper() {
         <ol className="m-0 grid list-none grid-cols-4 p-0">
           {STEPS.map((label, i) => (
             <li key={label} aria-current={i === idx ? 'step' : undefined}
-              className={`text-center text-[12.5px] font-extrabold ${i <= idx ? 'text-[var(--k-ink)]' : 'text-[var(--k-mute-2)]'}`}>
+              className={`text-center text-[12.5px] font-semibold ${i <= idx ? 'text-[var(--k-ink)]' : 'text-[var(--k-mute-2)]'}`}>
               {label}
             </li>
           ))}

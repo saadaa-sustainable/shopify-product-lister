@@ -70,7 +70,7 @@ function PhotoTray({ c }: { c: CollectionSummary }) {
     )
   }
   return (
-    <span className="g2-tray grid grid-cols-2 gap-[3px] overflow-hidden rounded-[14px] p-[3px] sm:grid-cols-3">
+    <span className="g2-tray grid grid-cols-2 gap-[4px] overflow-hidden rounded-[14px] p-[4px] sm:grid-cols-3">
       {Array.from({ length: 9 }).map((_, i) => (
         <span key={i} className={`aspect-[3/4] overflow-hidden rounded-[8px] ${i >= 4 ? 'max-sm:hidden' : ''}`}>
           {/* eslint-disable-next-line @next/next/no-img-element */}
@@ -145,13 +145,13 @@ export default function CollectionList({ onOpen, onCreate, onBulkEdit, canCreate
   }, [items])
 
   const heroArt = bars.length > 0 ? (
-    <div className="ml-auto flex w-full max-w-[420px] flex-col gap-3 rounded-[18px] border border-dashed border-[var(--k-hero-line)] bg-[radial-gradient(120%_140%_at_50%_0%,var(--k-cream-3),var(--k-cream-4)_70%)] p-[18px]">
+    <div className="ml-auto flex w-full max-w-[420px] flex-col gap-3 rounded-[18px] border border-dashed border-[var(--k-hero-line)] bg-[var(--k-cream-4)] p-[18px]">
       <span className="k-cap">{searched ? 'Results' : 'Newest'} · products in each</span>
       {bars.map((b, i) => (
-        <div key={b.id} className="flex flex-col gap-[5px]">
-          <span className="flex justify-between gap-2 text-[12.5px] font-bold">
+        <div key={b.id} className="flex flex-col gap-[4px]">
+          <span className="flex justify-between gap-2 text-[12.5px] font-semibold">
             <span className="min-w-0">{b.title}</span>
-            <span className="font-extrabold tabular-nums">{b.n}</span>
+            <span className="font-semibold tabular-nums">{b.n}</span>
           </span>
           <span className="block h-[10px] overflow-hidden rounded-[5px] bg-[var(--k-ring-track)]">
             <span className="g2-growh" style={{ width: `${Math.max(2, b.pct)}%`, animationDelay: `${200 + i * 90}ms` }} />
@@ -283,9 +283,9 @@ export default function CollectionList({ onOpen, onCreate, onBulkEdit, canCreate
                         )}
                       </span>
                       <span className="flex flex-col gap-1 px-1 pb-0.5 pt-[10px]">
-                        <span className="text-[13.5px] font-extrabold leading-[1.3]">{c.title}</span>
+                        <span className="text-[13.5px] font-semibold leading-[1.3]">{c.title}</span>
                         <span className="flex flex-wrap items-center gap-x-2 gap-y-0.5">
-                          <Status tone={c.isSmart ? 'info' : 'warn'}>{c.isSmart ? 'Smart' : 'Manual'}</Status>
+                          <Status tone="muted">{c.isSmart ? 'Smart' : 'Manual'}</Status>
                           <span className="text-[12px] tabular-nums text-[var(--k-mute)]">{c.productsCount} products</span>
                         </span>
                       </span>
@@ -298,10 +298,10 @@ export default function CollectionList({ onOpen, onCreate, onBulkEdit, canCreate
 
           {focus && (
             <aside id="overview" ref={overviewRef} className="k-panel min-w-0 flex-[1_1_320px] scroll-mt-20 overflow-hidden !p-0 md:sticky md:top-[64px]" aria-label="Collection overview">
-              <div className="border-b border-[var(--k-line-2)] bg-[radial-gradient(120%_140%_at_0%_0%,var(--k-cream),var(--k-hero-end)_70%)] px-[18px] pb-3 pt-[18px]">
+              <div className="border-b border-[var(--k-line-2)] bg-[var(--k-cream-2)] px-[18px] pb-3 pt-[18px]">
                 <span className="flex flex-wrap items-center gap-2">
                   <span className="k-cap">Collection overview</span>
-                  <span className="ml-auto"><Status tone={focus.isSmart ? 'info' : 'warn'}>{focus.isSmart ? 'Smart' : 'Manual'} · {focus.productsCount} products</Status></span>
+                  <span className="ml-auto"><Status tone="muted">{focus.isSmart ? 'Smart' : 'Manual'} · {focus.productsCount} products</Status></span>
                 </span>
                 <h2 className="k-pt !mt-2 !text-[20px]">{focus.title}</h2>
                 <div className="mt-3 flex flex-wrap gap-2">
@@ -316,7 +316,7 @@ export default function CollectionList({ onOpen, onCreate, onBulkEdit, canCreate
                     className="k-hl k-row min-h-[54px] w-full !py-2 text-left" aria-label={`Edit ${label} metafields of ${focus.title}`}>
                     <span className="k-chip !h-8 !w-8 !bg-[var(--k-paper)]"><Glyph kind={kind} size={20} /></span>
                     <span className="flex flex-1 flex-col gap-0.5">
-                      <span className="text-[13.5px] font-extrabold">{label}</span>
+                      <span className="text-[13.5px] font-semibold">{label}</span>
                       <span className="text-[12px] text-[var(--k-mute)]">{sub}</span>
                     </span>
                     <Chevron />
@@ -332,7 +332,7 @@ export default function CollectionList({ onOpen, onCreate, onBulkEdit, canCreate
                       </span>
                     ))}
                     <button type="button" onClick={() => onOpen({ id: focus.id, title: focus.title })}
-                      className="flex aspect-[3/4] items-center justify-center rounded-[10px] border border-[#F0D98A] bg-[var(--k-cream-3)] text-[12px] font-extrabold text-[var(--k-brown)]">
+                      className="flex aspect-[3/4] items-center justify-center rounded-[10px] border border-[#F0D98A] bg-[var(--k-cream-3)] text-[12px] font-semibold text-[var(--k-brown)]">
                       All {focus.productsCount}
                     </button>
                   </div>
@@ -364,7 +364,7 @@ export default function CollectionList({ onOpen, onCreate, onBulkEdit, canCreate
               style={{ background: 'var(--k-paper)', borderColor: 'var(--k-line)' }}
             >
               <div className="max-w-6xl mx-auto px-4 py-2.5 flex flex-wrap items-center gap-2 sm:gap-3">
-                <span className="text-sm font-bold tabular-nums">{selected.size} selected</span>
+                <span className="text-sm font-semibold tabular-nums">{selected.size} selected</span>
                 <button type="button" className="k-btn ml-auto" onClick={exitSelect}>Cancel</button>
                 <button
                   type="button"

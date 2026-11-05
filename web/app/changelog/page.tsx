@@ -171,7 +171,7 @@ function ChangelogScreen() {
     <button type="button" onClick={() => setFiltersOpen(o => !o)} aria-expanded={filtersOpen} aria-haspopup="dialog"
       className={`${CONTROL} flex-1 justify-center min-[480px]:flex-none`}>
       <SlidersHorizontal className="h-4 w-4 text-[var(--text-secondary)]" aria-hidden="true" /> Filters
-      {active > 0 && <span className="inline-flex h-5 min-w-5 items-center justify-center rounded-full bg-[var(--brand-primary)] px-1.5 text-[11px] font-bold text-[var(--primary-foreground)]">{active}</span>}
+      {active > 0 && <span className="inline-flex h-5 min-w-5 items-center justify-center rounded-full bg-[var(--brand-primary)] px-1.5 text-[11px] font-semibold text-[var(--primary-foreground)]">{active}</span>}
     </button>
   )
 
@@ -218,7 +218,7 @@ function ChangelogScreen() {
                   return (
                     <button key={o.value || 'all'} type="button" aria-pressed={on}
                       onClick={() => setQuery({ page: !o.value ? null : on ? sel.pages.filter(x => x !== o.value) : [...sel.pages, o.value] })}
-                      className={`inline-flex h-[34px] max-w-full items-center gap-[7px] rounded-full border px-3 text-[13px] font-semibold transition-colors ${FOCUS} ${on
+                      className={`inline-flex h-[34px] max-w-full items-center gap-[8px] rounded-full border px-3 text-[13px] font-semibold transition-colors ${FOCUS} ${on
                         ? 'border-[var(--text-primary)] bg-[var(--text-primary)] text-[var(--bg-white)]'
                         : 'border-[var(--border-primary)] bg-[var(--bg-white)] text-[var(--text-primary)] hover:bg-[var(--bg-page-alt)]'}`}>
                       {o.value && <span className="h-2 w-2 flex-none rounded-full" style={{ background: pageHue(o.value) }} aria-hidden="true" />}
@@ -318,7 +318,7 @@ function Header({ entries, now, sheetId, layout }: { entries: ChangelogEntry[]; 
       <header className="animate-slide-up flex min-w-0 flex-col gap-3.5">
         <div className="flex flex-col gap-1">
           <p className="m-0 text-[10.5px] font-semibold uppercase tracking-[.14em] text-[var(--text-link)]">Website · change log</p>
-          <h1 className="font-display m-0 text-[28px] font-bold leading-[1.1] tracking-[-.03em] text-[var(--text-primary)]">Change log</h1>
+          <h1 className="font-display m-0 text-[28px] font-semibold leading-[1.1] tracking-[-.03em] text-[var(--text-primary)]">Change log</h1>
         </div>
         {ready && (
           <div className="flex flex-col gap-0.5 rounded-[14px] border border-[var(--border-primary)] bg-[var(--bg-white)] px-3 pb-1.5 pt-2.5">
@@ -338,7 +338,7 @@ function Header({ entries, now, sheetId, layout }: { entries: ChangelogEntry[]; 
         <p className="m-0 inline-flex items-center gap-2 text-[11px] font-semibold uppercase tracking-[.14em] text-[var(--text-link)]">
           <span className="h-[7px] w-[7px] rounded-full bg-[var(--success-mid)]" aria-hidden="true" /> Website · change log
         </p>
-        <h1 className="font-display m-0 text-[34px] font-bold leading-[1.05] tracking-[-.03em] text-[var(--text-primary)]">Change log</h1>
+        <h1 className="font-display m-0 text-[34px] font-semibold leading-[1.05] tracking-[-.03em] text-[var(--text-primary)]">Change log</h1>
         <p className="m-0 text-sm text-[var(--text-secondary)]">Every change to the live store, newest first — straight from the Master Change Log sheet.</p>
         {sheetId && (
           <a href={sheetUrl(sheetId)} target="_blank" rel="noreferrer" className={`${CONTROL} mt-1.5 h-10 self-start rounded-[10px] text-sm`}>
@@ -371,7 +371,7 @@ function StatsStrip({ entries, now, layout }: { entries: ChangelogEntry[]; now: 
       <section aria-label="This month" className="flex overflow-hidden rounded-[14px] border border-[var(--border-primary)] bg-[var(--bg-white)]">
         <div className={`${cell} flex-1 flex-col gap-0.5 px-3 py-2.5`}>
           <span className="text-[11px] text-[var(--text-tertiary)]">This month</span>
-          <span className="font-display text-lg font-bold text-[var(--text-primary)]">{month.count.toLocaleString('en-IN')}</span>
+          <span className="font-display text-lg font-semibold text-[var(--text-primary)]">{month.count.toLocaleString('en-IN')}</span>
         </div>
         <div className={`${cell} flex-[1.3] flex-col gap-0.5 border-l px-3 py-2.5`}>
           <span className="text-[11px] text-[var(--text-tertiary)]">Last change</span>
@@ -391,7 +391,7 @@ function StatsStrip({ entries, now, layout }: { entries: ChangelogEntry[]; now: 
         <ClGlyph kind="calendar" />
         <div className="flex min-w-0 flex-col gap-1">
           <span className="text-xs text-[var(--text-tertiary)]">This month</span>
-          <span className="font-display text-2xl font-bold tracking-[-.02em] text-[var(--text-primary)]">{month.count.toLocaleString('en-IN')} <span className="font-sans text-[13px] font-medium text-[var(--text-tertiary)]">{month.count === 1 ? 'change' : 'changes'}</span></span>
+          <span className="font-display text-2xl font-semibold tracking-[-.02em] text-[var(--text-primary)]">{month.count.toLocaleString('en-IN')} <span className="font-sans text-[13px] font-medium text-[var(--text-tertiary)]">{month.count === 1 ? 'change' : 'changes'}</span></span>
         </div>
       </div>
       <div className={`${cell} items-center gap-3 border-l px-5 py-4`}>
@@ -432,7 +432,7 @@ function Row({ e, selected, onOpen, i, last, compact }: { e: ChangelogEntry; sel
     <li className={i ? 'border-t border-[var(--border-soft)]' : ''}>
       <button type="button" data-row={e.row} onClick={onOpen} aria-current={selected || undefined}
         style={{ scrollMarginTop: 'calc(var(--cl-bar) + 44px)' }}
-        className={`flex w-full items-start text-left transition-[background-color,box-shadow] duration-150 ${compact ? 'flex-col gap-1 px-3.5 py-[13px]' : 'gap-3 px-4 py-3.5'} ${FOCUS} focus-visible:ring-inset focus-visible:ring-offset-0 ${state}`}>
+        className={`flex w-full items-start text-left transition-[background-color,box-shadow] duration-150 ${compact ? 'flex-col gap-1 px-3.5 py-[12px]' : 'gap-3 px-4 py-3.5'} ${FOCUS} focus-visible:ring-inset focus-visible:ring-offset-0 ${state}`}>
         {compact ? (
           <>
             <span className="flex w-full min-w-0 justify-between gap-2">{Title}<span className="flex-none text-xs tabular-nums text-[var(--text-tertiary)]">{e.time}</span></span>
@@ -454,7 +454,7 @@ function Row({ e, selected, onOpen, i, last, compact }: { e: ChangelogEntry; sel
               {Sub}
               <span className="mt-0.5 flex min-w-0 items-center gap-2 text-xs text-[var(--text-secondary)]">
                 <span className="min-w-0 max-w-[260px] flex-none"><PageTag page={e.pageLabel} /></span>
-                {impact && <span className="min-w-0 max-w-[220px] truncate rounded-md bg-[var(--bg-muted)] px-[7px] py-0.5 font-mono text-[11px] text-[var(--text-secondary)]">{impact}</span>}
+                {impact && <span className="min-w-0 max-w-[220px] truncate rounded-md bg-[var(--bg-muted)] px-[8px] py-0.5 font-mono text-[11px] text-[var(--text-secondary)]">{impact}</span>}
                 {e.files.length > 1 && <span className="flex-none text-[var(--text-tertiary)]">{e.files.length} files</span>}
               </span>
             </span>
@@ -489,7 +489,7 @@ function EmptyMatch({ filtered, onClear }: { filtered: boolean; onClear: () => v
         <circle cx="64" cy="48" r="13" style={{ fill: 'var(--bg-white)', stroke: 'var(--text-link)' }} strokeWidth="2.5" />
         <path d="m73.5 57.5 9 9" style={{ stroke: 'var(--text-link)' }} strokeWidth="3" strokeLinecap="round" />
       </svg>
-      <p className="font-display m-0 text-base font-bold text-[var(--text-primary)]">{filtered ? 'No changes match' : 'No changes yet'}</p>
+      <p className="font-display m-0 text-base font-semibold text-[var(--text-primary)]">{filtered ? 'No changes match' : 'No changes yet'}</p>
       <p className="m-0 max-w-[42ch] text-[13.5px] text-[var(--text-secondary)]">
         {filtered ? 'Try a wider date range or fewer filters.' : 'Rows added to the Master Change Log sheet show up here.'}
       </p>
@@ -507,7 +507,7 @@ function ErrorPanel({ error, sheetId, onRetry }: { error: ApiError; sheetId: str
   const notShared = error.code === 'not-shared'
   return (
     <section className="animate-slide-up flex min-w-0 flex-col gap-4 rounded-[20px] border border-[var(--border-primary)] bg-[var(--bg-white)] p-5 sm:p-7" role="alert">
-      <h2 className="font-display m-0 text-xl font-bold tracking-[-.015em] text-[var(--text-primary)]">
+      <h2 className="font-display m-0 text-xl font-semibold tracking-[-.015em] text-[var(--text-primary)]">
         {notShared ? 'The sheet isn’t shared with the Lister yet'
           : error.code === 'no-credentials' ? 'Google access isn’t set up on this server'
           : 'The change log could not be read'}

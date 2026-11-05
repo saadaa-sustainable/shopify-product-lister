@@ -65,7 +65,7 @@ export default function MetafieldEditor({ fields, previews, refLabels, collectio
         <div className="flex items-center gap-2 mb-2">
           <label htmlFor={hasTextControl ? controlId : undefined} className="text-sm font-semibold leading-tight" style={{ color: 'var(--text)' }}>{f.def.name}</label>
           <Tooltip label={`${fullKey} · ${f.def.type.replace('_field', '').replace('list.', '[]')}`}>
-            <span tabIndex={0} aria-label={`Field key ${fullKey}`} className="inline-flex items-center justify-center w-4 h-4 rounded-full text-[10px] font-bold cursor-help" style={{ background: 'var(--bg-muted)', color: 'var(--text3)' }}>i</span>
+            <span tabIndex={0} aria-label={`Field key ${fullKey}`} className="inline-flex items-center justify-center w-4 h-4 rounded-full text-[10px] font-semibold cursor-help" style={{ background: 'var(--bg-muted)', color: 'var(--text3)' }}>i</span>
           </Tooltip>
           {changedKeys?.has(fullKey) && <span className="ml-auto"><Badge tone="warning">Unsaved</Badge></span>}
         </div>
@@ -107,7 +107,7 @@ export default function MetafieldEditor({ fields, previews, refLabels, collectio
     return (
       <section>
         <div className="flex items-baseline gap-2 mb-2.5">
-          <h4 className="text-xs font-bold uppercase tracking-wider" style={{ color: 'var(--text2)' }}>{label}</h4>
+          <h4 className="text-xs font-semibold uppercase tracking-wider" style={{ color: 'var(--text2)' }}>{label}</h4>
           <span className="text-xs" style={{ color: 'var(--text3)' }}>{hint}</span>
           <span className="ml-auto text-xs tabular-nums" style={{ color: 'var(--text3)' }}>{items.length}</span>
         </div>

@@ -77,17 +77,17 @@ export function TagOverview({ label, codeChip, kindTitle, groups, loading = fals
       onClick={e => { if (e.target === e.currentTarget) onClose() }}
     >
       <div className="flex max-h-[88vh] w-full max-w-3xl flex-col overflow-hidden rounded-2xl bg-white shadow-xl">
-        <div className="flex items-center justify-between gap-3 border-b border-[#F1ECDE] px-5 py-4">
+        <div className="flex items-center justify-between gap-3 border-b border-[var(--k-line-4)] px-5 py-4">
           <div>
-            <p className="text-[15px] font-semibold text-[#161513] leading-tight">
-              {label} <span className="rounded-md bg-[#F0EAD6] px-1.5 py-0.5 text-[11px] font-bold text-[#8C5A2B] align-middle">{codeChip}</span>
-              <span className="font-normal text-[#9A9384]"> · {kindTitle}</span>
+            <p className="text-[15px] font-semibold text-[var(--k-ink)] leading-tight">
+              {label} <span className="rounded-md bg-[var(--k-chip-bg)] px-1.5 py-0.5 text-[11px] font-semibold text-[var(--k-brown)] align-middle">{codeChip}</span>
+              <span className="font-normal text-[var(--k-mute-2)]"> · {kindTitle}</span>
             </p>
-            <p className="text-[11.5px] text-[#9A9384]">{visible.length} product code{visible.length === 1 ? '' : 's'} carry this tag — click a card to see its colours</p>
+            <p className="text-[11.5px] text-[var(--k-mute-2)]">{visible.length} product code{visible.length === 1 ? '' : 's'} carry this tag — click a card to see its colours</p>
           </div>
           <div className="flex items-center gap-3">
             {genderToggle && (
-            <div className="inline-flex items-center gap-1 rounded-full border border-[#E7E2D2] bg-[#FBFAF6] p-0.5" role="group" aria-label="Gender filter">
+            <div className="inline-flex items-center gap-1 rounded-full border border-[var(--k-line)] bg-[var(--k-paper)] p-0.5" role="group" aria-label="Gender filter">
               {([['all', 'All'], ['women', 'Women'], ['men', 'Men'], ...(hasUnisex ? [['unisex', 'Unisex']] : [])] as [typeof gender, string][]).map(([key, text]) => (
                 <button
                   key={key}
@@ -95,7 +95,7 @@ export function TagOverview({ label, codeChip, kindTitle, groups, loading = fals
                   onClick={() => setGender(key)}
                   aria-pressed={gender === key}
                   className={`rounded-full px-2.5 py-1 text-[11px] font-semibold transition-colors ${
-                    gender === key ? 'bg-[#161513] text-white' : 'text-[#9A9384] hover:text-[#6B5F58]'
+                    gender === key ? 'bg-[var(--k-ink)] text-white' : 'text-[var(--k-mute-2)] hover:text-[var(--k-ink-3)]'
                   }`}
                 >
                   {text}
@@ -103,7 +103,7 @@ export function TagOverview({ label, codeChip, kindTitle, groups, loading = fals
               ))}
             </div>
             )}
-            <button type="button" onClick={onClose} className="text-[#9A9384] hover:text-[#161513] transition-colors" aria-label="Close">
+            <button type="button" onClick={onClose} className="text-[var(--k-mute-2)] hover:text-[var(--k-ink)] transition-colors" aria-label="Close">
               <X size={16} />
             </button>
           </div>
@@ -111,7 +111,7 @@ export function TagOverview({ label, codeChip, kindTitle, groups, loading = fals
 
         <div className="flex-1 overflow-y-auto px-5 py-4">
           {loading && (
-            <p className="flex items-center justify-center gap-2 py-10 text-[12px] text-[#9A9384]">
+            <p className="flex items-center justify-center gap-2 py-10 text-[12px] text-[var(--k-mute-2)]">
               <Loader2 size={14} className="animate-spin" aria-hidden /> Loading mapped products…
             </p>
           )}
@@ -128,24 +128,24 @@ export function TagOverview({ label, codeChip, kindTitle, groups, loading = fals
                           key={g.code}
                           type="button"
                           onClick={() => setExpanded(isOpen ? null : g.code)}
-                          className={`group block w-full rounded-[12px] border bg-white p-2 text-left transition-all hover:-translate-y-[2px] hover:shadow-[0_8px_24px_rgba(180,150,120,0.18)] ${
-                            isOpen ? 'border-[#C9A882] shadow-[0_4px_16px_rgba(180,150,120,0.16)]' : 'border-[#E7E2D2] hover:border-[#C9A882]/60'
+                          className={`group block w-full rounded-[12px] border bg-white p-2 text-left transition-[color,background-color,border-color,box-shadow,opacity,transform] ${
+                            isOpen ? 'border-[var(--k-sand)] shadow-[0_4px_16px_rgba(180,150,120,0.16)]' : 'border-[var(--k-line)] hover:border-[var(--k-sand)]/60'
                           }`}
                         >
-                          <div className="aspect-[3/4] w-full overflow-hidden rounded-[10px] bg-[#F5F1EC] flex items-center justify-center">
+                          <div className="aspect-[3/4] w-full overflow-hidden rounded-[10px] bg-[var(--k-side)] flex items-center justify-center">
                             {g.imageUrl ? (
                               // eslint-disable-next-line @next/next/no-img-element
-                              <img src={g.imageUrl} alt={g.title} loading="lazy" className="h-full w-full object-cover transition-transform duration-200 group-hover:scale-[1.03]" />
+                              <img src={g.imageUrl} alt={g.title} loading="lazy" className="h-full w-full object-cover transition-transform duration-200]" />
                             ) : (
-                              <ImageOff size={22} className="text-[#C9C2AE]" aria-hidden />
+                              <ImageOff size={22} className="text-[var(--k-mute-2)]" aria-hidden />
                             )}
                           </div>
-                          <p className="mt-1.5 text-[12px] font-bold text-[#161513] flex items-center gap-1">
+                          <p className="mt-1.5 text-[12px] font-semibold text-[var(--k-ink)] flex items-center gap-1">
                             {g.code}
-                            {isOpen ? <ChevronUp size={11} className="text-[#9A9384]" aria-hidden /> : <ChevronDown size={11} className="text-[#9A9384]" aria-hidden />}
+                            {isOpen ? <ChevronUp size={11} className="text-[var(--k-mute-2)]" aria-hidden /> : <ChevronDown size={11} className="text-[var(--k-mute-2)]" aria-hidden />}
                           </p>
-                          <p className="text-[11px] text-[#6B5F58] leading-snug line-clamp-2">{g.title}</p>
-                          <p className="text-[10.5px] text-[#9A9384]">
+                          <p className="text-[11px] text-[var(--k-ink-3)] leading-snug line-clamp-2">{g.title}</p>
+                          <p className="text-[10.5px] text-[var(--k-mute-2)]">
                             {g.colors} colors · {g.variants} SKUs{price(g) ? ` · ${price(g)}` : ''}
                           </p>
                         </button>
@@ -155,28 +155,28 @@ export function TagOverview({ label, codeChip, kindTitle, groups, loading = fals
 
                   {/* Expanded: colours panel directly below the clicked card's row */}
                   {openInRow && (
-                    <div className="rounded-[12px] border border-[#C9A882]/50 bg-[#FBFAF6] p-3">
-                      <p className="mb-2 text-[11px] font-bold uppercase tracking-[0.06em] text-[#6E695E]">{openInRow.code} — all colors ({openInRow.items.length})</p>
+                    <div className="rounded-[12px] border border-[var(--k-sand)]/50 bg-[var(--k-paper)] p-3">
+                      <p className="mb-2 text-[11px] font-semibold uppercase tracking-[0.06em] text-[var(--k-mute)]">{openInRow.code} — all colors ({openInRow.items.length})</p>
                       <div className="grid grid-cols-2 sm:grid-cols-3 md:grid-cols-5 gap-3">
                         {openInRow.items.map(it => {
                           const sizes = [...it.sizes].sort((a, b) => sizeRank(a.size) - sizeRank(b.size))
                           const inner = (
                             <>
-                              <div className="aspect-[3/4] w-full overflow-hidden rounded-[8px] bg-[#F5F1EC] flex items-center justify-center">
+                              <div className="aspect-[3/4] w-full overflow-hidden rounded-[8px] bg-[var(--k-side)] flex items-center justify-center">
                                 {it.imageUrl ? (
                                   // eslint-disable-next-line @next/next/no-img-element
-                                  <img src={it.imageUrl} alt={it.title} loading="lazy" className="h-full w-full object-cover transition-transform duration-200 group-hover:scale-[1.03]" />
+                                  <img src={it.imageUrl} alt={it.title} loading="lazy" className="h-full w-full object-cover transition-transform duration-200]" />
                                 ) : (
-                                  <ImageOff size={18} className="text-[#C9C2AE]" aria-hidden />
+                                  <ImageOff size={18} className="text-[var(--k-mute-2)]" aria-hidden />
                                 )}
                               </div>
-                              <p className="mt-1.5 text-[11px] font-semibold text-[#161513] leading-[1.4] line-clamp-2">{it.title}</p>
-                              <p className="mt-0.5 text-[10.5px] text-[#9A9384]">
+                              <p className="mt-1.5 text-[11px] font-semibold text-[var(--k-ink)] leading-[1.4] line-clamp-2">{it.title}</p>
+                              <p className="mt-0.5 text-[10.5px] text-[var(--k-mute-2)]">
                                 {it.color ? `${it.color} · ` : ''}{it.price != null ? `₹${it.price}` : ''}
-                                {it.productUrl && <ExternalLink size={8} className="ml-1 inline text-[#B8AEA0]" aria-hidden />}
+                                {it.productUrl && <ExternalLink size={8} className="ml-1 inline text-[var(--k-mute-2)]" aria-hidden />}
                               </p>
                               {sizes.length > 0 && (
-                                <div className="mt-1.5 flex flex-wrap gap-1 border-t border-[#F1ECDE] pt-1.5">
+                                <div className="mt-1.5 flex flex-wrap gap-1 border-t border-[var(--k-line-4)] pt-1.5">
                                   {sizes.map(s => {
                                     const q = live[s.sku] ?? s.qty
                                     const zero = q != null && q <= 0
@@ -186,12 +186,12 @@ export function TagOverview({ label, codeChip, kindTitle, groups, loading = fals
                                         title={`${s.size || 'One size'}: ${q ?? '—'} in stock`}
                                         className={`inline-flex items-center gap-0.5 rounded-full border px-1.5 py-[1px] text-[9px] font-semibold leading-[1.4] cursor-default ${
                                           zero
-                                            ? 'border-[#E05252]/30 bg-[#E05252]/8 text-[#B23B3B]'
-                                            : 'border-[#E7E2D2] bg-[#FBFAF6] text-[#8C8578]'
+                                            ? 'border-[var(--k-rust)]/30 bg-[var(--k-rust)]/8 text-[var(--k-rust)]'
+                                            : 'border-[var(--k-line)] bg-[var(--k-paper)] text-[var(--k-mute)]'
                                         }`}
                                       >
                                         {s.size || '—'}
-                                        <span className={`font-bold tabular-nums ${zero ? 'text-[#B23B3B]' : 'text-[#4A4238]'}`}>{q ?? '–'}</span>
+                                        <span className={`font-semibold tabular-nums ${zero ? 'text-[var(--k-rust)]' : 'text-[var(--k-ink-3)]'}`}>{q ?? '–'}</span>
                                       </span>
                                     )
                                   })}
@@ -200,11 +200,11 @@ export function TagOverview({ label, codeChip, kindTitle, groups, loading = fals
                             </>
                           )
                           return it.productUrl ? (
-                            <a key={it.key} href={it.productUrl} target="_blank" rel="noreferrer" className="group block rounded-[10px] border border-[#E7E2D2] bg-white p-2 transition-all hover:-translate-y-[2px] hover:shadow-[0_6px_18px_rgba(180,150,120,0.16)] hover:border-[#C9A882]/60">
+                            <a key={it.key} href={it.productUrl} target="_blank" rel="noreferrer" className="group block rounded-[10px] border border-[var(--k-line)] bg-white p-2 transition-[color,background-color,border-color,box-shadow,opacity,transform] hover:border-[var(--k-sand)]/60">
                               {inner}
                             </a>
                           ) : (
-                            <div key={it.key} className="rounded-[10px] border border-[#E7E2D2] bg-white p-2 opacity-80">{inner}</div>
+                            <div key={it.key} className="rounded-[10px] border border-[var(--k-line)] bg-white p-2 opacity-80">{inner}</div>
                           )
                         })}
                       </div>
@@ -215,7 +215,7 @@ export function TagOverview({ label, codeChip, kindTitle, groups, loading = fals
             })}
           </div>
           {visible.length === 0 && !loading && (
-            <p className="py-6 text-center text-[12px] text-[#9A9384]">
+            <p className="py-6 text-center text-[12px] text-[var(--k-mute-2)]">
               {groups.length === 0
                 ? 'No product codes carry this tag yet — tag products in Shopify and let the DAM sync.'
                 : 'No product codes for this gender filter.'}

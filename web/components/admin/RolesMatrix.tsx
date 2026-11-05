@@ -22,7 +22,7 @@ export function AccessMap({ role }: { role: UserRole }) {
         const ok = i.roles.includes(role)
         return (
           <li key={i.id} title={`${i.label} · ${i.href}`}
-            className={`flex min-h-[30px] min-w-0 items-center gap-1.5 rounded-[9px] border px-2 text-[11.5px] font-bold ${ok
+            className={`flex min-h-[30px] min-w-0 items-center gap-1.5 rounded-[9px] border px-2 text-[11.5px] font-semibold ${ok
               ? 'border-[color-mix(in_srgb,var(--k-green)_30%,transparent)] bg-[color-mix(in_srgb,var(--k-green)_12%,var(--k-paper))] text-[var(--k-green)]'
               : 'border-dashed border-[var(--k-line)] bg-[var(--k-track)] text-[var(--k-mute-2)] line-through'}`}>
             <Glyph kind={i.glyph} size={16} className={ok ? undefined : 'opacity-50'} />
@@ -46,7 +46,7 @@ export function RolesMatrix({ counts }: { counts: Record<UserRole, number> }) {
             <span className="flex items-center gap-2">
               <RolePill role={r.id} />
               <span className="text-[12px] text-[var(--k-mute)]">{counts[r.id]} member{counts[r.id] === 1 ? '' : 's'}</span>
-              <span className="ml-auto text-[12px] font-bold text-[var(--k-ink-3)]">{PAGES.filter(i => i.roles.includes(r.id)).length}/{PAGES.length} pages</span>
+              <span className="ml-auto text-[12px] font-semibold text-[var(--k-ink-3)]">{PAGES.filter(i => i.roles.includes(r.id)).length}/{PAGES.length} pages</span>
             </span>
             <span className="text-[13px] text-[var(--k-ink-3)]">{r.blurb}</span>
             <AccessMap role={r.id} />

@@ -61,7 +61,7 @@ export default async function NightlyPage() {
           <span className="k-ps basis-full">Next run <b className="text-[var(--k-ink)]">{nextRunIST(now)}</b></span>
         </>}
         art={kids.length > 0 && (
-          <div className={`${CARD} flex flex-col gap-[9px] p-4`} aria-label="Last run, seconds per task">
+          <div className={`${CARD} flex flex-col gap-[8px] p-4`} aria-label="Last run, seconds per task">
             <div className="flex flex-wrap items-baseline justify-between gap-2">
               <span className="k-cap">Last run · {istStamp(latest!.run.started_at)} IST</span>
               <span className="k-ps [font-family:var(--k-mono)]">0 s → {LIMIT_S} s limit</span>
@@ -70,7 +70,7 @@ export default async function NightlyPage() {
               const s = runSeconds(c, t), st = runState(c, t)
               return (
                 <div key={c.id} className="grid grid-cols-[92px_minmax(0,1fr)_auto] items-center gap-[10px] text-[12px] @min-[480px]:grid-cols-[118px_minmax(0,1fr)_48px]">
-                  <span className="truncate font-bold" title={taskMeta(c.job_key).title}>{taskMeta(c.job_key).short}</span>
+                  <span className="truncate font-semibold" title={taskMeta(c.job_key).title}>{taskMeta(c.job_key).short}</span>
                   <span className="k-bar !h-3">
                     <i className={st === 'bad' ? 'is-bad' : st === 'cut' ? 'is-cut' : ''} style={{ width: `${Math.min(100, (s / LIMIT_S) * 100).toFixed(1)}%` }} />
                     <span className="absolute -bottom-[5px] -top-[5px] border-l-[1.5px] border-dashed border-[#C2493D]" style={{ left: `${(TASK_CAP_S / LIMIT_S) * 100}%` }} aria-hidden="true" />
@@ -104,10 +104,10 @@ export default async function NightlyPage() {
               const cov = task.key === 'nightly.loox_reviews' && r ? looxCoverage(r.summary) : null
               return (
                 <article key={task.key} className={`${CARD} grid grid-cols-[36px_minmax(0,1fr)] items-start gap-3 p-4 @min-[760px]:grid-cols-[44px_minmax(0,1fr)_220px] @min-[760px]:gap-4`}>
-                  <span className="grid h-9 w-9 place-items-center rounded-xl border border-[var(--k-line-2)] bg-[var(--k-chip-bg)] text-[14px] font-extrabold">{i + 1}</span>
+                  <span className="grid h-9 w-9 place-items-center rounded-xl border border-[var(--k-line-2)] bg-[var(--k-chip-bg)] text-[14px] font-semibold">{i + 1}</span>
                   <div className="flex min-w-0 flex-col gap-1.5">
                     <div className="flex flex-wrap items-center gap-2">
-                      <h3 className="m-0 text-[15px] font-extrabold">{task.meta.title}</h3>
+                      <h3 className="m-0 text-[15px] font-semibold">{task.meta.title}</h3>
                       <IdChip>{task.key}</IdChip>
                     </div>
                     <p className="m-0 text-[13px] leading-normal text-[var(--k-ink-3)]">{task.meta.does}</p>
@@ -137,7 +137,7 @@ export default async function NightlyPage() {
 
       {/* ── Run history ── */}
       <Panel id="history" className="scroll-mt-16" title="Run history"
-        actions={<span className="k-ps hidden text-right @min-[640px]:inline">Squares = the tasks: <b className="text-[var(--k-green)]">OK</b> · <b className="text-[#B23A2F]">failed</b> · <b className="text-[var(--k-brown)]">cut off</b></span>}>
+        actions={<span className="k-ps hidden text-right @min-[640px]:inline">Squares = the tasks: <b className="text-[var(--k-green)]">OK</b> · <b className="text-[var(--k-rust)]">failed</b> · <b className="text-[var(--k-brown)]">cut off</b></span>}>
         {runs.length ? (
           <div className="flex flex-col">
             {runs.map(({ run, children }, i) => {
@@ -150,7 +150,7 @@ export default async function NightlyPage() {
                     <span className="k-ps">{TRIGGER_LABEL[run.trigger] ?? run.trigger}</span>
                   </span>
                   <span className="justify-self-end @min-[760px]:justify-self-start"><Pill tone={p.tone}>{p.text}</Pill></span>
-                  <span className="flex flex-wrap gap-[5px]" role="img" aria-label={squaresLabel(sq.map(s => s.state))}>
+                  <span className="flex flex-wrap gap-[4px]" role="img" aria-label={squaresLabel(sq.map(s => s.state))}>
                     {sq.map(s => <span key={s.key} className={`k-sq k-sq--${s.state}`} title={`${taskMeta(s.key).short}: ${STATE_WORD[s.state]}`} />)}
                   </span>
                   <span className="k-ps col-span-full [overflow-wrap:anywhere] @min-[760px]:col-span-1 @min-[760px]:text-right">{historyLine(run, children, t, counts[i])}</span>
@@ -176,7 +176,7 @@ export default async function NightlyPage() {
             {changed.pages.map(pg => (
               <article key={pg.title} className={`${CARD} flex flex-col gap-3 p-4`}>
                 <div className="flex flex-wrap items-center gap-2.5">
-                  <h3 className="m-0 text-[15px] font-extrabold">{pg.title}</h3>
+                  <h3 className="m-0 text-[15px] font-semibold">{pg.title}</h3>
                   <Pill tone={pg.tone}>{pg.tag}</Pill>
                   <span className="k-ps">{pg.count}</span>
                 </div>
@@ -212,7 +212,7 @@ export default async function NightlyPage() {
                 ))}
                 {pg.removed.length > 0 && (
                   <div className="flex flex-col gap-1 rounded-xl border border-dashed border-[color-mix(in_srgb,#C2493D_30%,transparent)] bg-[color-mix(in_srgb,#C2493D_5%,transparent)] px-3 py-2.5">
-                    <span className="k-cap !text-[#B23A2F]">Left this page</span>
+                    <span className="k-cap !text-[var(--k-rust)]">Left this page</span>
                     <span className="text-[13px] text-[var(--k-ink-3)] [overflow-wrap:anywhere]">{pg.removed.join(' · ')}</span>
                   </div>
                 )}
@@ -261,7 +261,7 @@ export default async function NightlyPage() {
             <div className="rounded-[14px] border border-[color-mix(in_srgb,#E3A82B_40%,transparent)] bg-[color-mix(in_srgb,#E3A82B_10%,transparent)] p-3 text-[12.5px] leading-normal text-[var(--k-ink-2)]">
               A manual run does exactly what 02:00 does — it rewrites the live theme files and product metafields listed here.
             </div>
-            <h3 className="mb-1.5 mt-3.5 text-[13.5px] font-extrabold">When a task fails</h3>
+            <h3 className="mb-1.5 mt-3.5 text-[13.5px] font-semibold">When a task fails</h3>
             <p className="m-0 text-[13px] leading-normal text-[var(--k-ink-3)]">One email to <b>{ALERT_TO}</b> listing each failed task and its error. The run still finishes and the other tasks keep their results.</p>
           </div>
         </div>

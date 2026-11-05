@@ -197,7 +197,7 @@ function GiftCardsScreen() {
             <span className="gc-desk gc-slot gc-rise" style={{ left: 104, top: 34, width: 280, height: 175, animationDelay: '90ms' }}>
               <span className="flex flex-col items-center gap-1.5 text-[var(--k-brown)]">
                 <span className="text-[24px] font-light">+</span>
-                <span className="text-[11.5px] font-extrabold tracking-[.1em]">NEXT PROGRAM</span>
+                <span className="text-[11.5px] font-semibold tracking-[.1em]">NEXT PROGRAM</span>
               </span>
             </span>
             <span className="gc-front gc-rise" style={{ position: 'absolute', left: 206, top: 58, animationDelay: '180ms' }}>
@@ -355,9 +355,9 @@ function GiftCardsScreen() {
         <Panel className="flex flex-[1_1_340px] flex-col gap-3.5">
           <div className="flex flex-col gap-0.5"><h2 className="gc-h2">What the customer gets</h2><span className="k-ps">Shopify’s gift card email, sent the moment the card is made</span></div>
           <div className="gc-mail">
-            <div className="flex items-center justify-between border-b border-[var(--k-line-4)] px-[18px] py-3.5"><span className="text-[12.5px] font-extrabold tracking-[.18em]">सादा | SAADAA</span><span className="k-ps">to the customer’s email</span></div>
+            <div className="flex items-center justify-between border-b border-[var(--k-line-4)] px-[18px] py-3.5"><span className="text-[12.5px] font-semibold tracking-[.18em]">सादा | SAADAA</span><span className="k-ps">to the customer’s email</span></div>
             <div className="gc-mail-body">
-              <span className="text-[17px] font-extrabold tracking-[-.01em]">Your {value} gift card is here</span>
+              <span className="text-[17px] font-semibold tracking-[-.01em]">Your {value} gift card is here</span>
               <CardFace size={12} value={value} name={program.name} code="•••• •••• ••••" validity={days(program.validDays)} />
               <span className="gc-code">•••• •••• •••• ••••</span>
               <span className="k-ps">Use it in the Gift Card box at checkout{expiry ? ` · valid till ${expiry}` : ''}</span>
@@ -385,7 +385,7 @@ function GiftCardsScreen() {
                 {cards.map(c => (
                   <tr key={c.id} title={c.note ?? undefined}>
                     <td className="gc-mono">••{c.last4}</td><td>{c.program}</td><td>{dayText(c.createdAt)}</td><td>{inr(c.initial)}</td>
-                    <td className="font-bold">{inr(c.balance)}</td><td>{c.expiresOn ? dayText(c.expiresOn) : 'Never'}</td>
+                    <td className="font-semibold">{inr(c.balance)}</td><td>{c.expiresOn ? dayText(c.expiresOn) : 'Never'}</td>
                     <td><Status tone={CARD_TONE[c.status]}>{CARD_WORD[c.status]}</Status></td>
                   </tr>
                 ))}

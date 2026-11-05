@@ -208,7 +208,7 @@ export default function BulkEditor({ ids, onBack, onOpenDetail }: Props) {
           All collections
         </Button>
         <div>
-          <h1 className="text-xl font-bold text-right" style={{ color: 'var(--text)' }}>Bulk edit</h1>
+          <h1 className="text-xl font-semibold text-right" style={{ color: 'var(--text)' }}>Bulk edit</h1>
           <p className="text-xs text-right" style={{ color: 'var(--text3)' }}>{ids.length} collection{ids.length === 1 ? '' : 's'}</p>
         </div>
       </div>
@@ -227,9 +227,9 @@ export default function BulkEditor({ ids, onBack, onOpenDetail }: Props) {
           <table className="w-full text-sm border-collapse">
             <thead>
               <tr style={{ borderBottom: '1px solid var(--border)' }}>
-                <th className="text-left font-bold text-xs uppercase tracking-wider px-3 py-3 sticky left-0 z-10" style={{ color: 'var(--text2)', background: 'var(--surface)' }}>Collection</th>
+                <th className="text-left font-semibold text-xs uppercase tracking-wider px-3 py-3 sticky left-0 z-10" style={{ color: 'var(--text2)', background: 'var(--surface)' }}>Collection</th>
                 {COLUMNS.map(col => (
-                  <th key={col.field} className={`text-left font-bold text-xs uppercase tracking-wider px-3 py-3 ${col.width}`} style={{ color: 'var(--text2)' }}>{col.label}</th>
+                  <th key={col.field} className={`text-left font-semibold text-xs uppercase tracking-wider px-3 py-3 ${col.width}`} style={{ color: 'var(--text2)' }}>{col.label}</th>
                 ))}
                 <th className="px-3 py-3"></th>
               </tr>
@@ -328,7 +328,7 @@ export default function BulkEditor({ ids, onBack, onOpenDetail }: Props) {
                 <div className="space-y-2.5">
                   {COLUMNS.map(col => (
                     <div key={col.field}>
-                      <label className="block text-xs font-bold uppercase tracking-wide mb-1" style={{ color: 'var(--text2)' }}>{col.label}</label>
+                      <label className="block text-xs font-semibold uppercase tracking-wide mb-1" style={{ color: 'var(--text2)' }}>{col.label}</label>
                       <BulkEditorField
                         kind={col.kind}
                         value={val(row, col.field)}

@@ -36,7 +36,7 @@ function Chips({ grid, onOpenChart }: { grid: Grid; onOpenChart: () => void }) {
   return (
     <div className="mx-auto max-w-[560px] font-[Helvetica,Arial,sans-serif] text-[#111]">
       <div className="flex items-center justify-between">
-        <span className="text-[15px] font-bold uppercase tracking-[0.02em]">{chipLabel(h)}</span>
+        <span className="text-[15px] font-semibold uppercase tracking-[0.02em]">{chipLabel(h)}</span>
         <button type="button" onClick={onOpenChart} className="inline-flex items-center gap-1.5 text-[13px] uppercase underline underline-offset-2">{PEN} Size chart</button>
       </div>
       <div className="mt-4 grid gap-2.5" style={{ gridTemplateColumns: `repeat(${Math.min(6, Math.max(sizes.length, 1))}, minmax(0, 1fr))` }}>
@@ -48,7 +48,7 @@ function Chips({ grid, onOpenChart }: { grid: Grid; onOpenChart: () => void }) {
           </button>
         ))}
       </div>
-      <div className="mt-5 flex h-[52px] items-center justify-center gap-3 rounded-full bg-[#111] text-[15px] font-bold uppercase tracking-[0.12em] text-white"><ShoppingBag className="h-4 w-4" /> Add to bag</div>
+      <div className="mt-5 flex h-[52px] items-center justify-center gap-3 rounded-full bg-[#111] text-[15px] font-semibold uppercase tracking-[0.12em] text-white"><ShoppingBag className="h-4 w-4" /> Add to bag</div>
     </div>
   )
 }
@@ -61,15 +61,15 @@ function Popup({ grid, name, note }: { grid: Grid; name: string; note: string })
   return (
     <div className="mx-auto max-w-[560px] rounded-[10px] border border-[#e5e5e5] bg-white font-[Helvetica,Arial,sans-serif] text-[#111] shadow-[0_10px_40px_rgba(0,0,0,0.18)]">
       <div className="relative border-b border-[#ddd] px-[18px] pb-2.5 pt-4 text-center">
-        <div className="text-[13px] font-bold leading-[1.25]">{name || 'Product name'}</div>
+        <div className="text-[13px] font-semibold leading-[1.25]">{name || 'Product name'}</div>
         <div className="mt-1 text-[14px] text-[#555]">Size Charts</div>
         <span className="absolute right-2 top-1 text-[23px] leading-none text-[#111]" aria-hidden="true">×</span>
       </div>
       <div className="px-4 py-2.5">
         <div className="mb-2.5 text-center">
-          <span className="inline-flex rounded-[20px] bg-[#f2f4f7] p-[3px]">
+          <span className="inline-flex rounded-[20px] bg-[#f2f4f7] p-[4px]">
             {(['IN', 'CM'] as const).map(u => (
-              <button key={u} type="button" onClick={() => setUnit(u)} className={`rounded-[18px] px-4 py-1 text-[10px] font-bold ${unit === u ? 'bg-[#111] text-white' : 'text-[#555]'}`}>{u === 'IN' ? 'INCH' : 'CM'}</button>
+              <button key={u} type="button" onClick={() => setUnit(u)} className={`rounded-[18px] px-4 py-1 text-[10px] font-semibold ${unit === u ? 'bg-[#111] text-white' : 'text-[#555]'}`}>{u === 'IN' ? 'INCH' : 'CM'}</button>
             ))}
           </span>
         </div>
@@ -78,25 +78,25 @@ function Popup({ grid, name, note }: { grid: Grid; name: string; note: string })
             <thead>
               <tr>
                 <th className="w-[30px] border border-[#888188] bg-[#fafafa] p-1" />
-                <th className="border border-[#888188] bg-[#fafafa] p-1 font-bold text-[#1155cc]">SELECT SIZE</th>
-                {headers.map(h => <th key={h} className="whitespace-nowrap border border-[#888188] bg-[#fafafa] p-1 font-bold uppercase">{isLength(h) ? 'GARMENT LENGTH' : `IF YOUR ${h.toUpperCase()} IS`}</th>)}
+                <th className="border border-[#888188] bg-[#fafafa] p-1 font-semibold text-[#1155cc]">SELECT SIZE</th>
+                {headers.map(h => <th key={h} className="whitespace-nowrap border border-[#888188] bg-[#fafafa] p-1 font-semibold uppercase">{isLength(h) ? 'GARMENT LENGTH' : `IF YOUR ${h.toUpperCase()} IS`}</th>)}
               </tr>
             </thead>
             <tbody>
               {sizes.map((sz, i) => (
                 <tr key={sz} onClick={() => setSel(i)} className={`cursor-pointer ${i === sel ? 'outline outline-2 -outline-offset-2 outline-[#111]' : ''}`}>
                   <td className="border border-[#888188] p-1 text-center"><span className={`inline-block h-3.5 w-3.5 rounded-full border border-[#555] align-middle ${i === sel ? 'bg-[#111] shadow-[inset_0_0_0_2px_#fff]' : ''}`} /></td>
-                  <td className="border border-[#888188] p-1 text-center font-bold text-[#1155cc]">{sz}</td>
+                  <td className="border border-[#888188] p-1 text-center font-semibold text-[#1155cc]">{sz}</td>
                   {headers.map(h => <td key={h} className="whitespace-nowrap border border-[#888188] p-1 text-center">{show(cellOf(grid, sz, h)) || '—'}</td>)}
                 </tr>
               ))}
             </tbody>
           </table>
         </div>
-        {note && <div className="mt-2.5 text-[10px] font-bold text-[red]">{note}</div>}
+        {note && <div className="mt-2.5 text-[10px] font-semibold text-[red]">{note}</div>}
       </div>
       <div className="px-4 pb-4">
-        <div className="rounded-full bg-[#111] py-2 text-center text-[15px] font-bold uppercase tracking-[1px] text-white">Add to bag</div>
+        <div className="rounded-full bg-[#111] py-2 text-center text-[15px] font-semibold uppercase tracking-[1px] text-white">Add to bag</div>
       </div>
     </div>
   )

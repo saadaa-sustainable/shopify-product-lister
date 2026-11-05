@@ -55,7 +55,7 @@ export function ColorLaunchHistory({ history, products, storeBase, loading, busy
               const deleted = r.created.filter(c => !products[c.id]).length
               return (
                 <button key={r.id} type="button" onClick={() => setOpen(r.id)} aria-pressed={on}
-                  className={`flex w-full flex-col gap-1 border-t border-[var(--k-line-4)] px-4 py-[13px] text-left ${on ? 'bg-[var(--k-cream-3)] shadow-[inset_3px_0_0_#F0C61E]' : 'hover:bg-[var(--k-hover)]'}`}>
+                  className={`flex w-full flex-col gap-1 border-t border-[var(--k-line-4)] px-4 py-[12px] text-left ${on ? 'bg-[var(--k-cream-3)] shadow-[inset_3px_0_0_#F0C61E]' : 'hover:bg-[var(--k-hover)]'}`}>
                   <span className="flex w-full items-center gap-2">
                     <span className="flex">
                       {r.colors.slice(0, 6).map((c, i) => <span key={i} title={c.name} className="inline-block h-[18px] w-[18px] rounded-full border-2 border-[var(--k-paper)] shadow-[inset_0_0_0_1px_rgba(22,21,19,.25)]" style={{ background: c.value, marginLeft: i ? -6 : 0 }} />)}
@@ -63,7 +63,7 @@ export function ColorLaunchHistory({ history, products, storeBase, loading, busy
                     {r.family && <IdChip>{r.family}</IdChip>}
                     <span className="ml-auto text-[12px] text-[var(--k-mute-2)]">{stamp(r.ts)}</span>
                   </span>
-                  <span className="text-[13.5px] font-bold">{r.colors.map(c => c.name).join(', ') || 'No colours'}</span>
+                  <span className="text-[13.5px] font-semibold">{r.colors.map(c => c.name).join(', ') || 'No colours'}</span>
                   <span className="text-[12px] tabular-nums text-[var(--k-mute)]">
                     {r.user} · {r.success} created · <span style={r.failed ? { color: 'var(--k-rust)' } : undefined}>{r.failed} failed</span>
                     {deleted > 0 && <span className="text-[var(--k-rust)]"> · {deleted} since deleted</span>}
@@ -85,7 +85,7 @@ export function ColorLaunchHistory({ history, products, storeBase, loading, busy
 
             <div className="flex flex-wrap gap-2">
               {run.colors.map((c, i) => (
-                <span key={i} className="inline-flex items-center gap-2 rounded-[12px] border border-[var(--k-line-2)] bg-[var(--k-paper)] py-[5px] pl-[5px] pr-[10px] text-[13px] font-bold">
+                <span key={i} className="inline-flex items-center gap-2 rounded-[12px] border border-[var(--k-line-2)] bg-[var(--k-paper)] py-[4px] pl-[4px] pr-[10px] text-[13px] font-semibold">
                   <span className="h-[22px] w-[22px] rounded-[7px] shadow-[inset_0_0_0_1px_rgba(22,21,19,.25)]" style={{ background: c.value }} />
                   {c.name}
                   <span className="font-[family-name:var(--k-mono)] text-[10.5px] font-normal text-[var(--k-mute)]">{c.value}</span>
@@ -131,7 +131,7 @@ export function ColorLaunchHistory({ history, products, storeBase, loading, busy
                           {c.live?.image ? <img src={c.live.image} alt="" className="h-full w-full object-contain" loading="lazy" /> : null}
                         </span>
                         <span className="min-w-0 flex-1">
-                          <span className="block text-xs font-bold">{c.live?.title ?? c.title}</span>
+                          <span className="block text-xs font-semibold">{c.live?.title ?? c.title}</span>
                           <span className="mt-0.5 flex items-center gap-1.5">
                             <span className={`rounded px-1.5 py-0.5 text-[10px] font-semibold ${STATUS_TONE[status] ?? STATUS_TONE.DRAFT}`}>{status}</span>
                             <span className="text-[11px] text-[var(--k-mute)]">{c.color}</span>

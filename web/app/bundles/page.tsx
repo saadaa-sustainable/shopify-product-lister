@@ -158,8 +158,8 @@ function BundlesScreen() {
 
       {(loadError || unknownCount > 0) && (
         <div className="flex flex-col gap-2">
-          {loadError && <div role="alert" className="k-row !block !bg-[var(--k-cream-3)] text-[13px]">Refresh failed; showing last loaded bundles. {loadError} <button type="button" className="font-bold text-[var(--k-brown)] underline" onClick={() => void load(true)}>Retry</button></div>}
-          {unknownCount > 0 && <div role="status" className="k-row !block !bg-[var(--k-cream-3)] text-[13px]">{unknownCount} bundle {unknownCount === 1 ? 'status needs' : 'statuses need'} verification because Shopify returned incomplete product links or offer-map data. <button type="button" className="font-bold text-[var(--k-brown)] underline" onClick={() => setStat('unknown')}>Review unverified</button></div>}
+          {loadError && <div role="alert" className="k-row !block !bg-[var(--k-cream-3)] text-[13px]">Refresh failed; showing last loaded bundles. {loadError} <button type="button" className="font-semibold text-[var(--k-brown)] underline" onClick={() => void load(true)}>Retry</button></div>}
+          {unknownCount > 0 && <div role="status" className="k-row !block !bg-[var(--k-cream-3)] text-[13px]">{unknownCount} bundle {unknownCount === 1 ? 'status needs' : 'statuses need'} verification because Shopify returned incomplete product links or offer-map data. <button type="button" className="font-semibold text-[var(--k-brown)] underline" onClick={() => setStat('unknown')}>Review unverified</button></div>}
         </div>
       )}
 
@@ -188,7 +188,7 @@ function BundlesScreen() {
         {filtered && (
           <div className="flex items-center gap-2 text-[12.5px] text-[var(--k-mute)]">
             <span>{visible.length} of {bundles.length}</span>
-            <button type="button" onClick={() => { setStat('all'); setQ('') }} className="inline-flex min-h-[32px] items-center gap-1 font-bold text-[var(--k-brown)] underline-offset-2 hover:underline">
+            <button type="button" onClick={() => { setStat('all'); setQ('') }} className="inline-flex min-h-[32px] items-center gap-1 font-semibold text-[var(--k-brown)] underline-offset-2 hover:underline">
               <X className="h-3 w-3" /> Clear filters
             </button>
           </div>
@@ -225,7 +225,7 @@ function BundlesScreen() {
                       <span className="h-12 w-10 flex-none rounded-lg bg-[var(--k-cream-3)]" />
                     )}
                     <span className="min-w-0 flex-1">
-                      <span className="block text-[13.5px] font-extrabold leading-snug">{parent?.title ?? b.displayName}</span>
+                      <span className="block text-[13.5px] font-semibold leading-snug">{parent?.title ?? b.displayName}</span>
                       <span className="block text-[11.5px] text-[var(--k-mute)]">
                         Pick Any {b.slotCount} · {b.source === 'combo_family' ? `dynamic colours · ${b.styleCode || 'style code missing'}` : `${b.handles.length} colours`}
                       </span>
@@ -281,7 +281,7 @@ function HeroArt({ bundles, media, tabs }: { bundles: Bundle[]; media: Record<st
             <span className="k-cap">Pick any {featured.slotCount}</span>
             {price && (
               <span className="flex flex-wrap items-baseline gap-2">
-                <span className="text-[24px] font-extrabold leading-none">₹{price}</span>
+                <span className="text-[24px] font-semibold leading-none">₹{price}</span>
                 {compare && compare !== price && <s className="text-[12.5px] text-[var(--k-mute-2)]">₹{compare}</s>}
               </span>
             )}
@@ -306,7 +306,7 @@ function HeroArt({ bundles, media, tabs }: { bundles: Bundle[]; media: Record<st
               />
             ))}
           </div>
-          <div className="mt-1.5 flex flex-wrap justify-between gap-x-3 gap-y-1 text-[10.5px] font-bold text-[var(--k-ink-3)]">
+          <div className="mt-1.5 flex flex-wrap justify-between gap-x-3 gap-y-1 text-[10.5px] font-semibold text-[var(--k-ink-3)]">
             {sizes.map(s => <span key={s.n}>Pick {s.n} · {s.count}</span>)}
           </div>
         </div>

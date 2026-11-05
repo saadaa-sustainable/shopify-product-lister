@@ -355,7 +355,7 @@ export default function ColorRepository() {
                     <button
                       type="button"
                       onClick={() => copy(c.name, `${c.name}:n`, 'name')}
-                      className={`${copyBtn} mt-1 text-[12.5px] font-extrabold leading-tight`}
+                      className={`${copyBtn} mt-1 text-[12.5px] font-semibold leading-tight`}
                       style={{ background: copied === `${c.name}:n` ? 'var(--accent-soft)' : 'transparent' }}
                       aria-label={`Copy color name: ${c.name}`}
                     >
@@ -378,7 +378,7 @@ export default function ColorRepository() {
                           <CopyIcon done={copied === `${c.name}:h`} />
                         </span>
                       </button>
-                      <span className="shrink-0 px-1 text-[11px] font-bold tabular-nums text-[var(--k-brown)]" title={`${c.products.length} products`}>{c.products.length}</span>
+                      <span className="shrink-0 px-1 text-[11px] font-semibold tabular-nums text-[var(--k-brown)]" title={`${c.products.length} products`}>{c.products.length}</span>
                     </div>
 
                     {/* Suggested colour from the product image when it differs from the stored swatch */}
@@ -434,7 +434,7 @@ export default function ColorRepository() {
                         {focusAnalysis.imgHex} <CopyIcon done={copied === 'm:i'} />
                       </button>
                     )}
-                    <span className="ml-auto inline-flex items-center gap-1 font-bold" style={{ color: focusAnalysis.st === 'match' ? 'var(--success-mid)' : 'var(--warning-mid)' }}>
+                    <span className="ml-auto inline-flex items-center gap-1 font-semibold" style={{ color: focusAnalysis.st === 'match' ? 'var(--success-mid)' : 'var(--warning-mid)' }}>
                       {focusAnalysis.st === 'match' ? <MatchIcon /> : <WarnIcon />}
                       {focusAnalysis.st === 'match' ? 'Matches photo' : 'Differs from photo'}
                     </span>
@@ -450,10 +450,10 @@ export default function ColorRepository() {
                     className="flex items-center gap-3 rounded-[14px] border border-[var(--k-line-2)] p-2 text-[var(--k-ink)] hover:border-[var(--k-line-hover)]">
                     {/* eslint-disable-next-line @next/next/no-img-element */}
                     <img src={cdnImg(focusImg.image, 50)} alt="" width={50} height={66} loading="lazy" decoding="async" className="h-[66px] w-[50px] shrink-0 rounded-[9px] bg-[#F6F1E7] object-contain" />
-                    <span className="flex-1 text-[13px] font-bold leading-snug">{focusImg.title}</span>
+                    <span className="flex-1 text-[13px] font-semibold leading-snug">{focusImg.title}</span>
                   </a>
                 )}
-                <button type="button" onClick={() => setActive(focus)} className="self-start text-[13px] font-extrabold text-[var(--k-brown)] hover:underline">
+                <button type="button" onClick={() => setActive(focus)} className="self-start text-[13px] font-semibold text-[var(--k-brown)] hover:underline">
                   Open all {focus.products.length} product{focus.products.length === 1 ? '' : 's'} →
                 </button>
               </div>
@@ -507,7 +507,7 @@ export default function ColorRepository() {
 
               {/* Modal body — product grid */}
               <div className="pt-4 overflow-y-auto">
-                <p className="text-xs font-bold uppercase tracking-wider mb-3" style={{ color: 'var(--text2)' }}>
+                <p className="text-xs font-semibold uppercase tracking-wider mb-3" style={{ color: 'var(--text2)' }}>
                   Used in {active.products.length} product{active.products.length === 1 ? '' : 's'}. Swatch compared with image colour.
                 </p>
                 <div className="grid grid-cols-2 sm:grid-cols-3 gap-3">
@@ -539,7 +539,7 @@ export default function ColorRepository() {
                                 height={267}
                                 loading="lazy"
                                 decoding="async"
-                                className="w-full h-full object-contain transition-transform duration-300 group-hover:scale-[1.03]"
+                                className="w-full h-full object-contain transition-transform duration-300]"
                               />
                             ) : (
                               <div className="w-full h-full flex items-center justify-center text-xs" style={{ color: 'var(--text3)' }}>

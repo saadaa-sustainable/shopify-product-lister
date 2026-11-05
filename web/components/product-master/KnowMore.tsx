@@ -6,7 +6,7 @@ import { Modal } from '@/components/ui/Modal'
 
 const Section = ({ tag, children }: { tag: string; children: ReactNode }) => (
   <section className="mt-5 first:mt-0">
-    <p className="mb-2 text-[10.5px] font-bold uppercase tracking-[0.08em] text-[var(--text-tertiary)]">{tag}</p>
+    <p className="mb-2 text-[10.5px] font-semibold uppercase tracking-[0.08em] text-[var(--text-tertiary)]">{tag}</p>
     <ul className="space-y-2 text-[13px] leading-relaxed text-[var(--text-secondary)]">{children}</ul>
   </section>
 )

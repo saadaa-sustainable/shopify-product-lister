@@ -52,24 +52,24 @@ export function FamilyPreview({ families, loading, pendingColors, sourceIds, cod
                     <span className={`block aspect-[3/4] overflow-hidden rounded-[14px] border bg-[var(--k-chip-bg)] ${clash ? 'border-[var(--k-rust)] ring-2 ring-[color-mix(in_srgb,var(--k-rust)_30%,transparent)]' : sourceIds.has(m.id) ? 'border-[var(--k-y-line)] ring-2 ring-[var(--k-halo)]' : 'border-[var(--k-line-2)]'}`}>
                       {m.image && <img src={m.image} alt={m.colorName ?? m.title} loading="lazy" className="h-full w-full object-contain" />}
                     </span>
-                    <span className="flex items-center gap-1.5 text-[13px] font-bold">
+                    <span className="flex items-center gap-1.5 text-[13px] font-semibold">
                       <span className="inline-block h-2.5 w-2.5 flex-none rounded-full shadow-[inset_0_0_0_1px_rgba(22,21,19,.25)]" style={{ background: m.colorValue ?? 'var(--k-line)' }} />
                       {m.colorName || m.title}
                     </span>
                     <span className="flex flex-wrap items-center gap-2">
                       <Status tone={m.status === 'ACTIVE' ? 'ok' : m.status === 'DRAFT' ? 'warn' : 'muted'}>{m.status === 'ACTIVE' ? 'Live' : m.status.toLowerCase()}</Status>
-                      {sourceIds.has(m.id) && <span className="text-[11px] font-bold text-[var(--k-brown)]">source</span>}
-                      {clash && <span className="text-[11px] font-bold text-[var(--k-rust)]">already exists</span>}
+                      {sourceIds.has(m.id) && <span className="text-[11px] font-semibold text-[var(--k-brown)]">source</span>}
+                      {clash && <span className="text-[11px] font-semibold text-[var(--k-rust)]">already exists</span>}
                     </span>
                   </div>
                 )
               })}
               {(fresh.length ? fresh : ['']).map((c, i) => (
                 <div key={`new-${i}`} className="flex min-w-0 flex-col gap-1.5">
-                  <span className="flex aspect-[3/4] items-center justify-center rounded-[14px] border-[1.5px] border-dashed border-[var(--k-line-hover)] bg-[radial-gradient(120%_140%_at_50%_0%,var(--k-cream-3),var(--k-cream-4)_70%)]">
+                  <span className="flex aspect-[3/4] items-center justify-center rounded-[14px] border-[1.5px] border-dashed border-[var(--k-line-hover)] bg-[var(--k-cream-4)]">
                     <Glyph kind="spark" size={34} />
                   </span>
-                  <span className="flex items-center gap-1.5 text-[13px] font-bold capitalize">
+                  <span className="flex items-center gap-1.5 text-[13px] font-semibold capitalize">
                     <span className="inline-block h-2.5 w-2.5 flex-none rounded-full border-[1.5px] border-dashed border-[var(--k-sand)]" />
                     {c || 'New colour'}
                   </span>

@@ -36,7 +36,7 @@ function RichText({ text, small }: { text: string; small?: boolean }) {
             <ul key={i} className={`m-0 flex min-w-0 list-none flex-col gap-2.5 p-0 leading-[1.55] text-[var(--text-mid)] ${size}`}>
               {clauses.map((c, k) => (
                 <li key={k} className="flex gap-2.5">
-                  <span className="mt-[9px] h-1.5 w-1.5 flex-none rounded-full bg-[var(--border-mid)]" aria-hidden="true" />
+                  <span className="mt-[8px] h-1.5 w-1.5 flex-none rounded-full bg-[var(--border-mid)]" aria-hidden="true" />
                   <span className="min-w-0 whitespace-pre-wrap [overflow-wrap:anywhere]"><Inline text={c} /></span>
                 </li>
               ))}
@@ -72,7 +72,7 @@ export function PageTag({ page }: { page: string }) {
 
 export function Initials({ name, size = 20 }: { name: string; size?: number }) {
   return (
-    <span className="inline-flex flex-none items-center justify-center rounded-full bg-[var(--brand-primary)] font-bold text-[var(--primary-foreground)]"
+    <span className="inline-flex flex-none items-center justify-center rounded-full bg-[var(--brand-primary)] font-semibold text-[var(--primary-foreground)]"
       style={{ width: size, height: size, fontSize: Math.round(size * 0.42) }} aria-hidden="true">
       {initialsOf(name)}
     </span>
@@ -115,7 +115,7 @@ export function EntryDetail({ entry, sheetId, inDialog, phone }: { entry: Change
       </div>
 
       <div className="flex min-w-0 flex-col gap-3">
-        <Heading className={`font-display m-0 font-bold leading-[1.2] tracking-[-.015em] text-[var(--text-primary)] [overflow-wrap:anywhere] ${phone ? 'text-[23px]' : 'text-[22px]'}`}>{title || 'No description'}</Heading>
+        <Heading className={`font-display m-0 font-semibold leading-[1.2] tracking-[-.015em] text-[var(--text-primary)] [overflow-wrap:anywhere] ${phone ? 'text-[23px]' : 'text-[22px]'}`}>{title || 'No description'}</Heading>
         {summary && <RichText text={summary} />}
       </div>
 

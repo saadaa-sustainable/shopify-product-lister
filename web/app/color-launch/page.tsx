@@ -71,9 +71,9 @@ function LaunchFan({ run }: { run: LaunchRun }) {
             transform={`rotate(${start + i * step} 200 160)`} />
         ))}
       </svg>
-      <div className="mt-1.5 flex flex-wrap justify-center gap-x-[10px] gap-y-1 text-[11.5px] font-bold text-[var(--k-ink-3)]">
+      <div className="mt-1.5 flex flex-wrap justify-center gap-x-[10px] gap-y-1 text-[11.5px] font-semibold text-[var(--k-ink-3)]">
         {cols.map((c, i) => (
-          <span key={i} className="inline-flex items-center gap-[5px]">
+          <span key={i} className="inline-flex items-center gap-[4px]">
             <span className="inline-block h-2.5 w-2.5 rounded-full shadow-[inset_0_0_0_1px_rgba(22,21,19,.25)]" style={{ background: c.value }} />
             {c.name}
           </span>
@@ -587,7 +587,7 @@ export default function ColorLaunchPage() {
                 <div className="w-8 h-8 rounded-full border-2 flex-shrink-0" style={{ background: swatch ?? 'var(--border-soft)', borderColor: 'var(--border-strong)' }} />
                 <div className="flex-1 min-w-0">
                   <div className="flex items-center gap-2">
-                    <span className="text-xs font-bold" style={{ color: 'var(--text-tertiary)', fontVariantNumeric: 'tabular-nums' }}>#{i + 1}</span>
+                    <span className="text-xs font-semibold" style={{ color: 'var(--text-tertiary)', fontVariantNumeric: 'tabular-nums' }}>#{i + 1}</span>
                     <p className="text-sm font-semibold truncate" style={{ color: 'var(--text-primary)' }}>{row.colorName}</p>
                   </div>
                   <p className="text-xs font-mono truncate" style={{ color: 'var(--text-tertiary)' }}>

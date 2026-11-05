@@ -71,9 +71,9 @@ export function DuplicatorView({
         <div className="grid grid-cols-2 gap-[10px] md:grid-cols-[repeat(auto-fill,minmax(200px,1fr))]">
           {batches.map((b, i) => (
             <button key={i} type="button" onClick={() => onOpenBatch(b)} className="k-row k-hl flex-col !items-start !gap-1 text-left">
-              <span className="flex items-center gap-2 text-[13.5px] font-bold"><Glyph kind="sheet" size={18} /><span className="break-all">{b.tabName}</span></span>
+              <span className="flex items-center gap-2 text-[13.5px] font-semibold"><Glyph kind="sheet" size={18} /><span className="break-all">{b.tabName}</span></span>
               <span className="text-[12.5px] tabular-nums text-[var(--k-mute)]">{b.count} products</span>
-              <span className="text-[12.5px] font-bold tabular-nums text-[var(--k-brown)]">₹{b.originalPrice} → ₹{b.newPrice}</span>
+              <span className="text-[12.5px] font-semibold tabular-nums text-[var(--k-brown)]">₹{b.originalPrice} → ₹{b.newPrice}</span>
             </button>
           ))}
         </div>
@@ -92,7 +92,7 @@ export function DuplicatorView({
 
       {duplicateResult && (
         <div className="space-y-2">
-          <div className="flex items-start gap-2 rounded-[14px] px-4 py-3 text-sm font-bold tabular-nums" style={{ background: 'color-mix(in srgb, var(--k-green) 14%, var(--k-paper))', color: 'var(--k-green)' }}>
+          <div className="flex items-start gap-2 rounded-[14px] px-4 py-3 text-sm font-semibold tabular-nums" style={{ background: 'color-mix(in srgb, var(--k-green) 14%, var(--k-paper))', color: 'var(--k-green)' }}>
             <Check className="mt-0.5 h-4 w-4 flex-shrink-0" aria-hidden="true" />
             <span>
               Duplicated {duplicateResult.success} product(s) as draft.
@@ -120,7 +120,7 @@ export function DuplicatorView({
               <button type="button" onClick={onToggleSelectAll} aria-pressed={allOn} className="k-btn">
                 {allOn ? 'Clear all' : 'Select all'}
               </button>
-              <span className="text-[12.5px] font-bold tabular-nums">{selected.size} selected</span>
+              <span className="text-[12.5px] font-semibold tabular-nums">{selected.size} selected</span>
             </div>
             <ProductGrid products={products} activeSelected={selected} onToggle={onToggleSelect} />
           </section>
@@ -152,8 +152,8 @@ export function DuplicatorView({
 
       {selected.size > 0 && (
         <div className="sticky bottom-4 z-10 mx-auto flex w-fit max-w-full items-center gap-3 rounded-[16px] border border-[var(--k-line-hover)] bg-[var(--k-paper)] py-2 pl-[18px] pr-2 shadow-[0_18px_36px_-18px_rgba(140,90,43,.55)]">
-          <span className="whitespace-nowrap text-[14px] font-bold">
-            <span className="mr-1.5 inline-flex h-6 min-w-6 items-center justify-center rounded-full bg-[#161513] px-1.5 font-extrabold text-[#F0C61E]">{selected.size}</span>
+          <span className="whitespace-nowrap text-[14px] font-semibold">
+            <span className="mr-1.5 inline-flex h-6 min-w-6 items-center justify-center rounded-full bg-[#161513] px-1.5 font-semibold text-[#F0C61E]">{selected.size}</span>
             selected
           </span>
           <button type="button" onClick={onClearSelection} className="k-btn !border-transparent">Clear</button>

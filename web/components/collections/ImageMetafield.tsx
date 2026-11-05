@@ -273,10 +273,10 @@ export default function ImageMetafield({ multi, value, previews, filenameBase, a
 
             {/* Position badge (multi) */}
             {multi && (
-              <span className="absolute top-1.5 left-1.5 text-xs font-bold min-w-5 h-5 px-1 flex items-center justify-center rounded pointer-events-none" style={{ background: 'rgba(0,0,0,0.64)', color: '#fff' }}>{i + 1}</span>
+              <span className="absolute top-1.5 left-1.5 text-xs font-semibold min-w-5 h-5 px-1 flex items-center justify-center rounded pointer-events-none" style={{ background: 'rgba(0,0,0,0.64)', color: '#fff' }}>{i + 1}</span>
             )}
 
-            <button type="button" onClick={() => removeAt(gid)} aria-label={`Remove image ${i + 1}`} className="absolute -top-3 -right-3 w-11 h-11 rounded-full flex items-center justify-center transition-transform hover:scale-105 active:scale-95 shadow focus-visible:outline-none focus-visible:ring-2 focus-visible:ring-[var(--ring)] focus-visible:ring-offset-2" style={{ background: 'var(--destructive-surface)', color: 'var(--destructive-foreground)' }}>
+            <button type="button" onClick={() => removeAt(gid)} aria-label={`Remove image ${i + 1}`} className="absolute -top-3 -right-3 w-11 h-11 rounded-full flex items-center justify-center transition-transform active:scale-95 shadow focus-visible:outline-none focus-visible:ring-2 focus-visible:ring-[var(--ring)] focus-visible:ring-offset-2" style={{ background: 'var(--destructive-surface)', color: 'var(--destructive-foreground)' }}>
               <svg width="12" height="12" viewBox="0 0 24 24" fill="none" stroke="currentColor" strokeWidth="3" strokeLinecap="round" strokeLinejoin="round"><path d="M18 6 6 18M6 6l12 12" /></svg>
             </button>
 
@@ -317,7 +317,7 @@ export default function ImageMetafield({ multi, value, previews, filenameBase, a
       {undos.map(u => (
         <div key={u.id} role="status" aria-live="polite" className="relative overflow-hidden flex items-center gap-2 px-3 py-1.5 rounded-lg border text-xs" style={{ background: 'var(--bg-white)', borderColor: 'var(--border)' }}>
           <span style={{ color: 'var(--text2)' }}>Image removed. Undo available for 10 seconds.</span>
-          <button type="button" onClick={() => undo(u.id)} className="ml-auto min-h-11 px-2 font-bold transition-opacity hover:opacity-70 focus-visible:outline-none focus-visible:ring-2 focus-visible:ring-[var(--ring)]" style={{ color: 'var(--text-link)' }}>Undo</button>
+          <button type="button" onClick={() => undo(u.id)} className="ml-auto min-h-11 px-2 font-semibold transition-opacity hover:opacity-70 focus-visible:outline-none focus-visible:ring-2 focus-visible:ring-[var(--ring)]" style={{ color: 'var(--text-link)' }}>Undo</button>
           <span className="cmf-countdown-bar absolute bottom-0 left-0 h-0.5" style={{ background: 'var(--brand-primary)' }} />
         </div>
       ))}

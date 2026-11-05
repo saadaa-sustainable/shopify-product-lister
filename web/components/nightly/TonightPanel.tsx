@@ -83,7 +83,7 @@ export default async function TonightPanel({ canOpen }: { canOpen: boolean }) {
         )}
 
         {canOpen && (
-          <Link href="/nightly" className="inline-flex min-h-[44px] items-center gap-1.5 self-start text-[14px] font-extrabold text-[var(--k-brown)] no-underline">
+          <Link href="/nightly" className="inline-flex min-h-[44px] items-center gap-1.5 self-start text-[14px] font-semibold text-[var(--k-brown)] no-underline">
             Open Nightly jobs
             <svg width="15" height="15" viewBox="0 0 24 24" fill="none" stroke="currentColor" strokeWidth="2" strokeLinecap="round" strokeLinejoin="round" aria-hidden="true"><path d="M5 12h14M13 6l6 6-6 6" /></svg>
           </Link>
