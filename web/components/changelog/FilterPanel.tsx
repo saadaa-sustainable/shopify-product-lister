@@ -46,7 +46,7 @@ function FilterLists({ options, value, onApply, touch }: { options: FilterOption
               <ul className={`m-0 list-none p-0 ${key === 'pages' && !touch ? 'max-h-60 overflow-y-auto' : ''}`}>
                 {list.map(o => (
                   <li key={o.value}>
-                    <label className={`flex ${row} cursor-pointer items-center gap-2.5 rounded-lg px-1.5 text-[13.5px] text-[var(--text-primary)] transition-colors hover:bg-[var(--bg-page-alt)]`}>
+                    <label className={`flex ${row} cursor-pointer items-center gap-2.5 rounded-lg px-1.5 text-[14px] text-[var(--text-primary)] transition-colors hover:bg-[var(--bg-page-alt)]`}>
                       <input type="checkbox" checked={draft[key].includes(o.value)} onChange={() => toggle(key, o.value)}
                         className="h-4 w-4 flex-none accent-[var(--brand-hover)]" />
                       {key === 'pages' && <span className="h-2 w-2 flex-none rounded-full" style={{ background: pageHue(o.value) }} aria-hidden="true" />}

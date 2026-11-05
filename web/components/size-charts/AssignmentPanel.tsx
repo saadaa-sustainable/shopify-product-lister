@@ -63,7 +63,7 @@ export function AssignmentPanel({ rules, match, matched, matching, busy, blocked
                       </button>
                     )}
                   </div>
-                : <div className="flex-1 self-center text-[12.5px] text-[var(--text-secondary)]">Every active product in the shop.</div>}
+                : <div className="flex-1 self-center text-[13px] text-[var(--text-secondary)]">Every active product in the shop.</div>}
               <button type="button" onClick={() => onRules(rules.filter((_, j) => j !== i))} aria-label={`Remove condition ${i + 1}`}
                 className="flex h-10 w-10 shrink-0 items-center justify-center self-end rounded-lg text-[var(--text-tertiary)] transition-colors hover:bg-[var(--error-bg)] hover:text-[var(--error-text)] sm:self-start">
                 <X className="h-4 w-4" />
@@ -81,7 +81,7 @@ export function AssignmentPanel({ rules, match, matched, matching, busy, blocked
           <Button size="sm" variant="secondary" className={TOOLBTN} onClick={() => onRules([...rules, { kind: 'tag', value: '' }])}>
             <Plus className="h-3.5 w-3.5" /> Add condition
           </Button>
-          <span className="ml-auto text-[12.5px]">
+          <span className="ml-auto text-[13px]">
             {matching
               ? <span className="inline-flex items-center gap-1.5 text-[var(--text-secondary)]"><Spinner /> Matching…</span>
               : matched
@@ -94,7 +94,7 @@ export function AssignmentPanel({ rules, match, matched, matching, busy, blocked
         </div>
 
         {matched && matched.conflicts.length > 0 && (
-          <div role="alert" className="mt-3 rounded-xl border border-[var(--error-text)]/40 bg-[var(--error-bg)] px-3.5 py-3 text-[12.5px] text-[var(--error-text)]">
+          <div role="alert" className="mt-3 rounded-xl border border-[var(--error-text)]/40 bg-[var(--error-bg)] px-3.5 py-3 text-[13px] text-[var(--error-text)]">
             <p className="font-semibold">A product can only have one chart. {matched.conflicts.length === 1 ? 'This product is' : `These ${matched.conflicts.length} products are`} already on another chart:</p>
             <ul className="mt-1.5 space-y-0.5">
               {matched.conflicts.slice(0, 8).map(c => (
@@ -109,7 +109,7 @@ export function AssignmentPanel({ rules, match, matched, matching, busy, blocked
           <Button size="sm" className={TOOLBTN + ' w-full sm:w-auto'} onClick={onApply} disabled={!rules.length || !!busy || !!blocked} title={blocked}>
             {busy === 'apply' ? <Spinner /> : <Copy className="h-4 w-4" />} Apply to matched products
           </Button>
-          <p className="mt-2.5 text-[11.5px] leading-relaxed text-[var(--text-tertiary)]">
+          <p className="mt-2.5 text-[12px] leading-relaxed text-[var(--text-tertiary)]">
             Points every matching product at this chart. Publish first — a product cannot use a chart that isn&rsquo;t live yet.
             New products are picked up by the nightly re-apply.
           </p>

@@ -154,9 +154,9 @@ export function ResourceLinkPicker({ value, onChange, format = 'shopify', disabl
                     : <Tag className="h-4 w-4 flex-shrink-0" style={{ color: 'var(--text-tertiary)' }} aria-hidden="true" />}
                   <span className="min-w-0 flex-1">
                     <span className="block truncate text-[13px]" style={{ color: 'var(--text-primary)' }}>{h.title}</span>
-                    <span className="block truncate font-mono text-[10.5px]" style={{ color: 'var(--text-tertiary)' }}>{toFormat(h.url, format)}</span>
+                    <span className="block truncate font-mono text-[11px]" style={{ color: 'var(--text-tertiary)' }}>{toFormat(h.url, format)}</span>
                   </span>
-                  {h.detail && <span className="flex-shrink-0 text-[10.5px]" style={{ color: 'var(--text-tertiary)' }}>{h.detail}</span>}
+                  {h.detail && <span className="flex-shrink-0 text-[11px]" style={{ color: 'var(--text-tertiary)' }}>{h.detail}</span>}
                 </button>
               ))}
             </>

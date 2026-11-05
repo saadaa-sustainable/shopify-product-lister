@@ -81,7 +81,7 @@ export function BundleDetail({
           <div className="mt-3 space-y-4">
             {bundle.slots.map(slot => (
               <div key={slot.index}>
-                <div className="mb-2 text-[11.5px] font-medium text-[var(--text-secondary)]">
+                <div className="mb-2 text-[12px] font-medium text-[var(--text-secondary)]">
                   Slot {slot.index}
                 </div>
                 <ul className="grid gap-2 sm:grid-cols-2">

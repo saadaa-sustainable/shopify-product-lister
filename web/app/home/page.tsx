@@ -159,7 +159,7 @@ export default async function HomePage() {
                   <Link key={a.what} href={a.href} className="k-row k-hl">
                     <span className="min-w-[40px] text-right text-[22px] font-semibold tabular-nums text-[var(--k-rust)]">{n(a.count)}</span>
                     <span className="flex min-w-0 flex-1 flex-col gap-0.5">
-                      <span className="text-[13.5px] font-semibold">{a.what}</span>
+                      <span className="text-[14px] font-semibold">{a.what}</span>
                       <span className="text-[12px] text-[var(--k-mute-2)]">{a.where}</span>
                     </span>
                     <svg width="14" height="14" viewBox="0 0 24 24" fill="none" stroke="var(--k-sand)" strokeWidth="2.4" strokeLinecap="round" aria-hidden="true"><path d="M9 6l6 6-6 6" /></svg>

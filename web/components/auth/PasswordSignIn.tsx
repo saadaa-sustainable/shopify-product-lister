@@ -31,7 +31,7 @@ export function PasswordSignIn() {
 
   return (
     <motion.div variants={stagger.item} className="solid-card rounded-xl p-6 sm:p-8">
-      <div className="mb-5 rounded-xl px-4 py-3 text-[12.5px] leading-relaxed" style={{ background: 'var(--warning-bg)', color: 'var(--warning-text)' }}>
+      <div className="mb-5 rounded-xl px-4 py-3 text-[13px] leading-relaxed" style={{ background: 'var(--warning-bg)', color: 'var(--warning-text)' }}>
         Google sign-in isn&rsquo;t configured on this deployment yet, so the old password sign-in is showing.
         Set <code>GOOGLE_OAUTH_CLIENT_ID</code> and <code>GOOGLE_OAUTH_CLIENT_SECRET</code> to switch.
       </div>

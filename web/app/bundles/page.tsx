@@ -186,7 +186,7 @@ function BundlesScreen() {
         </div>
 
         {filtered && (
-          <div className="flex items-center gap-2 text-[12.5px] text-[var(--k-mute)]">
+          <div className="flex items-center gap-2 text-[13px] text-[var(--k-mute)]">
             <span>{visible.length} of {bundles.length}</span>
             <button type="button" onClick={() => { setStat('all'); setQ('') }} className="inline-flex min-h-[32px] items-center gap-1 font-semibold text-[var(--k-brown)] underline-offset-2 hover:underline">
               <X className="h-3 w-3" /> Clear filters
@@ -225,8 +225,8 @@ function BundlesScreen() {
                       <span className="h-12 w-10 flex-none rounded-lg bg-[var(--k-cream-3)]" />
                     )}
                     <span className="min-w-0 flex-1">
-                      <span className="block text-[13.5px] font-semibold leading-snug">{parent?.title ?? b.displayName}</span>
-                      <span className="block text-[11.5px] text-[var(--k-mute)]">
+                      <span className="block text-[14px] font-semibold leading-snug">{parent?.title ?? b.displayName}</span>
+                      <span className="block text-[12px] text-[var(--k-mute)]">
                         Pick Any {b.slotCount} · {b.source === 'combo_family' ? `dynamic colours · ${b.styleCode || 'style code missing'}` : `${b.handles.length} colours`}
                       </span>
                     </span>
@@ -245,7 +245,6 @@ function BundlesScreen() {
 }
 
 /** Ribbon colours for the sizes in use, smallest first (spec palette); extra sizes reuse the last. */
-const RIBBON = ['#F0C61E', '#E0B21A', '#C9A882', '#B25A2B', '#8C5A2B']
 
 /**
  * Hero art: one real bundle (its member photos, price and colour count) above a ribbon
@@ -282,7 +281,7 @@ function HeroArt({ bundles, media, tabs }: { bundles: Bundle[]; media: Record<st
             {price && (
               <span className="flex flex-wrap items-baseline gap-2">
                 <span className="text-[24px] font-semibold leading-none">₹{price}</span>
-                {compare && compare !== price && <s className="text-[12.5px] text-[var(--k-mute-2)]">₹{compare}</s>}
+                {compare && compare !== price && <s className="text-[13px] text-[var(--k-mute-2)]">₹{compare}</s>}
               </span>
             )}
             <span className="text-[12px] leading-[1.45] text-[var(--k-ink-3)]">
@@ -299,14 +298,14 @@ function HeroArt({ bundles, media, tabs }: { bundles: Bundle[]; media: Record<st
               <motion.span
                 key={s.n}
                 className="block origin-left"
-                style={{ flex: `${s.count} 1 0`, background: RIBBON[Math.min(i, RIBBON.length - 1)] }}
+                style={{ flex: `${s.count} 1 0`, background: s.count === Math.max(...sizes.map(x => x.count)) ? 'var(--k-y)' : 'var(--k-sand)' }}
                 initial={reduce ? false : { scaleX: 0 }}
                 animate={{ scaleX: 1 }}
                 transition={{ duration: 0.8, ease: [0.05, 0.7, 0.1, 1], delay: 0.3 + i * 0.08 }}
               />
             ))}
           </div>
-          <div className="mt-1.5 flex flex-wrap justify-between gap-x-3 gap-y-1 text-[10.5px] font-semibold text-[var(--k-ink-3)]">
+          <div className="mt-1.5 flex flex-wrap justify-between gap-x-3 gap-y-1 text-[11px] font-semibold text-[var(--k-ink-3)]">
             {sizes.map(s => <span key={s.n}>Pick {s.n} · {s.count}</span>)}
           </div>
         </div>

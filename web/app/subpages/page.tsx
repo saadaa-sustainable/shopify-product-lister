@@ -223,7 +223,7 @@ function HowItWorks() {
         </div>
       </div>
       <div className="rounded-xl border px-4 py-3 text-[13px] leading-relaxed" style={{ background: 'var(--bg-page-alt)', borderColor: 'var(--border-soft)', color: 'var(--text-secondary)' }}>
-        <div className="font-mono text-[12.5px]" style={{ color: 'var(--text-primary)' }}>score = 0.7 × sales ÷ best sales + 0.3 × stock ÷ best stock</div>
+        <div className="font-mono text-[13px]" style={{ color: 'var(--text-primary)' }}>score = 0.7 × sales ÷ best sales + 0.3 × stock ÷ best stock</div>
         <div className="mt-1.5">Example: a colour sold 40 in 30 days (best in its style sold 50) and has 100 in stock (deepest has 400) → 0.7 × 0.8 + 0.3 × 0.25 = <b style={{ color: 'var(--text-primary)' }}>0.64</b>. A colour that sold 50 but has 40 left scores 0.7 + 0.03 = <b style={{ color: 'var(--text-primary)' }}>0.73</b> and sits above it.</div>
       </div>
       <ol className="m-0 flex list-none flex-col gap-3 p-0 text-sm leading-normal" style={{ color: 'var(--text-secondary)' }}>

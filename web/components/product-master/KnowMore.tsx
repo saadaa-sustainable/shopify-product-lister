@@ -6,7 +6,7 @@ import { Modal } from '@/components/ui/Modal'
 
 const Section = ({ tag, children }: { tag: string; children: ReactNode }) => (
   <section className="mt-5 first:mt-0">
-    <p className="mb-2 text-[10.5px] font-semibold uppercase tracking-[0.08em] text-[var(--text-tertiary)]">{tag}</p>
+    <p className="mb-2 text-[11px] font-semibold uppercase tracking-[0.08em] text-[var(--text-tertiary)]">{tag}</p>
     <ul className="space-y-2 text-[13px] leading-relaxed text-[var(--text-secondary)]">{children}</ul>
   </section>
 )
@@ -57,7 +57,7 @@ export function KnowMoreButton() {
           <li><strong>Error Portal</strong> (red tab) · both directions of a broken taxonomy link. <strong>Products missing taxonomy tags</strong>: per product code, which dimensions its Shopify tags don&apos;t carry yet. <strong>In Master but not in Shopify</strong>: values that map to <strong>zero products</strong>. Both fix the same way — tag in Shopify, the next sync resolves them.</li>
         </Section>
 
-        <p className="mt-5 rounded-[10px] border border-[var(--info-mid)]/40 bg-[var(--info-bg)] px-3.5 py-3 text-[12.5px] leading-relaxed text-[var(--info-text)]">
+        <p className="mt-5 rounded-[10px] border border-[var(--info-mid)]/40 bg-[var(--info-bg)] px-3.5 py-3 text-[13px] leading-relaxed text-[var(--info-text)]">
           Fixing a product&apos;s mapping = fix the tag in Shopify; the DAM&apos;s next sync updates this view automatically.
           Product data is never edited here — Shopify is the source of truth. The taxonomy (the code lists) IS edited here, by admins.
         </p>

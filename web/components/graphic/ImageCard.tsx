@@ -81,12 +81,12 @@ export default function ImageCard({
         )}
         {/* Phones: title + handle take their own full-width row so names are never cut. */}
         <div className="order-3 flex w-full min-w-0 flex-col gap-[4px] sm:order-none sm:w-auto sm:flex-1">
-          <h3 className="m-0 text-[12.5px] font-semibold leading-[1.3] sm:text-[14px] sm:leading-[1.25]">{product.title}</h3>
+          <h3 className="m-0 text-[13px] font-semibold leading-[1.3] sm:text-[14px] sm:leading-[1.25]">{product.title}</h3>
           <IdChip title={product.handle}>
             <span className="block whitespace-normal [overflow-wrap:anywhere] max-sm:text-[10px] sm:truncate sm:whitespace-nowrap">{product.handle}</span>
           </IdChip>
         </div>
-        <span className="shrink-0 rounded-full bg-[var(--k-inv)] px-2 py-0.5 text-[11.5px] font-semibold tabular-nums text-[var(--k-y)]" title={`${total} images`}>
+        <span className="shrink-0 rounded-full bg-[var(--k-ink-fixed,#161513)] px-2 py-0.5 text-[12px] font-semibold tabular-nums text-[#F5CE3E]" title={`${total} images`}>
           {total}
         </span>
       </header>
@@ -94,13 +94,13 @@ export default function ImageCard({
       {((canRename && !bulkMode) || total > 0) && (
         <div className="flex flex-col gap-2 sm:flex-row">
           {canRename && !bulkMode && (
-            <button type="button" onClick={onRename} disabled={renameBusy} className="k-btn !min-h-[36px] flex-1 !text-[12.5px] pointer-coarse:!min-h-[44px]">
+            <button type="button" onClick={onRename} disabled={renameBusy} className="k-btn !min-h-[36px] flex-1 !text-[13px] pointer-coarse:!min-h-[44px]">
               {renameBusy ? 'Renaming…' : renameStatus === 'ok' ? <><Check className="h-3.5 w-3.5" aria-hidden="true" />Renamed</> : 'Rename to SKU'}
             </button>
           )}
           {total > 0 && (
             <button type="button" onClick={onToggleBulkMode} aria-pressed={bulkMode}
-              className={`k-btn !min-h-[36px] flex-1 !text-[12.5px] pointer-coarse:!min-h-[44px] ${bulkMode ? 'k-btn--y' : ''}`}>
+              className={`k-btn !min-h-[36px] flex-1 !text-[13px] pointer-coarse:!min-h-[44px] ${bulkMode ? 'k-btn--y' : ''}`}>
               {bulkMode ? 'Finish selecting' : 'Select images'}
             </button>
           )}
@@ -195,7 +195,7 @@ export default function ImageCard({
           })}
         </div>
         {expanded && !bulkMode && total > CAP_PHONE && (
-          <button type="button" onClick={() => setExpanded(false)} className={`k-btn mt-2 w-full !min-h-[36px] !text-[12.5px] pointer-coarse:!min-h-[44px] ${total <= CAP_DESK ? 'sm:hidden' : ''}`}>
+          <button type="button" onClick={() => setExpanded(false)} className={`k-btn mt-2 w-full !min-h-[36px] !text-[13px] pointer-coarse:!min-h-[44px] ${total <= CAP_DESK ? 'sm:hidden' : ''}`}>
             Show fewer
           </button>
         )}

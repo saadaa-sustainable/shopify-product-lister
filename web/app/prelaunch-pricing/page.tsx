@@ -660,7 +660,7 @@ function PrelaunchPricingScreen() {
             <span className="k-cap block !text-[10px]">Charged at checkout</span>
             <span className="mt-1 flex flex-wrap items-center gap-x-2">
               <span className="text-[26px] font-semibold tabular-nums">{inr(heroProduct.price)}</span>
-              <span className="text-[11.5px] font-semibold text-[var(--k-green)]">real price</span>
+              <span className="text-[12px] font-semibold text-[var(--k-green)]">real price</span>
             </span>
           </div>
         </div>
@@ -1366,7 +1366,7 @@ function PrelaunchPricingScreen() {
                   type="button"
                   onClick={() => setConfirm({ kind: 'clear', tag: a.tag })}
                   disabled={busy !== null}
-                  className="k-btn !min-h-[36px] !text-[12.5px]"
+                  className="k-btn !min-h-[36px] !text-[13px]"
                 >
                   {busy === 'clear:' + a.tag ? <Spinner /> : <RotateCcw className="h-3.5 w-3.5" aria-hidden="true" />} Restore real price
                 </button>
@@ -1407,7 +1407,7 @@ function PrelaunchPricingScreen() {
           <ul className="mt-[14px] flex flex-col gap-[10px]">
             {rows.map((r, i) => (
               <li key={r.id} className="flex flex-wrap items-end gap-[10px] rounded-2xl border border-[var(--k-line-2)] bg-[var(--k-cream-4)] p-3">
-                <span className="mb-2 inline-flex h-[26px] w-[26px] shrink-0 items-center justify-center rounded-full bg-[var(--k-inv)] text-[12px] font-semibold text-[var(--k-y)]" aria-hidden="true">{i + 1}</span>
+                <span className="mb-2 inline-flex h-[26px] w-[26px] shrink-0 items-center justify-center rounded-full bg-[var(--k-ink-fixed,#161513)] text-[12px] font-semibold text-[#F5CE3E]" aria-hidden="true">{i + 1}</span>
                 <label className="flex min-w-0 flex-[1_1_140px] flex-col gap-[4px]">
                   <span className="k-cap">Style tag</span>
                   <input value={r.tag} onChange={e => setRow(r.id, { tag: e.target.value.toUpperCase(), count: null })}
@@ -1441,7 +1441,7 @@ function PrelaunchPricingScreen() {
           </ul>
 
           <div className="mt-[14px] flex flex-col gap-2 border-t border-[var(--k-line-2)] pt-[14px] sm:flex-row sm:items-center">
-            <p className="text-[12.5px] text-[var(--k-mute)]">
+            <p className="text-[13px] text-[var(--k-mute)]">
               Display-only: checkout keeps charging the real Shopify price. Nothing is written until you confirm.
             </p>
             <button type="button" onClick={() => setConfirm({ kind: 'apply-all' })} disabled={validRows.length === 0 || busy !== null} className="k-btn k-btn--y sm:ml-auto">

@@ -15,8 +15,8 @@ export default function FileInfo({ filename, rowCount, onChangeFile }: FileInfoP
     <div className="k-panel k-rise flex flex-wrap items-center gap-3">
       <span className="k-chip"><Glyph kind="sheet" size={22} /></span>
       <span className="flex min-w-0 flex-1 flex-col gap-0.5">
-        <span className="break-all font-[family-name:var(--k-mono)] text-[13.5px] font-medium">{filename}</span>
-        <span className="text-[12.5px] text-[var(--k-mute)]">
+        <span className="break-all font-[family-name:var(--k-mono)] text-[14px] font-medium">{filename}</span>
+        <span className="text-[13px] text-[var(--k-mute)]">
           <span className="tabular-nums">{rowCount}</span> product{rowCount !== 1 ? 's' : ''} ready
         </span>
       </span>

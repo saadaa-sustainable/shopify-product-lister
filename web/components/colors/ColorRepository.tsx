@@ -355,7 +355,7 @@ export default function ColorRepository() {
                     <button
                       type="button"
                       onClick={() => copy(c.name, `${c.name}:n`, 'name')}
-                      className={`${copyBtn} mt-1 text-[12.5px] font-semibold leading-tight`}
+                      className={`${copyBtn} mt-1 text-[13px] font-semibold leading-tight`}
                       style={{ background: copied === `${c.name}:n` ? 'var(--accent-soft)' : 'transparent' }}
                       aria-label={`Copy color name: ${c.name}`}
                     >
@@ -414,17 +414,17 @@ export default function ColorRepository() {
                   <span className="text-[13px] text-[var(--k-mute)]">{focus.products.length} product{focus.products.length === 1 ? '' : 's'}</span>
                 </div>
                 <div className="flex flex-wrap gap-2">
-                  <button type="button" className="k-btn !font-medium" style={{ fontFamily: 'var(--k-mono)', fontSize: 12.5 }}
+                  <button type="button" className="k-btn !font-medium" style={{ fontFamily: 'var(--k-mono)', fontSize: 13 }}
                     onClick={() => copy(focusHex, 'm:h', focusHex)} aria-label={`Copy hex: ${focusHex}`}>
                     {focusHex} <CopyIcon done={copied === 'm:h'} />
                   </button>
-                  <button type="button" className="k-btn !font-medium" style={{ fontFamily: 'var(--k-mono)', fontSize: 12.5 }}
+                  <button type="button" className="k-btn !font-medium" style={{ fontFamily: 'var(--k-mono)', fontSize: 13 }}
                     onClick={() => copy(focus.rgb, 'm:r', focus.rgb)} aria-label={`Copy RGB: ${focus.rgb}`}>
                     {focus.rgb} <CopyIcon done={copied === 'm:r'} />
                   </button>
                 </div>
                 {focusAnalysis && focusAnalysis.st !== 'unknown' ? (
-                  <div className="k-row !gap-[10px] text-[12.5px]">
+                  <div className="k-row !gap-[10px] text-[13px]">
                     <span className="h-6 w-6 shrink-0 rounded-md border border-[var(--k-line)]" style={{ background: focus.rgb }} aria-hidden="true" />
                     <span className="text-[var(--k-mute)]">vs</span>
                     {focusAnalysis.imgHex && (
@@ -440,7 +440,7 @@ export default function ColorRepository() {
                     </span>
                   </div>
                 ) : (
-                  <div className="k-row !gap-[10px] text-[12.5px] text-[var(--k-ink-3)]">
+                  <div className="k-row !gap-[10px] text-[13px] text-[var(--k-ink-3)]">
                     <Glyph kind="image" size={24} />
                     Run &quot;Analyze vs images&quot; to compare this swatch with each product photo.
                   </div>

@@ -18,7 +18,7 @@ import { RolesMatrix } from './RolesMatrix'
 import { Avatar, RolePill, StatusPill, ActivityBar, ago, fmtDate, initials, avatarColor, DAY } from './member-ui'
 import { InviteModal, EditModal, RemoveModal, type InviteValues, type EditValues } from './MemberModals'
 
-const SELECT = 'k-field !w-auto min-w-0 flex-[1_1_140px] cursor-pointer !text-[13.5px] font-semibold sm:flex-none'
+const SELECT = 'k-field !w-auto min-w-0 flex-[1_1_140px] cursor-pointer !text-[14px] font-semibold sm:flex-none'
 
 /** Team & access — modelled on the Creator Hub user panel so every Saadaa tool reads the same.
  *  The sheet is the source of truth; Google proves identity; this decides who is on the list. */
@@ -162,7 +162,7 @@ export function TeamPanel({ currentEmail }: { currentEmail: string }) {
       {tab !== 'roles' && (
         <section className="flex flex-col gap-3" aria-label="Members">
           {!mailOk && members && (
-            <div className="k-row !items-start !bg-[var(--k-cream-3)] text-[12.5px]">
+            <div className="k-row !items-start !bg-[var(--k-cream-3)] text-[13px]">
               <AlertTriangle className="mt-0.5 h-4 w-4 shrink-0 text-[var(--k-rust)]" /> <span>Invite emails are off — <code>GOOGLE_APPS_SCRIPT_EMAIL_URL</code> isn&rsquo;t set. Members are still added; tell them to sign in with Google.</span>
             </div>
           )}
@@ -186,7 +186,7 @@ export function TeamPanel({ currentEmail }: { currentEmail: string }) {
                 </button>
               ))}
             </div>
-            <p className="m-0 ml-auto text-[12.5px] text-[var(--k-mute)]">Showing <b className="text-[var(--k-ink)]">{rows.length}</b> of {stats.members} members</p>
+            <p className="m-0 ml-auto text-[13px] text-[var(--k-mute)]">Showing <b className="text-[var(--k-ink)]">{rows.length}</b> of {stats.members} members</p>
           </div>
 
           {error && <div className="k-panel"><EmptyState icon={<AlertTriangle className="h-6 w-6 text-[var(--error-text)]" />} title="Could not load the team" hint={error} action={<Button variant="secondary" onClick={load}>Try again</Button>} /></div>}
@@ -207,13 +207,13 @@ export function TeamPanel({ currentEmail }: { currentEmail: string }) {
                   </Link>
                   <span className="truncate text-[12px] text-[var(--k-mute)]" title={m.email}>{m.email}</span>
                   <span className="flex flex-wrap items-center justify-between gap-x-2 gap-y-1"><StatusPill m={m} size="sm" /><span className="text-[12px] text-[var(--k-mute)]" title={m.lastLogin}>{ago(m.lastLogin)}</span></span>
-                  <span className="flex items-center gap-2 text-[11.5px] font-semibold text-[var(--k-ink-3)]">
+                  <span className="flex items-center gap-2 text-[12px] font-semibold text-[var(--k-ink-3)]">
                     <ActivityBar count={m.logins30} width={64} /><span className="hidden sm:inline">sign-ins · 30 d</span>
                   </span>
                   <span className="hidden text-[12px] text-[var(--k-mute)] sm:block">Joined {fmtDate(m.addedAt)}{m.invitedBy && ` · by ${m.invitedBy}`}</span>
-                  {m.notes && <p className="m-0 rounded-xl border border-[var(--k-line-2)] bg-[var(--k-cream-4)] px-3 py-2 text-[12.5px] text-[var(--k-ink-3)]">{m.notes}</p>}
+                  {m.notes && <p className="m-0 rounded-xl border border-[var(--k-line-2)] bg-[var(--k-cream-4)] px-3 py-2 text-[13px] text-[var(--k-ink-3)]">{m.notes}</p>}
                   <span className="mt-auto flex items-center gap-1.5 pt-1">
-                    <button type="button" onClick={() => setEditing(m)} className="k-btn !min-h-[36px] flex-1 !px-2 text-[12.5px] [@media(pointer:coarse)]:!min-h-[44px]"><Pencil className="h-3.5 w-3.5" aria-hidden /> Edit</button>
+                    <button type="button" onClick={() => setEditing(m)} className="k-btn !min-h-[36px] flex-1 !px-2 text-[13px] [@media(pointer:coarse)]:!min-h-[44px]"><Pencil className="h-3.5 w-3.5" aria-hidden /> Edit</button>
                     {rowMenu(m)}
                   </span>
                 </div>
@@ -222,7 +222,7 @@ export function TeamPanel({ currentEmail }: { currentEmail: string }) {
                 <div className="flex flex-col justify-center gap-2 rounded-[20px] border-[1.5px] border-dashed border-[var(--k-line-hover)] bg-[var(--k-cream-4)] p-4">
                   <span className="text-[26px] font-semibold leading-none">{stats.pending}</span>
                   <span className="text-[13px] font-semibold">invite{stats.pending === 1 ? '' : 's'} waiting for a first sign-in</span>
-                  <button type="button" className="k-btn self-start !min-h-[36px] text-[12.5px] [@media(pointer:coarse)]:!min-h-[44px]" onClick={() => setStatus('pending')}>Show them</button>
+                  <button type="button" className="k-btn self-start !min-h-[36px] text-[13px] [@media(pointer:coarse)]:!min-h-[44px]" onClick={() => setStatus('pending')}>Show them</button>
                 </div>
               )}
               {!rows.length && <div className="col-span-full k-panel"><EmptyState icon={<Users className="h-6 w-6 text-[var(--k-brown)]" />} title="No members match" hint="Try a different search or filter." /></div>}
@@ -250,7 +250,7 @@ export function TeamPanel({ currentEmail }: { currentEmail: string }) {
                         <td className="px-4 py-3"><StatusPill m={m} /></td>
                         <td className="whitespace-nowrap px-4 py-3" title={m.lastLogin}>{ago(m.lastLogin)}</td>
                         <td className="px-4 py-3"><ActivityBar count={m.logins30} /></td>
-                        <td className="whitespace-nowrap px-4 py-3 text-[12.5px] text-[var(--k-mute)]">{m.invitedBy || '—'}</td>
+                        <td className="whitespace-nowrap px-4 py-3 text-[13px] text-[var(--k-mute)]">{m.invitedBy || '—'}</td>
                         <td className="px-2 py-3">
                           <div className="flex items-center justify-end gap-0.5">
                             <button type="button" onClick={() => copyEmail(m)} title="Copy email" aria-label={`Copy ${m.email}`} className="k-icon-btn"><ClipboardCopy className="h-4 w-4" /></button>

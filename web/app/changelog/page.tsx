@@ -17,7 +17,7 @@ import {
 
 const PAGE_SIZE = 50
 const FOCUS = 'focus-visible:outline-none focus-visible:ring-2 focus-visible:ring-[var(--ring)] focus-visible:ring-offset-1'
-const CONTROL = `inline-flex h-11 items-center gap-2 rounded-xl border border-[var(--border-primary)] bg-[var(--bg-white)] px-3.5 text-[13.5px] font-semibold text-[var(--text-primary)] transition-[border-color,box-shadow] hover:border-[var(--border-mid)] hover:shadow-[var(--shadow-xs)] ${FOCUS}`
+const CONTROL = `inline-flex h-11 items-center gap-2 rounded-xl border border-[var(--border-primary)] bg-[var(--bg-white)] px-3.5 text-[14px] font-semibold text-[var(--text-primary)] transition-[border-color,box-shadow] hover:border-[var(--border-mid)] hover:shadow-[var(--shadow-xs)] ${FOCUS}`
 /** URL keys for the three multi-select filters (repeated params: ?page=PDP&page=Header). */
 const SEL_KEYS = { pages: 'page', people: 'by', stages: 'stage' } as const
 
@@ -253,7 +253,7 @@ function ChangelogScreen() {
               <div className="flex items-baseline justify-between gap-3 px-1 pb-1 pt-1">
                 <h2 className="sr-only">Changes</h2>
                 {!loading && (
-                  <span className="text-[12.5px] text-[var(--text-tertiary)]">
+                  <span className="text-[13px] text-[var(--text-tertiary)]">
                     {filtered.length.toLocaleString('en-IN')} {filtered.length === 1 ? 'change' : 'changes'}{anyFilter ? ' match' : ''}
                   </span>
                 )}
@@ -317,12 +317,12 @@ function Header({ entries, now, sheetId, layout }: { entries: ChangelogEntry[]; 
     return (
       <header className="animate-slide-up flex min-w-0 flex-col gap-3.5">
         <div className="flex flex-col gap-1">
-          <p className="m-0 text-[10.5px] font-semibold uppercase tracking-[.14em] text-[var(--text-link)]">Website · change log</p>
+          <p className="m-0 text-[11px] font-semibold uppercase tracking-[.14em] text-[var(--text-link)]">Website · change log</p>
           <h1 className="font-display m-0 text-[28px] font-semibold leading-[1.1] tracking-[-.03em] text-[var(--text-primary)]">Change log</h1>
         </div>
         {ready && (
           <div className="flex flex-col gap-0.5 rounded-[14px] border border-[var(--border-primary)] bg-[var(--bg-white)] px-3 pb-1.5 pt-2.5">
-            <div className="flex justify-between gap-2 text-[11.5px]">
+            <div className="flex justify-between gap-2 text-[12px]">
               <span className="font-semibold text-[var(--text-mid)]">Changes per day</span>
               <span className="text-[var(--text-tertiary)]">last 30 days · peak {peak}</span>
             </div>
@@ -349,7 +349,7 @@ function Header({ entries, now, sheetId, layout }: { entries: ChangelogEntry[]; 
       <div className="flex min-w-0 flex-[1_1_400px] flex-col justify-center gap-1 border-[var(--border-soft)] bg-[var(--bg-elevated)] px-5 pb-3 pt-4 [border-left-width:1px]">
         <div className="flex items-baseline justify-between gap-3">
           <span className="text-xs font-semibold text-[var(--text-mid)]">Changes per day</span>
-          <span className="text-[11.5px] text-[var(--text-tertiary)]">last 30 days</span>
+          <span className="text-[12px] text-[var(--text-tertiary)]">last 30 days</span>
         </div>
         {ready ? <PulseChart days={days} /> : <div className="py-4"><Skeleton height="110px" borderRadius="12px" /></div>}
       </div>
@@ -375,7 +375,7 @@ function StatsStrip({ entries, now, layout }: { entries: ChangelogEntry[]; now: 
         </div>
         <div className={`${cell} flex-[1.3] flex-col gap-0.5 border-l px-3 py-2.5`}>
           <span className="text-[11px] text-[var(--text-tertiary)]">Last change</span>
-          <span className="truncate text-[13.5px] font-semibold text-[var(--text-primary)]">{ago}{latest?.by ? ` · ${latest.by}` : ''}</span>
+          <span className="truncate text-[14px] font-semibold text-[var(--text-primary)]">{ago}{latest?.by ? ` · ${latest.by}` : ''}</span>
         </div>
         <div className={`${cell} flex-1 flex-col gap-1.5 border-l px-3 py-2.5`}>
           <span className="text-[11px] text-[var(--text-tertiary)]">12 weeks</span>
@@ -490,7 +490,7 @@ function EmptyMatch({ filtered, onClear }: { filtered: boolean; onClear: () => v
         <path d="m73.5 57.5 9 9" style={{ stroke: 'var(--text-link)' }} strokeWidth="3" strokeLinecap="round" />
       </svg>
       <p className="font-display m-0 text-base font-semibold text-[var(--text-primary)]">{filtered ? 'No changes match' : 'No changes yet'}</p>
-      <p className="m-0 max-w-[42ch] text-[13.5px] text-[var(--text-secondary)]">
+      <p className="m-0 max-w-[42ch] text-[14px] text-[var(--text-secondary)]">
         {filtered ? 'Try a wider date range or fewer filters.' : 'Rows added to the Master Change Log sheet show up here.'}
       </p>
       {filtered && <button type="button" onClick={onClear} className={`${CONTROL} mt-1`}>Clear filters</button>}

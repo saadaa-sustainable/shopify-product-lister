@@ -143,7 +143,7 @@ export default function BundleCreator({ onDone, onCancel }: { onDone: () => void
               {result.warnings.length > 0 && (
                 <ul className="mt-3 space-y-1.5">
                   {result.warnings.map(w => (
-                    <li key={w} className="flex items-start gap-2 text-[12.5px] text-[var(--warning-text)]">
+                    <li key={w} className="flex items-start gap-2 text-[13px] text-[var(--warning-text)]">
                       <AlertTriangle className="mt-0.5 h-3.5 w-3.5 flex-none" />
                       <span>{w}</span>
                     </li>
@@ -181,7 +181,7 @@ export default function BundleCreator({ onDone, onCancel }: { onDone: () => void
         </Button>
       </div>
 
-      {failure && <p role="alert" className="mx-4 mt-4 rounded-lg border border-[var(--error-bg)] bg-[var(--error-bg)] px-3 py-2 text-[12.5px] text-[var(--error-text)]">{failure}</p>}
+      {failure && <p role="alert" className="mx-4 mt-4 rounded-lg border border-[var(--error-bg)] bg-[var(--error-bg)] px-3 py-2 text-[13px] text-[var(--error-text)]">{failure}</p>}
 
       <div className="grid lg:grid-cols-[minmax(0,1fr)_320px]">
         {/* ── Steps ─────────────────────────────────────────────── */}
@@ -196,7 +196,7 @@ export default function BundleCreator({ onDone, onCancel }: { onDone: () => void
                   aria-label="Bundle name"
                   className={FIELD}
                 />
-                <span className="mt-1 block text-[11.5px] text-[var(--text-tertiary)]">Shown on the product page</span>
+                <span className="mt-1 block text-[12px] text-[var(--text-tertiary)]">Shown on the product page</span>
               </label>
             </div>
           </Step>
@@ -224,13 +224,13 @@ export default function BundleCreator({ onDone, onCancel }: { onDone: () => void
               ))}
               {slotCount > MAX_SLOTS && <span className="px-2 text-[12px]">Max {MAX_SLOTS}</span>}
             </div>
-            <p className="mt-2 text-[11.5px] text-[var(--text-tertiary)]">
+            <p className="mt-2 text-[12px] text-[var(--text-tertiary)]">
               Each of the {slotCount} slots offers the same colours.
             </p>
           </Step>
 
           <Step n={3} title="Choose products" done={codeOk}>
-            <p className="mb-2 text-[12.5px] text-[var(--text-secondary)]">Search one product in the range. We will find its colour family.</p>
+            <p className="mb-2 text-[13px] text-[var(--text-secondary)]">Search one product in the range. We will find its colour family.</p>
             <div className="flex gap-2">
               <input value={productQuery} onChange={e => { setProductQuery(e.target.value); setProductMatchesIncomplete(false) }} onKeyDown={e => { if (e.key === 'Enter') { e.preventDefault(); void findFamily() } }} placeholder="e.g. Airy Linen Short Kurta" aria-label="Find product family" className={FIELD} />
               <Button variant="secondary" onClick={findFamily} loading={searching} disabled={productQuery.trim().length < 2}>Search</Button>
@@ -242,7 +242,7 @@ export default function BundleCreator({ onDone, onCancel }: { onDone: () => void
               </button>)}
             </div>}
             {productMatchesIncomplete && <p className="mt-2 text-[12px] text-[var(--warning-text)]">Showing first 100 matches. Narrow search to find other products.</p>}
-            <p className="mt-3 mb-1 text-[11.5px] font-semibold text-[var(--text-secondary)]">Family tag</p>
+            <p className="mt-3 mb-1 text-[12px] font-semibold text-[var(--text-secondary)]">Family tag</p>
             <div className="flex gap-2">
               <div className="relative flex-1">
                 <Search className="pointer-events-none absolute left-3 top-1/2 h-[15px] w-[15px] -translate-y-1/2 text-[var(--text-tertiary)]" />
@@ -266,7 +266,7 @@ export default function BundleCreator({ onDone, onCancel }: { onDone: () => void
             </div>
 
             {!found && (
-              <div className="mt-3 flex items-start gap-2.5 rounded-lg border border-dashed border-[var(--border-primary)] px-3.5 py-4 text-[12.5px] text-[var(--text-tertiary)]">
+              <div className="mt-3 flex items-start gap-2.5 rounded-lg border border-dashed border-[var(--border-primary)] px-3.5 py-4 text-[13px] text-[var(--text-tertiary)]">
                 <Sparkles className="mt-0.5 h-4 w-4 flex-none" />
                 <span>
                   Every active colour in this family can be chosen on the product page. New colours join automatically.
@@ -280,7 +280,7 @@ export default function BundleCreator({ onDone, onCancel }: { onDone: () => void
                   <span className="text-[12px] text-[var(--text-secondary)]">
                     <span className="font-semibold text-[var(--text-primary)]">{foundIncomplete ? 'At least ' : ''}{found.length}</span> active colours found
                   </span>
-                  <span className="text-[11.5px] text-[var(--text-tertiary)]">preview only</span>
+                  <span className="text-[12px] text-[var(--text-tertiary)]">preview only</span>
                 </div>
                 {foundIncomplete && <p className="mt-2 text-[12px] text-[var(--warning-text)]">Showing first 100 products; more colours may join this bundle automatically.</p>}
 
@@ -322,7 +322,7 @@ export default function BundleCreator({ onDone, onCancel }: { onDone: () => void
                   aria-label="Bundle price"
                   className={FIELD}
                 />
-                <span className="mt-1 block text-[11.5px] text-[var(--text-tertiary)]">What the shopper pays</span>
+                <span className="mt-1 block text-[12px] text-[var(--text-tertiary)]">What the shopper pays</span>
               </label>
               <label className="block">
                 <input
@@ -333,7 +333,7 @@ export default function BundleCreator({ onDone, onCancel }: { onDone: () => void
                   aria-label="Compare at price"
                   className={FIELD}
                 />
-                <span className="mt-1 block text-[11.5px] text-[var(--text-tertiary)]">Optional strike-through</span>
+                <span className="mt-1 block text-[12px] text-[var(--text-tertiary)]">Optional strike-through</span>
               </label>
             </div>
           </Step>
@@ -365,7 +365,7 @@ export default function BundleCreator({ onDone, onCancel }: { onDone: () => void
               {title.trim() || 'Untitled bundle'}
             </h4>
 
-            <dl className="mt-3 space-y-1.5 text-[12.5px]">
+            <dl className="mt-3 space-y-1.5 text-[13px]">
               <Row label="Shopper picks" value={`${slotCount} items`} />
               <Row label="Colours offered" value={found?.length ? `${foundIncomplete ? 'At least ' : ''}${found.length}` : '—'} />
               <Row label="Price" value={money(price) ?? '—'} />
@@ -376,7 +376,7 @@ export default function BundleCreator({ onDone, onCancel }: { onDone: () => void
               <Button onClick={() => setConfirmCreate(true)} disabled={!ready} className="w-full">
                 Create bundle
               </Button>
-              <p className="mt-2 text-[11.5px] leading-relaxed text-[var(--text-tertiary)]">
+              <p className="mt-2 text-[12px] leading-relaxed text-[var(--text-tertiary)]">
                 {ready
                   ? 'Created as a draft. Review the product in Shopify before publishing; no offer ID is needed.'
                   : [!nameOk && 'a name', !codeOk && 'enough matching products', !priceOk && 'a valid price', !compareOk && 'a compare-at price above the selling price']
@@ -412,7 +412,7 @@ function Step({
   return (
     <section className="flex gap-3 px-4 py-4 sm:px-5 sm:py-5">
       <span
-        className={`mt-0.5 flex h-6 w-6 flex-none items-center justify-center rounded-full border text-[11.5px] font-semibold transition-colors ${
+        className={`mt-0.5 flex h-6 w-6 flex-none items-center justify-center rounded-full border text-[12px] font-semibold transition-colors ${
           done
             ? 'border-[var(--success-bg)] bg-[var(--success-bg)] text-[var(--success-text)]'
             : 'border-[var(--border-mid)] bg-[var(--bg-white)] text-[var(--text-tertiary)]'

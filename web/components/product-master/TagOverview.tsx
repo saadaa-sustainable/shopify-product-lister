@@ -83,7 +83,7 @@ export function TagOverview({ label, codeChip, kindTitle, groups, loading = fals
               {label} <span className="rounded-md bg-[var(--k-chip-bg)] px-1.5 py-0.5 text-[11px] font-semibold text-[var(--k-brown)] align-middle">{codeChip}</span>
               <span className="font-normal text-[var(--k-mute-2)]"> · {kindTitle}</span>
             </p>
-            <p className="text-[11.5px] text-[var(--k-mute-2)]">{visible.length} product code{visible.length === 1 ? '' : 's'} carry this tag — click a card to see its colours</p>
+            <p className="text-[12px] text-[var(--k-mute-2)]">{visible.length} product code{visible.length === 1 ? '' : 's'} carry this tag — click a card to see its colours</p>
           </div>
           <div className="flex items-center gap-3">
             {genderToggle && (
@@ -145,7 +145,7 @@ export function TagOverview({ label, codeChip, kindTitle, groups, loading = fals
                             {isOpen ? <ChevronUp size={11} className="text-[var(--k-mute-2)]" aria-hidden /> : <ChevronDown size={11} className="text-[var(--k-mute-2)]" aria-hidden />}
                           </p>
                           <p className="text-[11px] text-[var(--k-ink-3)] leading-snug line-clamp-2">{g.title}</p>
-                          <p className="text-[10.5px] text-[var(--k-mute-2)]">
+                          <p className="text-[11px] text-[var(--k-mute-2)]">
                             {g.colors} colors · {g.variants} SKUs{price(g) ? ` · ${price(g)}` : ''}
                           </p>
                         </button>
@@ -171,7 +171,7 @@ export function TagOverview({ label, codeChip, kindTitle, groups, loading = fals
                                 )}
                               </div>
                               <p className="mt-1.5 text-[11px] font-semibold text-[var(--k-ink)] leading-[1.4] line-clamp-2">{it.title}</p>
-                              <p className="mt-0.5 text-[10.5px] text-[var(--k-mute-2)]">
+                              <p className="mt-0.5 text-[11px] text-[var(--k-mute-2)]">
                                 {it.color ? `${it.color} · ` : ''}{it.price != null ? `₹${it.price}` : ''}
                                 {it.productUrl && <ExternalLink size={8} className="ml-1 inline text-[var(--k-mute-2)]" aria-hidden />}
                               </p>

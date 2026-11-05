@@ -40,20 +40,20 @@ function ImageChange({ c, legacy }: { c: HistoryImageChange; legacy?: boolean })
   const verb = legacy ? 'Set to' : !c.after.length ? 'Removed' : !c.before.length ? 'Added' : 'Replaced'
   return (
     <div className="rounded-xl border p-2.5" style={{ borderColor: 'var(--border-soft)' }}>
-      <p className="mb-1.5 text-[11.5px] font-semibold text-[var(--text-secondary)]">
+      <p className="mb-1.5 text-[12px] font-semibold text-[var(--text-secondary)]">
         {c.field} <span className="font-normal text-[var(--text-mid)]">· {verb}</span>
       </p>
       <div className="flex flex-wrap items-center gap-2.5">
         {c.before.length > 0 && (
           <div>
-            <p className="mb-1 text-[10.5px] uppercase tracking-wide text-[var(--text-mid)]">Before</p>
+            <p className="mb-1 text-[11px] uppercase tracking-wide text-[var(--text-mid)]">Before</p>
             <Thumbs urls={c.before} faded />
           </div>
         )}
         {c.before.length > 0 && c.after.length > 0 && <span aria-hidden className="text-[var(--text-mid)]">→</span>}
         {c.after.length > 0 && (
           <div>
-            {!legacy && <p className="mb-1 text-[10.5px] uppercase tracking-wide text-[var(--text-mid)]">After</p>}
+            {!legacy && <p className="mb-1 text-[11px] uppercase tracking-wide text-[var(--text-mid)]">After</p>}
             <Thumbs urls={c.after} />
           </div>
         )}
@@ -93,14 +93,14 @@ export function HistoryButton({ area, subjectId, title, size = 'md' }: Props) {
       <button
         type="button"
         onClick={openModal}
-        className={`inline-flex shrink-0 items-center gap-1.5 whitespace-nowrap rounded-[9px] border border-[var(--border-primary)] bg-[var(--bg-surface)] font-semibold leading-none text-[var(--text-secondary)] transition-colors hover:border-[var(--border-strong)] hover:bg-[var(--bg-muted)] hover:text-[var(--text-primary)] focus-visible:outline-none focus-visible:ring-2 focus-visible:ring-[var(--ring)] ${size === 'sm' ? 'px-2.5 py-1.5 text-[11.5px]' : 'px-[0.7rem] py-[0.45rem] text-[12px]'}`}
+        className={`inline-flex shrink-0 items-center gap-1.5 whitespace-nowrap rounded-[9px] border border-[var(--border-primary)] bg-[var(--bg-surface)] font-semibold leading-none text-[var(--text-secondary)] transition-colors hover:border-[var(--border-strong)] hover:bg-[var(--bg-muted)] hover:text-[var(--text-primary)] focus-visible:outline-none focus-visible:ring-2 focus-visible:ring-[var(--ring)] ${size === 'sm' ? 'px-2.5 py-1.5 text-[12px]' : 'px-[0.7rem] py-[0.45rem] text-[12px]'}`}
       >
         <History size={13} aria-hidden /> History
       </button>
 
       <Modal open={open} onClose={() => setOpen(false)} title={title} width={760}>
         <div className="-mt-2 mb-3 flex items-center gap-2">
-          <p className="text-[12.5px] text-[var(--text-tertiary)]">
+          <p className="text-[13px] text-[var(--text-tertiary)]">
             Every change made from this page — who, what and when. Newest first.
           </p>
           <button type="button" onClick={() => void load()} disabled={loading}
@@ -110,7 +110,7 @@ export function HistoryButton({ area, subjectId, title, size = 'md' }: Props) {
         </div>
 
         {loading && !entries && <div className="flex justify-center py-10"><Spinner size={22} label="Loading history" /></div>}
-        {error && <p className="rounded-lg bg-[var(--error-bg)] px-3 py-2 text-[12.5px] text-[var(--error-text)]">{error}</p>}
+        {error && <p className="rounded-lg bg-[var(--error-bg)] px-3 py-2 text-[13px] text-[var(--error-text)]">{error}</p>}
         {entries && entries.length === 0 && !error && (
           <p className="py-8 text-center text-[13px] text-[var(--text-tertiary)]">
             No changes recorded yet. Every save from now on shows up here.
@@ -129,10 +129,10 @@ export function HistoryButton({ area, subjectId, title, size = 'md' }: Props) {
                 <li key={h.id} style={{ borderColor: 'var(--border-soft)' }}>
                   <button type="button" onClick={() => setExpanded(isOpen ? null : h.id)} aria-expanded={isOpen}
                     className="flex w-full flex-wrap items-center gap-x-3 gap-y-1 px-4 py-2.5 text-left hover:bg-[var(--bg-muted)]">
-                    <span className="text-[11.5px] tabular-nums text-[var(--text-mid)]">{stamp(h.at)}</span>
+                    <span className="text-[12px] tabular-nums text-[var(--text-mid)]">{stamp(h.at)}</span>
                     <span className="text-[12px] font-semibold text-[var(--text-primary)]">{h.by}</span>
                     <span className="rounded-full bg-[var(--bg-muted)] px-2 py-0.5 text-[11px] font-semibold text-[var(--text-secondary)]">{h.action}</span>
-                    {h.subject && <span className="truncate text-[11.5px] text-[var(--text-mid)]">{h.subject}</span>}
+                    {h.subject && <span className="truncate text-[12px] text-[var(--text-mid)]">{h.subject}</span>}
                     {images.length > 0 && !isOpen && (
                       <span className="flex items-center gap-1" aria-label={`${images.length} image change(s)`}>
                         {images.flatMap(c => (c.after.length ? c.after : c.before).slice(0, 1)).slice(0, 3).map(u => (

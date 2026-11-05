@@ -420,7 +420,7 @@ export default function CollectionDetail({ id, title, onBack }: Props) {
                         </span>
                       </div>
                       <div className="p-2.5 flex flex-col gap-1.5 flex-1">
-                        <p className="text-[12.5px] font-medium leading-snug line-clamp-2" style={{ color: 'var(--text)' }}>{p.title}</p>
+                        <p className="text-[13px] font-medium leading-snug line-clamp-2" style={{ color: 'var(--text)' }}>{p.title}</p>
                         <div className="mt-auto flex items-center gap-1.5 text-[11px] font-medium" style={{ color: tone }}>
                           <span className="w-1.5 h-1.5 rounded-full" style={{ background: tone }} aria-hidden="true" />
                           {p.status === 'ACTIVE' ? 'Active' : p.status === 'DRAFT' ? 'Draft' : p.status.charAt(0) + p.status.slice(1).toLowerCase()}

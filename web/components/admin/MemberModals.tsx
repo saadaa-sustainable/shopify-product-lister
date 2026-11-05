@@ -35,7 +35,7 @@ function Preview({ m, role }: { m: Pick<Member, 'name' | 'email' | 'picture' | '
         : <span className="flex h-[52px] w-[52px] shrink-0 items-center justify-center rounded-xl bg-[var(--accent-violet)] text-xl font-semibold text-white">?</span>}
       <div className="min-w-0">
         <div className="truncate text-[15px] font-semibold text-[var(--text-primary)]">{m.name || 'New member'}</div>
-        <div className="truncate text-[12.5px] text-[var(--text-tertiary)]">{m.email || 'Pending email'}</div>
+        <div className="truncate text-[13px] text-[var(--text-tertiary)]">{m.email || 'Pending email'}</div>
         <div className="mt-1.5"><RolePill role={role} size="sm" /></div>
       </div>
     </div>
@@ -45,7 +45,7 @@ function Preview({ m, role }: { m: Pick<Member, 'name' | 'email' | 'picture' | '
 function RoleHint({ role }: { role: UserRole }) {
   const n = navItemsForRole(role).length
   return (
-    <p className="flex items-start gap-2 rounded-xl border border-[var(--success-mid)]/30 bg-[var(--success-bg)]/60 px-3 py-2 text-[12.5px] text-[var(--text-secondary)]">
+    <p className="flex items-start gap-2 rounded-xl border border-[var(--success-mid)]/30 bg-[var(--success-bg)]/60 px-3 py-2 text-[13px] text-[var(--text-secondary)]">
       <ShieldCheck className="mt-0.5 h-4 w-4 shrink-0 text-[var(--success-text)]" />
       <span><b className="text-[var(--text-primary)]">{ROLE_LABEL[role]}</b> grants {n}/{NAV_ITEMS.length} pages · {ROLE_BLURB[role]}</span>
     </p>
@@ -85,7 +85,7 @@ export function InviteModal({ busy, mailOk, onClose, onSubmit }: { busy: boolean
         <RoleHint role={v.role} />
         <label className="block"><span className={LABEL}>Notes</span>
           <textarea rows={3} value={v.notes} onChange={e => setV({ ...v, notes: e.target.value })} placeholder="Anything the next admin should know (department, contract end, etc.)" className={FIELD} /></label>
-        {!mailOk && <p className="rounded-xl bg-[var(--warning-bg)] px-3.5 py-2.5 text-[12.5px] text-[var(--warning-text)]">Email isn&rsquo;t configured, so no invite will be sent — they can still sign in with Google once added.</p>}
+        {!mailOk && <p className="rounded-xl bg-[var(--warning-bg)] px-3.5 py-2.5 text-[13px] text-[var(--warning-text)]">Email isn&rsquo;t configured, so no invite will be sent — they can still sign in with Google once added.</p>}
         <div className="-mx-6 -mb-6 mt-1 flex justify-end gap-2 border-t border-[var(--border-soft)] px-6 py-3.5">
           <Button type="button" variant="secondary" onClick={onClose}>Cancel</Button>
           <Button type="submit" disabled={!valid || busy}>{busy ? <Spinner /> : <UserPlus className="h-4 w-4" />} {mailOk && v.status === 'active' ? 'Send Invite' : 'Add member'}</Button>
@@ -130,7 +130,7 @@ export function EditModal({ m, me, busy, onClose, onSubmit }: { m: Member; me: b
 export function RemoveModal({ m, busy, onClose, onConfirm }: { m: Member; busy: boolean; onClose: () => void; onConfirm: () => void }) {
   return (
     <Modal open onClose={onClose} title={`Remove ${m.name || m.email}?`}>
-      <p className="text-[13.5px] leading-relaxed text-[var(--text-secondary)]">
+      <p className="text-[14px] leading-relaxed text-[var(--text-secondary)]">
         They lose access on their next request. Their Google account is untouched — they just aren&rsquo;t on the list any more.
         Prefer <b>Deactivate</b> if you want to keep the record.
       </p>

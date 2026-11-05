@@ -197,7 +197,7 @@ function GiftCardsScreen() {
             <span className="gc-desk gc-slot gc-rise" style={{ left: 104, top: 34, width: 280, height: 175, animationDelay: '90ms' }}>
               <span className="flex flex-col items-center gap-1.5 text-[var(--k-brown)]">
                 <span className="text-[24px] font-light">+</span>
-                <span className="text-[11.5px] font-semibold tracking-[.1em]">NEXT PROGRAM</span>
+                <span className="text-[12px] font-semibold tracking-[.1em]">NEXT PROGRAM</span>
               </span>
             </span>
             <span className="gc-front gc-rise" style={{ position: 'absolute', left: 206, top: 58, animationDelay: '180ms' }}>
@@ -220,7 +220,7 @@ function GiftCardsScreen() {
                 <Status tone={PROG_TONE[program.status as keyof typeof PROG_TONE] ?? 'warn'}>{live ? 'Live' : `${cap(program.status)} · ${ready} of ${checks.length} ready`}</Status></span>
               <span className="k-ps">{value} · {program.trigger.toLowerCase()}, {program.sendAfter.toLowerCase()}</span>
               <span className="gc-chips"><span className="gc-chip y">{value}</span><span className="gc-chip">{program.trigger}</span><span className="gc-chip">{program.sendAfter}</span><span className="gc-chip">{days(program.validDays)}</span></span>
-              <span className="mt-1 flex gap-[18px] text-[12.5px] text-[var(--k-mute)]"><span><b className="text-[var(--k-ink)]">{sagun.cardsMade}</b> sent</span><span><b className="text-[var(--k-ink)]">{inr(sagun.redeemed)}</b> redeemed</span></span>
+              <span className="mt-1 flex gap-[18px] text-[13px] text-[var(--k-mute)]"><span><b className="text-[var(--k-ink)]">{sagun.cardsMade}</b> sent</span><span><b className="text-[var(--k-ink)]">{inr(sagun.redeemed)}</b> redeemed</span></span>
             </span>
           </button>
           {others.map(p => (
@@ -242,7 +242,7 @@ function GiftCardsScreen() {
                 {values.length > 0 && <span className="gc-chip">{inr(Math.min(...values))} – {inr(Math.max(...values))}</span>}
                 {oldest && <span className="gc-chip">Since {monthText(oldest.createdAt)}</span>}
               </span>
-              <span className="mt-1 flex gap-[18px] text-[12.5px] text-[var(--k-mute)]">
+              <span className="mt-1 flex gap-[18px] text-[13px] text-[var(--k-mute)]">
                 <span><b className="text-[var(--k-ink)]">{inr(Math.round(manualActive.reduce((s, c) => s + c.balance, 0)))}</b> unspent</span>
                 <span><b className="text-[var(--k-ink)]">{manual.filter(c => c.status === 'off').length}</b> turned off</span>
               </span>
@@ -355,7 +355,7 @@ function GiftCardsScreen() {
         <Panel className="flex flex-[1_1_340px] flex-col gap-3.5">
           <div className="flex flex-col gap-0.5"><h2 className="gc-h2">What the customer gets</h2><span className="k-ps">Shopify’s gift card email, sent the moment the card is made</span></div>
           <div className="gc-mail">
-            <div className="flex items-center justify-between border-b border-[var(--k-line-4)] px-[18px] py-3.5"><span className="text-[12.5px] font-semibold tracking-[.18em]">सादा | SAADAA</span><span className="k-ps">to the customer’s email</span></div>
+            <div className="flex items-center justify-between border-b border-[var(--k-line-4)] px-[18px] py-3.5"><span className="text-[13px] font-semibold tracking-[.18em]">सादा | SAADAA</span><span className="k-ps">to the customer’s email</span></div>
             <div className="gc-mail-body">
               <span className="text-[17px] font-semibold tracking-[-.01em]">Your {value} gift card is here</span>
               <CardFace size={12} value={value} name={program.name} code="•••• •••• ••••" validity={days(program.validDays)} />

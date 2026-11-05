@@ -44,7 +44,7 @@ export function LoginFrame({ googleEnabled, stats }: { googleEnabled: boolean; s
               {items.map(it => (
                 <span key={it.label} className="flex flex-col gap-0.5">
                   <span className="text-[28px] font-semibold tabular-nums leading-tight">{it.value}</span>
-                  <span className="text-[12.5px] text-[var(--k-mute)]">{it.label}</span>
+                  <span className="text-[13px] text-[var(--k-mute)]">{it.label}</span>
                 </span>
               ))}
             </div>
@@ -63,7 +63,7 @@ export function LoginFrame({ googleEnabled, stats }: { googleEnabled: boolean; s
           )}
         </div>
 
-        <span className="font-[family-name:var(--k-mono)] text-[11.5px] text-[var(--k-mute-2)]">Google sign-in · Shopify Admin API · Google Sheets</span>
+        <span className="font-[family-name:var(--k-mono)] text-[12px] text-[var(--k-mute-2)]">Google sign-in · Shopify Admin API · Google Sheets</span>
       </section>
 
       <main id="main-content" className="flex min-w-0 flex-[1_1_420px] items-center justify-center px-4 pb-10 pt-2 sm:px-5 sm:py-8">

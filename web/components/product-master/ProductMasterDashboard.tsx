@@ -265,7 +265,7 @@ export function ProductMasterDashboard({ families: familyRows, taxonomy, images 
             <option value="DRAFT">Draft</option>
             <option value="ARCHIVED">Archived</option>
           </select>
-          <label className="inline-flex min-h-[44px] cursor-pointer select-none items-center gap-2 text-[12.5px] text-[var(--k-ink-3)]">
+          <label className="inline-flex min-h-[44px] cursor-pointer select-none items-center gap-2 text-[13px] text-[var(--k-ink-3)]">
             <input type="checkbox" checked={showArchived} onChange={e => resetPage(setShowArchived)(e.target.checked)} className="h-4 w-4 accent-[#D9B113]" />
             Show archived / inactive
           </label>
@@ -280,10 +280,10 @@ export function ProductMasterDashboard({ families: familyRows, taxonomy, images 
               const accent = col.label === 'Unmapped' ? '#B25A2B' : COLUMN_COLORS[i % COLUMN_COLORS.length]
               return (
                 <section key={col.label} className="mh-col" style={{ '--c': accent } as CSSProperties} aria-label={col.label}>
-                  <h2 className="m-0 mb-0.5 flex items-center gap-2 text-[11.5px] font-semibold uppercase tracking-[.08em]">
+                  <h2 className="m-0 mb-0.5 flex items-center gap-2 text-[12px] font-semibold uppercase tracking-[.08em]">
                     <span className="h-2 w-2 flex-none rounded-full" style={{ background: accent }} />
                     <span className="min-w-0">{col.label}</span>
-                    <span className="k-count ml-auto !px-2 !py-px !text-[11.5px] tabular-nums">{col.items.length}</span>
+                    <span className="k-count ml-auto !px-2 !py-px !text-[12px] tabular-nums">{col.items.length}</span>
                   </h2>
                   <div className="flex max-h-[62vh] flex-col gap-2.5 overflow-y-auto pr-0.5">
                     {col.items.map(f => (
@@ -291,7 +291,7 @@ export function ProductMasterDashboard({ families: familyRows, taxonomy, images 
                         title="Open overview" className="flex flex-none flex-col gap-[8px] !rounded-[14px] p-3">
                         <FamilyStrip images={images[f.base_sku]} colors={f.colors} label={f.product_type || f.title || f.base_sku} />
                         <span className="flex w-full items-center gap-2"><IdChip>{f.base_sku}</IdChip><span className="ml-auto"><StatusChip status={f.status} /></span></span>
-                        <span className="text-[13.5px] font-semibold leading-[1.3]">{f.product_type || f.title}</span>
+                        <span className="text-[14px] font-semibold leading-[1.3]">{f.product_type || f.title}</span>
                         <span className="text-[12px] text-[var(--k-mute)]">{f.colors} colours · {f.variants} SKUs · {priceText(f)}</span>
                         <span className="flex flex-wrap gap-1">
                           <MiniChip code={f.cat_nom} label={f.category} dim="cat" />
@@ -326,7 +326,7 @@ export function ProductMasterDashboard({ families: familyRows, taxonomy, images 
               {visible.map(f => (
                 <tr key={f.base_sku} className="hover:bg-[var(--k-cream-4)]">
                   <td className="whitespace-nowrap px-3 py-2"><IdChip>{f.base_sku}</IdChip></td>
-                  <td className="min-w-[220px] max-w-[300px] px-3 py-2 text-[12.5px] font-semibold">{f.product_type || f.title}</td>
+                  <td className="min-w-[220px] max-w-[300px] px-3 py-2 text-[13px] font-semibold">{f.product_type || f.title}</td>
                   <td className="whitespace-nowrap px-3 py-2 text-[12px] text-[var(--k-mute)]">
                     <span className="inline-flex items-center gap-2"><FamilyStrip variant="row" images={images[f.base_sku]} colors={f.colors} label={f.product_type || f.title || f.base_sku} />{f.colors}</span>
                   </td>
@@ -338,7 +338,7 @@ export function ProductMasterDashboard({ families: familyRows, taxonomy, images 
                   <td className="px-3 py-2"><Chip code={f.fit_nom} label={f.fit} /></td>
                   <td className="px-3 py-2"><StatusChip status={f.status} /></td>
                   <td className="px-3 py-2">
-                    <button type="button" onClick={() => setOverviewFor(f)} className="k-btn !min-h-[34px] !px-3 !text-[12.5px]">
+                    <button type="button" onClick={() => setOverviewFor(f)} className="k-btn !min-h-[34px] !px-3 !text-[13px]">
                       <Eye size={13} aria-hidden /> Overview
                     </button>
                   </td>

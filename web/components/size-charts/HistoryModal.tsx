@@ -62,13 +62,13 @@ export function HistoryModal({ entries, onRestore, onClose }: { entries: History
                     <RotateCcw className="h-3 w-3" /> Restore
                   </button>
                 )}
-                <span className="ml-auto text-right text-[11.5px] tabular-nums text-[var(--text-tertiary)]">
+                <span className="ml-auto text-right text-[12px] tabular-nums text-[var(--text-tertiary)]">
                   {stamp(h.at)} <span className="text-[var(--text-tertiary)]/70">IST · {ago(h.at)}</span>
                 </span>
               </div>
               {h.changes.length > 0 && (
                 <ul className="mt-1.5 space-y-0.5">
-                  {h.changes.map((c, j) => <li key={j} className="text-[12.5px] leading-relaxed text-[var(--text-secondary)]">· {c}</li>)}
+                  {h.changes.map((c, j) => <li key={j} className="text-[13px] leading-relaxed text-[var(--text-secondary)]">· {c}</li>)}
                 </ul>
               )}
               {h.products && h.products.length > 0 && (
@@ -88,8 +88,8 @@ export function HistoryModal({ entries, onRestore, onClose }: { entries: History
                 <details className="mt-2">
                   <summary className="cursor-pointer text-[12px] font-medium text-[var(--text-link)]">Before and after</summary>
                   <div className="mt-2 grid gap-3 sm:grid-cols-2">
-                    <div><div className="mb-1 text-[10.5px] font-semibold uppercase tracking-wide text-[var(--text-tertiary)]">Before</div><MiniTable tbl={h.before} other={h.after} /></div>
-                    <div><div className="mb-1 text-[10.5px] font-semibold uppercase tracking-wide text-[var(--text-tertiary)]">After</div><MiniTable tbl={h.after} other={h.before} /></div>
+                    <div><div className="mb-1 text-[11px] font-semibold uppercase tracking-wide text-[var(--text-tertiary)]">Before</div><MiniTable tbl={h.before} other={h.after} /></div>
+                    <div><div className="mb-1 text-[11px] font-semibold uppercase tracking-wide text-[var(--text-tertiary)]">After</div><MiniTable tbl={h.after} other={h.before} /></div>
                   </div>
                 </details>
               )}

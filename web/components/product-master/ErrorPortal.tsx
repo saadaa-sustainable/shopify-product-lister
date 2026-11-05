@@ -67,7 +67,7 @@ export function ErrorPortal({ errors, unmapped }: ErrorPortalProps) {
                 <p className="flex items-center gap-2 text-[13px] font-semibold text-[var(--k-rust)]">
                   <TriangleAlert size={14} aria-hidden /> Products missing taxonomy tags — {unmapped.length} product code{unmapped.length === 1 ? '' : 's'}
                 </p>
-                <p className="mt-0.5 text-[11.5px] text-[#8A6A38] leading-snug">
+                <p className="mt-0.5 text-[12px] text-[#8A6A38] leading-snug">
                   These products are in the DAM but their Shopify tags don&apos;t carry every dimension yet, so
                   they show <strong>unmapped</strong> chips on the Product Master board. Add the missing tags in Shopify
                   (e.g. <code className="rounded bg-white/60 px-1">Fabric - &lt;name&gt;</code>, <code className="rounded bg-white/60 px-1">Fit - &lt;name&gt;</code>,
@@ -80,7 +80,7 @@ export function ErrorPortal({ errors, unmapped }: ErrorPortalProps) {
                   <thead>
                     <tr className="border-b border-[var(--k-line-4)] bg-[var(--k-paper)]">
                       {['Product Code', 'Product', 'Master Category', 'SKUs', 'Missing tags', 'What to do'].map(h => (
-                        <th key={h} className="px-3 py-2 text-[10.5px] font-semibold uppercase tracking-[0.06em] text-[var(--k-mute-2)] whitespace-nowrap">{h}</th>
+                        <th key={h} className="px-3 py-2 text-[11px] font-semibold uppercase tracking-[0.06em] text-[var(--k-mute-2)] whitespace-nowrap">{h}</th>
                       ))}
                     </tr>
                   </thead>
@@ -88,19 +88,19 @@ export function ErrorPortal({ errors, unmapped }: ErrorPortalProps) {
                     {unmapped.map(f => (
                       <tr key={f.base_sku} className="hover:bg-[var(--k-paper)]">
                         <td className="px-3 py-2"><span className="rounded-md bg-[var(--k-chip-bg)] px-1.5 py-0.5 text-[11px] font-semibold text-[var(--k-brown)]">{f.base_sku}</span></td>
-                        <td className="px-3 py-2 text-[12.5px] font-semibold text-[var(--k-ink)]">{f.title}</td>
+                        <td className="px-3 py-2 text-[13px] font-semibold text-[var(--k-ink)]">{f.title}</td>
                         <td className="px-3 py-2 text-[12px] text-[var(--k-ink-3)] whitespace-nowrap">{f.category ?? '—'}</td>
                         <td className="px-3 py-2 text-[12px] text-[var(--k-ink-3)] tabular-nums">{f.variants}</td>
                         <td className="px-3 py-2">
                           <span className="inline-flex flex-wrap gap-1">
                             {f.missing.map(m => (
-                              <span key={m} className="inline-flex items-center gap-1 rounded-full bg-[var(--k-tone-amber)]/12 px-2 py-0.5 text-[10.5px] font-semibold text-[var(--k-rust)]">
+                              <span key={m} className="inline-flex items-center gap-1 rounded-full bg-[var(--k-tone-amber)]/12 px-2 py-0.5 text-[11px] font-semibold text-[var(--k-rust)]">
                                 <TriangleAlert size={10} aria-hidden /> {m}
                               </span>
                             ))}
                           </span>
                         </td>
-                        <td className="px-3 py-2 text-[11.5px] text-[var(--k-mute-2)]">Tag {f.base_sku} in Shopify with {f.missing.join(' + ')}, then sync.</td>
+                        <td className="px-3 py-2 text-[12px] text-[var(--k-mute-2)]">Tag {f.base_sku} in Shopify with {f.missing.join(' + ')}, then sync.</td>
                       </tr>
                     ))}
                   </tbody>
@@ -115,7 +115,7 @@ export function ErrorPortal({ errors, unmapped }: ErrorPortalProps) {
             <p className="flex items-center gap-2 text-[13px] font-semibold text-[var(--k-rust)]">
               <TriangleAlert size={14} aria-hidden /> In Master but not in Shopify — {errors.length} value{errors.length === 1 ? '' : 's'}
             </p>
-            <p className="mt-0.5 text-[11.5px] text-[#8A5050] leading-snug">
+            <p className="mt-0.5 text-[12px] text-[#8A5050] leading-snug">
               These taxonomy values have <strong>zero products mapped</strong>. Tag the products in Shopify
               (e.g. <code className="rounded bg-white/60 px-1">Fabric - &lt;name&gt;</code>, <code className="rounded bg-white/60 px-1">Fit - &lt;name&gt;</code>,
               a sub-category tag, or the bare code) — the DAM&apos;s sync picks them up and they arrive here automatically.
@@ -127,7 +127,7 @@ export function ErrorPortal({ errors, unmapped }: ErrorPortalProps) {
                 <thead>
                   <tr className="border-b border-[var(--k-line-4)] bg-[var(--k-paper)]">
                     {['Dimension', 'Value', 'Code', 'Products in DAM', 'What to do'].map(h => (
-                      <th key={h} className="px-3 py-2 text-[10.5px] font-semibold uppercase tracking-[0.06em] text-[var(--k-mute-2)] whitespace-nowrap">{h}</th>
+                      <th key={h} className="px-3 py-2 text-[11px] font-semibold uppercase tracking-[0.06em] text-[var(--k-mute-2)] whitespace-nowrap">{h}</th>
                     ))}
                   </tr>
                 </thead>
@@ -135,14 +135,14 @@ export function ErrorPortal({ errors, unmapped }: ErrorPortalProps) {
                   {errors.map(({ kind, kindTitle, value }) => (
                     <tr key={`${kind}-${value.row_id}`} className="hover:bg-[var(--k-paper)]">
                       <td className="px-3 py-2 text-[12px] text-[var(--k-ink-3)] whitespace-nowrap">{kindTitle}</td>
-                      <td className="px-3 py-2 text-[12.5px] font-semibold text-[var(--k-ink)]">{value.label}</td>
-                      <td className="px-3 py-2"><span className="rounded-md bg-[var(--k-chip-bg)] px-1.5 py-0.5 text-[10.5px] font-semibold text-[var(--k-brown)]">{value.code}</span></td>
+                      <td className="px-3 py-2 text-[13px] font-semibold text-[var(--k-ink)]">{value.label}</td>
+                      <td className="px-3 py-2"><span className="rounded-md bg-[var(--k-chip-bg)] px-1.5 py-0.5 text-[11px] font-semibold text-[var(--k-brown)]">{value.code}</span></td>
                       <td className="px-3 py-2">
-                        <span className="inline-flex items-center gap-1 rounded-full bg-[var(--k-rust)]/15 px-2 py-0.5 text-[10.5px] font-semibold text-[var(--k-rust)]">
+                        <span className="inline-flex items-center gap-1 rounded-full bg-[var(--k-rust)]/15 px-2 py-0.5 text-[11px] font-semibold text-[var(--k-rust)]">
                           <TriangleAlert size={10} aria-hidden /> 0
                         </span>
                       </td>
-                      <td className="px-3 py-2 text-[11.5px] text-[var(--k-mute-2)]">Tag products in Shopify with &ldquo;{value.label}&rdquo; (or code {value.code}), then sync.</td>
+                      <td className="px-3 py-2 text-[12px] text-[var(--k-mute-2)]">Tag products in Shopify with &ldquo;{value.label}&rdquo; (or code {value.code}), then sync.</td>
                     </tr>
                   ))}
                 </tbody>

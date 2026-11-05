@@ -141,7 +141,7 @@ export function ColorLaunchView({
             <span className="k-cap">{products.length} product{products.length === 1 ? '' : 's'}{tagPrefix ? ` · ${tagPrefix}` : ''}</span>
             <span className="h-px flex-1 bg-[var(--k-line-3)]" />
             <button type="button" onClick={onToggleSelectAll} aria-pressed={allOn} className="k-btn">{allOn ? 'Clear all' : 'Select all'}</button>
-            <span className="text-[12.5px] font-semibold tabular-nums">{ncSelected.size} selected</span>
+            <span className="text-[13px] font-semibold tabular-nums">{ncSelected.size} selected</span>
             <button type="button" onClick={onToggleShowColorForm} disabled={!ncSelected.size} aria-expanded={showColorForm} className={`k-btn ${ncSelected.size ? 'k-btn--y' : ''}`}>
               {showColorForm ? 'Hide colours' : `Add colours (${ncSelected.size} product${ncSelected.size === 1 ? '' : 's'})`}
             </button>

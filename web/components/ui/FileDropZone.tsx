@@ -60,7 +60,7 @@ export default function FileDropZone({
       <h2 className="k-pt !text-[19px]">
         {loading ? 'Reading file…' : dragging ? 'Release to upload' : 'Drop the filled template here'}
       </h2>
-      <p className="m-0 text-[13.5px] text-[var(--k-mute)]">
+      <p className="m-0 text-[14px] text-[var(--k-mute)]">
         {loading ? 'Parsing…' : `One ${accept} file · one row per product · required: title, handle, base_price, sku`}
       </p>
       {!loading && <span className="k-btn k-btn--y">Browse file</span>}

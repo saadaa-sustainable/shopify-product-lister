@@ -20,7 +20,7 @@ interface Props {
   onCopy: () => void
 }
 
-const HEAD = 'px-2 py-1.5 text-left text-[10.5px] font-semibold uppercase tracking-[0.06em] text-[var(--text-tertiary)]'
+const HEAD = 'px-2 py-1.5 text-left text-[11px] font-semibold uppercase tracking-[0.06em] text-[var(--text-tertiary)]'
 const NAME = 'w-full min-w-[76px] rounded-md border border-transparent bg-transparent px-1.5 py-1 text-[11px] font-semibold uppercase hover:border-[var(--border-soft)] focus:border-[var(--brand-primary)] focus:bg-[var(--brand-tint)] focus:outline-none'
 const CELL = 'min-h-[38px] w-full min-w-[92px] rounded-md border border-transparent bg-transparent px-1.5 py-1.5 text-[13px] tabular-nums text-[var(--text-primary)] hover:border-[var(--border-soft)] focus:border-[var(--brand-primary)] focus:bg-[var(--brand-tint)] focus:outline-none'
 

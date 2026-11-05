@@ -124,13 +124,13 @@ export default function PdpCategoriesPage() {
                     ? <img src={sample.image} alt="" width={56} height={74} className="h-[74px] w-14 flex-none rounded-[9px] bg-[var(--k-cream-4)] object-contain" />
                     : <span className="h-[74px] w-14 flex-none rounded-[9px] bg-[var(--k-cream-4)]" aria-hidden="true" />}
                   <span className="flex min-w-0 flex-col gap-1.5">
-                    <span className="text-[10.5px] leading-[1.4] text-[var(--k-mute)]">Home › <b className="rounded bg-[var(--k-cream-3)] px-[4px] text-[var(--k-brown)]">{sample.collection.title}</b></span>
+                    <span className="text-[11px] leading-[1.4] text-[var(--k-mute)]">Home › <b className="rounded bg-[var(--k-cream-3)] px-[4px] text-[var(--k-brown)]">{sample.collection.title}</b></span>
                     <span className="text-[12px] font-semibold leading-snug">{sample.title}</span>
                   </span>
                 </div>
                 <div className="flex flex-col gap-1 p-2.5">
-                  <span className="k-cap !text-[9.5px]">FAQ + breadcrumb from</span>
-                  <span className="text-[11.5px] font-semibold leading-snug">{sample.collection.title}</span>
+                  <span className="k-cap !text-[10px]">FAQ + breadcrumb from</span>
+                  <span className="text-[12px] font-semibold leading-snug">{sample.collection.title}</span>
                   <span className="text-[11px] text-[var(--k-mute)]">{sample.collection.productsCount} products share it</span>
                 </div>
               </div>
@@ -174,7 +174,7 @@ export default function PdpCategoriesPage() {
                   aria-label={`${on ? 'Disable' : 'Enable'} ${r.title}`}
                   className={on ? 'pc-tg on' : 'pc-tg'} onClick={() => toggle(r)}>
                   <span className="flex min-w-0 flex-1 flex-col gap-[4px]">
-                    <span className="text-[13.5px] font-semibold leading-[1.3] [overflow-wrap:anywhere]">{r.title}</span>
+                    <span className="text-[14px] font-semibold leading-[1.3] [overflow-wrap:anywhere]">{r.title}</span>
                     <span className="text-[12px] text-[var(--k-mute)]">
                       {r.productsCount} products{r.legacy && !r.isCategory ? ' · in theme list' : ''}
                     </span>

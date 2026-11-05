@@ -233,7 +233,7 @@ export function BundleEditor({ bundle, onBack, onSaved }: { bundle: Bundle; onBa
     <div className="grid items-start gap-5 lg:grid-cols-[minmax(0,1fr)_310px]">
       <div className="space-y-5">
         <section className={CARD}>
-          <div className="border-b border-[var(--border-soft)] px-4 py-4 sm:px-5"><h2 className="text-base font-semibold">Bundle product</h2><p className="mt-1 text-[12.5px] text-[var(--text-secondary)]">Name and price shoppers see.</p></div>
+          <div className="border-b border-[var(--border-soft)] px-4 py-4 sm:px-5"><h2 className="text-base font-semibold">Bundle product</h2><p className="mt-1 text-[13px] text-[var(--text-secondary)]">Name and price shoppers see.</p></div>
           <div className={`${CARD_BODY} space-y-4`}>
             {bundle.parents.length > 1 && <Field label="Product to edit" hint="Colour choices remain shared across all linked products."><select aria-label="Product to edit" className={FIELD} value={parentId} onChange={e => { const p = bundle.parents.find(x => x.id === e.target.value); if (!p) return; if (dirty && !window.confirm('Switch product? Unsaved changes stay saved in this browser.')) return; if (dirty && draft) sessionStorage.setItem(draftKey, JSON.stringify({ baseline, draft })); setDraftReady(false); setParentId(p.id); const next = initialDraft(bundle, p); setDraft(next); setBaseline(JSON.stringify(next)); setErrors({}); setRestored(false); setFailure(''); setStale(false) }}>{bundle.parents.map(p => <option key={p.id} value={p.id}>{p.title}</option>)}</select></Field>}
             <Field label="Product name" error={errors.title}><input aria-label="Product name" className={FIELD} value={draft.title} onChange={e => patch({ title: e.target.value })} /></Field>
@@ -245,11 +245,11 @@ export function BundleEditor({ bundle, onBack, onSaved }: { bundle: Bundle; onBa
         </section>
 
         <section className={CARD}>
-          <div className="border-b border-[var(--border-soft)] px-4 py-4 sm:px-5"><h2 className="text-base font-semibold">What shoppers choose</h2><p className="mt-1 text-[12.5px] text-[var(--text-secondary)]">{draft.source === 'combo_family' ? 'Current colours follow matching active products automatically.' : 'Select products in each Pick Any slot.'}</p></div>
+          <div className="border-b border-[var(--border-soft)] px-4 py-4 sm:px-5"><h2 className="text-base font-semibold">What shoppers choose</h2><p className="mt-1 text-[13px] text-[var(--text-secondary)]">{draft.source === 'combo_family' ? 'Current colours follow matching active products automatically.' : 'Select products in each Pick Any slot.'}</p></div>
           <div className={`${CARD_BODY} space-y-5`}>
             {draft.source === 'combo_family' ? <>
               <div className="grid gap-4 sm:grid-cols-2"><Summary label="Items in bundle" value={String(draft.slotCount)} /><Summary label="Product family" value={draft.styleCode} /></div>
-              <p className="text-[12.5px] text-[var(--text-secondary)]">Current active colours join automatically. Pack size and product family are locked here because changing them also requires Shopify product setup changes. Create a new bundle for a different family or size.</p>
+              <p className="text-[13px] text-[var(--text-secondary)]">Current active colours join automatically. Pack size and product family are locked here because changing them also requires Shopify product setup changes. Create a new bundle for a different family or size.</p>
               <div className="rounded-xl border border-[var(--border-soft)] bg-[var(--bg-page-alt)] p-3" aria-live="polite">
                 <div className="mb-2 flex flex-wrap items-center justify-between gap-2"><p className="text-[13px] font-medium">{!bundle.styleCode?.trim() ? 'No family tag configured' : searching && !preview ? 'Loading current colours…' : previewError ? 'Current colours unavailable' : `${previewIncomplete ? 'At least ' : ''}${preview?.length ?? 0} active products found`}</p><Button variant="secondary" size="sm" loading={searching} disabled={!bundle.styleCode?.trim()} onClick={showPreview}>Refresh colours</Button></div>
                 {previewError && <p role="alert" className="text-[12px] text-[var(--error-text)]">{previewError}</p>}
@@ -258,7 +258,7 @@ export function BundleEditor({ bundle, onBack, onSaved }: { bundle: Bundle; onBa
               </div>
             </> : <>
               {errors.slots && <p role="alert" className="text-[12px] text-[var(--error-text)]">{errors.slots}</p>}
-              <p className="text-[12.5px] text-[var(--text-secondary)]">{draft.slotCount} items · each keeps its original FlyBundles colour eligibility.</p>
+              <p className="text-[13px] text-[var(--text-secondary)]">{draft.slotCount} items · each keeps its original FlyBundles colour eligibility.</p>
               {draft.slots.map((slot, si) => <div key={slot.index} className="rounded-xl border border-[var(--border-soft)] p-3 sm:p-4">
                 <div className="mb-3 flex items-center justify-between"><h3 className="text-sm font-semibold">Item {slot.index}</h3><span className="text-[12px] text-[var(--text-tertiary)]">{slot.choices.length} colours</span></div>
                 <div className="flex flex-wrap gap-2">{slot.choices.map((choice, ci) => {
@@ -271,20 +271,20 @@ export function BundleEditor({ bundle, onBack, onSaved }: { bundle: Bundle; onBa
                   </span>
                 })}</div>
                 <Button className="mt-3" variant="secondary" size="sm" icon={<Plus className="h-3.5 w-3.5" />} onClick={() => setAddingTo(slot.index)}>Restore original colour</Button>
-                {addingTo === slot.index && <div className="mt-3 max-h-56 space-y-1 overflow-auto rounded-lg border border-[var(--border-primary)] bg-[var(--bg-white)] p-2"><p className="px-2 py-1 text-[11.5px] text-[var(--text-tertiary)]">Only original colours for this item are safe to restore. New or moved products need FlyBundles offer review.</p>{(bundle.slots.find(s => s.index === slot.index)?.choices ?? []).filter(c => !slot.choices.some(current => current.handle.toLowerCase() === c.handle.toLowerCase())).map(c => { const p = productByHandle.get(c.handle); return <button type="button" key={c.handle} onClick={() => addProduct(slot.index, c)} className="flex w-full items-center gap-2 rounded-lg px-2 py-1.5 text-left text-[12.5px] hover:bg-[var(--bg-page-alt)]">{p?.image && <img src={p.image} alt="" className="h-10 w-8 rounded object-cover" />}<span className="min-w-0"><span className="block font-semibold">{c.color}</span><span className="block truncate text-[var(--text-tertiary)]">{p?.title ?? c.handle}</span></span></button> })}</div>}
+                {addingTo === slot.index && <div className="mt-3 max-h-56 space-y-1 overflow-auto rounded-lg border border-[var(--border-primary)] bg-[var(--bg-white)] p-2"><p className="px-2 py-1 text-[12px] text-[var(--text-tertiary)]">Only original colours for this item are safe to restore. New or moved products need FlyBundles offer review.</p>{(bundle.slots.find(s => s.index === slot.index)?.choices ?? []).filter(c => !slot.choices.some(current => current.handle.toLowerCase() === c.handle.toLowerCase())).map(c => { const p = productByHandle.get(c.handle); return <button type="button" key={c.handle} onClick={() => addProduct(slot.index, c)} className="flex w-full items-center gap-2 rounded-lg px-2 py-1.5 text-left text-[13px] hover:bg-[var(--bg-page-alt)]">{p?.image && <img src={p.image} alt="" className="h-10 w-8 rounded object-cover" />}<span className="min-w-0"><span className="block font-semibold">{c.color}</span><span className="block truncate text-[var(--text-tertiary)]">{p?.title ?? c.handle}</span></span></button> })}</div>}
               </div>)}
             </>}
           </div>
         </section>
 
-        <details className={`${CARD} px-4 py-3 text-[12.5px] text-[var(--text-secondary)]`}><summary className="cursor-pointer font-semibold text-[var(--text-primary)]">Know more: how this bundle works</summary><p className="mt-2">{draft.source === 'combo_family' ? 'A style tag connects this bundle to current active colour products. New matching colours join automatically. This does not use a FlyBundles offer ID.' : 'Each item has its own list of colour products. Existing FlyBundles offer ID stays exactly as it is; editing colours does not change checkout setup.'}</p></details>
+        <details className={`${CARD} px-4 py-3 text-[13px] text-[var(--text-secondary)]`}><summary className="cursor-pointer font-semibold text-[var(--text-primary)]">Know more: how this bundle works</summary><p className="mt-2">{draft.source === 'combo_family' ? 'A style tag connects this bundle to current active colour products. New matching colours join automatically. This does not use a FlyBundles offer ID.' : 'Each item has its own list of colour products. Existing FlyBundles offer ID stays exactly as it is; editing colours does not change checkout setup.'}</p></details>
       </div>
 
       <aside className={`${CARD} overflow-hidden lg:sticky lg:top-4`}>
         {parent.image ? <img src={parent.image} alt="" className="h-auto w-full" /> : <div className="flex aspect-[4/3] items-center justify-center bg-[var(--bg-page-alt)] text-[var(--text-tertiary)]">No product image</div>}
-        <div className={CARD_BODY}><h2 className="text-[15px] font-semibold">{draft.title || 'Untitled bundle'}</h2><div className="mt-3 grid grid-cols-2 gap-3 border-t border-[var(--border-soft)] pt-3 text-[12.5px]"><Summary label="Shopper picks" value={`${draft.slotCount} items`} /><Summary label="Selling price" value={money(draft.price)} /><Summary label="Compare at" value={money(draft.compareAtPrice)} /><Summary label="Colour source" value={draft.source === 'combo_family' ? (draft.styleCode || '—') : `${draft.slots.length} slot lists`} /></div>
-          {bundle.source === 'combo_config' && <p className="mt-3 text-[11.5px] text-[var(--text-tertiary)]">Offer: {offerFor(parent).id || 'none mapped'} · unchanged by this editor</p>}
-          <a href={`https://admin.shopify.com/store/saadaa-design/products/${parent.id.split('/').pop()}`} target="_blank" rel="noreferrer" className="mt-4 inline-flex items-center gap-1 text-[12.5px] font-medium underline">Open product in Shopify <ExternalLink className="h-3 w-3" /></a>
+        <div className={CARD_BODY}><h2 className="text-[15px] font-semibold">{draft.title || 'Untitled bundle'}</h2><div className="mt-3 grid grid-cols-2 gap-3 border-t border-[var(--border-soft)] pt-3 text-[13px]"><Summary label="Shopper picks" value={`${draft.slotCount} items`} /><Summary label="Selling price" value={money(draft.price)} /><Summary label="Compare at" value={money(draft.compareAtPrice)} /><Summary label="Colour source" value={draft.source === 'combo_family' ? (draft.styleCode || '—') : `${draft.slots.length} slot lists`} /></div>
+          {bundle.source === 'combo_config' && <p className="mt-3 text-[12px] text-[var(--text-tertiary)]">Offer: {offerFor(parent).id || 'none mapped'} · unchanged by this editor</p>}
+          <a href={`https://admin.shopify.com/store/saadaa-design/products/${parent.id.split('/').pop()}`} target="_blank" rel="noreferrer" className="mt-4 inline-flex items-center gap-1 text-[13px] font-medium underline">Open product in Shopify <ExternalLink className="h-3 w-3" /></a>
         </div>
       </aside>
     </div>
@@ -292,7 +292,7 @@ export function BundleEditor({ bundle, onBack, onSaved }: { bundle: Bundle; onBa
     <Modal open={confirm} onClose={() => !saving && setConfirm(false)} title="Save bundle changes?" width={500}>
       <p className="text-sm text-[var(--text-secondary)]">{parent.status === 'ACTIVE' ? 'This product is live. Saved changes can appear on the storefront immediately.' : 'This product is a draft. Changes stay off the storefront until it is published.'}</p>
       {bundle.parents.length > 1 && <p className="mt-2 text-sm font-medium text-[var(--warning-text)]">Colour settings affect all {bundle.parents.length} linked products.</p>}
-      <p className="mt-2 text-[12.5px] text-[var(--text-secondary)]">No product is published or deleted. Existing offer ID remains unchanged.</p>
+      <p className="mt-2 text-[13px] text-[var(--text-secondary)]">No product is published or deleted. Existing offer ID remains unchanged.</p>
       <div className="mt-5 flex justify-end gap-2"><Button variant="secondary" onClick={() => setConfirm(false)} disabled={saving}>Cancel</Button><Button onClick={save} loading={saving}>Save changes</Button></div>
     </Modal>
     {historyOpen && <BundleHistoryModal entries={history} onClose={() => setHistoryOpen(false)} />}
@@ -300,7 +300,7 @@ export function BundleEditor({ bundle, onBack, onSaved }: { bundle: Bundle; onBa
 }
 
 function Field({ label, hint, error, children }: { label: string; hint?: string; error?: string; children: React.ReactNode }) {
-  return <div className="block"><span className="mb-1.5 block text-[12.5px] font-semibold text-[var(--text-primary)]">{label}</span>{children}{hint && <span className="mt-1 block text-[11.5px] text-[var(--text-tertiary)]">{hint}</span>}{error && <span role="alert" className="mt-1 block text-[11.5px] text-[var(--error-text)]">{error}</span>}</div>
+  return <div className="block"><span className="mb-1.5 block text-[13px] font-semibold text-[var(--text-primary)]">{label}</span>{children}{hint && <span className="mt-1 block text-[12px] text-[var(--text-tertiary)]">{hint}</span>}{error && <span role="alert" className="mt-1 block text-[12px] text-[var(--error-text)]">{error}</span>}</div>
 }
 
 function Summary({ label, value }: { label: string; value: string }) { return <div><p className="text-[var(--text-tertiary)]">{label}</p><p className="mt-0.5 font-semibold text-[var(--text-primary)]">{value}</p></div> }

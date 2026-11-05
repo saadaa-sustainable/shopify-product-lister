@@ -8,8 +8,8 @@ import { type Member, ROLE_LABEL } from '@/lib/member-view'
  * role pill or a status pill looks the same in every one of them. */
 
 export const DAY = 86_400_000
-export const FIELD = 'w-full rounded-lg border border-[var(--border-primary)] bg-[var(--bg-white)] px-3 py-2 text-[13.5px] text-[var(--text-primary)] placeholder:text-[var(--text-tertiary)] focus:border-[var(--brand-primary)] focus:shadow-[var(--shadow-glow)] focus:outline-none'
-export const LABEL = 'mb-1 block text-[10.5px] font-semibold uppercase tracking-[0.1em] text-[var(--text-tertiary)]'
+export const FIELD = 'w-full rounded-lg border border-[var(--border-primary)] bg-[var(--bg-white)] px-3 py-2 text-[14px] text-[var(--text-primary)] placeholder:text-[var(--text-tertiary)] focus:border-[var(--brand-primary)] focus:shadow-[var(--shadow-glow)] focus:outline-none'
+export const LABEL = 'mb-1 block text-[11px] font-semibold uppercase tracking-[0.1em] text-[var(--text-tertiary)]'
 export const CARD = 'rounded-2xl border border-[var(--border-primary)] bg-[var(--bg-white)] shadow-[var(--shadow-xs)]'
 
 export function ago(iso: string): string {
@@ -43,14 +43,14 @@ export function Avatar({ m, size = 44, className = '' }: { m: Pick<Member, 'name
 }
 
 const ROLE_CLS: Record<UserRole, string> = {
-  admin: 'bg-[var(--k-inv)] text-[var(--k-y)] border-transparent',
+  admin: 'bg-[var(--k-ink-fixed,#161513)] text-[#F5CE3E] border-transparent',
   uploader: 'bg-[var(--k-chip-bg)] text-[var(--k-brown)] border-[var(--k-line-2)]',
   graphic: 'bg-[var(--k-chip-bg)] text-[var(--k-ink-3)] border-[var(--k-line)]',
 }
 
 export function RolePill({ role, size = 'md' }: { role: UserRole; size?: 'sm' | 'md' }) {
   return (
-    <span className={`inline-flex items-center gap-1 rounded-full border font-semibold ${ROLE_CLS[role]} ${size === 'sm' ? 'px-2 py-0.5 text-[10.5px]' : 'px-2.5 py-0.5 text-[11px]'}`}>
+    <span className={`inline-flex items-center gap-1 rounded-full border font-semibold ${ROLE_CLS[role]} ${size === 'sm' ? 'px-2 py-0.5 text-[11px]' : 'px-2.5 py-0.5 text-[11px]'}`}>
       {role === 'admin' && <ShieldCheck className={size === 'sm' ? 'h-3 w-3' : 'h-3.5 w-3.5'} aria-hidden />} {ROLE_LABEL[role]}
     </span>
   )

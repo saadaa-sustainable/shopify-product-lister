@@ -68,7 +68,7 @@ export function ResourcePicker({ kind, open, onClose, onSelect, selected = [] }:
           className="w-full rounded-lg border border-[var(--border-primary)] bg-[var(--bg-white)] py-2.5 pl-9 pr-3 text-sm text-[var(--text-primary)] focus:border-[var(--brand-primary)] focus:outline-none" />
       </div>
 
-      <div className="mt-3 flex items-center justify-between text-[12.5px] text-[var(--text-mid)]">
+      <div className="mt-3 flex items-center justify-between text-[13px] text-[var(--text-mid)]">
         <span>{options ? `Showing ${options.length} ${noun}` : 'Loading…'}</span>
         {picked.size > 0 && <span className="font-semibold text-[var(--text-primary)]">{picked.size} selected</span>}
       </div>

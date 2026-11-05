@@ -122,7 +122,7 @@ export default async function NightlyPage() {
                   <div className="col-span-full flex min-w-0 flex-col items-start gap-1.5 @min-[760px]:col-span-1">
                     {r && st ? <>
                       <Pill tone={STATE_TONE[st]}>{STATE_WORD[st]} · {runSeconds(r, t)} s</Pill>
-                      <span className="text-[12.5px] leading-snug text-[var(--k-ink-3)] [overflow-wrap:anywhere]">{taskLine(task.key, r.summary, st, r.error)}</span>
+                      <span className="text-[13px] leading-snug text-[var(--k-ink-3)] [overflow-wrap:anywhere]">{taskLine(task.key, r.summary, st, r.error)}</span>
                       <span className="k-ps">{istStamp(r.started_at)} IST</span>
                     </> : <span className="k-ps">No run recorded yet</span>}
                   </div>
@@ -169,7 +169,7 @@ export default async function NightlyPage() {
         {changed ? <>
           <div className="mb-3.5 flex flex-wrap gap-2">
             {[[changed.moved, 'colours moved'], [changed.pages.length, 'pages changed'], [changed.left, 'products left a page'], [changed.same.length, 'pages unchanged']].map(([k, w]) => (
-              <span key={w} className="rounded-full border border-[var(--k-line-2)] bg-[var(--k-cream-4)] px-3 py-1.5 text-[12.5px] text-[var(--k-ink-3)]"><b className="text-[var(--k-ink)]">{n(k as number)}</b> {w}</span>
+              <span key={w} className="rounded-full border border-[var(--k-line-2)] bg-[var(--k-cream-4)] px-3 py-1.5 text-[13px] text-[var(--k-ink-3)]"><b className="text-[var(--k-ink)]">{n(k as number)}</b> {w}</span>
             ))}
           </div>
           <div className="flex flex-col gap-3">
@@ -222,7 +222,7 @@ export default async function NightlyPage() {
               <div className={`${CARD} flex flex-col gap-2 p-4`}>
                 <span className="k-cap">No change tonight</span>
                 <div className="flex flex-wrap gap-2">
-                  {changed.same.map(s => <span key={s} className="rounded-[10px] border border-[var(--k-line-2)] bg-[var(--k-cream-4)] px-2.5 py-1.5 text-[12.5px] text-[var(--k-ink-3)]">{s}</span>)}
+                  {changed.same.map(s => <span key={s} className="rounded-[10px] border border-[var(--k-line-2)] bg-[var(--k-cream-4)] px-2.5 py-1.5 text-[13px] text-[var(--k-ink-3)]">{s}</span>)}
                 </div>
               </div>
             )}
@@ -258,10 +258,10 @@ export default async function NightlyPage() {
             </ol>
           </div>
           <div>
-            <div className="rounded-[14px] border border-[color-mix(in_srgb,#E3A82B_40%,transparent)] bg-[color-mix(in_srgb,#E3A82B_10%,transparent)] p-3 text-[12.5px] leading-normal text-[var(--k-ink-2)]">
+            <div className="rounded-[14px] border border-[color-mix(in_srgb,#E3A82B_40%,transparent)] bg-[color-mix(in_srgb,#E3A82B_10%,transparent)] p-3 text-[13px] leading-normal text-[var(--k-ink-2)]">
               A manual run does exactly what 02:00 does — it rewrites the live theme files and product metafields listed here.
             </div>
-            <h3 className="mb-1.5 mt-3.5 text-[13.5px] font-semibold">When a task fails</h3>
+            <h3 className="mb-1.5 mt-3.5 text-[14px] font-semibold">When a task fails</h3>
             <p className="m-0 text-[13px] leading-normal text-[var(--k-ink-3)]">One email to <b>{ALERT_TO}</b> listing each failed task and its error. The run still finishes and the other tasks keep their results.</p>
           </div>
         </div>
@@ -277,9 +277,9 @@ export default async function NightlyPage() {
             ['4 · Record', `One run + ${tasks.length ? `${numberWord(tasks.length)} task rows` : 'a row per task'}`, 'Status, seconds and the task’s numbers, kept in the Lister database.'],
             ['5 · Alert', 'Email on failure', `To ${ALERT_TO} with every failed task’s error.`],
           ].map(([cap, title, body]) => (
-            <li key={cap as string} className={`${CARD} flex flex-col gap-1.5 p-3.5 text-[12.5px] leading-normal text-[var(--k-ink-3)]`}>
+            <li key={cap as string} className={`${CARD} flex flex-col gap-1.5 p-3.5 text-[13px] leading-normal text-[var(--k-ink-3)]`}>
               <span className="k-cap">{cap}</span>
-              <b className="text-[13.5px] text-[var(--k-ink)]">{title}</b>
+              <b className="text-[14px] text-[var(--k-ink)]">{title}</b>
               <span>{body}</span>
             </li>
           ))}

@@ -136,9 +136,9 @@ export default function Sidebar({ user, current, badges, onClose }: SidebarProps
         <div className="k-rail-foot shrink-0 border-t border-[var(--k-line)]">
           <div className="k-rail-nav pt-2"><ThemeToggle /></div>
           <div className="flex items-center gap-[10px] py-[12px] pl-5 pr-4">
-            <span className="k-avatar h-8 w-8 text-[11.5px]" aria-hidden>{initialsOf(user.name)}</span>
+            <span className="k-avatar h-8 w-8 text-[12px]" aria-hidden>{initialsOf(user.name)}</span>
             <div className="k-rail-fade flex min-w-0 flex-1 flex-col gap-[1px]">
-              <span className="truncate text-[13.5px] font-semibold">{user.name}</span>
+              <span className="truncate text-[14px] font-semibold">{user.name}</span>
               <span className="truncate text-[12px] capitalize text-[var(--k-mute)]">{user.role}</span>
             </div>
             <button type="button" onClick={signOut} title="Sign out" aria-label="Sign out" className="k-rail-fade k-icon-btn focus-visible:outline-none focus-visible:ring-2 focus-visible:ring-[var(--ring)]">

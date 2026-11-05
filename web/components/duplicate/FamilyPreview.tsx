@@ -40,7 +40,7 @@ export function FamilyPreview({ families, loading, pendingColors, sourceIds, cod
             </span>}
             actions={loading ? <Spinner size={14} label="Loading families" /> : undefined}>
             {f.requested.length > 1 && (
-              <p className="mb-3 mt-0 rounded-[12px] px-3 py-2 text-[12.5px]" style={{ background: 'var(--warning-bg)', color: 'var(--warning-text)' }}>
+              <p className="mb-3 mt-0 rounded-[12px] px-3 py-2 text-[13px]" style={{ background: 'var(--warning-bg)', color: 'var(--warning-text)' }}>
                 {f.requested.length - 1} other selection{f.requested.length === 2 ? '' : 's'} in this family will be skipped — one source per family.
               </p>
             )}
