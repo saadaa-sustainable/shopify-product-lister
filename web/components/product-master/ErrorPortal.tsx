@@ -54,17 +54,17 @@ export function ErrorPortal({ errors, unmapped }: ErrorPortalProps) {
   return (
     <div className="flex flex-col gap-3">
       {errors.length === 0 && unmapped.length === 0 ? (
-        <div className="flex items-center gap-2.5 rounded-[12px] border border-[#4CAF7D]/30 bg-[#4CAF7D]/8 px-4 py-3.5">
-          <CheckCircle2 size={16} className="text-[#2E7D52]" aria-hidden />
-          <p className="text-[13px] text-[#1E6B42] font-semibold">No errors — every Master value maps to products, and every product is fully tagged.</p>
+        <div className="flex items-center gap-2.5 rounded-[12px] border border-[var(--k-green)]/30 bg-[var(--k-green)]/8 px-4 py-3.5">
+          <CheckCircle2 size={16} className="text-[var(--k-green)]" aria-hidden />
+          <p className="text-[13px] text-[var(--k-green)] font-semibold">No errors — every Master value maps to products, and every product is fully tagged.</p>
         </div>
       ) : (
         <>
           {/* ── Direction 2: products missing taxonomy tags ── */}
           {unmapped.length > 0 && (
             <>
-              <button type="button" onClick={openUnmapped} className="w-full rounded-[12px] border border-[#F0A732]/45 bg-[#F0A732]/8 px-4 py-3 text-left transition hover:border-[#F0A732] focus-visible:outline-none focus-visible:ring-2 focus-visible:ring-[#F0C61E]">
-                <p className="flex items-center gap-2 text-[13px] font-semibold text-[#B26B38]">
+              <button type="button" onClick={openUnmapped} className="w-full rounded-[12px] border border-[var(--k-tone-amber)]/45 bg-[var(--k-tone-amber)]/8 px-4 py-3 text-left transition hover:border-[var(--k-tone-amber)] focus-visible:outline-none focus-visible:ring-2 focus-visible:ring-[#F0C61E]">
+                <p className="flex items-center gap-2 text-[13px] font-semibold text-[var(--k-rust)]">
                   <TriangleAlert size={14} aria-hidden /> Products missing taxonomy tags — {unmapped.length} product code{unmapped.length === 1 ? '' : 's'}
                 </p>
                 <p className="mt-0.5 text-[11.5px] text-[#8A6A38] leading-snug">
@@ -78,29 +78,29 @@ export function ErrorPortal({ errors, unmapped }: ErrorPortalProps) {
               <div className="rounded-[18px] border border-[var(--k-line)] bg-[var(--k-paper)] shadow-[var(--k-shadow)] overflow-x-auto">
                 <table className="w-full min-w-[640px] text-left">
                   <thead>
-                    <tr className="border-b border-[#F1ECDE] bg-[#FBFAF6]">
+                    <tr className="border-b border-[var(--k-line-4)] bg-[var(--k-paper)]">
                       {['Product Code', 'Product', 'Master Category', 'SKUs', 'Missing tags', 'What to do'].map(h => (
-                        <th key={h} className="px-3 py-2 text-[10.5px] font-semibold uppercase tracking-[0.06em] text-[#9A9384] whitespace-nowrap">{h}</th>
+                        <th key={h} className="px-3 py-2 text-[10.5px] font-semibold uppercase tracking-[0.06em] text-[var(--k-mute-2)] whitespace-nowrap">{h}</th>
                       ))}
                     </tr>
                   </thead>
                   <tbody className="divide-y divide-[#F5F1E6]">
                     {unmapped.map(f => (
-                      <tr key={f.base_sku} className="hover:bg-[#FDFBF7]">
-                        <td className="px-3 py-2"><span className="rounded-md bg-[#F0EAD6] px-1.5 py-0.5 text-[11px] font-semibold text-[#8C5A2B]">{f.base_sku}</span></td>
-                        <td className="px-3 py-2 text-[12.5px] font-semibold text-[#161513]">{f.title}</td>
-                        <td className="px-3 py-2 text-[12px] text-[#6B5F58] whitespace-nowrap">{f.category ?? '—'}</td>
-                        <td className="px-3 py-2 text-[12px] text-[#6B5F58] tabular-nums">{f.variants}</td>
+                      <tr key={f.base_sku} className="hover:bg-[var(--k-paper)]">
+                        <td className="px-3 py-2"><span className="rounded-md bg-[var(--k-chip-bg)] px-1.5 py-0.5 text-[11px] font-semibold text-[var(--k-brown)]">{f.base_sku}</span></td>
+                        <td className="px-3 py-2 text-[12.5px] font-semibold text-[var(--k-ink)]">{f.title}</td>
+                        <td className="px-3 py-2 text-[12px] text-[var(--k-ink-3)] whitespace-nowrap">{f.category ?? '—'}</td>
+                        <td className="px-3 py-2 text-[12px] text-[var(--k-ink-3)] tabular-nums">{f.variants}</td>
                         <td className="px-3 py-2">
                           <span className="inline-flex flex-wrap gap-1">
                             {f.missing.map(m => (
-                              <span key={m} className="inline-flex items-center gap-1 rounded-full bg-[#F0A732]/12 px-2 py-0.5 text-[10.5px] font-semibold text-[#B26B38]">
+                              <span key={m} className="inline-flex items-center gap-1 rounded-full bg-[var(--k-tone-amber)]/12 px-2 py-0.5 text-[10.5px] font-semibold text-[var(--k-rust)]">
                                 <TriangleAlert size={10} aria-hidden /> {m}
                               </span>
                             ))}
                           </span>
                         </td>
-                        <td className="px-3 py-2 text-[11.5px] text-[#9A9384]">Tag {f.base_sku} in Shopify with {f.missing.join(' + ')}, then sync.</td>
+                        <td className="px-3 py-2 text-[11.5px] text-[var(--k-mute-2)]">Tag {f.base_sku} in Shopify with {f.missing.join(' + ')}, then sync.</td>
                       </tr>
                     ))}
                   </tbody>
@@ -111,8 +111,8 @@ export function ErrorPortal({ errors, unmapped }: ErrorPortalProps) {
           {/* ── Direction 1: master values with zero products ── */}
           {errors.length > 0 && (
           <>
-          <button type="button" onClick={openUnused} className="w-full rounded-[12px] border border-[#E05252]/35 bg-[#E05252]/6 px-4 py-3 text-left transition hover:border-[#E05252] focus-visible:outline-none focus-visible:ring-2 focus-visible:ring-[#F0C61E]">
-            <p className="flex items-center gap-2 text-[13px] font-semibold text-[#B23B3B]">
+          <button type="button" onClick={openUnused} className="w-full rounded-[12px] border border-[var(--k-rust)]/35 bg-[var(--k-rust)]/6 px-4 py-3 text-left transition hover:border-[var(--k-rust)] focus-visible:outline-none focus-visible:ring-2 focus-visible:ring-[#F0C61E]">
+            <p className="flex items-center gap-2 text-[13px] font-semibold text-[var(--k-rust)]">
               <TriangleAlert size={14} aria-hidden /> In Master but not in Shopify — {errors.length} value{errors.length === 1 ? '' : 's'}
             </p>
             <p className="mt-0.5 text-[11.5px] text-[#8A5050] leading-snug">
@@ -125,24 +125,24 @@ export function ErrorPortal({ errors, unmapped }: ErrorPortalProps) {
             <div className="rounded-[18px] border border-[var(--k-line)] bg-[var(--k-paper)] shadow-[var(--k-shadow)] overflow-x-auto">
               <table className="w-full min-w-[640px] text-left">
                 <thead>
-                  <tr className="border-b border-[#F1ECDE] bg-[#FBFAF6]">
+                  <tr className="border-b border-[var(--k-line-4)] bg-[var(--k-paper)]">
                     {['Dimension', 'Value', 'Code', 'Products in DAM', 'What to do'].map(h => (
-                      <th key={h} className="px-3 py-2 text-[10.5px] font-semibold uppercase tracking-[0.06em] text-[#9A9384] whitespace-nowrap">{h}</th>
+                      <th key={h} className="px-3 py-2 text-[10.5px] font-semibold uppercase tracking-[0.06em] text-[var(--k-mute-2)] whitespace-nowrap">{h}</th>
                     ))}
                   </tr>
                 </thead>
                 <tbody className="divide-y divide-[#F5F1E6]">
                   {errors.map(({ kind, kindTitle, value }) => (
-                    <tr key={`${kind}-${value.row_id}`} className="hover:bg-[#FDFBF7]">
-                      <td className="px-3 py-2 text-[12px] text-[#6B5F58] whitespace-nowrap">{kindTitle}</td>
-                      <td className="px-3 py-2 text-[12.5px] font-semibold text-[#161513]">{value.label}</td>
-                      <td className="px-3 py-2"><span className="rounded-md bg-[#F0EAD6] px-1.5 py-0.5 text-[10.5px] font-semibold text-[#8C5A2B]">{value.code}</span></td>
+                    <tr key={`${kind}-${value.row_id}`} className="hover:bg-[var(--k-paper)]">
+                      <td className="px-3 py-2 text-[12px] text-[var(--k-ink-3)] whitespace-nowrap">{kindTitle}</td>
+                      <td className="px-3 py-2 text-[12.5px] font-semibold text-[var(--k-ink)]">{value.label}</td>
+                      <td className="px-3 py-2"><span className="rounded-md bg-[var(--k-chip-bg)] px-1.5 py-0.5 text-[10.5px] font-semibold text-[var(--k-brown)]">{value.code}</span></td>
                       <td className="px-3 py-2">
-                        <span className="inline-flex items-center gap-1 rounded-full bg-[#E05252]/15 px-2 py-0.5 text-[10.5px] font-semibold text-[#B23B3B]">
+                        <span className="inline-flex items-center gap-1 rounded-full bg-[var(--k-rust)]/15 px-2 py-0.5 text-[10.5px] font-semibold text-[var(--k-rust)]">
                           <TriangleAlert size={10} aria-hidden /> 0
                         </span>
                       </td>
-                      <td className="px-3 py-2 text-[11.5px] text-[#9A9384]">Tag products in Shopify with &ldquo;{value.label}&rdquo; (or code {value.code}), then sync.</td>
+                      <td className="px-3 py-2 text-[11.5px] text-[var(--k-mute-2)]">Tag products in Shopify with &ldquo;{value.label}&rdquo; (or code {value.code}), then sync.</td>
                     </tr>
                   ))}
                 </tbody>

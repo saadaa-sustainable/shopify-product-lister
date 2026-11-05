@@ -52,8 +52,8 @@ function SyncFamilyButton({ code, count }: { code: string; count: number }) {
       title="Write the same ordered colour list (custom.product_variants) to every live product in this family"
       className={`inline-flex items-center gap-1.5 rounded-[8px] border px-2.5 py-1 text-[11px] font-semibold transition-colors disabled:opacity-50 ${
         armed
-          ? 'border-[#F0A732] bg-[#F0A732] text-white hover:bg-[#DE9520]'
-          : 'border-[#E7E2D2] bg-[#FBFAF6] text-[#6B5F58] hover:bg-white hover:border-[#C9A882]/60'
+          ? 'border-[var(--k-tone-amber)] bg-[var(--k-tone-amber)] text-white hover:bg-[var(--k-tone-amber)]'
+          : 'border-[var(--k-line)] bg-[var(--k-paper)] text-[var(--k-ink-3)] hover:bg-white hover:border-[var(--k-sand)]/60'
       }`}
     >
       {busy ? <Loader2 size={12} className="animate-spin" aria-hidden /> : <Link2 size={12} aria-hidden />}
@@ -110,7 +110,7 @@ export function ProductOverview({ baseSku, productType, items, loading = false, 
             </p>
             <p className="mt-1 text-[12px] text-[var(--k-mute)]">
               {items.length} product{items.length === 1 ? '' : 's'} — click a card to open the live product page ·{' '}
-              <span className={live ? 'text-[#2E7D52] font-semibold' : ''}>
+              <span className={live ? 'text-[var(--k-green)] font-semibold' : ''}>
                 {live ? 'inventory live from Shopify' : 'inventory from last sync…'}
               </span>
             </p>
@@ -140,21 +140,21 @@ export function ProductOverview({ baseSku, productType, items, loading = false, 
               const sizes = [...it.sizes].sort((a, b) => sizeRank(a.size) - sizeRank(b.size))
               const card = (
                 <>
-                  <div className="aspect-[3/4] w-full overflow-hidden rounded-[12px] bg-[#F6F1E7] flex items-center justify-center">
+                  <div className="aspect-[3/4] w-full overflow-hidden rounded-[12px] bg-[var(--k-chip-bg)] flex items-center justify-center">
                     {it.imageUrl ? (
                       // eslint-disable-next-line @next/next/no-img-element
                       <img src={cdnImg(it.imageUrl, 180, 2.5)} alt={it.title} width={180} height={240} loading="lazy" decoding="async" className="h-full w-full object-contain" />
                     ) : (
-                      <ImageOff size={22} className="text-[#C9C2AE]" aria-hidden />
+                      <ImageOff size={22} className="text-[var(--k-mute-2)]" aria-hidden />
                     )}
                   </div>
                   <p className="mt-2.5 text-[12px] font-semibold text-[var(--k-ink)] leading-[1.45]">{it.title}</p>
-                  <p className="mt-1 text-[11.5px] text-[#9A9384] leading-[1.5]">
+                  <p className="mt-1 text-[11.5px] text-[var(--k-mute-2)] leading-[1.5]">
                     {it.color ? `${it.color} · ` : ''}{it.price != null ? `₹${it.price}` : ''}
-                    {it.productUrl && <ExternalLink size={9} className="ml-1 inline text-[#B8AEA0]" aria-hidden />}
+                    {it.productUrl && <ExternalLink size={9} className="ml-1 inline text-[var(--k-mute-2)]" aria-hidden />}
                   </p>
                   {sizes.length > 0 && (
-                    <div className="mt-2 flex flex-wrap gap-1 border-t border-[#F1ECDE] pt-1.5">
+                    <div className="mt-2 flex flex-wrap gap-1 border-t border-[var(--k-line-4)] pt-1.5">
                       {sizes.map(s => {
                         const q = qtyOf(s)
                         const zero = q != null && q <= 0
@@ -164,12 +164,12 @@ export function ProductOverview({ baseSku, productType, items, loading = false, 
                             title={`${s.size || 'One size'}: ${q ?? '—'} in stock`}
                             className={`inline-flex items-center gap-0.5 rounded-full border px-1.5 py-[1px] text-[9px] font-semibold leading-[1.4] cursor-default ${
                               zero
-                                ? 'border-[#E05252]/30 bg-[#E05252]/8 text-[#B23B3B]'
-                                : 'border-[#E7E2D2] bg-[#FBFAF6] text-[#8C8578]'
+                                ? 'border-[var(--k-rust)]/30 bg-[var(--k-rust)]/8 text-[var(--k-rust)]'
+                                : 'border-[var(--k-line)] bg-[var(--k-paper)] text-[var(--k-mute)]'
                             }`}
                           >
                             {s.size || '—'}
-                            <span className={`font-semibold tabular-nums ${zero ? 'text-[#B23B3B]' : 'text-[#4A4238]'}`}>{q ?? '–'}</span>
+                            <span className={`font-semibold tabular-nums ${zero ? 'text-[var(--k-rust)]' : 'text-[var(--k-ink-3)]'}`}>{q ?? '–'}</span>
                           </span>
                         )
                       })}
@@ -190,12 +190,12 @@ export function ProductOverview({ baseSku, productType, items, loading = false, 
             <div className="flex justify-center pt-4"><FamilyStrip variant="pop" images={images} colors={colors} label={productType || baseSku} /></div>
           )}
           {loading && (
-            <p className="flex items-center justify-center gap-2 py-10 text-[12px] text-[#9A9384]">
+            <p className="flex items-center justify-center gap-2 py-10 text-[12px] text-[var(--k-mute-2)]">
               <Loader2 size={14} className="animate-spin" aria-hidden /> Loading family variants…
             </p>
           )}
           {!loading && items.length === 0 && (
-            <p className="py-6 text-center text-[12px] text-[#9A9384]">No products to show.</p>
+            <p className="py-6 text-center text-[12px] text-[var(--k-mute-2)]">No products to show.</p>
           )}
         </div>
       </div>

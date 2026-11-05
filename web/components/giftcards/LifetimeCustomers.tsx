@@ -501,31 +501,31 @@ function SendDialog({ rows, value, validDays, blocked, period, onClose, onDone }
           <div className="gc-lt-mailcol">
             <div className="mb-3 flex items-baseline justify-between gap-2.5">
               <div className="lbl">Email preview</div>
-              {to && <div className="text-[12px] text-[#6E695E]">to {to.name} · 1 of {send.length}</div>}
+              {to && <div className="text-[12px] text-[var(--k-mute)]">to {to.name} · 1 of {send.length}</div>}
             </div>
-            <div className="mb-2.5 text-[12.5px] text-[#4A4640]">Subject: <b className="text-[#161513]">{SUBJECT}</b></div>
+            <div className="mb-2.5 text-[12.5px] text-[var(--k-ink-3)]">Subject: <b className="text-[var(--k-ink)]">{SUBJECT}</b></div>
             <div className="gc-lt-mail">
-              <div className="flex items-center justify-between bg-[#161513] px-[18px] py-3.5">
+              <div className="flex items-center justify-between bg-[var(--k-ink)] px-[18px] py-3.5">
                 <span className="text-[12px] font-semibold tracking-[.06em] text-white">सादा | SAADAA</span>
                 <span className="text-[9px] font-semibold tracking-[.16em] text-[#E4CB7E]">GIFT CARD</span>
               </div>
-              <div className="bg-[#FFFBEE] px-[18px] pb-1.5 pt-5 text-center">
-                <div className="text-[12px] text-[#6E695E]">Hi {to ? firstName(to.name) : 'there'},</div>
+              <div className="bg-[var(--k-cream-2)] px-[18px] pb-1.5 pt-5 text-center">
+                <div className="text-[12px] text-[var(--k-mute)]">Hi {to ? firstName(to.name) : 'there'},</div>
                 <div className="mt-1 text-[18px] font-semibold tracking-[-.3px]">{SUBJECT}</div>
-                <div className="mt-1.5 text-[12px] leading-[1.45] text-[#4A4640]">A thank-you for shopping with us. Here is {inr(value)} for your next order.</div>
+                <div className="mt-1.5 text-[12px] leading-[1.45] text-[var(--k-ink-3)]">A thank-you for shopping with us. Here is {inr(value)} for your next order.</div>
                 <div className="flex justify-center px-2.5 pb-3.5 pt-4">
                   <CardFace size={12} value={inr(value)} name={CARD_NAME} code="•••• XXXX" validity={expiry ? `Till ${expiry}` : 'No expiry'} />
                 </div>
               </div>
               <div className="px-[18px] pb-[18px] pt-3.5 text-center">
-                <div className="text-[9.5px] font-semibold tracking-[.12em] text-[#8C5A2B]">YOUR GIFT CARD CODE</div>
-                <div className="mt-1.5 inline-block rounded-[10px] border border-dashed border-[#C9A882] bg-[#FFFBEE] px-3 py-2 gc-mono text-[13px]">XXXX XXXX XXXX XXXX</div>
-                <div className="mt-2 text-[11px] text-[#6E695E]">Enter it in the Gift Card box at checkout{validDays ? ` · valid ${validDays} days` : ''}</div>
+                <div className="text-[9.5px] font-semibold tracking-[.12em] text-[var(--k-brown)]">YOUR GIFT CARD CODE</div>
+                <div className="mt-1.5 inline-block rounded-[10px] border border-dashed border-[var(--k-sand)] bg-[var(--k-cream-2)] px-3 py-2 gc-mono text-[13px]">XXXX XXXX XXXX XXXX</div>
+                <div className="mt-2 text-[11px] text-[var(--k-mute)]">Enter it in the Gift Card box at checkout{validDays ? ` · valid ${validDays} days` : ''}</div>
                 <div className="mt-3 inline-block rounded-[10px] bg-[#E4CB7E] px-5 py-[8px] text-[12.5px] font-semibold text-[#2E281F]">Shop now</div>
               </div>
               <div className="border-t border-[#F3EAD3] px-[18px] pb-3.5 pt-2.5 text-center text-[10.5px] text-[#8A847A]">Questions? Reply to this email or write to us on WhatsApp.</div>
             </div>
-            <div className="mt-2.5 text-[12px] leading-[1.45] text-[#6E695E]">Each customer sees their own name, code and expiry date. Same email template as the Saadaa Sagun cards, pale gold card.</div>
+            <div className="mt-2.5 text-[12px] leading-[1.45] text-[var(--k-mute)]">Each customer sees their own name, code and expiry date. Same email template as the Saadaa Sagun cards, pale gold card.</div>
           </div>
         </Dialog.Content>
       </Dialog.Portal>

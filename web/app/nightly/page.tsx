@@ -137,7 +137,7 @@ export default async function NightlyPage() {
 
       {/* ── Run history ── */}
       <Panel id="history" className="scroll-mt-16" title="Run history"
-        actions={<span className="k-ps hidden text-right @min-[640px]:inline">Squares = the tasks: <b className="text-[var(--k-green)]">OK</b> · <b className="text-[#B23A2F]">failed</b> · <b className="text-[var(--k-brown)]">cut off</b></span>}>
+        actions={<span className="k-ps hidden text-right @min-[640px]:inline">Squares = the tasks: <b className="text-[var(--k-green)]">OK</b> · <b className="text-[var(--k-rust)]">failed</b> · <b className="text-[var(--k-brown)]">cut off</b></span>}>
         {runs.length ? (
           <div className="flex flex-col">
             {runs.map(({ run, children }, i) => {
@@ -212,7 +212,7 @@ export default async function NightlyPage() {
                 ))}
                 {pg.removed.length > 0 && (
                   <div className="flex flex-col gap-1 rounded-xl border border-dashed border-[color-mix(in_srgb,#C2493D_30%,transparent)] bg-[color-mix(in_srgb,#C2493D_5%,transparent)] px-3 py-2.5">
-                    <span className="k-cap !text-[#B23A2F]">Left this page</span>
+                    <span className="k-cap !text-[var(--k-rust)]">Left this page</span>
                     <span className="text-[13px] text-[var(--k-ink-3)] [overflow-wrap:anywhere]">{pg.removed.join(' · ')}</span>
                   </div>
                 )}

@@ -205,7 +205,7 @@ function ChecklistTile({ p, picked, onPick }: { p: ChecklistProduct; picked: boo
     <li className={`flex flex-col overflow-hidden rounded-2xl border bg-[var(--k-paper)] ${picked ? 'border-[var(--k-y-line)] ring-[3px] ring-[var(--k-halo)]' : 'border-[var(--k-line-2)]'}`}>
       <div className="relative">
       <a href={`https://saadaa.in/products/${p.handle}`} target="_blank" rel="noreferrer"
-        className="relative block aspect-[3/4] w-full overflow-hidden bg-[#F6F1E7]">
+        className="relative block aspect-[3/4] w-full overflow-hidden bg-[var(--k-chip-bg)]">
         {p.image && <img src={cdnImg(p.image, 160)} alt={p.title} className="h-full w-full object-contain" loading="lazy" />}
         <span className={`absolute left-1.5 top-1.5 rounded-full px-1.5 py-0.5 text-[9px] font-semibold tracking-wide ${p.status === 'ACTIVE' ? 'bg-[var(--success-bg,#e8f5ee)] text-[var(--success-mid)]' : 'bg-[var(--bg-muted)] text-[var(--text-mid)]'}`}>
           {p.status}
@@ -649,7 +649,7 @@ function PrelaunchPricingScreen() {
           <path className="k-draw" pathLength={1} d="M2 24 H26 M2 72 H26" stroke="var(--k-sand)" strokeWidth="1.6" strokeLinecap="round" />
         </svg>
         <div className="flex min-w-0 flex-1 flex-col gap-[10px]">
-          <div className="rounded-2xl border border-[#F0D98A] bg-[var(--k-cream-3)] px-[14px] py-3 shadow-[0_14px_26px_-20px_rgba(140,90,43,.6)]">
+          <div className="rounded-2xl border border-[var(--k-y-line)] bg-[var(--k-cream-3)] px-[14px] py-3 shadow-[0_14px_26px_-20px_rgba(140,90,43,.6)]">
             <span className="k-cap block !text-[10px]">{hero?.live ? 'Shown on the site' : `Last launch price · ${hero?.tag}`}</span>
             <span className="mt-1 flex flex-wrap items-baseline gap-x-2">
               <span className="text-[26px] font-semibold tabular-nums">{inr(hero?.price ?? null)}</span>
@@ -1199,7 +1199,7 @@ function PrelaunchPricingScreen() {
                       </td>
                       <td className="px-4 py-3 text-[var(--text-mid)]">{s.templates.join(', ')}</td>
                       <td className="px-4 py-3">
-                        <span className={`inline-flex items-center gap-1.5 rounded-full px-2.5 py-1 text-xs font-semibold ${s.status === 'live' ? 'bg-[var(--success-tint,#e8f5ec)] text-[var(--success-mid)]' : s.status === 'off' ? 'bg-[var(--bg-muted)] text-[var(--text-mid)]' : 'bg-[#fdecec] text-[#b42318]'}`}>
+                        <span className={`inline-flex items-center gap-1.5 rounded-full px-2.5 py-1 text-xs font-semibold ${s.status === 'live' ? 'bg-[var(--success-tint,#e8f5ec)] text-[var(--success-mid)]' : s.status === 'off' ? 'bg-[var(--bg-muted)] text-[var(--text-mid)]' : 'bg-[#fdecec] text-[var(--k-rust)]'}`}>
                           {s.status === 'live' ? 'Live' : s.status === 'off' ? 'Off' : s.status === 'missing' ? 'Missing' : 'Not in theme'}
                         </span>
                       </td>
@@ -1243,7 +1243,7 @@ function PrelaunchPricingScreen() {
           </div>
 
           {cdMeta?.errors.length ? (
-            <p className="text-sm text-[#b42318]"><AlertTriangle className="mr-1.5 inline h-4 w-4" aria-hidden="true" />{cdMeta.errors.join(' · ')}</p>
+            <p className="text-sm text-[var(--k-rust)]"><AlertTriangle className="mr-1.5 inline h-4 w-4" aria-hidden="true" />{cdMeta.errors.join(' · ')}</p>
           ) : null}
 
           {cdBusy && countdowns === null && <div className="py-10 text-center"><Spinner /></div>}
@@ -1275,7 +1275,7 @@ function PrelaunchPricingScreen() {
                       <div className="min-w-0">
                         <div className="flex flex-wrap items-center gap-x-2 gap-y-1">
                           <span className="font-semibold">{c.page}</span>
-                          <span className={`shrink-0 rounded-full px-2 py-0.5 text-[11px] font-semibold ${phase.tone === 'live' ? 'bg-[var(--success-tint,#e8f5ec)] text-[var(--success-mid)]' : phase.tone === 'pre' ? 'bg-[#fff4e5] text-[#b45309]' : 'bg-[var(--bg-muted)] text-[var(--text-mid)]'}`}>
+                          <span className={`shrink-0 rounded-full px-2 py-0.5 text-[11px] font-semibold ${phase.tone === 'live' ? 'bg-[var(--success-tint,#e8f5ec)] text-[var(--success-mid)]' : phase.tone === 'pre' ? 'bg-[#fff4e5] text-[var(--k-tone-amber)]' : 'bg-[var(--bg-muted)] text-[var(--text-mid)]'}`}>
                             {phase.text}
                           </span>
                         </div>
@@ -1396,7 +1396,7 @@ function PrelaunchPricingScreen() {
             </button>
             <input ref={fileRef} type="file" accept=".xlsx,.xls,.csv" hidden
               onChange={e => { const f = e.target.files?.[0]; if (f) importFile(f); e.target.value = '' }} />
-            <button type="button" onClick={addRow} disabled={rows.length >= MAX_ROWS} className="k-btn !border-[#F0D98A] !bg-[var(--k-cream-3)]">
+            <button type="button" onClick={addRow} disabled={rows.length >= MAX_ROWS} className="k-btn !border-[var(--k-y-line)] !bg-[var(--k-cream-3)]">
               <Plus className="h-4 w-4" aria-hidden="true" /> Add row
             </button>
             <button type="button" onClick={previewAll} disabled={loading !== null || busy !== null} className="k-btn">
@@ -1495,7 +1495,7 @@ function PrelaunchPricingScreen() {
                     {list.map(p2 => (
                       <li key={p2.id} className="flex flex-col overflow-hidden rounded-2xl border border-[var(--k-line-2)] bg-[var(--k-paper)]">
                         <a href={`https://saadaa.in/products/${p2.handle}`} target="_blank" rel="noreferrer"
-                          className="relative block aspect-[3/4] w-full overflow-hidden bg-[#F6F1E7]">
+                          className="relative block aspect-[3/4] w-full overflow-hidden bg-[var(--k-chip-bg)]">
                           {p2.image && <img src={cdnImg(p2.image, 200)} alt={p2.title} className="h-full w-full object-contain" loading="lazy" />}
                           <span className={`absolute left-1.5 top-1.5 rounded-full px-1.5 py-0.5 text-[9px] font-semibold tracking-wide ${p2.status === 'ACTIVE' ? 'bg-[var(--success-bg,#e8f5ee)] text-[var(--success-mid)]' : 'bg-[var(--bg-muted)] text-[var(--text-mid)]'}`}>
                             {p2.status}
