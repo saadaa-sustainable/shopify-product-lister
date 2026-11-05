@@ -541,7 +541,7 @@ html.dark .k-pill--bad { color: #EE8A7F; }
 .gcf:not(.gcf--manual) .gcf-kind, .gcf:not(.gcf--manual) .gcf-code { color: #5F5442; opacity: 1; }
 
 .gc-page { container-type: inline-size; display: flex; flex-direction: column; gap: 20px; }
-.gc-page .k-hero { grid-template-columns: minmax(0, 1fr) minmax(0, 520px); gap: 24px; padding: 28px 32px; border-radius: 26px; background: radial-gradient(110% 140% at 100% 0%, var(--k-cream) 0%, var(--k-cream-2) 38%, var(--k-hero-end) 78%); }
+.gc-page .k-hero { grid-template-columns: minmax(0, 1fr) minmax(0, 520px); gap: 24px; padding: 28px 32px; border-radius: 20px; background: var(--k-cream-2); }
 .gc-page .k-h1 { font-size: 32px; letter-spacing: -.025em; line-height: 1.05; }
 .gc-mono { font-family: var(--k-mono); letter-spacing: .08em; }
 .gc-sum { display: flex; flex-wrap: wrap; gap: 8px 18px; flex-basis: 100%; margin-bottom: 2px; }
@@ -609,7 +609,7 @@ html.dark .k-pill--bad { color: #EE8A7F; }
 .gc-tile { border: 1px solid var(--k-line-2); border-radius: 16px; padding: 14px; display: flex; flex-direction: column; gap: 6px; min-width: 0; }
 .gc-num { font-size: 26px; font-weight: 600; letter-spacing: -.025em; font-variant-numeric: tabular-nums; line-height: 1; }
 .gc-mail { border: 1px solid var(--k-line-2); border-radius: 20px; background: var(--k-paper); overflow: hidden; }
-.gc-mail-body { padding: 22px 18px 24px; display: flex; flex-direction: column; align-items: center; gap: 14px; text-align: center; background: radial-gradient(120% 100% at 50% 0%, var(--k-cream-2), var(--k-paper) 70%); }
+.gc-mail-body { padding: 22px 18px 24px; display: flex; flex-direction: column; align-items: center; gap: 14px; text-align: center; background: var(--k-cream-4); }
 .gc-code { font-family: var(--k-mono); letter-spacing: .08em; font-size: 14px; padding: 9px 14px; border: 1px dashed var(--k-sand); border-radius: 10px; background: var(--k-cream-2); }
 .gc-tbl { width: 100%; border-collapse: collapse; font-size: 12.5px; }
 .gc-tbl th { text-align: left; font-size: 10.5px; letter-spacing: .1em; text-transform: uppercase; color: var(--k-brown); font-weight: 600; padding: 9px 12px; border-bottom: 1px solid var(--k-line-2); background: var(--k-chip-bg); }

@@ -285,7 +285,7 @@ export default function CollectionList({ onOpen, onCreate, onBulkEdit, canCreate
                       <span className="flex flex-col gap-1 px-1 pb-0.5 pt-[10px]">
                         <span className="text-[13.5px] font-semibold leading-[1.3]">{c.title}</span>
                         <span className="flex flex-wrap items-center gap-x-2 gap-y-0.5">
-                          <Status tone={c.isSmart ? 'info' : 'warn'}>{c.isSmart ? 'Smart' : 'Manual'}</Status>
+                          <Status tone="muted">{c.isSmart ? 'Smart' : 'Manual'}</Status>
                           <span className="text-[12px] tabular-nums text-[var(--k-mute)]">{c.productsCount} products</span>
                         </span>
                       </span>
@@ -301,7 +301,7 @@ export default function CollectionList({ onOpen, onCreate, onBulkEdit, canCreate
               <div className="border-b border-[var(--k-line-2)] bg-[var(--k-cream-2)] px-[18px] pb-3 pt-[18px]">
                 <span className="flex flex-wrap items-center gap-2">
                   <span className="k-cap">Collection overview</span>
-                  <span className="ml-auto"><Status tone={focus.isSmart ? 'info' : 'warn'}>{focus.isSmart ? 'Smart' : 'Manual'} · {focus.productsCount} products</Status></span>
+                  <span className="ml-auto"><Status tone="muted">{focus.isSmart ? 'Smart' : 'Manual'} · {focus.productsCount} products</Status></span>
                 </span>
                 <h2 className="k-pt !mt-2 !text-[20px]">{focus.title}</h2>
                 <div className="mt-3 flex flex-wrap gap-2">

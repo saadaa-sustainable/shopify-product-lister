@@ -318,7 +318,7 @@ export default function CollectionDetail({ id, title, onBack }: Props) {
             <div className="flex-1 min-w-0">
               <div className="flex flex-wrap items-center gap-2">
                 <h2 className="font-semibold text-lg leading-tight" style={{ color: 'var(--text)' }}>{collection.title}</h2>
-                <Badge tone="info">{collection.isSmart ? 'Smart' : 'Manual'}</Badge>
+                <Badge>{collection.isSmart ? 'Smart' : 'Manual'}</Badge>
                 <HistoryButton area="collections" subjectId={collection.id} title={`${collection.title} — history`} size="sm" />
               </div>
               <p className="text-xs mt-1 tabular-nums" style={{ color: 'var(--text3)' }}>

@@ -45,7 +45,7 @@ export function Avatar({ m, size = 44, className = '' }: { m: Pick<Member, 'name
 const ROLE_CLS: Record<UserRole, string> = {
   admin: 'bg-[var(--k-inv)] text-[var(--k-y)] border-transparent',
   uploader: 'bg-[var(--k-chip-bg)] text-[var(--k-brown)] border-[var(--k-line-2)]',
-  graphic: 'bg-[color-mix(in_srgb,var(--k-tone-blue)_14%,transparent)] text-[var(--k-tone-blue)] border-transparent',
+  graphic: 'bg-[var(--k-chip-bg)] text-[var(--k-ink-3)] border-[var(--k-line)]',
 }
 
 export function RolePill({ role, size = 'md' }: { role: UserRole; size?: 'sm' | 'md' }) {
