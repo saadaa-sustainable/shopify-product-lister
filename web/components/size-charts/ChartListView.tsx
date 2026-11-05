@@ -70,7 +70,7 @@ function NewChartMenu({ onBlank, onTemplate }: { onBlank: () => void; onTemplate
             <button key={t.id} type="button" role="menuitem" onClick={() => { setOpen(false); onTemplate(t) }}
               className="flex w-full items-start gap-2.5 px-3 py-2 text-left hover:bg-[var(--k-hover)]">
               <LayoutTemplate className="mt-0.5 h-4 w-4 shrink-0 text-[var(--k-mute)]" />
-              <span className="min-w-0"><span className="block text-[13px] font-bold text-[var(--k-ink)]">{t.label}</span><span className="block text-[11.5px] text-[var(--k-mute)]">{t.sizes.split(',').length} sizes · {t.hint}</span></span>
+              <span className="min-w-0"><span className="block text-[13px] font-semibold text-[var(--k-ink)]">{t.label}</span><span className="block text-[11.5px] text-[var(--k-mute)]">{t.sizes.split(',').length} sizes · {t.hint}</span></span>
             </button>
           ))}
         </div>
@@ -110,7 +110,7 @@ function ChartOverview({ chart, viewing, onView, onOpen }: { chart: ChartRow; vi
   const hasTable = chart.sizes.length > 0 && chart.headers.length > 0
   return (
     <aside className="sc-aside k-panel overflow-hidden !p-0" aria-label="Chart overview">
-      <div className="border-b border-[var(--k-line-2)] bg-[radial-gradient(120%_140%_at_0%_0%,var(--k-cream),var(--k-hero-end)_70%)] px-[18px] pb-3 pt-4">
+      <div className="border-b border-[var(--k-line-2)] bg-[var(--k-cream-2)] px-[18px] pb-3 pt-4">
         <span className="flex items-center gap-2">
           <span className="k-cap">Chart overview</span>
           <span className="ml-auto">
@@ -126,10 +126,10 @@ function ChartOverview({ chart, viewing, onView, onOpen }: { chart: ChartRow; vi
       <div className="flex flex-col gap-3 px-[18px] py-3.5">
         <div className="flex items-center gap-2">
           <span className="k-cap">Size chart popup</span>
-          <span className="ml-auto inline-flex rounded-[9px] bg-[var(--k-track)] p-[3px]" role="group" aria-label="Unit">
+          <span className="ml-auto inline-flex rounded-[9px] bg-[var(--k-track)] p-[4px]" role="group" aria-label="Unit">
             {(['IN', 'CM'] as const).map(u => (
               <button key={u} type="button" onClick={() => setUnit(u)} aria-pressed={unit === u}
-                className={`rounded-[7px] px-2.5 py-1 text-[11.5px] font-extrabold ${unit === u ? 'bg-[var(--k-inv)] text-[var(--k-inv-fg)]' : 'text-[var(--k-mute)]'}`}>
+                className={`rounded-[7px] px-2.5 py-1 text-[11.5px] font-semibold ${unit === u ? 'bg-[var(--k-inv)] text-[var(--k-inv-fg)]' : 'text-[var(--k-mute)]'}`}>
                 {u === 'IN' ? 'INCH' : 'CM'}
               </button>
             ))}
@@ -138,7 +138,7 @@ function ChartOverview({ chart, viewing, onView, onOpen }: { chart: ChartRow; vi
         {hasTable
           ? <div className="max-h-[52vh] overflow-y-auto pr-0.5"><SizeRows chart={chart} unit={unit} /></div>
           : <p className="rounded-[14px] border border-dashed border-[var(--k-hero-line)] p-[18px] text-center text-[13px] text-[var(--k-mute)]">No measurements yet — open the chart to add them.</p>}
-        {chart.note && <p className="text-[11.5px] font-bold text-[var(--k-rust)]">{chart.note}</p>}
+        {chart.note && <p className="text-[11.5px] font-semibold text-[var(--k-rust)]">{chart.note}</p>}
         <div className="flex gap-2">
           <button type="button" className="k-btn flex-1" disabled={!hasProducts || viewing} onClick={onView}>{viewing ? <Spinner size={14} /> : null} Assigned products</button>
           <button type="button" className="k-btn k-btn--y flex-1" onClick={onOpen}>{chart.deleted ? 'Restore chart' : 'Edit chart'}</button>
@@ -259,7 +259,7 @@ export function ChartListView(p: Props) {
             {p.selected.size > 0 ? (
               <div className="flex flex-wrap items-center gap-2 bg-[var(--k-cream-3)] px-3 py-2 sm:px-4">
                 <Checkbox aria-label="Clear chart selection" checked onChange={p.onClearSelection} />
-                <span className="text-[13px] font-bold">{p.selected.size} selected</span>
+                <span className="text-[13px] font-semibold">{p.selected.size} selected</span>
                 <span className="mx-1 h-4 w-px bg-[var(--k-line)]" />
                 <button type="button" className="k-btn !min-h-9 !text-[12.5px]" onClick={p.onBulkApply} disabled={!!p.busy}><Copy className="h-3.5 w-3.5" /> Apply rules</button>
                 <button type="button" className="k-btn !min-h-9 !text-[12.5px]" onClick={p.onBulkUnpublish} disabled={!!p.busy}>Unpublish</button>
@@ -290,7 +290,7 @@ export function ChartListView(p: Props) {
                         {/* eslint-disable-next-line @next/next/no-img-element */}
                         {h.image ? <img src={h.image} alt="" className="h-8 w-6 rounded bg-white object-contain" /> : <span className="h-8 w-6 rounded bg-[var(--k-track)]" />}
                         <span className="max-w-[16rem]">{h.title}</span>
-                        <span className={chart ? 'font-bold text-[var(--k-brown)]' : 'text-[var(--k-mute)]'}>
+                        <span className={chart ? 'font-semibold text-[var(--k-brown)]' : 'text-[var(--k-mute)]'}>
                           {chart ? `→ ${chart.name || chart.id}` : '→ no chart'}
                         </span>
                       </button>

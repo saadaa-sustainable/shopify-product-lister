@@ -86,7 +86,7 @@ export function NavRowEditor({ row, busy, onPatch, onUploadImage, onRemove, onCl
                 </label>
               </div>
               {row.badge && (
-                <span className="mt-1.5 inline-block rounded px-1.5 py-0.5 text-[10px] font-bold uppercase"
+                <span className="mt-1.5 inline-block rounded px-1.5 py-0.5 text-[10px] font-semibold uppercase"
                   style={{ background: row.badgeBg || '#06c167', color: row.badgeFg || '#ffffff' }}>{row.badge}</span>
               )}
             </div>

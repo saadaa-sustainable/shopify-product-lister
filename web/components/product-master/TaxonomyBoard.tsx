@@ -150,7 +150,7 @@ export function TaxonomyBoard({ kind, title, hint, linked, overviewField, values
         </span>
         <span className="inline-flex items-center gap-1.5">
           {showStatus && <StatusPill ok={v.is_active} />}
-          <span className="rounded-md bg-[#F0EAD6] px-1.5 py-0.5 text-[10.5px] font-bold text-[#8C5A2B]">{v.code}</span>
+          <span className="rounded-md bg-[#F0EAD6] px-1.5 py-0.5 text-[10.5px] font-semibold text-[#8C5A2B]">{v.code}</span>
         </span>
       </div>
       {overviewField && v.is_active && (
@@ -227,9 +227,9 @@ export function TaxonomyBoard({ kind, title, hint, linked, overviewField, values
       {/* Add form — reason mandatory */}
       {canManage && (
         <div className="hscroll flex flex-wrap items-center gap-2 rounded-[12px] border border-[#E7E2D2] bg-[#FBFAF6] px-3 py-2.5">
-          <span className="text-[11px] font-bold uppercase tracking-[0.06em] text-[#6E695E]">Add value</span>
+          <span className="text-[11px] font-semibold uppercase tracking-[0.06em] text-[#6E695E]">Add value</span>
           <input value={label} onChange={e => setLabel(e.target.value)} placeholder="Name (e.g. Free Size)" disabled={pending} className={`${inputCls} w-[170px]`} />
-          <input value={code} onChange={e => setCode(e.target.value.toUpperCase())} placeholder="CODE" maxLength={4} disabled={pending} className={`${inputCls} w-[70px] font-bold text-[#8C5A2B]`} />
+          <input value={code} onChange={e => setCode(e.target.value.toUpperCase())} placeholder="CODE" maxLength={4} disabled={pending} className={`${inputCls} w-[70px] font-semibold text-[#8C5A2B]`} />
           <input value={reason} onChange={e => setReason(e.target.value)} placeholder="Reason for addition (required)" disabled={pending} className={`${inputCls} flex-1 min-w-[220px]`} />
           <button
             type="button"
@@ -259,8 +259,8 @@ export function TaxonomyBoard({ kind, title, hint, linked, overviewField, values
             ].map(col => (
               <div key={col.key} className="w-[300px] shrink-0 rounded-[12px] border" style={{ borderColor: `${col.accent}55`, background: `${col.accent}0A` }}>
                 <div className="flex items-center justify-between rounded-t-[12px] border-b px-3 py-2" style={{ borderColor: `${col.accent}40`, background: `${col.accent}1F` }}>
-                  <p className="text-[11px] font-bold uppercase tracking-[0.06em]" style={{ color: col.accent }}>{col.key}</p>
-                  <span className="rounded-full px-1.5 py-0.5 text-[10px] font-bold text-white" style={{ background: col.accent }}>{col.items.length}</span>
+                  <p className="text-[11px] font-semibold uppercase tracking-[0.06em]" style={{ color: col.accent }}>{col.key}</p>
+                  <span className="rounded-full px-1.5 py-0.5 text-[10px] font-semibold text-white" style={{ background: col.accent }}>{col.items.length}</span>
                 </div>
                 <div className="flex flex-col gap-2 p-2 max-h-[58vh] overflow-y-auto">
                   {col.items.map(v => <Card key={v.row_id} v={v} />)}
@@ -276,7 +276,7 @@ export function TaxonomyBoard({ kind, title, hint, linked, overviewField, values
             <thead>
               <tr className="border-b border-[#F1ECDE] bg-[#FBFAF6]">
                 {['Value', 'Code', ...(overviewField ? ['Products'] : []), 'Status', 'Added (by · reason)', 'Deactivated (by · reason)', 'Action'].map(h => (
-                  <th key={h} className="px-3 py-2 text-[10.5px] font-bold uppercase tracking-[0.06em] text-[#9A9384] whitespace-nowrap">{h}</th>
+                  <th key={h} className="px-3 py-2 text-[10.5px] font-semibold uppercase tracking-[0.06em] text-[#9A9384] whitespace-nowrap">{h}</th>
                 ))}
               </tr>
             </thead>
@@ -289,7 +289,7 @@ export function TaxonomyBoard({ kind, title, hint, linked, overviewField, values
                       {isErrorValue(v) && <ErrTip text={errorTooltip(v)} />}
                     </span>
                   </td>
-                  <td className="px-3 py-2"><span className="rounded-md bg-[#F0EAD6] px-1.5 py-0.5 text-[10.5px] font-bold text-[#8C5A2B]">{v.code}</span></td>
+                  <td className="px-3 py-2"><span className="rounded-md bg-[#F0EAD6] px-1.5 py-0.5 text-[10.5px] font-semibold text-[#8C5A2B]">{v.code}</span></td>
                   {overviewField && (
                     <td className={`px-3 py-2 text-[12px] ${isErrorValue(v) ? 'font-semibold text-[#B23B3B]' : 'text-[#6B5F58]'}`}>
                       {v.is_active ? (counts.get(v.label) ?? 0) : '—'}

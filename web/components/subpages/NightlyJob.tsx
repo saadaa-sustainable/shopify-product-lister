@@ -27,7 +27,7 @@ export function NightlyJob({ run, className = '' }: { run: LastRun | null; class
       <div className="flex min-w-0 flex-col gap-2">
         <div className="flex items-center gap-2">
           <span className="h-2 w-2 flex-none rounded-full" style={{ background: DOT[tone] }} aria-hidden="true" />
-          <h2 id="nightly-job" className="font-display m-0 text-[21px] font-bold leading-tight tracking-[-.015em]">Nightly job</h2>
+          <h2 id="nightly-job" className="font-display m-0 text-[21px] font-semibold leading-tight tracking-[-.015em]">Nightly job</h2>
         </div>
         <p className="m-0 flex flex-wrap items-baseline gap-x-2 text-sm">
           <span className="font-semibold">{SCHEDULE}</span>

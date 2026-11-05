@@ -116,7 +116,7 @@ export function FilterSheet({ open, onClose, ...props }: {
         <Dialog.Overlay className="animate-fade-in fixed inset-0 z-[60] bg-[rgba(26,23,18,0.42)]" />
         <Dialog.Content className="animate-slide-up fixed inset-x-0 bottom-0 z-[60] flex max-h-[85dvh] flex-col rounded-t-[20px] border-t border-[var(--border-primary)] bg-[var(--bg-white)] pb-[env(safe-area-inset-bottom)] outline-none">
           <div className="flex items-center justify-between gap-3 border-b border-[var(--border-soft)] py-1.5 pl-4 pr-1.5">
-            <Dialog.Title className="font-display m-0 text-base font-bold text-[var(--text-primary)]">Filters</Dialog.Title>
+            <Dialog.Title className="font-display m-0 text-base font-semibold text-[var(--text-primary)]">Filters</Dialog.Title>
             <Dialog.Description className="sr-only">Filter changes by page, person and stage</Dialog.Description>
             <Dialog.Close aria-label="Close filters" className={`flex h-11 w-11 items-center justify-center rounded-lg text-[var(--text-secondary)] ${FOCUS}`}>
               <X className="h-5 w-5" aria-hidden="true" />

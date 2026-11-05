@@ -55,7 +55,7 @@ export default function PublishProgress({
             {phaseMessage || 'Starting…'} &nbsp; Row {doneRows + 1} of {total}
           </p>
         </div>
-        <p className="text-lg font-bold tabular-nums font-mono text-brand-gradient">{pct}%</p>
+        <p className="text-lg font-semibold tabular-nums font-mono text-brand-gradient">{pct}%</p>
       </div>
 
       <div

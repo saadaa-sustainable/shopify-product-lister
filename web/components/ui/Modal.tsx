@@ -54,7 +54,7 @@ export function Modal({ open, onClose, title, children, width = 520 }: ModalProp
           >
             {title ? (
               <DialogPrimitive.Title asChild>
-                <h2 className="font-display pr-12" style={{ fontSize: 'var(--text-xl)', fontWeight: 700, marginBottom: 'var(--space-4)', color: 'var(--text-primary)' }}>
+                <h2 className="font-display pr-12" style={{ fontSize: 'var(--text-xl)', fontWeight: 600, marginBottom: 'var(--space-4)', color: 'var(--text-primary)' }}>
                   {title}
                 </h2>
               </DialogPrimitive.Title>

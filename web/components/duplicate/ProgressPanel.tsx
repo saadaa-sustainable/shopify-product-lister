@@ -33,7 +33,7 @@ export function ProgressPanel({ pct, title, detail, badge, phaseLabels, currentP
       <div className="flex items-center justify-between gap-3">
         <div className="min-w-0">
           <div className="flex items-center gap-2">
-            <p className="text-sm font-bold" style={{ color: 'var(--k-ink)' }}>{title}</p>
+            <p className="text-sm font-semibold" style={{ color: 'var(--k-ink)' }}>{title}</p>
             {badge && (
               <span className="text-xs px-2 py-1 rounded-md font-medium flex-shrink-0" style={{ background: 'var(--brand-tint)', color: 'var(--text-link)' }}>
                 {badge}
@@ -42,7 +42,7 @@ export function ProgressPanel({ pct, title, detail, badge, phaseLabels, currentP
           </div>
           <p className="text-xs mt-0.5" style={{ color: 'var(--text-tertiary)', fontVariantNumeric: 'tabular-nums' }}>{detail}</p>
         </div>
-        <p className="text-lg font-extrabold tabular-nums" style={{ color: 'var(--k-brown)' }}>{pct}%</p>
+        <p className="text-lg font-semibold tabular-nums" style={{ color: 'var(--k-brown)' }}>{pct}%</p>
       </div>
 
       <div className="h-2 rounded-full overflow-hidden" style={{ background: 'var(--k-ring-track)' }}>
@@ -51,7 +51,7 @@ export function ProgressPanel({ pct, title, detail, badge, phaseLabels, currentP
           animate={{ scaleX: pct / 100 }}
           transition={{ duration: 0.3, ease: [0.22, 1, 0.36, 1] }}
           className="h-full w-full origin-left rounded-full"
-          style={{ background: 'linear-gradient(90deg, #F0C61E, #4F7C4D)' }}
+          style={{ background: 'var(--k-brown)' }}
         />
       </div>
 

@@ -84,8 +84,8 @@ export default function Sidebar({ user, current, badges, onClose }: SidebarProps
             सा
           </Link>
           <div className="k-rail-fade flex min-w-0 flex-1 flex-col gap-[2px]">
-            <span className="truncate text-[15px] font-extrabold tracking-[-0.01em]">Saadaa Lister</span>
-            <span className="text-[10px] font-extrabold tracking-[0.16em] text-[var(--k-brown)]">SHOPIFY OPS</span>
+            <span className="truncate text-[15px] font-semibold tracking-[-0.01em]">Saadaa Lister</span>
+            <span className="text-[10px] font-semibold tracking-[0.16em] text-[var(--k-brown)]">SHOPIFY OPS</span>
           </div>
           {onClose && (
             <button type="button" aria-label="Close menu" onClick={onClose} className="k-icon-btn md:hidden">
@@ -138,7 +138,7 @@ export default function Sidebar({ user, current, badges, onClose }: SidebarProps
           <div className="flex items-center gap-[10px] py-[12px] pl-5 pr-4">
             <span className="k-avatar h-8 w-8 text-[11.5px]" aria-hidden>{initialsOf(user.name)}</span>
             <div className="k-rail-fade flex min-w-0 flex-1 flex-col gap-[1px]">
-              <span className="truncate text-[13.5px] font-bold">{user.name}</span>
+              <span className="truncate text-[13.5px] font-semibold">{user.name}</span>
               <span className="truncate text-[12px] capitalize text-[var(--k-mute)]">{user.role}</span>
             </div>
             <button type="button" onClick={signOut} title="Sign out" aria-label="Sign out" className="k-rail-fade k-icon-btn focus-visible:outline-none focus-visible:ring-2 focus-visible:ring-[var(--ring)]">

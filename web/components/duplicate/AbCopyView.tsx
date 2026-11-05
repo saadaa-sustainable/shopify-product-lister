@@ -23,7 +23,7 @@ const STEPS: [string, string][] = [
 const SHOWN_REMOVED = 9
 const CHANNELS_B = AB_PUBLICATIONS.map(p => p.name).join(', ')
 const rupees = (p: string) => (p ? `₹${Number(p).toLocaleString('en-IN')}` : '—')
-const lbl = 'absolute whitespace-nowrap rounded-[8px] border border-[var(--k-line-2)] bg-[var(--k-paper)] px-[7px] py-[2px] font-[family-name:var(--k-mono)] text-[10.5px] text-[var(--k-brown)]'
+const lbl = 'absolute whitespace-nowrap rounded-[8px] border border-[var(--k-line-2)] bg-[var(--k-paper)] px-[8px] py-[2px] font-[family-name:var(--k-mono)] text-[10.5px] text-[var(--k-brown)]'
 
 /** Hero art: the original product photo (A, live) and its dashed hidden copy (B, PDP v2). */
 export function AbArt({ image, title }: { image: string; title: string }) {
@@ -61,7 +61,7 @@ function ProductCard({ p, on, onToggle }: { p: AbProduct; on: boolean; onToggle:
         {/* eslint-disable-next-line @next/next/no-img-element */}
         {p.image ? <img src={cdnImg(p.image, 360)} alt={p.title} className="block aspect-[3/4] w-full rounded-[14px] object-cover" /> : <span className="block aspect-[3/4] w-full rounded-[14px] bg-[var(--k-chip-bg)]" />}
         {done
-          ? <span className="absolute right-2 top-2 rounded-full border border-[var(--k-line-2)] bg-[var(--k-paper)] px-2 py-1 text-[11px] font-extrabold text-[var(--k-green)]">Copy exists</span>
+          ? <span className="absolute right-2 top-2 rounded-full border border-[var(--k-line-2)] bg-[var(--k-paper)] px-2 py-1 text-[11px] font-semibold text-[var(--k-green)]">Copy exists</span>
           : (
             <button
               type="button" onClick={onToggle} aria-pressed={on} aria-label={`${on ? 'Unselect' : 'Select'} ${p.title}`}
@@ -73,7 +73,7 @@ function ProductCard({ p, on, onToggle }: { p: AbProduct; on: boolean; onToggle:
       </div>
       <div className="flex min-w-0 flex-col gap-1 px-1">
         <span className="flex flex-wrap items-center gap-1.5">{p.code && <IdChip>{p.code}</IdChip>}<Status tone={p.status === 'ACTIVE' ? 'ok' : 'muted'}>{p.status === 'ACTIVE' ? 'Active' : p.status.charAt(0) + p.status.slice(1).toLowerCase()}</Status></span>
-        <span className="text-[14px] font-extrabold leading-[1.3] max-sm:text-[13px]">{p.title}</span>
+        <span className="text-[14px] font-semibold leading-[1.3] max-sm:text-[13px]">{p.title}</span>
         <span className="text-[12.5px] tabular-nums text-[var(--k-ink-3)]"><b className="text-[var(--k-ink)]">{rupees(p.price)}</b> · {p.stock.toLocaleString('en-IN')} in stock</span>
         <span className="truncate font-[family-name:var(--k-mono)] text-[11px] text-[var(--k-brown)]" title={`/products/${abHandle(p.handle)}`}>B · /products/{abHandle(p.handle)}</span>
       </div>
@@ -83,9 +83,9 @@ function ProductCard({ p, on, onToggle }: { p: AbProduct; on: boolean; onToggle:
             <span key={`${s.n}-${j}`} className="flex min-w-0 flex-col items-center gap-0.5" title={`${s.n}: ${s.q}`}>
               <span className="font-[family-name:var(--k-mono)] text-[10px] text-[var(--k-ink-2)] max-sm:hidden">{s.q}</span>
               <span className="flex h-[30px] w-full items-end overflow-hidden rounded-[6px] bg-[var(--k-chip-bg)]">
-                <span className="k-grow block w-full" style={{ height: `${Math.max(8, Math.round((s.q / max) * 100))}%`, background: 'linear-gradient(180deg, #F0C61E, #C9A882)', animationDelay: `${j * 60}ms` }} />
+                <span className="k-grow block w-full" style={{ height: `${Math.max(8, Math.round((s.q / max) * 100))}%`, background: 'var(--k-y)', animationDelay: `${j * 60}ms` }} />
               </span>
-              <span className="text-[10px] font-extrabold">{s.n}</span>
+              <span className="text-[10px] font-semibold">{s.n}</span>
             </span>
           ))}
         </div>
@@ -249,7 +249,7 @@ export function AbCopyView({ onHero }: { onHero: (p: { image: string | null; tit
           <div className="flex items-center gap-[10px]">
             <span className="k-cap">{products.length} product{products.length === 1 ? '' : 's'} · one A/B pair each</span>
             <span className="h-px flex-1 bg-[var(--k-line-3)]" />
-            <span className="text-[12.5px] font-bold tabular-nums">{n} selected</span>
+            <span className="text-[12.5px] font-semibold tabular-nums">{n} selected</span>
           </div>
           <CompareCard />
           <div className="grid grid-cols-2 gap-3 lg:grid-cols-3 lg:gap-4">
@@ -284,7 +284,7 @@ export function AbCopyView({ onHero }: { onHero: (p: { image: string | null; tit
           <ol className="m-0 flex list-none flex-col gap-2 p-0">
             {STEPS.map(([t, d], i) => (
               <li key={t} className="grid grid-cols-[26px_minmax(0,1fr)] items-start gap-[10px]">
-                <span className="inline-flex h-[26px] w-[26px] items-center justify-center rounded-full border-[1.5px] border-[var(--k-y-line)] bg-[var(--k-cream-3)] text-[11.5px] font-extrabold">{i + 1}</span>
+                <span className="inline-flex h-[26px] w-[26px] items-center justify-center rounded-full border-[1.5px] border-[var(--k-y-line)] bg-[var(--k-cream-3)] text-[11.5px] font-semibold">{i + 1}</span>
                 <span className="flex flex-col gap-0.5 text-[13px]"><b>{t}</b><span className="text-[12px] text-[var(--k-mute)]">{d}</span></span>
               </li>
             ))}
@@ -295,7 +295,7 @@ export function AbCopyView({ onHero }: { onHero: (p: { image: string | null; tit
 
       {failed.length > 0 && (
         <div role="alert" className="space-y-1 rounded-[14px] px-4 py-3 text-sm" style={{ background: 'var(--error-bg)', color: 'var(--error-text)' }}>
-          <p className="font-bold">{failed.length} not created</p>
+          <p className="font-semibold">{failed.length} not created</p>
           <ul className="list-inside list-disc text-xs">{failed.map(r => <li key={r.gid}>{r.title}: {r.errors.join('; ')}</li>)}</ul>
         </div>
       )}
@@ -334,8 +334,8 @@ export function AbCopyView({ onHero }: { onHero: (p: { image: string | null; tit
 
       {n > 0 && (
         <div className="sticky bottom-4 z-10 mx-auto flex w-fit max-w-full items-center gap-[14px] rounded-[16px] border border-[var(--k-line-hover)] bg-[var(--k-paper)] py-2 pl-[18px] pr-2 shadow-[0_18px_36px_-18px_rgba(140,90,43,.55)]">
-          <span className="whitespace-nowrap text-[14px] font-bold">
-            <span className="mr-1.5 inline-flex h-6 min-w-6 items-center justify-center rounded-full bg-[#161513] px-1.5 font-extrabold text-[#F0C61E]">{n}</span>
+          <span className="whitespace-nowrap text-[14px] font-semibold">
+            <span className="mr-1.5 inline-flex h-6 min-w-6 items-center justify-center rounded-full bg-[#161513] px-1.5 font-semibold text-[#F0C61E]">{n}</span>
             selected
           </span>
           <button type="button" onClick={() => setSelected(new Set())} className="k-btn !border-transparent">Clear</button>

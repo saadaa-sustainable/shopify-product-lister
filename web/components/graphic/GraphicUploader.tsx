@@ -407,7 +407,7 @@ export default function GraphicUploader() {
             <span className="relative block w-full">
               {/* eslint-disable-next-line @next/next/no-img-element */}
               <img src={cdnImg(img.url, 96)} alt="" className="g2-photo aspect-[3/4] w-full" style={i === 1 ? { borderColor: '#F0C61E', boxShadow: '0 22px 34px -18px rgba(140,90,43,.75)' } : undefined} />
-              <span className="absolute left-1.5 top-1.5 inline-flex h-5 min-w-5 items-center justify-center rounded-full bg-[#161513] px-1 text-[11px] font-extrabold text-[#FFFDF9]">{i + 1}</span>
+              <span className="absolute left-1.5 top-1.5 inline-flex h-5 min-w-5 items-center justify-center rounded-full bg-[#161513] px-1 text-[11px] font-semibold text-[#FFFDF9]">{i + 1}</span>
             </span>
             <span className="g2-lbl max-w-full truncate !text-[9.5px]">{fileStem(img.url)}</span>
           </div>
@@ -467,7 +467,7 @@ export default function GraphicUploader() {
               <span className="text-xs sm:text-sm flex-1" style={{ color: 'var(--text)' }}>Image deleted</span>
               <button
                 onClick={() => undoDelete(toast.id)}
-                className="text-xs sm:text-sm font-bold transition hover:opacity-70 active:scale-[0.97] flex-shrink-0"
+                className="text-xs sm:text-sm font-semibold transition hover:opacity-70 active:scale-[0.97] flex-shrink-0"
                 style={{ color: 'var(--text-link)' }}
               >
                 Undo

@@ -114,7 +114,7 @@ export function Drilldown({ spec, onClose }: { spec: DrillSpec; onClose: () => v
       <div className="flex max-h-[92dvh] w-full flex-col overflow-hidden rounded-t-[18px] bg-[#FCFBF7] shadow-[0_12px_48px_rgba(40,36,28,0.35)] sm:max-h-[86vh] sm:max-w-5xl sm:rounded-[18px]">
         <div className="flex items-start justify-between gap-3 border-b border-[#EFE7D8] bg-white px-4 py-3.5 sm:px-5">
           <div className="min-w-0">
-            <h2 className="text-[15px] font-bold tracking-[-0.01em] text-[#161513]">{spec.title}</h2>
+            <h2 className="text-[15px] font-semibold tracking-[-0.01em] text-[#161513]">{spec.title}</h2>
             <p className="mt-0.5 text-[11px] text-[#9A9384]">
               {filtered.length.toLocaleString('en-IN')} of {spec.rows.length.toLocaleString('en-IN')} rows · matches this KPI definition
             </p>
@@ -179,7 +179,7 @@ export function Drilldown({ spec, onClose }: { spec: DrillSpec; onClose: () => v
                 <tr className="bg-[#F5F1E6]">
                   {spec.columns.map(col => (
                     <th key={col.key} style={{ minWidth: col.width ?? 120 }}
-                      className={`whitespace-nowrap border-b border-[#E7E2D2] px-3 py-2 text-[10px] font-bold uppercase tracking-[0.05em] text-[#6E695E] ${col.align === 'right' ? 'text-right' : 'text-left'}`}>
+                      className={`whitespace-nowrap border-b border-[#E7E2D2] px-3 py-2 text-[10px] font-semibold uppercase tracking-[0.05em] text-[#6E695E] ${col.align === 'right' ? 'text-right' : 'text-left'}`}>
                       {col.label}
                     </th>
                   ))}
@@ -192,7 +192,7 @@ export function Drilldown({ spec, onClose }: { spec: DrillSpec; onClose: () => v
                       const value = row[col.key]
                       return (
                         <td key={col.key}
-                          className={`whitespace-nowrap px-3 py-1.5 ${col.align === 'right' ? 'text-right tabular-nums' : 'text-left'} ${value === true ? 'font-bold text-[#2E7D52]' : value === false ? 'text-[#C9C2AE]' : 'text-[#161513]'}`}>
+                          className={`whitespace-nowrap px-3 py-1.5 ${col.align === 'right' ? 'text-right tabular-nums' : 'text-left'} ${value === true ? 'font-semibold text-[#2E7D52]' : value === false ? 'text-[#C9C2AE]' : 'text-[#161513]'}`}>
                           {cellText(value)}
                         </td>
                       )

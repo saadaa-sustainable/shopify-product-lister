@@ -43,7 +43,7 @@ export function GoogleSignIn() {
         )}
       </div>
       <a href="/api/auth/google"
-        className="inline-flex min-h-[50px] w-full items-center justify-center gap-2.5 rounded-[14px] border border-[var(--k-inv)] bg-[var(--k-inv)] px-4 text-[15px] font-bold text-[var(--k-inv-fg)] no-underline transition-shadow hover:text-[var(--k-inv-fg)] hover:shadow-[0_10px_24px_-12px_rgba(22,21,19,.6)] focus-visible:outline-none focus-visible:ring-2 focus-visible:ring-[var(--k-y-line)] focus-visible:ring-offset-2">
+        className="inline-flex min-h-[50px] w-full items-center justify-center gap-2.5 rounded-[14px] border border-[var(--k-inv)] bg-[var(--k-inv)] px-4 text-[15px] font-semibold text-[var(--k-inv-fg)] no-underline transition-shadow hover:text-[var(--k-inv-fg)] hover:shadow-[0_10px_24px_-12px_rgba(22,21,19,.6)] focus-visible:outline-none focus-visible:ring-2 focus-visible:ring-[var(--k-y-line)] focus-visible:ring-offset-2">
         <span className="grid h-[22px] w-[22px] place-items-center rounded-full bg-white"><GoogleGlyph /></span><span>Continue with Google</span>
       </a>
     </div>

@@ -117,7 +117,7 @@ export function ColorLaunchView({
 
       {ncResult && (
         <div className="space-y-2">
-          <div className="flex items-start gap-2 rounded-[14px] px-4 py-3 text-sm font-bold tabular-nums" style={{ background: 'color-mix(in srgb, var(--k-green) 14%, var(--k-paper))', color: 'var(--k-green)' }}>
+          <div className="flex items-start gap-2 rounded-[14px] px-4 py-3 text-sm font-semibold tabular-nums" style={{ background: 'color-mix(in srgb, var(--k-green) 14%, var(--k-paper))', color: 'var(--k-green)' }}>
             <Check className="mt-0.5 h-4 w-4 flex-shrink-0" aria-hidden="true" />
             <span>
               Created {ncResult.success} product(s) as draft.
@@ -141,7 +141,7 @@ export function ColorLaunchView({
             <span className="k-cap">{products.length} product{products.length === 1 ? '' : 's'}{tagPrefix ? ` · ${tagPrefix}` : ''}</span>
             <span className="h-px flex-1 bg-[var(--k-line-3)]" />
             <button type="button" onClick={onToggleSelectAll} aria-pressed={allOn} className="k-btn">{allOn ? 'Clear all' : 'Select all'}</button>
-            <span className="text-[12.5px] font-bold tabular-nums">{ncSelected.size} selected</span>
+            <span className="text-[12.5px] font-semibold tabular-nums">{ncSelected.size} selected</span>
             <button type="button" onClick={onToggleShowColorForm} disabled={!ncSelected.size} aria-expanded={showColorForm} className={`k-btn ${ncSelected.size ? 'k-btn--y' : ''}`}>
               {showColorForm ? 'Hide colours' : `Add colours (${ncSelected.size} product${ncSelected.size === 1 ? '' : 's'})`}
             </button>
@@ -177,12 +177,12 @@ export function ColorLaunchView({
                   <div className="flex flex-wrap items-end gap-[10px]">
                     <span className="relative h-[42px] w-[42px] flex-none rounded-[12px] border-[1.5px] border-dashed border-[var(--k-line-hover)]"
                       style={swatch ? { background: swatch, borderStyle: 'solid', borderColor: 'rgba(22,21,19,.25)' } : { background: 'repeating-linear-gradient(45deg, var(--k-paper) 0 6px, var(--k-track) 6px 12px)' }}>
-                      <span className="absolute -left-1.5 -top-1.5 inline-flex h-5 w-5 items-center justify-center rounded-full bg-[#161513] text-[10px] font-extrabold text-[#F0C61E]">{rowIdx + 1}</span>
+                      <span className="absolute -left-1.5 -top-1.5 inline-flex h-5 w-5 items-center justify-center rounded-full bg-[#161513] text-[10px] font-semibold text-[#F0C61E]">{rowIdx + 1}</span>
                     </span>
 
                     {/* Colour name — searches the colours already on file, each with its swatch,
                         and takes a brand-new name just as happily. */}
-                    <label className="flex min-w-0 flex-col gap-[5px]" style={{ flex: '1 1 180px' }}>
+                    <label className="flex min-w-0 flex-col gap-[4px]" style={{ flex: '1 1 180px' }}>
                       {label('Colour name')}
                       <ColorCombobox
                         value={row.colorName}
@@ -200,7 +200,7 @@ export function ColorLaunchView({
 
                     {/* RGB value — filled from the colour library when the name is one we
                         already sell, and editable either way. */}
-                    <label className="relative flex min-w-0 flex-col gap-[5px]" style={{ flex: '1 1 130px' }}>
+                    <label className="relative flex min-w-0 flex-col gap-[4px]" style={{ flex: '1 1 130px' }}>
                       {label('Value')}
                       <input
                         type="text"
@@ -216,14 +216,14 @@ export function ColorLaunchView({
                         title={row.valueAuto ? 'Taken from a colour the shop already uses — edit to override' : undefined}
                       />
                       {row.valueAuto && (
-                        <span className="pointer-events-none absolute bottom-[12px] right-2 rounded px-1 py-0.5 text-[9px] font-bold uppercase tracking-wide"
+                        <span className="pointer-events-none absolute bottom-[12px] right-2 rounded px-1 py-0.5 text-[9px] font-semibold uppercase tracking-wide"
                           style={{ background: 'color-mix(in srgb, var(--k-green) 14%, var(--k-paper))', color: 'var(--k-green)' }}>
                           auto
                         </span>
                       )}
                     </label>
 
-                    <label className="flex min-w-0 flex-col gap-[5px]" style={{ flex: '0 1 90px' }}>
+                    <label className="flex min-w-0 flex-col gap-[4px]" style={{ flex: '0 1 90px' }}>
                       {label('SKU suffix')}
                       <input
                         type="text"
@@ -240,7 +240,7 @@ export function ColorLaunchView({
                     </label>
 
                     {/* Colour-family tag (guessed, overridable) */}
-                    <label className="flex min-w-0 flex-col gap-[5px]" style={{ flex: '1 1 130px' }}>
+                    <label className="flex min-w-0 flex-col gap-[4px]" style={{ flex: '1 1 130px' }}>
                       {label('Colour family')}
                       <select
                         value={row.group ?? ''}
@@ -293,7 +293,7 @@ export function ColorLaunchView({
                               background: isEditing ? 'var(--k-cream-3)' : 'var(--k-paper)',
                             }}
                           >
-                            <span className="w-7 flex-shrink-0 text-center text-xs font-extrabold text-[var(--k-brown)]">{size}</span>
+                            <span className="w-7 flex-shrink-0 text-center text-xs font-semibold text-[var(--k-brown)]">{size}</span>
                             {isEditing ? (
                               <input
                                 autoFocus

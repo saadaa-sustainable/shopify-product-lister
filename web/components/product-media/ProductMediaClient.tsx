@@ -357,7 +357,7 @@ export default function ProductMediaClient({ data, isAdmin }: { data: WebsiteMed
                 {!photos.length && <p className="pm-empty">No photos match.</p>}
                 {photos.length > limit && <button type="button" className="pm-more" onClick={() => setLimit((n) => n + PAGE * 2)}>Show more ({photos.length - limit} left)</button>}
                 <div className="pm-bar">
-                  <span style={{ fontSize: 12.5, fontWeight: 700 }}>{selected.length ? `${selected.length} selected` : `All ${photos.length} in view`}</span>
+                  <span style={{ fontSize: 12.5, fontWeight: 600 }}>{selected.length ? `${selected.length} selected` : `All ${photos.length} in view`}</span>
                   <button type="button" className="k-btn" onClick={() => copyAll('name')}>Copy names</button>
                   <button type="button" className="k-btn" onClick={() => copyAll('cdn')}>Copy CDN</button>
                   <button type="button" className="k-btn" onClick={() => copyAll('drive')}>Copy Drive</button>

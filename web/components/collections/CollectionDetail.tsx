@@ -317,7 +317,7 @@ export default function CollectionDetail({ id, title, onBack }: Props) {
 
             <div className="flex-1 min-w-0">
               <div className="flex flex-wrap items-center gap-2">
-                <h2 className="font-bold text-lg leading-tight" style={{ color: 'var(--text)' }}>{collection.title}</h2>
+                <h2 className="font-semibold text-lg leading-tight" style={{ color: 'var(--text)' }}>{collection.title}</h2>
                 <Badge tone="info">{collection.isSmart ? 'Smart' : 'Manual'}</Badge>
                 <HistoryButton area="collections" subjectId={collection.id} title={`${collection.title} — history`} size="sm" />
               </div>
@@ -361,7 +361,7 @@ export default function CollectionDetail({ id, title, onBack }: Props) {
           {/* Metafields: banners first, then content | linked */}
           <div className="rounded-2xl border p-4 sm:p-6" style={cardStyle}>
             <div className="flex items-baseline justify-between mb-5">
-              <h3 className="font-bold text-base" style={{ color: 'var(--text)' }}>Metafields</h3>
+              <h3 className="font-semibold text-base" style={{ color: 'var(--text)' }}>Metafields</h3>
               {changed.length > 0 && <Badge tone="warning">{changed.length} unsaved</Badge>}
             </div>
             <MetafieldEditor fields={fields} previews={previews} refLabels={refLabels} collectionTitle={collection.title} changedKeys={changedKeys} onFieldChange={onFieldChange} onPreviews={p => setPreviews(prev => ({ ...prev, ...p }))} />
@@ -370,7 +370,7 @@ export default function CollectionDetail({ id, title, onBack }: Props) {
           {/* Products: first 12 (two rows on desktop), expandable, Active/Draft filter */}
           <div className="rounded-2xl border p-4 sm:p-5" style={cardStyle}>
             <div className="flex flex-wrap items-center gap-2 mb-3">
-              <h3 className="text-xs font-bold uppercase tracking-wider" style={{ color: 'var(--text2)' }}>Products</h3>
+              <h3 className="text-xs font-semibold uppercase tracking-wider" style={{ color: 'var(--text2)' }}>Products</h3>
               <span className="text-xs tabular-nums" style={{ color: 'var(--text3)' }}>
                 {collection.productsCount} total{collection.productsCount > products.length ? `, first ${products.length} loaded` : ''}
               </span>
@@ -404,7 +404,7 @@ export default function CollectionDetail({ id, title, onBack }: Props) {
                       href={`https://admin.shopify.com/store/${ADMIN_STORE}/products/${numericId(p.id)}`}
                       target="_blank"
                       rel="noreferrer"
-                      className="group flex flex-col rounded-xl border overflow-hidden transition-[box-shadow,transform] duration-200 hover:-translate-y-0.5 hover:shadow-md focus-visible:outline-none focus-visible:ring-2 focus-visible:ring-[var(--ring)]"
+                      className="group flex flex-col rounded-xl border overflow-hidden transition-[box-shadow,transform] duration-200 hover:shadow-md focus-visible:outline-none focus-visible:ring-2 focus-visible:ring-[var(--ring)]"
                       style={{ background: 'var(--surface)', borderColor: 'var(--border)' }}
                       title={`${p.title} — open in Shopify`}
                     >
@@ -415,7 +415,7 @@ export default function CollectionDetail({ id, title, onBack }: Props) {
                         ) : (
                           <div className="w-full h-full flex items-center justify-center text-xs" style={{ color: 'var(--text3)' }}>No image</div>
                         )}
-                        <span className="absolute top-2 left-2 min-w-6 h-6 px-1.5 rounded-md flex items-center justify-center text-[11px] font-bold tabular-nums" style={{ background: 'rgba(0,0,0,0.6)', color: '#fff' }} aria-label={`Position ${pos}`}>
+                        <span className="absolute top-2 left-2 min-w-6 h-6 px-1.5 rounded-md flex items-center justify-center text-[11px] font-semibold tabular-nums" style={{ background: 'rgba(0,0,0,0.6)', color: '#fff' }} aria-label={`Position ${pos}`}>
                           {pos}
                         </span>
                       </div>

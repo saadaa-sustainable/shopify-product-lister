@@ -38,7 +38,7 @@ function ago(t: number | null): string {
 
 const CARD = 'rounded-2xl border bg-[var(--bg-white)] border-[var(--border-primary)]'
 /** Every section heading on the page uses this one size. */
-const H2 = 'font-display m-0 text-[21px] font-bold leading-tight tracking-[-.015em]'
+const H2 = 'font-display m-0 text-[21px] font-semibold leading-tight tracking-[-.015em]'
 const FOCUS = 'focus-visible:outline-none focus-visible:ring-2 focus-visible:ring-[var(--ring)]'
 
 // ── Hero ─────────────────────────────────────────────────────────────────────────────────────
@@ -60,28 +60,25 @@ function Hero({ pages, onPreview, onSync, busy }: { pages: PageSummary[]; onPrev
     [colours.toLocaleString('en-IN'), 'colours ranked'],
     [NEXT_SYNC, 'next sync'],
   ]
-  const btn = `inline-flex h-10 w-full items-center justify-center gap-2 rounded-[10px] px-4 text-sm font-semibold transition-[transform,background-color,opacity] active:scale-[.98] disabled:opacity-50 @min-[480px]:w-auto ${FOCUS} focus-visible:ring-offset-2`
 
   return (
     <section className={`grid overflow-hidden ${CARD} @min-[768px]:grid-cols-[minmax(0,1fr)_300px] @min-[1100px]:grid-cols-[minmax(0,1fr)_340px]`}>
       <div className="flex min-w-0 flex-col justify-center gap-4 p-5 @min-[768px]:p-7">
         <div className="flex flex-col gap-1.5">
-          <div className="flex items-center gap-2 text-[11px] font-semibold uppercase tracking-[.14em]" style={{ color: 'var(--text-link)' }}>
+          <div className="flex items-center gap-2 text-[11px] font-semibold uppercase tracking-[.14em]" style={{ color: 'var(--k-brown)' }}>
             <span className="h-1.5 w-1.5 rounded-full" style={{ background: 'var(--success-mid)' }} aria-hidden="true" />
             Storefront · nightly sync
           </div>
-          <h1 className="font-display m-0 text-[30px] font-bold leading-[1.05] tracking-[-.03em] @min-[768px]:text-[34px]">Shop All sub-pages</h1>
+          <h1 className="font-display m-0 text-[30px] font-semibold leading-[1.05] tracking-[-.03em] @min-[768px]:text-[34px]">Shop All sub-pages</h1>
           <p className="m-0 text-[15px] leading-snug" style={{ color: 'var(--text-secondary)' }}>
             Category pages ranked by 30-day sales and live stock — refreshed every night at {NEXT_SYNC}.
           </p>
         </div>
         <div className="flex flex-col gap-2 @min-[480px]:flex-row">
-          <button type="button" onClick={onPreview} disabled={!pages.length} className={btn}
-            style={{ background: 'var(--text-primary)', color: 'var(--bg-white)' }}>
+          <button type="button" onClick={onPreview} disabled={!pages.length} className="k-btn disabled:opacity-50">
             <Smartphone className="h-4 w-4" aria-hidden="true" /> Preview tonight’s sync
           </button>
-          <button type="button" onClick={onSync} disabled={busy || !pages.length} className={`${btn} hover:bg-[var(--brand-hover)]`}
-            style={{ background: 'var(--brand-primary)', color: 'var(--primary-foreground)' }}>
+          <button type="button" onClick={onSync} disabled={busy || !pages.length} className="k-btn k-btn--y disabled:opacity-50">
             <RefreshCw className={busy ? 'spin h-4 w-4' : 'h-4 w-4'} aria-hidden="true" /> Sync now
           </button>
         </div>
@@ -90,7 +87,7 @@ function Hero({ pages, onPreview, onSync, busy }: { pages: PageSummary[]; onPrev
             <div key={l} className={`flex items-baseline justify-between gap-2 py-1.5 @min-[480px]:justify-start @min-[480px]:py-0 @min-[480px]:pr-5 ${i ? 'border-t @min-[480px]:border-l @min-[480px]:border-t-0 @min-[480px]:pl-5' : ''}`}
               style={{ borderColor: 'var(--border-soft)' }}>
               <dt className="text-xs" style={{ color: 'var(--text-tertiary)' }}>{l}</dt>
-              <dd className="font-display m-0 text-[21px] font-bold tracking-[-.02em] @min-[480px]:order-first">{v}</dd>
+              <dd className="font-display m-0 text-[21px] font-semibold tracking-[-.02em] @min-[480px]:order-first">{v}</dd>
             </div>
           ))}
         </dl>
@@ -161,7 +158,7 @@ function PageCard({ p, diff, checking, onPreview, index }: { p: PageSummary; dif
       </div>
       <div className="flex flex-col gap-3 px-5 pb-4 pt-4">
         <div className="flex min-w-0 flex-col gap-0.5">
-          <h3 className="font-display m-0 truncate text-lg font-bold tracking-[-.015em]">{p.title}</h3>
+          <h3 className="font-display m-0 truncate text-lg font-semibold tracking-[-.015em]">{p.title}</h3>
           <span className="text-[13px]" style={{ color: 'var(--text-tertiary)' }}>
             {p.count.toLocaleString('en-IN')} colours · Women {p.womenCount} · Men {p.menCount}
           </span>
@@ -232,7 +229,7 @@ function HowItWorks() {
       <ol className="m-0 flex list-none flex-col gap-3 p-0 text-sm leading-normal" style={{ color: 'var(--text-secondary)' }}>
         {RULES.map((r, i) => (
           <li key={r.title} className="flex gap-2.5">
-            <span className="inline-flex h-[22px] w-[22px] flex-none items-center justify-center rounded-md text-xs font-bold" style={{ background: 'var(--brand-tint)', color: 'var(--text-link)' }}>{i + 1}</span>
+            <span className="inline-flex h-[22px] w-[22px] flex-none items-center justify-center rounded-md text-xs font-semibold" style={{ background: 'var(--brand-tint)', color: 'var(--text-link)' }}>{i + 1}</span>
             <span className="min-w-0"><b className="font-semibold" style={{ color: 'var(--text-primary)' }}>{r.title}.</b> {r.body}</span>
           </li>
         ))}
@@ -273,7 +270,7 @@ function HistoryLine({ r }: { r: HistoryRow }) {
 function HistoryTimeline({ history, pages }: { history: SnapshotPush[]; pages: number }) {
   const [all, setAll] = useState(false)
   const shown = all ? history : history.slice(0, 5)
-  const avatar = 'inline-flex h-6 w-6 flex-none items-center justify-center rounded-full text-[10px] font-bold @min-[480px]:h-7 @min-[480px]:w-7 @min-[480px]:text-[11px]'
+  const avatar = 'inline-flex h-6 w-6 flex-none items-center justify-center rounded-full text-[10px] font-semibold @min-[480px]:h-7 @min-[480px]:w-7 @min-[480px]:text-[11px]'
   return (
     <section id="sync-history" className={`flex min-w-0 scroll-mt-6 flex-col gap-4 p-5 @min-[768px]:p-6 ${CARD}`}>
       <div className="flex flex-wrap items-baseline justify-between gap-x-3 gap-y-1">
@@ -417,7 +414,7 @@ export default function SubpagesPage() {
         <p className="text-sm" style={{ color: 'var(--text-secondary)' }}>
           Rebuilds each page from the live catalogue and writes the changed ones to the live theme — the same thing the nightly job does at {NEXT_SYNC}.
         </p>
-        <p className="mt-3 text-sm font-bold" style={{ color: 'var(--warning-text)' }}>{CONFIRM}</p>
+        <p className="mt-3 text-sm font-semibold" style={{ color: 'var(--warning-text)' }}>{CONFIRM}</p>
         <div className="mt-4 flex justify-end gap-2">
           <Button variant="secondary" size="sm" className="min-h-11" onClick={() => setAsking(false)} disabled={syncing}>Cancel</Button>
           <Button size="sm" className="min-h-11" loading={syncing} disabled={syncing} onClick={() => void sync()}>Confirm</Button>

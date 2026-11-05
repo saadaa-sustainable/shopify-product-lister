@@ -104,7 +104,7 @@ export function WeekBars({ weeks, compact }: { weeks: { start: string; count: nu
   const H = compact ? 16 : 30
   const last = weeks.length - 1
   return (
-    <div className={`flex items-end ${compact ? 'gap-[3px]' : 'gap-[5px]'}`} style={{ height: H }} onMouseLeave={() => setHover(null)}
+    <div className={`flex items-end ${compact ? 'gap-[4px]' : 'gap-[4px]'}`} style={{ height: H }} onMouseLeave={() => setHover(null)}
       role="img" aria-label={`Changes per week over the last 12 weeks: ${weeks.map(w => w.count).join(', ')}`}>
       {weeks.map((w, i) => (
         <span key={w.start} className="cl-bar block rounded-[2px]" onMouseEnter={() => setHover(i)}

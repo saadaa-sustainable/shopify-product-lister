@@ -152,7 +152,7 @@ export default function CreateCollectionForm({ onBack, onCreated }: Props) {
           >
             <ArrowLeft className="h-5 w-5" aria-hidden="true" />
           </button>
-          <h2 className="truncate text-xl font-bold tracking-tight" style={{ color: 'var(--text)' }}>
+          <h2 className="truncate text-xl font-semibold tracking-tight" style={{ color: 'var(--text)' }}>
             New collection
           </h2>
         </div>
@@ -233,7 +233,7 @@ export default function CreateCollectionForm({ onBack, onCreated }: Props) {
 
         <section className="solid-card p-4 lg:col-start-2 lg:row-start-1" aria-labelledby="collection-products-title">
           <div className="flex items-center justify-between gap-3">
-            <h3 id="collection-products-title" className="flex items-center gap-2 text-base font-bold" style={{ color: 'var(--text)' }}>
+            <h3 id="collection-products-title" className="flex items-center gap-2 text-base font-semibold" style={{ color: 'var(--text)' }}>
               <Tag className="h-5 w-5" aria-hidden="true" />
               Products
             </h3>
@@ -265,7 +265,7 @@ export default function CreateCollectionForm({ onBack, onCreated }: Props) {
         <section data-collection-products className="solid-card overflow-hidden lg:col-start-1 lg:row-start-2">
           <header className="flex items-center justify-between gap-3 border-b px-4 py-3.5 sm:px-5" style={{ borderColor: 'var(--border)' }}>
             <div className="flex items-center gap-2">
-              <h3 className="text-base font-bold" style={{ color: 'var(--text)' }}>Collection items</h3>
+              <h3 className="text-base font-semibold" style={{ color: 'var(--text)' }}>Collection items</h3>
               {mode === 'manual' ? (
                 <span className="rounded-lg px-2 py-1 text-xs tabular-nums" style={{ background: 'var(--bg-muted)', color: 'var(--text2)' }}>{products.length}</span>
               ) : smartPreview.status === 'ready' ? (

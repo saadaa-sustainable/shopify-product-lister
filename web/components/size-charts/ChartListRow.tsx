@@ -45,7 +45,7 @@ export function ChartListRow({ chart: c, selected, viewing, busy, overlaps, onTo
       <div className="min-w-0">
         <div className="flex min-w-0 flex-wrap items-center gap-x-2 gap-y-1">
           <button type="button" onClick={e => { e.stopPropagation(); onOpen() }}
-            className="min-w-0 text-left text-[14.5px] font-extrabold leading-snug text-[var(--k-ink)] focus-visible:outline-2 focus-visible:outline-[var(--k-y-line)]">
+            className="min-w-0 text-left text-[14.5px] font-semibold leading-snug text-[var(--k-ink)] focus-visible:outline-2 focus-visible:outline-[var(--k-y-line)]">
             {c.name || <span className="text-[var(--k-mute)]">Unnamed chart</span>}
           </button>
           {c.hasDraft && (
@@ -68,7 +68,7 @@ export function ChartListRow({ chart: c, selected, viewing, busy, overlaps, onTo
 
         <div className="mt-1 flex flex-wrap items-center gap-1.5">
           {c.rules.length > 1 && (
-            <span className="rounded-md border border-[var(--border-mid)] bg-[var(--bg-white)] px-1.5 py-0.5 text-[10.5px] font-bold uppercase tracking-wide text-[var(--text-mid)]">
+            <span className="rounded-md border border-[var(--border-mid)] bg-[var(--bg-white)] px-1.5 py-0.5 text-[10.5px] font-semibold uppercase tracking-wide text-[var(--text-mid)]">
               {c.match === 'all' ? 'all' : 'any'}
             </span>
           )}
@@ -81,7 +81,7 @@ export function ChartListRow({ chart: c, selected, viewing, busy, overlaps, onTo
 
         <div className="mt-1.5 flex flex-wrap items-center gap-x-3 gap-y-1 text-[12px] text-[var(--k-ink-3)]">
           <span className="k-st tabular-nums" style={{ color: hasProducts ? 'var(--k-green)' : 'var(--k-mute)' }}>
-            {plural(c.products, 'product')}{c.productsDraft > 0 && <span className="font-bold text-[#B57514]"> +{c.productsDraft} draft</span>}
+            {plural(c.products, 'product')}{c.productsDraft > 0 && <span className="font-semibold text-[#B57514]"> +{c.productsDraft} draft</span>}
           </span>
           {c.sizes.length > 0 && <span className="hidden truncate font-mono text-[11px] text-[var(--k-mute)] sm:inline">{orderSizes(c.sizes).join(' · ')}</span>}
           {when && <span className="text-[var(--k-mute-2)]">{when}</span>}

@@ -412,7 +412,7 @@ function Step({
   return (
     <section className="flex gap-3 px-4 py-4 sm:px-5 sm:py-5">
       <span
-        className={`mt-0.5 flex h-6 w-6 flex-none items-center justify-center rounded-full border text-[11.5px] font-bold transition-colors ${
+        className={`mt-0.5 flex h-6 w-6 flex-none items-center justify-center rounded-full border text-[11.5px] font-semibold transition-colors ${
           done
             ? 'border-[var(--success-bg)] bg-[var(--success-bg)] text-[var(--success-text)]'
             : 'border-[var(--border-mid)] bg-[var(--bg-white)] text-[var(--text-tertiary)]'

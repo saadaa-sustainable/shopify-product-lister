@@ -601,7 +601,7 @@ export default function StepUploadShopify() {
             return (
               <div key={p.code} className="rounded-xl border px-4 py-3" style={{ borderColor: 'var(--border-primary)', background: 'var(--bg-white)' }}>
                 <div className="mb-2 flex items-center gap-2">
-                  <span className="font-mono text-sm font-bold" style={{ color: 'var(--text-primary)' }}>{p.code}</span>
+                  <span className="font-mono text-sm font-semibold" style={{ color: 'var(--text-primary)' }}>{p.code}</span>
                   <span className="text-xs tabular-nums" style={{ color: 'var(--text-tertiary)' }}>
                     {items.length ? `${items.length} products` : ''}{p.newIds.length ? ` · ${p.newIds.length} new` : ''}
                   </span>
@@ -619,7 +619,7 @@ export default function StepUploadShopify() {
                         <span className="w-5 shrink-0 text-right tabular-nums" style={{ color: 'var(--text-tertiary)' }}>{i + 1}.</span>
                         <span className="min-w-0 truncate" style={{ color: 'var(--text-primary)' }}>{it.title}</span>
                         {p.newIds.includes(it.id) && (
-                          <span className="rounded-full px-1.5 py-px text-[10px] font-bold" style={{ background: 'var(--brand-tint)', color: 'var(--text-link)' }}>new</span>
+                          <span className="rounded-full px-1.5 py-px text-[10px] font-semibold" style={{ background: 'var(--brand-tint)', color: 'var(--text-link)' }}>new</span>
                         )}
                         {it.status === 'DRAFT' && <span className="text-[10px]" style={{ color: 'var(--text-tertiary)' }}>draft</span>}
                       </li>

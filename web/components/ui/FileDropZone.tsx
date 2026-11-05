@@ -38,7 +38,7 @@ export default function FileDropZone({
       className={cn(
         'k-panel k-hl relative flex flex-1 cursor-pointer flex-col items-center justify-center gap-3 px-5 py-8 text-center',
         'border-[1.5px] border-dashed transition-[border-color,background-color] duration-150',
-        'bg-[radial-gradient(120%_140%_at_50%_0%,var(--k-cream-3),var(--k-cream-4)_70%)]',
+        'bg-[var(--k-cream-4)]',
         'focus-within:ring-2 focus-within:ring-[var(--ring)] focus-within:ring-offset-2',
         dragging ? 'border-[var(--k-y-line)]' : 'border-[var(--k-line-hover)] hover:border-[var(--k-y-line)]',
       )}

@@ -19,7 +19,7 @@ function Head({ icon, title, sub, onClose }: { icon: React.ReactNode; title: str
     <div className="-mx-6 -mt-6 mb-4 flex items-center gap-2 border-b border-[var(--border-soft)] px-6 py-3.5 pr-14">
       <div className="flex min-w-0 items-center gap-2">
         <span className="text-[var(--text-secondary)]">{icon}</span>
-        <h2 className="truncate font-display text-[17px] font-bold text-[var(--text-primary)]">{title}</h2>
+        <h2 className="truncate font-display text-[17px] font-semibold text-[var(--text-primary)]">{title}</h2>
         {sub && <span className="hidden truncate text-[13px] text-[var(--text-tertiary)] sm:inline">{sub}</span>}
       </div>
     </div>
@@ -29,12 +29,12 @@ function Head({ icon, title, sub, onClose }: { icon: React.ReactNode; title: str
 /** The preview card at the top of both modals — what the member row will look like. */
 function Preview({ m, role }: { m: Pick<Member, 'name' | 'email' | 'picture' | 'lastLogin'>; role: UserRole }) {
   return (
-    <div className="mb-4 flex items-center gap-3 rounded-xl border border-[var(--border-primary)] bg-gradient-to-br from-[var(--bg-page-alt)] to-[var(--bg-white)] p-4">
+    <div className="mb-4 flex items-center gap-3 rounded-xl border border-[var(--border-primary)] bg-[var(--bg-white)] p-4">
       {m.email
         ? <Avatar m={m} size={52} />
-        : <span className="flex h-[52px] w-[52px] shrink-0 items-center justify-center rounded-xl bg-[var(--accent-violet)] text-xl font-bold text-white">?</span>}
+        : <span className="flex h-[52px] w-[52px] shrink-0 items-center justify-center rounded-xl bg-[var(--accent-violet)] text-xl font-semibold text-white">?</span>}
       <div className="min-w-0">
-        <div className="truncate text-[15px] font-bold text-[var(--text-primary)]">{m.name || 'New member'}</div>
+        <div className="truncate text-[15px] font-semibold text-[var(--text-primary)]">{m.name || 'New member'}</div>
         <div className="truncate text-[12.5px] text-[var(--text-tertiary)]">{m.email || 'Pending email'}</div>
         <div className="mt-1.5"><RolePill role={role} size="sm" /></div>
       </div>

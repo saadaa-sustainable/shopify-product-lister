@@ -82,7 +82,7 @@ export default function SagunOrders({ rows, counts, programName }: { rows: Sagun
                     <td>{chip(r)}</td>
                     <td>{dateTimeText(r.createdAt)}</td>
                     <td>{r.customer ?? '–'}{r.city && <div className="sub">{title(r.city)}</div>}</td>
-                    <td className="font-extrabold">{inr(r.value)}{r.discount > 0 && <div className="sub">−{inr(r.discount)} {r.discountLabel}</div>}</td>
+                    <td className="font-semibold">{inr(r.value)}{r.discount > 0 && <div className="sub">−{inr(r.discount)} {r.discountLabel}</div>}</td>
                     <td><BadgeChip b={paymentBadge(r.financial, r.gateways)} /></td>
                     <td><BadgeChip b={fulfilmentBadge(r.fulfillment)} /></td>
                     <td>{r.items} item{r.items === 1 ? '' : 's'}<div className="sub">{r.itemNames}</div></td>
@@ -111,8 +111,8 @@ function JourneyRow({ r, chip, sel, onClick }: { r: SagunRow; chip: React.ReactN
   const line = (i: number) => 'gc-line' + (r.steps[i] ? ' on' : '')
   return (
     <div className={sel ? 'gc-row gc-click sel' : 'gc-row gc-click'} onClick={onClick}>
-      <span className="flex min-w-0 flex-col gap-[3px]"><span className="self-start">{chip}</span><span className="text-[12px] text-[var(--k-mute)]">{dayText(r.createdAt, false)}{r.city && ` · ${title(r.city)}`}</span></span>
-      <span className="gc-hide font-bold tabular-nums">{inr(r.value)}</span>
+      <span className="flex min-w-0 flex-col gap-[4px]"><span className="self-start">{chip}</span><span className="text-[12px] text-[var(--k-mute)]">{dayText(r.createdAt, false)}{r.city && ` · ${title(r.city)}`}</span></span>
+      <span className="gc-hide font-semibold tabular-nums">{inr(r.value)}</span>
       <span className="gc-track gc-hide" role="img" aria-label={STEP_NAMES.filter((_, i) => r.steps[i]).join(', ') || 'No step reached'}>
         <span className={dot(0)} /><span className={line(1)} /><span className={dot(1)} /><span className={line(2)} /><span className={dot(2)} /><span className={line(3)} /><span className={dot(3)} />
       </span>

@@ -232,7 +232,7 @@ export default function CustomerTaggerPage() {
           <div key={h.title} className={`k-panel k-hl flex gap-3 !p-3 sm:!p-4 ${i === 2 ? 'col-span-2 sm:col-span-1' : ''}`}>
             <span className="k-chip hidden sm:inline-flex"><Glyph kind={h.glyph} size={22} /></span>
             <span className="flex min-w-0 flex-col gap-1">
-              <span className="flex items-center gap-2 text-[14.5px] font-extrabold"><span className="sm:hidden"><Glyph kind={h.glyph} size={18} /></span>{h.title}</span>
+              <span className="flex items-center gap-2 text-[14.5px] font-semibold"><span className="sm:hidden"><Glyph kind={h.glyph} size={18} /></span>{h.title}</span>
               <span className="text-[13px] leading-[1.45] text-[var(--k-ink-3)]">{h.text}</span>
               {h.title === 'Format' && <span className="mt-1 flex flex-wrap gap-1.5"><IdChip>total_orders - 5</IdChip><IdChip>zone - North</IdChip></span>}
             </span>
@@ -249,7 +249,7 @@ export default function CustomerTaggerPage() {
             {filters.map(rule => (
               <div key={rule.id} className="flex flex-col gap-2 rounded-[14px] border border-[var(--k-line-2)] bg-[var(--k-cream-4)] p-2.5">
                 <div className="flex gap-2">
-                  <select value={rule.field} onChange={e => updateRule(rule.id, { field: e.target.value as CustomerFilterField })} aria-label="Filter field" className="k-field min-w-0 flex-1 !font-bold">
+                  <select value={rule.field} onChange={e => updateRule(rule.id, { field: e.target.value as CustomerFilterField })} aria-label="Filter field" className="k-field min-w-0 flex-1 !font-semibold">
                     {FIELDS.map(f => <option key={f.value} value={f.value}>{f.label}</option>)}
                   </select>
                   <select value={rule.operator} onChange={e => updateRule(rule.id, { operator: e.target.value as CustomerFilterOperator })} aria-label="Filter operator" className="k-field min-w-0 flex-1">
@@ -297,15 +297,15 @@ export default function CustomerTaggerPage() {
                       aria-pressed={on}
                       className={`flex min-h-[44px] items-center gap-3 rounded-[14px] border p-3 text-left transition-colors ${on ? 'border-[var(--k-y-line)] bg-[var(--k-cream-3)] shadow-[0_0_0_3px_var(--k-halo)]' : 'border-[var(--k-line-2)] bg-[var(--k-cream-4)] hover:border-[var(--k-line-hover)]'}`}
                     >
-                      <span className="inline-flex h-9 w-9 flex-none items-center justify-center rounded-full bg-[var(--k-inv)] text-[12px] font-extrabold text-[var(--k-y)]">{initials(c)}</span>
+                      <span className="inline-flex h-9 w-9 flex-none items-center justify-center rounded-full bg-[var(--k-inv)] text-[12px] font-semibold text-[var(--k-y)]">{initials(c)}</span>
                       <span className="flex min-w-0 flex-1 flex-col gap-0.5">
-                        <span className="text-[13.5px] font-extrabold">{c.firstName} {c.lastName}</span>
+                        <span className="text-[13.5px] font-semibold">{c.firstName} {c.lastName}</span>
                         <span className="truncate text-[12px] text-[var(--k-mute)]">{c.email}</span>
                         <span className="text-[12px] text-[var(--k-mute)]" style={{ fontVariantNumeric: 'tabular-nums' }}>
                           {c.ordersCount} orders · {spend(c)}{c.defaultAddress && ` · ${c.defaultAddress.city}`}
                         </span>
                       </span>
-                      <span className="flex-none text-[12.5px] font-extrabold text-[var(--k-brown)]">Compute →</span>
+                      <span className="flex-none text-[12.5px] font-semibold text-[var(--k-brown)]">Compute →</span>
                     </motion.button>
                   )
                 })}
@@ -358,14 +358,14 @@ export default function CustomerTaggerPage() {
               <div className="columns-2 gap-2.5 lg:columns-3">
                 {Object.entries(groupedProperties).map(([group, props]) => (
                   <motion.div key={group} variants={stagger.item} className="mb-2.5 flex min-w-0 break-inside-avoid flex-col gap-2 rounded-[14px] border border-[var(--k-line-2)] bg-[var(--k-cream-4)] p-3">
-                    <span className="flex items-center gap-[7px]">
+                    <span className="flex items-center gap-[8px]">
                       <span className="h-2 w-2 flex-none rounded-full" style={{ background: GROUP_TONE[group] ?? 'var(--k-sand)' }} />
                       <span className="k-cap !text-[var(--k-ink-2)]">{group}</span>
-                      <span className="ml-auto text-[11px] font-extrabold text-[var(--k-green)]" style={{ fontVariantNumeric: 'tabular-nums' }}>{props.length}</span>
+                      <span className="ml-auto text-[11px] font-semibold text-[var(--k-green)]" style={{ fontVariantNumeric: 'tabular-nums' }}>{props.length}</span>
                     </span>
                     {props.map(prop => (
                       <span key={prop.name} className="flex min-w-0 flex-col gap-1">
-                        <span className="text-[12.5px] font-bold leading-tight [overflow-wrap:anywhere]">{prop.name}<span className="font-normal text-[var(--k-mute)]"> · {prop.source}</span></span>
+                        <span className="text-[12.5px] font-semibold leading-tight [overflow-wrap:anywhere]">{prop.name}<span className="font-normal text-[var(--k-mute)]"> · {prop.source}</span></span>
                         <code className="k-id inline-block max-w-full self-start !whitespace-normal [overflow-wrap:anywhere]">{prop.tag}</code>
                       </span>
                     ))}
@@ -376,7 +376,7 @@ export default function CustomerTaggerPage() {
               <motion.div variants={stagger.item} className="flex flex-col gap-2.5 border-t border-[var(--k-line-2)] pt-3.5">
                 <div className="flex flex-wrap items-center gap-2.5">
                   <span className="flex flex-col">
-                    <span className="text-[14px] font-extrabold">New tags</span>
+                    <span className="text-[14px] font-semibold">New tags</span>
                     <span className="text-[12.5px] text-[var(--k-mute)]" style={{ fontVariantNumeric: 'tabular-nums' }}>{tagPreview.newTags.length} to add · previewed here before anything is written</span>
                   </span>
                   {tagPreview.newTags.length > 0 && (
@@ -438,20 +438,20 @@ function FlowArt() {
     <div
       role="img"
       aria-label="Order history feeds seven property groups, which produce the new tags"
-      className="grid w-full items-center rounded-[18px] border border-dashed border-[var(--k-hero-line)] bg-[radial-gradient(120%_140%_at_50%_0%,var(--k-cream-3),var(--k-cream-4)_70%)] p-3 [grid-template-columns:64px_16px_minmax(0,1fr)_16px_58px] sm:p-4 sm:[grid-template-columns:92px_28px_minmax(0,1fr)_28px_80px]"
+      className="grid w-full items-center rounded-[18px] border border-dashed border-[var(--k-hero-line)] bg-[var(--k-cream-4)] p-3 [grid-template-columns:64px_16px_minmax(0,1fr)_16px_58px] sm:p-4 sm:[grid-template-columns:92px_28px_minmax(0,1fr)_28px_80px]"
     >
-      <span className="flex h-[52px] items-center justify-center rounded-[14px] border border-[var(--k-line)] bg-[var(--k-paper)] text-center text-[10px] font-extrabold leading-[1.3] tracking-[.08em] text-[var(--k-brown)]">ORDER<br />HISTORY</span>
+      <span className="flex h-[52px] items-center justify-center rounded-[14px] border border-[var(--k-line)] bg-[var(--k-paper)] text-center text-[10px] font-semibold leading-[1.3] tracking-[.08em] text-[var(--k-brown)]">ORDER<br />HISTORY</span>
       <span className="h-0 border-t-[1.5px] border-dotted border-[var(--k-sand)]" />
-      <span className="flex min-w-0 flex-col gap-[5px]">
+      <span className="flex min-w-0 flex-col gap-[4px]">
         {Object.entries(GROUP_TONE).map(([g, tone]) => (
-          <span key={g} className="flex h-[22px] items-center gap-[7px] overflow-hidden whitespace-nowrap rounded-[11px] border border-[var(--k-line)] bg-[var(--k-paper)] px-2.5 text-[9.5px] font-extrabold tracking-[.06em] text-[var(--k-ink-2)]">
+          <span key={g} className="flex h-[22px] items-center gap-[8px] overflow-hidden whitespace-nowrap rounded-[11px] border border-[var(--k-line)] bg-[var(--k-paper)] px-2.5 text-[9.5px] font-semibold tracking-[.06em] text-[var(--k-ink-2)]">
             <span className="h-[7px] w-[7px] flex-none rounded-full" style={{ background: tone }} />
             {g.replace('PURCHASE PREFERENCES', 'PURCHASE PREFS')}
           </span>
         ))}
       </span>
       <span className="h-0 border-t-[1.5px] border-dotted border-[var(--k-sand)]" />
-      <span className="flex h-[52px] items-center justify-center rounded-[14px] border border-[#D9B113] bg-[#F0C61E] text-center text-[10px] font-extrabold leading-[1.3] tracking-[.08em] text-[#161513]">NEW<br />TAGS</span>
+      <span className="flex h-[52px] items-center justify-center rounded-[14px] border border-[#D9B113] bg-[#F0C61E] text-center text-[10px] font-semibold leading-[1.3] tracking-[.08em] text-[#161513]">NEW<br />TAGS</span>
     </div>
   )
 }

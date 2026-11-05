@@ -176,7 +176,7 @@ export default function LifetimeCustomers({ version = 0, onEdit, onSent }: { ver
             {f.fresh && live && sent > 0 && page && <div className="text-[12.5px] text-[var(--k-mute)]">{n(page.total)} match, less {n(sent)} already sent</div>}
           </div>
           <div>If every one got {inr(value)}: <b>{count === null ? '…' : cardsTotal(count, value)}</b> in gift cards</div>
-          <div className="text-[13px] font-bold text-[#8A6A2A]">Sends go out in batches of up to {BATCH_CAP}</div>
+          <div className="text-[13px] font-semibold text-[#8A6A2A]">Sends go out in batches of up to {BATCH_CAP}</div>
         </div>
       </section>
 
@@ -211,7 +211,7 @@ export default function LifetimeCustomers({ version = 0, onEdit, onSent }: { ver
                     <button type="button" className="gc-lt-name" aria-haspopup="dialog" onClick={e => openDrawer(r, e.currentTarget)}>{r.name}</button>
                     {r.city && <div className="sub">{r.city}</div>}
                   </td>
-                  <td className="font-bold">{r.orders}</td>
+                  <td className="font-semibold">{r.orders}</td>
                   <td>
                     <div className="flex items-center gap-2.5">
                       <b className="min-w-[68px]">{inr(Math.round(r.spent))}</b>
@@ -324,7 +324,7 @@ function CustomerDrawer({ open, row, opener, value, blocked, range, today, onClo
                 <svg width="16" height="16" viewBox="0 0 16 16" fill="none" stroke="currentColor" strokeWidth="1.8" strokeLinecap="round" aria-hidden="true"><path d="M3 3l10 10M13 3L3 13" /></svg>
               </Dialog.Close>
             </div>
-            <Dialog.Title className="m-0 mt-1.5 text-[26px] font-extrabold tracking-[-.4px]">{row.name}</Dialog.Title>
+            <Dialog.Title className="m-0 mt-1.5 text-[26px] font-semibold tracking-[-.4px]">{row.name}</Dialog.Title>
             <div className="mt-1 text-[14px] text-[var(--k-mute)]">{meta}</div>
             <div className="gc-lt-tiles">
               <div><span className="lbl !text-[10px]">{range ? 'Orders in period' : 'Orders'}</span><b>{orders}</b></div>
@@ -364,11 +364,11 @@ function CustomerDrawer({ open, row, opener, value, blocked, range, today, onClo
                           <td><div className="items" title={o.items.join(', ')}>{o.items.join(', ') || '–'}</div></td>
                           <td><BadgeChip b={paymentBadge(o.financial, o.gateways)} /></td>
                           <td><BadgeChip b={o.skip ? { text: SKIP_TEXT[o.skip], tone: 'grey' } : fulfilmentBadge(o.fulfillment)} /></td>
-                          <td className="amt !text-right font-bold">{inr(o.total)}{!o.skip && o.refunded > 0 && <div className="sub">−{inr(o.refunded)} refunded</div>}</td>
+                          <td className="amt !text-right font-semibold">{inr(o.total)}{!o.skip && o.refunded > 0 && <div className="sub">−{inr(o.refunded)} refunded</div>}</td>
                         </tr>
                       ))}
                     </tbody>
-                    <tfoot><tr><td colSpan={5}>{counted.length} order{counted.length === 1 ? '' : 's'}{left ? ` · ${left} not counted` : ''}</td><td className="!text-right !font-extrabold">{inr(sum)}</td></tr></tfoot>
+                    <tfoot><tr><td colSpan={5}>{counted.length} order{counted.length === 1 ? '' : 's'}{left ? ` · ${left} not counted` : ''}</td><td className="!text-right !font-semibold">{inr(sum)}</td></tr></tfoot>
                   </table>
                 </div>
                 <div className="mt-2.5 flex flex-col gap-1 text-[12.5px] text-[var(--k-mute-2)]">
@@ -449,7 +449,7 @@ function SendDialog({ rows, value, validDays, blocked, period, onClose, onDone }
           <div className="min-w-0 flex-[1_1_520px]">
             <div className="px-7 pb-2 pt-[26px]">
               <div className="lbl">Send gift cards</div>
-              <Dialog.Title className="m-0 mt-2 text-[26px] font-extrabold tracking-[-.4px]">
+              <Dialog.Title className="m-0 mt-2 text-[26px] font-semibold tracking-[-.4px]">
                 {phase === 'done' ? `${tally.issued} gift card${tally.issued === 1 ? '' : 's'} sent` : `Send ${send.length} gift card${send.length === 1 ? '' : 's'} of ${inr(value)}?`}
               </Dialog.Title>
               <div className="mt-1.5 text-[14.5px] leading-[1.5] text-[var(--k-ink-3)]">
@@ -506,22 +506,22 @@ function SendDialog({ rows, value, validDays, blocked, period, onClose, onDone }
             <div className="mb-2.5 text-[12.5px] text-[#4A4640]">Subject: <b className="text-[#161513]">{SUBJECT}</b></div>
             <div className="gc-lt-mail">
               <div className="flex items-center justify-between bg-[#161513] px-[18px] py-3.5">
-                <span className="text-[12px] font-bold tracking-[.06em] text-white">सादा | SAADAA</span>
-                <span className="text-[9px] font-bold tracking-[.16em] text-[#E4CB7E]">GIFT CARD</span>
+                <span className="text-[12px] font-semibold tracking-[.06em] text-white">सादा | SAADAA</span>
+                <span className="text-[9px] font-semibold tracking-[.16em] text-[#E4CB7E]">GIFT CARD</span>
               </div>
               <div className="bg-[#FFFBEE] px-[18px] pb-1.5 pt-5 text-center">
                 <div className="text-[12px] text-[#6E695E]">Hi {to ? firstName(to.name) : 'there'},</div>
-                <div className="mt-1 text-[18px] font-extrabold tracking-[-.3px]">{SUBJECT}</div>
+                <div className="mt-1 text-[18px] font-semibold tracking-[-.3px]">{SUBJECT}</div>
                 <div className="mt-1.5 text-[12px] leading-[1.45] text-[#4A4640]">A thank-you for shopping with us. Here is {inr(value)} for your next order.</div>
                 <div className="flex justify-center px-2.5 pb-3.5 pt-4">
                   <CardFace size={12} value={inr(value)} name={CARD_NAME} code="•••• XXXX" validity={expiry ? `Till ${expiry}` : 'No expiry'} />
                 </div>
               </div>
               <div className="px-[18px] pb-[18px] pt-3.5 text-center">
-                <div className="text-[9.5px] font-bold tracking-[.12em] text-[#8C5A2B]">YOUR GIFT CARD CODE</div>
+                <div className="text-[9.5px] font-semibold tracking-[.12em] text-[#8C5A2B]">YOUR GIFT CARD CODE</div>
                 <div className="mt-1.5 inline-block rounded-[10px] border border-dashed border-[#C9A882] bg-[#FFFBEE] px-3 py-2 gc-mono text-[13px]">XXXX XXXX XXXX XXXX</div>
                 <div className="mt-2 text-[11px] text-[#6E695E]">Enter it in the Gift Card box at checkout{validDays ? ` · valid ${validDays} days` : ''}</div>
-                <div className="mt-3 inline-block rounded-[10px] bg-[#E4CB7E] px-5 py-[9px] text-[12.5px] font-extrabold text-[#2E281F]">Shop now</div>
+                <div className="mt-3 inline-block rounded-[10px] bg-[#E4CB7E] px-5 py-[8px] text-[12.5px] font-semibold text-[#2E281F]">Shop now</div>
               </div>
               <div className="border-t border-[#F3EAD3] px-[18px] pb-3.5 pt-2.5 text-center text-[10.5px] text-[#8A847A]">Questions? Reply to this email or write to us on WhatsApp.</div>
             </div>

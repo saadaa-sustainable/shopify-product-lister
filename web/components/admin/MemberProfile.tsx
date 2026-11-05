@@ -82,7 +82,7 @@ export function MemberProfile({ initial, currentEmail, mailOk }: { initial: Memb
             ['Permissions', `${m.pages}/${m.pagesTotal} pages`],
           ].map(([k, val]) => (
             <div key={k as string} className="min-w-0 rounded-[14px] border border-[var(--k-line-2)] bg-[var(--k-cream-4)] px-3 py-2.5">
-              <dt className="k-cap">{k}</dt><dd className="m-0 text-[14px] font-extrabold [overflow-wrap:anywhere]">{val}</dd>
+              <dt className="k-cap">{k}</dt><dd className="m-0 text-[14px] font-semibold [overflow-wrap:anywhere]">{val}</dd>
             </div>
           ))}
         </dl>

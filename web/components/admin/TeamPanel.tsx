@@ -18,7 +18,7 @@ import { RolesMatrix } from './RolesMatrix'
 import { Avatar, RolePill, StatusPill, ActivityBar, ago, fmtDate, initials, avatarColor, DAY } from './member-ui'
 import { InviteModal, EditModal, RemoveModal, type InviteValues, type EditValues } from './MemberModals'
 
-const SELECT = 'k-field !w-auto min-w-0 flex-[1_1_140px] cursor-pointer !text-[13.5px] font-bold sm:flex-none'
+const SELECT = 'k-field !w-auto min-w-0 flex-[1_1_140px] cursor-pointer !text-[13.5px] font-semibold sm:flex-none'
 
 /** Team & access — modelled on the Creator Hub user panel so every Saadaa tool reads the same.
  *  The sheet is the source of truth; Google proves identity; this decides who is on the list. */
@@ -201,13 +201,13 @@ export function TeamPanel({ currentEmail }: { currentEmail: string }) {
                   <Link href={`/admin/users/${encodeURIComponent(m.email)}`} className="flex min-w-0 items-center gap-2.5 text-[var(--k-ink)] no-underline hover:text-[var(--k-ink)]">
                     <Avatar m={m} size={44} className="max-sm:!h-9 max-sm:!w-9" />
                     <span className="flex min-w-0 flex-col items-start gap-1">
-                      <span className="text-[14px] font-extrabold leading-tight [overflow-wrap:anywhere]">{m.name || 'Unnamed'}{you(m)}</span>
+                      <span className="text-[14px] font-semibold leading-tight [overflow-wrap:anywhere]">{m.name || 'Unnamed'}{you(m)}</span>
                       <RolePill role={m.role} size="sm" />
                     </span>
                   </Link>
                   <span className="truncate text-[12px] text-[var(--k-mute)]" title={m.email}>{m.email}</span>
                   <span className="flex flex-wrap items-center justify-between gap-x-2 gap-y-1"><StatusPill m={m} size="sm" /><span className="text-[12px] text-[var(--k-mute)]" title={m.lastLogin}>{ago(m.lastLogin)}</span></span>
-                  <span className="flex items-center gap-2 text-[11.5px] font-bold text-[var(--k-ink-3)]">
+                  <span className="flex items-center gap-2 text-[11.5px] font-semibold text-[var(--k-ink-3)]">
                     <ActivityBar count={m.logins30} width={64} /><span className="hidden sm:inline">sign-ins · 30 d</span>
                   </span>
                   <span className="hidden text-[12px] text-[var(--k-mute)] sm:block">Joined {fmtDate(m.addedAt)}{m.invitedBy && ` · by ${m.invitedBy}`}</span>
@@ -219,9 +219,9 @@ export function TeamPanel({ currentEmail }: { currentEmail: string }) {
                 </div>
               ))}
               {stats.pending > 0 && status !== 'pending' && !q && !role && !active && (
-                <div className="flex flex-col justify-center gap-2 rounded-[20px] border-[1.5px] border-dashed border-[var(--k-line-hover)] bg-[radial-gradient(120%_140%_at_50%_0%,var(--k-cream-3),var(--k-cream-4)_70%)] p-4">
-                  <span className="text-[26px] font-extrabold leading-none">{stats.pending}</span>
-                  <span className="text-[13px] font-bold">invite{stats.pending === 1 ? '' : 's'} waiting for a first sign-in</span>
+                <div className="flex flex-col justify-center gap-2 rounded-[20px] border-[1.5px] border-dashed border-[var(--k-line-hover)] bg-[var(--k-cream-4)] p-4">
+                  <span className="text-[26px] font-semibold leading-none">{stats.pending}</span>
+                  <span className="text-[13px] font-semibold">invite{stats.pending === 1 ? '' : 's'} waiting for a first sign-in</span>
                   <button type="button" className="k-btn self-start !min-h-[36px] text-[12.5px] [@media(pointer:coarse)]:!min-h-[44px]" onClick={() => setStatus('pending')}>Show them</button>
                 </div>
               )}
@@ -243,7 +243,7 @@ export function TeamPanel({ currentEmail }: { currentEmail: string }) {
                         <td className="px-4 py-3">
                           <Link href={`/admin/users/${encodeURIComponent(m.email)}`} className="flex items-center gap-3 text-[var(--k-ink)] hover:text-[var(--k-ink)]">
                             <Avatar m={m} size={40} />
-                            <span className="min-w-0"><span className="block text-[14px] font-extrabold">{m.name || 'Unnamed'}{you(m)}</span><span className="block truncate text-[12px] text-[var(--k-mute)]">{m.email}</span></span>
+                            <span className="min-w-0"><span className="block text-[14px] font-semibold">{m.name || 'Unnamed'}{you(m)}</span><span className="block truncate text-[12px] text-[var(--k-mute)]">{m.email}</span></span>
                           </Link>
                         </td>
                         <td className="px-4 py-3"><RolePill role={m.role} /></td>
@@ -330,8 +330,8 @@ function MemberRing({ members, active, pending }: { members: Member[]; active: n
         })}
       </svg>
       <span className="col-start-1 row-start-1 flex flex-col items-center justify-center gap-0.5 self-center justify-self-center">
-        <span className="text-[30px] font-extrabold leading-none">{members.length}</span>
-        <span className="whitespace-nowrap text-[11px] font-bold text-[var(--k-ink-3)]">{active} active · {pending} invited</span>
+        <span className="text-[30px] font-semibold leading-none">{members.length}</span>
+        <span className="whitespace-nowrap text-[11px] font-semibold text-[var(--k-ink-3)]">{active} active · {pending} invited</span>
       </span>
     </div>
   )

@@ -80,7 +80,7 @@ export function TagOverview({ label, codeChip, kindTitle, groups, loading = fals
         <div className="flex items-center justify-between gap-3 border-b border-[#F1ECDE] px-5 py-4">
           <div>
             <p className="text-[15px] font-semibold text-[#161513] leading-tight">
-              {label} <span className="rounded-md bg-[#F0EAD6] px-1.5 py-0.5 text-[11px] font-bold text-[#8C5A2B] align-middle">{codeChip}</span>
+              {label} <span className="rounded-md bg-[#F0EAD6] px-1.5 py-0.5 text-[11px] font-semibold text-[#8C5A2B] align-middle">{codeChip}</span>
               <span className="font-normal text-[#9A9384]"> · {kindTitle}</span>
             </p>
             <p className="text-[11.5px] text-[#9A9384]">{visible.length} product code{visible.length === 1 ? '' : 's'} carry this tag — click a card to see its colours</p>
@@ -128,19 +128,19 @@ export function TagOverview({ label, codeChip, kindTitle, groups, loading = fals
                           key={g.code}
                           type="button"
                           onClick={() => setExpanded(isOpen ? null : g.code)}
-                          className={`group block w-full rounded-[12px] border bg-white p-2 text-left transition-all hover:-translate-y-[2px] hover:shadow-[0_8px_24px_rgba(180,150,120,0.18)] ${
+                          className={`group block w-full rounded-[12px] border bg-white p-2 text-left transition-[color,background-color,border-color,box-shadow,opacity,transform] hover:-translate-y-[2px] hover:shadow-[0_8px_24px_rgba(180,150,120,0.18)] ${
                             isOpen ? 'border-[#C9A882] shadow-[0_4px_16px_rgba(180,150,120,0.16)]' : 'border-[#E7E2D2] hover:border-[#C9A882]/60'
                           }`}
                         >
                           <div className="aspect-[3/4] w-full overflow-hidden rounded-[10px] bg-[#F5F1EC] flex items-center justify-center">
                             {g.imageUrl ? (
                               // eslint-disable-next-line @next/next/no-img-element
-                              <img src={g.imageUrl} alt={g.title} loading="lazy" className="h-full w-full object-cover transition-transform duration-200 group-hover:scale-[1.03]" />
+                              <img src={g.imageUrl} alt={g.title} loading="lazy" className="h-full w-full object-cover transition-transform duration-200]" />
                             ) : (
                               <ImageOff size={22} className="text-[#C9C2AE]" aria-hidden />
                             )}
                           </div>
-                          <p className="mt-1.5 text-[12px] font-bold text-[#161513] flex items-center gap-1">
+                          <p className="mt-1.5 text-[12px] font-semibold text-[#161513] flex items-center gap-1">
                             {g.code}
                             {isOpen ? <ChevronUp size={11} className="text-[#9A9384]" aria-hidden /> : <ChevronDown size={11} className="text-[#9A9384]" aria-hidden />}
                           </p>
@@ -156,7 +156,7 @@ export function TagOverview({ label, codeChip, kindTitle, groups, loading = fals
                   {/* Expanded: colours panel directly below the clicked card's row */}
                   {openInRow && (
                     <div className="rounded-[12px] border border-[#C9A882]/50 bg-[#FBFAF6] p-3">
-                      <p className="mb-2 text-[11px] font-bold uppercase tracking-[0.06em] text-[#6E695E]">{openInRow.code} — all colors ({openInRow.items.length})</p>
+                      <p className="mb-2 text-[11px] font-semibold uppercase tracking-[0.06em] text-[#6E695E]">{openInRow.code} — all colors ({openInRow.items.length})</p>
                       <div className="grid grid-cols-2 sm:grid-cols-3 md:grid-cols-5 gap-3">
                         {openInRow.items.map(it => {
                           const sizes = [...it.sizes].sort((a, b) => sizeRank(a.size) - sizeRank(b.size))
@@ -165,7 +165,7 @@ export function TagOverview({ label, codeChip, kindTitle, groups, loading = fals
                               <div className="aspect-[3/4] w-full overflow-hidden rounded-[8px] bg-[#F5F1EC] flex items-center justify-center">
                                 {it.imageUrl ? (
                                   // eslint-disable-next-line @next/next/no-img-element
-                                  <img src={it.imageUrl} alt={it.title} loading="lazy" className="h-full w-full object-cover transition-transform duration-200 group-hover:scale-[1.03]" />
+                                  <img src={it.imageUrl} alt={it.title} loading="lazy" className="h-full w-full object-cover transition-transform duration-200]" />
                                 ) : (
                                   <ImageOff size={18} className="text-[#C9C2AE]" aria-hidden />
                                 )}
@@ -191,7 +191,7 @@ export function TagOverview({ label, codeChip, kindTitle, groups, loading = fals
                                         }`}
                                       >
                                         {s.size || '—'}
-                                        <span className={`font-bold tabular-nums ${zero ? 'text-[#B23B3B]' : 'text-[#4A4238]'}`}>{q ?? '–'}</span>
+                                        <span className={`font-semibold tabular-nums ${zero ? 'text-[#B23B3B]' : 'text-[#4A4238]'}`}>{q ?? '–'}</span>
                                       </span>
                                     )
                                   })}
@@ -200,7 +200,7 @@ export function TagOverview({ label, codeChip, kindTitle, groups, loading = fals
                             </>
                           )
                           return it.productUrl ? (
-                            <a key={it.key} href={it.productUrl} target="_blank" rel="noreferrer" className="group block rounded-[10px] border border-[#E7E2D2] bg-white p-2 transition-all hover:-translate-y-[2px] hover:shadow-[0_6px_18px_rgba(180,150,120,0.16)] hover:border-[#C9A882]/60">
+                            <a key={it.key} href={it.productUrl} target="_blank" rel="noreferrer" className="group block rounded-[10px] border border-[#E7E2D2] bg-white p-2 transition-[color,background-color,border-color,box-shadow,opacity,transform] hover:-translate-y-[2px] hover:shadow-[0_6px_18px_rgba(180,150,120,0.16)] hover:border-[#C9A882]/60">
                               {inner}
                             </a>
                           ) : (

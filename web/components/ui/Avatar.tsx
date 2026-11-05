@@ -25,7 +25,7 @@ export function Avatar({ src, alt, fallback, className, size = 32 }: AvatarProps
         style={{ borderRadius: 'var(--radius-full)' }}
       />
       <AvatarPrimitive.Fallback
-        className="flex h-full w-full items-center justify-center rounded-full text-xs font-bold"
+        className="flex h-full w-full items-center justify-center rounded-full text-xs font-semibold"
         style={{
           background: 'var(--brand-primary)',
           color: 'var(--primary-foreground)',

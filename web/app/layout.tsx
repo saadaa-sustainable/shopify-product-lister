@@ -1,32 +1,12 @@
 import type { Metadata, Viewport } from 'next'
-import { Geist, Space_Grotesk, Geist_Mono, JetBrains_Mono } from 'next/font/google'
+import { JetBrains_Mono } from 'next/font/google'
 import './globals.css'
 import './kit.css'
 import { ToastProvider } from '@/components/ui/Toast'
 import { MotionProvider } from '@/lib/motion'
 import { RAIL_BOOT_SCRIPT } from '@/lib/rail'
 
-const geistSans = Geist({
-  subsets: ['latin'],
-  variable: '--font-geist-sans',
-  display: 'swap',
-})
-
-// Display face for headings / brand moments (see h1–h4 + .font-display in globals.css)
-const spaceGrotesk = Space_Grotesk({
-  subsets: ['latin'],
-  variable: '--font-display-face',
-  display: 'swap',
-})
-
-// Mono face for SKUs, counts, tabular data (.font-mono in globals.css)
-const geistMono = Geist_Mono({
-  subsets: ['latin'],
-  variable: '--font-geist-mono',
-  display: 'swap',
-})
-
-// Kit mono face for ids / SKUs (.k-id). UI text in the kit is system Helvetica Neue.
+// The one mono face (ids, SKUs, figures). All UI text is Helvetica Neue (globals.css).
 const jetbrainsMono = JetBrains_Mono({
   subsets: ['latin'],
   weight: ['400', '500'],
@@ -53,7 +33,7 @@ export default function RootLayout({ children }: { children: React.ReactNode }) 
     <html
       suppressHydrationWarning
       lang="en"
-      className={`h-full antialiased ${geistSans.variable} ${spaceGrotesk.variable} ${geistMono.variable} ${jetbrainsMono.variable}`}
+      className={`h-full antialiased ${jetbrainsMono.variable}`}
     >
       <head>
         {/* Prevents dark-mode flash: runs before first paint, reads saved preference */}

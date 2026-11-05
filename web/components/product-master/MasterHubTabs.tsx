@@ -111,7 +111,7 @@ export function MasterHubTabs({ families, taxonomyCounts, taxonomy, images = {},
           {tools}
         </>}
         art={
-          <div className="grid grid-cols-3 gap-3 rounded-[18px] border border-dashed border-[var(--k-hero-line)] bg-[radial-gradient(120%_140%_at_50%_0%,var(--k-cream-3),var(--k-cream-4)_70%)] p-[18px] max-[420px]:gap-1.5 max-[420px]:p-3">
+          <div className="grid grid-cols-3 gap-3 rounded-[18px] border border-dashed border-[var(--k-hero-line)] bg-[var(--k-cream-4)] p-[18px] max-[420px]:gap-1.5 max-[420px]:p-3">
             {rings.map((r, i) => (
               <CoverRing key={r.label} value={pct(r.n)} label={r.label} sub={`${fmt(r.n)} mapped`} color={r.color} delayMs={i * 140} size={92} />
             ))}
@@ -138,7 +138,7 @@ export function MasterHubTabs({ families, taxonomyCounts, taxonomy, images = {},
           <button key={t.key} type="button" onClick={() => setTab(t.key)} aria-pressed={tab === t.key} className={tab === t.key ? 'k-tab on' : 'k-tab'}>
             {t.label}
             {t.key === 'errors' && errorCount > 0 && (
-              <span className="rounded-full bg-[var(--k-rust)] px-[7px] py-px text-[11px] font-extrabold text-[#FFFDF9]">{errorCount}</span>
+              <span className="rounded-full bg-[var(--k-rust)] px-[8px] py-px text-[11px] font-semibold text-[#FFFDF9]">{errorCount}</span>
             )}
           </button>
         ))}

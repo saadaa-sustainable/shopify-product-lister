@@ -79,7 +79,7 @@ export function ProductListModal({ title, products, total, empty = 'Nothing here
             {order.map(([name, list]) => (
               <div key={name} className="space-y-1">
                 {grouped && (
-                  <p className="sticky top-0 z-[1] bg-[var(--bg-white)] pb-1 pt-2 text-[10.5px] font-bold uppercase tracking-[0.1em] text-[var(--text-tertiary)]">
+                  <p className="sticky top-0 z-[1] bg-[var(--bg-white)] pb-1 pt-2 text-[10.5px] font-semibold uppercase tracking-[0.1em] text-[var(--text-tertiary)]">
                     {name} <span className="text-[var(--text-tertiary)]/70">· {list.length}</span>
                   </p>
                 )}

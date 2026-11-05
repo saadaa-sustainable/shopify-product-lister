@@ -216,7 +216,7 @@ export function ProductMasterDashboard({ families: familyRows, taxonomy, images 
     <div className="flex flex-col gap-4">
       {/* Toolbar: view, grouping, search; the five filters fold behind "Filters". */}
       <div className="flex flex-wrap items-center gap-2">
-        <div className="inline-flex rounded-[12px] border border-[var(--k-line)] bg-[var(--k-paper)] p-[3px]" role="group" aria-label="Board view">
+        <div className="inline-flex rounded-[12px] border border-[var(--k-line)] bg-[var(--k-paper)] p-[4px]" role="group" aria-label="Board view">
           {([['list', <LayoutList key="l" size={14} aria-hidden />, 'List'], ['kanban', <SquareKanban key="k" size={14} aria-hidden />, 'Kanban']] as const).map(([mode, icon, label]) => (
             <button key={mode} type="button" onClick={() => switchView(mode)} aria-pressed={view === mode}
               className={view === mode ? 'k-btn on !min-h-[34px]' : 'k-btn !min-h-[34px] !border-transparent'}>
@@ -225,7 +225,7 @@ export function ProductMasterDashboard({ families: familyRows, taxonomy, images 
           ))}
         </div>
         {view === 'kanban' && (
-          <select value={groupBy} onChange={e => setGroupBy(e.target.value as GroupBy)} className="k-field !w-auto !min-h-10 !rounded-[12px] font-bold" aria-label="Group kanban by">
+          <select value={groupBy} onChange={e => setGroupBy(e.target.value as GroupBy)} className="k-field !w-auto !min-h-10 !rounded-[12px] font-semibold" aria-label="Group kanban by">
             {(Object.keys(GROUP_LABELS) as GroupBy[]).map(k => (
               <option key={k} value={k}>Group: {GROUP_LABELS[k]}</option>
             ))}
@@ -280,7 +280,7 @@ export function ProductMasterDashboard({ families: familyRows, taxonomy, images 
               const accent = col.label === 'Unmapped' ? '#B25A2B' : COLUMN_COLORS[i % COLUMN_COLORS.length]
               return (
                 <section key={col.label} className="mh-col" style={{ '--c': accent } as CSSProperties} aria-label={col.label}>
-                  <h2 className="m-0 mb-0.5 flex items-center gap-2 text-[11.5px] font-extrabold uppercase tracking-[.08em]">
+                  <h2 className="m-0 mb-0.5 flex items-center gap-2 text-[11.5px] font-semibold uppercase tracking-[.08em]">
                     <span className="h-2 w-2 flex-none rounded-full" style={{ background: accent }} />
                     <span className="min-w-0">{col.label}</span>
                     <span className="k-count ml-auto !px-2 !py-px !text-[11.5px] tabular-nums">{col.items.length}</span>
@@ -288,10 +288,10 @@ export function ProductMasterDashboard({ families: familyRows, taxonomy, images 
                   <div className="flex max-h-[62vh] flex-col gap-2.5 overflow-y-auto pr-0.5">
                     {col.items.map(f => (
                       <KCard key={f.base_sku} onClick={() => setOverviewFor(f)} selected={overviewFor?.base_sku === f.base_sku}
-                        title="Open overview" className="flex flex-none flex-col gap-[7px] !rounded-[14px] p-3">
+                        title="Open overview" className="flex flex-none flex-col gap-[8px] !rounded-[14px] p-3">
                         <FamilyStrip images={images[f.base_sku]} colors={f.colors} label={f.product_type || f.title || f.base_sku} />
                         <span className="flex w-full items-center gap-2"><IdChip>{f.base_sku}</IdChip><span className="ml-auto"><StatusChip status={f.status} /></span></span>
-                        <span className="text-[13.5px] font-extrabold leading-[1.3]">{f.product_type || f.title}</span>
+                        <span className="text-[13.5px] font-semibold leading-[1.3]">{f.product_type || f.title}</span>
                         <span className="text-[12px] text-[var(--k-mute)]">{f.colors} colours · {f.variants} SKUs · {priceText(f)}</span>
                         <span className="flex flex-wrap gap-1">
                           <MiniChip code={f.cat_nom} label={f.category} dim="cat" />
@@ -326,7 +326,7 @@ export function ProductMasterDashboard({ families: familyRows, taxonomy, images 
               {visible.map(f => (
                 <tr key={f.base_sku} className="hover:bg-[var(--k-cream-4)]">
                   <td className="whitespace-nowrap px-3 py-2"><IdChip>{f.base_sku}</IdChip></td>
-                  <td className="min-w-[220px] max-w-[300px] px-3 py-2 text-[12.5px] font-bold">{f.product_type || f.title}</td>
+                  <td className="min-w-[220px] max-w-[300px] px-3 py-2 text-[12.5px] font-semibold">{f.product_type || f.title}</td>
                   <td className="whitespace-nowrap px-3 py-2 text-[12px] text-[var(--k-mute)]">
                     <span className="inline-flex items-center gap-2"><FamilyStrip variant="row" images={images[f.base_sku]} colors={f.colors} label={f.product_type || f.title || f.base_sku} />{f.colors}</span>
                   </td>

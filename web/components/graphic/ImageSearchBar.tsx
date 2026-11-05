@@ -63,7 +63,7 @@ export default function ImageSearchBar({
       <div className="space-y-2">
         {filters.map(rule => (
           <div key={rule.id} className="grid grid-cols-2 gap-2 sm:grid-cols-[9rem_11rem_minmax(12rem,1fr)_2.75rem]">
-            <select aria-label="Filter field" className="k-field min-w-0 !min-h-[44px] font-bold" value={rule.field} onChange={event => onUpdateRule(rule.id, { field: event.target.value as FilterField })}>
+            <select aria-label="Filter field" className="k-field min-w-0 !min-h-[44px] font-semibold" value={rule.field} onChange={event => onUpdateRule(rule.id, { field: event.target.value as FilterField })}>
               {FIELDS.map(field => <option key={field.value} value={field.value}>{field.label}</option>)}
             </select>
             <select aria-label="Filter operator" className="k-field min-w-0 !min-h-[44px]" value={rule.operator} onChange={event => onUpdateRule(rule.id, { operator: event.target.value as FilterOperator })}>

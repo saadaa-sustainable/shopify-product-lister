@@ -222,9 +222,9 @@ html.dark {
   --color-violet: var(--accent-violet);
   --color-amber: var(--accent-amber);
   --color-pink: var(--accent-pink);
-  --font-sans: var(--font-geist-sans), 'SF Pro Display', 'Helvetica Neue', sans-serif;
-  --font-display: var(--font-display-face), var(--font-geist-sans), 'Helvetica Neue', sans-serif;
-  --font-mono: var(--font-geist-mono), 'SF Mono', monospace;
+  --font-sans: 'Helvetica Neue', Helvetica, Arial, sans-serif;
+  --font-display: 'Helvetica Neue', Helvetica, Arial, sans-serif;
+  --font-mono: var(--font-jb-mono), 'SF Mono', ui-monospace, monospace;
   --radius-lg: var(--radius-lg);
   --radius-md: var(--radius-md);
   --radius-sm: var(--radius-sm);
@@ -235,7 +235,7 @@ html.dark {
    ══════════════════════════════════════════════════════════════ */
 
 html {
-  font-family: var(--font-geist-sans), 'SF Pro Display', 'Helvetica Neue', -apple-system, BlinkMacSystemFont, sans-serif;
+  font-family: 'Helvetica Neue', Helvetica, Arial, sans-serif;
   background: var(--bg-base);
   color: var(--text-primary);
   -webkit-font-smoothing: antialiased;
@@ -244,35 +244,20 @@ html {
 }
 
 body {
-  background: radial-gradient(circle at 50% 0%, rgba(240, 198, 30, 0.08), transparent 34rem), var(--bg-base);
+  background: var(--bg-base);
   color: var(--text-primary);
   line-height: 1.6;
   /* Headings use the display face via .font-display or h1-h3 rules below */
 }
 
-body::before {
-  content: "";
-  position: fixed;
-  inset: 0;
-  z-index: 0;
-  pointer-events: none;
-  opacity: 0.018;
-  background-image: url("data:image/svg+xml,%3Csvg viewBox='0 0 160 160' xmlns='http://www.w3.org/2000/svg'%3E%3Cfilter id='n'%3E%3CfeTurbulence type='fractalNoise' baseFrequency='.78' numOctaves='2' stitchTiles='stitch'/%3E%3C/filter%3E%3Crect width='160' height='160' filter='url(%23n)' opacity='.46'/%3E%3C/svg%3E");
-  background-size: 160px 160px;
-  mix-blend-mode: multiply;
-}
-
-html.dark body::before {
-  opacity: 0.05;
-  mix-blend-mode: screen;
-}
+/* paper-noise overlay removed (unslop 5 Nov 2026) */
 
 h1, h2, h3, h4 {
-  font-family: var(--font-display-face), var(--font-geist-sans), 'Helvetica Neue', sans-serif;
-  letter-spacing: -0.02em;
+  font-family: 'Helvetica Neue', Helvetica, Arial, sans-serif;
+  font-weight: 600;
+  letter-spacing: -0.01em;
   line-height: var(--leading-tight);
   text-wrap: balance;
-  font-feature-settings: "kern" 1, "liga" 1, "ss01" 1;
 }
 
 ::selection {
@@ -324,15 +309,15 @@ h1, h2, h3, h4 {
 
 /* Focused Golden Hour brand treatments; ambient animation stays disabled. */
 .brand-gradient {
-  background: linear-gradient(135deg, var(--reef-cyan), var(--reef-teal), var(--reef-emerald));
+  background: var(--brand-primary);
 }
 .brand-gradient-soft {
-  background: linear-gradient(135deg, rgba(232, 160, 32, 0.16), rgba(245, 217, 63, 0.16));
+  background: color-mix(in srgb, var(--brand-primary) 16%, transparent);
 }
 
 /* Animated brand gradient that slowly pans hue. */
 .brand-gradient-animated {
-  background: linear-gradient(90deg, var(--reef-cyan), var(--reef-teal), var(--reef-emerald));
+  background: var(--brand-primary);
   animation: none;
 }
 
@@ -499,7 +484,7 @@ html.dark .text-brand-gradient {
   padding: 2px 9px;
   border-radius: var(--radius-full);
   font-size: 11px;
-  font-weight: 700;
+  font-weight: 600;
   text-transform: uppercase;
   letter-spacing: 0.5px;
 }
@@ -596,8 +581,8 @@ html.dark .text-brand-gradient {
    ══════════════════════════════════════════════════════════════ */
 
 .tabular-nums { font-variant-numeric: tabular-nums; }
-.font-mono { font-family: var(--font-geist-mono), 'SF Mono', monospace; }
-.font-display { font-family: var(--font-display-face), var(--font-geist-sans), 'Helvetica Neue', sans-serif; }
+.font-mono { font-family: var(--font-jb-mono), 'SF Mono', ui-monospace, monospace; }
+.font-display { font-family: 'Helvetica Neue', Helvetica, Arial, sans-serif; }
 
 .divider {
   height: 1px;
@@ -680,10 +665,10 @@ html.dark .text-brand-gradient {
 .cl-fade { animation: cl-fade .9s ease .5s both; }
 .cl-bar { transform-origin: bottom; animation: cl-grow .7s cubic-bezier(.2,.7,.2,1) both; }
 .cl-node { transform-box: fill-box; transform-origin: center; animation: cl-pop .45s ease-out both; }
-.cl-halo { transform-box: fill-box; transform-origin: center; animation: cl-halo 2.4s ease-out infinite; }
-.cl-dx-page { transform-box: fill-box; transform-origin: 50% 0; animation: dx-page 3.6s cubic-bezier(.2,.7,.2,1) infinite; }
-.cl-dx-shake { transform-box: fill-box; transform-origin: 50% 60%; animation: dx-shake 2.4s ease-in-out infinite; }
-.cl-dx-write { transform-box: fill-box; transform-origin: left center; animation: dx-write 3.6s ease-in-out infinite; }
+.cl-halo { transform-box: fill-box; transform-origin: center; animation: cl-halo 2.4s ease-out 2; }
+.cl-dx-page { transform-box: fill-box; transform-origin: 50% 0; animation: dx-page 3.6s cubic-bezier(.2,.7,.2,1) 1; }
+.cl-dx-shake { transform-box: fill-box; transform-origin: 50% 60%; animation: dx-shake 2.4s ease-in-out 1; }
+.cl-dx-write { transform-box: fill-box; transform-origin: left center; animation: dx-write 3.6s ease-in-out 1; }
 
 /* ══════════════════════════════════════════════════════════════
    REDUCED MOTION

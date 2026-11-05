@@ -81,7 +81,7 @@ export default function Topbar({ user, onMenuClick }: TopbarProps) {
         <button type="button" aria-label="Open menu" onClick={onMenuClick} className="k-icon-btn !h-11 !w-11 text-[var(--k-ink)] md:hidden">
           <Menu size={20} aria-hidden />
         </button>
-        <span className="flex items-center gap-2 truncate text-[15px] font-extrabold text-[var(--k-ink)] md:hidden">
+        <span className="flex items-center gap-2 truncate text-[15px] font-semibold text-[var(--k-ink)] md:hidden">
           <span className="k-brand !h-[26px] !w-[26px] !rounded-[8px] !text-[11px]">सा</span>
           Saadaa Lister
         </span>

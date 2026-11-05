@@ -139,7 +139,7 @@ export default function StepUpload() {
           <ol className="m-0 flex list-none flex-col gap-[10px] p-0">
             {UPLOAD_TIPS.map((t, i) => (
               <li key={i} className="flex gap-[10px] text-[13px] leading-[1.45] text-[var(--k-ink-2)]">
-                <span className="inline-flex h-[22px] w-[22px] flex-none items-center justify-center rounded-full bg-[#161513] text-[11px] font-extrabold text-[#F0C61E]">{i + 1}</span>
+                <span className="inline-flex h-[22px] w-[22px] flex-none items-center justify-center rounded-full bg-[#161513] text-[11px] font-semibold text-[#F0C61E]">{i + 1}</span>
                 {t}
               </li>
             ))}

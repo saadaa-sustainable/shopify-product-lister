@@ -71,7 +71,7 @@ export default function KitPreviewPage() {
               {[0, 1, 2, 3].map(i => (
                 <KCard key={i} selected={picked === i} onClick={() => setPicked(i)} className="flex min-h-[88px] flex-col gap-1 p-3">
                   <IdChip>SMCHS-0{i + 1}</IdChip>
-                  <span className="text-[13.5px] font-bold">Card {i + 1}</span>
+                  <span className="text-[13.5px] font-semibold">Card {i + 1}</span>
                 </KCard>
               ))}
             </div>
@@ -85,7 +85,7 @@ export default function KitPreviewPage() {
 
         <Panel title="Fields" sub="k-field · k-search · k-cap labels" glyph="search" soft>
           <div className="flex flex-col gap-3">
-            <label className="flex flex-col gap-[5px]"><span className="k-cap">Selling price</span><input className="k-field" defaultValue="₹1,299" /></label>
+            <label className="flex flex-col gap-[4px]"><span className="k-cap">Selling price</span><input className="k-field" defaultValue="₹1,299" /></label>
             <label className="k-search">
               <svg width="16" height="16" viewBox="0 0 24 24" fill="none" stroke="currentColor" strokeWidth="2" strokeLinecap="round" aria-hidden><circle cx="11" cy="11" r="7" /><path d="M20 20l-3.5-3.5" /></svg>
               <input type="search" placeholder="Search by name or hex…" aria-label="Search" />

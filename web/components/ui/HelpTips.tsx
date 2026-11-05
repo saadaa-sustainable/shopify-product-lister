@@ -25,7 +25,7 @@ export default function HelpTips({ tips, label = 'How to use' }: Props) {
         aria-expanded={open}
         className="flex min-h-[44px] items-center gap-1.5 rounded-lg px-2 -mx-2 text-xs font-medium text-[var(--info-text)] transition-transform hover:text-[var(--text-link)] focus-visible:outline-none focus-visible:ring-2 focus-visible:ring-[var(--ring)]"
       >
-        <span className="w-4 h-4 rounded-full border border-[var(--info-mid)] text-[var(--info-mid)] flex items-center justify-center text-[10px] font-bold flex-shrink-0">
+        <span className="w-4 h-4 rounded-full border border-[var(--info-mid)] text-[var(--info-mid)] flex items-center justify-center text-[10px] font-semibold flex-shrink-0">
           ?
         </span>
         {label}

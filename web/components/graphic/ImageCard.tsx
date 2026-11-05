@@ -80,13 +80,13 @@ export default function ImageCard({
           </span>
         )}
         {/* Phones: title + handle take their own full-width row so names are never cut. */}
-        <div className="order-3 flex w-full min-w-0 flex-col gap-[3px] sm:order-none sm:w-auto sm:flex-1">
-          <h3 className="m-0 text-[12.5px] font-extrabold leading-[1.3] sm:text-[14px] sm:leading-[1.25]">{product.title}</h3>
+        <div className="order-3 flex w-full min-w-0 flex-col gap-[4px] sm:order-none sm:w-auto sm:flex-1">
+          <h3 className="m-0 text-[12.5px] font-semibold leading-[1.3] sm:text-[14px] sm:leading-[1.25]">{product.title}</h3>
           <IdChip title={product.handle}>
             <span className="block whitespace-normal [overflow-wrap:anywhere] max-sm:text-[10px] sm:truncate sm:whitespace-nowrap">{product.handle}</span>
           </IdChip>
         </div>
-        <span className="shrink-0 rounded-full bg-[var(--k-inv)] px-2 py-0.5 text-[11.5px] font-extrabold tabular-nums text-[var(--k-y)]" title={`${total} images`}>
+        <span className="shrink-0 rounded-full bg-[var(--k-inv)] px-2 py-0.5 text-[11.5px] font-semibold tabular-nums text-[var(--k-y)]" title={`${total} images`}>
           {total}
         </span>
       </header>
@@ -152,7 +152,7 @@ export default function ImageCard({
                 >
                   {/* eslint-disable-next-line @next/next/no-img-element */}
                   <img src={cdnImg(img.url, 160)} alt={`${product.title} image ${index + 1}`} width={120} height={160} loading="lazy" decoding="async" draggable={false} className="h-full w-full object-contain" />
-                  <span className="absolute left-1.5 top-1.5 inline-flex h-5 min-w-5 items-center justify-center rounded-full bg-[#161513] px-[5px] text-[11px] font-extrabold tabular-nums text-[#FFFDF9]">{index + 1}</span>
+                  <span className="absolute left-1.5 top-1.5 inline-flex h-5 min-w-5 items-center justify-center rounded-full bg-[#161513] px-[4px] text-[11px] font-semibold tabular-nums text-[#FFFDF9]">{index + 1}</span>
                   {!bulkMode && (
                     <span className="absolute inset-0 hidden items-center justify-center bg-[rgba(22,21,19,0.18)] opacity-0 transition-opacity sm:flex sm:group-hover:opacity-100 sm:group-focus-within:opacity-100" aria-hidden="true">
                       <ZoomIn className="h-5 w-5 text-white" />
@@ -185,9 +185,9 @@ export default function ImageCard({
                     className={`absolute inset-0 z-20 flex flex-col items-center justify-center gap-0.5 rounded-xl bg-[rgba(22,21,19,.62)] text-[#FFFDF9] focus-visible:outline-none focus-visible:ring-2 focus-visible:ring-[var(--ring)] ${morePhone && !moreDesk ? 'sm:hidden' : ''} ${moreDesk && !morePhone ? 'max-sm:hidden' : ''}`}
                     aria-label={`Show all ${total} images`}>
                     {/* The count differs per breakpoint because the cap does. */}
-                    <span className="text-[20px] font-extrabold tabular-nums sm:hidden">+{total - CAP_PHONE + 1}</span>
-                    <span className="hidden text-[20px] font-extrabold tabular-nums sm:inline">+{total - CAP_DESK + 1}</span>
-                    <span className="text-[11px] font-bold">more</span>
+                    <span className="text-[20px] font-semibold tabular-nums sm:hidden">+{total - CAP_PHONE + 1}</span>
+                    <span className="hidden text-[20px] font-semibold tabular-nums sm:inline">+{total - CAP_DESK + 1}</span>
+                    <span className="text-[11px] font-semibold">more</span>
                   </button>
                 )}
               </div>

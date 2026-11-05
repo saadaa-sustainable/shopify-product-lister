@@ -74,7 +74,7 @@ const DropdownMenuLabel = forwardRef<
   return (
     <DropdownMenuPrimitive.Label
       ref={ref}
-      className={cn('px-3 py-2 text-[11px] font-bold uppercase tracking-wide text-[var(--text-tertiary)]', className)}
+      className={cn('px-3 py-2 text-[11px] font-semibold uppercase tracking-wide text-[var(--text-tertiary)]', className)}
       {...props}
     />
   );

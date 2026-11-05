@@ -102,10 +102,10 @@ export function ProductOverview({ baseSku, productType, items, loading = false, 
       onClick={e => { if (e.target === e.currentTarget) onClose() }}
     >
       <div role="dialog" aria-modal="true" aria-label={`${baseSku} overview`} className="flex max-h-[88vh] w-full max-w-3xl flex-col overflow-hidden rounded-[22px] border border-[var(--k-line)] bg-[var(--k-paper)] text-[var(--k-ink)] shadow-xl">
-        <div className="flex items-start justify-between gap-3 border-b border-[var(--k-line-2)] bg-[radial-gradient(120%_140%_at_0%_0%,var(--k-cream),var(--k-hero-end)_70%)] px-5 py-4">
+        <div className="flex items-start justify-between gap-3 border-b border-[var(--k-line-2)] bg-[var(--k-cream-2)] px-5 py-4">
           <div className="min-w-0">
             <span className="k-cap">Product overview</span>
-            <p className="mt-1 flex flex-wrap items-center gap-2 text-[18px] font-extrabold leading-tight">
+            <p className="mt-1 flex flex-wrap items-center gap-2 text-[18px] font-semibold leading-tight">
               <code className="k-id">{baseSku}</code> <span>{productType}</span>
             </p>
             <p className="mt-1 text-[12px] text-[var(--k-mute)]">
@@ -169,7 +169,7 @@ export function ProductOverview({ baseSku, productType, items, loading = false, 
                             }`}
                           >
                             {s.size || '—'}
-                            <span className={`font-bold tabular-nums ${zero ? 'text-[#B23B3B]' : 'text-[#4A4238]'}`}>{q ?? '–'}</span>
+                            <span className={`font-semibold tabular-nums ${zero ? 'text-[#B23B3B]' : 'text-[#4A4238]'}`}>{q ?? '–'}</span>
                           </span>
                         )
                       })}
