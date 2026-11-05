@@ -121,7 +121,7 @@ export default function LifetimeCustomers({ version = 0, onEdit, onSent }: { ver
               : ', leaving out cancelled, returned-to-origin (RTO) and refunded orders'}. Pick who gets a {inr(value)} thank-you gift card; Shopify emails it the moment it is made.
           </p>
           {page && (
-            <div className="mt-2 text-[12.5px] text-[var(--k-mute)]">
+            <div className="mt-2 text-[13px] text-[var(--k-mute)]">
               {live ? 'Customer table not loaded yet: showing Shopify’s live totals, which still count RTO orders.' : page.syncedAt ? `Synced ${dateTimeText(page.syncedAt)}` : null}
             </div>
           )}
@@ -160,7 +160,7 @@ export default function LifetimeCustomers({ version = 0, onEdit, onSent }: { ver
           <div className="flex flex-col gap-2">
             <div className="lbl">Period</div>
             <DateRangePicker value={live ? NO_RANGE : range} onChange={setRange} today={today} label="Period" disabled={live} />
-            {live && <div className="max-w-[220px] text-[12.5px] text-[var(--k-mute)]">Date ranges work once the customer table is loaded</div>}
+            {live && <div className="max-w-[220px] text-[13px] text-[var(--k-mute)]">Date ranges work once the customer table is loaded</div>}
           </div>
           <div className="flex flex-col gap-2">
             <div className="lbl">Gift card</div>
@@ -173,7 +173,7 @@ export default function LifetimeCustomers({ version = 0, onEdit, onSent }: { ver
           <div>
             {count === null ? <Skeleton width="120px" height="30px" className="inline-block align-middle" /> : <span className="gc-lt-big">{n(count)}</span>}{' '}
             {period ? `customers spent ${spendText} ${period}` : 'customers match'}{f.fresh ? ', not sent one before' : ''}
-            {f.fresh && live && sent > 0 && page && <div className="text-[12.5px] text-[var(--k-mute)]">{n(page.total)} match, less {n(sent)} already sent</div>}
+            {f.fresh && live && sent > 0 && page && <div className="text-[13px] text-[var(--k-mute)]">{n(page.total)} match, less {n(sent)} already sent</div>}
           </div>
           <div>If every one got {inr(value)}: <b>{count === null ? '…' : cardsTotal(count, value)}</b> in gift cards</div>
           <div className="text-[13px] font-semibold text-[#8A6A2A]">Sends go out in batches of up to {BATCH_CAP}</div>
@@ -184,7 +184,7 @@ export default function LifetimeCustomers({ version = 0, onEdit, onSent }: { ver
       <section className="gc-lt-box">
         <div className="mb-3.5 flex flex-wrap items-baseline justify-between gap-x-4 gap-y-2">
           <h2 className="gc-h2 !text-[22px]">Customers</h2>
-          <div className="text-[13.5px] text-[var(--k-mute)]">Lowest {ranged ? 'spend in the period' : 'lifetime total'} first · click a name to see every order</div>
+          <div className="text-[14px] text-[var(--k-mute)]">Lowest {ranged ? 'spend in the period' : 'lifetime total'} first · click a name to see every order</div>
         </div>
         {error && (
           <div className="mb-3 flex flex-wrap items-center gap-3" role="alert">
@@ -233,7 +233,7 @@ export default function LifetimeCustomers({ version = 0, onEdit, onSent }: { ver
             {page.hidden ? `All ${page.hidden} customers on this page already got a card: try the next page.` : 'No customers match these filters.'}
           </div>
         )}
-        <div className="mt-3.5 flex flex-wrap items-center justify-between gap-2.5 text-[13.5px] text-[var(--k-mute)]">
+        <div className="mt-3.5 flex flex-wrap items-center justify-between gap-2.5 text-[14px] text-[var(--k-mute)]">
           <span>{page ? `Showing ${rows.length} of ${n(count ?? 0)}${page.hidden ? ` · ${page.hidden} on this page already sent` : ''}` : ''}</span>
           <div className="flex gap-2">
             <button type="button" className="k-btn" disabled={busy || cursors.length < 2} onClick={() => setCursors(c => c.slice(0, -1))}>Previous</button>
@@ -359,7 +359,7 @@ function CustomerDrawer({ open, row, opener, value, blocked, range, today, onClo
                     <tbody>
                       {d.list.map(o => (
                         <tr key={o.id} className={[o.skip && 'x', !inPeriod(o.createdAt) && 'out'].filter(Boolean).join(' ')}>
-                          <td className="mono !text-[12.5px]">{o.name}{o.skip && <div className="sub">{SKIP_TEXT[o.skip]} · not counted</div>}</td>
+                          <td className="mono !text-[13px]">{o.name}{o.skip && <div className="sub">{SKIP_TEXT[o.skip]} · not counted</div>}</td>
                           <td>{dayText(o.createdAt)}</td>
                           <td><div className="items" title={o.items.join(', ')}>{o.items.join(', ') || '–'}</div></td>
                           <td><BadgeChip b={paymentBadge(o.financial, o.gateways)} /></td>
@@ -371,7 +371,7 @@ function CustomerDrawer({ open, row, opener, value, blocked, range, today, onClo
                     <tfoot><tr><td colSpan={5}>{counted.length} order{counted.length === 1 ? '' : 's'}{left ? ` · ${left} not counted` : ''}</td><td className="!text-right !font-semibold">{inr(sum)}</td></tr></tfoot>
                   </table>
                 </div>
-                <div className="mt-2.5 flex flex-col gap-1 text-[12.5px] text-[var(--k-mute-2)]">
+                <div className="mt-2.5 flex flex-col gap-1 text-[13px] text-[var(--k-mute-2)]">
                   {counted.some(o => o.financial === 'PENDING') && <span>Old COD orders that still show “Pending” payment in Shopify count toward the total, because Shopify counts them.</span>}
                   {d.source === 'live' && Math.abs(sum - d.spent) >= 1 && <span>Shopify’s lifetime total is {inr(d.spent)}: refunds are already taken out of it.</span>}
                   {d.source === 'table' && <span>RTO, cancelled, refunded and test orders are greyed out and left out of the counted total; Shopify’s own total still includes RTO orders.</span>}
@@ -452,7 +452,7 @@ function SendDialog({ rows, value, validDays, blocked, period, onClose, onDone }
               <Dialog.Title className="m-0 mt-2 text-[26px] font-semibold tracking-[-.4px]">
                 {phase === 'done' ? `${tally.issued} gift card${tally.issued === 1 ? '' : 's'} sent` : `Send ${send.length} gift card${send.length === 1 ? '' : 's'} of ${inr(value)}?`}
               </Dialog.Title>
-              <div className="mt-1.5 text-[14.5px] leading-[1.5] text-[var(--k-ink-3)]">
+              <div className="mt-1.5 text-[15px] leading-[1.5] text-[var(--k-ink-3)]">
                 Each customer gets one {inr(value)} card{validDays ? `, valid ${validDays} days` : ''}, and Shopify emails it right away. This cannot be taken back in one click; cards can be turned off one by one later.
               </div>
             </div>
@@ -503,7 +503,7 @@ function SendDialog({ rows, value, validDays, blocked, period, onClose, onDone }
               <div className="lbl">Email preview</div>
               {to && <div className="text-[12px] text-[var(--k-mute)]">to {to.name} · 1 of {send.length}</div>}
             </div>
-            <div className="mb-2.5 text-[12.5px] text-[var(--k-ink-3)]">Subject: <b className="text-[var(--k-ink)]">{SUBJECT}</b></div>
+            <div className="mb-2.5 text-[13px] text-[var(--k-ink-3)]">Subject: <b className="text-[var(--k-ink)]">{SUBJECT}</b></div>
             <div className="gc-lt-mail">
               <div className="flex items-center justify-between bg-[var(--k-ink)] px-[18px] py-3.5">
                 <span className="text-[12px] font-semibold tracking-[.06em] text-white">सादा | SAADAA</span>
@@ -518,12 +518,12 @@ function SendDialog({ rows, value, validDays, blocked, period, onClose, onDone }
                 </div>
               </div>
               <div className="px-[18px] pb-[18px] pt-3.5 text-center">
-                <div className="text-[9.5px] font-semibold tracking-[.12em] text-[var(--k-brown)]">YOUR GIFT CARD CODE</div>
+                <div className="text-[10px] font-semibold tracking-[.12em] text-[var(--k-brown)]">YOUR GIFT CARD CODE</div>
                 <div className="mt-1.5 inline-block rounded-[10px] border border-dashed border-[var(--k-sand)] bg-[var(--k-cream-2)] px-3 py-2 gc-mono text-[13px]">XXXX XXXX XXXX XXXX</div>
                 <div className="mt-2 text-[11px] text-[var(--k-mute)]">Enter it in the Gift Card box at checkout{validDays ? ` · valid ${validDays} days` : ''}</div>
-                <div className="mt-3 inline-block rounded-[10px] bg-[#E4CB7E] px-5 py-[8px] text-[12.5px] font-semibold text-[#2E281F]">Shop now</div>
+                <div className="mt-3 inline-block rounded-[10px] bg-[#E4CB7E] px-5 py-[8px] text-[13px] font-semibold text-[#2E281F]">Shop now</div>
               </div>
-              <div className="border-t border-[#F3EAD3] px-[18px] pb-3.5 pt-2.5 text-center text-[10.5px] text-[#8A847A]">Questions? Reply to this email or write to us on WhatsApp.</div>
+              <div className="border-t border-[#F3EAD3] px-[18px] pb-3.5 pt-2.5 text-center text-[11px] text-[#8A847A]">Questions? Reply to this email or write to us on WhatsApp.</div>
             </div>
             <div className="mt-2.5 text-[12px] leading-[1.45] text-[var(--k-mute)]">Each customer sees their own name, code and expiry date. Same email template as the Saadaa Sagun cards, pale gold card.</div>
           </div>

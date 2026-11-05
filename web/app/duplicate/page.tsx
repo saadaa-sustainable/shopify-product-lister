@@ -40,7 +40,7 @@ function genId() {
 /** Hero art: the real source product and a dashed draft copy with the handle it will get. */
 function CopyArt({ product, urlSuffix, copies }: { product: Product; urlSuffix: string; copies: number }) {
   const img = cdnImg(product.image, 160)
-  const lbl = 'absolute whitespace-nowrap rounded-[8px] border border-[var(--k-line-2)] bg-[var(--k-paper)] px-[8px] py-[2px] font-[family-name:var(--k-mono)] text-[10.5px] text-[var(--k-brown)]'
+  const lbl = 'absolute whitespace-nowrap rounded-[8px] border border-[var(--k-line-2)] bg-[var(--k-paper)] px-[8px] py-[2px] font-[family-name:var(--k-mono)] text-[11px] text-[var(--k-brown)]'
   return (
     <div role="img" aria-label={`${product.title} as the source, and its draft copy`} className="relative mx-auto h-[232px] w-full max-w-[360px]">
       {/* eslint-disable-next-line @next/next/no-img-element */}

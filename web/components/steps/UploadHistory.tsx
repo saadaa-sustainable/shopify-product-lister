@@ -261,7 +261,7 @@ export function UploadHistory({ onLoaded }: { onLoaded?: (d: { history: UploadRu
                                   {p.category && <span className="text-[10px]" style={{ color: 'var(--text-tertiary)' }}>{p.category}</span>}
                                 </span>
                                 {p.issues?.length ? (
-                                  <span className="mt-1 block text-[10.5px] leading-snug" style={{ color: 'var(--error-text)' }}>
+                                  <span className="mt-1 block text-[11px] leading-snug" style={{ color: 'var(--error-text)' }}>
                                     <AlertTriangle className="inline w-3 h-3 mr-1" />{p.issues.join(' · ')}
                                   </span>
                                 ) : null}

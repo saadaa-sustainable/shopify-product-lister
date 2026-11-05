@@ -44,7 +44,7 @@ export function MemberProfile({ initial, currentEmail, mailOk }: { initial: Memb
     if (await call({ method: 'PATCH', body: JSON.stringify({ email: m.email, status, reason: `${status === 'deactivated' ? 'Deactivated' : 'Reactivated'} from the profile page` }) }, status === 'deactivated' ? 'Member deactivated' : 'Member reactivated')) await reload()
   }
 
-  const btn = 'k-btn !min-h-[36px] text-[12.5px] [@media(pointer:coarse)]:!min-h-[44px]'
+  const btn = 'k-btn !min-h-[36px] text-[13px] [@media(pointer:coarse)]:!min-h-[44px]'
   return (
     <>
       <PageHero
@@ -86,7 +86,7 @@ export function MemberProfile({ initial, currentEmail, mailOk }: { initial: Memb
             </div>
           ))}
         </dl>
-        {m.notes && <p className="mb-0 mt-3 rounded-[14px] border border-[var(--k-line-2)] bg-[var(--k-cream-4)] px-4 py-3 text-[13.5px] text-[var(--k-ink-3)]"><b className="text-[var(--k-ink)]">Notes:</b> {m.notes}</p>}
+        {m.notes && <p className="mb-0 mt-3 rounded-[14px] border border-[var(--k-line-2)] bg-[var(--k-cream-4)] px-4 py-3 text-[14px] text-[var(--k-ink-3)]"><b className="text-[var(--k-ink)]">Notes:</b> {m.notes}</p>}
       </Panel>
 
       {/* ── activity ── */}

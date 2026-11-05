@@ -116,7 +116,7 @@ export function TaxonomyBoard({ kind, title, hint, linked, overviewField, values
   }
 
   const StatusPill = ({ ok }: { ok: boolean }) => (
-    <span className={`rounded-full px-2 py-0.5 text-[10.5px] font-semibold ${ok ? 'bg-[var(--k-green)]/20 text-[var(--k-green)]' : 'bg-[var(--k-mute-2)]/15 text-[var(--k-ink-3)]'}`}>
+    <span className={`rounded-full px-2 py-0.5 text-[11px] font-semibold ${ok ? 'bg-[var(--k-green)]/20 text-[var(--k-green)]' : 'bg-[var(--k-mute-2)]/15 text-[var(--k-ink-3)]'}`}>
       {ok ? 'Active' : 'Deactivated'}
     </span>
   )
@@ -144,20 +144,20 @@ export function TaxonomyBoard({ kind, title, hint, linked, overviewField, values
       err ? 'border-[var(--k-rust)]/40 bg-[var(--k-rust)]/6' : 'bg-white border-[var(--k-line)]'
     } ${v.is_active ? '' : 'opacity-70'}`}>
       <div className="flex items-center justify-between gap-2">
-        <span className="text-[12.5px] font-semibold text-[var(--k-ink)] inline-flex items-center gap-1.5">
+        <span className="text-[13px] font-semibold text-[var(--k-ink)] inline-flex items-center gap-1.5">
           {v.label}
           {err && <ErrTip text={errorTooltip(v)} />}
         </span>
         <span className="inline-flex items-center gap-1.5">
           {showStatus && <StatusPill ok={v.is_active} />}
-          <span className="rounded-md bg-[var(--k-chip-bg)] px-1.5 py-0.5 text-[10.5px] font-semibold text-[var(--k-brown)]">{v.code}</span>
+          <span className="rounded-md bg-[var(--k-chip-bg)] px-1.5 py-0.5 text-[11px] font-semibold text-[var(--k-brown)]">{v.code}</span>
         </span>
       </div>
       {overviewField && v.is_active && (
-        <p className={`mt-1 text-[10.5px] ${err ? 'font-semibold text-[var(--k-rust)]' : 'text-[var(--k-mute-2)]'}`}>{counts.get(v.label) ?? 0} products mapped</p>
+        <p className={`mt-1 text-[11px] ${err ? 'font-semibold text-[var(--k-rust)]' : 'text-[var(--k-mute-2)]'}`}>{counts.get(v.label) ?? 0} products mapped</p>
       )}
       {(v.is_active ? v.added_reason : v.deactivated_reason) && (
-        <p className="mt-1 text-[10.5px] text-[var(--k-mute-2)] leading-snug line-clamp-2" title={(v.is_active ? v.added_reason : v.deactivated_reason) ?? undefined}>
+        <p className="mt-1 text-[11px] text-[var(--k-mute-2)] leading-snug line-clamp-2" title={(v.is_active ? v.added_reason : v.deactivated_reason) ?? undefined}>
           {v.is_active ? 'Added' : 'Deactivated'}: {v.is_active ? v.added_reason : v.deactivated_reason}
           {' — '}{v.is_active ? v.added_by : v.deactivated_by}
         </p>
@@ -220,8 +220,8 @@ export function TaxonomyBoard({ kind, title, hint, linked, overviewField, values
             <option value="deactivated">Deactivated</option>
           </select>
         )}
-        <span className="text-[11.5px] text-[var(--k-mute-2)]">{hint}</span>
-        <span className="ml-auto text-[11.5px] text-[var(--k-mute-2)]">{active.length} active · {inactive.length} deactivated</span>
+        <span className="text-[12px] text-[var(--k-mute-2)]">{hint}</span>
+        <span className="ml-auto text-[12px] text-[var(--k-mute-2)]">{active.length} active · {inactive.length} deactivated</span>
       </div>
 
       {/* Add form — reason mandatory */}
@@ -239,7 +239,7 @@ export function TaxonomyBoard({ kind, title, hint, linked, overviewField, values
           >
             {pending ? <Loader2 size={12} className="animate-spin" /> : <Plus size={12} />} Add
           </button>
-          {linked && <span className="w-full text-[10.5px] text-[var(--k-mute-2)]">Adding re-scans every product&rsquo;s Shopify tags — already-tagged products map instantly.</span>}
+          {linked && <span className="w-full text-[11px] text-[var(--k-mute-2)]">Adding re-scans every product&rsquo;s Shopify tags — already-tagged products map instantly.</span>}
         </div>
       )}
 
@@ -276,20 +276,20 @@ export function TaxonomyBoard({ kind, title, hint, linked, overviewField, values
             <thead>
               <tr className="border-b border-[var(--k-line-4)] bg-[var(--k-paper)]">
                 {['Value', 'Code', ...(overviewField ? ['Products'] : []), 'Status', 'Added (by · reason)', 'Deactivated (by · reason)', 'Action'].map(h => (
-                  <th key={h} className="px-3 py-2 text-[10.5px] font-semibold uppercase tracking-[0.06em] text-[var(--k-mute-2)] whitespace-nowrap">{h}</th>
+                  <th key={h} className="px-3 py-2 text-[11px] font-semibold uppercase tracking-[0.06em] text-[var(--k-mute-2)] whitespace-nowrap">{h}</th>
                 ))}
               </tr>
             </thead>
             <tbody className="divide-y divide-[#F5F1E6]">
               {statusFiltered.map(v => (
                 <tr key={v.row_id} className={`${isErrorValue(v) ? 'bg-[var(--k-rust)]/6 hover:bg-[var(--k-rust)]/10' : 'hover:bg-[var(--k-paper)]'} ${v.is_active ? '' : 'opacity-60'}`}>
-                  <td className="px-3 py-2 text-[12.5px] font-semibold text-[var(--k-ink)]">
+                  <td className="px-3 py-2 text-[13px] font-semibold text-[var(--k-ink)]">
                     <span className="inline-flex items-center gap-1.5">
                       {v.label}
                       {isErrorValue(v) && <ErrTip text={errorTooltip(v)} />}
                     </span>
                   </td>
-                  <td className="px-3 py-2"><span className="rounded-md bg-[var(--k-chip-bg)] px-1.5 py-0.5 text-[10.5px] font-semibold text-[var(--k-brown)]">{v.code}</span></td>
+                  <td className="px-3 py-2"><span className="rounded-md bg-[var(--k-chip-bg)] px-1.5 py-0.5 text-[11px] font-semibold text-[var(--k-brown)]">{v.code}</span></td>
                   {overviewField && (
                     <td className={`px-3 py-2 text-[12px] ${isErrorValue(v) ? 'font-semibold text-[var(--k-rust)]' : 'text-[var(--k-ink-3)]'}`}>
                       {v.is_active ? (counts.get(v.label) ?? 0) : '—'}
@@ -308,7 +308,7 @@ export function TaxonomyBoard({ kind, title, hint, linked, overviewField, values
                         <button
                           type="button"
                           onClick={() => setOverviewValue(v)}
-                          className="inline-flex items-center gap-1 rounded-[7px] border border-[var(--k-line)] bg-[var(--k-paper)] px-2 py-1 text-[10.5px] font-semibold text-[var(--k-ink-3)] hover:bg-white hover:border-[var(--k-sand)]/60 transition-colors"
+                          className="inline-flex items-center gap-1 rounded-[7px] border border-[var(--k-line)] bg-[var(--k-paper)] px-2 py-1 text-[11px] font-semibold text-[var(--k-ink-3)] hover:bg-white hover:border-[var(--k-sand)]/60 transition-colors"
                         >
                           <Eye size={10} aria-hidden /> Overview
                         </button>
@@ -318,7 +318,7 @@ export function TaxonomyBoard({ kind, title, hint, linked, overviewField, values
                           type="button"
                           onClick={() => { setRemoving(v); setRemoveReason('') }}
                           disabled={pending}
-                          className="inline-flex items-center gap-1 rounded-[7px] border border-[var(--k-rust)]/30 bg-[var(--k-rust)]/8 px-2 py-1 text-[10.5px] font-semibold text-[var(--k-rust)] hover:bg-[var(--k-rust)]/15 transition-colors disabled:opacity-50"
+                          className="inline-flex items-center gap-1 rounded-[7px] border border-[var(--k-rust)]/30 bg-[var(--k-rust)]/8 px-2 py-1 text-[11px] font-semibold text-[var(--k-rust)] hover:bg-[var(--k-rust)]/15 transition-colors disabled:opacity-50"
                         >
                           <X size={10} /> Deactivate
                         </button>

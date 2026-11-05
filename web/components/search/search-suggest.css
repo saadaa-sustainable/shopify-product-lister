@@ -1,7 +1,7 @@
 .ssg{position:relative;flex:1 1 240px;min-width:0;display:flex}
 .ssg>input{flex:1;min-width:0}
-.ssg-list{position:absolute;z-index:60;top:calc(100% + 6px);left:0;right:0;margin:0;padding:6px;list-style:none;background:var(--k-paper);border:1px solid var(--k-line);border-radius:14px;box-shadow:0 18px 40px -18px rgba(44,36,32,.35);max-height:340px;overflow:auto}
-.ssg-list li{display:flex;align-items:center;gap:10px;min-height:38px;padding:0 10px;border-radius:10px;cursor:pointer;font-size:13px;color:var(--k-ink)}
+.ssg-list{position:absolute;z-index:60;top:calc(100% + 6px);left:0;right:0;margin: 0;padding: 8px;list-style:none;background:var(--k-paper);border:1px solid var(--k-line);border-radius:14px;box-shadow:0 18px 40px -18px rgba(44,36,32,.35);max-height:340px;overflow:auto}
+.ssg-list li{display:flex;align-items:center;gap: 8px;min-height:38px;padding: 0 8px;border-radius:10px;cursor:pointer;font-size:13px;color:var(--k-ink)}
 .ssg-list li.on{background:var(--k-halo)}
 .ssg-l{flex:1;min-width:0;overflow:hidden;text-overflow:ellipsis;white-space:nowrap;font-weight:600}
-.ssg-k{flex:none;font-size:10.5px;font-weight:600;letter-spacing:.08em;text-transform:uppercase;color:var(--k-brown)}
+.ssg-k{flex:none;font-size: 11px;font-weight:600;letter-spacing:.08em;text-transform:uppercase;color:var(--k-brown)}

@@ -45,7 +45,7 @@ export function ChartListRow({ chart: c, selected, viewing, busy, overlaps, onTo
       <div className="min-w-0">
         <div className="flex min-w-0 flex-wrap items-center gap-x-2 gap-y-1">
           <button type="button" onClick={e => { e.stopPropagation(); onOpen() }}
-            className="min-w-0 text-left text-[14.5px] font-semibold leading-snug text-[var(--k-ink)] focus-visible:outline-2 focus-visible:outline-[var(--k-y-line)]">
+            className="min-w-0 text-left text-[15px] font-semibold leading-snug text-[var(--k-ink)] focus-visible:outline-2 focus-visible:outline-[var(--k-y-line)]">
             {c.name || <span className="text-[var(--k-mute)]">Unnamed chart</span>}
           </button>
           {c.hasDraft && (
@@ -68,15 +68,15 @@ export function ChartListRow({ chart: c, selected, viewing, busy, overlaps, onTo
 
         <div className="mt-1 flex flex-wrap items-center gap-1.5">
           {c.rules.length > 1 && (
-            <span className="rounded-md border border-[var(--border-mid)] bg-[var(--bg-white)] px-1.5 py-0.5 text-[10.5px] font-semibold uppercase tracking-wide text-[var(--text-mid)]">
+            <span className="rounded-md border border-[var(--border-mid)] bg-[var(--bg-white)] px-1.5 py-0.5 text-[11px] font-semibold uppercase tracking-wide text-[var(--text-mid)]">
               {c.match === 'all' ? 'all' : 'any'}
             </span>
           )}
           {c.rules.slice(0, 4).map((r, i) => (
             <span key={i} className={chipFor(r.kind)} title={ruleSummary(r)}>{ruleSummary(r)}</span>
           ))}
-          {c.rules.length > 4 && <span className="text-[11.5px] text-[var(--text-tertiary)]">+{c.rules.length - 4} more</span>}
-          {!c.rules.length && <span className="text-[11.5px] italic text-[var(--text-tertiary)]">no conditions — assigned by hand</span>}
+          {c.rules.length > 4 && <span className="text-[12px] text-[var(--text-tertiary)]">+{c.rules.length - 4} more</span>}
+          {!c.rules.length && <span className="text-[12px] italic text-[var(--text-tertiary)]">no conditions — assigned by hand</span>}
         </div>
 
         <div className="mt-1.5 flex flex-wrap items-center gap-x-3 gap-y-1 text-[12px] text-[var(--k-ink-3)]">
@@ -91,10 +91,10 @@ export function ChartListRow({ chart: c, selected, viewing, busy, overlaps, onTo
       {/* Actions. On a phone they become a full-width strip under the card. */}
       <div onClick={e => e.stopPropagation()}
         className="col-span-2 -mx-3 flex items-center gap-1.5 border-t border-[var(--k-line-4)] px-3 pt-2 sm:col-span-1 sm:mx-0 sm:border-0 sm:px-0 sm:pt-0">
-        <button type="button" className="k-btn flex-1 !min-h-9 !text-[12.5px] sm:flex-none" onClick={onOpen}>
+        <button type="button" className="k-btn flex-1 !min-h-9 !text-[13px] sm:flex-none" onClick={onOpen}>
           {c.deleted ? <><RotateCcw className="h-3.5 w-3.5" /> Restore</> : <><Pencil className="h-3.5 w-3.5" /> Edit</>}
         </button>
-        <button type="button" className="k-btn flex-1 !min-h-9 !text-[12.5px] sm:flex-none" disabled={!hasProducts || viewing} onClick={onView}>
+        <button type="button" className="k-btn flex-1 !min-h-9 !text-[13px] sm:flex-none" disabled={!hasProducts || viewing} onClick={onView}>
           {viewing ? <Spinner size={14} /> : <Eye className="h-3.5 w-3.5" />} <span>Products</span>
         </button>
         <DropdownMenu>

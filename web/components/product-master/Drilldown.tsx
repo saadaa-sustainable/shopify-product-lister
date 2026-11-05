@@ -118,7 +118,7 @@ export function Drilldown({ spec, onClose }: { spec: DrillSpec; onClose: () => v
             <p className="mt-0.5 text-[11px] text-[var(--k-mute-2)]">
               {filtered.length.toLocaleString('en-IN')} of {spec.rows.length.toLocaleString('en-IN')} rows · matches this KPI definition
             </p>
-            {spec.note && <p className="mt-1 text-[10.5px] text-[#B57514]">{spec.note}</p>}
+            {spec.note && <p className="mt-1 text-[11px] text-[#B57514]">{spec.note}</p>}
           </div>
           <div className="flex shrink-0 items-center gap-1.5">
             <button type="button" onClick={exportCsv} disabled={filtered.length === 0}
@@ -152,7 +152,7 @@ export function Drilldown({ spec, onClose }: { spec: DrillSpec; onClose: () => v
                     key={col.key} aria-label={`Filter by ${col.label}`}
                     value={columnFilters[col.key] ?? ''}
                     onChange={e => { setColumnFilters(prev => ({ ...prev, [col.key]: e.target.value })); setLimit(PAGE) }}
-                    className="h-8 min-w-0 rounded-[8px] border border-[var(--k-line-hover)] bg-[var(--k-paper)] px-2 text-[11.5px] text-[#4A463E] outline-none focus:ring-2 focus:ring-[var(--k-sand)]/30"
+                    className="h-8 min-w-0 rounded-[8px] border border-[var(--k-line-hover)] bg-[var(--k-paper)] px-2 text-[12px] text-[#4A463E] outline-none focus:ring-2 focus:ring-[var(--k-sand)]/30"
                   >
                     <option value="">{col.label} — all</option>
                     {options.map(option => <option key={option} value={option}>{option}</option>)}
@@ -207,7 +207,7 @@ export function Drilldown({ spec, onClose }: { spec: DrillSpec; onClose: () => v
         {filtered.length > limit && (
           <div className="border-t border-[var(--k-line-4)] bg-white px-4 py-2.5 text-center">
             <button type="button" onClick={() => setLimit(n => n + PAGE)}
-              className="h-8 rounded-[8px] border border-[var(--k-line)] bg-white px-4 text-[11.5px] font-semibold text-[var(--k-mute)] hover:bg-[var(--k-chip-bg)]">
+              className="h-8 rounded-[8px] border border-[var(--k-line)] bg-white px-4 text-[12px] font-semibold text-[var(--k-mute)] hover:bg-[var(--k-chip-bg)]">
               Show more ({(filtered.length - limit).toLocaleString('en-IN')} remaining)
             </button>
           </div>

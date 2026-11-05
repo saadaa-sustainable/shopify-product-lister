@@ -1,18 +1,18 @@
 /* Home Nav — page-local pieces of the approved spec (HomeNav.dc.html). */
-.hn-stage { display: flex; flex-direction: column; gap: 10px; padding: 16px; border: 1px dashed var(--k-hero-line); border-radius: 18px; background: var(--k-cream-4); }
+.hn-stage { display: flex; flex-direction: column; gap: 8px; padding: 16px; border: 1px dashed var(--k-hero-line); border-radius: 18px; background: var(--k-cream-4); }
 .hn-thumb { width: 44px; height: 58px; object-fit: contain; background: #fff; border-radius: 9px; border: 2px solid var(--k-paper); box-shadow: 0 10px 18px -12px rgba(140, 90, 43, .7); }
-.hn-aside { flex: 1 1 320px; min-width: 0; position: sticky; top: 64px; display: flex; flex-direction: column; align-items: center; gap: 10px; scroll-margin-top: 64px; }
-.nv-row { display: flex; flex-wrap: wrap; align-items: center; column-gap: 10px; row-gap: 4px; min-height: 56px; padding: 6px 10px 6px 12px; transition: background-color .16s; }
+.hn-aside { flex: 1 1 320px; min-width: 0; position: sticky; top: 64px; display: flex; flex-direction: column; align-items: center; gap: 8px; scroll-margin-top: 64px; }
+.nv-row { display: flex; flex-wrap: wrap; align-items: center; column-gap: 8px; row-gap: 4px; min-height: 56px; padding: 8px 8px 8px 12px; transition: background-color .16s; }
 .nv-row:hover { background: var(--k-cream-4); }
 .nv-ic { width: 32px; height: 32px; border: 0; border-radius: 8px; background: transparent; display: inline-flex; align-items: center; justify-content: center; cursor: pointer; color: var(--k-ink-3); flex: none; }
 .nv-ic:hover { background: var(--k-hover); }
 .nv-step { display: inline-flex; padding: 1px 2px; color: var(--k-mute); background: none; border: 0; cursor: pointer; }
 .nv-step:disabled { opacity: .25; cursor: default; }
-.nv-chip { display: inline-flex; align-items: center; gap: 4px; flex: none; border-radius: 6px; padding: 2px 6px; font-size: 10.5px; font-weight:600; background: var(--k-chip-bg); color: var(--k-mute); }
+.nv-chip { display: inline-flex; align-items: center; gap: 4px; flex: none; border-radius: 6px; padding: 2px 8px; font-size: 11px; font-weight:600; background: var(--k-chip-bg); color: var(--k-mute); }
 .nv-chip--bad { background: var(--error-bg); color: var(--error-text); }
 .nv-chip--warn { background: var(--warning-bg); color: var(--warning-text); }
 @media (pointer: coarse) {
   .nv-ic { width: 44px; height: 44px; }
-  .nv-step { padding: 4px 6px; }
+  .nv-step { padding: 4px 8px; }
 }
 @media (max-width: 1023px) { .hn-aside { position: static; } }

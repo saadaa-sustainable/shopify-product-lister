@@ -131,8 +131,8 @@ export function ColorCombobox({ value, options, onPick, onType, placeholder, cla
                 className="flex w-full items-center gap-2.5 px-3 py-1.5 text-left transition-colors hover:bg-[var(--brand-tint)]"
               >
                 <span className="h-5 w-5 flex-shrink-0 rounded-full border" style={{ background: o.rgb, borderColor: 'var(--border-strong)' }} />
-                <span className="min-w-0 flex-1 truncate text-[12.5px]" style={{ color: 'var(--text-primary)' }}>{o.name}</span>
-                <span className="flex-shrink-0 font-mono text-[10.5px]" style={{ color: 'var(--text-tertiary)' }}>{o.rgb}</span>
+                <span className="min-w-0 flex-1 truncate text-[13px]" style={{ color: 'var(--text-primary)' }}>{o.name}</span>
+                <span className="flex-shrink-0 font-mono text-[11px]" style={{ color: 'var(--text-tertiary)' }}>{o.rgb}</span>
               </button>
             </li>
           ))}

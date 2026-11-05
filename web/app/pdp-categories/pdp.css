@@ -1,8 +1,8 @@
 /* PDP Categories — page-local pieces of the approved spec (PdpCats.dc.html). */
-.pc-art { display: flex; align-items: center; gap: 18px; justify-content: flex-end; }
+.pc-art { display: flex; align-items: center; gap: 16px; justify-content: flex-end; }
 .pc-pdp { width: 230px; flex: none; border-radius: 16px; background: var(--k-paper); border: 1px solid var(--k-line); box-shadow: 0 18px 30px -20px rgba(140, 90, 43, .6); overflow: hidden; color: var(--k-ink); }
-.pc-grid { display: grid; grid-template-columns: repeat(3, minmax(0, 1fr)); gap: 10px; }
-.pc-tg { display: flex; align-items: center; gap: 12px; min-height: 64px; padding: 10px 14px; border-radius: 16px; border: 1px solid var(--k-line); background: var(--k-paper); font: inherit; color: var(--k-ink); cursor: pointer; text-align: left; transition: border-color .16s, background-color .16s; }
+.pc-grid { display: grid; grid-template-columns: repeat(3, minmax(0, 1fr)); gap: 8px; }
+.pc-tg { display: flex; align-items: center; gap: 12px; min-height: 64px; padding: 8px 16px; border-radius: 16px; border: 1px solid var(--k-line); background: var(--k-paper); font: inherit; color: var(--k-ink); cursor: pointer; text-align: left; transition: border-color .16s, background-color .16s; }
 .pc-tg:hover { border-color: var(--k-line-hover); }
 .pc-tg.on { border-color: var(--k-line-hover); }
 .pc-tg:disabled { cursor: wait; }
@@ -17,6 +17,6 @@ html.dark .pc-track { background: #3B3323; }
 @media (max-width: 640px) {
   .pc-art { justify-content: flex-start; gap: 12px; }
   .pc-pdp { width: auto; flex: 1; min-width: 0; }
-  .pc-tg { flex-direction: column; align-items: flex-start; gap: 10px; padding: 12px; }
+  .pc-tg { flex-direction: column; align-items: flex-start; gap: 8px; padding: 12px; }
 }
 @media (prefers-reduced-motion: reduce) { .pc-knob, .pc-track { transition: none; } }

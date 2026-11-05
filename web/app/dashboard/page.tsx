@@ -41,8 +41,8 @@ function LastUpload({ history, products }: Past) {
       <div className="flex items-center gap-[10px] border-b border-[var(--k-line-2)] bg-[var(--k-cream-4)] px-4 py-[14px]">
         <span className="inline-flex h-9 w-9 flex-none items-center justify-center rounded-[10px] border border-[var(--k-line-2)] bg-[var(--k-chip-bg)]"><Glyph kind="sheet" size={22} /></span>
         <span className="flex min-w-0 flex-1 flex-col gap-0.5">
-          <span className="break-all font-[family-name:var(--k-mono)] text-[12.5px] font-medium">{run.filename || 'Spreadsheet upload'}</span>
-          <span className="text-[11.5px] text-[var(--k-mute)]">Last upload · {stamp(run.ts)}{run.user ? ` · ${run.user}` : ''}</span>
+          <span className="break-all font-[family-name:var(--k-mono)] text-[13px] font-medium">{run.filename || 'Spreadsheet upload'}</span>
+          <span className="text-[12px] text-[var(--k-mute)]">Last upload · {stamp(run.ts)}{run.user ? ` · ${run.user}` : ''}</span>
         </span>
       </div>
       <div className="flex flex-col gap-3 px-4 py-[14px]">
@@ -69,7 +69,7 @@ function LastUpload({ history, products }: Past) {
             {shown.map(p => {
               const live = products[p.id]
               return (
-                <span key={`${p.row}-${p.title}`} className="flex items-center gap-[10px] text-[12.5px]">
+                <span key={`${p.row}-${p.title}`} className="flex items-center gap-[10px] text-[13px]">
                   <span className="h-10 w-8 flex-none overflow-hidden rounded-[6px] bg-[var(--k-chip-bg)]">
                     {live?.image && <img src={live.image} alt="" className="h-full w-full object-contain" loading="lazy" />}
                   </span>

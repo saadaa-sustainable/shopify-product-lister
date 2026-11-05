@@ -71,7 +71,7 @@ export default function KitPreviewPage() {
               {[0, 1, 2, 3].map(i => (
                 <KCard key={i} selected={picked === i} onClick={() => setPicked(i)} className="flex min-h-[88px] flex-col gap-1 p-3">
                   <IdChip>SMCHS-0{i + 1}</IdChip>
-                  <span className="text-[13.5px] font-semibold">Card {i + 1}</span>
+                  <span className="text-[14px] font-semibold">Card {i + 1}</span>
                 </KCard>
               ))}
             </div>

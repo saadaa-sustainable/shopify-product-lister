@@ -76,8 +76,8 @@ export function BundleCard({ bundle, photos, onOpen }: { bundle: Bundle; photos:
           <span className="rounded-full bg-[var(--k-inv)] px-2 py-0.5 text-[11px] font-semibold text-[var(--k-y)]">Pick Any {bundle.slotCount}</span>
           {parent && <span className="k-st" style={{ color: STATUS_TONE[parent.status] ?? 'var(--k-mute)' }}>{titleCase(parent.status)}</span>}
         </span>
-        <span className="text-[13.5px] font-semibold leading-[1.3]">{title}</span>
-        <span className="text-[12.5px] text-[var(--k-ink-3)]">
+        <span className="text-[14px] font-semibold leading-[1.3]">{title}</span>
+        <span className="text-[13px] text-[var(--k-ink-3)]">
           {price && <><b>₹{price}</b>{compare && compare !== price && <> <s className="text-[var(--k-mute-2)]">₹{compare}</s></>} · </>}
           {bundle.source === 'combo_family' ? `Colours follow ${bundle.styleCode || 'style code'}` : `${bundle.handles.length} colours to choose from`}
         </span>

@@ -23,7 +23,7 @@ const STEPS: [string, string][] = [
 const SHOWN_REMOVED = 9
 const CHANNELS_B = AB_PUBLICATIONS.map(p => p.name).join(', ')
 const rupees = (p: string) => (p ? `₹${Number(p).toLocaleString('en-IN')}` : '—')
-const lbl = 'absolute whitespace-nowrap rounded-[8px] border border-[var(--k-line-2)] bg-[var(--k-paper)] px-[8px] py-[2px] font-[family-name:var(--k-mono)] text-[10.5px] text-[var(--k-brown)]'
+const lbl = 'absolute whitespace-nowrap rounded-[8px] border border-[var(--k-line-2)] bg-[var(--k-paper)] px-[8px] py-[2px] font-[family-name:var(--k-mono)] text-[11px] text-[var(--k-brown)]'
 
 /** Hero art: the original product photo (A, live) and its dashed hidden copy (B, PDP v2). */
 export function AbArt({ image, title }: { image: string; title: string }) {
@@ -49,7 +49,7 @@ export function AbArt({ image, title }: { image: string; title: string }) {
 function CopyBtn({ text, label }: { text: string; label: string }) {
   const toast = useToast()
   const copy = () => navigator.clipboard.writeText(text).then(() => toast.show('Copied', { tone: 'success' }), () => toast.show('Could not copy', { tone: 'error' }))
-  return <button type="button" onClick={copy} aria-label={label} className="k-btn !min-h-[34px] !px-[10px] !text-[12.5px]">Copy</button>
+  return <button type="button" onClick={copy} aria-label={label} className="k-btn !min-h-[34px] !px-[10px] !text-[13px]">Copy</button>
 }
 
 function ProductCard({ p, on, onToggle }: { p: AbProduct; on: boolean; onToggle: () => void }) {
@@ -74,7 +74,7 @@ function ProductCard({ p, on, onToggle }: { p: AbProduct; on: boolean; onToggle:
       <div className="flex min-w-0 flex-col gap-1 px-1">
         <span className="flex flex-wrap items-center gap-1.5">{p.code && <IdChip>{p.code}</IdChip>}<Status tone={p.status === 'ACTIVE' ? 'ok' : 'muted'}>{p.status === 'ACTIVE' ? 'Active' : p.status.charAt(0) + p.status.slice(1).toLowerCase()}</Status></span>
         <span className="text-[14px] font-semibold leading-[1.3] max-sm:text-[13px]">{p.title}</span>
-        <span className="text-[12.5px] tabular-nums text-[var(--k-ink-3)]"><b className="text-[var(--k-ink)]">{rupees(p.price)}</b> · {p.stock.toLocaleString('en-IN')} in stock</span>
+        <span className="text-[13px] tabular-nums text-[var(--k-ink-3)]"><b className="text-[var(--k-ink)]">{rupees(p.price)}</b> · {p.stock.toLocaleString('en-IN')} in stock</span>
         <span className="truncate font-[family-name:var(--k-mono)] text-[11px] text-[var(--k-brown)]" title={`/products/${abHandle(p.handle)}`}>B · /products/{abHandle(p.handle)}</span>
       </div>
       {p.sizes.length > 0 && (
@@ -100,7 +100,7 @@ function CompareCard() {
     <Panel glyph="copy" title="What changes on B" sub="Same for every product below" className="flex flex-col gap-3 [&>.k-phead]:mb-0">
       <div className="k-cmp">
         <span className="h" /><span className="h">A · Original</span><span className="h">B · Copy</span>
-        <span className="l">Link</span><span className="font-[family-name:var(--k-mono)] !text-[11.5px]">/products/&lt;handle&gt;</span><span className="b font-[family-name:var(--k-mono)] !text-[11.5px]">/products/&lt;handle&gt;-2</span>
+        <span className="l">Link</span><span className="font-[family-name:var(--k-mono)] !text-[12px]">/products/&lt;handle&gt;</span><span className="b font-[family-name:var(--k-mono)] !text-[12px]">/products/&lt;handle&gt;-2</span>
         <span className="l">Template</span><span>Default product</span><span className="b">PDP v2</span>
         <span className="l">Shows on</span><span>Shop pages, collections, search</span><span className="b">Its own link only</span>
         <span className="l">Channels</span><span>All</span><span className="b">{CHANNELS_B}</span>
@@ -238,7 +238,7 @@ export function AbCopyView({ onHero }: { onHero: (p: { image: string | null; tit
           <input
             type="text" value={draft} onChange={e => setDraft(e.target.value)} onKeyDown={onKey} onBlur={() => draft && addCodes(draft)}
             aria-label={field === 'sku' ? 'SKU codes' : 'Title words'} placeholder={field === 'sku' ? 'Add a code…' : 'Add a word…'}
-            className="!min-w-[90px] !text-[13.5px] focus-visible:!outline-none"
+            className="!min-w-[90px] !text-[14px] focus-visible:!outline-none"
           />
         </label>
         <button type="button" onClick={find} disabled={loading} aria-busy={loading} className="k-btn k-btn--y max-sm:flex-1">{loading ? 'Finding…' : 'Find'}</button>
@@ -249,7 +249,7 @@ export function AbCopyView({ onHero }: { onHero: (p: { image: string | null; tit
           <div className="flex items-center gap-[10px]">
             <span className="k-cap">{products.length} product{products.length === 1 ? '' : 's'} · one A/B pair each</span>
             <span className="h-px flex-1 bg-[var(--k-line-3)]" />
-            <span className="text-[12.5px] font-semibold tabular-nums">{n} selected</span>
+            <span className="text-[13px] font-semibold tabular-nums">{n} selected</span>
           </div>
           <CompareCard />
           <div className="grid grid-cols-2 gap-3 lg:grid-cols-3 lg:gap-4">
@@ -266,7 +266,7 @@ export function AbCopyView({ onHero }: { onHero: (p: { image: string | null; tit
               const more = t.remove.length - SHOWN_REMOVED
               return (
                 <div key={p.gid} className="flex flex-col gap-2 rounded-[14px] border border-[var(--k-line-4)] bg-[var(--k-paper)] p-3">
-                  <span className="flex flex-wrap items-center gap-2">{p.code && <IdChip>{p.code}</IdChip>}<span className="text-[12.5px] text-[var(--k-ink-3)]">keeps <b className="text-[var(--k-ink)]">{t.final.length}</b> of {p.tags.length}</span></span>
+                  <span className="flex flex-wrap items-center gap-2">{p.code && <IdChip>{p.code}</IdChip>}<span className="text-[13px] text-[var(--k-ink-3)]">keeps <b className="text-[var(--k-ink)]">{t.final.length}</b> of {p.tags.length}</span></span>
                   <span className="flex flex-wrap gap-1.5">
                     <span className="k-tg k-tg--add">+ ab-hide</span>
                     {t.keep.map(k => <span key={k} className="k-tg k-tg--keep">{k}</span>)}
@@ -276,7 +276,7 @@ export function AbCopyView({ onHero }: { onHero: (p: { image: string | null; tit
                 </div>
               )
             })}
-            <span className="text-[12.5px] text-[var(--k-mute)]">Final keep list is confirmed after the tag check (offers, Fly Bundles, BUY2 card, discounts).</span>
+            <span className="text-[13px] text-[var(--k-mute)]">Final keep list is confirmed after the tag check (offers, Fly Bundles, BUY2 card, discounts).</span>
           </Panel>
         )}
 
@@ -284,12 +284,12 @@ export function AbCopyView({ onHero }: { onHero: (p: { image: string | null; tit
           <ol className="m-0 flex list-none flex-col gap-2 p-0">
             {STEPS.map(([t, d], i) => (
               <li key={t} className="grid grid-cols-[26px_minmax(0,1fr)] items-start gap-[10px]">
-                <span className="inline-flex h-[26px] w-[26px] items-center justify-center rounded-full border-[1.5px] border-[var(--k-y-line)] bg-[var(--k-cream-3)] text-[11.5px] font-semibold">{i + 1}</span>
+                <span className="inline-flex h-[26px] w-[26px] items-center justify-center rounded-full border-[1.5px] border-[var(--k-y-line)] bg-[var(--k-cream-3)] text-[12px] font-semibold">{i + 1}</span>
                 <span className="flex flex-col gap-0.5 text-[13px]"><b>{t}</b><span className="text-[12px] text-[var(--k-mute)]">{d}</span></span>
               </li>
             ))}
           </ol>
-          <div className="rounded-[14px] border border-[var(--k-line-2)] bg-[var(--k-cream-4)] px-3 py-[10px] text-[12.5px] text-[var(--k-ink-3)]">Writes to Shopify. Lister asks you to confirm before it starts.</div>
+          <div className="rounded-[14px] border border-[var(--k-line-2)] bg-[var(--k-cream-4)] px-3 py-[10px] text-[13px] text-[var(--k-ink-3)]">Writes to Shopify. Lister asks you to confirm before it starts.</div>
         </Panel>
       </div>
 

@@ -1,5 +1,5 @@
 /* Size Charts — page-local pieces of the approved spec (SizeCharts.dc.html). */
-.sc-art { display: flex; align-items: center; gap: 18px; width: 100%; }
+.sc-art { display: flex; align-items: center; gap: 16px; width: 100%; }
 .sc-row { border-top: 1px solid var(--k-line-4); transition: background-color .16s; }
 .sc-row:hover { background: var(--k-cream-4); }
 .sc-row.on { background: var(--k-cream-3); box-shadow: inset 3px 0 0 #F0C61E; }
@@ -7,12 +7,12 @@
 .sc-card { display: grid; align-items: center; gap: 8px; padding: 8px 12px 8px 8px; border-radius: 14px; background: var(--k-paper); border: 1px solid var(--k-line-2); box-shadow: 0 10px 20px -18px rgba(140, 90, 43, .6); color: var(--k-ink); }
 .sc-size { width: 34px; height: 34px; border-radius: 50%; background: #161513; color: #F0C61E; display: inline-flex; align-items: center; justify-content: center; font-size: 11px; font-weight:600; letter-spacing: -.02em; }
 .sc-m { display: flex; flex-direction: column; gap: 1px; min-width: 0; }
-.sc-ml { font-size: 9.5px; font-weight:600; letter-spacing: .1em; text-transform: uppercase; color: var(--k-brown); overflow: hidden; text-overflow: ellipsis; white-space: nowrap; }
-.sc-mv { font-size: 13.5px; font-weight:600; font-variant-numeric: tabular-nums; white-space: nowrap; }
+.sc-ml { font-size: 10px; font-weight:600; letter-spacing: .1em; text-transform: uppercase; color: var(--k-brown); overflow: hidden; text-overflow: ellipsis; white-space: nowrap; }
+.sc-mv { font-size: 14px; font-weight:600; font-variant-numeric: tabular-nums; white-space: nowrap; }
 .sc-aside { flex: 1 1 360px; position: sticky; top: 64px; }
 @media (max-width: 1023px) { .sc-aside { display: none; } }
 @media (max-width: 640px) {
   .sc-art { flex-direction: column; align-items: stretch; }
   .sc-art > .k-ringcard { align-self: center; }
-  .sc-mv { font-size: 12.5px; }
+  .sc-mv { font-size: 13px; }
 }

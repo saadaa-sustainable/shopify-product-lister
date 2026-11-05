@@ -409,7 +409,7 @@ export default function GraphicUploader() {
               <img src={cdnImg(img.url, 96)} alt="" className="g2-photo aspect-[3/4] w-full" style={i === 1 ? { borderColor: '#F0C61E', boxShadow: '0 22px 34px -18px rgba(140,90,43,.75)' } : undefined} />
               <span className="absolute left-1.5 top-1.5 inline-flex h-5 min-w-5 items-center justify-center rounded-full bg-[#161513] px-1 text-[11px] font-semibold text-[#FFFDF9]">{i + 1}</span>
             </span>
-            <span className="g2-lbl max-w-full truncate !text-[9.5px]">{fileStem(img.url)}</span>
+            <span className="g2-lbl max-w-full truncate !text-[10px]">{fileStem(img.url)}</span>
           </div>
         ))}
         {heroImgs.length >= 3 && (
@@ -524,7 +524,7 @@ export default function GraphicUploader() {
           <div className="flex flex-wrap items-center gap-x-[10px] gap-y-1">
             <span className="k-cap">{products.length} product{products.length === 1 ? '' : 's'}{filterSummary ? ` · ${filterSummary}` : ''}</span>
             <span className="h-px min-w-6 flex-1 bg-[var(--k-line-3)]" aria-hidden="true" />
-            <span className="text-[12.5px] text-[var(--k-mute)]">Drag to reorder, or focus an image for controls</span>
+            <span className="text-[13px] text-[var(--k-mute)]">Drag to reorder, or focus an image for controls</span>
           </div>
         )}
         {hasResults && (

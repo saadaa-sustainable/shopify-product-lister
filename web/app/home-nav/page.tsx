@@ -240,8 +240,8 @@ export default function HomeNavPage() {
         {stage.dirty && (
           <span className="ml-auto flex flex-none items-center gap-1.5 pl-2">
             <span className="hidden whitespace-nowrap text-[12px] font-semibold text-[var(--k-brown)] sm:inline">{stage.pending} staged · storefront unchanged</span>
-            <button type="button" className="k-btn !min-h-9 !px-3 !text-[12.5px]" onClick={stage.discard} disabled={busy}>Discard</button>
-            <button type="button" className="k-btn k-btn--k !min-h-9 !px-3 !text-[12.5px]" onClick={() => void push()} disabled={busy}>
+            <button type="button" className="k-btn !min-h-9 !px-3 !text-[13px]" onClick={stage.discard} disabled={busy}>Discard</button>
+            <button type="button" className="k-btn k-btn--k !min-h-9 !px-3 !text-[13px]" onClick={() => void push()} disabled={busy}>
               {busy ? <Spinner size={14} /> : <UploadCloud className="h-3.5 w-3.5" aria-hidden="true" />} Push
             </button>
           </span>
@@ -330,7 +330,7 @@ export default function HomeNavPage() {
                               : null}
 
                           <button type="button" onClick={() => setEditing(editing === r.id ? null : r.id)} disabled={removed}
-                            className={`min-w-0 flex-1 text-left leading-snug [overflow-wrap:anywhere] ${r.depth === 0 ? 'text-[12.5px] font-semibold uppercase tracking-[.06em]' : r.depth === 1 ? 'text-[14px] font-semibold' : 'text-[14px] font-medium'}`}
+                            className={`min-w-0 flex-1 text-left leading-snug [overflow-wrap:anywhere] ${r.depth === 0 ? 'text-[13px] font-semibold uppercase tracking-[.06em]' : r.depth === 1 ? 'text-[14px] font-semibold' : 'text-[14px] font-medium'}`}
                             style={{ textDecoration: removed ? 'line-through' : undefined, color: hidden ? 'var(--k-mute-2)' : 'var(--k-ink)' }}>
                             {r.title || <em className="text-[var(--k-mute)]">untitled</em>}
                           </button>
@@ -360,10 +360,10 @@ export default function HomeNavPage() {
                           })()}
                           {/* The drawer paints each badge from the block's own colours, so the editor does too. */}
                           {r.badge && (
-                            <span className="rounded-[3px] px-[4px] py-[2px] text-[9.5px] font-semibold uppercase leading-tight"
+                            <span className="rounded-[3px] px-[4px] py-[2px] text-[10px] font-semibold uppercase leading-tight"
                               style={{ background: r.badgeBg || '#06c167', color: r.badgeFg || '#ffffff' }}>{r.badge}</span>
                           )}
-                          <span className="hidden whitespace-nowrap text-[11.5px] text-[var(--k-mute-2)] md:inline">
+                          <span className="hidden whitespace-nowrap text-[12px] text-[var(--k-mute-2)] md:inline">
                             {KIND_LABEL(r.kind)}{r.span > 1 && ` · +${r.span - 1}`}
                           </span>
                         </span>
@@ -402,7 +402,7 @@ export default function HomeNavPage() {
                             </button>
                           )}
                           {removed
-                            ? <button type="button" className="k-btn !min-h-9 !px-3 !text-[12.5px]" onClick={() => stage.restore(r.id)}>
+                            ? <button type="button" className="k-btn !min-h-9 !px-3 !text-[13px]" onClick={() => stage.restore(r.id)}>
                                 <Undo2 className="h-3.5 w-3.5" aria-hidden="true" /> Undo
                               </button>
                             : <button type="button" title="Remove" aria-label={`Remove ${r.title}`} onClick={() => stage.remove(r.id)}
@@ -413,7 +413,7 @@ export default function HomeNavPage() {
                       </div>
 
                       {reason && !removed && (
-                        <p className="flex items-start gap-1.5 pb-2 pr-3 text-[11.5px] text-[var(--k-mute)]" style={{ paddingLeft: `calc(${indent} + 44px)` }}>
+                        <p className="flex items-start gap-1.5 pb-2 pr-3 text-[12px] text-[var(--k-mute)]" style={{ paddingLeft: `calc(${indent} + 44px)` }}>
                           <AlertTriangle className="mt-0.5 h-3 w-3 flex-shrink-0" aria-hidden="true" /> {reason}
                         </p>
                       )}
@@ -480,7 +480,7 @@ export default function HomeNavPage() {
             <div className="k-panel flex flex-wrap items-center gap-3.5">
               <span className="k-chip"><Glyph kind="alert" size={22} /></span>
               <span className="flex min-w-0 flex-[1_1_240px] flex-col gap-[4px]">
-                <span className="text-[14.5px] font-semibold">Hidden by stock</span>
+                <span className="text-[15px] font-semibold">Hidden by stock</span>
                 <span className="text-[13px] text-[var(--k-mute)]">Nothing is hidden right now. Sort by best sellers + stock hides links whose products are all at 0 stock and lists them here, with a way back.</span>
               </span>
             </div>

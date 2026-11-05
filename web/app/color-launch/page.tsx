@@ -61,7 +61,7 @@ function LaunchFan({ run }: { run: LaunchRun }) {
     <div className="mx-auto w-full max-w-[420px]">
       <div className="mb-1 flex flex-wrap items-baseline justify-between gap-x-3">
         <span className="k-cap">Biggest launch so far</span>
-        <span className="text-[11.5px] text-[var(--k-mute)]">{run.family ? `${run.family} · ` : ''}{dayMonth(run.ts)} · {run.colors.length} colours</span>
+        <span className="text-[12px] text-[var(--k-mute)]">{run.family ? `${run.family} · ` : ''}{dayMonth(run.ts)} · {run.colors.length} colours</span>
       </div>
       <svg viewBox="0 0 400 176" className="block h-auto w-full" role="img" aria-label={`${run.colors.length} colours launched${run.family ? ` on ${run.family}` : ''}: ${run.colors.map(c => c.name).join(', ')}`}>
         <defs><filter id="cl-sh"><feDropShadow dx="0" dy="6" stdDeviation="5" floodColor="#8C5A2B" floodOpacity=".22" /></filter></defs>
@@ -71,7 +71,7 @@ function LaunchFan({ run }: { run: LaunchRun }) {
             transform={`rotate(${start + i * step} 200 160)`} />
         ))}
       </svg>
-      <div className="mt-1.5 flex flex-wrap justify-center gap-x-[10px] gap-y-1 text-[11.5px] font-semibold text-[var(--k-ink-3)]">
+      <div className="mt-1.5 flex flex-wrap justify-center gap-x-[10px] gap-y-1 text-[12px] font-semibold text-[var(--k-ink-3)]">
         {cols.map((c, i) => (
           <span key={i} className="inline-flex items-center gap-[4px]">
             <span className="inline-block h-2.5 w-2.5 rounded-full shadow-[inset_0_0_0_1px_rgba(22,21,19,.25)]" style={{ background: c.value }} />

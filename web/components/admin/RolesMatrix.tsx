@@ -22,7 +22,7 @@ export function AccessMap({ role }: { role: UserRole }) {
         const ok = i.roles.includes(role)
         return (
           <li key={i.id} title={`${i.label} · ${i.href}`}
-            className={`flex min-h-[30px] min-w-0 items-center gap-1.5 rounded-[9px] border px-2 text-[11.5px] font-semibold ${ok
+            className={`flex min-h-[30px] min-w-0 items-center gap-1.5 rounded-[9px] border px-2 text-[12px] font-semibold ${ok
               ? 'border-[color-mix(in_srgb,var(--k-green)_30%,transparent)] bg-[color-mix(in_srgb,var(--k-green)_12%,var(--k-paper))] text-[var(--k-green)]'
               : 'border-dashed border-[var(--k-line)] bg-[var(--k-track)] text-[var(--k-mute-2)] line-through'}`}>
             <Glyph kind={i.glyph} size={16} className={ok ? undefined : 'opacity-50'} />

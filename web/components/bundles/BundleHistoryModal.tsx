@@ -44,12 +44,12 @@ export function BundleHistoryModal({ entries, onClose }: { entries: BundleHistor
         <div className="flex flex-wrap items-center gap-x-2 gap-y-1">
           <span className="rounded-full bg-[var(--info-bg)] px-2 py-0.5 text-[11px] font-semibold text-[var(--info-text)]">{entry.status === 'pending' ? 'Needs review' : entry.status === 'failed' ? 'Not saved' : entry.status === 'partial' || entry.partial ? 'Partially saved' : 'Saved'}</span>
           <span className="text-[13px] font-medium">{entry.by}</span>
-          {entry.email && <span className="text-[11.5px] text-[var(--text-tertiary)]">{entry.email}</span>}
-          <time dateTime={entry.at} className="ml-auto text-[11.5px] tabular-nums text-[var(--text-tertiary)]">{stamp(entry.at)} IST</time>
+          {entry.email && <span className="text-[12px] text-[var(--text-tertiary)]">{entry.email}</span>}
+          <time dateTime={entry.at} className="ml-auto text-[12px] tabular-nums text-[var(--text-tertiary)]">{stamp(entry.at)} IST</time>
         </div>
-        <p className="mt-1 text-[11.5px] text-[var(--text-tertiary)]">Product {entry.parentId.split('/').pop()}</p>
+        <p className="mt-1 text-[12px] text-[var(--text-tertiary)]">Product {entry.parentId.split('/').pop()}</p>
         {entry.status === 'pending' && <p className="mt-1 text-[12px] text-[var(--warning-text)]">Save outcome not verified. Check product in Shopify before retrying.</p>}
-        <ul className="mt-1.5 space-y-0.5">{entry.changes.map((change, i) => <li key={i} className="text-[12.5px] text-[var(--text-secondary)]">· {change}</li>)}</ul>
+        <ul className="mt-1.5 space-y-0.5">{entry.changes.map((change, i) => <li key={i} className="text-[13px] text-[var(--text-secondary)]">· {change}</li>)}</ul>
         <details className="mt-2"><summary className="cursor-pointer text-[12px] font-medium text-[var(--text-link)]">Before and after</summary>
           <div className="mt-2 grid gap-3 sm:grid-cols-2"><Snapshot title="Before" draft={entry.before} other={entry.after} /><Snapshot title={entry.status === 'pending' ? 'Requested' : 'After'} draft={entry.after} other={entry.before} /></div>
         </details>

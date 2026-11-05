@@ -62,7 +62,7 @@ export function TransformForm({
         </label>
       </div>
 
-      <div className="flex flex-col gap-1 rounded-[14px] border border-[var(--k-line-2)] bg-[var(--k-cream-4)] px-[14px] py-3 text-[12.5px] text-[var(--k-ink-3)]">
+      <div className="flex flex-col gap-1 rounded-[14px] border border-[var(--k-line-2)] bg-[var(--k-cream-4)] px-[14px] py-3 text-[13px] text-[var(--k-ink-3)]">
         <span className="font-semibold text-[var(--k-ink)]">What happens</span>
         <span>{selectedCount} draft{selectedCount === 1 ? ' is' : 's are'} created. Compare-at becomes base price × 2. Original → new URLs go to the sheet tab.</span>
       </div>

@@ -45,7 +45,7 @@ export default async function TonightPanel({ canOpen }: { canOpen: boolean }) {
           <div className="flex items-center justify-between gap-2.5 rounded-[14px] border px-3 py-2.5" style={{ borderColor: BANNER[tone].line, background: BANNER[tone].bg }}>
             <span className="flex min-w-0 flex-col gap-0.5">
               <span className="k-cap" style={{ color: BANNER[tone].ink }}>Last run</span>
-              <b className="text-[13.5px]">
+              <b className="text-[14px]">
                 {istStamp(last.run.started_at)} · {notOk ? `${notOk} of ${kids.length} ${failed ? 'failed' : 'not OK'}` : `all ${kids.length} OK`}
               </b>
             </span>

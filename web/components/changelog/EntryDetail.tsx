@@ -25,11 +25,11 @@ function Inline({ text }: { text: string }) {
  * code-looking blocks go monospaced and wrap anywhere.
  */
 function RichText({ text, small }: { text: string; small?: boolean }) {
-  const size = small ? 'text-[13.5px]' : 'text-[14.5px]'
+  const size = small ? 'text-[14px]' : 'text-[15px]'
   return (
     <div className="flex min-w-0 flex-col gap-3">
       {splitCode(text).map((p, i) => {
-        if (p.code) return <pre key={i} className="m-0 min-w-0 whitespace-pre-wrap rounded-xl border border-[var(--border-soft)] bg-[var(--bg-page-alt)] p-3 font-mono text-[12.5px] leading-relaxed text-[var(--text-primary)] [overflow-wrap:anywhere]">{p.text}</pre>
+        if (p.code) return <pre key={i} className="m-0 min-w-0 whitespace-pre-wrap rounded-xl border border-[var(--border-soft)] bg-[var(--bg-page-alt)] p-3 font-mono text-[13px] leading-relaxed text-[var(--text-primary)] [overflow-wrap:anywhere]">{p.text}</pre>
         const clauses = p.text.split(/;\s+/).map(c => c.trim()).filter(Boolean)
         if (clauses.length >= 3) {
           return (
@@ -107,7 +107,7 @@ export function EntryDetail({ entry, sheetId, inDialog, phone }: { entry: Change
   ].filter(Boolean)
   return (
     <article className="@container flex min-w-0 flex-col gap-[18px]">
-      <div className="flex flex-wrap items-center gap-x-2 gap-y-1.5 text-[12.5px] text-[var(--text-secondary)]">
+      <div className="flex flex-wrap items-center gap-x-2 gap-y-1.5 text-[13px] text-[var(--text-secondary)]">
         <span className="max-w-full font-semibold text-[var(--text-primary)]"><PageTag page={entry.pageLabel} /></span>
         <span className="tabular-nums">· {dayLabel(entry.day)}{entry.time ? `, ${entry.time}` : ''}</span>
         {entry.by && <span>· {entry.by}</span>}

@@ -50,7 +50,7 @@ export default function Stepper() {
         <ol className="m-0 grid list-none grid-cols-4 p-0">
           {STEPS.map((label, i) => (
             <li key={label} aria-current={i === idx ? 'step' : undefined}
-              className={`text-center text-[12.5px] font-semibold ${i <= idx ? 'text-[var(--k-ink)]' : 'text-[var(--k-mute-2)]'}`}>
+              className={`text-center text-[13px] font-semibold ${i <= idx ? 'text-[var(--k-ink)]' : 'text-[var(--k-mute-2)]'}`}>
               {label}
             </li>
           ))}

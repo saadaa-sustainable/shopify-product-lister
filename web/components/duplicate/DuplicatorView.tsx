@@ -62,7 +62,7 @@ export function DuplicatorView({
 
   const batchPanel = (
     <Panel soft glyph="copy" title="Duplicate batches" sub="Each batch lists original → new URLs from its sheet tab. Open one to check it."
-      actions={!loadingBatches && batches.length > 0 ? <span className="text-[12.5px] text-[var(--k-mute)]">{batches.length}</span> : undefined}>
+      actions={!loadingBatches && batches.length > 0 ? <span className="text-[13px] text-[var(--k-mute)]">{batches.length}</span> : undefined}>
       {loadingBatches ? (
         <Status tone="muted">Loading batches…</Status>
       ) : batches.length === 0 ? (
@@ -71,9 +71,9 @@ export function DuplicatorView({
         <div className="grid grid-cols-2 gap-[10px] md:grid-cols-[repeat(auto-fill,minmax(200px,1fr))]">
           {batches.map((b, i) => (
             <button key={i} type="button" onClick={() => onOpenBatch(b)} className="k-row k-hl flex-col !items-start !gap-1 text-left">
-              <span className="flex items-center gap-2 text-[13.5px] font-semibold"><Glyph kind="sheet" size={18} /><span className="break-all">{b.tabName}</span></span>
-              <span className="text-[12.5px] tabular-nums text-[var(--k-mute)]">{b.count} products</span>
-              <span className="text-[12.5px] font-semibold tabular-nums text-[var(--k-brown)]">₹{b.originalPrice} → ₹{b.newPrice}</span>
+              <span className="flex items-center gap-2 text-[14px] font-semibold"><Glyph kind="sheet" size={18} /><span className="break-all">{b.tabName}</span></span>
+              <span className="text-[13px] tabular-nums text-[var(--k-mute)]">{b.count} products</span>
+              <span className="text-[13px] font-semibold tabular-nums text-[var(--k-brown)]">₹{b.originalPrice} → ₹{b.newPrice}</span>
             </button>
           ))}
         </div>
@@ -120,7 +120,7 @@ export function DuplicatorView({
               <button type="button" onClick={onToggleSelectAll} aria-pressed={allOn} className="k-btn">
                 {allOn ? 'Clear all' : 'Select all'}
               </button>
-              <span className="text-[12.5px] font-semibold tabular-nums">{selected.size} selected</span>
+              <span className="text-[13px] font-semibold tabular-nums">{selected.size} selected</span>
             </div>
             <ProductGrid products={products} activeSelected={selected} onToggle={onToggleSelect} />
           </section>

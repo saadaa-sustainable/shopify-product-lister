@@ -128,7 +128,7 @@ export function ProductOverview({ baseSku, productType, items, loading = false, 
               <div key={t.label} className={`flex flex-col gap-1 rounded-[14px] border p-3 ${t.code ? 'border-[var(--k-line-2)] bg-[var(--k-cream-4)]' : 'border-[#F2C9B5] bg-[#FDF3EE]'}`}>
                 <span className="k-cap">{t.label}</span>
                 <span className="font-mono text-[15px] font-medium">{t.code || 'not mapped'}</span>
-                {t.value && <span className="text-[11.5px] text-[var(--k-mute)]">{t.value}</span>}
+                {t.value && <span className="text-[12px] text-[var(--k-mute)]">{t.value}</span>}
               </div>
             ))}
           </div>
@@ -149,7 +149,7 @@ export function ProductOverview({ baseSku, productType, items, loading = false, 
                     )}
                   </div>
                   <p className="mt-2.5 text-[12px] font-semibold text-[var(--k-ink)] leading-[1.45]">{it.title}</p>
-                  <p className="mt-1 text-[11.5px] text-[var(--k-mute-2)] leading-[1.5]">
+                  <p className="mt-1 text-[12px] text-[var(--k-mute-2)] leading-[1.5]">
                     {it.color ? `${it.color} · ` : ''}{it.price != null ? `₹${it.price}` : ''}
                     {it.productUrl && <ExternalLink size={9} className="ml-1 inline text-[var(--k-mute-2)]" aria-hidden />}
                   </p>

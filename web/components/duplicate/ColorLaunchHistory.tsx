@@ -63,7 +63,7 @@ export function ColorLaunchHistory({ history, products, storeBase, loading, busy
                     {r.family && <IdChip>{r.family}</IdChip>}
                     <span className="ml-auto text-[12px] text-[var(--k-mute-2)]">{stamp(r.ts)}</span>
                   </span>
-                  <span className="text-[13.5px] font-semibold">{r.colors.map(c => c.name).join(', ') || 'No colours'}</span>
+                  <span className="text-[14px] font-semibold">{r.colors.map(c => c.name).join(', ') || 'No colours'}</span>
                   <span className="text-[12px] tabular-nums text-[var(--k-mute)]">
                     {r.user} · {r.success} created · <span style={r.failed ? { color: 'var(--k-rust)' } : undefined}>{r.failed} failed</span>
                     {deleted > 0 && <span className="text-[var(--k-rust)]"> · {deleted} since deleted</span>}
@@ -88,7 +88,7 @@ export function ColorLaunchHistory({ history, products, storeBase, loading, busy
                 <span key={i} className="inline-flex items-center gap-2 rounded-[12px] border border-[var(--k-line-2)] bg-[var(--k-paper)] py-[4px] pl-[4px] pr-[10px] text-[13px] font-semibold">
                   <span className="h-[22px] w-[22px] rounded-[7px] shadow-[inset_0_0_0_1px_rgba(22,21,19,.25)]" style={{ background: c.value }} />
                   {c.name}
-                  <span className="font-[family-name:var(--k-mono)] text-[10.5px] font-normal text-[var(--k-mute)]">{c.value}</span>
+                  <span className="font-[family-name:var(--k-mono)] text-[11px] font-normal text-[var(--k-mute)]">{c.value}</span>
                   {c.group && <span className="text-[11px] font-semibold text-[var(--k-mute)]">tag {c.group}</span>}
                   <span className="text-[11px] font-semibold text-[var(--k-mute)]">{c.skus} SKUs</span>
                 </span>
@@ -106,9 +106,9 @@ export function ColorLaunchHistory({ history, products, storeBase, loading, busy
               <button type="button" className="k-btn" disabled={busyRun === run.id || !!run.undoneAt || !run.created.length} onClick={() => onUndo(run)}>
                 <Undo2 className="h-3.5 w-3.5" /> Undo run
               </button>
-              {run.activatedAt && <span className="text-[11.5px] text-[var(--k-green)]">Set live {stamp(run.activatedAt)}{run.activatedBy ? ` by ${run.activatedBy}` : ''}</span>}
-              {run.undoneAt && <span className="text-[11.5px] text-[var(--k-rust)]">Undone {stamp(run.undoneAt)}{run.undoneBy ? ` by ${run.undoneBy}` : ''}</span>}
-              <span className="w-full text-[11.5px] text-[var(--k-mute)]">Set live publishes the drafts and drops the PAUSE tag. Undo deletes them — empty drafts only.</span>
+              {run.activatedAt && <span className="text-[12px] text-[var(--k-green)]">Set live {stamp(run.activatedAt)}{run.activatedBy ? ` by ${run.activatedBy}` : ''}</span>}
+              {run.undoneAt && <span className="text-[12px] text-[var(--k-rust)]">Undone {stamp(run.undoneAt)}{run.undoneBy ? ` by ${run.undoneBy}` : ''}</span>}
+              <span className="w-full text-[12px] text-[var(--k-mute)]">Set live publishes the drafts and drops the PAUSE tag. Undo deletes them — empty drafts only.</span>
             </div>
 
             <div>

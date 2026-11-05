@@ -79,16 +79,10 @@ interface TagPreview {
   existingTags: string[]
 }
 
-/** The seven property groups compute-customer-tags returns, with their spec tone. */
-const GROUP_TONE: Record<string, string> = {
-  'IDENTITY': 'var(--k-tone-blue)',
-  'DEMOGRAPHICS': 'var(--k-tone-violet)',
-  'ORDER METRICS': 'var(--k-tone-amber)',
-  'SEGMENTS': 'var(--k-tone-green)',
-  'PURCHASE PREFERENCES': 'var(--k-rust)',
-  'SIZE & FIT': 'var(--k-tone-teal)',
-  'PAYMENT BEHAVIOR': 'var(--k-brown)',
-}
+/** The seven property groups compute-customer-tags returns. One quiet dot each: the name says which group it is. */
+const GROUP_TONE: Record<string, string> = Object.fromEntries(
+  ['IDENTITY', 'DEMOGRAPHICS', 'ORDER METRICS', 'SEGMENTS', 'PURCHASE PREFERENCES', 'SIZE & FIT', 'PAYMENT BEHAVIOR'].map(g => [g, 'var(--k-sand)']),
+)
 
 const HOW: { glyph: GlyphKind; title: string; text: string }[] = [
   { glyph: 'people', title: 'Static', text: 'customer_id, city, zone — read once from the customer record.' },
@@ -232,7 +226,7 @@ export default function CustomerTaggerPage() {
           <div key={h.title} className={`k-panel k-hl flex gap-3 !p-3 sm:!p-4 ${i === 2 ? 'col-span-2 sm:col-span-1' : ''}`}>
             <span className="k-chip hidden sm:inline-flex"><Glyph kind={h.glyph} size={22} /></span>
             <span className="flex min-w-0 flex-col gap-1">
-              <span className="flex items-center gap-2 text-[14.5px] font-semibold"><span className="sm:hidden"><Glyph kind={h.glyph} size={18} /></span>{h.title}</span>
+              <span className="flex items-center gap-2 text-[15px] font-semibold"><span className="sm:hidden"><Glyph kind={h.glyph} size={18} /></span>{h.title}</span>
               <span className="text-[13px] leading-[1.45] text-[var(--k-ink-3)]">{h.text}</span>
               {h.title === 'Format' && <span className="mt-1 flex flex-wrap gap-1.5"><IdChip>total_orders - 5</IdChip><IdChip>zone - North</IdChip></span>}
             </span>
@@ -299,13 +293,13 @@ export default function CustomerTaggerPage() {
                     >
                       <span className="inline-flex h-9 w-9 flex-none items-center justify-center rounded-full bg-[var(--k-inv)] text-[12px] font-semibold text-[var(--k-y)]">{initials(c)}</span>
                       <span className="flex min-w-0 flex-1 flex-col gap-0.5">
-                        <span className="text-[13.5px] font-semibold">{c.firstName} {c.lastName}</span>
+                        <span className="text-[14px] font-semibold">{c.firstName} {c.lastName}</span>
                         <span className="truncate text-[12px] text-[var(--k-mute)]">{c.email}</span>
                         <span className="text-[12px] text-[var(--k-mute)]" style={{ fontVariantNumeric: 'tabular-nums' }}>
                           {c.ordersCount} orders · {spend(c)}{c.defaultAddress && ` · ${c.defaultAddress.city}`}
                         </span>
                       </span>
-                      <span className="flex-none text-[12.5px] font-semibold text-[var(--k-brown)]">Compute →</span>
+                      <span className="flex-none text-[13px] font-semibold text-[var(--k-brown)]">Compute →</span>
                     </motion.button>
                   )
                 })}
@@ -328,7 +322,7 @@ export default function CustomerTaggerPage() {
           sub={selectedCustomer
             ? <>{selectedCustomer.email}{tagPreview && <> · Existing tags ({tagPreview.existingTags.length})</>}</>
             : 'Pick a customer on the left to compute their tags'}
-          actions={selectedCustomer && <button type="button" onClick={back} className="k-btn !min-h-[36px] text-[12.5px]"><ArrowLeft className="h-3.5 w-3.5" aria-hidden /> Back</button>}
+          actions={selectedCustomer && <button type="button" onClick={back} className="k-btn !min-h-[36px] text-[13px]"><ArrowLeft className="h-3.5 w-3.5" aria-hidden /> Back</button>}
           className="min-w-0 flex-[999_1_460px] scroll-mt-16"
         >
           {!selectedCustomer && (
@@ -365,7 +359,7 @@ export default function CustomerTaggerPage() {
                     </span>
                     {props.map(prop => (
                       <span key={prop.name} className="flex min-w-0 flex-col gap-1">
-                        <span className="text-[12.5px] font-semibold leading-tight [overflow-wrap:anywhere]">{prop.name}<span className="font-normal text-[var(--k-mute)]"> · {prop.source}</span></span>
+                        <span className="text-[13px] font-semibold leading-tight [overflow-wrap:anywhere]">{prop.name}<span className="font-normal text-[var(--k-mute)]"> · {prop.source}</span></span>
                         <code className="k-id inline-block max-w-full self-start !whitespace-normal [overflow-wrap:anywhere]">{prop.tag}</code>
                       </span>
                     ))}
@@ -377,7 +371,7 @@ export default function CustomerTaggerPage() {
                 <div className="flex flex-wrap items-center gap-2.5">
                   <span className="flex flex-col">
                     <span className="text-[14px] font-semibold">New tags</span>
-                    <span className="text-[12.5px] text-[var(--k-mute)]" style={{ fontVariantNumeric: 'tabular-nums' }}>{tagPreview.newTags.length} to add · previewed here before anything is written</span>
+                    <span className="text-[13px] text-[var(--k-mute)]" style={{ fontVariantNumeric: 'tabular-nums' }}>{tagPreview.newTags.length} to add · previewed here before anything is written</span>
                   </span>
                   {tagPreview.newTags.length > 0 && (
                     <button type="button" className="k-btn k-btn--y ml-auto" onClick={() => setConfirmOpen(true)} disabled={applying} aria-label={`Apply ${tagPreview.newTags.length} new tags to Shopify`}>
@@ -444,7 +438,7 @@ function FlowArt() {
       <span className="h-0 border-t-[1.5px] border-dotted border-[var(--k-sand)]" />
       <span className="flex min-w-0 flex-col gap-[4px]">
         {Object.entries(GROUP_TONE).map(([g, tone]) => (
-          <span key={g} className="flex h-[22px] items-center gap-[8px] overflow-hidden whitespace-nowrap rounded-[11px] border border-[var(--k-line)] bg-[var(--k-paper)] px-2.5 text-[9.5px] font-semibold tracking-[.06em] text-[var(--k-ink-2)]">
+          <span key={g} className="flex h-[22px] items-center gap-[8px] overflow-hidden whitespace-nowrap rounded-[11px] border border-[var(--k-line)] bg-[var(--k-paper)] px-2.5 text-[10px] font-semibold tracking-[.06em] text-[var(--k-ink-2)]">
             <span className="h-[7px] w-[7px] flex-none rounded-full" style={{ background: tone }} />
             {g.replace('PURCHASE PREFERENCES', 'PURCHASE PREFS')}
           </span>

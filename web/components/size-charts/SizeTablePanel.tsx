@@ -98,19 +98,19 @@ export function SizeTablePanel({ open, draft, matchedSizes, onOpenChange, onDraf
         <div className="min-h-0 flex-1 space-y-5 overflow-y-auto px-4 pb-6 pt-4 sm:px-5">
           <div className="grid gap-3 sm:grid-cols-2">
             <label className="block">
-              <span className="mb-1 block text-[12.5px] font-medium text-[var(--text-secondary)]">Size range</span>
+              <span className="mb-1 block text-[13px] font-medium text-[var(--text-secondary)]">Size range</span>
               <input value={draft.sizes} onChange={e => onDraft({ sizes: e.target.value })} className={FIELD} />
               <span className="mt-1 block text-[11px] text-[var(--text-tertiary)]">Comma-separated, in the order shoppers see them</span>
             </label>
             <label className="block">
-              <span className="mb-1 block text-[12.5px] font-medium text-[var(--text-secondary)]">Measurements</span>
+              <span className="mb-1 block text-[13px] font-medium text-[var(--text-secondary)]">Measurements</span>
               <input value={draft.headers} onChange={e => onDraft({ headers: e.target.value })} className={FIELD + ' uppercase'} />
               <span className="mt-1 block text-[11px] text-[var(--text-tertiary)]">Comma-separated, e.g. BUST, HIP, LENGTH</span>
             </label>
           </div>
 
           {missing.length > 0 && (
-            <div className="flex flex-wrap items-center gap-2 rounded-xl border border-[var(--info-bg)] bg-[var(--info-bg)]/50 px-3.5 py-2.5 text-[12.5px] text-[var(--text-secondary)]">
+            <div className="flex flex-wrap items-center gap-2 rounded-xl border border-[var(--info-bg)] bg-[var(--info-bg)]/50 px-3.5 py-2.5 text-[13px] text-[var(--text-secondary)]">
               <span className="flex-1">Matching products also sell <b className="text-[var(--text-primary)]">{missing.join(', ')}</b>. Shoppers on those sizes see an empty chip.</span>
               <Button size="sm" variant="secondary" className={TOOLBTN}
                 onClick={() => { commit(G.gridFromStrings(orderSizes([...grid.sizes, ...missing]).join(', '), grid.headers.join(', '), grid.cells)); show(`Added ${missing.join(', ')}`) }}>
@@ -120,7 +120,7 @@ export function SizeTablePanel({ open, draft, matchedSizes, onOpenChange, onDraf
           )}
 
           {problems.length > 0 && (
-            <div role="alert" className="rounded-xl border border-[var(--warning-border)] bg-[var(--warning-bg)] px-3.5 py-2.5 text-[12.5px] text-[var(--warning-text)]">
+            <div role="alert" className="rounded-xl border border-[var(--warning-border)] bg-[var(--warning-bg)] px-3.5 py-2.5 text-[13px] text-[var(--warning-text)]">
               <p className="font-semibold">{problems.length === 1 ? 'One measurement gets smaller as the size goes up' : `${problems.length} measurements get smaller as the size goes up`} — usually a typo.</p>
               <ul className="mt-1 space-y-0.5">
                 {problems.slice(0, 5).map((a, i) => <li key={i}>· {a.size} · {a.header}: {a.value} after {a.prev}</li>)}
@@ -131,7 +131,7 @@ export function SizeTablePanel({ open, draft, matchedSizes, onOpenChange, onDraf
 
           <div>
             <div className="mb-2 flex flex-wrap items-baseline justify-between gap-2">
-              <span className="text-[12.5px] font-medium text-[var(--text-secondary)]">Values <span className="font-normal text-[var(--text-tertiary)]">· inches; the storefront converts to cm</span></span>
+              <span className="text-[13px] font-medium text-[var(--text-secondary)]">Values <span className="font-normal text-[var(--text-tertiary)]">· inches; the storefront converts to cm</span></span>
               <span className="flex items-center gap-2 text-[11px] text-[var(--text-tertiary)]">
                 <button type="button" onClick={toInches} title="Vendor chart in centimetres? Convert every value once — ⌘Z undoes it"
                   className="inline-flex items-center gap-1 rounded-md border border-[var(--border-soft)] px-2 py-1 font-semibold text-[var(--text-secondary)] hover:bg-[var(--bg-page-alt)]">
@@ -158,7 +158,7 @@ export function SizeTablePanel({ open, draft, matchedSizes, onOpenChange, onDraf
           </div>
 
           <label className="block">
-            <span className="mb-1 block text-[12.5px] font-medium text-[var(--text-secondary)]">Note under the table</span>
+            <span className="mb-1 block text-[13px] font-medium text-[var(--text-secondary)]">Note under the table</span>
             <input value={draft.note} onChange={e => onDraft({ note: e.target.value })} className={FIELD} placeholder="e.g. Measurements are of the body, not the garment" />
           </label>
         </div>

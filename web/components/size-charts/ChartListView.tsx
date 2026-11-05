@@ -70,7 +70,7 @@ function NewChartMenu({ onBlank, onTemplate }: { onBlank: () => void; onTemplate
             <button key={t.id} type="button" role="menuitem" onClick={() => { setOpen(false); onTemplate(t) }}
               className="flex w-full items-start gap-2.5 px-3 py-2 text-left hover:bg-[var(--k-hover)]">
               <LayoutTemplate className="mt-0.5 h-4 w-4 shrink-0 text-[var(--k-mute)]" />
-              <span className="min-w-0"><span className="block text-[13px] font-semibold text-[var(--k-ink)]">{t.label}</span><span className="block text-[11.5px] text-[var(--k-mute)]">{t.sizes.split(',').length} sizes · {t.hint}</span></span>
+              <span className="min-w-0"><span className="block text-[13px] font-semibold text-[var(--k-ink)]">{t.label}</span><span className="block text-[12px] text-[var(--k-mute)]">{t.sizes.split(',').length} sizes · {t.hint}</span></span>
             </button>
           ))}
         </div>
@@ -118,7 +118,7 @@ function ChartOverview({ chart, viewing, onView, onOpen }: { chart: ChartRow; vi
           </span>
         </span>
         <h2 className="k-pt !mt-1.5 !text-[20px]">{chart.name || 'Unnamed chart'}</h2>
-        <span className="mt-1 flex flex-wrap items-center gap-1.5 text-[12.5px] text-[var(--k-mute)]">
+        <span className="mt-1 flex flex-wrap items-center gap-1.5 text-[13px] text-[var(--k-mute)]">
           {plural(chart.products, 'product')}{chart.productsDraft > 0 && ` +${chart.productsDraft} draft`} · <IdChip title="Chart id">{chart.id}</IdChip>
         </span>
         {chart.rules.length > 0 && <span className="mt-1.5 block text-[12px] text-[var(--k-ink-3)]">{chart.rules.slice(0, 3).map(ruleSummary).join(' · ')}{chart.rules.length > 3 && ` +${chart.rules.length - 3}`}</span>}
@@ -129,7 +129,7 @@ function ChartOverview({ chart, viewing, onView, onOpen }: { chart: ChartRow; vi
           <span className="ml-auto inline-flex rounded-[9px] bg-[var(--k-track)] p-[4px]" role="group" aria-label="Unit">
             {(['IN', 'CM'] as const).map(u => (
               <button key={u} type="button" onClick={() => setUnit(u)} aria-pressed={unit === u}
-                className={`rounded-[7px] px-2.5 py-1 text-[11.5px] font-semibold ${unit === u ? 'bg-[var(--k-inv)] text-[var(--k-inv-fg)]' : 'text-[var(--k-mute)]'}`}>
+                className={`rounded-[7px] px-2.5 py-1 text-[12px] font-semibold ${unit === u ? 'bg-[var(--k-inv)] text-[var(--k-inv-fg)]' : 'text-[var(--k-mute)]'}`}>
                 {u === 'IN' ? 'INCH' : 'CM'}
               </button>
             ))}
@@ -138,7 +138,7 @@ function ChartOverview({ chart, viewing, onView, onOpen }: { chart: ChartRow; vi
         {hasTable
           ? <div className="max-h-[52vh] overflow-y-auto pr-0.5"><SizeRows chart={chart} unit={unit} /></div>
           : <p className="rounded-[14px] border border-dashed border-[var(--k-hero-line)] p-[18px] text-center text-[13px] text-[var(--k-mute)]">No measurements yet — open the chart to add them.</p>}
-        {chart.note && <p className="text-[11.5px] font-semibold text-[var(--k-rust)]">{chart.note}</p>}
+        {chart.note && <p className="text-[12px] font-semibold text-[var(--k-rust)]">{chart.note}</p>}
         <div className="flex gap-2">
           <button type="button" className="k-btn flex-1" disabled={!hasProducts || viewing} onClick={onView}>{viewing ? <Spinner size={14} /> : null} Assigned products</button>
           <button type="button" className="k-btn k-btn--y flex-1" onClick={onOpen}>{chart.deleted ? 'Restore chart' : 'Edit chart'}</button>
@@ -261,16 +261,16 @@ export function ChartListView(p: Props) {
                 <Checkbox aria-label="Clear chart selection" checked onChange={p.onClearSelection} />
                 <span className="text-[13px] font-semibold">{p.selected.size} selected</span>
                 <span className="mx-1 h-4 w-px bg-[var(--k-line)]" />
-                <button type="button" className="k-btn !min-h-9 !text-[12.5px]" onClick={p.onBulkApply} disabled={!!p.busy}><Copy className="h-3.5 w-3.5" /> Apply rules</button>
-                <button type="button" className="k-btn !min-h-9 !text-[12.5px]" onClick={p.onBulkUnpublish} disabled={!!p.busy}>Unpublish</button>
-                <button type="button" className="k-btn !min-h-9 !border-[var(--error-mid)] !text-[12.5px] !text-[var(--error-text)]" onClick={p.onBulkDelete} disabled={!!p.busy}>Delete</button>
+                <button type="button" className="k-btn !min-h-9 !text-[13px]" onClick={p.onBulkApply} disabled={!!p.busy}><Copy className="h-3.5 w-3.5" /> Apply rules</button>
+                <button type="button" className="k-btn !min-h-9 !text-[13px]" onClick={p.onBulkUnpublish} disabled={!!p.busy}>Unpublish</button>
+                <button type="button" className="k-btn !min-h-9 !border-[var(--error-mid)] !text-[13px] !text-[var(--error-text)]" onClick={p.onBulkDelete} disabled={!!p.busy}>Delete</button>
               </div>
             ) : (
               <div className="flex items-center gap-2.5 bg-[var(--k-chip-bg)] px-3 py-2 sm:px-4">
                 <Checkbox aria-label="Select all visible charts" checked={false} onChange={p.onSelectAll} />
                 <span className="k-cap">{plural(p.rows.length, 'chart')}</span>
                 <select aria-label="Sort size charts" value={p.sort} onChange={e => p.onSort(e.target.value as SortKey)}
-                  className="ml-auto min-h-9 rounded-[10px] border border-[var(--k-line)] bg-[var(--k-paper)] px-2.5 text-[12.5px] text-[var(--k-ink-3)]">
+                  className="ml-auto min-h-9 rounded-[10px] border border-[var(--k-line)] bg-[var(--k-paper)] px-2.5 text-[13px] text-[var(--k-ink-3)]">
                   <option value="updated">Newest update</option>
                   <option value="products">Most products</option>
                   <option value="name">Name A–Z</option>

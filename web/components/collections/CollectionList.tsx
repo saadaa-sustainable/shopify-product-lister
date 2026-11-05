@@ -149,7 +149,7 @@ export default function CollectionList({ onOpen, onCreate, onBulkEdit, canCreate
       <span className="k-cap">{searched ? 'Results' : 'Newest'} · products in each</span>
       {bars.map((b, i) => (
         <div key={b.id} className="flex flex-col gap-[4px]">
-          <span className="flex justify-between gap-2 text-[12.5px] font-semibold">
+          <span className="flex justify-between gap-2 text-[13px] font-semibold">
             <span className="min-w-0">{b.title}</span>
             <span className="font-semibold tabular-nums">{b.n}</span>
           </span>
@@ -283,7 +283,7 @@ export default function CollectionList({ onOpen, onCreate, onBulkEdit, canCreate
                         )}
                       </span>
                       <span className="flex flex-col gap-1 px-1 pb-0.5 pt-[10px]">
-                        <span className="text-[13.5px] font-semibold leading-[1.3]">{c.title}</span>
+                        <span className="text-[14px] font-semibold leading-[1.3]">{c.title}</span>
                         <span className="flex flex-wrap items-center gap-x-2 gap-y-0.5">
                           <Status tone="muted">{c.isSmart ? 'Smart' : 'Manual'}</Status>
                           <span className="text-[12px] tabular-nums text-[var(--k-mute)]">{c.productsCount} products</span>
@@ -316,7 +316,7 @@ export default function CollectionList({ onOpen, onCreate, onBulkEdit, canCreate
                     className="k-hl k-row min-h-[54px] w-full !py-2 text-left" aria-label={`Edit ${label} metafields of ${focus.title}`}>
                     <span className="k-chip !h-8 !w-8 !bg-[var(--k-paper)]"><Glyph kind={kind} size={20} /></span>
                     <span className="flex flex-1 flex-col gap-0.5">
-                      <span className="text-[13.5px] font-semibold">{label}</span>
+                      <span className="text-[14px] font-semibold">{label}</span>
                       <span className="text-[12px] text-[var(--k-mute)]">{sub}</span>
                     </span>
                     <Chevron />
