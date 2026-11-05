@@ -65,7 +65,7 @@ function LaunchFan({ run }: { run: LaunchRun }) {
       </div>
       <svg viewBox="0 0 400 176" className="block h-auto w-full" role="img" aria-label={`${run.colors.length} colours launched${run.family ? ` on ${run.family}` : ''}: ${run.colors.map(c => c.name).join(', ')}`}>
         <defs><filter id="cl-sh"><feDropShadow dx="0" dy="6" stdDeviation="5" floodColor="#8C5A2B" floodOpacity=".22" /></filter></defs>
-        <ellipse cx="200" cy="120" rx="170" ry="60" fill="var(--k-halo)" opacity=".7" />
+        <ellipse cx="200" cy="120" rx="170" ry="60" fill="var(--k-chip-bg)" />
         {cols.map((c, i) => (
           <rect key={i} x="176" y="18" width="48" height="142" rx="11" fill={c.value} stroke="var(--k-paper)" strokeWidth="3" filter="url(#cl-sh)"
             transform={`rotate(${start + i * step} 200 160)`} />

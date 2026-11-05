@@ -1407,7 +1407,7 @@ function PrelaunchPricingScreen() {
           <ul className="mt-[14px] flex flex-col gap-[10px]">
             {rows.map((r, i) => (
               <li key={r.id} className="flex flex-wrap items-end gap-[10px] rounded-2xl border border-[var(--k-line-2)] bg-[var(--k-cream-4)] p-3">
-                <span className="mb-2 inline-flex h-[26px] w-[26px] shrink-0 items-center justify-center rounded-full bg-[var(--k-inv)] text-[12px] font-semibold text-[var(--k-y)]" aria-hidden="true">{i + 1}</span>
+                <span className="mb-2 inline-flex h-[26px] w-[26px] shrink-0 items-center justify-center rounded-full bg-[var(--k-ink-fixed,#161513)] text-[12px] font-semibold text-[#F5CE3E]" aria-hidden="true">{i + 1}</span>
                 <label className="flex min-w-0 flex-[1_1_140px] flex-col gap-[4px]">
                   <span className="k-cap">Style tag</span>
                   <input value={r.tag} onChange={e => setRow(r.id, { tag: e.target.value.toUpperCase(), count: null })}

@@ -291,7 +291,7 @@ export default function CustomerTaggerPage() {
                       aria-pressed={on}
                       className={`flex min-h-[44px] items-center gap-3 rounded-[14px] border p-3 text-left transition-colors ${on ? 'border-[var(--k-y-line)] bg-[var(--k-cream-3)] shadow-[0_0_0_3px_var(--k-halo)]' : 'border-[var(--k-line-2)] bg-[var(--k-cream-4)] hover:border-[var(--k-line-hover)]'}`}
                     >
-                      <span className="inline-flex h-9 w-9 flex-none items-center justify-center rounded-full bg-[var(--k-inv)] text-[12px] font-semibold text-[var(--k-y)]">{initials(c)}</span>
+                      <span className="inline-flex h-9 w-9 flex-none items-center justify-center rounded-full bg-[var(--k-ink-fixed,#161513)] text-[12px] font-semibold text-[#F5CE3E]">{initials(c)}</span>
                       <span className="flex min-w-0 flex-1 flex-col gap-0.5">
                         <span className="text-[14px] font-semibold">{c.firstName} {c.lastName}</span>
                         <span className="truncate text-[12px] text-[var(--k-mute)]">{c.email}</span>

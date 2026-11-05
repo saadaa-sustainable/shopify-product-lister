@@ -86,7 +86,7 @@ export default function ImageCard({
             <span className="block whitespace-normal [overflow-wrap:anywhere] max-sm:text-[10px] sm:truncate sm:whitespace-nowrap">{product.handle}</span>
           </IdChip>
         </div>
-        <span className="shrink-0 rounded-full bg-[var(--k-inv)] px-2 py-0.5 text-[12px] font-semibold tabular-nums text-[var(--k-y)]" title={`${total} images`}>
+        <span className="shrink-0 rounded-full bg-[var(--k-ink-fixed,#161513)] px-2 py-0.5 text-[12px] font-semibold tabular-nums text-[#F5CE3E]" title={`${total} images`}>
           {total}
         </span>
       </header>

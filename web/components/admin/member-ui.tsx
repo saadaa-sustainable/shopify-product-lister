@@ -43,7 +43,7 @@ export function Avatar({ m, size = 44, className = '' }: { m: Pick<Member, 'name
 }
 
 const ROLE_CLS: Record<UserRole, string> = {
-  admin: 'bg-[var(--k-inv)] text-[var(--k-y)] border-transparent',
+  admin: 'bg-[var(--k-ink-fixed,#161513)] text-[#F5CE3E] border-transparent',
   uploader: 'bg-[var(--k-chip-bg)] text-[var(--k-brown)] border-[var(--k-line-2)]',
   graphic: 'bg-[var(--k-chip-bg)] text-[var(--k-ink-3)] border-[var(--k-line)]',
 }
