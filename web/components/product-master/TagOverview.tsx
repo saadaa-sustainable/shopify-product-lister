@@ -128,7 +128,7 @@ export function TagOverview({ label, codeChip, kindTitle, groups, loading = fals
                           key={g.code}
                           type="button"
                           onClick={() => setExpanded(isOpen ? null : g.code)}
-                          className={`group block w-full rounded-[12px] border bg-white p-2 text-left transition-[color,background-color,border-color,box-shadow,opacity,transform] hover:-translate-y-[2px] hover:shadow-[0_8px_24px_rgba(180,150,120,0.18)] ${
+                          className={`group block w-full rounded-[12px] border bg-white p-2 text-left transition-[color,background-color,border-color,box-shadow,opacity,transform] ${
                             isOpen ? 'border-[var(--k-sand)] shadow-[0_4px_16px_rgba(180,150,120,0.16)]' : 'border-[var(--k-line)] hover:border-[var(--k-sand)]/60'
                           }`}
                         >
@@ -200,7 +200,7 @@ export function TagOverview({ label, codeChip, kindTitle, groups, loading = fals
                             </>
                           )
                           return it.productUrl ? (
-                            <a key={it.key} href={it.productUrl} target="_blank" rel="noreferrer" className="group block rounded-[10px] border border-[var(--k-line)] bg-white p-2 transition-[color,background-color,border-color,box-shadow,opacity,transform] hover:-translate-y-[2px] hover:shadow-[0_6px_18px_rgba(180,150,120,0.16)] hover:border-[var(--k-sand)]/60">
+                            <a key={it.key} href={it.productUrl} target="_blank" rel="noreferrer" className="group block rounded-[10px] border border-[var(--k-line)] bg-white p-2 transition-[color,background-color,border-color,box-shadow,opacity,transform] hover:border-[var(--k-sand)]/60">
                               {inner}
                             </a>
                           ) : (

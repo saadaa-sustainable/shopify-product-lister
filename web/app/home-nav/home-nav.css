@@ -8,7 +8,7 @@
 .nv-ic:hover { background: var(--k-hover); }
 .nv-step { display: inline-flex; padding: 1px 2px; color: var(--k-mute); background: none; border: 0; cursor: pointer; }
 .nv-step:disabled { opacity: .25; cursor: default; }
-.nv-chip { display: inline-flex; align-items: center; gap: 4px; flex: none; border-radius: 6px; padding: 2px 6px; font-size: 10.5px; font-weight: 700; background: var(--k-chip-bg); color: var(--k-mute); }
+.nv-chip { display: inline-flex; align-items: center; gap: 4px; flex: none; border-radius: 6px; padding: 2px 6px; font-size: 10.5px; font-weight:600; background: var(--k-chip-bg); color: var(--k-mute); }
 .nv-chip--bad { background: var(--error-bg); color: var(--error-text); }
 .nv-chip--warn { background: var(--warning-bg); color: var(--warning-text); }
 @media (pointer: coarse) {

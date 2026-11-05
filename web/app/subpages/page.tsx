@@ -75,10 +75,10 @@ function Hero({ pages, onPreview, onSync, busy }: { pages: PageSummary[]; onPrev
           </p>
         </div>
         <div className="flex flex-col gap-2 @min-[480px]:flex-row">
-          <button type="button" onClick={onPreview} disabled={!pages.length} className="k-btn disabled:opacity-50">
+          <button type="button" onClick={onPreview} disabled={!pages.length} className="k-btn w-full justify-center disabled:opacity-50 @min-[480px]:w-auto">
             <Smartphone className="h-4 w-4" aria-hidden="true" /> Preview tonight’s sync
           </button>
-          <button type="button" onClick={onSync} disabled={busy || !pages.length} className="k-btn k-btn--y disabled:opacity-50">
+          <button type="button" onClick={onSync} disabled={busy || !pages.length} className="k-btn k-btn--y w-full justify-center disabled:opacity-50 @min-[480px]:w-auto">
             <RefreshCw className={busy ? 'spin h-4 w-4' : 'h-4 w-4'} aria-hidden="true" /> Sync now
           </button>
         </div>

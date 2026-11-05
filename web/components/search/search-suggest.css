@@ -4,4 +4,4 @@
 .ssg-list li{display:flex;align-items:center;gap:10px;min-height:38px;padding:0 10px;border-radius:10px;cursor:pointer;font-size:13px;color:var(--k-ink)}
 .ssg-list li.on{background:var(--k-halo)}
 .ssg-l{flex:1;min-width:0;overflow:hidden;text-overflow:ellipsis;white-space:nowrap;font-weight:600}
-.ssg-k{flex:none;font-size:10.5px;font-weight:800;letter-spacing:.08em;text-transform:uppercase;color:var(--k-brown)}
+.ssg-k{flex:none;font-size:10.5px;font-weight:600;letter-spacing:.08em;text-transform:uppercase;color:var(--k-brown)}
