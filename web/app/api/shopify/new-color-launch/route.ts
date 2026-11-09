@@ -1,3 +1,4 @@
+import { BRAND_VENDOR } from '@/lib/brand'
 import { NextRequest, NextResponse } from 'next/server'
 import { clientFromEnv } from '@/lib/shopify-client'
 import { getSessionUser } from '@/lib/auth'
@@ -372,6 +373,7 @@ export async function POST(req: NextRequest) {
                   product: {
                     id: newProduct.id,
                     tags,
+                    vendor: BRAND_VENDOR,
                     handle: slugify(newTitle),
                     // Clear the colour-specific SEO title but carry the family's meta description over:
                     // new colours were landing with no description at all.
