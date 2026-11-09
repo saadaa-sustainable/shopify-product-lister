@@ -1,3 +1,4 @@
+import { BRAND_VENDOR } from '@/lib/brand'
 import { NextRequest, NextResponse } from 'next/server'
 import { clientFromEnv } from '@/lib/shopify-client'
 import { getSessionUser } from '@/lib/auth'
@@ -311,7 +312,7 @@ export async function POST(req: NextRequest) {
             send(controller, 'progress', { current: completed, total, phase: 3, message: 'Updating metadata…', productName: original.title })
 
             if (transform) {
-              const updateInput: Record<string, unknown> = { id: newProduct.id }
+              const updateInput: Record<string, unknown> = { id: newProduct.id, vendor: BRAND_VENDOR }
               let needsUpdate = false
 
               if (transform.productTypeSuffix) {

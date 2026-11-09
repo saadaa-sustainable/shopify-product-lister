@@ -1,3 +1,4 @@
+import { BRAND_VENDOR } from '@/lib/brand'
 import type { ShopifyClient } from '@/lib/shopify-client'
 import { baseSku } from '@/lib/sku-base'
 
@@ -176,7 +177,7 @@ export async function createAbCopy(client: ShopifyClient, gid: string, opts: { r
   type U = { productUpdate: { product: { handle: string } | null; userErrors: UserErrors } }
   const u = await client.graphql<U>(`mutation AbUpdate($product: ProductUpdateInput!) {
     productUpdate(product: $product) { product { handle } userErrors { field message } }
-  }`, { product: { id: copyId, handle: target, templateSuffix: AB_TEMPLATE, tags: computeAbTags(o.tags).final } })
+  }`, { product: { id: copyId, vendor: BRAND_VENDOR, handle: target, templateSuffix: AB_TEMPLATE, tags: computeAbTags(o.tags).final } })
   if (u.productUpdate.userErrors.length || u.productUpdate.product?.handle !== target) {
     return { ...withId, ok: false, errors: [...errors, `Update (copy left as draft ${copyId}): ${msgs(u.productUpdate.userErrors) || `handle is ${u.productUpdate.product?.handle}`}`] }
   }

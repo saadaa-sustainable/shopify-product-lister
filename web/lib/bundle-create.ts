@@ -8,7 +8,7 @@
 
 export const MIN_SLOTS = 2
 export const MAX_SLOTS = 6
-export const VENDOR = 'Saadaa'
+export { BRAND_VENDOR as VENDOR } from './brand'
 export const TEMPLATE_SUFFIX = 'pick-any-5-color-size'
 
 /** Garments whose name implies bottomwear. "kurta" wins over "short". */

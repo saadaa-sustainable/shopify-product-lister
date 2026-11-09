@@ -1,4 +1,5 @@
 import type { ProductRow } from '@/context/wizard'
+import { BRAND_VENDOR } from './brand'
 import { productTypeFromTitle } from '@/lib/enrichment'
 
 function safeStr(val: string | undefined, fallback = ''): string {
@@ -124,7 +125,6 @@ export function buildProductPayload(
   const title       = safeStr(row.product_name)
   const description = safeStr(row.description)
   const productType = safeStr(row.product_type)
-  const vendor      = safeStr(row.vendor)
   const optionName  = safeStr(row.option_name, 'Size')
   const optionVals  = safeStr(row.option_values)
   const skuRaw      = safeStr(row.sku)
@@ -185,7 +185,8 @@ export function buildProductPayload(
     _suggested_category: suggestedCategory,
   }
 
-  if (vendor) payload.vendor = vendor
+  // Always the brand vendor: the sheet's vendor column carried the old Hindi name.
+  payload.vendor = BRAND_VENDOR
   if (values.length > 0) payload.options = [{ name: optionName, values }]
   if (metaDesc) {
     payload.metafields = [{
