@@ -32,7 +32,7 @@ export const maxDuration = 300
  * 10. customer-count `publish` — writes shop custom.customer_count (customers with 1+ order) for the storefront's
  *     "X customers" messaging.
  *  9. dhv2-snapshot `publish` — rebuilds the Dhanteras v2 home tabs snapshot (assets/dhv2-home-snap.json +
- *     snippets/dhv2-home-first.liquid) on DHV2_THEME_ID, so its ranking and stock are never a day old.
+ *     snippets/dhv2-home-first.liquid) on the published theme (+ running A/B themes), so its ranking and stock are never a day old.
  *     More page snapshots (Diwali Special) join that endpoint's list, not this one.
  * 11. vendor-check `fix` — sets vendor 'Saadaa' on any product that carries another vendor (the old
  *     'सादा / SAADAA' came in through the sheet and duplicates of old products).
