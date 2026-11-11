@@ -59,7 +59,7 @@ export const TASK_META: Record<string, TaskMeta> = {
   'nightly.dhv2_snapshots': {
     title: 'Dhanteras page snapshots', short: 'Dhanteras snapshots',
     does: 'Re-ranks the Dhanteras home shop tabs (one card per style: full size run, best seller, stock, no colour twice) and the Pick Any bundles, and writes the snapshot the page reads instead of live API calls.',
-    writes: 'assets/dhv2-home-snap.json + snippets/dhv2-home-first.liquid (DHV2_THEME_ID theme)',
+    writes: 'assets/dhv2-home-snap.json + snippets/dhv2-home-first.liquid (published theme + running A/B themes)',
   },
   'nightly.customer_count': {
     title: 'Customer count', short: 'Customer count',

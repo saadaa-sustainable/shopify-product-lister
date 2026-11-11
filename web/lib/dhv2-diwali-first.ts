@@ -30,7 +30,7 @@ function handlesOf(html: string | null): string[] {
   return html ? [...html.matchAll(/data-dws-handle="([^"]+)"/g)].map(m => m[1]) : []
 }
 
-export async function buildDhv2Diwali(readFile: ReadThemeFile, themeId = process.env.DHV2_THEME_ID || '168007303414'): Promise<ThemeSnapshot> {
+export async function buildDhv2Diwali(readFile: ReadThemeFile, themeId: string): Promise<ThemeSnapshot> {
   const { JSDOM, VirtualConsole } = await import('jsdom')
   const page = `https://saadaa.in/collections/all?view=diwali-special&gender=women&preview_theme_id=${themeId}`
   const html = await fetchPreview(page)
