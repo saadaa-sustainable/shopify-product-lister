@@ -64,6 +64,7 @@ export async function POST(req: Request) {
               written.push(id)
             } catch (e) {
               if (id === ids[0]) throw e   // the published theme must get it; an ended A/B theme may be gone
+              console.error(`[dhv2-snapshot] ${s.title}: theme ${id} not written:`, e instanceof Error ? e.message : e)
             }
           }
           await logChange(user.name, user.role, `${s.title} snapshot rebuilt`,

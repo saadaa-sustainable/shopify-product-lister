@@ -150,6 +150,22 @@ export class ShopifyClient {
     }
   }
 
+  async restPut(path: string, body: object): Promise<Response> {
+    // PUT is idempotent (same body → same result), so a 429 retry is safe.
+    for (let attempt = 0; ; attempt++) {
+      const res = await fetch(`https://${this.store}/admin/api/${this.version}${path}`, {
+        method: 'PUT',
+        headers: this.headers,
+        body: JSON.stringify(body),
+      })
+      if (res.status === 429 && attempt < MAX_RETRIES) {
+        await sleep(backoffMs(attempt, res.headers.get('Retry-After')))
+        continue
+      }
+      return res
+    }
+  }
+
   // ── Metafield definitions ────────────────────────────────────────────────
 
   async loadMetafieldDefinitions(): Promise<void> {

@@ -86,5 +86,14 @@ async function upsertThemeFile(client: ShopifyClient, themeId: string, filename:
        }
      }`, { id: themeId, files: [{ filename, body: { type: 'TEXT', value: body } }] })
   const errs = d.themeFilesUpsert.userErrors
-  if (errs.length) throw new Error(errs.map(e => `${e.filename}: ${e.message}`).join('; '))
+  if (!errs.length) return
+  // Shopify Rollouts control themes are hidden from the GraphQL theme API ("Access denied" / "Theme does not exist")
+  // but still take REST asset writes — the SMCP A/B control theme was never refreshed by the nightly because of this.
+  if (errs.every(e => /access denied/i.test(e.message))) {
+    const id = themeId.split('/').pop()
+    const res = await client.restPut(`/themes/${id}/assets.json`, { asset: { key: filename, value: body } })
+    if (res.ok) return
+    throw new Error(`${filename}: REST fallback HTTP ${res.status}: ${(await res.text()).slice(0, 200)}`)
+  }
+  throw new Error(errs.map(e => `${e.filename}: ${e.message}`).join('; '))
 }
