@@ -3,6 +3,7 @@ import { sendEmail } from '@/lib/email'
 import { logChange } from '@/lib/change-log'
 import { fetchProductMeta, logImageActivity } from '@/lib/activity-log'
 import { getSessionUser } from '@/lib/auth'
+import { warmUrls } from '@/lib/warm-photos'
 
 export const runtime = 'nodejs'
 
@@ -34,6 +35,8 @@ export async function POST(req: NextRequest) {
   }
 
   const imgSrc: string = json.image?.src ?? ''
+  // build the CDN copies now so the first shopper on this photo does not wait (fire-and-forget)
+  if (imgSrc) void warmUrls([imgSrc]).catch(() => {})
 
   // Fetch product title (non-blocking if it fails)
   let prodTitle: string = productId
