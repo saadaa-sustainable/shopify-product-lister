@@ -5,7 +5,6 @@ import { logChange } from '@/lib/change-log'
 import { mainTheme, readThemeFiles, writeThemeFile } from '@/lib/theme-file'
 import { runIdFrom } from '@/lib/nightly-tasks'
 import { buildDhv2Home, type ReadThemeFile, type SnapDiff, type ThemeSnapshot } from '@/lib/dhv2-home-snap'
-import { buildDhv2Diwali } from '@/lib/dhv2-diwali-first'
 import { targetThemeIds } from '@/lib/dhv2-targets'
 
 export const runtime = 'nodejs'
@@ -30,7 +29,8 @@ export const maxDuration = 300
  */
 const SNAPSHOTS: { title: string; build: (readFile: ReadThemeFile, themeId: string) => Promise<ThemeSnapshot> }[] = [
   { title: 'Home · Shop tabs (Dhanteras)', build: readFile => buildDhv2Home(readFile) },
-  { title: 'Diwali Special · first row (Dhanteras)', build: (readFile, themeId) => buildDhv2Diwali(readFile, themeId) },
+  /* 16 Nov 2026: Diwali Special dropped — the campaign page no longer renders its config, so every night since 11 Nov failed
+     ('Diwali Special page did not render its config') and turned the nightly red. buildDhv2Diwali stays in lib for a re-run. */
 ]
 
 export async function POST(req: Request) {
@@ -64,6 +64,7 @@ export async function POST(req: Request) {
               written.push(id)
             } catch (e) {
               if (id === ids[0]) throw e   // the published theme must get it; an ended A/B theme may be gone
+              console.error(`[dhv2-snapshot] ${s.title}: theme ${id} not written:`, e instanceof Error ? e.message : e)
             }
           }
           await logChange(user.name, user.role, `${s.title} snapshot rebuilt`,
