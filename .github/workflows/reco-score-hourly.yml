@@ -1,0 +1,20 @@
+name: Collection sorting (hourly)
+
+# Presses "run" on the Lister's /api/reco-score every hour. All logic lives in web/lib/reco-score.ts.
+# Needs repo secrets LISTER_URL (production base URL) and CRON_SECRET (same value as on Vercel).
+on:
+  schedule:
+    - cron: '0 * * * *'
+  workflow_dispatch:
+
+jobs:
+  run:
+    runs-on: ubuntu-latest
+    timeout-minutes: 8
+    steps:
+      - name: Call /api/reco-score
+        run: |
+          code=$(curl -sS -o out.json -w '%{http_code}' -X POST "${{ secrets.LISTER_URL }}/api/reco-score" \
+            -H "x-cron-key: ${{ secrets.CRON_SECRET }}" --max-time 310)
+          cat out.json; echo
+          test "$code" = "200"

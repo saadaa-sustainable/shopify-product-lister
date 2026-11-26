@@ -1,0 +1,209 @@
+import type { ShopifyClient } from '@/lib/shopify-client'
+import { retryShopify5xx } from '@/lib/shopify-client'
+import { salesLast30d } from '@/lib/sales-30d'
+import { loadCredentials } from '@/lib/change-log'
+
+/** Collection sorting (Prakash / Mahesh / AK rule, owner-approved 27 Nov 2026). Port of the theme repo's
+ *  scripts/reco_build.py, run hourly. For every collection on the new collection template (+ ncp-style-tabs-v2):
+ *    custom.more_products  "More <Kind>": every OTHER style of the same kind + gender, one card per style
+ *    custom.pair_products  "Pair It With · More Bottoms / More Tops": the opposite kind, same order
+ *    custom.fbt_products   Bought Together keeps its members, re-ordered by the same rule
+ *    custom.reco_score     (product) 1,000,000 if >=50% of sizes in stock, + 90-day units (main grid colour order)
+ *  Order = in-stock rate band of the style (80%+ / 50–80% / <50%) → colours with good stock (>=50% sizes in stock
+ *  AND >=5 avg units per size) → 90-day units sold. Card colour = best good-stock, best-selling colour not used yet.
+ *  Collections spanning more than one kind (campaign / fabric pages) get no list. Jackets show More Kurtas. */
+
+const TEMPLATES = new Set(['new-collection-template', 'ncp-style-tabs-v2'])
+export const SORT_SHEET_ID = '13c-z_C_1xf2xqiNW8pSDoTnU4z3t6pi7VBoygYIVj3Y'
+export const SORT_TAB = 'Collection Sorting (hourly)'
+const RULE = [
+  "HOW THE ORDER IS MADE (core logic)",
+  "1. Scope: active products only. Skipped: combos, sets, co-ords, Pick Any, packs, bundles, \"-2\" twins, products with no style code.",
+  "2. Style = gender + kind + style code (e.g. Women · Bottoms · SDAWP). All colours of a style are one card.",
+  "3. Kind: from product type (kurta, sweat/hoodie=Winter, t-shirt/polo, shirt, dress, pant/palazzo/short/trouser/chino/jogger=Bottoms, jacket/waistcoat=Jackets shown as Kurtas, top/blouse/camisole/crop=Tops).",
+  "4. Which styles are listed: same kind + same gender as the collection, minus styles already on the collection. Collections with both genders list both. Mixed-kind collections (campaign, fabric, offer pages) get no list and keep the old Similar Styles.",
+  "5. Order, first key wins: (a) in-stock band: 80%+ sizes in stock, then 50-80%, then below 50%; (b) most colours with good stock (good = 50%+ sizes in stock AND 5+ units per size on average); (c) most units sold in last 90 days.",
+  "6. Card colour per style: best good-stock colour first, then the colour used least so far in this block, then highest 90-day sales. Colours spread across cards.",
+  "7. Style with zero sizes in stock is dropped from the list.",
+  "8. Pair It With: opposite kind. Bottoms collections pair with Tops (Kurtas, Shirts, Tops, T-shirts). Tops, Shirts, Kurtas, T-shirts and Winter pair with Bottoms. Dresses get no pair block.",
+  "9. Bought Together: members kept, only re-ordered by each product style rank in step 5.",
+  "10. Product score (reco_score): 1,000,000 if 50%+ sizes in stock, plus units sold in 90 days. Drives main grid colour order.",
+  "11. Sales: all orders, counted by product ID, last 90 days.",
+  "12. Refresh: hourly from Product Lister (job reco-score). Metafields update only when a value changed."
+]
+
+type Variant = { inventoryQuantity: number | null }
+type Product = { id: string; title: string; handle: string; tags: string[]; productType: string | null; onlineStoreUrl: string | null; variants: { nodes: Variant[] } }
+type Coll = { id: string; handle: string; title: string; templateSuffix: string | null }
+type Key = [number, number, number]
+type Stat = { code: string; type: string; card: string; instock: number; good: number; colours: number; sold90: number }
+export type RecoRow = {
+  id: string; handle: string; title: string; own: string; products: number
+  fbt: string[]; fbtChanged: boolean; skip?: string
+  kind?: string; gender?: string; more?: string[]; stats?: Stat[]
+  pair?: string[]; pairLabel?: string; pairStats?: Stat[]
+}
+
+const PF = 'id title handle tags productType onlineStoreUrl variants(first:15){nodes{inventoryQuantity}}'
+const KINDS: [string, RegExp][] = [['Kurtas', /kurta/], ['Winter', /sweat|hoodie/], ['T-shirts', /t-?shirt|polo/], ['Shirts', /shirt/],
+  ['Dresses', /dress/], ['Bottoms', /pant|palazzo|short|trouser|chino|jogger/], ['Jackets', /jacket|waist ?coat/], ['Tops', /top|blouse|camisole|crop/]]
+const TOPS = new Set(['Kurtas', 'Shirts', 'Tops', 'T-shirts'])
+
+const code = (tags: string[]) => tags.find(t => t.length >= 4 && t.length <= 6 && ['SD', 'SM', 'SU'].includes(t.slice(0, 2)) && t === t.toUpperCase()) ?? null
+const kind = (p: Product) => { const t = (p.productType ?? '').toLowerCase(); return KINDS.find(([, rx]) => rx.test(t))?.[0] ?? null }
+const gender = (p: Product) => p.title.startsWith('Men ') ? 'Men' : p.title.startsWith('Women ') ? 'Women' : 'Unisex'
+const bad = (p: Product) => !p.onlineStoreUrl || /combo|\bset\b|pick any|co-?ord|pack of|bundle/i.test(p.title)
+  || p.handle.endsWith('-2') || /\s2$/.test(p.productType ?? '') || !code(p.tags)
+const qty = (v: Variant) => v.inventoryQuantity ?? 0
+const ratio = (p: Product) => { const v = p.variants.nodes; return v.length ? v.filter(x => qty(x) > 0).length / v.length : 0 }
+const good = (p: Product) => { const v = p.variants.nodes; return v.length > 0 && ratio(p) >= 0.5 && v.reduce((s, x) => s + Math.max(0, qty(x)), 0) / v.length >= 5 }
+const words = (x: string | null) => ((x ?? '').toLowerCase().replace(/-/g, ' ').replace(/^(men|women|unisex)\s+/, '').match(/[a-z0-9%]+/g) ?? [])
+function colour(p: Product) {
+  const ty = new Set([...words(p.productType), 'pants', 'pant', 'shorts', 'short', 'trouser', 'sleeve', 'linen', 'airy', 'flowy'])
+  return words(p.title).filter(w => !ty.has(w)).join(' ') || p.handle
+}
+const cmp = (a: (number | string)[], b: (number | string)[]) => { for (let i = 0; i < a.length; i++) if (a[i] !== b[i]) return a[i] < b[i] ? -1 : 1; return 0 }
+
+async function paged<T>(client: ShopifyClient, q: string, path: string[], v: Record<string, unknown> = {}): Promise<T[]> {
+  const out: T[] = []
+  let c: string | null = null
+  for (;;) {
+    // eslint-disable-next-line @typescript-eslint/no-explicit-any
+    let d: any = await retryShopify5xx(() => client.graphql(q, { ...v, c }))
+    for (const k of path) d = d?.[k]
+    if (!d) return out
+    out.push(...d.nodes)
+    if (!d.pageInfo.hasNextPage) return out
+    c = d.pageInfo.endCursor
+  }
+}
+
+export async function buildRecoPlan(client: ShopifyClient) {
+  const sold = await salesLast30d(client, 90)      // bare numeric id → units
+  const S = (gid: string) => sold.get(gid.split('/').pop() ?? '') ?? 0
+  const all = (await paged<Product>(client, `query($c:String){products(first:100,after:$c,query:"status:active"){pageInfo{hasNextPage endCursor} nodes{${PF}}}}`, ['products'])).filter(p => !bad(p))
+  const fams = new Map<string, { g: string; k: string | null; c: string; ps: Product[] }>()
+  for (const p of all) {
+    const f = `${gender(p)}|${kind(p)}|${code(p.tags)}`
+    if (!fams.has(f)) fams.set(f, { g: gender(p), k: kind(p), c: code(p.tags)!, ps: [] })
+    fams.get(f)!.ps.push(p)
+  }
+  const famStats = (ps: Product[]) => {
+    const skus = ps.flatMap(p => p.variants.nodes)
+    const r = skus.filter(v => qty(v) > 0).length / Math.max(1, skus.length)
+    const key: Key = [r >= 0.8 ? 0 : r >= 0.5 ? 1 : 2, -ps.filter(good).length, -ps.reduce((s, p) => s + S(p.id), 0)]
+    return { key, rate: Math.round(r * 100) }
+  }
+  const famKey = new Map<string, Key>()
+  for (const f of fams.values()) { const { key } = famStats(f.ps); for (const p of f.ps) famKey.set(p.id, key) }
+  const fbtSorted = (ids: string[]) => ids.map((id, i) => ({ id, i })).sort((a, b) => cmp([...(famKey.get(a.id) ?? [3, 0, 0]), a.i], [...(famKey.get(b.id) ?? [3, 0, 0]), b.i])).map(x => x.id)
+
+  const scores = new Map<string, number>()
+  for (const p of all) scores.set(p.id, (ratio(p) >= 0.5 ? 1_000_000 : 0) + S(p.id))
+
+  const colls = (await paged<Coll>(client, 'query($c:String){collections(first:250,after:$c){pageInfo{hasNextPage endCursor} nodes{id handle title templateSuffix}}}', ['collections']))
+    .filter(c => TEMPLATES.has(c.templateSuffix ?? ''))
+
+  const plan: RecoRow[] = []
+  for (const c of colls) {
+    const cp = (await paged<Product>(client, `query($c:String,$h:String!){collectionByHandle(handle:$h){products(first:100,after:$c){pageInfo{hasNextPage endCursor} nodes{${PF}}}}}`, ['collectionByHandle', 'products'], { h: c.handle })).filter(p => !bad(p))
+    const fb = await retryShopify5xx(() => client.graphql<{ collectionByHandle: { metafield: { value: string } | null } | null }>(
+      'query($h:String!){collectionByHandle(handle:$h){metafield(namespace:"custom",key:"fbt_products"){value}}}', { h: c.handle }))
+    const fbIds: string[] = fb.collectionByHandle?.metafield?.value ? JSON.parse(fb.collectionByHandle.metafield.value) : []
+    const fbt = fbIds.length ? fbtSorted(fbIds) : []
+    const own = new Set(cp.map(p => code(p.tags)))
+    const row: RecoRow = { id: c.id, handle: c.handle, title: c.title, own: [...own].filter(Boolean).sort().join('/'), products: cp.length,
+      fbt, fbtChanged: fbIds.length > 0 && fbt.join() !== fbIds.join() }
+    plan.push(row)
+    if (!cp.length) { row.skip = 'no active products'; continue }
+    const ks = new Set(cp.map(kind)); const gs = new Set(cp.map(gender))
+    if (ks.size !== 1 || ks.has(null)) { row.skip = 'mixed kinds ' + [...ks].map(String).sort().join(','); continue }
+    let k = [...ks][0]!
+    const g = gs.size === 1 ? [...gs][0] : 'All'
+    if (k === 'Jackets') k = 'Kurtas'   // owner 27 Nov: jacket pages show More Kurtas, never More Jackets
+
+    const build = (kinds: Set<string>) => {
+      const styles = [...fams.values()].filter(f => (g === 'All' || f.g === g) && f.k && kinds.has(f.k) && !own.has(f.c))
+        .map(f => ({ f, ...famStats(f.ps) })).sort((a, b) => cmp([...a.key, a.f.c], [...b.key, b.f.c]))
+      const used = new Map<string, number>(); const picks: Product[] = []; const stats: Stat[] = []
+      for (const s of styles) {
+        const best = [...s.f.ps].sort((a, b) => cmp([good(a) ? 0 : 1, used.get(colour(a)) ?? 0, -S(a.id)], [good(b) ? 0 : 1, used.get(colour(b)) ?? 0, -S(b.id)]))[0]
+        if (ratio(best) === 0) continue
+        used.set(colour(best), (used.get(colour(best)) ?? 0) + 1); picks.push(best)
+        stats.push({ code: s.f.c, type: s.f.ps[0].productType ?? '', card: best.title, instock: s.rate, good: -s.key[1], colours: s.f.ps.length, sold90: -s.key[2] })
+      }
+      return { picks, stats }
+    }
+    const [oppKinds, oppLabel]: [Set<string>, string] = k === 'Bottoms' ? [TOPS, 'Tops'] : (TOPS.has(k) || k === 'Winter') ? [new Set(['Bottoms']), 'Bottoms'] : [new Set(), '']
+    const more = build(new Set([k]))
+    const pair = oppKinds.size ? build(oppKinds) : { picks: [], stats: [] }
+    Object.assign(row, { kind: k, gender: g, more: more.picks.map(p => p.id), stats: more.stats,
+      pair: pair.picks.map(p => p.id), pairLabel: oppLabel ? 'More ' + oppLabel : '', pairStats: pair.stats })
+  }
+  return { plan, scores }
+}
+
+/** Writes only values that changed (reads the current metafields first), so an hourly run is cheap. */
+export async function writeRecoPlan(client: ShopifyClient, plan: RecoRow[], scores: Map<string, number>) {
+  type Cur = { id: string; more: { value: string } | null; pair: { value: string } | null }
+  const cur = new Map<string, Cur>()
+  const ids = plan.map(r => r.id)
+  for (let i = 0; i < ids.length; i += 100) {
+    const d = await retryShopify5xx(() => client.graphql<{ nodes: (Cur | null)[] }>(
+      'query($ids:[ID!]!){nodes(ids:$ids){... on Collection{id more:metafield(namespace:"custom",key:"more_products"){value} pair:metafield(namespace:"custom",key:"pair_products"){value}}}}', { ids: ids.slice(i, i + 100) }))
+    for (const n of d.nodes) if (n) cur.set(n.id, n)
+  }
+  const curScore = new Map<string, string>()
+  const pids = [...scores.keys()]
+  for (let i = 0; i < pids.length; i += 250) {
+    const d = await retryShopify5xx(() => client.graphql<{ nodes: ({ id: string; m: { value: string } | null } | null)[] }>(
+      'query($ids:[ID!]!){nodes(ids:$ids){... on Product{id m:metafield(namespace:"custom",key:"reco_score"){value}}}}', { ids: pids.slice(i, i + 250) }))
+    for (const n of d.nodes) if (n?.m) curScore.set(n.id, n.m.value)
+  }
+  const same = (a: string | undefined, b: string[]) => { try { return JSON.stringify(JSON.parse(a ?? 'null')) === JSON.stringify(b) } catch { return false } }
+  const mf: { ownerId: string; namespace: string; key: string; type: string; value: string }[] = []
+  const L = 'list.product_reference'
+  for (const r of plan) {
+    if (r.more?.length && !same(cur.get(r.id)?.more?.value, r.more)) mf.push({ ownerId: r.id, namespace: 'custom', key: 'more_products', type: L, value: JSON.stringify(r.more) })
+    if (r.pair?.length && !same(cur.get(r.id)?.pair?.value, r.pair)) mf.push({ ownerId: r.id, namespace: 'custom', key: 'pair_products', type: L, value: JSON.stringify(r.pair) })
+    if (r.fbtChanged) mf.push({ ownerId: r.id, namespace: 'custom', key: 'fbt_products', type: L, value: JSON.stringify(r.fbt) })
+  }
+  for (const [pid, v] of scores) if (curScore.get(pid) !== String(v)) mf.push({ ownerId: pid, namespace: 'custom', key: 'reco_score', type: 'number_integer', value: String(v) })
+  const errors: string[] = []
+  for (let i = 0; i < mf.length; i += 25) {
+    const o = await retryShopify5xx(() => client.graphql<{ metafieldsSet: { userErrors: { message: string }[] } }>(
+      'mutation($m:[MetafieldsSetInput!]!){metafieldsSet(metafields:$m){userErrors{message}}}', { m: mf.slice(i, i + 25) }))
+    errors.push(...o.metafieldsSet.userErrors.map(e => e.message))
+  }
+  const by = (k: string) => mf.filter(m => m.key === k).length
+  return { written: mf.length, more: by('more_products'), pair: by('pair_products'), fbt: by('fbt_products'), scores: by('reco_score'), errors: errors.slice(0, 5) }
+}
+
+/** Rewrites the "Collection Sorting (hourly)" tab with every collection's lists. */
+export async function writeRecoSheet(plan: RecoRow[]): Promise<number> {
+  const creds = await loadCredentials()
+  if (!creds) throw new Error('Google service account not configured')
+  const { google } = await import('googleapis')
+  const auth = new google.auth.GoogleAuth({ credentials: creds, scopes: ['https://www.googleapis.com/auth/spreadsheets'] })
+  const sheets = google.sheets({ version: 'v4', auth })
+  const meta = await sheets.spreadsheets.get({ spreadsheetId: SORT_SHEET_ID, fields: 'sheets.properties' })
+  if (!(meta.data.sheets ?? []).some(s => s.properties?.title === SORT_TAB))
+    await sheets.spreadsheets.batchUpdate({ spreadsheetId: SORT_SHEET_ID, requestBody: { requests: [{ addSheet: { properties: { title: SORT_TAB, gridProperties: { frozenRowCount: 2 } } } }] } })
+  const now = new Date().toLocaleString('en-IN', { timeZone: 'Asia/Kolkata', day: '2-digit', month: 'short', year: 'numeric', hour: '2-digit', minute: '2-digit', hour12: false })
+  const rows: (string | number)[][] = [
+    [`Updated ${now} IST (Product Lister, hourly) · rule: in-stock rate band (80%+/50-80%/<50%) → colours with good stock (≥50% sizes + ≥5 avg/size) → units sold 90 days · card colour = best unused colour`],
+    ['Collection name', 'Collection product code', 'Collection URL', 'Block title', 'Rank', 'Style code', 'Style', 'Card (colour shown)', 'In-stock rate %', 'Good-stock colours', 'Sold 90 days'],
+  ]
+  for (const r of plan) {
+    const url = 'https://saadaa.in/collections/' + r.handle
+    const head = [r.title, r.own, `=HYPERLINK("${url}","${url}")`]
+    if (r.skip) { rows.push([...head, `(no list: ${r.skip})`]); continue }
+    const label = 'More ' + (r.kind === 'Winter' ? 'Winter Wears' : r.kind)
+    if (!r.stats?.length) { rows.push([...head, label + ' (no other styles)']); continue }
+    r.stats.forEach((s, i) => rows.push([...head, label, i + 1, s.code, s.type, s.card, s.instock, `${s.good}/${s.colours}`, s.sold90]))
+    ;(r.pairStats ?? []).forEach((s, i) => rows.push([...head, 'Pair It With · ' + r.pairLabel, i + 1, s.code, s.type, s.card, s.instock, `${s.good}/${s.colours}`, s.sold90]))
+  }
+  await sheets.spreadsheets.values.clear({ spreadsheetId: SORT_SHEET_ID, range: `'${SORT_TAB}'!A1:Z` })
+  await sheets.spreadsheets.values.update({ spreadsheetId: SORT_SHEET_ID, range: `'${SORT_TAB}'!A1`, valueInputOption: 'USER_ENTERED', requestBody: { values: [...rows, [''], ...RULE.map(x => [x])] } })
+  return rows.length - 2
+}
