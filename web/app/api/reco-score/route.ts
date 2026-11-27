@@ -28,13 +28,14 @@ async function run(req: Request, isCron: boolean) {
   const runId = dry ? null : await startRun('reco-score', { trigger: isCron ? 'cron' : 'manual' })
   try {
     const client = clientFromEnv()
-    const { plan, scores } = await buildRecoPlan(client)
+    const { plan, scores, codeOf } = await buildRecoPlan(client)
     const lists = plan.filter(r => r.more?.length).length
     if (dry) return NextResponse.json({ ok: true, dry, collections: plan.length, lists, scores: scores.size,
       sample: plan.filter(r => r.more?.length).slice(0, 5).map(r => ({ handle: r.handle, kind: r.kind, more: r.more!.length, pair: r.pair?.length ?? 0 })) })
-    const written = await writeRecoPlan(client, plan, scores)
-    const sheetRows = await writeRecoSheet(plan).catch(e => `sheet failed: ${e instanceof Error ? e.message : e}`)
-    const summary = { collections: plan.length, lists, ...written, sheetRows }
+    const written = await writeRecoPlan(client, plan, scores, codeOf)
+    const sheetRows = await writeRecoSheet(plan, { trigger: isCron ? 'hourly' : 'manual', ...written }).catch(e => `sheet failed: ${e instanceof Error ? e.message : e}`)
+    const { changes, ...counts } = written
+    const summary = { collections: plan.length, lists, ...counts, changed: changes.length, changes: changes.slice(0, 40), sheetRows }
     await finishRun(runId, { status: written.errors.length ? 'partial' : 'ok', summary, error: written.errors.join('; ') || null })
     return NextResponse.json({ ok: true, ...summary })
   } catch (e) {
