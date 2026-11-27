@@ -8,13 +8,22 @@ export const runtime = 'nodejs'
 export const maxDuration = 300
 
 /** Hourly collection sorting (More <Kind> / Pair It With / Bought Together order / reco_score), see lib/reco-score.ts.
- *  Triggered every hour by .github/workflows/reco-score-hourly.yml (Vercel Hobby allows one cron a day).
- *  POST ?dry=1 builds the plan and returns counts, writes nothing. Auth: x-cron-key = CRON_SECRET or RECO_CRON_KEY, or a signed-in user. */
+ *  Runs every hour from the Vercel cron in vercel.json (team is on Pro). */
+/** Vercel cron (vercel.json, every hour at minute 0) calls GET with Authorization: Bearer CRON_SECRET. */
+export async function GET(req: Request) {
+  const secret = process.env.CRON_SECRET
+  if (!secret || req.headers.get('authorization') !== `Bearer ${secret}`) return NextResponse.json({ error: 'Unauthorized' }, { status: 401 })
+  return run(req, true)
+}
+
+/** Manual run: signed-in user, or x-cron-key = CRON_SECRET. ?dry=1 builds the plan and writes nothing. */
 export async function POST(req: Request) {
-  const key = req.headers.get('x-cron-key')
-  // RECO_CRON_KEY: this job's own key (CRON_SECRET is a Vercel sensitive var and cannot be copied to GitHub)
-  const isCron = !!key && ((!!process.env.CRON_SECRET && key === process.env.CRON_SECRET) || (!!process.env.RECO_CRON_KEY && key === process.env.RECO_CRON_KEY))
+  const isCron = !!process.env.CRON_SECRET && req.headers.get('x-cron-key') === process.env.CRON_SECRET
   if (!isCron && !(await getSessionUser())) return NextResponse.json({ error: 'Unauthorized' }, { status: 401 })
+  return run(req, isCron)
+}
+
+async function run(req: Request, isCron: boolean) {
   const dry = new URL(req.url).searchParams.get('dry') === '1'
   const runId = dry ? null : await startRun('reco-score', { trigger: isCron ? 'cron' : 'manual' })
   try {
