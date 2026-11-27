@@ -16,6 +16,7 @@ import { loadCredentials } from '@/lib/change-log'
 const TEMPLATES = new Set(['new-collection-template', 'ncp-style-tabs-v2'])
 export const SORT_SHEET_ID = '13c-z_C_1xf2xqiNW8pSDoTnU4z3t6pi7VBoygYIVj3Y'
 export const SORT_TAB = 'Collection Sorting (hourly)'
+export const LOG_TAB = 'Collection Sorting – run log'
 const RULE = [
   "HOW THE ORDER IS MADE (core logic)",
   "1. Scope: active products only. Skipped: combos, sets, co-ords, Pick Any, packs, bundles, \"-2\" twins, products with no style code.",
@@ -140,11 +141,22 @@ export async function buildRecoPlan(client: ShopifyClient) {
     Object.assign(row, { kind: k, gender: g, more: more.picks.map(p => p.id), stats: more.stats,
       pair: pair.picks.map(p => p.id), pairLabel: oppLabel ? 'More ' + oppLabel : '', pairStats: pair.stats })
   }
-  return { plan, scores }
+  const codeOf = new Map<string, string>(all.map(p => [p.id, code(p.tags) ?? p.handle]))
+  return { plan, scores, codeOf }
 }
 
 /** Writes only values that changed (reads the current metafields first), so an hourly run is cheap. */
-export async function writeRecoPlan(client: ShopifyClient, plan: RecoRow[], scores: Map<string, number>) {
+export type RecoChange = { title: string; handle: string; block: string; summary: string }
+
+/** "SDCP 3 → 1 · SDPL out · SDLP in" — what moved between two ordered lists of style codes. */
+export function diffCodes(before: string[], after: string[]): string {
+  const out: string[] = []
+  after.forEach((c, i) => { const j = before.indexOf(c); if (j === -1) out.push(`${c} in (#${i + 1})`); else if (j !== i) out.push(`${c} ${j + 1} → ${i + 1}`) })
+  before.forEach(c => { if (!after.includes(c)) out.push(`${c} out`) })
+  return out.length > 10 ? out.slice(0, 10).join(' · ') + ` · +${out.length - 10} more` : out.join(' · ')
+}
+
+export async function writeRecoPlan(client: ShopifyClient, plan: RecoRow[], scores: Map<string, number>, codeOf: Map<string, string> = new Map()) {
   type Cur = { id: string; more: { value: string } | null; pair: { value: string } | null }
   const cur = new Map<string, Cur>()
   const ids = plan.map(r => r.id)
@@ -163,10 +175,22 @@ export async function writeRecoPlan(client: ShopifyClient, plan: RecoRow[], scor
   const same = (a: string | undefined, b: string[]) => { try { return JSON.stringify(JSON.parse(a ?? 'null')) === JSON.stringify(b) } catch { return false } }
   const mf: { ownerId: string; namespace: string; key: string; type: string; value: string }[] = []
   const L = 'list.product_reference'
+  const changes: RecoChange[] = []
+  const codes = (v: string | undefined) => { try { return (JSON.parse(v ?? '[]') as string[]).map(id => codeOf.get(id) ?? '?') } catch { return [] } }
   for (const r of plan) {
-    if (r.more?.length && !same(cur.get(r.id)?.more?.value, r.more)) mf.push({ ownerId: r.id, namespace: 'custom', key: 'more_products', type: L, value: JSON.stringify(r.more) })
-    if (r.pair?.length && !same(cur.get(r.id)?.pair?.value, r.pair)) mf.push({ ownerId: r.id, namespace: 'custom', key: 'pair_products', type: L, value: JSON.stringify(r.pair) })
-    if (r.fbtChanged) mf.push({ ownerId: r.id, namespace: 'custom', key: 'fbt_products', type: L, value: JSON.stringify(r.fbt) })
+    const label = 'More ' + (r.kind === 'Winter' ? 'Winter Wears' : r.kind)
+    if (r.more?.length && !same(cur.get(r.id)?.more?.value, r.more)) {
+      mf.push({ ownerId: r.id, namespace: 'custom', key: 'more_products', type: L, value: JSON.stringify(r.more) })
+      changes.push({ title: r.title, handle: r.handle, block: label, summary: diffCodes(codes(cur.get(r.id)?.more?.value), r.more.map(id => codeOf.get(id) ?? '?')) || 'same styles, new colour cards' })
+    }
+    if (r.pair?.length && !same(cur.get(r.id)?.pair?.value, r.pair)) {
+      mf.push({ ownerId: r.id, namespace: 'custom', key: 'pair_products', type: L, value: JSON.stringify(r.pair) })
+      changes.push({ title: r.title, handle: r.handle, block: 'Pair It With · ' + r.pairLabel, summary: diffCodes(codes(cur.get(r.id)?.pair?.value), r.pair.map(id => codeOf.get(id) ?? '?')) || 'same styles, new colour cards' })
+    }
+    if (r.fbtChanged) {
+      mf.push({ ownerId: r.id, namespace: 'custom', key: 'fbt_products', type: L, value: JSON.stringify(r.fbt) })
+      changes.push({ title: r.title, handle: r.handle, block: 'Bought Together (order)', summary: 'reordered by the same rule' })
+    }
   }
   for (const [pid, v] of scores) if (curScore.get(pid) !== String(v)) mf.push({ ownerId: pid, namespace: 'custom', key: 'reco_score', type: 'number_integer', value: String(v) })
   const errors: string[] = []
@@ -176,11 +200,14 @@ export async function writeRecoPlan(client: ShopifyClient, plan: RecoRow[], scor
     errors.push(...o.metafieldsSet.userErrors.map(e => e.message))
   }
   const by = (k: string) => mf.filter(m => m.key === k).length
-  return { written: mf.length, more: by('more_products'), pair: by('pair_products'), fbt: by('fbt_products'), scores: by('reco_score'), errors: errors.slice(0, 5) }
+  return { written: mf.length, more: by('more_products'), pair: by('pair_products'), fbt: by('fbt_products'), scores: by('reco_score'), errors: errors.slice(0, 5), changes }
 }
 
 /** Rewrites the "Collection Sorting (hourly)" tab with every collection's lists. */
-export async function writeRecoSheet(plan: RecoRow[]): Promise<number> {
+export type RecoRunInfo = { trigger: string; more: number; pair: number; fbt: number; scores: number; errors: string[]; changes: RecoChange[] }
+
+/** Rewrites the "Collection Sorting (hourly)" tab (last-run line on top) and appends this run to the run-log tab. */
+export async function writeRecoSheet(plan: RecoRow[], run?: RecoRunInfo): Promise<number> {
   const creds = await loadCredentials()
   if (!creds) throw new Error('Google service account not configured')
   const { google } = await import('googleapis')
@@ -189,9 +216,16 @@ export async function writeRecoSheet(plan: RecoRow[]): Promise<number> {
   const meta = await sheets.spreadsheets.get({ spreadsheetId: SORT_SHEET_ID, fields: 'sheets.properties' })
   if (!(meta.data.sheets ?? []).some(s => s.properties?.title === SORT_TAB))
     await sheets.spreadsheets.batchUpdate({ spreadsheetId: SORT_SHEET_ID, requestBody: { requests: [{ addSheet: { properties: { title: SORT_TAB, gridProperties: { frozenRowCount: 2 } } } }] } })
+  const hasLog = (meta.data.sheets ?? []).some(s => s.properties?.title === LOG_TAB)
+  if (!hasLog) {
+    await sheets.spreadsheets.batchUpdate({ spreadsheetId: SORT_SHEET_ID, requestBody: { requests: [{ addSheet: { properties: { title: LOG_TAB, gridProperties: { frozenRowCount: 1 } } } }] } })
+    await sheets.spreadsheets.values.update({ spreadsheetId: SORT_SHEET_ID, range: `'${LOG_TAB}'!A1`, valueInputOption: 'RAW', requestBody: { values: [['Run time (IST)', 'Trigger', 'Collection', 'Block', 'What changed', 'More lists', 'Pair lists', 'Bought Together', 'Product scores', 'Errors']] } })
+  }
   const now = new Date().toLocaleString('en-IN', { timeZone: 'Asia/Kolkata', day: '2-digit', month: 'short', year: 'numeric', hour: '2-digit', minute: '2-digit', hour12: false })
   const rows: (string | number)[][] = [
-    [`Updated ${now} IST (Product Lister, hourly) · rule: in-stock rate band (80%+/50-80%/<50%) → colours with good stock (≥50% sizes + ≥5 avg/size) → units sold 90 days · card colour = best unused colour`],
+    [run
+      ? `Last run ${now} IST (${run.trigger}) · ${run.changes.length ? run.changes.length + ' list changes (' + new Set(run.changes.map(c => c.handle)).size + ' collections)' : 'no list changes'} · ${run.scores} product scores updated · errors: ${run.errors.length ? run.errors.join('; ') : 'none'} · timeline: tab "${LOG_TAB}"`
+      : `Updated ${now} IST (Product Lister, hourly)`],
     ['Collection name', 'Collection product code', 'Collection URL', 'Block title', 'Rank', 'Style code', 'Style', 'Card (colour shown)', 'In-stock rate %', 'Good-stock colours', 'Sold 90 days'],
   ]
   for (const r of plan) {
@@ -205,5 +239,11 @@ export async function writeRecoSheet(plan: RecoRow[]): Promise<number> {
   }
   await sheets.spreadsheets.values.clear({ spreadsheetId: SORT_SHEET_ID, range: `'${SORT_TAB}'!A1:Z` })
   await sheets.spreadsheets.values.update({ spreadsheetId: SORT_SHEET_ID, range: `'${SORT_TAB}'!A1`, valueInputOption: 'USER_ENTERED', requestBody: { values: [...rows, [''], ...RULE.map(x => [x])] } })
+  if (run) {
+    const t = now + ' IST'
+    const log: (string | number)[][] = [[t, run.trigger, run.changes.length ? `${new Set(run.changes.map(c => c.handle)).size} collections changed` : 'no list changes', '', '', run.more, run.pair, run.fbt, run.scores, run.errors.length ? run.errors.join('; ') : 'none']]
+    for (const c of run.changes) log.push([t, '', `=HYPERLINK("https://saadaa.in/collections/${c.handle}","${c.title.replace(/"/g, "'")}")`, c.block, c.summary])
+    await sheets.spreadsheets.values.append({ spreadsheetId: SORT_SHEET_ID, range: `'${LOG_TAB}'!A:J`, valueInputOption: 'USER_ENTERED', insertDataOption: 'INSERT_ROWS', requestBody: { values: log } })
+  }
   return rows.length - 2
 }
