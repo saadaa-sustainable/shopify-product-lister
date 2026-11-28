@@ -4,6 +4,7 @@ import { clientFromEnv } from '@/lib/shopify-client'
 import { getSessionUser } from '@/lib/auth'
 import { logChange } from '@/lib/change-log'
 import { createAbCopies } from '@/lib/ab-copy'
+import { normalizeNewProductWeights } from '@/lib/new-product-weights'
 import path from 'path'
 import fs from 'fs'
 
@@ -389,6 +390,14 @@ export async function POST(req: NextRequest) {
               } catch (e) {
                 errors.push(`PAUSE tag ${original.title} failed: ${e instanceof Error ? e.message : 'Unknown'}`)
               }
+            }
+
+            try {
+              await normalizeNewProductWeights(client, newProduct.id)
+            } catch (e) {
+              errors.push(`Draft created for ${original.title} (${newProduct.id}), but weights could not be verified in grams: ${e instanceof Error ? e.message : String(e)}`)
+              failed++
+              return
             }
 
             duplicated.push({
