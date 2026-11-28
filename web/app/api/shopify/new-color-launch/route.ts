@@ -7,6 +7,7 @@ import { colorGroup, COLOR_GROUP_NAMES } from '@/lib/color'
 import { appendLaunchRun, type LaunchRun } from '@/lib/color-launch-history'
 import { notifyLaunch } from '@/lib/launch-notify'
 import { extractTagPrefix } from '@/lib/sku-generator'
+import { normalizeNewProductWeights } from '@/lib/new-product-weights'
 
 export const runtime = 'nodejs'
 
@@ -465,6 +466,14 @@ export async function POST(req: NextRequest) {
                 }
               } catch (e) {
                 errors.push(`[${colorName}] Inventory reset ${newTitle} failed: ${e instanceof Error ? e.message : 'Unknown'}`)
+              }
+
+              try {
+                await normalizeNewProductWeights(client, newProduct.id)
+              } catch (e) {
+                errors.push(`[${colorName}] Draft created for ${newTitle} (${newProduct.id}), but weights could not be verified in grams: ${e instanceof Error ? e.message : String(e)}`)
+                failed++
+                continue
               }
 
               duplicatedIds.push(newProduct.id)

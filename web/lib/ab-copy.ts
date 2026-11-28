@@ -1,6 +1,7 @@
 import { BRAND_VENDOR } from '@/lib/brand'
 import type { ShopifyClient } from '@/lib/shopify-client'
 import { baseSku } from '@/lib/sku-base'
+import { normalizeNewProductWeights } from '@/lib/new-product-weights'
 
 /** A/B test copy: a hidden twin of a live product on another PDP template, reachable only by its
  *  own link (`<handle>-2`), so ads can split traffic between the two pages. Pure helpers first
@@ -180,6 +181,12 @@ export async function createAbCopy(client: ShopifyClient, gid: string, opts: { r
   }`, { product: { id: copyId, vendor: BRAND_VENDOR, handle: target, templateSuffix: AB_TEMPLATE, tags: computeAbTags(o.tags).final } })
   if (u.productUpdate.userErrors.length || u.productUpdate.product?.handle !== target) {
     return { ...withId, ok: false, errors: [...errors, `Update (copy left as draft ${copyId}): ${msgs(u.productUpdate.userErrors) || `handle is ${u.productUpdate.product?.handle}`}`] }
+  }
+
+  try {
+    await normalizeNewProductWeights(client, copyId)
+  } catch (e) {
+    return { ...withId, ok: false, errors: [...errors, `Weights could not be verified in grams (copy left as draft ${copyId}): ${e instanceof Error ? e.message : String(e)}`] }
   }
 
   const step = async (label: string, fn: () => Promise<string | void>) => {
