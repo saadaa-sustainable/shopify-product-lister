@@ -243,7 +243,9 @@ export async function writeRecoSheet(plan: RecoRow[], run?: RecoRunInfo): Promis
     const t = now + ' IST'
     const log: (string | number)[][] = [[t, run.trigger, run.changes.length ? `${new Set(run.changes.map(c => c.handle)).size} collections changed` : 'no list changes', '', '', run.more, run.pair, run.fbt, run.scores, run.errors.length ? run.errors.join('; ') : 'none']]
     for (const c of run.changes) log.push([t, '', `=HYPERLINK("https://saadaa.in/collections/${c.handle}","${c.title.replace(/"/g, "'")}")`, c.block, c.summary])
-    await sheets.spreadsheets.values.append({ spreadsheetId: SORT_SHEET_ID, range: `'${LOG_TAB}'!A:J`, valueInputOption: 'USER_ENTERED', insertDataOption: 'INSERT_ROWS', requestBody: { values: log } })
+    // Keep only the latest run: the previous run's rows are replaced, not appended (owner, 30 Nov 2026).
+    await sheets.spreadsheets.values.clear({ spreadsheetId: SORT_SHEET_ID, range: `'${LOG_TAB}'!A2:J` })
+    await sheets.spreadsheets.values.update({ spreadsheetId: SORT_SHEET_ID, range: `'${LOG_TAB}'!A2`, valueInputOption: 'USER_ENTERED', requestBody: { values: log } })
   }
   return rows.length - 2
 }
