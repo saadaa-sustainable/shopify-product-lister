@@ -3,6 +3,7 @@ import { clientFromEnv } from '@/lib/shopify-client'
 import { getSessionUser } from '@/lib/auth'
 import { startRun, finishRun } from '@/lib/lister-db'
 import { buildRecoPlan, writeRecoPlan, writeRecoSheet } from '@/lib/reco-score'
+import { syncSold7d } from '@/lib/sold-7d'
 
 export const runtime = 'nodejs'
 export const maxDuration = 300
@@ -33,9 +34,14 @@ async function run(req: Request, isCron: boolean) {
     if (dry) return NextResponse.json({ ok: true, dry, collections: plan.length, lists, scores: scores.size,
       sample: plan.filter(r => r.more?.length).slice(0, 5).map(r => ({ handle: r.handle, kind: r.kind, more: r.more!.length, pair: r.pair?.length ?? 0 })) })
     const written = await writeRecoPlan(client, plan, scores, codeOf)
+    // Product page info strip: orders per product in the last 7 days -> custom.sold_7d. Off until SOLD_7D=1 (cron) or ?sold7d=on|test (manual); never breaks the run.
+    const sp = new URL(req.url).searchParams.get('sold7d')
+    const sold7d = (sp === 'on' || sp === 'test' || (isCron && process.env.SOLD_7D === '1'))
+      ? await syncSold7d(client, [...scores.keys()], { limit: sp === 'test' ? 10 : undefined }).catch(e => ({ error: e instanceof Error ? e.message : String(e) }))
+      : undefined
     const sheetRows = await writeRecoSheet(plan, { trigger: isCron ? 'hourly' : 'manual', ...written }).catch(e => `sheet failed: ${e instanceof Error ? e.message : e}`)
     const { changes, ...counts } = written
-    const summary = { collections: plan.length, lists, ...counts, changed: changes.length, changes: changes.slice(0, 40), sheetRows }
+    const summary = { collections: plan.length, lists, ...counts, changed: changes.length, changes: changes.slice(0, 40), sheetRows, sold7d }
     await finishRun(runId, { status: written.errors.length ? 'partial' : 'ok', summary, error: written.errors.join('; ') || null })
     return NextResponse.json({ ok: true, ...summary })
   } catch (e) {
