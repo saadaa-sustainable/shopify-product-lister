@@ -4,6 +4,7 @@ import { getSessionUser } from '@/lib/auth'
 import { startRun, finishRun } from '@/lib/lister-db'
 import { buildRecoPlan, writeRecoPlan, writeRecoSheet } from '@/lib/reco-score'
 import { syncSold7d } from '@/lib/sold-7d'
+import { syncSetsOos } from '@/lib/sets-oos'
 
 export const runtime = 'nodejs'
 export const maxDuration = 300
@@ -41,7 +42,12 @@ async function run(req: Request, isCron: boolean) {
       : undefined
     const sheetRows = await writeRecoSheet(plan, { trigger: isCron ? 'hourly' : 'manual', ...written }).catch(e => `sheet failed: ${e instanceof Error ? e.message : e}`)
     const { changes, ...counts } = written
-    const summary = { collections: plan.length, lists, ...counts, changed: changes.length, changes: changes.slice(0, 40), sheetRows, sold7d }
+    // Sets / co-ords with an out-of-stock or inactive part -> DRAFT (tag auto-oos-draft); back ACTIVE when every part is in stock. Off until SETS_OOS=1 (cron) or ?setsoos=on|dry.
+    const so = new URL(req.url).searchParams.get('setsoos')
+    const setsOos = (so === 'on' || so === 'dry' || (isCron && process.env.SETS_OOS === '1'))
+      ? await syncSetsOos(client, { dry: so === 'dry' }).catch(e => ({ error: e instanceof Error ? e.message : String(e) }))
+      : undefined
+    const summary = { collections: plan.length, lists, ...counts, changed: changes.length, changes: changes.slice(0, 40), sheetRows, sold7d, setsOos }
     await finishRun(runId, { status: written.errors.length ? 'partial' : 'ok', summary, error: written.errors.join('; ') || null })
     return NextResponse.json({ ok: true, ...summary })
   } catch (e) {
