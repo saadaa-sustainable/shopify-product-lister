@@ -94,14 +94,21 @@ export async function syncRfpSwatches(client: ShopifyClient, creds: Record<strin
   const rows = [HEADER, ...found.map((f, i) => [f.style, f.sku, f.colour, f.hex, f.title, `https://saadaa.in/products/${f.handle}`, f.image, thumbs[i]])]
 
   if (gid == null) {
-    const add = await sheets.spreadsheets.batchUpdate({ spreadsheetId: RFP_SHEET_ID, requestBody: { requests: [{ addSheet: { properties: { title: TAB, gridProperties: { rowCount: rows.length + 50, columnCount: 8, frozenRowCount: 1 } } } }] } })
+    const add = await sheets.spreadsheets.batchUpdate({ spreadsheetId: RFP_SHEET_ID, requestBody: { requests: [{ addSheet: { properties: { title: TAB, gridProperties: { rowCount: rows.length + 50, columnCount: 9, frozenRowCount: 1 } } } }] } })
     gid = add.data.replies?.[0]?.addSheet?.properties?.sheetId ?? null
   }
-  await sheets.spreadsheets.values.clear({ spreadsheetId: RFP_SHEET_ID, range: `'${TAB}'!A:H` })
+  await sheets.spreadsheets.values.clear({ spreadsheetId: RFP_SHEET_ID, range: `'${TAB}'!A:I` })
   await sheets.spreadsheets.values.update({ spreadsheetId: RFP_SHEET_ID, range: `'${TAB}'!A1`, valueInputOption: 'RAW', requestBody: { values: rows } })
+  // column I: the real photo inside the sheet (IMAGE() of the Shopify CDN link at 240 px) — owner 2 Dec 2026
+  const photo = [['PHOTO'], ...found.map((_, i) => [`=IF(G${i + 2}="","",IMAGE(G${i + 2}&IF(ISNUMBER(SEARCH("?",G${i + 2})),"&","?")&"width=240",1))`])]
+  await sheets.spreadsheets.values.update({ spreadsheetId: RFP_SHEET_ID, range: `'${TAB}'!I1`, valueInputOption: 'USER_ENTERED', requestBody: { values: photo } })
 
   // swatch cells filled with their own colour (white text on dark ones)
   if (gid != null) {
+    await sheets.spreadsheets.batchUpdate({ spreadsheetId: RFP_SHEET_ID, requestBody: { requests: [
+      { updateDimensionProperties: { range: { sheetId: gid, dimension: 'ROWS', startIndex: 1, endIndex: rows.length }, properties: { pixelSize: 120 }, fields: 'pixelSize' } },
+      { updateDimensionProperties: { range: { sheetId: gid, dimension: 'COLUMNS', startIndex: 8, endIndex: 9 }, properties: { pixelSize: 96 }, fields: 'pixelSize' } },
+    ] } })
     const requests = found.flatMap((f, i) => {
       if (!f.hex) return []
       const [r, g, b] = [1, 3, 5].map(k => parseInt(f.hex.slice(k, k + 2), 16) / 255)
