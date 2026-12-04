@@ -19,6 +19,7 @@ const DOES: Partial<Record<NavId, string>> = {
   dashboard: 'Excel → validated Shopify drafts in 4 steps',
   duplicate: 'Clone products with a new suffix, tag and price',
   'color-launch': 'Add colourways across a product family',
+  'content-vault': 'UI Canvas: Final Approval or Final Rework for listings from the Content Vault',
   collections: 'Create collections and edit their metafields',
   colors: 'Swatch library vs colours in product photos',
   graphic: 'Order, rename to SKU, add and remove images',

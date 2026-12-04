@@ -14,6 +14,7 @@ describe('navigation contract', () => {
       { id: 'colors', href: '/colors', label: 'Colors' },
       { id: 'graphic', href: '/graphic', label: 'Images' },
       { id: 'product-media', href: '/product-media', label: 'Product media' },
+      { id: 'content-vault', href: '/content-vault', label: 'UI Canvas' },
       { id: 'customer-tagger', href: '/customer-tagger', label: 'Customers' },
       { id: 'giftcards', href: '/giftcards', label: 'Gift cards' },
       { id: 'prelaunch-pricing', href: '/prelaunch-pricing', label: 'Pre-Launch' },
@@ -34,6 +35,6 @@ describe('navigation contract', () => {
       'home', 'changelog', 'dashboard', 'duplicate', 'color-launch', 'collections', 'colors', 'product-media',
       'prelaunch-pricing', 'pdp-categories', 'home-nav', 'product-master', 'size-charts', 'bundles', 'subpages', 'nightly',
     ])
-    expect(navItemsForRole('graphic').map(item => item.id)).toEqual(['home', 'changelog', 'colors', 'graphic', 'product-media'])
+    expect(navItemsForRole('graphic').map(item => item.id)).toEqual(['home', 'changelog', 'colors', 'graphic', 'product-media', 'content-vault'])
   })
 })

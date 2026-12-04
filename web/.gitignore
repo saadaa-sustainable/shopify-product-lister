@@ -49,3 +49,6 @@ C:*
 
 # Supabase CLI cache (npm run db:types)
 supabase/.temp/
+
+# Content Vault integration local state (fixture store + idempotency ledger)
+.data/

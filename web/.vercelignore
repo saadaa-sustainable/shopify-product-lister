@@ -1,0 +1,6 @@
+# Never upload local state or secrets
+.data
+.env
+.env.*
+.next
+node_modules
