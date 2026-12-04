@@ -6,7 +6,7 @@ import { SyncStore, syncStoreFromEnv } from './store'
  * Per-request integration context: media target + sync store + media files.
  *
  *  fs   (local `npm run dev`): long-lived singletons backed by web/.data/*.json.
- *  blob (hosted test deployment, BLOB_READ_WRITE_TOKEN set): state is loaded fresh from Vercel
+ *  blob (hosted, BLOB_READ_WRITE_TOKEN set; private store, private blobs): state is loaded fresh from Vercel
  *       Blob on every request (serverless instances share nothing) and written back with an ETag
  *       check; a concurrent write reruns the handler on fresh state (up to 3 tries).
  */
@@ -50,7 +50,8 @@ async function readBlobJson<T>(pathname: string, token: string): Promise<Loaded<
   // conditional writes do not accept. Head first, so a newer body only causes a retry.
   const meta = await head(pathname, { token }).catch(() => null)
   if (!meta) return { data: null, etag: null }
-  const res = await get(pathname, { access: 'public', token, useCache: false }).catch(() => null)
+  // Private: the review ledger (unpublished submissions, notes) must never be on a public URL.
+  const res = await get(pathname, { access: 'private', token, useCache: false }).catch(() => null)
   if (!res || !res.stream) return { data: null, etag: null }
   return { data: JSON.parse(await new Response(res.stream).text()) as T, etag: meta.etag }
 }
@@ -58,7 +59,7 @@ async function readBlobJson<T>(pathname: string, token: string): Promise<Loaded<
 async function writeBlobJson(pathname: string, data: unknown, token: string, etag: string | null) {
   const { put } = await import('@vercel/blob')
   await put(pathname, JSON.stringify(data), {
-    access: 'public', token, addRandomSuffix: false, contentType: 'application/json', cacheControlMaxAge: 60,
+    access: 'private', token, addRandomSuffix: false, contentType: 'application/json',
     ...(etag ? { ifMatch: etag } : { allowOverwrite: true }),
   })
 }

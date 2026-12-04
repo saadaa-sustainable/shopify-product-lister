@@ -8,7 +8,7 @@ import path from 'path'
  * Files are named by content hash (never duplicated, never re-encoded, colour profile kept).
  *
  *  fs   — web/.data/content-vault-media/ (local runs); served by /api/content-vault/media/<name>
- *  blob — Vercel Blob `content-vault-media/<name>` (hosted test deployments); public CDN URL
+ *  blob — Vercel Blob `content-vault-media/<name>`, private; served by the same signed-in route
  */
 
 const SAFE_NAME = /^[0-9a-f]{64}\.(webp|jpe?g|png|gif|avif|tiff?)$/i
@@ -81,17 +81,12 @@ export function memoryMediaStore(): MediaStore & { files: Map<string, Buffer> } 
 
 const BLOB_PREFIX = 'content-vault-media/'
 
-/** Store id is embedded in the read-write token: vercel_blob_rw_<storeId>_<secret>. */
-export function blobStoreId(token: string): string | null {
-  return token.match(/^vercel_blob_rw_([a-z0-9]+)_/i)?.[1] ?? null
-}
-
-export function blobMediaStore(token: string, env: NodeJS.ProcessEnv = process.env): MediaStore {
-  // Newer read-write tokens don't carry the store id, so the public host can be configured.
-  const storeId = (env.BLOB_STORE_ID ?? '').replace(/^store_/, '') || blobStoreId(token)
-  const base = env.CONTENT_VAULT_BLOB_BASE_URL
-    ? env.CONTENT_VAULT_BLOB_BASE_URL.replace(/\/?$/, '/')
-    : storeId ? `https://${storeId.toLowerCase()}.public.blob.vercel-storage.com/` : ''
+/**
+ * Vercel Blob, PRIVATE access (needs a private Blob store): unpublished images are never on a
+ * public URL. Browsers load them through /api/content-vault/media/<name>, which checks the
+ * Lister session and streams the bytes with the server token.
+ */
+export function blobMediaStore(token: string): MediaStore {
   return {
     kind: 'blob',
     async save(sha, filename, base64) {
@@ -101,17 +96,19 @@ export function blobMediaStore(token: string, env: NodeJS.ProcessEnv = process.e
       const exists = await head(pathname, { token }).then(() => true).catch(() => false)
       if (!exists) {
         await put(pathname, Buffer.from(base64, 'base64'), {
-          access: 'public', token, addRandomSuffix: false, allowOverwrite: true,
-          contentType: MIME[extFrom(name)] ?? 'application/octet-stream', cacheControlMaxAge: 31_536_000,
+          access: 'private', token, addRandomSuffix: false, allowOverwrite: true,
+          contentType: MIME[extFrom(name)] ?? 'application/octet-stream',
         })
       }
       return name
     },
     async read(name) {
       if (!isSafeMediaName(name)) return null
-      const r = await fetch(`${base}${BLOB_PREFIX}${name}`)
-      return r.ok ? Buffer.from(await r.arrayBuffer()) : null
+      const { get } = await import('@vercel/blob')
+      const res = await get(`${BLOB_PREFIX}${name}`, { access: 'private', token }).catch(() => null)
+      if (!res || !res.stream) return null
+      return Buffer.from(await new Response(res.stream).arrayBuffer())
     },
-    url: name => `${base}${BLOB_PREFIX}${name}`,
+    url: name => `/api/content-vault/media/${name}`,
   }
 }

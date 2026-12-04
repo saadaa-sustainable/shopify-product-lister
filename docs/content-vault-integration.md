@@ -54,6 +54,9 @@ only E02 flagged in Vault → re-approved as v2 → re-synced (no blocker) → F
 
 - **Off by default on Vercel** (production and previews): every Content Vault route answers 503
   "switched off" and reads/writes nothing until `CONTENT_VAULT_ENABLED=1` is set. Local `npm run dev` is always on.
+- Hosted storage uses Vercel Blob with **private** access (connect a *private* Blob store): the review
+  ledger and unpublished images never get a public URL; images are streamed to signed-in users by
+  `/api/content-vault/media/<name>`.
 - Default media target is **`fixture`**: a file-backed stand-in for Shopify galleries
   (`web/.data/content-vault-fixture.json`, seeded with demo products). **No Shopify calls.**
 - `shopify-dev` needs separate `CONTENT_VAULT_SHOPIFY_STORE` / `CONTENT_VAULT_SHOPIFY_TOKEN` and refuses the live store.

@@ -13,8 +13,8 @@ export async function GET(_req: Request, ctx: { params: Promise<{ file: string }
   if (!contentVaultEnabled()) return NextResponse.json({ error: CONTENT_VAULT_DISABLED_MESSAGE }, { status: 503 })
   const { file } = await ctx.params
   if (!isSafeMediaName(file)) return NextResponse.json({ error: 'not found' }, { status: 404 })
-  if (storageMode() === 'blob') return NextResponse.redirect(blobMediaStore(process.env.BLOB_READ_WRITE_TOKEN as string).url(file))
-  const bytes = await fsMediaStore(dataDir()).read(file)
+  const store = storageMode() === 'blob' ? blobMediaStore(process.env.BLOB_READ_WRITE_TOKEN as string) : fsMediaStore(dataDir())
+  const bytes = await store.read(file)
   if (!bytes) return NextResponse.json({ error: 'not found' }, { status: 404 })
   const ext = file.split('.').pop()!.toLowerCase()
   return new NextResponse(new Uint8Array(bytes), {
