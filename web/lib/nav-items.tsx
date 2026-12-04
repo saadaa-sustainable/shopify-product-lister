@@ -4,7 +4,7 @@ import type { GlyphKind } from '@/components/kit/Glyph'
 export type NavId =
   | 'home' | 'changelog' | 'dashboard' | 'duplicate' | 'collections'
   | 'colors' | 'graphic' | 'customer-tagger' | 'prelaunch-pricing' | 'pdp-categories' | 'home-nav'
-  | 'product-master' | 'size-charts' | 'admin' | 'color-launch' | 'bundles' | 'subpages' | 'nightly' | 'giftcards' | 'product-media'
+  | 'product-master' | 'size-charts' | 'admin' | 'color-launch' | 'bundles' | 'subpages' | 'nightly' | 'giftcards' | 'product-media' | 'content-vault'
 
 export const NAV_GROUPS = ['Home', 'Create', 'Catalog', 'Operations', 'Customers', 'Settings'] as const
 export type NavGroup = (typeof NAV_GROUPS)[number]
@@ -31,6 +31,7 @@ export const NAV_ITEMS: NavItem[] = [
   { href: '/colors',          label: 'Colors',        id: 'colors',          roles: ['admin', 'uploader', 'graphic'], group: 'Catalog',   icon: Palette, glyph: 'swatch' },
   { href: '/graphic',         label: 'Images',        id: 'graphic',         roles: ['admin', 'graphic'],             group: 'Catalog',   icon: ImageIcon, glyph: 'image' },
   { href: '/product-media',   label: 'Product media', id: 'product-media',  roles: ['admin', 'uploader', 'graphic'], group: 'Catalog', icon: FolderOpen, glyph: 'folder' },
+  { href: '/content-vault',   label: 'UI Canvas', id: 'content-vault', roles: ['admin', 'graphic'],            group: 'Catalog', icon: ImageIcon, glyph: 'image' },
   { href: '/customer-tagger', label: 'Customers', id: 'customer-tagger', roles: ['admin'],                        group: 'Customers', icon: Users, glyph: 'people' },
   { href: '/giftcards',       label: 'Gift cards',    id: 'giftcards',       roles: ['admin'],                        group: 'Customers', icon: Gift, glyph: 'box' },
   { href: '/prelaunch-pricing', label: 'Pre-Launch', id: 'prelaunch-pricing', roles: ['admin', 'uploader'],       group: 'Catalog',   icon: BadgePercent, glyph: 'tag' },

@@ -8,6 +8,8 @@ const ROUTE_ROLES: [string, string[]][] = [
   ['/admin', ['admin']],
   ['/graphic', ['admin', 'graphic']],
   ['/dashboard', ['admin', 'uploader']],
+  ['/content-vault', ['admin', 'graphic']],
+  ['/api/content-vault', ['admin', 'graphic']],
 ]
 
 // Keep token verification local to proxy so the request boundary stays lightweight.
@@ -56,6 +58,10 @@ export async function proxy(req: NextRequest) {
   // Shopify webhooks have no session either: they carry X-Shopify-Hmac-Sha256, and each route under
   // /api/webhooks/ refuses any request whose signature doesn't match SHOPIFY_WEBHOOK_SECRET.
   if (pathname.startsWith('/api/webhooks/') && req.headers.has('x-shopify-hmac-sha256')) return NextResponse.next()
+
+  // Content Vault server-to-server calls have no session either: they carry x-content-vault-key,
+  // and every route under /api/integrations/content-vault/ refuses a key that isn't SAADAA_LISTER_API_KEY.
+  if (pathname.startsWith('/api/integrations/content-vault/') && req.headers.has('x-content-vault-key')) return NextResponse.next()
 
   const token = req.cookies.get('auth')?.value
   if (!token) {
