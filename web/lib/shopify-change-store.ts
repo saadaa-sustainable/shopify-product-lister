@@ -37,3 +37,15 @@ export function listerTransport(db:Db):Transport{
   return {changeId:r.changeId,revision:r.revision,destination:"lister",reference:"change:"+r.changeId,reportHash:data.report_hash};
  },async write(){throw new DeliveryConflict("LISTER_RECEIPT_REQUIRES_DURABLE_REVISION");}};
 }
+
+import type {ExecutionStore} from "./shopify-change-executor";
+export function executionStore(db:Db):ExecutionStore{
+ return {
+  async register(i){const {data,error}=await db.rpc("register_governed_shopify_change",{p_store:i.store,p_requester:i.requesterId,p_request_key:i.requestKey,p_approval_id:i.approvalId,p_plan_hash:i.planHash,p_report:i.report,p_report_hash:i.reportHash,p_operations:i.operations});check(error);return parseReport(data);},
+  async claim(changeId,operationId,scopeHash,requesterId,store){const {data,error}=await db.rpc("claim_governed_shopify_operation",{p_change_id:changeId,p_operation_id:operationId,p_scope_hash:scopeHash,p_requester:requesterId,p_store:store});check(error);return typeof data==="string"?data:null;},
+  async settle(changeId,operationId,token,result){const {data,error}=await db.rpc("settle_governed_shopify_operation",{p_change_id:changeId,p_operation_id:operationId,p_token:token,p_state:result.outcome,p_evidence_hash:result.evidenceHash});check(error);if(data!==true)throw Error("Operation settlement lease lost");}
+ };
+}
+export async function finalizeChange(db:Db,report:Report){
+ const r=parseReport(report);const {data,error}=await db.rpc("finalize_governed_shopify_change",{p_report:r,p_hash:hashReport(r)});check(error);if(data!==true)throw Error("Finalization rejected");
+}
