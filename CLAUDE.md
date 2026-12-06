@@ -37,3 +37,9 @@ Next.js bulk Shopify product uploader. Excel → validate → multi-phase write 
 ## MCP Tools: code-review-graph
 **Use graph BEFORE Grep/Glob/Read.**
 `semantic_search_nodes` · `get_minimal_context` · `get_impact_radius` · `get_affected_flows` · `query_graph` · `get_architecture_overview`
+
+## Shopify change governance — owner rule, 6 December 2026 (implementation under review)
+
+Every intentional Shopify modification requires explicit approval for its exact scope and a valid OKR task. Record it in the Product Lister central register, Master Change Log 2.0 and the relevant OKR task using one immutable Change ID. Minor, draft, preview, automated and rollback changes are included. Related edits may share a task. Reporting retries must not repeat Shopify mutations. Three independently verified current-revision receipts are required for reporting completion; existing task/founder approvals remain separate. A temporary sheet outage may delay reporting only after approval, valid task association and durable registration. Unknown external changes are exceptions, never retroactively approved.
+
+Implementation remains inactive pending separate migration, staging, deployment and Shopify-write approval. Do not merge or deploy this draft.

@@ -9,5 +9,10 @@
       "path": "/api/reco-score",
       "schedule": "0 * * * *"
     }
-  ]
+  ],
+  "git": {
+    "deploymentEnabled": {
+      "feature/shopify-governance-dec06": false
+    }
+  }
 }

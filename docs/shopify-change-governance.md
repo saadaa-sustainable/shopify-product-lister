@@ -1,0 +1,24 @@
+
+# December 6 Shopify governance — foundation PR (not release-ready)
+
+**No deployment, production DB changes, Shopify writes, or live sheet changes authorized by this PR.** Feature branch deploys disabled in vercel.json.
+
+Product Lister is the central register; OKR is task accountability; Master Change Log 2.0 is the chronological record. One explicit scoped approval, one shared ID, independent current-revision receipts. Existing October intake and changelog hooks remain. Approval and a valid OKR task plus durable registration are mandatory before a controlled write. A temporary sheet outage may delay reporting. No new strict gate is activated in this PR.
+
+## Implemented foundation
+- Version 1 shared contract: IST date/UUID ID, canonical payload binding, bounded reporting projection, signed service messages and independent receipts.
+- SQL review drafts (not migrations): durable central register, child operation states and revision-keyed delivery queue; OKR task associations with monotonic revision and immutable linkage.
+- Existing Lister change_events are the source for the proposed shadow capture trigger. Candidates are explicitly unverified observations, not proof of a Shopify change.
+- Lister delivery engine reads before write, verifies afterwards, quarantines ambiguous writes. Existing legacy logs continue. OKR signed ingestion is explicitly disabled until staging configuration and migration.
+
+## Proposed sheet extension (verify actual headers before migration)
+A–U unchanged. V Change ID, W OKR Task ID, X OKR Task Link, Y Product Lister Link, Z Execution Status, AA Verification Status, AB Reporting Status, AC Approved By, AD Approval Time, AE Reverts Change ID, AF Revision, AG Report Hash. Use RAW values, a single serialized writer, full-column ID lookup and read-back. An unresolved append must not be blindly retried. No live sheet writes in this PR.
+
+## Release blockers (do not merge)
+- Generate proper migrations using local CLI after schema checks; apply only to isolated staging with explicit approval. SQL drafts are not run or validated against live schema.
+- Implement trusted approval persistence/authorization and atomic registration/operation claims; connect every write path, including direct REST, GraphQL, theme and nightly operations. No raw approval object is proof.
+- Implement durable CAS store and serialized Google Sheets transport, signed OKR client, outbox worker scheduling, revisions/history and independent Lister read-back; resolve quarantined leases manually until safe reconciliation exists.
+- Connect OKR sheet intake: only bypass legacy task suggestions when the shared ID is independently linked, never drop unresolved rows silently. Add task history, founder dashboard, exception alerts and external read-only detection.
+- Validate real sheet headers, task permissions, credential scope, concurrent workers, staging DB grants, real integration faults, type-check/build, and historical coverage. Then request release approval separately. No historical backfill in this PR.
+
+Tests in this PR are pure contract/transport tests (synthetic data); not evidence of production enforcement. Existing deployment, task approval and Shopify authorization paths remain intact. 
