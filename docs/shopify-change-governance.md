@@ -47,3 +47,6 @@ Sources: https://shopify.dev/changelog/posts/read_rollouts ; https://help.shopif
 
 ## Reporting transport increment (draft)
 Shared receipts now bind report hashes. Signed OKR envelope and Sheet projection are implemented with mock tests. V–AS additive headers must be approved and provisioned before use. Actual Google adapter and single-writer durable lease are still required. No live writes or deployments.
+
+## Persistent register review SQL (draft)
+Phase 2 review DDL extends phase 1 with service-only approvals, immutable revisions, atomic registration, single-use operation claims and token-checked receipt settlement. Run phase 1 then phase 2 on disposable fixtures only. The Sheet writer is serialized globally and uncertain leases quarantine it. Automatic resolution of ambiguous mutations is forbidden. Expired unstarted operations and stale executing operations need explicit reconciliation before finalization; no new mutation is authorized by a retry. No migration, cron schedule or existing write route has been activated. Trusted approval issuance and isolated runtime validation are still required.
