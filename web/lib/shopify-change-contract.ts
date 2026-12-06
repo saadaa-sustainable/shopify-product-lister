@@ -1,4 +1,5 @@
 import { createHash, randomUUID, createHmac, timingSafeEqual } from "node:crypto";
+import { type ThemeEvidence, parseThemeEvidence, themeEvidenceMatches } from "./shopify-change-theme";
 
 // Versioned, deliberately small projection. Never put tokens, raw Shopify bodies,
 // customer contact details, or approval credentials in a founder-facing report.
@@ -13,6 +14,7 @@ export type Report = {
   category: string; title: string; occurredAt: string; approvedByProfileId: string;
   execution: typeof EXECUTIONS[number]; verification: typeof VERIFICATIONS[number];
   revertsChangeId: string | null;
+  theme?: ThemeEvidence;
 };
 export type Receipt = { changeId: string; revision: number; destination: Destination; reference: string };
 export type Plan = { store: string; taskId: string; requestedBy: string; operations: { operationId: string; action: string; target: string; payload: unknown }[] };
@@ -57,7 +59,7 @@ const keys = ["schemaVersion","changeId","revision","taskId","category","title",
 export function parseReport(input: unknown): Report {
   if (!input || typeof input !== "object" || Array.isArray(input)) throw new Error("Invalid report");
   const r = input as Record<string, unknown>;
-  if (Object.keys(r).length !== keys.length || keys.some(k => !Object.hasOwn(r,k))) throw new Error("Unexpected report fields");
+  if (Object.keys(r).length !== keys.length + (Object.hasOwn(r,"theme") ? 1 : 0) || keys.some(k => !Object.hasOwn(r,k))) throw new Error("Unexpected report fields");
   const text = (v: unknown, max: number) => typeof v === "string" && v.length > 0 && v.length <= max && v.trim() === v && !/[\x00-\x1f]/.test(v);
   if (r.schemaVersion !== 1 || typeof r.changeId !== "string" || !CHANGE_ID.test(r.changeId) ||
       typeof r.revision !== "number" || !Number.isSafeInteger(r.revision) || r.revision < 1 ||
@@ -69,6 +71,10 @@ export function parseReport(input: unknown): Report {
   // queue, not into the approved task report endpoint.
   if (r.execution === "observed" || (r.execution === "planned" && r.verification !== "unverified") ||
       (r.execution === "unknown" && r.verification === "verified")) throw new Error("Invalid report state");
+  if (Object.hasOwn(r,"theme")) {
+    const evidence=parseThemeEvidence(r.theme);
+    if (r.verification==="verified" && !themeEvidenceMatches(evidence)) throw new Error("Theme manifest not verified");
+  } else if (r.category==="theme" && r.verification==="verified") throw new Error("Verified theme requires evidence");
   return r as Report;
 }
 export function hashReport(report: Report): string { return createHash("sha256").update(canonicalJson(parseReport(report))).digest("hex"); }
