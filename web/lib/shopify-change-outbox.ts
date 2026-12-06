@@ -1,4 +1,4 @@
-import { type Report, type Destination, type Receipt, parseReport, verifyReceipt, sheetDecision } from "./shopify-change-contract";
+import { type Report, type Destination, type Receipt, parseReport, verifyReceipt, sheetDecision, hashReport } from "./shopify-change-contract";
 
 // Adapter contract: the durable repository must CAS every settlement on the
 // claimed lease token + revision. Never expose a Shopify mutation to this worker.
@@ -9,6 +9,7 @@ export type DeliveryStore = {
   investigate(claim: Claim, reason: string): Promise<void>;
 };
 export type Transport = { read(report: Report): Promise<Receipt | null>; write(report: Report): Promise<void> };
+export class DeliveryConflict extends Error {}
 const RETRY_MINUTES = [1,5,15,30,60];
 export function retryAt(attempts: number, now=Date.now()): string {
   return new Date(now+RETRY_MINUTES[Math.min(Math.max(attempts-1,0),RETRY_MINUTES.length-1)]*60_000).toISOString();
@@ -19,7 +20,7 @@ export async function deliver(claim: Claim, store: DeliveryStore, transport: Tra
   // pre-write read failures may retry; a later worker must always read first.
   let old: Receipt | null;
   try { old = await transport.read(report); }
-  catch { await store.retry(claim,retryAt(claim.attempts,now),"READ_FAILED"); return; }
+  catch(e) { if(e instanceof DeliveryConflict) await store.investigate(claim,"READ_CONFLICT"); else await store.retry(claim,retryAt(claim.attempts,now),"READ_FAILED"); return; }
   if (old && verifyReceipt(report,claim.destination,old)) { await store.verified(claim,old); return; }
   if (old && (old.changeId !== report.changeId || old.destination !== claim.destination || old.revision >= report.revision)) {
     await store.investigate(claim,"RECEIPT_CONFLICT"); return;
@@ -44,12 +45,12 @@ export function sheetTransport(sheet:SheetAdapter): Transport {
   return {
     async read(report) {
       const decision=sheetDecision(await sheet.rows(report.changeId),report);
-      if(decision.kind==="conflict") throw new Error("Sheet conflict");
-      return decision.kind==="verified" ? {changeId:report.changeId,revision:report.revision,destination:"master_sheet",reference:"row:"+decision.row} : null;
+      if(decision.kind==="conflict") throw new DeliveryConflict("Sheet conflict");
+      return decision.kind==="verified" ? {changeId:report.changeId,revision:report.revision,destination:"master_sheet",reference:"row:"+decision.row,reportHash:hashReport(report)} : null;
     },
     async write(report) {
       const decision=sheetDecision(await sheet.rows(report.changeId),report);
-      if(decision.kind==="conflict") throw new Error("Sheet conflict");
+      if(decision.kind==="conflict") throw new DeliveryConflict("Sheet conflict");
       if(decision.kind==="insert") await sheet.insert(report);
       if(decision.kind==="update") await sheet.update(decision.row,report);
     },

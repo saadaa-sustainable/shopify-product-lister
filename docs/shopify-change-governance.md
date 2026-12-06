@@ -44,3 +44,6 @@ Results: use Shopify Analytics / ShopifyQL rollout_ids and rollout_treatment_id.
 
 Offline tests and draft report/read helpers only. Live discovery, admin review capture, webhook registration, automated reporting, experiment result retrieval and publication-gate wiring still require integration, isolated staging and explicit release approval. Existing A/B stock sync and theme fallback are unchanged.
 Sources: https://shopify.dev/changelog/posts/read_rollouts ; https://help.shopify.com/en/manual/markets/rollouts/managing-rollouts ; https://help.shopify.com/en/manual/markets/rollouts/analytics
+
+## Reporting transport increment (draft)
+Shared receipts now bind report hashes. Signed OKR envelope and Sheet projection are implemented with mock tests. V–AS additive headers must be approved and provisioned before use. Actual Google adapter and single-writer durable lease are still required. No live writes or deployments.

@@ -18,7 +18,7 @@ export type Report = {
   theme?: ThemeEvidence;
   rollout?: ExperimentEvidence;
 };
-export type Receipt = { changeId: string; revision: number; destination: Destination; reference: string };
+export type Receipt = { changeId: string; revision: number; destination: Destination; reference: string; reportHash: string };
 export type Plan = { store: string; taskId: string; requestedBy: string; operations: { operationId: string; action: string; target: string; payload: unknown }[] };
 export type Approval = { id: string; approverId: string; planHash: string; approvedAt: string; expiresAt: string };
 
@@ -83,7 +83,7 @@ export function parseReport(input: unknown): Report {
 }
 export function hashReport(report: Report): string { return createHash("sha256").update(canonicalJson(parseReport(report))).digest("hex"); }
 export function verifyReceipt(report: Report, destination: Destination, receipt: Receipt): boolean {
-  return receipt.changeId === report.changeId && receipt.revision === report.revision && receipt.destination === destination && typeof receipt.reference === "string" && receipt.reference.trim().length > 0;
+  return receipt.changeId === report.changeId && receipt.revision === report.revision && receipt.destination === destination && receipt.reportHash === hashReport(report) && typeof receipt.reference === "string" && receipt.reference.trim().length > 0;
 }
 export function reportingComplete(report: Report, receipts: readonly Receipt[]): boolean {
   return DESTINATIONS.every(d => receipts.some(r => verifyReceipt(report,d,r)));
