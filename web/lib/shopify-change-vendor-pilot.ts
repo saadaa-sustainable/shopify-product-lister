@@ -20,25 +20,26 @@ const digest=(v:unknown)=>createHash("sha256").update(canonicalJson(v)).digest("
 // Narrow first pilot: the caller supplies an already registered operation.
 // A read-back must match the exact product and desired vendor. No blind retry.
 export async function executeVendorCorrection(db:ExecutionStore,input:VendorInput,request:typeof fetch=fetch,env:Env=process.env):Promise<Result>{
- const {store,url,init,operation}=vendorOperation(input.productId,input.operationId,env);
+ const {changeId,operationId,requesterId,productId}=input;
+ const {store,url,init,operation}=vendorOperation(productId,operationId,env);
  async function readVendor(){
-  const r=await guardedShopifyFetch(url,{method:"POST",headers:init.headers,body:JSON.stringify({query,variables:{id:input.productId}})},request,env);
+  const r=await guardedShopifyFetch(url,{method:"POST",headers:init.headers,body:JSON.stringify({query,variables:{id:productId}})},request,env);
   if(!r.ok)throw Error("Vendor read unavailable");
   const d=await r.json(),p=d?.data?.product;
-  if(d?.errors?.length||p?.id!==input.productId||typeof p.vendor!=="string")throw Error("Vendor read unverified");
+  if(d?.errors?.length||p?.id!==productId||typeof p.vendor!=="string")throw Error("Vendor read unverified");
   return p.vendor as string;
  }
  const before=await readVendor();
  if(before===BRAND_VENDOR){
   // Claim the same approved operation but do not make an unnecessary write.
-  return executeRegisteredOperation(db,{changeId:input.changeId,requesterId:input.requesterId,store,operation},async()=>readVendor(),async(_op,after)=>after===BRAND_VENDOR?{outcome:"no_change",evidenceHash:digest({productId:input.productId,before,after})}:unknown);
+  return executeRegisteredOperation(db,{changeId:changeId,requesterId:requesterId,store,operation},async()=>readVendor(),async(_op,after)=>after===BRAND_VENDOR?{outcome:"no_change",evidenceHash:digest({productId:productId,before,after})}:unknown);
  }
- return executeGuardedAdminRequest(db,{changeId:input.changeId,operationId:input.operationId,requesterId:input.requesterId,url,init},async response=>{
+ return executeGuardedAdminRequest(db,{changeId:changeId,operationId:operationId,requesterId:requesterId,url,init},async response=>{
   if(!response.ok)return unknown;
   const data=await response.json(),p=data?.data?.productUpdate;
-  if(data?.errors?.length||!Array.isArray(p?.userErrors)||p.userErrors.length||p.product?.id!==input.productId||p.product?.vendor!==BRAND_VENDOR)return unknown;
+  if(data?.errors?.length||!Array.isArray(p?.userErrors)||p.userErrors.length||p.product?.id!==productId||p.product?.vendor!==BRAND_VENDOR)return unknown;
   const after=await readVendor();
-  return after===BRAND_VENDOR?{outcome:"applied",evidenceHash:digest({productId:input.productId,before,after})}:unknown;
+  return after===BRAND_VENDOR?{outcome:"applied",evidenceHash:digest({productId:productId,before,after})}:unknown;
  },request,env);
 }
 export function vendorFinalReport(report:Report,result:Result):Report{
