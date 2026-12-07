@@ -34,3 +34,9 @@ Pending: founder dashboard in existing changelog (see Lister PR for latest state
 - 2026-12-07 / Owner direction recorded by ChatGPT: place founder dashboard in Lister Change log; maintain shared AI handoff/sign-off. No release authorization.
 
 **Engineering sign-off:** partial, draft-only. **Owner release sign-off:** NOT GRANTED.
+
+## 2026-12-07 — ChatGPT founder dashboard handoff
+
+- Implemented inside existing Lister `/changelog?view=founder` (not OKR). Feature commit `40a4c4b`: `web/app/changelog/page.tsx`, `web/components/changelog/FounderDashboard.tsx`, `web/app/api/changelog/founder/route.ts`, `web/lib/shopify-change-founder.ts` and tests. Existing historical changelog retained. The API is isolated-staging-only, requires signed admin session plus configured founder allowlist, exposes latest 200 register records and verified current-revision receipts. Theme and experiment evidence is recorded snapshots, not live analytics. No synthetic metrics. Search, filters, refresh and theme commit links included.
+- Verified [Lister workflow 47738387294](https://github.com/saadaa-sustainable/shopify-product-lister/actions/runs/47738387294): 48/48 offline tests and disposable PostgreSQL checks passed. OKR checkpoint remains 32/32 tests and disposable PostgreSQL passed at `5fefdec3`. Total 80 offline tests across both repos; no full build or browser acceptance claimed. Docs updated in Lister `4cd3e87`.
+- Next: verify full type-check/build, browser/access-control/staging acceptance, validate links and role policy, trusted approval issuance and existing Shopify write-path integration, legacy OKR intake wiring, historical/external reconciliation, canonical theme repository setup and live Rollouts results. No live configuration or data changes. Both PRs remain draft. **Owner production sign-off NOT GRANTED.**
