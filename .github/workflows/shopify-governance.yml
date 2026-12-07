@@ -4,6 +4,9 @@ on:
     paths:
       - "**/shopify-change-*.ts"
       - "**/shopify-change-*.mjs"
+      - "web/app/changelog/**"
+      - "web/app/api/changelog/founder/**"
+      - "web/components/changelog/FounderDashboard.tsx"
       - ".github/workflows/shopify-governance.yml"
       - "docs/shopify-governance-*.sql"
 permissions:
