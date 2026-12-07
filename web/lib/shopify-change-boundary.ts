@@ -11,19 +11,19 @@ export const governedStaging = (env:Env=process.env) => env.SHOPIFY_GOVERNANCE_S
 export function isolatedShopifyConfig(env:Env=process.env) {
   const store=env.GOVERNANCE_STAGING_SHOPIFY_STORE?.trim().toLowerCase(), token=env.GOVERNANCE_STAGING_SHOPIFY_ACCESS_TOKEN?.trim(), version=env.GOVERNANCE_STAGING_SHOPIFY_API_VERSION?.trim();
   if(!governedStaging(env)||env.VERCEL_ENV==="production"||!store||!token||!version||
-    !/^[a-z0-9][a-z0-9-]*\.myshopify\.com$/.test(store)||store==="saadaa-design.myshopify.com"||
+    !/^[a-z0-9][a-z0-9-]*\.myshopify\.com$/.test(store)||store==="saadaa-design.myshopify.com"||store===env.SHOPIFY_STORE?.trim().toLowerCase()||token===env.SHOPIFY_ACCESS_TOKEN?.trim()||
     !/^\d{4}-(01|04|07|10)$/.test(version))throw Error("ISOLATED_SHOPIFY_CONFIGURATION_REQUIRED");
   return {store,token,version};
 }
 function scopeOf(url:string,init?:RequestInit):RequestScope{
   if(init?.body!=null&&typeof init.body!=="string")throw Error("Unsupported governed request body");
   const u=new URL(url);
-  return {url:u.href,method:(init?.method??"GET").toUpperCase(),body:init?.body as string|null|undefined??null};
+  return {url:u.href,method:(init?.method??"GET").toUpperCase(),body:(init?.body as string|null|undefined)??null};
 }
 // Conservative read-only classification. The client never supplies an operation
 // name for a different operation. Ambiguous GraphQL is denied, not guessed.
 export function isReadOnly(scope:RequestScope):boolean{
-  if(scope.method==="GET"||scope.method==="HEAD")return scope.body===null;
+  if(scope.method==="GET"||scope.method==="HEAD")return scope.body===null&&!new URL(scope.url).pathname.endsWith("/graphql.json");
   if(scope.method!=="POST"||!new URL(scope.url).pathname.endsWith("/graphql.json")||scope.body===null)return false;
   try{
     const v=JSON.parse(scope.body);
@@ -32,10 +32,12 @@ export function isReadOnly(scope:RequestScope):boolean{
   }catch{return false}
 }
 function validate(scope:RequestScope,init:RequestInit|undefined,env:Env){
-  const {store,token,version}=isolatedShopifyConfig(env),u=new URL(scope.url);
+  const {store,token,version}=isolatedShopifyConfig(env),u=new URL(scope.url),headers=new Headers(init?.headers);
+  if([...headers.keys()].some(k=>!["x-shopify-access-token","content-type","accept"].includes(k)))throw Error("SHOPIFY_HEADER_BLOCKED");
   if(u.origin!=="https://"+store||u.username||u.password||u.hash||!u.pathname.startsWith("/admin/api/"+version+"/")||
-    new Headers(init?.headers).get("x-shopify-access-token")!==token)throw Error("SHOPIFY_STAGING_TARGET_BLOCKED");
+    headers.get("x-shopify-access-token")!==token)throw Error("SHOPIFY_STAGING_TARGET_BLOCKED");
   if(!["GET","HEAD","POST","PUT","PATCH","DELETE"].includes(scope.method))throw Error("SHOPIFY_METHOD_BLOCKED");
+  if(scope.body!==null&&headers.get("content-type")?.trim().toLowerCase()!=="application/json")throw Error("SHOPIFY_CONTENT_TYPE_BLOCKED");
 }
 export function adminOperation(operationId:string,url:string,init:RequestInit):Operation{
   const s=scopeOf(url,init);
