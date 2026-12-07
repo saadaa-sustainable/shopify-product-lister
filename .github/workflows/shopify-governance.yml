@@ -43,3 +43,34 @@ jobs:
           PGPASSWORD: fixture-only
         run: |
           psql -h localhost -U postgres -d governance_fixture -v ON_ERROR_STOP=1 -f docs/shopify-governance-db-fixture.sql -f docs/shopify-governance-schema.review.sql -f docs/shopify-governance-schema-phase2.review.sql -f docs/shopify-governance-db-test.sql
+  application-review:
+    runs-on: ubuntu-latest
+    timeout-minutes: 15
+    defaults:
+      run:
+        working-directory: web
+    steps:
+      - uses: actions/checkout@v4
+        with:
+          persist-credentials: false
+      - uses: actions/setup-node@v4
+        with:
+          node-version: '22'
+      - name: Install locked dependencies
+        run: npm ci
+      - name: Full TypeScript validation
+        run: npx tsc --noEmit
+      - name: Full application build (dummy credentials only)
+        run: npm run build
+        env:
+          NEXT_TELEMETRY_DISABLED: '1'
+          SHOPIFY_GOVERNANCE_STAGING: '0'
+          SHOPIFY_GOVERNANCE_REPORTING: '0'
+          NEXT_PUBLIC_SHOPIFY_STORE: fixture.invalid
+          SHOPIFY_STORE: fixture.invalid
+          SHOPIFY_ACCESS_TOKEN: fixture-only
+          SHOPIFY_API_VERSION: '2024-10'
+          AUTH_SECRET: fixture-only-not-a-live-session-secret
+          APP_PASSWORD: fixture-only
+          ANTHROPIC_API_KEY: fixture-only
+          LISTER_DB_WRITE: '0'
