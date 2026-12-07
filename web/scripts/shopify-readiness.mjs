@@ -36,7 +36,7 @@ export async function checkShopifyReadiness(env=process.env,request=fetch){
  const theme=await query("theme"),rollouts=await query("rollouts");
  const main=theme.ok?theme.data.themes:null;
  const mainNodes=main?.nodes;
- const validTheme=Array.isArray(mainNodes)&&mainNodes.length===1&&!main.pageInfo?.hasNextPage&&/^gid:\/\/shopify\/OnlineStoreTheme\/[1-9]\d*$/.test(mainNodes[0]?.id??"")&&mainNodes[0]?.role==="MAIN";
+ const validTheme=Array.isArray(mainNodes)&&mainNodes.length===1&&main.pageInfo?.hasNextPage===false&&/^gid:\/\/shopify\/OnlineStoreTheme\/[1-9]\d*$/.test(mainNodes[0]?.id??"")&&mainNodes[0]?.role==="MAIN";
  const sample=rollouts.ok?rollouts.data.rollouts:null;
  const validRollout=Array.isArray(sample?.nodes)&&sample.nodes.length<=1&&typeof sample.pageInfo?.hasNextPage==="boolean";
  // Explicitly project safe fields; never return raw responses, headers, or credentials.
