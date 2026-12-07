@@ -1,3 +1,4 @@
+import { guardedShopifyFetch, governedStaging, isolatedShopifyConfig } from '@/lib/shopify-change-boundary'
 import type { CollectionMetafieldDef } from '@/lib/collection-metafields'
 import type { RuleInput } from '@/lib/collection-rules'
 import { rgbToHex } from '@/lib/color'
@@ -108,7 +109,7 @@ export class ShopifyClient {
     // Retry on transient throttling so parallel callers degrade gracefully
     // instead of throwing. Safe: a 429/THROTTLED means the op was NOT applied.
     for (let attempt = 0; ; attempt++) {
-      const res = await fetch(this.graphqlUrl, {
+      const res = await guardedShopifyFetch(this.graphqlUrl, {
         method: 'POST',
         headers: this.headers,
         body: JSON.stringify({ query, variables: variables ?? {} }),
@@ -137,7 +138,7 @@ export class ShopifyClient {
     // Never auto-retry on 5xx/timeout for POSTs: the create may have succeeded
     // and a blind retry would duplicate the product.
     for (let attempt = 0; ; attempt++) {
-      const res = await fetch(`https://${this.store}/admin/api/${this.version}${path}`, {
+      const res = await guardedShopifyFetch(`https://${this.store}/admin/api/${this.version}${path}`, {
         method: 'POST',
         headers: this.headers,
         body: JSON.stringify(body),
@@ -153,7 +154,7 @@ export class ShopifyClient {
   async restPut(path: string, body: object): Promise<Response> {
     // PUT is idempotent (same body → same result), so a 429 retry is safe.
     for (let attempt = 0; ; attempt++) {
-      const res = await fetch(`https://${this.store}/admin/api/${this.version}${path}`, {
+      const res = await guardedShopifyFetch(`https://${this.store}/admin/api/${this.version}${path}`, {
         method: 'PUT',
         headers: this.headers,
         body: JSON.stringify(body),
@@ -634,6 +635,7 @@ export class ShopifyClient {
     // pool, so opts.bytes.buffer may be larger than the data. .slice() copies just this view.
     const fileBytes = opts.bytes.buffer.slice(opts.bytes.byteOffset, opts.bytes.byteOffset + opts.bytes.byteLength) as ArrayBuffer
     form.append('file', new Blob([fileBytes], { type: opts.mimeType }), opts.filename)
+    if (governedStaging()) throw new Error('Governed staged uploads require a dedicated approved adapter')
     const up = await fetch(target.url, { method: 'POST', body: form })
     if (!up.ok && up.status !== 201) throw new Error(`Staged upload failed: HTTP ${up.status}: ${await up.text()}`)
 
@@ -910,6 +912,7 @@ export interface ColorSwatch {
 }
 
 export function clientFromEnv(): ShopifyClient {
+  if (governedStaging()) { const c = isolatedShopifyConfig(); return new ShopifyClient(c.store, c.token, c.version) }
   const store   = process.env.SHOPIFY_STORE ?? ''
   const token   = process.env.SHOPIFY_ACCESS_TOKEN ?? ''
   const version = process.env.SHOPIFY_API_VERSION ?? '2024-10'

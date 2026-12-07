@@ -1,3 +1,4 @@
+import { guardedShopifyFetch, governedStaging } from '@/lib/shopify-change-boundary'
 import { NextRequest, NextResponse } from 'next/server'
 import { sendEmail } from '@/lib/email'
 import { logChange } from '@/lib/change-log'
@@ -8,6 +9,7 @@ import { warmUrls } from '@/lib/warm-photos'
 export const runtime = 'nodejs'
 
 export async function POST(req: NextRequest) {
+  if (governedStaging()) return NextResponse.json({ error: 'Governed staging requires an approved operation adapter' }, { status: 409 })
   const store   = process.env.SHOPIFY_STORE
   const token   = process.env.SHOPIFY_ACCESS_TOKEN
   const version = process.env.SHOPIFY_API_VERSION ?? '2025-10'
@@ -23,7 +25,7 @@ export async function POST(req: NextRequest) {
   }
 
   // Upload image to Shopify
-  const res = await fetch(`https://${store}/admin/api/${version}/products/${productId}/images.json`, {
+  const res = await guardedShopifyFetch(`https://${store}/admin/api/${version}/products/${productId}/images.json`, {
     method: 'POST',
     headers: { 'X-Shopify-Access-Token': token, 'Content-Type': 'application/json' },
     body: JSON.stringify({ image: { attachment, filename } }),
@@ -41,7 +43,7 @@ export async function POST(req: NextRequest) {
   // Fetch product title (non-blocking if it fails)
   let prodTitle: string = productId
   try {
-    const pr = await fetch(`https://${store}/admin/api/${version}/products/${productId}.json?fields=title`, {
+    const pr = await guardedShopifyFetch(`https://${store}/admin/api/${version}/products/${productId}.json?fields=title`, {
       headers: { 'X-Shopify-Access-Token': token },
     })
     if (pr.ok) prodTitle = (await pr.json()).product?.title ?? productId

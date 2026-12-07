@@ -1,3 +1,4 @@
+import { guardedShopifyFetch } from '@/lib/shopify-change-boundary'
 // Image activity log — appends events to the `ImageActivity` tab of the main
 // Google Sheet (tab + header created on first write, same pattern as change-log).
 // Fire-and-forget safe: never throws, no-ops silently when Sheets is unconfigured.
@@ -62,7 +63,7 @@ export async function fetchProductMeta(
     const version = process.env.SHOPIFY_API_VERSION ?? '2025-10'
     if (!store || !token) return null
     const id = String(productId).replace(/^gid:\/\/shopify\/Product\//, '')
-    const res = await fetch(`https://${store}/admin/api/${version}/products/${id}.json?fields=title,handle`, {
+    const res = await guardedShopifyFetch(`https://${store}/admin/api/${version}/products/${id}.json?fields=title,handle`, {
       headers: { 'X-Shopify-Access-Token': token },
     })
     if (!res.ok) return null
