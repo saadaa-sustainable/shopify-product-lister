@@ -1,0 +1,77 @@
+name: Shopify governance contract (offline)
+on:
+  pull_request:
+    paths:
+      - "**/shopify-change-*.ts"
+      - "**/shopify-change-*.mjs"
+      - "web/scripts/shopify-readiness.mjs"
+      - "web/app/changelog/**"
+      - "web/app/api/changelog/founder/**"
+      - "web/components/changelog/FounderDashboard.tsx"
+      - ".github/workflows/shopify-governance.yml"
+      - "docs/shopify-governance-*.sql"
+permissions:
+  contents: read
+jobs:
+  contract:
+    runs-on: ubuntu-latest
+    steps:
+      - uses: actions/checkout@v4
+        with:
+          persist-credentials: false
+      - uses: actions/setup-node@v4
+        with:
+          node-version: "22"
+      - run: node --experimental-strip-types --loader ./web/lib/shopify-change-test-loader.mjs --test web/lib/shopify-change-contract.test.mjs web/lib/shopify-change-outbox.test.mjs web/lib/shopify-change-theme.test.mjs web/lib/shopify-change-rollout.test.mjs web/lib/shopify-change-rollout-reader.test.mjs web/lib/shopify-change-transports.test.mjs web/lib/shopify-change-worker.test.mjs web/lib/shopify-change-executor.test.mjs web/lib/shopify-change-founder.test.mjs web/lib/shopify-change-boundary.test.mjs web/lib/shopify-change-vendor-pilot.test.mjs web/lib/shopify-change-readiness.test.mjs
+  database-review:
+    runs-on: ubuntu-latest
+    services:
+      postgres:
+        image: postgres:16
+        env:
+          POSTGRES_PASSWORD: fixture-only
+          POSTGRES_DB: governance_fixture
+        ports:
+          - 5432:5432
+        options: >-
+          --health-cmd "pg_isready -U postgres" --health-interval 5s --health-timeout 5s --health-retries 10
+    steps:
+      - uses: actions/checkout@v4
+        with:
+          persist-credentials: false
+      - name: Test review SQL in disposable PostgreSQL
+        env:
+          PGPASSWORD: fixture-only
+        run: |
+          psql -h localhost -U postgres -d governance_fixture -v ON_ERROR_STOP=1 -f docs/shopify-governance-db-fixture.sql -f docs/shopify-governance-schema.review.sql -f docs/shopify-governance-schema-phase2.review.sql -f docs/shopify-governance-db-test.sql
+  application-review:
+    runs-on: ubuntu-latest
+    timeout-minutes: 15
+    defaults:
+      run:
+        working-directory: web
+    steps:
+      - uses: actions/checkout@v4
+        with:
+          persist-credentials: false
+      - uses: actions/setup-node@v4
+        with:
+          node-version: '22'
+      - name: Install locked dependencies
+        run: npm ci
+      - name: Full TypeScript validation
+        run: npx tsc --noEmit
+      - name: Full application build (dummy credentials only)
+        run: npm run build
+        env:
+          NEXT_TELEMETRY_DISABLED: '1'
+          SHOPIFY_GOVERNANCE_STAGING: '0'
+          SHOPIFY_GOVERNANCE_REPORTING: '0'
+          NEXT_PUBLIC_SHOPIFY_STORE: fixture.invalid
+          SHOPIFY_STORE: fixture.invalid
+          SHOPIFY_ACCESS_TOKEN: fixture-only
+          SHOPIFY_API_VERSION: '2024-10'
+          AUTH_SECRET: fixture-only-not-a-live-session-secret
+          APP_PASSWORD: fixture-only
+          ANTHROPIC_API_KEY: fixture-only
+          LISTER_DB_WRITE: '0'

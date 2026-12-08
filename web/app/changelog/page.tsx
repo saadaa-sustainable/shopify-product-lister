@@ -4,6 +4,7 @@ import { Suspense, useCallback, useEffect, useMemo, useRef, useState, type Keybo
 import { usePathname, useRouter, useSearchParams } from 'next/navigation'
 import { ArrowUpRight, Check, ChevronDown, Copy, FileSpreadsheet, RefreshCw, Search, SlidersHorizontal, X } from 'lucide-react'
 import Skeleton from '@/components/ui/Skeleton'
+import FounderDashboard from '@/components/changelog/FounderDashboard'
 import { useToast } from '@/components/ui/Toast'
 import { DropdownMenu, DropdownMenuContent, DropdownMenuItem, DropdownMenuTrigger } from '@/components/ui/DropdownMenu'
 import { DetailDrawer, DetailScreen, EntryDetail, Initials, PageTag } from '@/components/changelog/EntryDetail'
@@ -26,7 +27,7 @@ type Layout = 'split' | 'drawer' | 'phone'
 
 /** useSearchParams needs a Suspense boundary above it. */
 export default function ChangelogPage() {
-  return <Suspense fallback={null}><ChangelogScreen /></Suspense>
+  return <Suspense fallback={null}><ChangelogWorkspace /></Suspense>
 }
 
 /** Every piece of view state lives in the query string, so a filtered view or an open row can be shared. */
@@ -71,6 +72,17 @@ function useHeight<T extends HTMLElement>() {
     return () => ro.disconnect()
   }, [])
   return [ref, h] as const
+}
+
+function ChangelogWorkspace() {
+  const [params, setQuery] = useQuery()
+  const founder = params.get('view') === 'founder'
+  return <div className="mx-auto flex w-full max-w-[1400px] flex-col gap-5">
+    <nav aria-label="Changelog views" className="flex w-fit max-w-full flex-wrap gap-1 rounded-xl border border-[var(--border-primary)] bg-[var(--bg-muted)] p-1">
+      {[{label:'Change log',value:false},{label:'Founder dashboard',value:true}].map(tab=><button key={tab.label} type="button" aria-pressed={founder===tab.value} onClick={()=>setQuery({view:tab.value?'founder':null})} className={"min-h-11 rounded-lg px-3 text-sm font-semibold "+FOCUS+" "+(founder===tab.value?"bg-[var(--text-primary)] text-[var(--bg-white)]":"text-[var(--text-secondary)]")}>{tab.label}</button>)}
+    </nav>
+    {founder?<FounderDashboard changeId={params.get('changeId')??''}/>:<ChangelogScreen/>}
+  </div>
 }
 
 function ChangelogScreen() {

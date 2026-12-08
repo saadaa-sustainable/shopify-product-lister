@@ -1,3 +1,4 @@
+import { governedStaging } from '@/lib/shopify-change-boundary'
 import type { ShopifyClient } from '@/lib/shopify-client'
 
 /**
@@ -53,6 +54,7 @@ export async function uploadImageToFiles(
   const form = new FormData()
   for (const p of target.parameters) form.append(p.name, p.value)
   form.append('file', new Blob([new Uint8Array(opts.bytes)], { type: opts.mimeType }), opts.filename)
+  if (governedStaging()) throw new Error('Governed staged uploads require a dedicated approved adapter')
   const put = await fetch(target.url, { method: 'POST', body: form })
   if (!put.ok) throw new Error(`Staged upload failed (${put.status})`)
 

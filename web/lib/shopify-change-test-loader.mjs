@@ -1,0 +1,2 @@
+// Offline-only ESM resolver for extensionless sibling TS imports used by Next.
+export async function resolve(specifier,context,next){if(["./shopify-change-contract","./shopify-change-theme","./shopify-change-rollout","./shopify-change-rollout-reader","./shopify-change-outbox","./shopify-change-worker","./shopify-change-store","./shopify-change-executor","./shopify-change-boundary","./shopify-change-vendor-pilot","./brand"].includes(specifier))return next(specifier+".ts",context);return next(specifier,context);}
