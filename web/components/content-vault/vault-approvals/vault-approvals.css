@@ -1,0 +1,262 @@
+/* ==========================================================================
+   Vault-style approvals on the Lister UI Canvas.
+   A scoped COPY of the SAADAA Content Vault approval look (src/index.css +
+   src/styles/saadaa.css in saadaa-content-vault). Everything lives under
+   .cva so nothing leaks into the rest of the Lister; the Vault stays untouched.
+   ========================================================================== */
+
+.cva {
+  --cva-surface: #ffffff;
+  --cva-surface-muted: #f7f3f0;
+  --cva-linen: #f6f0e9;
+  --cva-hairline: #eeeae4;
+  --cva-hairline-strong: #e6e1d6;
+  --cva-label: #111111;
+  --cva-label-2: #616064;
+  --cva-label-3: #8a8a8a;
+  --cva-accent: #000000;
+  --cva-accent-soft: #f6f0e9;
+  --cva-green-ink: #307a07;
+  --cva-green-soft: #d4e3cb;
+  --cva-orange-ink: #8a5000;
+  --cva-orange-soft: #fdf1e0;
+  --cva-red-ink: #cb2b2b;
+  --cva-red-soft: #f3cccc;
+  --cva-primary-bg: #111111;
+  --cva-primary-ink: #ffffff;
+  --cva-approve-bg: #307a07;
+  --cva-approve-ink: #ffffff;
+  --cva-rework-bg: #ed8a00;
+  --cva-rework-ink: #111111;
+  --cva-reject-bg: #cb2b2b;
+  --cva-reject-ink: #ffffff;
+  --cva-bar-bg: #ffffff;
+  --cva-bar-border: #dddddd;
+  --cva-bar-ink: #111111;
+  --cva-radius-sm: 10px;
+  --cva-radius-md: 16px;
+  --cva-radius-lg: 24px;
+  --cva-ease: cubic-bezier(0.22, 1, 0.36, 1);
+  --cva-dur: 250ms;
+  color: var(--cva-label);
+}
+
+html.dark .cva {
+  --cva-surface: #161616;
+  --cva-surface-muted: #1f1d1b;
+  --cva-linen: #1b1917;
+  --cva-hairline: #262421;
+  --cva-hairline-strong: #34312d;
+  --cva-label: #f7f3f0;
+  --cva-label-2: #b4ada6;
+  --cva-label-3: #8a847d;
+  --cva-accent: #ffffff;
+  --cva-accent-soft: #22201d;
+  --cva-green-ink: #9bd67a;
+  --cva-green-soft: rgba(127, 195, 90, 0.16);
+  --cva-orange-ink: #f7c55a;
+  --cva-orange-soft: rgba(245, 179, 36, 0.16);
+  --cva-red-ink: #ff8c82;
+  --cva-red-soft: rgba(255, 107, 94, 0.16);
+  --cva-primary-bg: #f7f3f0;
+  --cva-primary-ink: #111111;
+  --cva-approve-bg: #7fc35a;
+  --cva-approve-ink: #0d1a06;
+  --cva-rework-bg: #f5b324;
+  --cva-rework-ink: #1a1102;
+  --cva-reject-bg: #ff6b5e;
+  --cva-reject-ink: #1f0706;
+  --cva-bar-bg: #111111;
+  --cva-bar-border: #2b2926;
+  --cva-bar-ink: #f7f3f0;
+}
+
+/* Surfaces (Vault .ios-panel / .ios-nav-obsidian) */
+.cva-panel {
+  background: var(--cva-surface);
+  border: 1px solid var(--cva-hairline);
+  border-radius: var(--cva-radius-lg);
+  overflow: hidden;
+}
+.cva-bar {
+  background: var(--cva-bar-bg);
+  border-bottom: 1px solid var(--cva-bar-border);
+  color: var(--cva-bar-ink);
+}
+.cva-bar-tag {
+  border: 1px solid var(--cva-hairline-strong);
+  background: var(--cva-linen);
+  color: var(--cva-bar-ink);
+  letter-spacing: 0.05em;
+}
+.cva-nav-pill {
+  display: inline-flex;
+  align-items: center;
+  justify-content: center;
+  height: 28px;
+  width: 28px;
+  border-radius: 9999px;
+  border: 1px solid #d9d9d9;
+  color: var(--cva-bar-ink);
+  transition: background-color var(--cva-dur) var(--cva-ease), border-color var(--cva-dur) var(--cva-ease);
+}
+html.dark .cva-nav-pill { border-color: #34312d; }
+.cva-nav-pill:hover:not(:disabled) { background: var(--cva-surface-muted); border-color: var(--cva-label); }
+.cva-nav-pill:disabled { opacity: 0.3; }
+
+/* Status filter pills (Vault "Waiting for Approval · Rework · Approved · Rejected · All") */
+.cva-tab {
+  display: inline-flex;
+  align-items: center;
+  gap: 6px;
+  border-radius: 9999px;
+  border: 1px solid var(--cva-hairline);
+  background: var(--cva-surface);
+  color: var(--cva-label-2);
+  padding: 6px 14px;
+  font-size: 12.5px;
+  font-weight: 600;
+  transition: all 200ms var(--cva-ease);
+}
+.cva-tab:hover { color: var(--cva-label); }
+.cva-tab[aria-selected='true'],
+.cva-btn-primary {
+  background: var(--cva-primary-bg);
+  color: var(--cva-primary-ink);
+  border-color: transparent;
+}
+
+/* Decision buttons (Vault .ios-btn-approve / -rework / -reject) */
+.cva-btn {
+  display: inline-flex;
+  align-items: center;
+  justify-content: center;
+  gap: 6px;
+  border-radius: var(--cva-radius-sm);
+  text-transform: uppercase;
+  letter-spacing: 0.04em;
+  font-weight: 700;
+  transition: filter var(--cva-dur) var(--cva-ease), opacity var(--cva-dur) var(--cva-ease), transform 160ms var(--cva-ease);
+}
+.cva-btn:hover:not(:disabled) { filter: brightness(0.94); }
+.cva-btn:active:not(:disabled) { transform: scale(0.98); }
+.cva-btn:disabled { opacity: 0.4; cursor: not-allowed; }
+.cva-btn-approve { background: var(--cva-approve-bg); color: var(--cva-approve-ink); }
+.cva-btn-rework { background: var(--cva-rework-bg); color: var(--cva-rework-ink); }
+.cva-btn-reject { background: var(--cva-reject-bg); color: var(--cva-reject-ink); }
+.cva-btn-primary:hover:not(:disabled) { filter: none; background: #000; }
+html.dark .cva-btn-primary:hover:not(:disabled) { background: #fff; }
+
+/* Status pills (Vault getStatusPillClasses) */
+.cva-pill-in_review { background: var(--cva-accent-soft); color: var(--cva-accent); }
+.cva-pill-approved { background: var(--cva-green-soft); color: var(--cva-green-ink); }
+.cva-pill-rework { background: var(--cva-orange-soft); color: var(--cva-orange-ink); }
+.cva-pill-rejected { background: var(--cva-red-soft); color: var(--cva-red-ink); }
+
+.cva-dot-approved { background: var(--cva-approve-bg); }
+.cva-dot-rework { background: var(--cva-rework-bg); }
+.cva-dot-rejected { background: var(--cva-reject-bg); }
+
+/* Inputs (Vault .ios-input) */
+.cva-input {
+  width: 100%;
+  border: 1px solid var(--cva-hairline-strong);
+  border-radius: var(--cva-radius-sm);
+  background: var(--cva-surface);
+  color: var(--cva-label);
+  outline: none;
+}
+.cva-input:focus { border-color: var(--cva-label); }
+.cva-input::placeholder { color: var(--cva-label-3); }
+
+.cva-chip {
+  white-space: nowrap;
+  border-radius: 9999px;
+  border: 1px solid var(--cva-hairline);
+  background: var(--cva-surface-muted);
+  color: var(--cva-label-2);
+  padding: 2px 10px;
+  font-size: 11px;
+  font-weight: 500;
+  transition: all 150ms var(--cva-ease);
+}
+.cva-chip:hover { border-color: var(--cva-accent); background: var(--cva-accent-soft); color: var(--cva-accent); }
+
+/* Queue rows */
+.cva-row { background: var(--cva-surface); transition: background-color 150ms var(--cva-ease); }
+.cva-row:hover { background: var(--cva-surface-muted); }
+.cva-row[data-selected='true'] { background: var(--cva-accent-soft); }
+.cva-row + .cva-row { border-top: 1px solid var(--cva-hairline); }
+.cva-check {
+  display: flex;
+  height: 24px;
+  width: 24px;
+  flex-shrink: 0;
+  align-items: center;
+  justify-content: center;
+  border-radius: 9999px;
+  border: 1px solid var(--cva-hairline-strong);
+  background: var(--cva-surface);
+  color: var(--cva-label-3);
+  opacity: 0;
+  transition: all 150ms var(--cva-ease);
+}
+.cva-row:hover .cva-check,
+.cva-check:focus-visible { opacity: 1; }
+.cva-check[aria-pressed='true'] { opacity: 1; background: var(--cva-accent); border-color: var(--cva-accent); color: var(--cva-surface); }
+
+/* Batch moderation pill bar (Vault .ios-glass-dark batch bar) */
+.cva-batch {
+  background: var(--cva-primary-bg);
+  color: var(--cva-primary-ink);
+  border-radius: 9999px;
+}
+.cva-batch input {
+  background: color-mix(in srgb, var(--cva-primary-ink) 12%, transparent);
+  color: var(--cva-primary-ink);
+  border-radius: 9999px;
+}
+.cva-batch input::placeholder { color: color-mix(in srgb, var(--cva-primary-ink) 60%, transparent); }
+
+/* Toggle (Vault auto-advance) */
+.cva-toggle {
+  position: relative;
+  height: 20px;
+  width: 34px;
+  border-radius: 9999px;
+  background: var(--cva-hairline-strong);
+  transition: background-color var(--cva-dur) var(--cva-ease);
+}
+.cva-toggle[aria-checked='true'] { background: var(--cva-approve-bg); }
+.cva-toggle::after {
+  content: '';
+  position: absolute;
+  top: 2px;
+  left: 2px;
+  height: 16px;
+  width: 16px;
+  border-radius: 9999px;
+  background: #fff;
+  box-shadow: 0 1px 2px rgba(0, 0, 0, 0.25);
+  transition: transform var(--cva-dur) var(--cva-ease);
+}
+.cva-toggle[aria-checked='true']::after { transform: translateX(14px); }
+
+/* Progress meter for the Final Approval gate */
+.cva-meter { display: flex; height: 6px; overflow: hidden; border-radius: 9999px; background: var(--cva-surface-muted); }
+.cva-meter > span { transition: width 400ms var(--cva-ease); }
+
+.cva-mode {
+  display: inline-flex;
+  border: 1px solid var(--k-line, #e6e1d6);
+  border-radius: 9999px;
+  padding: 2px;
+}
+.cva-mode button {
+  border-radius: 9999px;
+  padding: 2px 10px;
+  font-size: 11px;
+  font-weight: 600;
+  color: var(--k-ink-3, #616064);
+}
+.cva-mode button[aria-pressed='true'] { background: var(--k-ink, #111); color: var(--k-paper, #fff); }

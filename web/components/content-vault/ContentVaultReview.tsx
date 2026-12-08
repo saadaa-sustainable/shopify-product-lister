@@ -3,6 +3,8 @@
 import { useCallback, useEffect, useMemo, useState } from 'react'
 import { Check, ChevronDown, ExternalLink, Loader2, Lock, MessageSquarePlus, RefreshCw, RotateCcw, Trash2 } from 'lucide-react'
 import PageHero from '@/components/kit/PageHero'
+import { VaultGate, VaultQueue, VaultReviewBox, type ContentNote, type QueueSlot } from './vault-approvals/VaultSlotReview'
+import { noteRequiredMessage, useSlotReviews, type SlotDecision, type SlotFilter } from './vault-approvals/status'
 
 // Stage 3 — Lister UI Canvas. Each card is one listing (style × colour = one Shopify product),
 // laid out the way the product page will look: hero, 15-slot gallery, listing content.
@@ -137,7 +139,10 @@ function useSlots(s: Sub): SlotView[] {
   }, [s])
 }
 
-function Canvas({ s, busy, onFinalApprove, onFinalRework }: { s: Sub; busy: boolean; onFinalApprove: () => void; onFinalRework: (items: ReworkItem[]) => void }) {
+type ReviewStyle = 'vault' | 'classic'
+const STYLE_KEY = 'lister:cv-review-style'
+
+function Canvas({ s, busy, onFinalApprove, onFinalRework, reviewer }: { s: Sub; busy: boolean; onFinalApprove: () => void; onFinalRework: (items: ReworkItem[]) => void; reviewer: { name: string; role: string } }) {
   const lifestyle = s.payload.channel === 'lifestyle'
   const slots = useSlots(s)
   const firstIncoming = slots.find(x => x.incoming)?.position ?? 1
@@ -153,6 +158,63 @@ function Canvas({ s, busy, onFinalApprove, onFinalRework }: { s: Sub; busy: bool
   for (const r of s.status === 'rejected' ? s.reworkItems ?? [] : notes) if (r.position) flagged.set(r.position, r.note)
   const blocked = (s.blockers?.length ?? 0) > 0 || s.problems.length > 0
   const p = s.payload.product
+
+  // Vault-style approvals (default): the Content Vault Admin Approval Center, per incoming slot.
+  // 'classic' keeps the original Final Rework notes panel exactly as it was.
+  const [style, setStyle] = useState<ReviewStyle>('vault')
+  useEffect(() => {
+    const saved = window.localStorage.getItem(STYLE_KEY)
+    if (saved === 'classic' || saved === 'vault') setStyle(saved)
+  }, [])
+  const chooseStyle = (v: ReviewStyle) => {
+    setStyle(v)
+    try { window.localStorage.setItem(STYLE_KEY, v) } catch { /* ignore */ }
+  }
+  const vault = style === 'vault'
+  const queueSlots = useMemo<QueueSlot[]>(
+    () => slots.filter(x => x.incoming).map(x => ({ position: x.position, slotCode: x.incoming!.slotCode, src: x.src, version: x.incoming!.version, deltaE00: x.incoming!.deltaE00 })),
+    [slots],
+  )
+  const flaggedPositions = useMemo(() => (s.reworkItems ?? []).flatMap(r => (r.position ? [r.position] : [])), [s.reworkItems])
+  const { reviews, counts, decide, reset, editable } = useSlotReviews({ idempotencyKey: s.idempotencyKey, serverStatus: s.status, incoming: queueSlots, flaggedPositions })
+  const [filter, setFilter] = useState<SlotFilter>('in_review')
+  const [checked, setChecked] = useState<number[]>([])
+  const [autoAdvance, setAutoAdvance] = useState(true)
+  const [contentNotes, setContentNotes] = useState<ContentNote[]>([])
+  const stepList = (() => {
+    const filtered = queueSlots.filter(q => filter === 'all' || reviews.get(q.position)?.status === filter)
+    return filtered.some(q => q.position === sel) ? filtered : queueSlots
+  })()
+  const stepIdx = Math.max(0, stepList.findIndex(q => q.position === sel))
+  const step = (d: -1 | 1) => {
+    if (stepList.length <= 1) return
+    setSel(stepList[(stepIdx + d + stepList.length) % stepList.length].position)
+  }
+  const decideSlots = (positions: number[], d: SlotDecision, note: string, batch = false): string | null => {
+    if (!note.trim()) {
+      const msg = noteRequiredMessage(d, batch)
+      if (msg) return msg
+    }
+    decide(positions, d, note, reviewer.name, reviewer.role)
+    if (batch) setChecked([])
+    else if (autoAdvance && queueSlots.length > 1) {
+      const next = queueSlots.find(q => q.position !== positions[0] && reviews.get(q.position)?.status === 'in_review')
+      if (next) setSel(next.position)
+    }
+    return null
+  }
+  const sendVaultRework = () => {
+    const items: ReworkItem[] = queueSlots.flatMap(q => {
+      const r = reviews.get(q.position)
+      if (!r || (r.status !== 'rework' && r.status !== 'rejected')) return []
+      const base = r.note || (r.status === 'rejected' ? 'Rejected by Final Approver.' : 'Rework requested by Final Approver.')
+      return [{ section: lifestyle ? 'lifestyle' as const : 'ecom' as const, position: q.position, slotCode: q.slotCode, note: r.status === 'rejected' ? `Rejected — ${base}` : base }]
+    })
+    onFinalRework([...items, ...contentNotes.map(n => ({ section: n.section, field: n.field, note: n.note }))])
+  }
+  if (vault && pending) {
+    for (const [pos, r] of reviews) if ((r.status === 'rework' || r.status === 'rejected') && r.note) flagged.set(pos, r.note)
+  }
 
   const addSlotNote = () => {
     if (!selected?.incoming || draft.trim().length < 3) return
@@ -176,6 +238,10 @@ function Canvas({ s, busy, onFinalApprove, onFinalRework }: { s: Sub; busy: bool
             </span>
             <span className="rounded-full border border-[var(--k-line)] px-2 py-0.5 text-[11px] font-semibold text-[var(--k-ink-3)]">{lifestyle ? 'Lifestyle (test section)' : 'E-Com · 15-slot PDP'}</span>
             <span className="font-mono text-[11px] text-[var(--k-mute)]">Vault {p.sku} → {p.externalSku}</span>
+            <span className="cva-mode" role="group" aria-label="Review style">
+              <button type="button" aria-pressed={vault} onClick={() => chooseStyle('vault')} data-testid={`cva-style-vault-${s.itemId}`}>Vault approvals</button>
+              <button type="button" aria-pressed={!vault} onClick={() => chooseStyle('classic')} data-testid={`cva-style-classic-${s.itemId}`}>Classic</button>
+            </span>
           </div>
           <p className="m-0 mt-1 text-[12.5px] text-[var(--k-mute)]">
             Arrived {fmt(s.submittedAt)}
@@ -215,10 +281,29 @@ function Canvas({ s, busy, onFinalApprove, onFinalRework }: { s: Sub; busy: bool
               >
                 <Img src={x.src} alt={pad(x.position)} className="aspect-[3/4] w-full" />
                 {flagged.has(x.position) && <span className="absolute right-0.5 top-0.5 h-2.5 w-2.5 rounded-full bg-rose-600 ring-2 ring-white" />}
+                {vault && !flagged.has(x.position) && reviews.get(x.position)?.status === 'approved' && <span className="cva absolute right-0.5 top-0.5 h-2.5 w-2.5 rounded-full ring-2 ring-white"><span className="cva-dot-approved block h-full w-full rounded-full" /></span>}
                 <span className="absolute inset-x-0 bottom-0 bg-black/45 text-center font-mono text-[9px] text-white">{pad(x.position)}</span>
               </button>
             ))}
           </div>
+          {vault && (
+            <VaultQueue
+              slots={queueSlots}
+              reviews={reviews}
+              counts={counts}
+              filter={filter}
+              onFilter={setFilter}
+              selected={sel}
+              onSelect={setSel}
+              checked={checked}
+              onChecked={setChecked}
+              onBatch={(d, note) => decideSlots(checked, d, note, true)}
+              editable={editable}
+              colourName={s.payload.variant.colourName}
+              colourHex={s.payload.variant.colourHex}
+              itemId={s.itemId}
+            />
+          )}
         </div>
 
         <div className="flex min-w-0 flex-col gap-3">
@@ -233,7 +318,42 @@ function Canvas({ s, busy, onFinalApprove, onFinalRework }: { s: Sub; busy: bool
             {p.descriptionNote && <p className="m-0 mt-2 text-[13.5px] leading-relaxed text-[var(--k-ink-3)]">{p.descriptionNote}</p>}
           </div>
 
-          {pending && (
+          {vault && (
+            <VaultReviewBox
+              key={sel}
+              slot={queueSlots.find(q => q.position === sel)}
+              review={reviews.get(sel)}
+              sku={p.externalSku}
+              colourName={s.payload.variant.colourName}
+              colourHex={s.payload.variant.colourHex}
+              index={stepIdx}
+              total={stepList.length}
+              onPrev={() => step(-1)}
+              onNext={() => step(1)}
+              onDecide={(d, note) => decideSlots([sel], d, note)}
+              onReset={() => reset([sel])}
+              autoAdvance={autoAdvance}
+              onAutoAdvance={setAutoAdvance}
+              editable={editable}
+              itemId={s.itemId}
+            />
+          )}
+          {vault && pending && (
+            <VaultGate
+              counts={counts}
+              contentNotes={contentNotes}
+              onAddContentNote={n => setContentNotes(x => [...x, n])}
+              onRemoveContentNote={i => setContentNotes(x => x.filter((_, j) => j !== i))}
+              fields={CONTENT_FIELDS}
+              busy={busy}
+              blocked={blocked}
+              onFinalApprove={onFinalApprove}
+              onFinalRework={sendVaultRework}
+              itemId={s.itemId}
+            />
+          )}
+
+          {!vault && pending && (
             <div className="rounded-2xl border border-[var(--k-line)] p-3">
               <p className="m-0 text-[12.5px] font-semibold text-[var(--k-ink)]">Final Rework notes</p>
               {selected?.incoming ? (
@@ -414,6 +534,7 @@ export default function ContentVaultReview() {
           key={s.idempotencyKey}
           s={s}
           busy={busyKey === s.idempotencyKey}
+          reviewer={{ name: data?.you?.name || 'Final Approver', role: data?.you?.role || 'Final Approver' }}
           onFinalApprove={() => void decide(s, { action: 'final_approve' }, `${s.product.title}: Final Approval granted. Listing locked as publish-ready.`)}
           onFinalRework={items => void decide(s, { action: 'final_rework', items }, `${s.product.title}: Final Rework sent back to the Content Vault (${items.length} ${items.length === 1 ? 'note' : 'notes'}).`)}
         />
