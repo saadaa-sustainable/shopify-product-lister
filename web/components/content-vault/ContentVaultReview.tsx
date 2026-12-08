@@ -4,6 +4,7 @@ import { useCallback, useEffect, useMemo, useState } from 'react'
 import { Check, ChevronDown, ExternalLink, Loader2, Lock, MessageSquarePlus, RefreshCw, RotateCcw, Trash2 } from 'lucide-react'
 import PageHero from '@/components/kit/PageHero'
 import { VaultGate, VaultQueue, VaultReviewBox, type ContentNote, type QueueSlot } from './vault-approvals/VaultSlotReview'
+import { sampleSubmission, SAMPLE_KEY } from './vault-approvals/sample'
 import { noteRequiredMessage, useSlotReviews, type SlotDecision, type SlotFilter } from './vault-approvals/status'
 
 // Stage 3 — Lister UI Canvas. Each card is one listing (style × colour = one Shopify product),
@@ -259,7 +260,7 @@ function Canvas({ s, busy, onFinalApprove, onFinalRework, reviewer }: { s: Sub; 
 
       {/* Listing canvas: as it will look live */}
       <div className="mt-4 grid gap-5 lg:grid-cols-[minmax(0,1.05fr)_minmax(0,1fr)]">
-        <div>
+        <div className="min-w-0">
           <div className="relative overflow-hidden rounded-2xl border border-[var(--k-line)] bg-[var(--k-bg)]">
             <Img src={selected?.src} alt={selected?.label ?? ''} className="aspect-[3/4] w-full" fit="contain" />
             <span className="absolute left-2 top-2 rounded-md bg-black/60 px-2 py-0.5 font-mono text-[11px] font-semibold text-white">
@@ -495,6 +496,16 @@ export default function ContentVaultReview() {
     all: subs.length,
   }
   const shown = tab === 'all' ? subs : subs.filter(s => s.status === tab)
+  // Practice listing: whenever nothing live is waiting (or the feed can't be read), show a sample
+  // listing so the Vault-style approval panel is always there to see and try. Local only.
+  const [practiceSub] = useState(() => sampleSubmission() as unknown as Sub)
+  const showPractice = (tab === 'pending_review' && counts.pending_review === 0 && (!!data || !!error))
+  const practiceDone = (what: string) => {
+    try { window.localStorage.removeItem(`lister:cv-slot-reviews:${SAMPLE_KEY}`) } catch { /* ignore */ }
+    setFlash(`Practice listing: ${what} would be sent now. Nothing was sent; the practice listing has been reset.`)
+    setPracticeRun(n => n + 1)
+  }
+  const [practiceRun, setPracticeRun] = useState(0)
 
   return (
     <div className="k-root mx-auto flex max-w-[1240px] flex-col gap-4 p-4 sm:p-6">
@@ -528,6 +539,21 @@ export default function ContentVaultReview() {
         <p className="rounded-[20px] border border-dashed border-[var(--k-line)] p-8 text-center text-[13.5px] text-[var(--k-mute)]">
           {tab === 'pending_review' ? 'Nothing waiting. Listings approved in the Content Vault appear here automatically.' : 'Nothing here yet.'}
         </p>
+      )}
+      {showPractice && (
+        <>
+          <p className="m-0 rounded-xl border border-amber-300 bg-amber-50 px-4 py-2 text-[13px] text-amber-900 dark:border-amber-700 dark:bg-amber-950/40 dark:text-amber-100" data-testid="cv-practice-banner">
+            <b>Practice listing.</b> No live listing is waiting, so here is a sample (SDJRT Beige) with the Content Vault approval panel. Try Approve, Rework and Reject per slot; nothing is sent to the Content Vault or Shopify. Real listings replace it as soon as they arrive.
+          </p>
+          <Canvas
+            key={`practice-${practiceRun}`}
+            s={practiceSub}
+            busy={false}
+            reviewer={{ name: data?.you?.name || 'Final Approver', role: data?.you?.role || 'Final Approver' }}
+            onFinalApprove={() => practiceDone('Final Approval')}
+            onFinalRework={items => practiceDone(`a Final Rework with ${items.length} ${items.length === 1 ? 'note' : 'notes'}`)}
+          />
+        </>
       )}
       {shown.map(s => (
         <Canvas
