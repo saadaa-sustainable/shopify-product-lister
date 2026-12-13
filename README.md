@@ -14,6 +14,14 @@ Family bundle colours preview automatically when its editor opens. **Refresh col
 
 **History** in bundle editor shows every Lister edit per configuration: editor, IST timestamp, changed fields, and before/after values. No records are silently deleted. If Shopify's history metafield fills, further edits stop before product changes until an admin sets up a verified archive. History starts with next Lister edit; past changes made directly in Shopify are not imported.
 
+### Product-page swatch order
+
+Open **Operations → Swatch order** for ranking rules, run history and each changed colour list's stock counts, previous order and verified order. The same audit events sync to the **Swatch Order Timeline** tab in the Website Checklist.
+
+Vercel calls `/api/cron/swatch-order` daily at 12:00 AM IST (`30 18 * * *` UTC). The job needs `CRON_SECRET`, the Lister database, Shopify Admin and Storefront credentials, and edit access to the checklist from the existing Google Sheets service account. `SHOPIFY_STOREFRONT_TOKEN` must have Storefront product inventory access.
+
+The job defaults to preview mode. Enable `SWATCH_ORDER_LIVE=1` in the production environment after approval to allow Shopify updates. Review **Partial** or **Failed** runs in Lister. The next run checks Shopify for any interrupted family before deciding if live updates can resume, and retries checklist delivery for outstanding rows.
+
 ## Quick start
 
 ```bash
