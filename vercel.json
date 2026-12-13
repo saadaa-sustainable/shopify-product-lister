@@ -1,6 +1,5 @@
 {
   "framework": "nextjs",
-  "rootDirectory": "web",
   "crons": [
     {
       "path": "/api/cron/nightly",
@@ -9,6 +8,10 @@
     {
       "path": "/api/reco-score",
       "schedule": "0 * * * *"
+    },
+    {
+      "path": "/api/cron/swatch-order",
+      "schedule": "30 18 * * *"
     }
   ]
 }

@@ -28,6 +28,13 @@ export function listerDbEnabled(): boolean {
   return db() !== null
 }
 
+/** Jobs that must persist an audit record before an external write use a strict client. */
+export function requireListerDb(): Db {
+  const client = db()
+  if (!client) throw new Error('Lister audit storage is unavailable')
+  return client
+}
+
 function report(what: string, e: unknown) {
   console.error(`[lister-db] ${what} failed:`, e instanceof Error ? e.message : e)
 }
