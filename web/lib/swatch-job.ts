@@ -1,6 +1,6 @@
 import { logChange } from '@/lib/change-log'
 import { rankSwatchFamilies } from '@/lib/swatch-rank'
-import { readSwatchCatalogue, readSwatchFamily, writeSwatchFamily } from '@/lib/swatch-shopify'
+import { readSwatchCatalogue, readSwatchFamily, SwatchReadError, writeSwatchFamily } from '@/lib/swatch-shopify'
 import { mirrorSwatchRows, swatchSheetRows } from '@/lib/swatch-sheet'
 import {
   claimSwatchLease, liveSwatchWritesEnabled, outstandingSwatchRuns, readSwatchEvents, recordSwatchEvent, runSummary,
@@ -71,10 +71,30 @@ async function mirrorPendingRuns() {
   for (const run of runs) await saveSwatchRun(run.id, { ...runSummary(run), sheetStatus: 'synced' })
 }
 
-async function rankRun(runId: string, summary: SwatchSummary) {
+async function readSwatchPlan() {
   const { products, stock } = await readSwatchCatalogue()
   const families = rankSwatchFamilies(products, stock)
   if (!families.length) throw new Error('No published swatch families were read')
+  return families
+}
+
+// Does not claim the cron lease, persist results, or change Shopify or the Checklist.
+export async function checkSwatchOrder() {
+  try {
+    const families = await readSwatchPlan()
+    return {
+      status: 'checked' as const,
+      families: families.length,
+      planned: families.reduce((count, family) => count + family.updates.length, 0),
+      skipped: families.filter(family => family.reason).length,
+    }
+  } catch (error) {
+    return { status: 'failed' as const, stage: error instanceof SwatchReadError ? error.stage : 'ranking' }
+  }
+}
+
+async function rankRun(runId: string, summary: SwatchSummary) {
+  const families = await readSwatchPlan()
   summary.products = families.reduce((count, family) => count + family.pages, 0)
   summary.families = families.length
   summary.planned = families.reduce((count, family) => count + family.updates.length, 0)
@@ -136,10 +156,11 @@ export async function runSwatchOrder(now = new Date()) {
       try {
         await rankRun(run.id, run.summary)
       } catch (error) {
-        report('Ranking run', error)
+        report(error instanceof SwatchReadError ? error.stage : 'Ranking run', error)
         if (run.summary.mode === 'live') run.summary.needsReconcile = true
         await saveSwatchRun(run.id, run.summary, {
-          status: 'failed', error: 'Run interrupted. Review the family timeline for recorded outcomes.',
+          status: 'failed', error: error instanceof SwatchReadError ? error.message
+            : 'Run interrupted. Review the family timeline for recorded outcomes.',
         })
         await mirrorPendingRuns()
         return { status: 'failed', runId: run.id }
