@@ -977,6 +977,8 @@ function Bulk({ go }: { go: Go }) {
     try {
       let v = view
       const job = v.batch.rows_ready > JOB_MIN_ROWS || jobPick
+      // show the running card at once; the first answer from Shopify replaces it with real counts
+      if (v.batch.status === 'checked') setView({ ...v, batch: { ...v.batch, status: 'running', mode: job ? 'job' : 'rows', job_stage: job ? 'resolve' : null, started_at: new Date().toISOString() } })
       for (;;) {
         v = await api<BatchView>('/api/wallet/bulk', { action: 'run', id: v.batch.id, confirm: true, job }); setView(v)
         if (v.batch.status !== 'running' || stop.current) break
