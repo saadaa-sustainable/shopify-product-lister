@@ -74,7 +74,7 @@ export async function POST(req: NextRequest) {
       if (before.batch.status === 'checked') await startJob(id, user.email)
       await advanceJob(clientFromEnv(), id, 30_000)
       batch = (await getBatch(id))!.batch
-    } else batch = await runBatch(clientFromEnv(), id, user.email)
+    } else batch = await runBatch(clientFromEnv(), id, user.email, 8_000) // short calls: the page's bar moves every few seconds
     if (before.batch.status === 'checked')
       await logChange(user.name, user.role, 'Wallet sheet started', `${batch.code} ${batch.file_name}: ${batch.rows_ready} rows, net ₹${batch.amount_total}`, { entryType: 'Change', db: { after: { id: batch.id, rows: batch.rows_ready, amount: batch.amount_total } } })
     if (batch.status === 'done' && before.batch.status !== 'done')
