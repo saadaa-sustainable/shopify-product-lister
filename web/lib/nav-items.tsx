@@ -1,10 +1,10 @@
-import { Home, Upload, Copy, Sparkles, Library, Palette, ImageIcon, FolderOpen, Users, Settings, BadgePercent, ListTree, Menu, Boxes, Ruler, Package, Layers, History, AlarmClock, Gift, type LucideIcon } from 'lucide-react'
+import { Home, Upload, Copy, Sparkles, Library, Palette, ImageIcon, FolderOpen, Users, Settings, BadgePercent, ListTree, Menu, Boxes, Ruler, Package, Layers, History, AlarmClock, Gift, Wallet, type LucideIcon } from 'lucide-react'
 import type { GlyphKind } from '@/components/kit/Glyph'
 
 export type NavId =
   | 'home' | 'changelog' | 'dashboard' | 'duplicate' | 'collections'
   | 'colors' | 'graphic' | 'customer-tagger' | 'prelaunch-pricing' | 'pdp-categories' | 'home-nav'
-  | 'product-master' | 'size-charts' | 'admin' | 'color-launch' | 'bundles' | 'subpages' | 'nightly' | 'giftcards' | 'product-media' | 'content-vault' | 'swatch-order'
+  | 'product-master' | 'size-charts' | 'admin' | 'color-launch' | 'bundles' | 'subpages' | 'nightly' | 'giftcards' | 'wallet' | 'product-media' | 'content-vault' | 'swatch-order'
 
 export const NAV_GROUPS = ['Home', 'Create', 'Catalog', 'Operations', 'Customers', 'Settings'] as const
 export type NavGroup = (typeof NAV_GROUPS)[number]
@@ -34,6 +34,7 @@ export const NAV_ITEMS: NavItem[] = [
   { href: '/content-vault',   label: 'UI Canvas', id: 'content-vault', roles: ['admin', 'graphic'],            group: 'Catalog', icon: ImageIcon, glyph: 'image' },
   { href: '/customer-tagger', label: 'Customers', id: 'customer-tagger', roles: ['admin'],                        group: 'Customers', icon: Users, glyph: 'people' },
   { href: '/giftcards',       label: 'Gift cards',    id: 'giftcards',       roles: ['admin'],                        group: 'Customers', icon: Gift, glyph: 'box' },
+  { href: '/wallet',          label: 'Wallet',        id: 'wallet',          roles: ['admin'],                        group: 'Customers', icon: Wallet, glyph: 'key' },
   { href: '/prelaunch-pricing', label: 'Pre-Launch', id: 'prelaunch-pricing', roles: ['admin', 'uploader'],       group: 'Catalog',   icon: BadgePercent, glyph: 'tag' },
   { href: '/pdp-categories',   label: 'PDP Cats', id: 'pdp-categories', roles: ['admin', 'uploader'],   group: 'Catalog',   icon: ListTree, glyph: 'toggle' },
   { href: '/home-nav',         label: 'Home Nav', id: 'home-nav',       roles: ['admin', 'uploader'],   group: 'Catalog',   icon: Menu, glyph: 'menu' },

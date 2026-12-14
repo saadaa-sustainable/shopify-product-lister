@@ -1,0 +1,70 @@
+import { NextRequest, NextResponse } from 'next/server'
+import { clientFromEnv } from '@/lib/shopify-client'
+import { getSessionUser } from '@/lib/auth'
+import { logChange } from '@/lib/change-log'
+import { listerDbEnabled } from '@/lib/lister-db'
+import { cancelBatch, createBatch, getBatch, listBatches, runBatch } from '@/lib/wallet-bulk'
+
+export const runtime = 'nodejs'
+export const maxDuration = 60
+export const dynamic = 'force-dynamic'
+
+/** Wallet bulk sheets (lib/wallet-bulk), admins only.
+ *  GET → recent sheets; GET ?id= → one sheet + its rows to fix.
+ *  POST { action: 'check', fileName, csv } → reads and checks the sheet, writes nothing to Shopify.
+ *  POST { action: 'run', id, confirm: true } → WRITES store credit for the next chunk of ready rows (~45 s);
+ *       call again while status is 'running'. POST { action: 'cancel', id } stops the rest. */
+
+async function admin() {
+  const user = await getSessionUser()
+  if (!user) return { res: NextResponse.json({ error: 'Unauthorized' }, { status: 401 }) }
+  if (user.role !== 'admin') return { res: NextResponse.json({ error: 'Forbidden' }, { status: 403 }) }
+  if (!listerDbEnabled()) return { res: NextResponse.json({ error: 'The Lister database is not configured' }, { status: 503 }) }
+  return { user }
+}
+const err = (e: unknown, status = 500) => NextResponse.json({ error: e instanceof Error ? e.message : String(e) }, { status })
+
+export async function GET(req: NextRequest) {
+  const a = await admin()
+  if (a.res) return a.res
+  try {
+    const id = req.nextUrl.searchParams.get('id')
+    if (!id) return NextResponse.json({ batches: await listBatches() })
+    const b = await getBatch(id)
+    return b ? NextResponse.json(b) : err('No such sheet', 404)
+  } catch (e) { return err(e) }
+}
+
+export async function POST(req: NextRequest) {
+  const a = await admin()
+  if (a.res) return a.res
+  const user = a.user!
+  const body = (await req.json().catch(() => null)) as Record<string, unknown> | null
+  if (!body) return err('Invalid JSON', 400)
+  try {
+    if (body.action === 'check') {
+      const csv = String(body.csv ?? '')
+      if (csv.length > 2_000_000) return err('The sheet is bigger than 2 MB', 400)
+      const r = await createBatch(String(body.fileName ?? 'sheet.csv'), csv, user.email)
+      if ('error' in r) return err(r.error, 400)
+      return NextResponse.json(await getBatch(r.batch.id))
+    }
+    const id = String(body.id ?? '')
+    if (!id) return err('Sheet id is missing', 400)
+    if (body.action === 'cancel') {
+      const b = await cancelBatch(id)
+      if (b) await logChange(user.name, user.role, 'Wallet sheet cancelled', `${b.code} ${b.file_name}: ${b.rows_done} of ${b.rows_ready} rows had run`, { entryType: 'Change' })
+      return NextResponse.json({ batch: b })
+    }
+    if (body.action !== 'run') return err('Unknown action', 400)
+    if (body.confirm !== true) return err('Running a sheet needs confirming', 400)
+    const before = await getBatch(id)
+    if (!before) return err('No such sheet', 404)
+    const batch = await runBatch(clientFromEnv(), id, user.email)
+    if (before.batch.status === 'checked')
+      await logChange(user.name, user.role, 'Wallet sheet started', `${batch.code} ${batch.file_name}: ${batch.rows_ready} rows, net ₹${batch.amount_total}`, { entryType: 'Change', db: { after: { id: batch.id, rows: batch.rows_ready, amount: batch.amount_total } } })
+    if (batch.status === 'done' && before.batch.status !== 'done')
+      await logChange(user.name, user.role, 'Wallet sheet finished', `${batch.code} ${batch.file_name}: ${batch.rows_done} done, ${batch.rows_failed} not done`, { entryType: 'Change' })
+    return NextResponse.json(await getBatch(id))
+  } catch (e) { return err(e) }
+}

@@ -56,6 +56,11 @@ export const TASK_META: Record<string, TaskMeta> = {
     does: 'Reads the orders updated since the last run and refreshes the ₹5,000+ customers tables: totals without cancelled, RTO and refunded orders, and customers newly over ₹5,000. 200 s budget per night; the next night continues where this one stopped.',
     writes: 'Lister DB gift_card_customers + gift_card_customer_orders (nothing in Shopify)',
   },
+  'nightly.wallet_sync': {
+    title: 'Wallet store credit sync', short: 'Wallet sync',
+    does: 'Rereads each wallet customer\'s Shopify store credit history (spent at checkout, expired, reverted, added in Shopify) into the ledger, refreshes balances and what expires in 30 days, and sends again any Lister add or deduct with no answer from Shopify after checking it is not already there.',
+    writes: 'Lister DB wallet_lines + wallet_accounts; Shopify store credit only for a pending line Shopify does not have',
+  },
   'nightly.dhv2_snapshots': {
     title: 'Dhanteras page snapshots', short: 'Dhanteras snapshots',
     does: 'Re-ranks the Dhanteras home shop tabs (one card per style: full size run, best seller, stock, no colour twice) and the Pick Any bundles, and writes the snapshot the page reads instead of live API calls.',
@@ -210,6 +215,12 @@ export function taskLine(key: string, summary: unknown, state: RunState, error?:
       const o = num(s.orders), c = num(s.customers), a = num(s.added)
       if (o === null) return 'Done'
       return [`${n(o)} orders`, `${n(c ?? 0)} customers updated`, a && `${n(a)} new over ₹5,000`, s.done === false && 'continues tomorrow'].filter(Boolean).join(' · ')
+    }
+    case 'nightly.wallet_sync': {
+      if (typeof s.skipped === 'string') return s.skipped
+      const sy = num(s.synced), r = num(s.retried), left = num(s.left)
+      if (sy === null) return 'Done'
+      return [`${plural(sy, 'customer')} synced`, r && `${n(r)} sent again`, left && `${n(left)} left for tomorrow`].filter(Boolean).join(' · ')
     }
     case 'nightly.dhv2_snapshots': {
       const pages = arr(s.pages).map(obj)

@@ -102,7 +102,7 @@ export async function GET(req: Request) {
     return result
   }
 
-  const [sizeCharts, tabs, discover, reviews, subpages, brokenInventory, sagunGiftCards, giftCardCustomers, dhv2Snapshots, customerCount, vendorCheck, warmPhotos, rfpSwatches] = await Promise.all([
+  const [sizeCharts, tabs, discover, reviews, subpages, brokenInventory, sagunGiftCards, giftCardCustomers, walletSync, dhv2Snapshots, customerCount, vendorCheck, warmPhotos, rfpSwatches] = await Promise.all([
     tracked('size_charts', id => run('/api/shopify/size-charts', 'reapply', id)),
     tracked('most_loved_tabs', id => run('/api/shopify/most-loved-tabs', 'publish', id)),
     tracked('discover_map', id => run('/api/shopify/discover-map', 'publish', id)),
@@ -111,6 +111,7 @@ export async function GET(req: Request) {
     tracked('broken_inventory', id => run('/api/shopify/broken-inventory', 'publish', id)),
     tracked('sagun_gift_cards', id => run('/api/cron/sagun-gift-cards', 'run', id)),
     tracked('gift_card_customers', id => run('/api/cron/gift-card-customers', 'run', id)),
+    tracked('wallet_sync', id => run('/api/cron/wallet-sync', 'run', id)),   // store credit: Shopify history → wallet_lines, balances, pending retries
     tracked('dhv2_snapshots', id => run('/api/shopify/dhv2-snapshot', 'publish', id)),
     tracked('customer_count', id => run('/api/shopify/customer-count', 'publish', id)),
     tracked('vendor_check', id => run('/api/shopify/vendor-check', 'fix', id)),
@@ -120,7 +121,7 @@ export async function GET(req: Request) {
   // After the others (so it copies tonight's settled stock), inside the same abort budget.
   const abStockSync = await tracked('ab_stock_sync', id => run('/api/shopify/ab-copies', 'sync', id, Math.max(1000, TASK_TIMEOUT_MS - (Date.now() - t0))))
 
-  const tasks = { size_charts: sizeCharts, most_loved_tabs: tabs, discover_map: discover, loox_reviews: reviews, subpages, broken_inventory: brokenInventory, sagun_gift_cards: sagunGiftCards, gift_card_customers: giftCardCustomers, dhv2_snapshots: dhv2Snapshots, customer_count: customerCount, vendor_check: vendorCheck, warm_photos: warmPhotos, rfp_swatches: rfpSwatches, ab_stock_sync: abStockSync }
+  const tasks = { size_charts: sizeCharts, most_loved_tabs: tabs, discover_map: discover, loox_reviews: reviews, subpages, broken_inventory: brokenInventory, sagun_gift_cards: sagunGiftCards, gift_card_customers: giftCardCustomers, wallet_sync: walletSync, dhv2_snapshots: dhv2Snapshots, customer_count: customerCount, vendor_check: vendorCheck, warm_photos: warmPhotos, rfp_swatches: rfpSwatches, ab_stock_sync: abStockSync }
   const failed = Object.entries(tasks).filter(([, r]) => !r.ok)
   const allOk = failed.length === 0
   await finishRun(nightlyId, {

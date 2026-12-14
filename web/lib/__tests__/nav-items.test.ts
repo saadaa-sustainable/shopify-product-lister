@@ -17,6 +17,7 @@ describe('navigation contract', () => {
       { id: 'content-vault', href: '/content-vault', label: 'UI Canvas' },
       { id: 'customer-tagger', href: '/customer-tagger', label: 'Customers' },
       { id: 'giftcards', href: '/giftcards', label: 'Gift cards' },
+      { id: 'wallet', href: '/wallet', label: 'Wallet' },
       { id: 'prelaunch-pricing', href: '/prelaunch-pricing', label: 'Pre-Launch' },
       { id: 'pdp-categories', href: '/pdp-categories', label: 'PDP Cats' },
       { id: 'home-nav', href: '/home-nav', label: 'Home Nav' },

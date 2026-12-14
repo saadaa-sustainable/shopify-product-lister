@@ -1,0 +1,351 @@
+import type { SupabaseClient } from '@supabase/supabase-js'
+import type { ShopifyClient } from '@/lib/shopify-client'
+import { requireListerDb } from '@/lib/lister-db'
+import {
+  contactHint, expiresAtIso, expirySummary, isCustomerId, matchPending, money, shortName, txnLine,
+  type AdjustInput, type Direction, type ShopifyTxn,
+} from '@/lib/wallet-rules'
+
+/** Wallet = Shopify store credit with a ledger in the Lister DB (migration 20261214120000_wallet_store_credit.sql).
+ *  Shopify is the truth for the balance; wallet_lines records who moved what and why.
+ *
+ *  A Lister add/deduct: insert a pending line (unique idempotency key: a double click or a retried request finds the
+ *  same line) → storeCreditAccountCredit/Debit → line synced with the transaction id → account refreshed from
+ *  Shopify. If the Shopify call fails without an answer the line stays pending; syncAccount() later finds the
+ *  transaction if it went through (matchPending) and only then is it safe to send again (resendLine).
+ *
+ *  The wallet tables are not in lister-db.types.ts until `npm run db:types` runs after the migration, so this file
+ *  uses an untyped client and its own row types. */
+
+// ponytail: untyped until db:types regenerates with the wallet tables; swap to Database types then.
+const wdb = () => requireListerDb() as unknown as SupabaseClient
+
+export interface AccountRow {
+  customer_gid: string; shopify_account_gid: string | null; display_name: string; contact_hint: string
+  balance: number; expiring_30d: number; next_expiry_on: string | null; history_loaded_at: string | null
+  last_line_at: string | null; synced_at: string | null
+}
+export interface LineRow {
+  id: number; customer_gid: string; direction: Direction; kind: string; amount: number; balance_after: number | null
+  expires_on: string | null; reason: string; order_ref: string | null; team_note: string | null
+  source: 'lister' | 'bulk' | 'shopify'; batch_id: string | null; actor: string | null; idempotency_key: string
+  status: 'pending' | 'synced' | 'failed'; shopify_txn_gid: string | null; error: string | null
+  created_at: string; synced_at: string | null
+}
+
+/** numeric columns come back from PostgREST as strings */
+const num = <T,>(r: T, ...keys: (keyof T & string)[]): T => {
+  const o = r as Record<string, unknown>
+  for (const k of keys) if (o[k] != null) o[k] = Number(o[k])
+  return r
+}
+const fail = (what: string, e: { message: string } | null) => { if (e) throw new Error(`${what}: ${e.message}`) }
+
+// ── Shopify ───────────────────────────────────────────────────────────────────────────────────────
+
+const CUSTOMER_FIELDS = `id firstName lastName displayName email phone numberOfOrders
+  storeCreditAccounts(first: 5) { nodes { id balance { amount currencyCode } } }`
+
+export interface ShopCustomer {
+  id: string; firstName: string | null; lastName: string | null; displayName: string; email: string | null; phone: string | null
+  numberOfOrders: string; storeCreditAccounts: { nodes: { id: string; balance: { amount: string; currencyCode: string } }[] }
+}
+const inrAccount = (c: ShopCustomer) => c.storeCreditAccounts.nodes.find(a => a.balance.currencyCode === 'INR') ?? null
+
+/** What the search list shows: no full email or phone leaves the server. */
+export const customerCard = (c: ShopCustomer) => ({
+  id: c.id, name: c.displayName || shortName(c.firstName, c.lastName), contact: contactHint(c.email, c.phone),
+  orders: Number(c.numberOfOrders ?? 0), balance: money(inrAccount(c)?.balance.amount),
+})
+
+/** Shopify customer search: name, email, phone or customer id. */
+export async function searchCustomers(client: ShopifyClient, q: string): Promise<ShopCustomer[]> {
+  const t = q.trim()
+  if (t.startsWith('gid://shopify/Customer/') || isCustomerId(t)) {
+    const c = await getCustomer(client, t.startsWith('gid:') ? t : `gid://shopify/Customer/${t}`)
+    return c ? [c] : []
+  }
+  const digits = t.replace(/\D/g, '')
+  const query = /^\+?[\d\s-]{10,}$/.test(t) ? `phone:*${digits.slice(-10)}` : t
+  const r = await client.graphql<{ customers: { nodes: ShopCustomer[] } }>(
+    `query($q: String!) { customers(first: 8, query: $q) { nodes { ${CUSTOMER_FIELDS} } } }`, { q: query })
+  return r.customers.nodes
+}
+
+export async function getCustomer(client: ShopifyClient, id: string): Promise<ShopCustomer | null> {
+  const r = await client.graphql<{ customer: ShopCustomer | null }>(`query($id: ID!) { customer(id: $id) { ${CUSTOMER_FIELDS} } }`, { id })
+  return r.customer
+}
+
+/** One customer for a sheet row: by id, or the only customer with that email / phone. */
+export async function findCustomer(client: ShopifyClient, who: string): Promise<ShopCustomer | 'none' | 'many'> {
+  if (who.startsWith('gid://')) return (await getCustomer(client, who)) ?? 'none'
+  const q = who.includes('@') ? `email:${JSON.stringify(who)}` : `phone:${who}`
+  const r = await client.graphql<{ customers: { nodes: ShopCustomer[] } }>(
+    `query($q: String!) { customers(first: 2, query: $q) { nodes { ${CUSTOMER_FIELDS} } } }`, { q })
+  const exact = r.customers.nodes.filter(c => (who.includes('@') ? c.email?.toLowerCase() === who : c.phone === who))
+  return exact.length === 1 ? exact[0] : exact.length ? 'many' : 'none'
+}
+
+const TXN_FIELDS = `__typename amount { amount } balanceAfterTransaction { amount } createdAt event
+  origin { ... on OrderTransaction { order { name } } }
+  ... on StoreCreditAccountCreditTransaction { id expiresAt remainingAmount { amount } }
+  ... on StoreCreditAccountDebitTransaction { id }
+  ... on StoreCreditAccountDebitRevertTransaction { id }
+  ... on StoreCreditAccountExpirationTransaction { creditTransaction { id } }`
+
+/** Every transaction of a store credit account, oldest first. */
+export async function accountTransactions(client: ShopifyClient, accountGid: string): Promise<{ balance: number; txns: ShopifyTxn[] }> {
+  const txns: ShopifyTxn[] = []
+  let after: string | null = null, balance = 0
+  for (let page = 0; page < 50; page++) {
+    const r: { storeCreditAccount: { balance: { amount: string }; transactions: { nodes: ShopifyTxn[]; pageInfo: { hasNextPage: boolean; endCursor: string | null } } } | null } =
+      await client.graphql(`query($id: ID!, $after: String) { storeCreditAccount(id: $id) { balance { amount }
+        transactions(first: 100, after: $after) { nodes { ${TXN_FIELDS} } pageInfo { hasNextPage endCursor } } } }`, { id: accountGid, after })
+    if (!r.storeCreditAccount) break
+    balance = money(r.storeCreditAccount.balance.amount)
+    txns.push(...r.storeCreditAccount.transactions.nodes)
+    if (!r.storeCreditAccount.transactions.pageInfo.hasNextPage) break
+    after = r.storeCreditAccount.transactions.pageInfo.endCursor
+  }
+  return { balance, txns: txns.sort((a, b) => a.createdAt.localeCompare(b.createdAt)) }
+}
+
+type UserError = { field: string[] | null; message: string; code: string | null }
+interface MoveResult { ok: true; txnGid: string; balanceAfter: number; accountGid: string }
+
+/** Adds credit (id = customer gid: Shopify opens the INR account on the first credit) or deducts it (id = the
+ *  account). Throws when Shopify gives no answer (the write may or may not have happened); returns userErrors. */
+export async function moveCredit(client: ShopifyClient, l: { direction: Direction; amount: number; expiresOn: string | null; customerGid: string; accountGid: string | null }): Promise<MoveResult | { ok: false; error: string }> {
+  const back = `amount { amount } balanceAfterTransaction { amount } account { id }`
+  if (l.direction === 'credit') {
+    const r = await client.graphql<{ storeCreditAccountCredit: { storeCreditAccountTransaction: { id: string; balanceAfterTransaction: { amount: string }; account: { id: string } } | null; userErrors: UserError[] } }>(
+      `mutation($id: ID!, $input: StoreCreditAccountCreditInput!) { storeCreditAccountCredit(id: $id, creditInput: $input) {
+        storeCreditAccountTransaction { id ${back} } userErrors { field message code } } }`,
+      { id: l.customerGid, input: { creditAmount: { amount: l.amount.toFixed(2), currencyCode: 'INR' }, notify: false, ...(l.expiresOn ? { expiresAt: expiresAtIso(l.expiresOn) } : {}) } })
+    const p = r.storeCreditAccountCredit
+    if (p.userErrors.length || !p.storeCreditAccountTransaction) return { ok: false, error: p.userErrors.map(e => e.message).join('; ') || 'Shopify did not add the credit' }
+    const t = p.storeCreditAccountTransaction
+    return { ok: true, txnGid: t.id, balanceAfter: money(t.balanceAfterTransaction.amount), accountGid: t.account.id }
+  }
+  if (!l.accountGid) return { ok: false, error: 'This customer has no store credit to deduct' }
+  const r = await client.graphql<{ storeCreditAccountDebit: { storeCreditAccountTransaction: { id: string; balanceAfterTransaction: { amount: string }; account: { id: string } } | null; userErrors: UserError[] } }>(
+    `mutation($id: ID!, $input: StoreCreditAccountDebitInput!) { storeCreditAccountDebit(id: $id, debitInput: $input) {
+      storeCreditAccountTransaction { ... on StoreCreditAccountDebitTransaction { id } ${back} } userErrors { field message code } } }`,
+    { id: l.accountGid, input: { debitAmount: { amount: l.amount.toFixed(2), currencyCode: 'INR' } } })
+  const p = r.storeCreditAccountDebit
+  if (p.userErrors.length || !p.storeCreditAccountTransaction) return { ok: false, error: p.userErrors.map(e => e.message).join('; ') || 'Shopify did not deduct the credit' }
+  const t = p.storeCreditAccountTransaction
+  return { ok: true, txnGid: t.id, balanceAfter: money(t.balanceAfterTransaction.amount), accountGid: t.account.id }
+}
+
+// ── Ledger ────────────────────────────────────────────────────────────────────────────────────────
+
+/** Makes sure the customer has a wallet_accounts row (the ledger points at it). */
+export async function ensureAccount(c: ShopCustomer): Promise<AccountRow> {
+  const acct = inrAccount(c)
+  const row = { customer_gid: c.id, display_name: shortName(c.firstName, c.lastName, c.displayName || 'Customer'), contact_hint: contactHint(c.email, c.phone), ...(acct ? { shopify_account_gid: acct.id, balance: money(acct.balance.amount) } : {}) }
+  const { data, error } = await wdb().from('wallet_accounts').upsert(row, { onConflict: 'customer_gid' }).select().single()
+  fail('wallet_accounts upsert', error)
+  return num(data as AccountRow, 'balance', 'expiring_30d')
+}
+
+/** Reads the account's Shopify history into the ledger: links pending Lister lines to the transaction that carried
+ *  them, adds what happened in Shopify (spent at checkout, expired, reverted, credit added there) and refreshes the
+ *  balance + expiry figures. Safe to run any time. */
+export async function syncAccount(client: ShopifyClient, customerGid: string): Promise<AccountRow | null> {
+  const c = wdb()
+  const { data: acct, error } = await c.from('wallet_accounts').select('*').eq('customer_gid', customerGid).maybeSingle()
+  fail('wallet_accounts read', error)
+  if (!acct) return null
+  let accountGid: string | null = acct.shopify_account_gid
+  if (!accountGid) {
+    const cust = await getCustomer(client, customerGid)
+    accountGid = cust ? inrAccount(cust)?.id ?? null : null
+  }
+  const now = new Date().toISOString()
+  if (!accountGid) {
+    const { data } = await c.from('wallet_accounts').update({ synced_at: now }).eq('customer_gid', customerGid).select().single()
+    return data as AccountRow
+  }
+  const { balance, txns } = await accountTransactions(client, accountGid)
+  const lines = txns.map(txnLine)
+
+  const { data: known, error: e2 } = await c.from('wallet_lines').select('id,direction,amount,status,created_at,shopify_txn_gid,idempotency_key').eq('customer_gid', customerGid)
+  fail('wallet_lines read', e2)
+  const claimed = new Set<string>()
+  for (const k of known ?? []) { if (k.shopify_txn_gid) claimed.add(k.shopify_txn_gid); claimed.add(k.idempotency_key) }
+  const unclaimed = lines.filter(l => !claimed.has(l.key) && !(l.txnGid && claimed.has(l.txnGid)))
+
+  // pending Lister lines whose Shopify write went through
+  const pending = (known ?? []).filter(k => k.status !== 'synced' && !k.shopify_txn_gid)
+    .map(k => ({ id: k.id as number, direction: k.direction as Direction, amount: Number(k.amount), createdAt: k.created_at as string }))
+  const matched = matchPending(pending, unclaimed)
+  for (const [id, t] of matched) {
+    const { error: e } = await c.from('wallet_lines').update({ status: 'synced', shopify_txn_gid: t.txnGid, balance_after: t.balanceAfter, error: null, synced_at: now }).eq('id', id)
+    fail('wallet_lines link', e)
+  }
+  const used = new Set([...matched.values()].map(t => t.key))
+  const fresh = unclaimed.filter(l => !used.has(l.key)).map(l => ({
+    customer_gid: customerGid, direction: l.direction, kind: l.kind, amount: l.amount, balance_after: l.balanceAfter,
+    expires_on: l.expiresOn, reason: '', order_ref: l.orderRef, source: 'shopify', idempotency_key: l.key,
+    status: 'synced', shopify_txn_gid: l.txnGid, created_at: l.createdAt, synced_at: now,
+  }))
+  if (fresh.length) {
+    const { error: e } = await c.from('wallet_lines').upsert(fresh, { onConflict: 'idempotency_key', ignoreDuplicates: true })
+    fail('wallet_lines insert', e)
+  }
+  const exp = expirySummary(txns)
+  const { data: saved, error: e3 } = await c.from('wallet_accounts').update({
+    shopify_account_gid: accountGid, balance, expiring_30d: exp.expiring30d, next_expiry_on: exp.nextExpiryOn,
+    last_line_at: lines.at(-1)?.createdAt ?? acct.last_line_at, history_loaded_at: acct.history_loaded_at ?? now, synced_at: now,
+  }).eq('customer_gid', customerGid).select().single()
+  fail('wallet_accounts update', e3)
+  return num(saved as AccountRow, 'balance', 'expiring_30d')
+}
+
+export interface PostLine extends AdjustInput { customer: ShopCustomer; key: string; actor: string; source: 'lister' | 'bulk'; batchId?: string | null }
+
+/** Records and sends one add/deduct. Same key twice returns the first line untouched. */
+export async function postLine(client: ShopifyClient, p: PostLine): Promise<{ line: LineRow; repeated: boolean; account: AccountRow | null }> {
+  const c = wdb()
+  const { data: had } = await c.from('wallet_lines').select('*').eq('idempotency_key', p.key).maybeSingle()
+  if (had) return { line: num(had as LineRow, 'amount', 'balance_after'), repeated: true, account: null }
+  const acct = await ensureAccount(p.customer)
+  const { data: ins, error } = await c.from('wallet_lines').insert({
+    customer_gid: p.customer.id, direction: p.direction, kind: p.kind, amount: p.amount, expires_on: p.direction === 'credit' ? p.expiresOn : null,
+    reason: p.reason, order_ref: p.orderRef, team_note: p.teamNote, source: p.source, batch_id: p.batchId ?? null, actor: p.actor,
+    idempotency_key: p.key, status: 'pending',
+  }).select().single()
+  if (error?.code === '23505') { // a parallel request won the key
+    const { data } = await c.from('wallet_lines').select('*').eq('idempotency_key', p.key).single()
+    return { line: num(data as LineRow, 'amount', 'balance_after'), repeated: true, account: null }
+  }
+  fail('wallet_lines insert', error)
+  const line = await send(client, ins as LineRow, acct.shopify_account_gid)
+  const account = await syncAccount(client, p.customer.id).catch(() => null)
+  return { line, repeated: false, account }
+}
+
+async function send(client: ShopifyClient, line: LineRow, accountGid: string | null): Promise<LineRow> {
+  const c = wdb()
+  let patch: Partial<LineRow>
+  try {
+    const r = await moveCredit(client, { direction: line.direction, amount: Number(line.amount), expiresOn: line.expires_on, customerGid: line.customer_gid, accountGid })
+    patch = r.ok
+      ? { status: 'synced', shopify_txn_gid: r.txnGid, balance_after: r.balanceAfter, error: null, synced_at: new Date().toISOString() }
+      : { status: 'failed', error: r.error.slice(0, 500) }
+  } catch (e) {
+    // no answer from Shopify: it may have gone through; stays pending until syncAccount finds out
+    patch = { status: 'pending', error: `No answer from Shopify: ${(e instanceof Error ? e.message : String(e)).slice(0, 300)}` }
+  }
+  const { data, error } = await c.from('wallet_lines').update(patch).eq('id', line.id).select().single()
+  fail('wallet_lines update', error)
+  return num(data as LineRow, 'amount', 'balance_after')
+}
+
+/** "Send again" for a pending line: first asks Shopify whether it already went through. */
+export async function resendLine(client: ShopifyClient, id: number): Promise<LineRow> {
+  const c = wdb()
+  const get = async () => {
+    const { data, error } = await c.from('wallet_lines').select('*').eq('id', id).single()
+    fail('wallet_lines read', error)
+    return num(data as LineRow, 'amount', 'balance_after')
+  }
+  let line = await get()
+  if (line.status !== 'pending' || line.source === 'shopify') return line
+  const acct = await syncAccount(client, line.customer_gid)
+  line = await get()
+  if (line.status !== 'pending') return line
+  if (line.direction === 'debit' && acct && Number(line.amount) > Number(acct.balance)) {
+    const { data } = await c.from('wallet_lines').update({ status: 'failed', error: 'Balance is now lower than the deduct' }).eq('id', id).select().single()
+    return data as LineRow
+  }
+  line = await send(client, line, acct?.shopify_account_gid ?? null)
+  await syncAccount(client, line.customer_gid).catch(() => null)
+  return line
+}
+
+// ── Reads for the page ────────────────────────────────────────────────────────────────────────────
+
+export async function overview() {
+  const c = wdb()
+  const [{ data: figures, error }, { data: recent }, { data: soon }] = await Promise.all([
+    c.rpc('wallet_overview'),
+    c.from('wallet_lines').select('*').order('created_at', { ascending: false }).limit(8),
+    c.from('wallet_accounts').select('*').gt('expiring_30d', 0).order('next_expiry_on').limit(6),
+  ])
+  fail('wallet_overview', error)
+  return { figures, recent: await withNames(recent ?? []), expiring: soon ?? [] }
+}
+
+export async function listAccounts(opts: { q?: string; filter?: 'all' | 'expiring'; page?: number }) {
+  const size = 50, page = Math.max(0, opts.page ?? 0)
+  let q = wdb().from('wallet_accounts').select('*', { count: 'exact' })
+  if (opts.filter === 'expiring') q = q.gt('expiring_30d', 0).order('next_expiry_on')
+  else q = q.order('balance', { ascending: false })
+  if (opts.q?.trim()) q = q.ilike('display_name', `%${opts.q.trim().replace(/[%_]/g, '')}%`)
+  const { data, count, error } = await q.range(page * size, page * size + size - 1)
+  fail('wallet_accounts list', error)
+  return { rows: (data ?? []).map(r => num(r as AccountRow, 'balance', 'expiring_30d')), total: count ?? 0, page, size }
+}
+
+export async function listLines(opts: { customer?: string; direction?: Direction; source?: string; status?: string; batch?: string; page?: number }) {
+  const size = 50, page = Math.max(0, opts.page ?? 0)
+  let q = wdb().from('wallet_lines').select('*', { count: 'exact' }).order('created_at', { ascending: false }).order('id', { ascending: false })
+  if (opts.customer) q = q.eq('customer_gid', opts.customer)
+  if (opts.direction) q = q.eq('direction', opts.direction)
+  if (opts.source) q = q.eq('source', opts.source)
+  if (opts.status) q = q.eq('status', opts.status)
+  if (opts.batch) q = q.eq('batch_id', opts.batch)
+  const { data, count, error } = await q.range(page * size, page * size + size - 1)
+  fail('wallet_lines list', error)
+  return { rows: await withNames(data ?? []), total: count ?? 0, page, size }
+}
+
+export async function getAccount(customerGid: string) {
+  const { data, error } = await wdb().from('wallet_accounts').select('*').eq('customer_gid', customerGid).maybeSingle()
+  fail('wallet_accounts read', error)
+  return data ? num(data as AccountRow, 'balance', 'expiring_30d') : null
+}
+
+export async function getLine(id: number) {
+  const { data, error } = await wdb().from('wallet_lines').select('*').eq('id', id).maybeSingle()
+  fail('wallet_lines read', error)
+  if (!data) return null
+  return (await withNames([data]))[0]
+}
+
+/** Lines with the customer's short name and the balance before (after ∓ amount). */
+async function withNames(rows: Record<string, unknown>[]) {
+  const ids = [...new Set(rows.map(r => String(r.customer_gid)))]
+  const names = new Map<string, string>()
+  if (ids.length) {
+    const { data } = await wdb().from('wallet_accounts').select('customer_gid,display_name').in('customer_gid', ids)
+    for (const a of data ?? []) names.set(a.customer_gid, a.display_name)
+  }
+  return rows.map(r => {
+    const l = num(r as unknown as LineRow, 'amount', 'balance_after')
+    const before = l.balance_after == null ? null : money(l.balance_after - (l.direction === 'credit' ? l.amount : -l.amount))
+    return { ...l, customer_name: names.get(l.customer_gid) ?? 'Customer', balance_before: before }
+  })
+}
+
+/** Accounts the nightly refreshes: oldest sync first. */
+export async function staleAccounts(limit: number, olderThanHours = 20): Promise<string[]> {
+  const cutoff = new Date(Date.now() - olderThanHours * 3_600_000).toISOString()
+  const { data, error } = await wdb().from('wallet_accounts').select('customer_gid')
+    .or(`synced_at.is.null,synced_at.lt.${cutoff}`).order('synced_at', { ascending: true, nullsFirst: true }).limit(limit)
+  fail('wallet_accounts stale', error)
+  return (data ?? []).map(r => r.customer_gid)
+}
+
+/** Lister lines still pending after 10 minutes (the write's answer never came back). */
+export async function stalePending(limit = 50): Promise<number[]> {
+  const cutoff = new Date(Date.now() - 10 * 60_000).toISOString()
+  const { data, error } = await wdb().from('wallet_lines').select('id').eq('status', 'pending').neq('source', 'shopify').lt('created_at', cutoff).limit(limit)
+  fail('wallet_lines pending', error)
+  return (data ?? []).map(r => r.id as number)
+}
+
+export { wdb as walletDb }
