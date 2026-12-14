@@ -35,7 +35,7 @@ export async function GET(request: Request) {
   }
   try {
     return NextResponse.json({
-      ...await swatchTimeline(cursor ? new Date(cursor).toISOString() : undefined), sheetUrl: SWATCH_SHEET_URL, liveEnabled: liveSwatchWritesEnabled(),
+      ...await swatchTimeline(cursor ? new Date(cursor).toISOString() : undefined), sheetUrl: SWATCH_SHEET_URL, liveEnabled: liveSwatchWritesEnabled(), canCheck: user.role === 'admin',
     }, { headers })
   } catch {
     return NextResponse.json({ error: 'Swatch timeline unavailable' }, { status: 503, headers })

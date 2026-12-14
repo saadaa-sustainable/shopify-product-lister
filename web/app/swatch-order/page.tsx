@@ -30,7 +30,7 @@ type Run = {
   error?: string
   events: TimelineEvent[]
 }
-type Timeline = { runs: Run[]; sheetUrl: string; liveEnabled: boolean; hasMore: boolean }
+type Timeline = { runs: Run[]; sheetUrl: string; liveEnabled: boolean; canCheck?: boolean; hasMore: boolean }
 type LoadState =
   | { phase: 'loading' }
   | { phase: 'error' }
@@ -218,6 +218,26 @@ export default function SwatchOrderPage() {
   const [load, setLoad] = useState<LoadState>({ phase: 'loading' })
   const [refresh, setRefresh] = useState(0)
   const [filter, setFilter] = useState('')
+  const [checking, setChecking] = useState(false)
+  const [checkResult, setCheckResult] = useState('')
+  async function runPreviewCheck() {
+    if (checking) return
+    setChecking(true)
+    setCheckResult('')
+    try {
+      const res = await fetch('/api/swatch-order?check=1', { cache: 'no-store' })
+      const result = await res.json()
+      if (res.ok && result.status === 'checked' && result.liveEnabled === false) {
+        setCheckResult(`Checked ${result.families} colour families. ${result.planned} page updates proposed, ${result.skipped} families skipped. No Shopify changes made.`)
+      } else {
+        setCheckResult(result.stage ? `Stock check failed at: ${result.stage}. No Shopify changes made.` : 'Preview check is unavailable.')
+      }
+    } catch {
+      setCheckResult('Preview check is unavailable.')
+    } finally {
+      setChecking(false)
+    }
+  }
   const [olderState, setOlderState] = useState<'idle' | 'loading' | 'error'>('idle')
   const olderRequest = useRef<AbortController | null>(null)
 
@@ -282,6 +302,12 @@ export default function SwatchOrderPage() {
         text={<>Every day at <b>12:00 AM IST</b>, Lister checks sellable stock and ranks the swatches on linked product pages.</>}
         actions={<>
           {data && <Status tone={data.liveEnabled ? 'ok' : 'muted'}>{data.liveEnabled ? 'Shopify updates enabled' : 'Preview mode'}</Status>}
+          {data?.canCheck && !data.liveEnabled && (
+            <button type="button" className="k-btn" onClick={runPreviewCheck} disabled={checking}>
+              {checking ? 'Checking stock…' : 'Check stock without changes'}
+            </button>
+          )}
+          {checkResult && <p className="k-ps m-0" role="status">{checkResult}</p>}
           {sheet && <a className="k-btn" href={sheet} target="_blank" rel="noreferrer">Website Checklist <ExternalLink size={14} aria-hidden="true" /></a>}
         </>}
       />
