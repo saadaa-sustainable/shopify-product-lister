@@ -480,4 +480,12 @@ export async function heldJobBatches(): Promise<string[]> {
   return (data ?? []).filter(b => jobHolds(b as { status: string; finished_at: string | null })).map(b => b.id as string)
 }
 
+/** Plain words for the one-sheet-at-a-time lock: names the sheet holding it and why it is stuck. */
+export async function busyMessage(): Promise<string> {
+  const { data } = await wdb().from('wallet_batches').select('code,job_note').eq('status', 'running').limit(1).maybeSingle()
+  if (!data) return 'Another sheet is running; wait for it to finish'
+  const stuck = typeof data.job_note === 'string' && /^(Waiting|Could not)/.test(data.job_note) ? ` (${data.job_note.replace(/[.;].*$/, '')})` : ''
+  return `${data.code} is still running${stuck}. Stop it from Run history, or wait for it to finish`
+}
+
 export { wdb as walletDb }
