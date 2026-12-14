@@ -3,7 +3,7 @@ import { after } from 'next/server'
 import type { ShopifyClient } from '@/lib/shopify-client'
 import { requireListerDb } from '@/lib/lister-db'
 import {
-  HISTORY_KEY, HISTORY_NS, contactHint, expiresAtIso, expirySummary, fmtPhone, historyLine, isCustomerId, mergeHistory, matchPending, money, shortName, txnLine,
+  HISTORY_KEY, HISTORY_NS, contactHint, jobHolds, expiresAtIso, expirySummary, fmtPhone, historyLine, isCustomerId, mergeHistory, matchPending, money, shortName, txnLine,
   type AdjustInput, type Direction, type ShopifyTxn,
 } from '@/lib/wallet-rules'
 
@@ -350,6 +350,8 @@ export async function resendLine(client: ShopifyClient, id: number): Promise<Lin
   }
   let line = await get()
   if (line.status !== 'pending' || line.source === 'shopify') return line
+  // a Shopify bulk job may still carry this line: sending it now could credit the customer twice
+  if (line.batch_id && (await heldJobBatches()).includes(line.batch_id)) return line
   const acct = await syncAccount(client, line.customer_gid)
   line = await get()
   if (line.status !== 'pending') return line
@@ -462,9 +464,20 @@ export async function staleAccounts(limit: number, olderThanHours = 20): Promise
 /** Lister lines still pending after 10 minutes (the write's answer never came back). */
 export async function stalePending(limit = 50): Promise<number[]> {
   const cutoff = new Date(Date.now() - 10 * 60_000).toISOString()
-  const { data, error } = await wdb().from('wallet_lines').select('id').eq('status', 'pending').neq('source', 'shopify').lt('created_at', cutoff).limit(limit)
+  const held = await heldJobBatches()
+  let q = wdb().from('wallet_lines').select('id').eq('status', 'pending').neq('source', 'shopify').lt('created_at', cutoff)
+  if (held.length) q = q.or(`batch_id.is.null,batch_id.not.in.(${held.join(',')})`) // plain not.in would drop single lines (null batch)
+  const { data, error } = await q.limit(limit)
   fail('wallet_lines pending', error)
   return (data ?? []).map(r => r.id as number)
+}
+
+/** Bulk-job sheets whose pending lines must not be sent again yet: the job has not finished its credit/debit steps,
+ *  or it stopped there less than 24 h ago (a Shopify bulk operation may run up to 24 h after it was started). */
+export async function heldJobBatches(): Promise<string[]> {
+  const { data, error } = await wdb().from('wallet_batches').select('id,status,job_stage,finished_at').eq('mode', 'job').in('job_stage', ['resolve', 'lines', 'credit', 'debit'])
+  fail('wallet_batches read', error)
+  return (data ?? []).filter(b => jobHolds(b as { status: string; finished_at: string | null })).map(b => b.id as string)
 }
 
 export { wdb as walletDb }
