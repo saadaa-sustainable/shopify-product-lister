@@ -12,8 +12,10 @@ export interface BatchRow {
   id: string; code: string; file_name: string; rows_total: number; rows_ready: number; rows_to_fix: number; amount_total: number
   status: 'checked' | 'running' | 'done' | 'failed' | 'cancelled'; rows_done: number; rows_failed: number
   created_by: string; confirmed_by: string | null; started_at: string | null; finished_at: string | null; created_at: string
-  mode?: 'rows' | 'job'; job_stage?: string | null; job_note?: string | null
+  mode?: 'rows' | 'job'; job_stage?: string | null; job_note?: string | null; job_done?: number | null; job_total?: number | null
 }
+
+export interface BatchSummary { customers: number; adds: number; add_amount: number; deducts: number; deduct_amount: number }
 
 export async function createBatch(fileName: string, csv: string, actor: string): Promise<{ batch: BatchRow } | { error: string }> {
   const r = checkSheet(csv)
@@ -47,12 +49,13 @@ export async function listBatches(): Promise<BatchRow[]> {
 
 export async function getBatch(id: string) {
   const c = walletDb()
-  const [{ data: batch, error }, { data: problems }] = await Promise.all([
+  const [{ data: batch, error }, { data: problems }, { data: summary }] = await Promise.all([
     c.from('wallet_batches').select('*').eq('id', id).maybeSingle(),
     c.from('wallet_batch_rows').select('row_no,raw,problem,check_state,line_id').eq('batch_id', id).not('problem', 'is', null).order('row_no').limit(200),
+    c.rpc('wallet_batch_summary', { p_batch: id }), // null before the migration: the page falls back to row counts
   ])
   fail('wallet_batches read', error)
-  return batch ? { batch: batch as BatchRow, problems: problems ?? [] } : null
+  return batch ? { batch: batch as BatchRow, problems: problems ?? [], summary: (summary as BatchSummary | null) ?? null } : null
 }
 
 /** Runs ready rows for up to `budgetMs`, then returns; call again until status is done. */

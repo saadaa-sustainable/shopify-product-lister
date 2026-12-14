@@ -239,13 +239,21 @@ async function claim(c: Db, b: JobBatch, patch: Record<string, unknown>): Promis
   return !!data?.length
 }
 
+/** Plain words for a failed start. Shopify asks each app to switch on bulk writes (and again after 31 idle days). */
+export function startError(e: unknown): string {
+  const m = e instanceof Error ? e.message : String(e)
+  if (/Access denied for bulkOperationRunMutation/i.test(m)) return 'Waiting for Shopify: bulk writes are off for the Lister app. Turn on Bulk mutations in the Dev Dashboard (Apps → Lister → Settings → Access requests); the job carries on by itself within 5 minutes'
+  if (/Access denied for bulkOperationRunQuery/i.test(m)) return 'Waiting for Shopify: bulk reads are off for the Lister app. Turn on Bulk queries in the Dev Dashboard (Apps → Lister → Settings → Access requests); the job carries on by itself within 5 minutes'
+  return `Could not start: ${m.slice(0, 200)}`
+}
+
 /** Starts a Shopify bulk operation under a lock, so two callers never start the same credit twice. */
-async function startLocked(c: Db, client: ShopifyClient, b: JobBatch, type: 'QUERY' | 'MUTATION', start: () => Promise<{ id: string } | { busy: string }>, note: string): Promise<boolean> {
+async function startLocked(c: Db, client: ShopifyClient, b: JobBatch, type: 'QUERY' | 'MUTATION', start: () => Promise<{ id: string } | { busy: string }>, note: string, total: number | null = null): Promise<boolean> {
   const at = Date.now()
   if (!(await claim(c, b, { job_op: `lock:${at}` }))) return false
   try {
     const s = await start()
-    await save(c, b.id, 'id' in s ? { job_op: s.id, job_note: note } : { job_op: null, job_note: `Waiting: ${s.busy}` })
+    await save(c, b.id, 'id' in s ? { job_op: s.id, job_note: note, job_done: 0, job_total: total } : { job_op: null, job_note: `Waiting: ${s.busy}` })
   } catch (e) {
     // No answer: Shopify may still have started it. Adopt a bulk operation of this type created since the lock, so a
     // retry never starts the same credits twice; otherwise nothing started and the next call tries again.
@@ -253,7 +261,7 @@ async function startLocked(c: Db, client: ShopifyClient, b: JobBatch, type: 'QUE
       `query($t: BulkOperationType!) { currentBulkOperation(type: $t) { id createdAt } }`, { t: type }).catch(() => null)
     const op = cur?.currentBulkOperation
     if (op && Date.parse(op.createdAt) >= at - 5000) await save(c, b.id, { job_op: op.id, job_note: note })
-    else if (cur) await save(c, b.id, { job_op: null, job_note: `Could not start: ${(e instanceof Error ? e.message : String(e)).slice(0, 200)}` })
+    else if (cur) await save(c, b.id, { job_op: null, job_note: startError(e) })
     // Shopify unreachable for the check too: the lock stays; after 15 minutes the job stops and asks for a check
   }
   return false
@@ -261,7 +269,7 @@ async function startLocked(c: Db, client: ShopifyClient, b: JobBatch, type: 'QUE
 
 /** One step of the current stage; true when the job moved on (so the caller can go straight to the next). */
 async function step(client: ShopifyClient, c: Db, b: JobBatch): Promise<boolean> {
-  const next = (stage: Stage, note: string) => claim(c, b, { job_stage: stage, job_op: null, job_note: note })
+  const next = (stage: Stage, note: string) => claim(c, b, { job_stage: stage, job_op: null, job_note: note, job_done: null, job_total: null })
 
   // another caller is starting a bulk operation right now
   if (b.job_op?.startsWith('lock:')) {
@@ -280,7 +288,7 @@ async function step(client: ShopifyClient, c: Db, b: JobBatch): Promise<boolean>
       return false
     }
     if (['CREATED', 'RUNNING', 'CANCELING'].includes(op.status)) {
-      await save(c, b.id, { job_note: `Shopify is working: ${Number(op.objectCount).toLocaleString('en-IN')} done` })
+      await save(c, b.id, { job_done: Number(op.objectCount) || 0 })
       return false
     }
     if (b.job_stage === 'resolve' && op.status !== 'COMPLETED') {
@@ -327,7 +335,7 @@ async function step(client: ShopifyClient, c: Db, b: JobBatch): Promise<boolean>
           q => q.eq('batch_id', b.id).eq('direction', dir).not('line_id', 'is', null), 'job_seq')
         if (!rows.length) return next(after, `No ${dir === 'credit' ? 'adds' : 'deducts'} in this sheet`)
         return startLocked(c, client, b, 'MUTATION', () => startMutation(client, dir === 'credit' ? CREDIT_MUTATION : DEBIT_MUTATION, rows.map(r => mutationLine(dir, r)).join('\n')),
-          `Shopify is ${dir === 'credit' ? 'adding' : 'deducting'} ${rows.length.toLocaleString('en-IN')} lines`)
+          `Shopify is ${dir === 'credit' ? 'adding' : 'deducting'} ${rows.length.toLocaleString('en-IN')} lines`, rows.length)
       }
       const results: Applied[] = []
       const file = op.url ?? op.partialDataUrl
@@ -350,7 +358,7 @@ async function step(client: ShopifyClient, c: Db, b: JobBatch): Promise<boolean>
         const values = historyValues(new Map(priors.map(p => [p.customer_gid, p.prior_log])), lines.map(l => ({ ...l, amount: Number(l.amount), balance_after: l.balance_after == null ? null : Number(l.balance_after) })))
         if (!values.size) return finish(c, b, 'Done')
         const jsonl = [...values].map(([ownerId, value]) => JSON.stringify({ m: [{ ownerId, namespace: HISTORY_NS, key: HISTORY_KEY, type: 'multi_line_text_field', value }] })).join('\n')
-        return startLocked(c, client, b, 'MUTATION', () => startMutation(client, HISTORY_MUTATION, jsonl), `Writing the history on ${values.size.toLocaleString('en-IN')} customer pages`)
+        return startLocked(c, client, b, 'MUTATION', () => startMutation(client, HISTORY_MUTATION, jsonl), `Writing the history on ${values.size.toLocaleString('en-IN')} customer pages`, values.size)
       }
       return finish(c, b, op.status === 'COMPLETED' ? 'Done' : `Done; customer-page history ${op.status.toLowerCase()}`)
     }

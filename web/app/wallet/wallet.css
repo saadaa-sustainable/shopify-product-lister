@@ -278,3 +278,8 @@
 }
 @media (prefers-reduced-motion: reduce) { .wl-dot.pulse, .wl-pop, .wl-skel { animation: none; } }
 .wl > .wl-steps { flex: none; }
+.wl-work { display: flex; flex-direction: column; gap: 10px; min-width: 0; }
+.wl-work-top { display: flex; align-items: baseline; justify-content: space-between; gap: 12px; font-size: 14px; color: var(--k-ink-3); min-width: 0; }
+.wl-work-top b { font-size: 22px; font-weight: 600; color: var(--k-ink); font-variant-numeric: tabular-nums; flex: none; }
+.wl-work .wl-progress span { transition: width .12s linear, background-color .3s; }
+.wl-dlg .wl-work .wl-progress span { transition: background-color .3s; } /* the creep moves every frame; a width transition would lag it */
