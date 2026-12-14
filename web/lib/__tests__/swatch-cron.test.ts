@@ -1,10 +1,11 @@
 import { GET } from '@/app/api/cron/swatch-order/route'
-import { runSwatchOrder } from '@/lib/swatch-job'
+import { checkSwatchOrder, runSwatchOrder } from '@/lib/swatch-job'
 import { istTimestamp, liveSwatchWritesEnabled } from '@/lib/swatch-timeline'
 
-jest.mock('@/lib/swatch-job', () => ({ runSwatchOrder: jest.fn() }))
+jest.mock('@/lib/swatch-job', () => ({ checkSwatchOrder: jest.fn(), runSwatchOrder: jest.fn() }))
 
 const run = jest.mocked(runSwatchOrder)
+const check = jest.mocked(checkSwatchOrder)
 const original = { secret: process.env.CRON_SECRET, live: process.env.SWATCH_ORDER_LIVE, vercel: process.env.VERCEL_ENV }
 const req = (headers: HeadersInit = {}) => new Request('https://lister.test/api/cron/swatch-order', { headers })
 
@@ -15,6 +16,7 @@ function env(name: string, value?: string) {
 
 beforeEach(() => {
   run.mockReset()
+  check.mockReset()
   process.env.CRON_SECRET = 'isolated-test-secret'
   run.mockResolvedValue({ status: 'already-recorded' })
 })
@@ -57,4 +59,24 @@ it('enables live Shopify writes only on an explicitly enabled production deploym
   expect(liveSwatchWritesEnabled()).toBe(true)
   env('SWATCH_ORDER_LIVE')
   expect(liveSwatchWritesEnabled()).toBe(false)
+})
+
+it('invokes only the read-only check when explicitly selected', async () => {
+  check.mockResolvedValue({ status: 'checked', families: 4, planned: 3, skipped: 1 })
+  const response = await GET(new Request('https://lister.test/api/cron/swatch-order?check=1', {
+    headers: { authorization: 'Bearer isolated-test-secret' },
+  }))
+  expect(response.status).toBe(200)
+  expect(await response.json()).toEqual({ status: 'checked', families: 4, planned: 3, skipped: 1 })
+  expect(check).toHaveBeenCalledTimes(1)
+  expect(run).not.toHaveBeenCalled()
+})
+
+it('rejects an invalid check flag rather than running the live job', async () => {
+  const response = await GET(new Request('https://lister.test/api/cron/swatch-order?check=0', {
+    headers: { authorization: 'Bearer isolated-test-secret' },
+  }))
+  expect(response.status).toBe(400)
+  expect(check).not.toHaveBeenCalled()
+  expect(run).not.toHaveBeenCalled()
 })

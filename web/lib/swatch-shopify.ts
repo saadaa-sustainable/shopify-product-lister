@@ -1,7 +1,7 @@
 import 'server-only'
 
 import { isAbHidden } from './ab-copy'
-import { clientFromEnv, type ShopifyClient } from './shopify-client'
+import { clientFromEnv, ShopifyClient } from './shopify-client'
 import { swatchStockTargets, type SwatchFamily, type SwatchProduct, type SwatchStock } from './swatch-rank'
 
 const STORE = 'saadaa-design.myshopify.com'
@@ -10,6 +10,8 @@ const SWATCH_FIELD = 'swatches: metafield(namespace: "custom", key: "product_var
 const PRODUCT_ID = /^gid:\/\/shopify\/Product\/[1-9][0-9]*$/
 const SWATCH_TEMPLATES = new Set(['pdp-v2', 'yt-combo-bundle-template'])
 const RETRY_LIMIT = 3
+// Variant-level publication is not available on the Lister's legacy Admin API.
+const CLONE_ADMIN_VERSION = '2026-10'
 
 type Updates = SwatchFamily['updates']
 type FamilyState = 'before' | 'after' | 'drift'
@@ -50,9 +52,12 @@ interface Variant {
 interface StorefrontVariant extends Variant { quantityAvailable: number | null }
 interface CloneVariant extends Variant { sellableOnlineQuantity: number; publishedOnPublication: boolean }
 
-function saadaaClient(): ShopifyClient {
+function saadaaClient(version?: string): ShopifyClient {
   if (process.env.SHOPIFY_STORE !== STORE) throw new Error('Swatch order requires the SAADAA Shopify store.')
-  return clientFromEnv()
+  if (!version) return clientFromEnv()
+  const token = process.env.SHOPIFY_ACCESS_TOKEN
+  if (!token) throw new Error('Shopify Admin access is not configured.')
+  return new ShopifyClient(STORE, token, version)
 }
 
 function chunks<T>(items: T[], size: number): T[][] {
@@ -271,20 +276,39 @@ async function readAbStock(client: ShopifyClient, targets: SwatchProduct[], stoc
   }
 }
 
+export class SwatchReadError extends Error {
+  constructor(readonly stage: 'configuration' | 'admin-catalogue' | 'storefront-stock' | 'online-store-clone-stock', cause?: unknown) {
+    super(`Swatch stock check failed: ${stage}.`, { cause })
+    this.name = 'SwatchReadError'
+  }
+}
+
 export async function readSwatchCatalogue(): Promise<{ products: SwatchProduct[]; stock: Map<string, SwatchStock> }> {
-  const client = saadaaClient()
   const token = process.env.SHOPIFY_STOREFRONT_TOKEN
-  if (!token) throw new Error('SHOPIFY_STOREFRONT_TOKEN is required to read sellable swatch stock.')
-  const nodes = await productNodes(client)
+  if (!token || !process.env.SHOPIFY_ACCESS_TOKEN || process.env.SHOPIFY_STORE !== STORE) {
+    throw new SwatchReadError('configuration')
+  }
+  const nodes = await productNodes(saadaaClient()).catch(error => {
+    throw new SwatchReadError('admin-catalogue', error)
+  })
   const products = [...nodes.values()].map(swatchProduct)
   const targets = swatchStockTargets(products).filter(product => nodes.get(product.id)?.options.length === 1)
   const stock = new Map<string, SwatchStock>()
   const absent: SwatchProduct[] = []
   // Bound in-flight Storefront queries to match the catalogue-verified inventory scan.
-  for (const group of chunks(chunks(targets, 20), 4)) {
-    absent.push(...(await Promise.all(group.map(batch => readStockBatch(token, batch, stock)))).flat())
+  try {
+    for (const group of chunks(chunks(targets, 20), 4)) {
+      absent.push(...(await Promise.all(group.map(batch => readStockBatch(token, batch, stock)))).flat())
+    }
+  } catch (error) {
+    throw new SwatchReadError('storefront-stock', error)
   }
-  await readAbStock(client, absent.filter(product => product.handle.endsWith('-2') && isAbHidden(nodes.get(product.id)?.tags)), stock)
+  const clones = absent.filter(product => product.handle.endsWith('-2') && isAbHidden(nodes.get(product.id)?.tags))
+  if (clones.length) {
+    await readAbStock(saadaaClient(CLONE_ADMIN_VERSION), clones, stock).catch(error => {
+      throw new SwatchReadError('online-store-clone-stock', error)
+    })
+  }
   return { products, stock }
 }
 
