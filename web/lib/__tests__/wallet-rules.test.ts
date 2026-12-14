@@ -124,8 +124,10 @@ describe('Shopify transactions', () => {
 })
 
 describe('contactHint', () => {
-  it('masks phone and email', () => {
-    expect(contactHint('anita.sharma@gmail.com', '+919876543412')).toBe('+91 98•••••412 · ani•••@gmail.com')
+  it('shows phone and email in full', () => {
+    expect(contactHint('anita.sharma@gmail.com', '+919876543412')).toBe('anita.sharma@gmail.com | +91 9876543412')
+    expect(contactHint(null, '+1 415 555 0100')).toBe('+1 415 555 0100')
+    expect(contactHint(null, '09166993949')).toBe('+91 9166993949')
     expect(contactHint(null, null)).toBe('')
   })
 })

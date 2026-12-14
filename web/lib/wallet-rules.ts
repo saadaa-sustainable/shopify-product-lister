@@ -264,16 +264,16 @@ export function matchPending(pending: { id: number; direction: Direction; amount
 export const shortName = (first?: string | null, last?: string | null, fallback = 'Customer') =>
   [first?.trim(), last?.trim()?.[0]].filter(Boolean).join(' ') || fallback
 
-/** "+91 98•••••412 · ani•••@gmail.com" */
+/** "+91 9876543412" for Indian numbers (10 digits, or with 91 / 0 in front); anything else as typed. */
+export function fmtPhone(phone?: string | null): string {
+  const all = phone?.replace(/\D/g, '') ?? ''
+  const d = all.length === 12 && all.startsWith('91') ? all.slice(2) : all.length === 10 || (all.length === 11 && all.startsWith('0')) ? all.slice(-10) : ''
+  return d ? `+91 ${d}` : phone?.trim() ?? ''
+}
+
+/** "anita.sharma@gmail.com | +91 9876543412": shown in full (admin-only screens; owner asked for no masking, 14 Dec 2026). */
 export function contactHint(email?: string | null, phone?: string | null): string {
-  const parts: string[] = []
-  const d = phone?.replace(/\D/g, '').slice(-10)
-  if (d && d.length === 10) parts.push(`+91 ${d.slice(0, 2)}•••••${d.slice(7)}`)
-  if (email?.includes('@')) {
-    const [u, dom] = email.split('@')
-    parts.push(`${u.slice(0, 3)}•••@${dom}`)
-  }
-  return parts.join(' · ')
+  return [email?.includes('@') ? email.trim() : '', fmtPhone(phone)].filter(Boolean).join(' | ')
 }
 
 export const lineCode = (id: number | string) => `WL-${id}`

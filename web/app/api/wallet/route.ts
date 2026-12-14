@@ -4,7 +4,7 @@ import { getSessionUser } from '@/lib/auth'
 import { logChange } from '@/lib/change-log'
 import { listerDbEnabled } from '@/lib/lister-db'
 import {
-  customerCard, getAccount, getCustomer, getLine, listAccounts, listLines, overview, postLine, resendLine, searchCustomers, syncAccount,
+  accountsFor, customerCard, getAccount, getCustomer, getLine, listAccounts, listLines, overview, postLine, resendLine, searchCustomers, syncAccount,
 } from '@/lib/wallet'
 import { checkAdjust, KIND_LABEL, lineCode } from '@/lib/wallet-rules'
 
@@ -19,20 +19,21 @@ export const dynamic = 'force-dynamic'
  *       — WRITES Shopify store credit; { action: 'resend', id } — send a pending line again (checks Shopify first);
  *       { action: 'sync', customerId } — reread one customer's Shopify history. */
 
-async function admin() {
+async function admin(needsDb = true) {
   const user = await getSessionUser()
   if (!user) return { res: NextResponse.json({ error: 'Unauthorized' }, { status: 401 }) }
   if (user.role !== 'admin') return { res: NextResponse.json({ error: 'Forbidden' }, { status: 403 }) }
-  if (!listerDbEnabled()) return { res: NextResponse.json({ error: 'The Lister database is not configured' }, { status: 503 }) }
+  if (needsDb && !listerDbEnabled()) return { res: NextResponse.json({ error: 'The Lister database is not configured' }, { status: 503 }) }
   return { user }
 }
 const err = (e: unknown, status = 500) => NextResponse.json({ error: e instanceof Error ? e.message : String(e) }, { status })
 const gid = (s: string | null) => (s && /^gid:\/\/shopify\/Customer\/\d+$/.test(s) ? s : s && /^\d+$/.test(s) ? `gid://shopify/Customer/${s}` : null)
 
 export async function GET(req: NextRequest) {
-  const a = await admin()
-  if (a.res) return a.res
   const p = req.nextUrl.searchParams
+  // Customer search only needs Shopify; wallet rows are a bonus, so it works even if the wallet store is down.
+  const a = await admin(p.get('view') !== 'search')
+  if (a.res) return a.res
   const page = Number(p.get('page') ?? 0) || 0
   try {
     switch (p.get('view') ?? 'overview') {
@@ -43,6 +44,7 @@ export async function GET(req: NextRequest) {
         return NextResponse.json(await listLines({
           customer: gid(p.get('customer')) ?? undefined, direction: d === 'credit' || d === 'debit' ? d : undefined,
           source: p.get('source') ?? undefined, status: p.get('status') ?? undefined, batch: p.get('batch') ?? undefined, page,
+          q: p.get('q') ?? undefined, days: Number(p.get('days')) || undefined,
         }))
       }
       case 'customer': {
@@ -59,7 +61,12 @@ export async function GET(req: NextRequest) {
       case 'search': {
         const q = (p.get('q') ?? '').trim()
         if (q.length < 2) return NextResponse.json({ customers: [] })
-        return NextResponse.json({ customers: (await searchCustomers(clientFromEnv(), q)).map(customerCard) })
+        const cards = (await searchCustomers(clientFromEnv(), q)).map(customerCard)
+        const acc = listerDbEnabled() ? await accountsFor(cards.map(c => c.id)).catch(() => new Map()) : new Map()
+        return NextResponse.json({ customers: cards.map(c => {
+          const a = acc.get(c.id)
+          return { ...c, expiring_30d: a?.expiring_30d ?? 0, next_expiry_on: a?.next_expiry_on ?? null, last_line_at: a?.last_line_at ?? null }
+        }) })
       }
       default: return err('Unknown view', 400)
     }

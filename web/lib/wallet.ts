@@ -2,7 +2,7 @@ import type { SupabaseClient } from '@supabase/supabase-js'
 import type { ShopifyClient } from '@/lib/shopify-client'
 import { requireListerDb } from '@/lib/lister-db'
 import {
-  contactHint, expiresAtIso, expirySummary, isCustomerId, matchPending, money, shortName, txnLine,
+  contactHint, expiresAtIso, expirySummary, fmtPhone, isCustomerId, matchPending, money, shortName, txnLine,
   type AdjustInput, type Direction, type ShopifyTxn,
 } from '@/lib/wallet-rules'
 
@@ -52,9 +52,10 @@ export interface ShopCustomer {
 }
 const inrAccount = (c: ShopCustomer) => c.storeCreditAccounts.nodes.find(a => a.balance.currencyCode === 'INR') ?? null
 
-/** What the search list shows: no full email or phone leaves the server. */
+/** What the search list and picker show: full contacts (admin-only screen). */
 export const customerCard = (c: ShopCustomer) => ({
   id: c.id, name: c.displayName || shortName(c.firstName, c.lastName), contact: contactHint(c.email, c.phone),
+  email: c.email?.trim() || '', phone: fmtPhone(c.phone),
   orders: Number(c.numberOfOrders ?? 0), balance: money(inrAccount(c)?.balance.amount),
 })
 
@@ -65,11 +66,14 @@ export async function searchCustomers(client: ShopifyClient, q: string): Promise
     const c = await getCustomer(client, t.startsWith('gid:') ? t : `gid://shopify/Customer/${t}`)
     return c ? [c] : []
   }
-  const digits = t.replace(/\D/g, '')
-  const query = /^\+?[\d\s-]{10,}$/.test(t) ? `phone:*${digits.slice(-10)}` : t
-  const r = await client.graphql<{ customers: { nodes: ShopCustomer[] } }>(
-    `query($q: String!) { customers(first: 8, query: $q) { nodes { ${CUSTOMER_FIELDS} } } }`, { q: query })
-  return r.customers.nodes
+  const run = async (query: string) => (await client.graphql<{ customers: { nodes: ShopCustomer[] } }>(
+    `query($q: String!) { customers(first: 8, query: $q, sortKey: RELEVANCE) { nodes { ${CUSTOMER_FIELDS} } } }`, { q: query })).customers.nodes
+  if (/^\+?[\d\s-]{10,}$/.test(t)) return run(`phone:*${t.replace(/\D/g, '').slice(-10)}`)
+  if (t.includes('@')) return run(`email:${JSON.stringify(t)}`)
+  // Names: every word must start a first name, last name or email ("bharg" finds Bhargava). Fall back to Shopify's own search.
+  const words = t.toLowerCase().split(/\s+/).map(w => w.replace(/[^\p{L}\p{N}._-]/gu, '')).filter(Boolean)
+  const hits = words.length ? await run(words.map(w => `(first_name:${w}* OR last_name:${w}* OR email:${w}*)`).join(' AND ')) : []
+  return hits.length ? hits : run(t)
 }
 
 export async function getCustomer(client: ShopifyClient, id: string): Promise<ShopCustomer | null> {
@@ -270,13 +274,25 @@ export async function resendLine(client: ShopifyClient, id: number): Promise<Lin
 
 export async function overview() {
   const c = wdb()
-  const [{ data: figures, error }, { data: recent }, { data: soon }] = await Promise.all([
+  const [{ data: figures, error }, { data: recent }, { data: top }, { data: waiting }] = await Promise.all([
     c.rpc('wallet_overview'),
-    c.from('wallet_lines').select('*').order('created_at', { ascending: false }).limit(8),
-    c.from('wallet_accounts').select('*').gt('expiring_30d', 0).order('next_expiry_on').limit(6),
+    c.from('wallet_lines').select('*').order('created_at', { ascending: false }).limit(5),
+    c.from('wallet_accounts').select('customer_gid,display_name,balance').gt('balance', 0).order('balance', { ascending: false }).limit(4),
+    c.from('wallet_lines').select('*').neq('status', 'synced').order('created_at', { ascending: false }).limit(1),
   ])
   fail('wallet_overview', error)
-  return { figures, recent: await withNames(recent ?? []), expiring: soon ?? [] }
+  return {
+    figures, recent: await withNames(recent ?? []), waiting: (await withNames(waiting ?? []))[0] ?? null,
+    top: (top ?? []).map(a => ({ customer_gid: a.customer_gid, display_name: a.display_name, balance: Number(a.balance) })),
+  }
+}
+
+/** Wallet rows for Shopify search hits, so a search shows expiry and last change too. */
+export async function accountsFor(gids: string[]) {
+  if (!gids.length) return new Map<string, AccountRow>()
+  const { data, error } = await wdb().from('wallet_accounts').select('*').in('customer_gid', gids)
+  fail('wallet_accounts for', error)
+  return new Map((data ?? []).map(r => [r.customer_gid as string, num(r as AccountRow, 'balance', 'expiring_30d')]))
 }
 
 export async function listAccounts(opts: { q?: string; filter?: 'all' | 'expiring'; page?: number }) {
@@ -290,9 +306,20 @@ export async function listAccounts(opts: { q?: string; filter?: 'all' | 'expirin
   return { rows: (data ?? []).map(r => num(r as AccountRow, 'balance', 'expiring_30d')), total: count ?? 0, page, size }
 }
 
-export async function listLines(opts: { customer?: string; direction?: Direction; source?: string; status?: string; batch?: string; page?: number }) {
+export async function listLines(opts: { customer?: string; direction?: Direction; source?: string; status?: string; batch?: string; page?: number; q?: string; days?: number }) {
   const size = 50, page = Math.max(0, opts.page ?? 0)
   let q = wdb().from('wallet_lines').select('*', { count: 'exact' }).order('created_at', { ascending: false }).order('id', { ascending: false })
+  if (opts.days) q = q.gte('created_at', new Date(Date.now() - opts.days * 86_400_000).toISOString())
+  const term = opts.q?.trim().replace(/[%_,()*"\\:]/g, '').slice(0, 60)
+  if (term) {
+    // Customer name (wallet rows), order number, reason or sheet code.
+    const { data: who } = await wdb().from('wallet_accounts').select('customer_gid').ilike('display_name', `%${term}%`).limit(200)
+    const { data: sheet } = await wdb().from('wallet_batches').select('id').ilike('code', `%${term}%`).limit(20)
+    const ors = [`reason.ilike.%${term}%`, `order_ref.ilike.%${term.replace(/^#/, '')}%`]
+    if (who?.length) ors.push(`customer_gid.in.(${who.map(w => `"${w.customer_gid}"`).join(',')})`)
+    if (sheet?.length) ors.push(`batch_id.in.(${sheet.map(b => b.id).join(',')})`)
+    q = q.or(ors.join(','))
+  }
   if (opts.customer) q = q.eq('customer_gid', opts.customer)
   if (opts.direction) q = q.eq('direction', opts.direction)
   if (opts.source) q = q.eq('source', opts.source)
@@ -319,15 +346,15 @@ export async function getLine(id: number) {
 /** Lines with the customer's short name and the balance before (after ∓ amount). */
 async function withNames(rows: Record<string, unknown>[]) {
   const ids = [...new Set(rows.map(r => String(r.customer_gid)))]
-  const names = new Map<string, string>()
+  const names = new Map<string, string>(), contacts = new Map<string, string>()
   if (ids.length) {
-    const { data } = await wdb().from('wallet_accounts').select('customer_gid,display_name').in('customer_gid', ids)
-    for (const a of data ?? []) names.set(a.customer_gid, a.display_name)
+    const { data } = await wdb().from('wallet_accounts').select('customer_gid,display_name,contact_hint').in('customer_gid', ids)
+    for (const a of data ?? []) { names.set(a.customer_gid, a.display_name); contacts.set(a.customer_gid, a.contact_hint ?? '') }
   }
   return rows.map(r => {
     const l = num(r as unknown as LineRow, 'amount', 'balance_after')
     const before = l.balance_after == null ? null : money(l.balance_after - (l.direction === 'credit' ? l.amount : -l.amount))
-    return { ...l, customer_name: names.get(l.customer_gid) ?? 'Customer', balance_before: before }
+    return { ...l, customer_name: names.get(l.customer_gid) ?? 'Customer', customer_contact: contacts.get(l.customer_gid) ?? '', balance_before: before }
   })
 }
 
