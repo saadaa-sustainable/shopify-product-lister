@@ -4,7 +4,7 @@ import { getSessionUser } from '@/lib/auth'
 import { logChange } from '@/lib/change-log'
 import { listerDbEnabled } from '@/lib/lister-db'
 import {
-  accountsFor, customerCard, getAccount, getCustomer, getLine, listAccounts, listLines, overview, postLine, resendLine, searchCustomers, syncAccount,
+  accountsFor, customerCard, getAccount, getCustomer, getLine, listAccounts, later, listLines, overview, postLine, resendLine, searchCustomers, syncAccount,
 } from '@/lib/wallet'
 import { checkAdjust, KIND_LABEL, lineCode } from '@/lib/wallet-rules'
 
@@ -98,18 +98,24 @@ export async function POST(req: NextRequest) {
     if (!id) return err('Pick a customer', 400)
     if (!/^[\w:-]{8,80}$/.test(key)) return err('Missing request key', 400)
     if (body.confirm !== true) return err('Adding or deducting store credit needs confirming', 400)
+    const t0 = Date.now()
     const customer = await getCustomer(client, id)
     if (!customer) return err('No such Shopify customer', 404)
+    const t1 = Date.now()
     const live = customerCard(customer).balance
     const v = checkAdjust(body, live)
     if ('error' in v) return err(v.error, 400)
-    const r = await postLine(client, { ...v.value, customer, key, actor: user.email, source: 'lister' })
+    const r = await postLine(client, { ...v.value, customer, key, actor: user.email, source: 'lister', defer: true })
+    const t2 = Date.now()
     if (!r.repeated) {
       const l = v.value
-      await logChange(user.name, user.role, l.direction === 'credit' ? 'Store credit added' : 'Store credit deducted',
+      later(() => logChange(user.name, user.role, l.direction === 'credit' ? 'Store credit added' : 'Store credit deducted',
         `${lineCode(r.line.id)} ${l.direction === 'credit' ? '+' : '−'}₹${l.amount} ${KIND_LABEL[l.kind]} for ${customerCard(customer).name} (${id.split('/').pop()}) — ${l.reason}${l.orderRef ? ` · ${l.orderRef}` : ''}${l.expiresOn ? ` · expires ${l.expiresOn}` : ''} · ${r.line.status}`,
-        { entryType: 'Change', db: { before: { balance: live }, after: { balance: r.account?.balance ?? r.line.balance_after, line: r.line.id, status: r.line.status } } })
+        { entryType: 'Change', db: { before: { balance: live }, after: { balance: r.line.balance_after, line: r.line.id, status: r.line.status } } }))
     }
-    return NextResponse.json({ line: r.line, account: r.account, repeated: r.repeated }, { status: r.line.status === 'failed' ? 422 : 200 })
+    // Server-Timing: shopify-customer = reading the customer, move = ledger + Shopify credit/debit; the history line,
+    // account refresh and change log run after this answer.
+    return NextResponse.json({ line: r.line, account: r.account, repeated: r.repeated }, { status: r.line.status === 'failed' ? 422 : 200,
+      headers: { 'Server-Timing': `customer;dur=${t1 - t0}, move;dur=${t2 - t1}` } })
   } catch (e) { return err(e) }
 }
