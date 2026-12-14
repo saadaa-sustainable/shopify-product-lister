@@ -1,0 +1,272 @@
+/** Wallet (Shopify store credit) — the pure rules: kinds, expiry defaults, form and sheet checks, how a Shopify
+ *  transaction becomes a ledger line, and the expiry summary. No I/O here; lib/wallet.ts does the Shopify and
+ *  database work. Spec: canvas https://claude.ai/artifact/VoEivYEFJd5Pu1sEABJqDn (boards Adjust, Bulk, Schema). */
+
+export type Direction = 'credit' | 'debit'
+export type ListerKind = 'goodwill' | 'refund' | 'promotion' | 'compensation' | 'other' | 'correction' | 'refund_reversal' | 'chargeback'
+export type ShopifyKind = 'shopify_credit' | 'spent' | 'expired' | 'reverted'
+export type Kind = ListerKind | ShopifyKind
+
+export const CREDIT_KINDS: { id: ListerKind; label: string; expiryDays: number | null }[] = [
+  { id: 'goodwill', label: 'Goodwill', expiryDays: 90 },
+  { id: 'refund', label: 'Refund to wallet', expiryDays: null },
+  { id: 'promotion', label: 'Promotion', expiryDays: 30 },
+  { id: 'compensation', label: 'Compensation', expiryDays: 90 },
+  { id: 'other', label: 'Other', expiryDays: null },
+]
+export const DEBIT_KINDS: { id: ListerKind; label: string }[] = [
+  { id: 'correction', label: 'Correction' },
+  { id: 'refund_reversal', label: 'Refund reversal' },
+  { id: 'chargeback', label: 'Chargeback' },
+  { id: 'other', label: 'Other' },
+]
+export const KIND_LABEL: Record<Kind, string> = {
+  goodwill: 'Goodwill', refund: 'Refund to wallet', promotion: 'Promotion', compensation: 'Compensation', other: 'Other',
+  correction: 'Correction', refund_reversal: 'Refund reversal', chargeback: 'Chargeback',
+  shopify_credit: 'Added in Shopify', spent: 'Spent at checkout', expired: 'Expired', reverted: 'Payment reverted',
+}
+/** These kinds point at an order, so the order number is required. */
+export const NEEDS_ORDER: ReadonlySet<ListerKind> = new Set(['refund', 'refund_reversal', 'chargeback'])
+
+/** One line can move at most this much (a typo guard: ₹50,000 is ~25 orders). */
+export const MAX_LINE = 50_000
+/** A bulk sheet holds at most this many rows. */
+export const MAX_ROWS = 3_000
+
+const DAY = 86_400_000
+/** YYYY-MM-DD in India time. */
+export const todayIST = (now = new Date()) => new Date(now.getTime() + 5.5 * 3_600_000).toISOString().slice(0, 10)
+export const addDays = (ymd: string, days: number) => new Date(Date.parse(`${ymd}T00:00:00Z`) + days * DAY).toISOString().slice(0, 10)
+
+/** The expiry a credit gets unless the person picks another: refund credit is the customer's money and never expires. */
+export function defaultExpiry(kind: ListerKind, today = todayIST()): string | null {
+  const d = CREDIT_KINDS.find(k => k.id === kind)?.expiryDays
+  return d ? addDays(today, d) : null
+}
+
+/** Shopify expiresAt for a YYYY-MM-DD expiry: the end of that day in India. */
+export const expiresAtIso = (ymd: string) => new Date(Date.parse(`${ymd}T23:59:59+05:30`)).toISOString()
+
+export const money = (v: unknown) => Math.round(Number(v ?? 0) * 100) / 100
+
+export interface AdjustInput {
+  direction: Direction
+  kind: ListerKind
+  amount: number
+  reason: string
+  orderRef: string | null
+  teamNote: string | null
+  expiresOn: string | null
+}
+
+const ORDER_RE = /^#?\d{4,10}$/
+export const normOrder = (s: unknown) => {
+  const t = String(s ?? '').trim()
+  return t ? (t.startsWith('#') ? t : `#${t}`) : null
+}
+
+/** Checks one add or deduct (form or sheet row). balance = the live Shopify balance, for the deduct cap. */
+export function checkAdjust(raw: Record<string, unknown>, balance: number | null, today = todayIST()): { value: AdjustInput } | { error: string } {
+  const direction = raw.direction === 'debit' ? 'debit' : raw.direction === 'credit' ? 'credit' : null
+  if (!direction) return { error: 'Choose add or deduct' }
+  const kinds = direction === 'credit' ? CREDIT_KINDS : DEBIT_KINDS
+  const kind = kinds.find(k => k.id === raw.kind)?.id
+  if (!kind) return { error: `Type must be one of: ${kinds.map(k => k.label).join(', ')}` }
+  const amount = money(raw.amount)
+  if (!(amount > 0)) return { error: 'Amount must be more than ₹0' }
+  if (amount > MAX_LINE) return { error: `One line can move at most ₹${MAX_LINE.toLocaleString('en-IN')}` }
+  if (direction === 'debit' && balance != null && amount > balance) return { error: `Deduct is more than the balance (₹${balance.toLocaleString('en-IN')})` }
+  const reason = String(raw.reason ?? '').trim()
+  if (reason.length < 3) return { error: 'Reason is required' }
+  if (reason.length > 300) return { error: 'Reason is longer than 300 characters' }
+  const orderRef = normOrder(raw.orderRef)
+  if (orderRef && !ORDER_RE.test(orderRef)) return { error: 'Order should look like #1601204' }
+  if (NEEDS_ORDER.has(kind) && !orderRef) return { error: `${KIND_LABEL[kind]} needs the order number` }
+  const teamNote = String(raw.teamNote ?? '').trim().slice(0, 500) || null
+  let expiresOn: string | null = null
+  if (direction === 'credit' && raw.expiresOn) {
+    expiresOn = String(raw.expiresOn).trim()
+    if (!/^\d{4}-\d{2}-\d{2}$/.test(expiresOn) || Number.isNaN(Date.parse(expiresOn))) return { error: 'Expiry must be a date (YYYY-MM-DD)' }
+    if (expiresOn <= today) return { error: 'Expiry must be after today' }
+  }
+  return { value: { direction, kind, amount, reason, orderRef, teamNote, expiresOn } }
+}
+
+// ── Bulk sheet ─────────────────────────────────────────────────────────────────────────────────────
+
+export const SHEET_COLUMNS = ['phone_or_email', 'amount', 'type', 'reason', 'order', 'expires_on'] as const
+
+/** Minimal CSV: commas, double-quoted fields with "" escapes, CRLF or LF. */
+export function parseCsv(text: string): string[][] {
+  const rows: string[][] = []
+  let row: string[] = [], cell = '', q = false
+  const s = text.replace(/^﻿/, '')
+  for (let i = 0; i < s.length; i++) {
+    const c = s[i]
+    if (q) {
+      if (c === '"' && s[i + 1] === '"') { cell += '"'; i++ }
+      else if (c === '"') q = false
+      else cell += c
+    } else if (c === '"') q = true
+    else if (c === ',') { row.push(cell); cell = '' }
+    else if (c === '\n' || c === '\r') {
+      if (c === '\r' && s[i + 1] === '\n') i++
+      row.push(cell); cell = ''
+      if (row.some(x => x.trim())) rows.push(row)
+      row = []
+    } else cell += c
+  }
+  row.push(cell)
+  if (row.some(x => x.trim())) rows.push(row)
+  return rows
+}
+
+/** Shopify customer ids are 12+ digits; a 0-led or 91-led 12-digit number is a mobile. */
+export const isCustomerId = (t: string) => /^[1-9]\d{11,14}$/.test(t) && !/^91[6-9]\d{9}$/.test(t)
+
+/** Who a sheet row is for: a Shopify customer id, an email or a 10-digit Indian mobile. */
+export function identify(v: string): { kind: 'id' | 'email' | 'phone'; value: string } | null {
+  const t = v.trim()
+  if (/^gid:\/\/shopify\/Customer\/\d+$/.test(t)) return { kind: 'id', value: t }
+  if (isCustomerId(t)) return { kind: 'id', value: `gid://shopify/Customer/${t}` }
+  if (/^[^\s@]+@[^\s@]+\.[^\s@]+$/.test(t)) return { kind: 'email', value: t.toLowerCase() }
+  const d = t.replace(/[\s()-]/g, '').replace(/^\+?91(?=\d{10}$)/, '').replace(/^0(?=\d{10}$)/, '')
+  if (/^[6-9]\d{9}$/.test(d)) return { kind: 'phone', value: `+91${d}` }
+  return null
+}
+
+export interface SheetRow {
+  rowNo: number
+  raw: Record<string, string>
+  who: string | null
+  check: 'ready' | 'to_fix'
+  problem: string | null
+  value: AdjustInput | null
+}
+
+/** Reads a sheet into rows with a check each. Customers are matched later, row by row, when the sheet runs. */
+export function checkSheet(text: string, today = todayIST()): { rows: SheetRow[] } | { error: string } {
+  const all = parseCsv(text)
+  if (!all.length) return { error: 'The sheet is empty' }
+  const head = all[0].map(h => h.trim().toLowerCase())
+  const missing = ['phone_or_email', 'amount', 'reason'].filter(c => !head.includes(c))
+  if (missing.length) return { error: `Missing column${missing.length > 1 ? 's' : ''}: ${missing.join(', ')}` }
+  const body = all.slice(1)
+  if (!body.length) return { error: 'The sheet has no rows under the header' }
+  if (body.length > MAX_ROWS) return { error: `At most ${MAX_ROWS.toLocaleString('en-IN')} rows per sheet (this one has ${body.length.toLocaleString('en-IN')})` }
+  const seen = new Map<string, number>()
+  const rows = body.map((cells, i): SheetRow => {
+    const raw = Object.fromEntries(head.map((h, j) => [h, (cells[j] ?? '').trim()]))
+    const rowNo = i + 2
+    const bad = (problem: string): SheetRow => ({ rowNo, raw, who: null, check: 'to_fix', problem, value: null })
+    const who = identify(raw.phone_or_email ?? '')
+    if (!who) return bad('Not a phone, email or Shopify customer ID')
+    const type = (raw.type ?? '').toLowerCase()
+    const direction = !type || type === 'add' || type === 'credit' ? 'credit' : type === 'deduct' || type === 'debit' ? 'debit' : null
+    if (!direction) return bad('Type must be add or deduct')
+    if (direction === 'debit' && raw.expires_on) return bad('Only adds can have an expiry')
+    // sheet rows have no type column of their own: with an order number an add is a refund to wallet and a
+    // deduct a refund reversal; without one, goodwill and correction
+    const r = checkAdjust({
+      direction, kind: direction === 'credit' ? (raw.order ? 'refund' : 'goodwill') : (raw.order ? 'refund_reversal' : 'correction'),
+      amount: raw.amount?.replace(/[₹,\s]/g, ''), reason: raw.reason, orderRef: raw.order, expiresOn: raw.expires_on,
+    }, null, today)
+    if ('error' in r) return bad(r.error.replace('Expiry must be after today', 'Expiry date is in the past'))
+    // the same customer + amount + direction twice in one sheet is almost always a paste mistake
+    const dup = `${who.value}|${direction}|${r.value.amount}`
+    if (seen.has(dup)) return bad(`Same as row ${seen.get(dup)}`)
+    seen.set(dup, rowNo)
+    return { rowNo, raw, who: who.value, check: 'ready', problem: null, value: r.value }
+  })
+  return { rows }
+}
+
+// ── Shopify transactions → ledger lines ──────────────────────────────────────────────────────────
+
+export interface ShopifyTxn {
+  __typename: 'StoreCreditAccountCreditTransaction' | 'StoreCreditAccountDebitTransaction' | 'StoreCreditAccountDebitRevertTransaction' | 'StoreCreditAccountExpirationTransaction'
+  id?: string
+  amount: { amount: string }
+  balanceAfterTransaction: { amount: string }
+  createdAt: string
+  event: string
+  expiresAt?: string | null
+  remainingAmount?: { amount: string }
+  creditTransaction?: { id: string }
+  origin?: { order?: { name: string } | null } | null
+}
+
+export interface TxnLine {
+  key: string
+  txnGid: string | null
+  direction: Direction
+  kind: ShopifyKind
+  amount: number
+  balanceAfter: number
+  createdAt: string
+  expiresOn: string | null
+  orderRef: string | null
+}
+
+/** One Shopify transaction as a ledger line. Expirations have no id of their own: one per credit, keyed off it. */
+export function txnLine(t: ShopifyTxn): TxnLine {
+  const amount = Math.abs(money(t.amount.amount))
+  const base = { amount, balanceAfter: money(t.balanceAfterTransaction.amount), createdAt: t.createdAt, orderRef: t.origin?.order?.name ?? null, expiresOn: null }
+  switch (t.__typename) {
+    case 'StoreCreditAccountCreditTransaction':
+      return { ...base, key: t.id!, txnGid: t.id!, direction: 'credit', kind: 'shopify_credit', expiresOn: t.expiresAt ? todayIST(new Date(t.expiresAt)) : null }
+    case 'StoreCreditAccountDebitRevertTransaction':
+      return { ...base, key: t.id!, txnGid: t.id!, direction: 'credit', kind: 'reverted' }
+    case 'StoreCreditAccountExpirationTransaction':
+      return { ...base, key: `exp:${t.creditTransaction!.id}`, txnGid: null, direction: 'debit', kind: 'expired' }
+    default:
+      return { ...base, key: t.id!, txnGid: t.id!, direction: 'debit', kind: 'spent' }
+  }
+}
+
+/** Credit left that expires within 30 days, and the next expiry date, from the credit transactions. */
+export function expirySummary(txns: ShopifyTxn[], now = new Date()): { expiring30d: number; nextExpiryOn: string | null } {
+  let expiring30d = 0, next: string | null = null
+  const limit = now.getTime() + 30 * DAY
+  for (const t of txns) {
+    if (t.__typename !== 'StoreCreditAccountCreditTransaction' || !t.expiresAt) continue
+    const left = money(t.remainingAmount?.amount), at = Date.parse(t.expiresAt)
+    if (left <= 0 || at <= now.getTime()) continue
+    if (at <= limit) expiring30d += left
+    if (!next || t.expiresAt < next) next = t.expiresAt
+  }
+  return { expiring30d: money(expiring30d), nextExpiryOn: next ? todayIST(new Date(next)) : null }
+}
+
+/** A Lister line still pending is matched to the first Shopify transaction not yet in the ledger with the same
+ *  direction and amount, made no earlier than a minute before the line: the write went through but our record of
+ *  it did not. Returns lineId → transaction key. */
+export function matchPending(pending: { id: number; direction: Direction; amount: number; createdAt: string }[], unclaimed: TxnLine[]): Map<number, TxnLine> {
+  const out = new Map<number, TxnLine>(), used = new Set<string>()
+  for (const p of [...pending].sort((a, b) => a.createdAt.localeCompare(b.createdAt))) {
+    const t = unclaimed.find(u => !used.has(u.key) && u.txnGid && u.direction === p.direction && u.amount === p.amount
+      && (u.kind === 'shopify_credit' || u.kind === 'spent') && Date.parse(u.createdAt) >= Date.parse(p.createdAt) - 60_000)
+    if (t) { used.add(t.key); out.set(p.id, t) }
+  }
+  return out
+}
+
+// ── Display ──────────────────────────────────────────────────────────────────────────────────────
+
+/** "Anita S" — never the full surname in our tables. */
+export const shortName = (first?: string | null, last?: string | null, fallback = 'Customer') =>
+  [first?.trim(), last?.trim()?.[0]].filter(Boolean).join(' ') || fallback
+
+/** "+91 98•••••412 · ani•••@gmail.com" */
+export function contactHint(email?: string | null, phone?: string | null): string {
+  const parts: string[] = []
+  const d = phone?.replace(/\D/g, '').slice(-10)
+  if (d && d.length === 10) parts.push(`+91 ${d.slice(0, 2)}•••••${d.slice(7)}`)
+  if (email?.includes('@')) {
+    const [u, dom] = email.split('@')
+    parts.push(`${u.slice(0, 3)}•••@${dom}`)
+  }
+  return parts.join(' · ')
+}
+
+export const lineCode = (id: number | string) => `WL-${id}`
