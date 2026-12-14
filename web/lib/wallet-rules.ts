@@ -200,7 +200,10 @@ export interface TxnLine {
   key: string
   txnGid: string | null
   direction: Direction
-  kind: ShopifyKind
+  /** 'correction' = a debit made by hand (Lister or Shopify admin), not at checkout */
+  kind: ShopifyKind | 'correction'
+  /** true for a by-hand adjustment (event ADJUSTMENT, no order): the only kind a pending Lister line can be */
+  manual: boolean
   amount: number
   balanceAfter: number
   createdAt: string
@@ -211,16 +214,19 @@ export interface TxnLine {
 /** One Shopify transaction as a ledger line. Expirations have no id of their own: one per credit, keyed off it. */
 export function txnLine(t: ShopifyTxn): TxnLine {
   const amount = Math.abs(money(t.amount.amount))
-  const base = { amount, balanceAfter: money(t.balanceAfterTransaction.amount), createdAt: t.createdAt, orderRef: t.origin?.order?.name ?? null, expiresOn: null }
+  const orderRef = t.origin?.order?.name ?? null
+  const manual = t.event === 'ADJUSTMENT' && !orderRef
+  const base = { amount, balanceAfter: money(t.balanceAfterTransaction.amount), createdAt: t.createdAt, orderRef, expiresOn: null, manual }
   switch (t.__typename) {
     case 'StoreCreditAccountCreditTransaction':
       return { ...base, key: t.id!, txnGid: t.id!, direction: 'credit', kind: 'shopify_credit', expiresOn: t.expiresAt ? todayIST(new Date(t.expiresAt)) : null }
     case 'StoreCreditAccountDebitRevertTransaction':
-      return { ...base, key: t.id!, txnGid: t.id!, direction: 'credit', kind: 'reverted' }
+      return { ...base, key: t.id!, txnGid: t.id!, direction: 'credit', kind: 'reverted', manual: false }
     case 'StoreCreditAccountExpirationTransaction':
-      return { ...base, key: `exp:${t.creditTransaction!.id}`, txnGid: null, direction: 'debit', kind: 'expired' }
+      return { ...base, key: `exp:${t.creditTransaction!.id}`, txnGid: null, direction: 'debit', kind: 'expired', manual: false }
     default:
-      return { ...base, key: t.id!, txnGid: t.id!, direction: 'debit', kind: 'spent' }
+      // a by-hand debit is a correction; anything tied to an order (checkout payment, tax, failed payment) is spent
+      return { ...base, key: t.id!, txnGid: t.id!, direction: 'debit', kind: manual ? 'correction' : 'spent' }
   }
 }
 
@@ -240,12 +246,13 @@ export function expirySummary(txns: ShopifyTxn[], now = new Date()): { expiring3
 
 /** A Lister line still pending is matched to the first Shopify transaction not yet in the ledger with the same
  *  direction and amount, made no earlier than a minute before the line: the write went through but our record of
- *  it did not. Returns lineId → transaction key. */
+ *  it did not. Only by-hand adjustments qualify: a shopper's checkout payment or an order refund of the same amount
+ *  must never settle a pending deduct or add (Vercel Security Review, PR #104). Returns lineId → transaction. */
 export function matchPending(pending: { id: number; direction: Direction; amount: number; createdAt: string }[], unclaimed: TxnLine[]): Map<number, TxnLine> {
   const out = new Map<number, TxnLine>(), used = new Set<string>()
   for (const p of [...pending].sort((a, b) => a.createdAt.localeCompare(b.createdAt))) {
     const t = unclaimed.find(u => !used.has(u.key) && u.txnGid && u.direction === p.direction && u.amount === p.amount
-      && (u.kind === 'shopify_credit' || u.kind === 'spent') && Date.parse(u.createdAt) >= Date.parse(p.createdAt) - 60_000)
+      && u.manual && (u.kind === 'shopify_credit' || u.kind === 'correction') && Date.parse(u.createdAt) >= Date.parse(p.createdAt) - 60_000)
     if (t) { used.add(t.key); out.set(p.id, t) }
   }
   return out

@@ -87,6 +87,20 @@ describe('Shopify transactions', () => {
     expect(txnLine({ __typename: 'StoreCreditAccountExpirationTransaction', amount: { amount: '-100.0' }, balanceAfterTransaction: { amount: '0' }, createdAt: 'x', event: 'ADJUSTMENT', creditTransaction: { id: 'gid://c/1' } }))
       .toEqual(expect.objectContaining({ key: 'exp:gid://c/1', txnGid: null, kind: 'expired' }))
   })
+  it('calls a by-hand debit a correction and an order debit spent', () => {
+    const d = (event: string, order: string | null) => txnLine({ __typename: 'StoreCreditAccountDebitTransaction', id: 'gid://d/' + event, amount: { amount: '-500' }, balanceAfterTransaction: { amount: '0' }, createdAt: 'x', event, origin: order ? { order: { name: order } } : null })
+    expect(d('ADJUSTMENT', null)).toEqual(expect.objectContaining({ kind: 'correction', manual: true }))
+    expect(d('ORDER_PAYMENT', '#1601')).toEqual(expect.objectContaining({ kind: 'spent', manual: false }))
+  })
+  it('never settles a pending deduct or add with a checkout payment or order refund of the same amount', () => {
+    const at = '2026-12-14T10:01:00Z'
+    const pay = txnLine({ __typename: 'StoreCreditAccountDebitTransaction', id: 'pay', amount: { amount: '-500' }, balanceAfterTransaction: { amount: '0' }, createdAt: at, event: 'ORDER_PAYMENT', origin: { order: { name: '#1601' } } })
+    const refund = txnLine({ ...credit('ref', '500', at, null), event: 'ORDER_REFUND', origin: { order: { name: '#1602' } } })
+    const pending = [{ id: 1, direction: 'debit' as const, amount: 500, createdAt: '2026-12-14T10:00:00Z' }, { id: 2, direction: 'credit' as const, amount: 500, createdAt: '2026-12-14T10:00:00Z' }]
+    expect(matchPending(pending, [pay, refund]).size).toBe(0)
+    const byHand = txnLine({ __typename: 'StoreCreditAccountDebitTransaction', id: 'adj', amount: { amount: '-500' }, balanceAfterTransaction: { amount: '0' }, createdAt: at, event: 'ADJUSTMENT' })
+    expect(matchPending(pending, [pay, byHand]).get(1)?.key).toBe('adj')
+  })
   it('sums what expires in 30 days from what is left on each credit', () => {
     const now = new Date('2026-12-14T00:00:00Z')
     const s = expirySummary([
