@@ -146,9 +146,9 @@ export async function streamLines(url: string, onLine: (line: string) => void): 
   }
 }
 
-interface BulkOp { id: string; status: string; url: string | null; partialDataUrl: string | null; objectCount: string; errorCode: string | null }
+interface BulkOp { id: string; status: string; url: string | null; partialDataUrl: string | null; objectCount: string; rootObjectCount: string; errorCode: string | null }
 async function bulkOp(client: ShopifyClient, id: string): Promise<BulkOp | null> {
-  const r = await client.graphql<{ node: BulkOp | null }>(`query($id: ID!) { node(id: $id) { ... on BulkOperation { id status url partialDataUrl objectCount errorCode } } }`, { id })
+  const r = await client.graphql<{ node: BulkOp | null }>(`query($id: ID!) { node(id: $id) { ... on BulkOperation { id status url partialDataUrl objectCount rootObjectCount errorCode } } }`, { id })
   return r.node
 }
 
@@ -288,7 +288,7 @@ async function step(client: ShopifyClient, c: Db, b: JobBatch): Promise<boolean>
       return false
     }
     if (['CREATED', 'RUNNING', 'CANCELING'].includes(op.status)) {
-      await save(c, b.id, { job_done: Number(op.objectCount) || 0 })
+      await save(c, b.id, { job_done: Number(b.job_stage === 'resolve' ? op.rootObjectCount : op.objectCount) || 0 }) // customers read, not their nested objects; lines done for mutations
       return false
     }
     if (b.job_stage === 'resolve' && op.status !== 'COMPLETED') {
@@ -300,7 +300,9 @@ async function step(client: ShopifyClient, c: Db, b: JobBatch): Promise<boolean>
   switch (b.job_stage) {
     case 'resolve': {
       if (!op) {
-        return startLocked(c, client, b, 'QUERY', () => startQuery(client, CUSTOMERS_QUERY), 'Reading every customer from Shopify')
+        // the store's customer count sizes the bar for this step, the longest one (a few minutes for lakhs of customers)
+        const n = await client.graphql<{ customersCount: { count: number } }>('{ customersCount { count } }').then(r => r.customersCount.count, () => null)
+        return startLocked(c, client, b, 'QUERY', () => startQuery(client, CUSTOMERS_QUERY), 'Reading every customer from Shopify', n)
       }
       const rows = await readAll<SheetRow>(c, 'wallet_batch_rows', 'row_no,raw,customer_gid,direction,amount',
         q => q.eq('batch_id', b.id).eq('check_state', 'ready').is('line_id', null), 'row_no')

@@ -42,20 +42,25 @@ export async function createBatch(fileName: string, csv: string, actor: string):
 }
 
 export async function listBatches(): Promise<BatchRow[]> {
-  const { data, error } = await walletDb().from('wallet_batches').select('*').order('created_at', { ascending: false }).limit(20)
+  // history of runs: a sheet that was only uploaded and checked never moved money, so it is not a run
+  const { data, error } = await walletDb().from('wallet_batches').select('*').not('started_at', 'is', null).order('started_at', { ascending: false }).limit(50)
   fail('wallet_batches list', error)
   return (data ?? []) as BatchRow[]
 }
 
+/** Ready rows sent to the page so the team sees who gets what before confirming. */
+export const ROWS_SHOWN = 200
+
 export async function getBatch(id: string) {
   const c = walletDb()
-  const [{ data: batch, error }, { data: problems }, { data: summary }] = await Promise.all([
+  const [{ data: batch, error }, { data: problems }, { data: summary }, { data: rows }] = await Promise.all([
     c.from('wallet_batches').select('*').eq('id', id).maybeSingle(),
     c.from('wallet_batch_rows').select('row_no,raw,problem,check_state,line_id').eq('batch_id', id).not('problem', 'is', null).order('row_no').limit(200),
     c.rpc('wallet_batch_summary', { p_batch: id }), // null before the migration: the page falls back to row counts
+    c.from('wallet_batch_rows').select('row_no,raw,direction,amount,reason,expires_on,display_name').eq('batch_id', id).eq('check_state', 'ready').order('row_no').limit(ROWS_SHOWN),
   ])
   fail('wallet_batches read', error)
-  return batch ? { batch: batch as BatchRow, problems: problems ?? [], summary: (summary as BatchSummary | null) ?? null } : null
+  return batch ? { batch: batch as BatchRow, problems: problems ?? [], summary: (summary as BatchSummary | null) ?? null, rows: rows ?? [] } : null
 }
 
 /** Runs ready rows for up to `budgetMs`, then returns; call again until status is done. */
@@ -144,7 +149,20 @@ async function recount(id: string) {
   await c.from('wallet_batches').update({ rows_done: done ?? 0, rows_failed: failed ?? 0 }).eq('id', id)
 }
 
-export async function cancelBatch(id: string): Promise<BatchRow | null> {
-  const { data } = await walletDb().from('wallet_batches').update({ status: 'cancelled', finished_at: new Date().toISOString() }).eq('id', id).in('status', ['checked', 'running']).select().maybeSingle()
-  return data as BatchRow | null
+/** Stops a sheet. A bulk job mid add/deduct (or starting one) cannot stop: Shopify finishes that step whatever we do,
+ *  and its results must reach the ledger. Lines a stopped job never sent are closed, so no retry sends them later. */
+export async function cancelBatch(id: string): Promise<{ batch: BatchRow | null } | { error: string }> {
+  const c = walletDb()
+  const { data } = await c.from('wallet_batches').update({ status: 'cancelled', finished_at: new Date().toISOString() }).eq('id', id).in('status', ['checked', 'running'])
+    .or('mode.eq.rows,job_op.is.null,job_stage.not.in.(credit,debit)').select().maybeSingle()
+  if (!data) {
+    const { data: b } = await c.from('wallet_batches').select('status,mode,job_stage').eq('id', id).maybeSingle()
+    if (b?.status === 'running' && b.mode === 'job') return { error: `Shopify is already ${b.job_stage === 'credit' ? 'adding' : 'deducting'} this step. It finishes on its own; Stop works again once the step is through.` }
+    return { batch: null }
+  }
+  if (data.mode === 'job') {
+    const { error } = await c.from('wallet_lines').update({ status: 'failed', error: 'Sheet stopped before Shopify got this line' }).eq('batch_id', id).eq('status', 'pending')
+    fail('wallet_lines close', error)
+  }
+  return { batch: data as BatchRow }
 }
