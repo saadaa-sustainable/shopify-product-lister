@@ -18,6 +18,7 @@ export type SwatchSummary = {
   families: number
   changed: number
   planned: number
+  retryOf?: string
   stockReadAt?: string
   needsReconcile?: boolean
   sheetStatus: 'pending' | 'synced' | 'failed'
@@ -87,17 +88,39 @@ export async function claimSwatchLease(now: Date) {
   } as const
 }
 
-/** One mutation attempt per IST date, even if the scheduler delivers the request again. */
+/** Allow one retry after a live run failed before recording a stock plan or changing any family. */
 export async function startSwatchRun(now: Date, mode: SwatchMode) {
   const day = istTimestamp(now).slice(0, 10)
   const id = stableUuid(`${SWATCH_JOB}:${day}`)
   const summary: SwatchSummary = { day, mode, products: 0, families: 0, changed: 0, planned: 0, sheetStatus: 'pending' }
-  const { error } = await requireListerDb().from('job_runs').insert({
-    id, job_key: SWATCH_JOB, trigger: 'cron', status: 'running', started_at: now.toISOString(), summary,
-  })
-  if (error?.code === '23505') return null
+  const db = requireListerDb()
+  async function insert(runId: string, state: SwatchSummary) {
+    const { error } = await db.from('job_runs').insert({
+      id: runId, job_key: SWATCH_JOB, trigger: state.retryOf ? 'retry' : 'cron', status: 'running',
+      parent_run_id: state.retryOf, started_at: now.toISOString(), summary: state,
+    })
+    if (error?.code === '23505') return null
+    if (error) throw error
+    return { id: runId, summary: state }
+  }
+
+  const first = await insert(id, summary)
+  if (first || mode !== 'live') return first
+
+  // The caller holds the job lease. Preserve the first run and give the retry its own stable ID.
+  const { data: previous, error } = await db.from('job_runs').select(RUN_FIELDS)
+    .eq('job_key', SWATCH_JOB).eq('id', id).maybeSingle()
   if (error) throw error
-  return { id, summary }
+  if (!previous || previous.status !== 'failed' || !previous.finished_at) return null
+  const prior = runSummary(previous)
+  if (prior.day !== day || prior.mode !== 'live' || prior.stockReadAt ||
+      prior.products !== 0 || prior.families !== 0 || prior.planned !== 0 || prior.changed !== 0) return null
+
+  const { data: events, error: eventError } = await db.from('change_events').select('id').eq('run_id', id).limit(1)
+  if (eventError) throw eventError
+  if (!events || events.length) return null
+
+  return insert(stableUuid(`${SWATCH_JOB}:${day}:retry`), { ...summary, retryOf: id })
 }
 
 export async function saveSwatchRun(id: string, summary: SwatchSummary, finish?: {
