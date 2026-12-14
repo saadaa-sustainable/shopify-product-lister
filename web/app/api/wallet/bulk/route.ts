@@ -3,17 +3,23 @@ import { clientFromEnv } from '@/lib/shopify-client'
 import { getSessionUser } from '@/lib/auth'
 import { logChange } from '@/lib/change-log'
 import { listerDbEnabled } from '@/lib/lister-db'
+import { gunzipSync } from 'node:zlib'
 import { cancelBatch, createBatch, getBatch, listBatches, runBatch } from '@/lib/wallet-bulk'
+import { JOB_MIN_ROWS, advanceJob, startJob } from '@/lib/wallet-job'
 
 export const runtime = 'nodejs'
-export const maxDuration = 60
+export const maxDuration = 300
 export const dynamic = 'force-dynamic'
 
 /** Wallet bulk sheets (lib/wallet-bulk), admins only.
  *  GET → recent sheets; GET ?id= → one sheet + its rows to fix.
- *  POST { action: 'check', fileName, csv } → reads and checks the sheet, writes nothing to Shopify.
- *  POST { action: 'run', id, confirm: true } → WRITES store credit for the next chunk of ready rows (~45 s);
- *       call again while status is 'running'. POST { action: 'cancel', id } stops the rest. */
+ *  POST { action: 'check', fileName, csv | csvGz (base64 gzip, for big sheets) } → reads and checks the sheet,
+ *       writes nothing to Shopify.
+ *  POST { action: 'run', id, confirm: true, job? } → WRITES store credit. Up to JOB_MIN_ROWS ready rows (and job not
+ *       set): the next chunk of rows (~45 s). More, or job: true: a Shopify bulk job (lib/wallet-job), moved one
+ *       step per call; the wallet-jobs cron also moves it. Call again while status is 'running'.
+ *  POST { action: 'cancel', id } stops the rest (a Shopify bulk step already started still finishes; its lines
+ *       stay pending for the nightly check). */
 
 async function admin() {
   const user = await getSessionUser()
@@ -43,8 +49,8 @@ export async function POST(req: NextRequest) {
   if (!body) return err('Invalid JSON', 400)
   try {
     if (body.action === 'check') {
-      const csv = String(body.csv ?? '')
-      if (csv.length > 2_000_000) return err('The sheet is bigger than 2 MB', 400)
+      const csv = typeof body.csvGz === 'string' ? gunzipSync(Buffer.from(body.csvGz, 'base64'), { maxOutputLength: 30_000_000 }).toString('utf8') : String(body.csv ?? '')
+      if (csv.length > 30_000_000) return err('The sheet is bigger than 30 MB', 400)
       const r = await createBatch(String(body.fileName ?? 'sheet.csv'), csv, user.email)
       if ('error' in r) return err(r.error, 400)
       return NextResponse.json(await getBatch(r.batch.id))
@@ -60,7 +66,13 @@ export async function POST(req: NextRequest) {
     if (body.confirm !== true) return err('Running a sheet needs confirming', 400)
     const before = await getBatch(id)
     if (!before) return err('No such sheet', 404)
-    const batch = await runBatch(clientFromEnv(), id, user.email)
+    const asJob = before.batch.mode === 'job' || (before.batch.status === 'checked' && (body.job === true || before.batch.rows_ready > JOB_MIN_ROWS))
+    let batch
+    if (asJob) {
+      if (before.batch.status === 'checked') await startJob(id, user.email)
+      await advanceJob(clientFromEnv(), id, 30_000)
+      batch = (await getBatch(id))!.batch
+    } else batch = await runBatch(clientFromEnv(), id, user.email)
     if (before.batch.status === 'checked')
       await logChange(user.name, user.role, 'Wallet sheet started', `${batch.code} ${batch.file_name}: ${batch.rows_ready} rows, net ₹${batch.amount_total}`, { entryType: 'Change', db: { after: { id: batch.id, rows: batch.rows_ready, amount: batch.amount_total } } })
     if (batch.status === 'done' && before.batch.status !== 'done')
