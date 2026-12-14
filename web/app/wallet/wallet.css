@@ -10,6 +10,7 @@
 .wl .pt { margin: 0; font-size: 15px; font-weight: 600; letter-spacing: -.01em; }
 .wl .text { margin: 0; font-size: 14px; line-height: 1.55; color: var(--k-ink-3); max-width: 62ch; }
 .wl .err { font-size: 13px; color: var(--k-rust); }
+.wl .wl-clock { font-size: 13px; color: var(--k-mute); font-variant-numeric: tabular-nums; }
 .wl .add { color: var(--k-green); }
 .wl .bad { color: var(--k-rust); }
 

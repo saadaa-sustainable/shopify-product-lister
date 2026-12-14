@@ -7,6 +7,7 @@ import { HISTORY_KEY, HISTORY_NS, contactHint, expiresAtIso, historyLine, identi
  *  A row-by-row sheet makes ~6 Shopify calls per row (about 1.5 rows a second, ~18 h for 1 lakh). A job instead:
  *    resolve  one bulk QUERY of every customer (id, email, phone, name, store credit, customer-page history) →
  *             each row's phone/email becomes a customer id; deducts are checked against balance + this sheet's adds
+ *             (a sheet of up to DIRECT_MAX customer IDs reads just those customers with normal queries instead)
  *    lines    ledger lines made in SQL (wallet_job_make_lines), idempotency key '<batch>:<row>'
  *    credit   one bulk MUTATION storeCreditAccountCredit (notify: false), results applied in SQL (wallet_job_apply)
  *    debit    the same with storeCreditAccountDebit (after credits, so a sheet can add then deduct)
@@ -27,7 +28,28 @@ export const CUSTOMERS_QUERY = `{ customers { edges { node { id email phone firs
   metafield(namespace: "${HISTORY_NS}", key: "${HISTORY_KEY}") { value }
   storeCreditAccounts { edges { node { id balance { amount currencyCode } } } } } } } }`
 
-const CREDIT_MUTATION = `mutation($id: ID!, $input: StoreCreditAccountCreditInput!) { storeCreditAccountCredit(id: $id, creditInput: $input) {
+/** Sheets naming up to this many customers, all by Shopify customer ID, skip the whole-store read. */
+export const DIRECT_MAX = 2000
+const DIRECT_CHUNK = 50
+const CUSTOMERS_BY_ID_QUERY = `query($ids: [ID!]!) { nodes(ids: $ids) { ... on Customer { id email phone firstName lastName displayName
+  metafield(namespace: "${HISTORY_NS}", key: "${HISTORY_KEY}") { value }
+  storeCreditAccounts(first: 10) { edges { node { id balance { amount currencyCode } } } } } } }`
+interface DirectCustomer { id: string; storeCreditAccounts?: { edges: { node: { id: string; balance: unknown } }[] }; [k: string]: unknown }
+
+/** The customer IDs to read one by one, or null when the sheet needs the whole-store read (a phone or email row, or too many). */
+export function directIds(wanted: Set<string>): string[] | null {
+  const ids = [...wanted]
+  return ids.length > 0 && ids.length <= DIRECT_MAX && ids.every(k => k.startsWith('gid://shopify/Customer/')) ? ids : null
+}
+
+/** Feeds a customer from a normal query into the collector in the bulk file's shape (customer, then its accounts). */
+export function addDirect(col: ReturnType<typeof customerCollector>, n: DirectCustomer) {
+  const { storeCreditAccounts, ...cust } = n
+  col.add(cust)
+  for (const e of storeCreditAccounts?.edges ?? []) col.add({ __parentId: n.id, id: e.node.id, balance: e.node.balance })
+}
+
+const CREDIT_MUTATION =`mutation($id: ID!, $input: StoreCreditAccountCreditInput!) { storeCreditAccountCredit(id: $id, creditInput: $input) {
   storeCreditAccountTransaction { id balanceAfterTransaction { amount } account { id } } userErrors { field message } } }`
 const DEBIT_MUTATION = `mutation($id: ID!, $input: StoreCreditAccountDebitInput!) { storeCreditAccountDebit(id: $id, debitInput: $input) {
   storeCreditAccountTransaction { ... on StoreCreditAccountDebitTransaction { id } balanceAfterTransaction { amount } account { id } } userErrors { field message } } }`
@@ -300,15 +322,25 @@ async function step(client: ShopifyClient, c: Db, b: JobBatch): Promise<boolean>
 
   switch (b.job_stage) {
     case 'resolve': {
-      if (!op) {
-        // the store's customer count sizes the bar for this step, the longest one (a few minutes for lakhs of customers)
-        const n = await client.graphql<{ customersCount: { count: number } }>('{ customersCount { count } }').then(r => r.customersCount.count, () => null)
-        return startLocked(c, client, b, 'QUERY', () => startQuery(client, CUSTOMERS_QUERY), 'Reading every customer from Shopify', n)
-      }
       const rows = await readAll<SheetRow>(c, 'wallet_batch_rows', 'row_no,raw,customer_gid,direction,amount',
         q => q.eq('batch_id', b.id).eq('check_state', 'ready').is('line_id', null), 'row_no')
-      const col = customerCollector(wantedKeys(rows))
-      if (op.url) await streamLines(op.url, ln => col.add(JSON.parse(ln)))
+      const wanted = wantedKeys(rows)
+      const col = customerCollector(wanted)
+      if (!op) {
+        const ids = directIds(wanted)
+        if (ids) {
+          // a sheet of Shopify customer IDs: read just those customers (seconds), not every customer in the store (minutes)
+          for (let i = 0; i < ids.length; i += DIRECT_CHUNK) {
+            await save(c, b.id, { job_note: `Reading ${ids.length.toLocaleString('en-IN')} customers from Shopify`, job_done: i, job_total: ids.length })
+            const r = await client.graphql<{ nodes: (DirectCustomer | null)[] }>(CUSTOMERS_BY_ID_QUERY, { ids: ids.slice(i, i + DIRECT_CHUNK) })
+            for (const n of r.nodes) if (n?.id) addDirect(col, n)
+          }
+        } else {
+          // the store's real customer count (no 10,000 cap) sizes the bar for this step, the longest one
+          const n = await client.graphql<{ customersCount: { count: number } }>('{ customersCount(limit: null) { count } }').then(r => r.customersCount.count, () => null)
+          return startLocked(c, client, b, 'QUERY', () => startQuery(client, CUSTOMERS_QUERY), 'Reading every customer from Shopify', n)
+        }
+      } else if (op.url) await streamLines(op.url, ln => col.add(JSON.parse(ln)))
       const resolved = resolveRows(rows.map(r => ({ ...r, amount: Number(r.amount) })), col.byId)
       const used = new Set(resolved.filter(r => !r.problem).map(r => r.customer_gid!))
       await inChunks([...used].map(g => col.byId.get(g)!), 1000, async part => {
