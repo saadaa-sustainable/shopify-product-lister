@@ -1,5 +1,5 @@
 import {
-  checkAdjust, checkSheet, contactHint, defaultExpiry, expiresAtIso, expirySummary, identify, matchPending, parseCsv, txnLine, type ShopifyTxn,
+  checkAdjust, checkSheet, contactHint, historyLine, mergeHistory, defaultExpiry, expiresAtIso, expirySummary, identify, matchPending, parseCsv, txnLine, type ShopifyTxn,
 } from '../wallet-rules'
 
 const T = '2026-12-14'
@@ -129,5 +129,23 @@ describe('contactHint', () => {
     expect(contactHint(null, '+1 415 555 0100')).toBe('+1 415 555 0100')
     expect(contactHint(null, '09166993949')).toBe('+91 9166993949')
     expect(contactHint(null, null)).toBe('')
+  })
+})
+
+describe('customer page history', () => {
+  const line = { id: 7, direction: 'debit' as const, kind: 'correction', amount: 1, reason: 'wrong credited', team_note: '1 minus', order_ref: null, expires_on: null, balance_after: 200, actor: 'website@saadaa.in', synced_at: '2026-12-14T11:51:15.658Z', created_at: '2026-12-14T11:51:15Z' }
+  it('one line with time, amount, reason, note, balance, code, who', () => {
+    expect(historyLine(line)).toBe('14 Dec 2026, 5:21 pm · −₹1 Correction · wrong credited · Note: 1 minus · Balance ₹200 · WL-7 · by website@saadaa.in')
+  })
+  it('credit shows expiry; newest first; same code replaced; capped', () => {
+    const c = historyLine({ ...line, id: 8, direction: 'credit', kind: 'goodwill', amount: 200, team_note: null, expires_on: '2027-03-14', balance_after: 400 })
+    expect(c).toContain('+₹200 Goodwill')
+    expect(c).toContain('Expires 14 Mar 2027')
+    const one = mergeHistory(null, historyLine(line))
+    const two = mergeHistory(one, c)
+    expect(two.split('\n')).toEqual([c, historyLine(line)])
+    expect(mergeHistory(two, historyLine({ ...line, reason: 'edited' })).split('\n')).toHaveLength(2)
+    expect(mergeHistory(two, historyLine({ ...line, id: 70 })).split('\n')).toHaveLength(3) // WL-70 is not WL-7
+    expect(mergeHistory(Array.from({ length: 45 }, (_, i) => `x · WL-${i + 100}`).join('\n'), c).split('\n')).toHaveLength(40)
   })
 })

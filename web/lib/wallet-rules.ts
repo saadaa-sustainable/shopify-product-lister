@@ -277,3 +277,35 @@ export function contactHint(email?: string | null, phone?: string | null): strin
 }
 
 export const lineCode = (id: number | string) => `WL-${id}`
+
+// ── Shopify customer page history (customer metafield lister.store_credit_log) ───────────────────
+
+export const HISTORY_NS = 'lister'
+export const HISTORY_KEY = 'store_credit_log'
+export const HISTORY_MAX = 40
+
+const istDay = (iso: string) => new Intl.DateTimeFormat('en-IN', { timeZone: 'Asia/Kolkata', day: 'numeric', month: 'short', year: 'numeric' }).format(new Date(iso.length === 10 ? `${iso}T00:00:00+05:30` : iso)).replace('Sept', 'Sep')
+const istTime = (iso: string) => new Intl.DateTimeFormat('en-IN', { timeZone: 'Asia/Kolkata', hour: 'numeric', minute: '2-digit', hour12: true }).format(new Date(iso)).toLowerCase()
+const rupees = (n: number) => `₹${n.toLocaleString('en-IN', { maximumFractionDigits: 2 })}`
+
+/** One line on the Shopify customer page: "14 Dec 2026, 5:21 pm · +₹200 Goodwill · Late delivery · Note: called her · Order #1601204 · Expires 14 Mar 2027 · Balance ₹401 · WL-12 · by devesh@saadaa.in" */
+export function historyLine(l: { id: number | string; direction: Direction; kind: string; amount: number; reason?: string | null; team_note?: string | null; order_ref?: string | null; expires_on?: string | null; balance_after?: number | null; actor?: string | null; synced_at?: string | null; created_at: string }): string {
+  return [
+    `${istDay(l.synced_at ?? l.created_at)}, ${istTime(l.synced_at ?? l.created_at)}`,
+    `${l.direction === 'credit' ? '+' : '−'}${rupees(Number(l.amount))} ${KIND_LABEL[l.kind as Kind] ?? l.kind}`,
+    l.reason?.trim() || '',
+    l.team_note?.trim() ? `Note: ${l.team_note.trim()}` : '',
+    l.order_ref ? `Order ${l.order_ref}` : '',
+    l.direction === 'credit' && l.expires_on ? `Expires ${istDay(l.expires_on)}` : '',
+    l.balance_after !== null && l.balance_after !== undefined ? `Balance ${rupees(Number(l.balance_after))}` : '',
+    lineCode(l.id),
+    l.actor ? `by ${l.actor}` : '',
+  ].filter(Boolean).join(' · ').replace(/\s*\n\s*/g, ' ')
+}
+
+/** New line on top, the same WL code never twice, at most HISTORY_MAX lines. */
+export function mergeHistory(existing: string | null | undefined, line: string, max = HISTORY_MAX): string {
+  const code = line.match(/ · (WL-\d+)(?: · |$)/)?.[1]
+  const old = (existing ?? '').split('\n').map(s => s.trim()).filter(s => s && !(code && new RegExp(` · ${code}( · |$)`).test(s)))
+  return [line, ...old].slice(0, max).join('\n')
+}

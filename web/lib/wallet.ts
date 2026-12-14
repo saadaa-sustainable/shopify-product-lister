@@ -2,7 +2,7 @@ import type { SupabaseClient } from '@supabase/supabase-js'
 import type { ShopifyClient } from '@/lib/shopify-client'
 import { requireListerDb } from '@/lib/lister-db'
 import {
-  contactHint, expiresAtIso, expirySummary, fmtPhone, isCustomerId, matchPending, money, shortName, txnLine,
+  HISTORY_KEY, HISTORY_NS, contactHint, expiresAtIso, expirySummary, fmtPhone, historyLine, isCustomerId, mergeHistory, matchPending, money, shortName, txnLine,
   type AdjustInput, type Direction, type ShopifyTxn,
 } from '@/lib/wallet-rules'
 
@@ -245,7 +245,78 @@ async function send(client: ShopifyClient, line: LineRow, accountGid: string | n
   }
   const { data, error } = await c.from('wallet_lines').update(patch).eq('id', line.id).select().single()
   fail('wallet_lines update', error)
-  return num(data as LineRow, 'amount', 'balance_after')
+  const saved = num(data as LineRow, 'amount', 'balance_after')
+  if (saved.status === 'synced') await logToCustomer(client, saved).catch(() => {}) // best effort: never fails the line
+  return saved
+}
+
+/** Puts the line on the Shopify customer page (customer metafield lister.store_credit_log, newest first). */
+export async function logToCustomer(client: ShopifyClient, line: LineRow): Promise<void> {
+  const r = await client.graphql<{ customer: { metafield: { value: string } | null } | null }>(
+    `query($id: ID!) { customer(id: $id) { metafield(namespace: "${HISTORY_NS}", key: "${HISTORY_KEY}") { value } } }`, { id: line.customer_gid })
+  if (!r.customer) return
+  const value = mergeHistory(r.customer.metafield?.value, historyLine(line))
+  const w = await client.graphql<{ metafieldsSet: { userErrors: UserError[] } }>(
+    `mutation($m: [MetafieldsSetInput!]!) { metafieldsSet(metafields: $m) { userErrors { field message code } } }`,
+    { m: [{ ownerId: line.customer_gid, namespace: HISTORY_NS, key: HISTORY_KEY, type: 'multi_line_text_field', value }] })
+  if (w.metafieldsSet.userErrors.length) throw new Error(w.metafieldsSet.userErrors.map(e => e.message).join('; '))
+}
+
+// ── Finding new holders (credit added in Shopify admin, GoKwik, flows) ─────────────────────────────
+
+const HOLDERS_QUERY = `{ customers { edges { node { id storeCreditAccounts { edges { node { id } } } } } } }`
+
+/** Nightly, step 1: reads the finished holders bulk query (started the night before) and returns the customers
+ *  that have a Shopify store credit account but no wallet row yet. Step 2: starts the next bulk query.
+ *  Read-only on Shopify. The holders file is streamed (about 1.6M customer lines), only account lines are kept. */
+export async function discoverHolders(client: ShopifyClient, opts: { start: boolean }): Promise<{ status: string; found: string[]; started: boolean }> {
+  const r = await client.graphql<{ currentBulkOperation: { id: string; status: string; url: string | null; query: string; createdAt: string } | null }>(
+    `{ currentBulkOperation(type: QUERY) { id status url query createdAt } }`)
+  const op = r.currentBulkOperation
+  const ours = !!op && op.query.replace(/\s+/g, '') === HOLDERS_QUERY.replace(/\s+/g, '')
+  const running = !!op && ['CREATED', 'RUNNING', 'CANCELING'].includes(op.status)
+  let found: string[] = []
+  if (ours && op!.status === 'COMPLETED' && op!.url && Date.now() - Date.parse(op!.createdAt) < 3 * 864e5) {
+    const holders = await readHolderFile(op!.url)
+    if (holders.size) {
+      const { data, error } = await wdb().from('wallet_accounts').select('customer_gid').in('customer_gid', [...holders])
+      fail('wallet_accounts read', error)
+      const known = new Set((data ?? []).map(d => d.customer_gid as string))
+      found = [...holders].filter(g => !known.has(g))
+    }
+  }
+  let started = false
+  if (opts.start && !running) {
+    const s = await client.graphql<{ bulkOperationRunQuery: { userErrors: UserError[] } }>(
+      `mutation($q: String!) { bulkOperationRunQuery(query: $q) { bulkOperation { id } userErrors { field message code } } }`, { q: HOLDERS_QUERY })
+    started = !s.bulkOperationRunQuery.userErrors.length
+  }
+  return { status: op ? `${ours ? 'holders' : 'other'} ${op.status}` : 'none', found, started }
+}
+
+/** Customer gids that own a store credit account, streamed from a holders bulk-query file. */
+export async function readHolderFile(url: string): Promise<Set<string>> {
+  const holders = new Set<string>()
+  const res = await fetch(url)
+  if (!res.ok || !res.body) throw new Error(`Holders file: HTTP ${res.status}`)
+  const reader = res.body.getReader(), dec = new TextDecoder()
+  let buf = ''
+  for (;;) {
+    const { done, value } = await reader.read()
+    buf += done ? dec.decode() : dec.decode(value, { stream: true })
+    const parts = buf.split('\n'); buf = done ? '' : parts.pop() ?? ''
+    for (const ln of parts) if (ln.includes('"__parentId"')) { const p = JSON.parse(ln).__parentId; if (typeof p === 'string') holders.add(p) }
+    if (done) break
+  }
+  return holders
+}
+
+/** Adds a customer found in Shopify to the wallet and loads their history. */
+export async function importHolder(client: ShopifyClient, customerGid: string): Promise<AccountRow | null> {
+  const cust = await getCustomer(client, customerGid)
+  if (!cust) return null
+  await ensureAccount(cust)
+  return syncAccount(client, customerGid)
 }
 
 /** "Send again" for a pending line: first asks Shopify whether it already went through. */
