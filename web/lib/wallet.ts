@@ -1,4 +1,5 @@
 import type { SupabaseClient } from '@supabase/supabase-js'
+import { after } from 'next/server'
 import type { ShopifyClient } from '@/lib/shopify-client'
 import { requireListerDb } from '@/lib/lister-db'
 import {
@@ -208,7 +209,28 @@ export async function syncAccount(client: ShopifyClient, customerGid: string): P
   return num(saved as AccountRow, 'balance', 'expiring_30d')
 }
 
-export interface PostLine extends AdjustInput { customer: ShopCustomer; key: string; actor: string; source: 'lister' | 'bulk'; batchId?: string | null }
+export interface PostLine extends AdjustInput { customer: ShopCustomer; key: string; actor: string; source: 'lister' | 'bulk'; batchId?: string | null
+  /** true = answer as soon as Shopify has moved the credit; the customer-page history line and the account refresh
+   *  run after the response (next/server after). account is null in the answer then. */
+  defer?: boolean
+  /** true (bulk) = write the customer-page history line now but leave the account refresh to the caller, which
+   *  refreshes each customer once per chunk instead of once per row. */
+  lean?: boolean }
+
+/** Runs work after the response when inside a request (Vercel keeps the function alive for it), else detached. */
+export function later(fn: () => Promise<unknown>): void {
+  const run = () => fn().catch(e => console.error('[wallet later]', e instanceof Error ? e.message : e))
+  try { after(run) } catch { void run() }
+}
+
+/** What follows a synced line: the Shopify customer-page history line and the account refresh, side by side. */
+async function afterSend(client: ShopifyClient, line: LineRow): Promise<AccountRow | null> {
+  const [, account] = await Promise.all([
+    line.status === 'synced' ? logToCustomer(client, line).catch(() => {}) : Promise.resolve(),
+    syncAccount(client, line.customer_gid).catch(() => null),
+  ])
+  return account
+}
 
 /** Records and sends one add/deduct. Same key twice returns the first line untouched. */
 export async function postLine(client: ShopifyClient, p: PostLine): Promise<{ line: LineRow; repeated: boolean; account: AccountRow | null }> {
@@ -227,8 +249,9 @@ export async function postLine(client: ShopifyClient, p: PostLine): Promise<{ li
   }
   fail('wallet_lines insert', error)
   const line = await send(client, ins as LineRow, acct.shopify_account_gid)
-  const account = await syncAccount(client, p.customer.id).catch(() => null)
-  return { line, repeated: false, account }
+  if (p.lean) { if (line.status === 'synced') await logToCustomer(client, line).catch(() => {}); return { line, repeated: false, account: null } }
+  if (p.defer) { later(() => afterSend(client, line)); return { line, repeated: false, account: null } }
+  return { line, repeated: false, account: await afterSend(client, line) }
 }
 
 async function send(client: ShopifyClient, line: LineRow, accountGid: string | null): Promise<LineRow> {
@@ -245,9 +268,7 @@ async function send(client: ShopifyClient, line: LineRow, accountGid: string | n
   }
   const { data, error } = await c.from('wallet_lines').update(patch).eq('id', line.id).select().single()
   fail('wallet_lines update', error)
-  const saved = num(data as LineRow, 'amount', 'balance_after')
-  if (saved.status === 'synced') await logToCustomer(client, saved).catch(() => {}) // best effort: never fails the line
-  return saved
+  return num(data as LineRow, 'amount', 'balance_after')
 }
 
 /** Puts the line on the Shopify customer page (customer metafield lister.store_credit_log, newest first). */
@@ -337,7 +358,7 @@ export async function resendLine(client: ShopifyClient, id: number): Promise<Lin
     return data as LineRow
   }
   line = await send(client, line, acct?.shopify_account_gid ?? null)
-  await syncAccount(client, line.customer_gid).catch(() => null)
+  await afterSend(client, line)
   return line
 }
 

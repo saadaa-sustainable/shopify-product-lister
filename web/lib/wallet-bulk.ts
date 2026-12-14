@@ -1,5 +1,5 @@
 import type { ShopifyClient } from '@/lib/shopify-client'
-import { customerCard, findCustomer, postLine, walletDb } from '@/lib/wallet'
+import { customerCard, findCustomer, getCustomer, postLine, syncAccount, walletDb } from '@/lib/wallet'
 import { checkSheet, identify, money, type AdjustInput } from '@/lib/wallet-rules'
 
 /** Bulk sheet: upload → every row checked (wallet_batch_rows) → confirm → rows run in chunks (one request each,
@@ -74,11 +74,23 @@ export async function runBatch(client: ShopifyClient, id: string, actor: string,
       const { data: done } = await c.from('wallet_batches').update({ status: 'done', finished_at: new Date().toISOString() }).eq('id', id).select().single()
       return done as BatchRow
     }
-    for (const row of todo) {
-      if (Date.now() - started > budgetMs) break
-      const problem = await runRow(client, id, row, actor).catch(err => (err instanceof Error ? err.message : String(err)).slice(0, 300))
-      if (problem) await c.from('wallet_batch_rows').update({ problem }).eq('batch_id', id).eq('row_no', row.row_no)
-    }
+    // 5 rows side by side (Shopify's bucket is 1000 points, one credit costs 10); rows of the same customer wait for
+    // each other in runRow, so a customer's balance check and history line never race.
+    const touched = new Set<string>()
+    let next = 0
+    await Promise.all(Array.from({ length: Math.min(ROW_PARALLEL, todo.length) }, async () => {
+      for (;;) {
+        const row = todo[next++]
+        if (!row || Date.now() - started > budgetMs) return
+        const problem = await runRow(client, id, row, actor, touched).catch(err => (err instanceof Error ? err.message : String(err)).slice(0, 300))
+        if (problem) await c.from('wallet_batch_rows').update({ problem }).eq('batch_id', id).eq('row_no', row.row_no)
+      }
+    }))
+    // one refresh per customer for the whole chunk (balance, expiry, Shopify-side history)
+    const gids = [...touched]; let nx = 0
+    await Promise.all(Array.from({ length: Math.min(ROW_PARALLEL, gids.length) }, async () => {
+      for (let g = gids[nx++]; g; g = gids[nx++]) await syncAccount(client, g).catch(() => null)
+    }))
     await recount(id)
   }
   const { data: now } = await c.from('wallet_batches').select('*').eq('id', id).single()
@@ -86,7 +98,18 @@ export async function runBatch(client: ShopifyClient, id: string, actor: string,
 }
 
 /** One row → one line. Returns a problem to show, or null. */
-async function runRow(client: ShopifyClient, batchId: string, row: Record<string, unknown>, actor: string): Promise<string | null> {
+const ROW_PARALLEL = 5
+const customerQueue = new Map<string, Promise<unknown>>()
+/** Runs fn after every earlier job for the same customer finished (in this server process). */
+export function perCustomer<T>(gid: string, fn: () => Promise<T>): Promise<T> {
+  const run = (customerQueue.get(gid) ?? Promise.resolve()).then(fn, fn)
+  const tail = run.catch(() => {})
+  customerQueue.set(gid, tail)
+  void tail.then(() => { if (customerQueue.get(gid) === tail) customerQueue.delete(gid) })
+  return run
+}
+
+async function runRow(client: ShopifyClient, batchId: string, row: Record<string, unknown>, actor: string, touched: Set<string>): Promise<string | null> {
   const raw = row.raw as Record<string, string>
   const who = (row.customer_gid as string | null) ?? identify(raw.phone_or_email ?? '')?.value
   if (!who) return 'Not a phone, email or Shopify customer ID'
@@ -97,10 +120,15 @@ async function runRow(client: ShopifyClient, batchId: string, row: Record<string
     direction: row.direction as AdjustInput['direction'], kind: row.kind as AdjustInput['kind'], amount: Number(row.amount),
     reason: String(row.reason ?? ''), orderRef: (row.order_ref as string | null) ?? null, teamNote: null, expiresOn: (row.expires_on as string | null) ?? null,
   }
-  if (v.direction === 'debit' && v.amount > customerCard(found).balance) return `Deduct is more than the balance (₹${customerCard(found).balance})`
-  const r = await postLine(client, { ...v, customer: found, key: `${batchId}:${row.row_no}`, actor, source: 'bulk', batchId })
+  return perCustomer(found.id, async () => {
+  // re-read inside the queue: an earlier row of this customer may have changed the balance
+  const fresh = (await getCustomer(client, found.id)) ?? found
+  if (v.direction === 'debit' && v.amount > customerCard(fresh).balance) return `Deduct is more than the balance (₹${customerCard(fresh).balance})`
+  const r = await postLine(client, { ...v, customer: fresh, key: `${batchId}:${row.row_no}`, actor, source: 'bulk', batchId, lean: true })
+  touched.add(found.id)
   await walletDb().from('wallet_batch_rows').update({ line_id: r.line.id, customer_gid: found.id, display_name: customerCard(found).name }).eq('batch_id', batchId).eq('row_no', row.row_no)
   return r.line.status === 'failed' ? r.line.error ?? 'Shopify refused it' : null
+  })
 }
 
 async function recount(id: string) {
