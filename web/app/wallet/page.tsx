@@ -18,7 +18,7 @@ interface Line {
 interface Account { customer_gid: string; display_name: string; contact_hint: string; balance: number; expiring_30d: number; next_expiry_on: string | null; last_line_at: string | null; synced_at: string | null }
 interface Card { id: string; name: string; contact: string; email?: string; phone?: string; orders: number; balance: number; expiring_30d?: number; next_expiry_on?: string | null; last_line_at?: string | null }
 interface Page<T> { rows: T[]; total: number; page: number; size: number }
-interface Batch { id: string; code: string; file_name: string; rows_total: number; rows_ready: number; rows_to_fix: number; amount_total: number; status: string; rows_done: number; rows_failed: number; created_by?: string | null; created_at: string; mode?: 'rows' | 'job'; job_stage?: string | null; job_note?: string | null }
+interface Batch { id: string; code: string; file_name: string; rows_total: number; rows_ready: number; rows_to_fix: number; amount_total: number; status: string; rows_done: number; rows_failed: number; created_by?: string | null; created_at: string; mode?: 'rows' | 'job'; job_stage?: string | null; job_note?: string | null; job_done?: number | null; job_total?: number | null }
 
 const inr = (v: number) => `₹${Math.round(v).toLocaleString('en-IN')}`
 const signed = (l: Pick<Line, 'direction' | 'amount'>) => `${l.direction === 'credit' ? '+' : '−'}${inr(l.amount)}`
@@ -137,16 +137,43 @@ function Failed({ error, retry }: { error: string; retry: () => void }) {
   )
 }
 
-function Confirm({ title, text, yes, busy, onYes, onNo }: { title: string; text: string; yes: string; busy: boolean; onYes: () => void; onNo: () => void }) {
+/** Determinate bar with the step in words on the left and the % on the right. */
+function Working({ label, pct, done = false }: { label: string; pct: number; done?: boolean }) {
+  return (
+    <div className="wl-work" role="status" aria-live="polite">
+      <div className="wl-work-top"><span className="wl-ell">{label}</span><b className="num">{pct}%</b></div>
+      <div className={`wl-progress${done ? ' done' : ''}`} role="progressbar" aria-label={label} aria-valuemin={0} aria-valuemax={100} aria-valuenow={pct}><span style={{ width: `${pct}%` }} /></div>
+    </div>
+  )
+}
+
+/** A request with no progress events of its own: eases toward 95% over about `ms`, the caller jumps it to 100 on the
+ *  answer. Honest enough for a 1–2 s Shopify call, and the bar never sits still. */
+function useCreep(on: boolean, ms: number) {
+  const [pct, setPct] = useState(0)
+  useEffect(() => {
+    if (!on) { setPct(0); return }
+    const t0 = performance.now()
+    let raf = 0
+    const tick = () => { setPct(Math.min(95, Math.round(95 * (1 - Math.exp(-2.5 * (performance.now() - t0) / ms))))); raf = requestAnimationFrame(tick) }
+    raf = requestAnimationFrame(tick)
+    return () => cancelAnimationFrame(raf)
+  }, [on, ms])
+  return pct
+}
+
+function Confirm({ title, text, yes, busy, onYes, onNo, working }: { title: string; text: string; yes: string; busy: boolean; onYes: () => void; onNo: () => void; working?: { title: string; label: string; pct: number; done: boolean } | null }) {
   return (
     <div className="wl-dlg-bg" onClick={e => { if (e.target === e.currentTarget && !busy) onNo() }}>
       <div role="dialog" aria-modal="true" aria-labelledby="wl-cf" className="wl-dlg wl-pop">
-        <h2 id="wl-cf">{title}</h2>
-        <p className="text">{text}</p>
-        <div className="wl-acts">
-          <button type="button" className="wl-btn" onClick={onNo} disabled={busy}>Cancel</button>
-          <button type="button" className="wl-btn y" onClick={onYes} disabled={busy}>{busy ? 'Sending…' : yes}</button>
-        </div>
+        <h2 id="wl-cf">{working ? working.title : title}</h2>
+        {working ? <Working label={working.label} pct={working.pct} done={working.done} /> : <>
+          <p className="text">{text}</p>
+          <div className="wl-acts">
+            <button type="button" className="wl-btn" onClick={onNo} disabled={busy}>Cancel</button>
+            <button type="button" className="wl-btn y" onClick={onYes} disabled={busy}>{busy ? 'Sending…' : yes}</button>
+          </div>
+        </>}
       </div>
     </div>
   )
@@ -653,7 +680,10 @@ function Adjust({ preset, go }: { preset: { card: Card; dir: Dir } | null; go: G
   const [busy, setBusy] = useState(false)
   const [error, setError] = useState<string | null>(null)
   const [done, setDone] = useState<{ id: number; after: number | null; at: string } | null>(null)
+  const [landed, setLanded] = useState<number | null>(null) // new balance while the bar shows 100%
   const key = useRef(`adj:${crypto.randomUUID()}`)
+  const expect = useRef(1500) // last real round trip, so the bar's pace follows Shopify
+  const creep = useCreep(busy && landed === null, expect.current)
 
   const add = dir === 'credit'
   const kinds = add ? CREDIT_KINDS : DEBIT_KINDS
@@ -682,15 +712,19 @@ function Adjust({ preset, go }: { preset: { card: Card; dir: Dir } | null; go: G
   }
 
   async function submit() {
-    setBusy(true); setError(null)
+    setBusy(true); setError(null); setLanded(null)
+    const t0 = performance.now()
     try {
       const r = await api<{ line: { id: number; status: string; error: string | null; balance_after: number | null; synced_at: string | null; created_at: string } }>('/api/wallet', {
         action: 'adjust', customerId: card!.id, key: key.current, direction: dir, kind, amount: amt, reason, orderRef: order || null, teamNote: note || null, expiresOn, confirm: true,
       })
+      expect.current = Math.min(6000, Math.max(600, performance.now() - t0))
+      if (r.line.status === 'failed') { setConfirm(false); setError(`Shopify refused it: ${r.line.error}`); key.current = `adj:${crypto.randomUUID()}`; return }
+      setLanded(r.line.balance_after ?? after)
+      await new Promise(res => setTimeout(res, 650)) // let 100% and the new balance register before the done screen
       setConfirm(false)
-      if (r.line.status === 'failed') { setError(`Shopify refused it: ${r.line.error}`); key.current = `adj:${crypto.randomUUID()}`; return }
       setDone({ id: r.line.id, after: r.line.balance_after, at: r.line.synced_at ?? r.line.created_at }); setStep(4)
-    } catch (e) { setError(e instanceof Error ? e.message : String(e)); setConfirm(false) } finally { setBusy(false) }
+    } catch (e) { setError(e instanceof Error ? e.message : String(e)); setConfirm(false) } finally { setBusy(false); setLanded(null) }
   }
   function again() {
     key.current = `adj:${crypto.randomUUID()}`
@@ -797,7 +831,12 @@ function Adjust({ preset, go }: { preset: { card: Card; dir: Dir } | null; go: G
       {confirm && card && (
         <Confirm title={`${add ? 'Add' : 'Deduct'} ${inr(amt)} ${add ? 'to' : 'from'} ${card.name}?`}
           text="Shopify store credit changes in the same step. The ledger keeps this line for good, and it is added to the store credit history on the Shopify customer page. The customer is not emailed."
-          yes={add ? 'Yes, add' : 'Yes, deduct'} busy={busy} onYes={submit} onNo={() => setConfirm(false)} />
+          yes={add ? 'Yes, add' : 'Yes, deduct'} busy={busy} onYes={submit} onNo={() => setConfirm(false)}
+          working={busy ? {
+            title: `${add ? 'Adding' : 'Deducting'} ${inr(amt)} ${add ? 'to' : 'from'} ${card.name}`,
+            pct: landed !== null ? 100 : creep, done: landed !== null,
+            label: landed !== null ? `New balance ${inr2(landed)}` : creep < 25 ? `Checking ${first(card.name)}’s wallet` : creep < 80 ? `Shopify is ${add ? 'adding' : 'deducting'} the credit` : 'Saving to the ledger',
+          } : null} />
       )}
     </>
   )
@@ -867,11 +906,19 @@ function CustomerPick({ picked, onPick, onClear }: { picked: Card | null; onPick
 
 // ── Bulk credit (board Bulk) ──────────────────────────────────────────────────────────────────────
 
-interface BatchView { batch: Batch; problems: { row_no: number; raw: Record<string, string>; problem: string; line_id: number | null }[] }
+interface BatchView { batch: Batch; problems: { row_no: number; raw: Record<string, string>; problem: string; line_id: number | null }[]; summary?: { customers: number; adds: number; add_amount: number; deducts: number; deduct_amount: number } | null }
 
 const JOB_MIN_ROWS = 300 // same as lib/wallet-job
 const JOB_STAGES = ['resolve', 'lines', 'credit', 'debit', 'history']
-const JOB_STAGE_LABEL: Record<string, string> = { resolve: 'finding customers', lines: 'ledger lines', credit: 'adding', debit: 'deducting', history: 'customer pages', done: 'done' }
+const JOB_STAGE_LABEL: Record<string, string> = { resolve: 'Finding the customers in Shopify', lines: 'Writing ledger lines', credit: 'Adding in Shopify', debit: 'Deducting in Shopify', history: 'Updating customer pages', done: 'Done' }
+// Share of the bar each stage owns; inside a stage Shopify's own count of finished lines moves it.
+const JOB_SPAN: Record<string, [number, number]> = { resolve: [0, 15], lines: [15, 20], credit: [20, 60], debit: [60, 95], history: [95, 100], done: [100, 100] }
+function jobPct(b: Batch): number {
+  if (b.status === 'done') return 100
+  const [a, z] = JOB_SPAN[b.job_stage ?? 'resolve'] ?? [0, 0]
+  const f = b.job_total ? Math.min(1, (b.job_done ?? 0) / b.job_total) : 0
+  return Math.round(a + (z - a) * f)
+}
 async function gzipBase64(f: File): Promise<string> {
   const gz = await new Response(f.stream().pipeThrough(new CompressionStream('gzip'))).arrayBuffer()
   let bin = ''
@@ -925,15 +972,26 @@ function Bulk({ go }: { go: Go }) {
   const sample = `${SHEET_COLUMNS.join(',')}\n${sampleRows.map(r => r.join(',')).join('\n')}\n`
 
   const b = view?.batch
+  const sum = view?.summary ?? null
   const handled = b ? b.rows_done + b.rows_failed : 0
-  const pct = b && b.rows_ready ? Math.round((handled / b.rows_ready) * 100) : 0
+  const rawPct = !b ? 0 : b.mode === 'job' ? jobPct(b) : b.rows_ready ? Math.round((handled / b.rows_ready) * 100) : 0
+  const peak = useRef<{ id: string; pct: number }>({ id: '', pct: 0 }) // a stage switch must never move the bar back
+  if (b && peak.current.id !== b.id) peak.current = { id: b.id, pct: 0 }
+  const pct = b?.status === 'running' ? (peak.current.pct = Math.max(peak.current.pct, rawPct)) : rawPct
+  const who = b ? plural(sum?.customers ?? b.rows_ready, 'customer') : ''
+  const mixed = !!sum && sum.adds > 0 && sum.deducts > 0
+  const onlyDeduct = sum ? sum.adds === 0 && sum.deducts > 0 : !!b && b.amount_total < 0
+  const workLabel = !b ? '' : b.mode === 'job'
+    ? `${JOB_STAGE_LABEL[b.job_stage ?? 'resolve'] ?? b.job_stage}${b.job_total ? ` · ${(b.job_done ?? 0).toLocaleString('en-IN')} of ${b.job_total.toLocaleString('en-IN')}` : ''}`
+    : `${handled.toLocaleString('en-IN')} of ${b.rows_ready.toLocaleString('en-IN')} lines through Shopify`
   const stepNo = !b ? 1 : b.status === 'checked' ? 2 : 3
   const finished = b && ['done', 'cancelled', 'failed'].includes(b.status)
-  const head = !b ? '' : b.status === 'checked' ? `${plural(b.rows_ready, 'customer')} ${b.amount_total >= 0 ? 'get' : 'lose'} ${inr(Math.abs(b.amount_total))}`
-    : b.status === 'running' ? `${b.rows_done.toLocaleString('en-IN')} of ${b.rows_ready.toLocaleString('en-IN')} credited`
+  const goal = !b ? '' : (mixed ? `${who} · ${inr(sum!.add_amount)} in, ${inr(sum!.deduct_amount)} out`
+      : `${who} ${onlyDeduct ? 'lose' : 'get'} ${inr(sum ? (onlyDeduct ? sum.deduct_amount : sum.add_amount) : Math.abs(b.amount_total))}`)
+  const head = !b ? '' : b.status === 'checked' || b.status === 'running' ? goal // the bar carries the count while it runs
     : b.status === 'done' ? `${inr(b.amount_total)} is in ${plural(b.rows_done, 'wallet')}` : b.status === 'cancelled' ? `Stopped at ${b.rows_done.toLocaleString('en-IN')} of ${b.rows_ready.toLocaleString('en-IN')}` : 'This sheet failed'
   const sub = !b ? '' : b.status === 'checked' ? `${plural(b.rows_total, 'row')} checked against Shopify.${b.rows_to_fix ? ` ${plural(b.rows_to_fix, 'row')} wait for a fix and are left out.` : ' Every row is ready.'}`
-    : b.status === 'running' && b.mode === 'job' ? `${b.job_note ?? 'Starting'}. One bulk job: you can close this page, the Lister checks on it every 5 minutes.`
+    : b.status === 'running' && b.mode === 'job' ? (/^(Waiting|Could not)/.test(b.job_note ?? '') ? `${b.job_note}.` : 'One Shopify bulk job: you can close this page. The Lister checks on it every 5 minutes.')
     : b.status === 'running' ? (busy ? 'Keep this page open while it runs. It never credits anyone twice.' : 'Paused. Press Continue to carry on; nobody is credited twice.')
     : `Sheet ${b.code}${b.mode === 'job' && b.job_note ? ` · ${b.job_note}` : ''} · ${b.rows_failed.toLocaleString('en-IN')} failed · ${plural(b.rows_to_fix, 'row')} left out · every line is in the ledger.`
   const fixes = view?.problems ?? []
@@ -970,7 +1028,10 @@ function Bulk({ go }: { go: Go }) {
             <div className="wl-figs">
               <div><span className="th">Ready</span><b>{b.rows_ready.toLocaleString('en-IN')}</b></div>
               <div><span className="th">To fix</span><b className={b.rows_to_fix ? 'bad' : ''}>{b.rows_to_fix.toLocaleString('en-IN')}</b></div>
-              <div><span className="th">{b.amount_total >= 0 ? 'Credit given' : 'Credit taken'}</span><b>{inr(Math.abs(b.amount_total))}</b></div>
+              {sum ? <>
+                {sum.adds > 0 && <div><span className="th">Added</span><b>+{inr(sum.add_amount)}</b></div>}
+                {sum.deducts > 0 && <div><span className="th">Deducted</span><b>−{inr(sum.deduct_amount)}</b></div>}
+              </> : <div><span className="th">{b.amount_total >= 0 ? 'Credit given' : 'Credit taken'}</span><b>{inr(Math.abs(b.amount_total))}</b></div>}
             </div>
             {b.rows_ready > JOB_MIN_ROWS
               ? <p style={{ fontSize: 13, color: 'var(--k-mute)', margin: 0 }}>Runs as one Shopify bulk job: Shopify does the work on its side, so you can close this page.</p>
@@ -978,8 +1039,8 @@ function Bulk({ go }: { go: Go }) {
                   <input type="checkbox" checked={jobPick} onChange={e => setJobPick(e.target.checked)} /> Run as one Shopify bulk job (for big sheets; nothing to keep open)</label>}
           </>}
           {b.status !== 'checked' && <div style={{ display: 'flex', flexDirection: 'column', gap: 10 }}>
-            <div className={`wl-progress${b.status === 'done' ? ' done' : ''}`} role="progressbar" aria-valuemin={0} aria-valuemax={100} aria-valuenow={pct}><span style={{ width: `${pct}%` }} /></div>
-            <span style={{ fontSize: 13, color: 'var(--k-mute)' }}>{pct}% done{b.mode === 'job' && b.job_stage ? ` · step ${Math.max(1, JOB_STAGES.indexOf(b.job_stage) + 1)} of ${JOB_STAGES.length}: ${JOB_STAGE_LABEL[b.job_stage] ?? b.job_stage}` : ''}</span>
+            <Working label={b.status === 'running' ? workLabel : b.status === 'done' ? 'Every line is through' : `Stopped at ${handled.toLocaleString('en-IN')} of ${b.rows_ready.toLocaleString('en-IN')}`} pct={pct} done={b.status === 'done'} />
+            {b.mode === 'job' && b.status === 'running' && <span style={{ fontSize: 13, color: 'var(--k-mute)' }}>Step {Math.max(1, JOB_STAGES.indexOf(b.job_stage ?? 'resolve') + 1)} of {JOB_STAGES.length}</span>}
           </div>}
           {fixes.length > 0 && <div>
             <span className="th" style={{ display: 'block', paddingBottom: 8 }}>{b.status === 'checked' ? 'Rows to fix' : 'Rows left out or failed'}</span>
@@ -999,7 +1060,7 @@ function Bulk({ go }: { go: Go }) {
               <button type="button" className="wl-btn" onClick={cancel} disabled={busy}>Discard</button>
               <button type="button" className="wl-btn" onClick={() => { setView(null); setError(null) }}>Another sheet</button>
               <button type="button" className="wl-btn y big" style={{ fontSize: 15 }} disabled={!b.rows_ready || busy} onClick={() => setConfirm(true)}>
-                {b.amount_total >= 0 ? 'Credit' : 'Update'} {plural(b.rows_ready, 'customer')}</button>
+                {mixed ? `Run ${plural(b.rows_ready, 'line')}` : `${onlyDeduct ? 'Deduct from' : 'Credit'} ${who}`}</button>
             </>}
             {b.status === 'running' && (busy ? <button type="button" className="wl-btn" onClick={cancel}>Stop</button>
               : <><button type="button" className="wl-btn" onClick={cancel}>Stop</button><button type="button" className="wl-btn y" onClick={run}>Continue</button></>)}
@@ -1022,9 +1083,10 @@ function Bulk({ go }: { go: Go }) {
           </button>
         ))}
       </section>
-      {confirm && b && <Confirm title={`${b.amount_total >= 0 ? 'Give' : 'Move'} ${inr(Math.abs(b.amount_total))} ${b.amount_total >= 0 ? 'to' : 'for'} ${plural(b.rows_ready, 'customer')}?`}
-        text={`As store credit in Shopify, each row with its own expiry.${b.rows_to_fix ? ` The ${plural(b.rows_to_fix, 'row')} to fix stay out.` : ''} Each customer is credited once, even if the run restarts.`}
-        yes="Yes, credit them" busy={busy} onYes={run} onNo={() => setConfirm(false)} />}
+      {confirm && b && <Confirm title={mixed ? `Add ${inr(sum!.add_amount)} and deduct ${inr(sum!.deduct_amount)} across ${who}?`
+          : onlyDeduct ? `Deduct ${inr(sum?.deduct_amount ?? Math.abs(b.amount_total))} from ${who}?` : `Give ${inr(sum?.add_amount ?? b.amount_total)} to ${who}?`}
+        text={`Shopify store credit, each line with its own expiry.${b.rows_to_fix ? ` The ${plural(b.rows_to_fix, 'row')} to fix stay out.` : ''} Every line runs once, even if the run restarts.`}
+        yes={mixed || onlyDeduct ? 'Yes, run it' : 'Yes, credit them'} busy={busy} onYes={run} onNo={() => setConfirm(false)} />}
     </>
   )
 }

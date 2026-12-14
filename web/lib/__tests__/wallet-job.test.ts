@@ -1,5 +1,5 @@
 jest.mock('@/lib/wallet', () => ({ walletDb: () => { throw new Error('no db in tests') } }))
-import { customerCollector, historyValues, mutationLine, parseResult, resolveRows, wantedKeys, type SheetRow } from '@/lib/wallet-job'
+import { customerCollector, historyValues, mutationLine, parseResult, resolveRows, startError, wantedKeys, type SheetRow } from '@/lib/wallet-job'
 
 const row = (row_no: number, who: string, direction: 'credit' | 'debit', amount: number): SheetRow =>
   ({ row_no, raw: { phone_or_email: who }, customer_gid: null, direction, amount })
@@ -85,5 +85,17 @@ describe('jobHolds (no resend while a bulk job may still credit)', () => {
     expect(jobHolds({ status: 'failed', finished_at: '2026-12-15T02:00:00Z' }, now)).toBe(true)
     expect(jobHolds({ status: 'failed', finished_at: '2026-12-14T11:00:00Z' }, now)).toBe(false)
     expect(jobHolds({ status: 'cancelled', finished_at: null }, now)).toBe(true)
+  })
+})
+
+describe('startError', () => {
+  it('turns Shopify bulk access denials into the dashboard step', () => {
+    const m = startError(new Error('GraphQL errors: [{"message":"Access denied for bulkOperationRunMutation field."}]'))
+    expect(m).toMatch(/^Waiting for Shopify: bulk writes are off/)
+    expect(m).toMatch(/Bulk mutations/)
+    expect(startError(new Error('Access denied for bulkOperationRunQuery field'))).toMatch(/Bulk queries/)
+  })
+  it('keeps other errors short', () => {
+    expect(startError(new Error('x'.repeat(500)))).toHaveLength('Could not start: '.length + 200)
   })
 })
