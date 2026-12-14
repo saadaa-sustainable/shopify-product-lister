@@ -670,7 +670,16 @@ function Adjust({ preset, go }: { preset: { card: Card; dir: Dir } | null; go: G
   const expHint = kind === 'refund' ? 'Refund credit is the customer’s own money, so it never expires by default.'
     : exp === 'never' ? 'Stays until it is spent.' : 'Shopify removes what is left on that date and the ledger gets an “Expired” line.'
 
-  function setMode(d: Dir) { setDir(d); const k = d === 'credit' ? 'goodwill' : 'correction'; setKind(k); setExp(defaultPick(k)); setStep(s => Math.min(s, card ? 2 : 1)) }
+  function setMode(d: Dir) {
+    const k = d === 'credit' ? 'goodwill' : 'correction'
+    if (step === 4) { // done screen: start a fresh entry for the same customer, on their new balance
+      key.current = `adj:${crypto.randomUUID()}`
+      if (card && done) setCard({ ...card, balance: done.after ?? after })
+      setAmount(''); setReason(''); setOrder(''); setNote(''); setExpDate(''); setError(null); setDone(null)
+      setDir(d); setKind(k); setExp(defaultPick(k)); setStep(2); return
+    }
+    setDir(d); setKind(k); setExp(defaultPick(k)); setStep(s => Math.min(s, card ? 2 : 1))
+  }
 
   async function submit() {
     setBusy(true); setError(null)
@@ -697,8 +706,8 @@ function Adjust({ preset, go }: { preset: { card: Card; dir: Dir } | null; go: G
     <>
       <div className="wl-modebar">
         <div className="wl-mode" role="radiogroup" aria-label="Add or deduct">
-          <button type="button" role="radio" aria-checked={add} className={add ? 'on' : ''} onClick={() => setMode('credit')} disabled={step === 4}>Add</button>
-          <button type="button" role="radio" aria-checked={!add} className={!add ? 'on' : ''} onClick={() => setMode('debit')} disabled={step === 4}>Deduct</button>
+          <button type="button" role="radio" aria-checked={add} className={add ? 'on' : ''} onClick={() => setMode('credit')}>Add</button>
+          <button type="button" role="radio" aria-checked={!add} className={!add ? 'on' : ''} onClick={() => setMode('debit')}>Deduct</button>
         </div>
         <Steps items={stations} step={Math.min(step, 3)} done={step === 4} />
       </div>
@@ -720,7 +729,7 @@ function Adjust({ preset, go }: { preset: { card: Card; dir: Dir } | null; go: G
             </div> : <span className="hint">Each credit keeps its own expiry date in Shopify.</span>}
             <label className="wl-field"><span className="wl-lbl">Reason · shown on the passbook</span><input className="wl-fld" value={reason} onChange={e => setReason(e.target.value)} maxLength={300} placeholder="Late delivery on #1601204" /></label>
             <label className="wl-field"><span className="wl-lbl">{needsOrder ? `Order number · needed for ${KIND_LABEL[kind].toLowerCase()}` : 'Order or ticket · optional'}</span><input className="wl-fld mono" value={order} onChange={e => setOrder(e.target.value)} placeholder="#1601204 or ticket" /></label>
-            <label className="wl-field"><span className="wl-lbl">Team note · optional, only in Lister</span><input className="wl-fld" value={note} onChange={e => setNote(e.target.value)} maxLength={500} placeholder="Anything the team should know" /></label>
+            <label className="wl-field"><span className="wl-lbl">Team note · optional, staff only (Lister + Shopify customer page)</span><input className="wl-fld" value={note} onChange={e => setNote(e.target.value)} maxLength={500} placeholder="Anything the team should know" /></label>
             <div style={{ display: 'flex', justifyContent: 'space-between', gap: 8 }}>
               <button type="button" className="wl-btn" onClick={() => setStep(1)}>Back</button>
               <button type="button" className="wl-btn y big" disabled={!!why} onClick={() => setStep(3)}>Review</button>
@@ -787,7 +796,7 @@ function Adjust({ preset, go }: { preset: { card: Card; dir: Dir } | null; go: G
       </div>}
       {confirm && card && (
         <Confirm title={`${add ? 'Add' : 'Deduct'} ${inr(amt)} ${add ? 'to' : 'from'} ${card.name}?`}
-          text="Shopify store credit changes in the same step. The ledger keeps this line for good. The customer is not emailed."
+          text="Shopify store credit changes in the same step. The ledger keeps this line for good, and it is added to the store credit history on the Shopify customer page. The customer is not emailed."
           yes={add ? 'Yes, add' : 'Yes, deduct'} busy={busy} onYes={submit} onNo={() => setConfirm(false)} />
       )}
     </>
