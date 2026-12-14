@@ -162,6 +162,25 @@ function useCreep(on: boolean, ms: number) {
   return pct
 }
 
+/** Re-renders every second while `on`, for clocks. */
+function useNow(on: boolean) {
+  const [now, setNow] = useState(() => Date.now())
+  useEffect(() => { if (!on) return; setNow(Date.now()); const t = setInterval(() => setNow(Date.now()), 1000); return () => clearInterval(t) }, [on])
+  return now
+}
+const dur = (ms: number) => { const s = Math.max(0, Math.round(ms / 1000)); return s < 60 ? `${s} s` : s < 3600 ? `${Math.floor(s / 60)} min${s % 60 ? ` ${s % 60} s` : ''}` : `${Math.floor(s / 3600)} h ${Math.round((s % 3600) / 60)} min` }
+/** Started · time so far · time left, from the start time and the share done (an upload-style estimate). */
+function runClock(startedAt: string | null, finishedAt: string | null, pct: number, running: boolean, now: number): string {
+  if (!startedAt) return ''
+  const t0 = Date.parse(startedAt)
+  const start = `Started ${time(startedAt)}`
+  if (!running) return finishedAt ? `${start} · took ${dur(Date.parse(finishedAt) - t0)}` : start
+  const gone = now - t0
+  const left = pct >= 2 && pct < 100 && gone >= 10_000 ? (gone * (100 - pct)) / pct : null
+  const eta = left === null ? 'working out time left' : left < 60_000 ? 'under a minute left' : `about ${Math.ceil(left / 60_000)} min left`
+  return `${start} · ${dur(gone)} so far · ${eta}`
+}
+
 function Confirm({ title, text, yes, busy, onYes, onNo, working }: { title: string; text: string; yes: string; busy: boolean; onYes: () => void; onNo: () => void; working?: { title: string; label: string; pct: number; done: boolean } | null }) {
   return (
     <div className="wl-dlg-bg" onClick={e => { if (e.target === e.currentTarget && !busy) onNo() }}>
@@ -986,6 +1005,7 @@ function Bulk({ go }: { go: Go }) {
   const peak = useRef<{ id: string; pct: number }>({ id: '', pct: 0 }) // a stage switch must never move the bar back
   if (b && peak.current.id !== b.id) peak.current = { id: b.id, pct: 0 }
   const pct = b?.status === 'running' ? (peak.current.pct = Math.max(peak.current.pct, rawPct)) : rawPct
+  const now = useNow(b?.status === 'running')
   const who = b ? plural(sum?.customers ?? b.rows_ready, 'customer') : ''
   const mixed = !!sum && sum.adds > 0 && sum.deducts > 0
   const onlyDeduct = sum ? sum.adds === 0 && sum.deducts > 0 : !!b && b.amount_total < 0
@@ -1101,7 +1121,7 @@ function Bulk({ go }: { go: Go }) {
           </>}
           {b.status !== 'checked' && <div style={{ display: 'flex', flexDirection: 'column', gap: 10 }}>
             <Working label={b.status === 'running' ? workLabel : b.status === 'done' ? 'Every line is through' : `Stopped at ${handled.toLocaleString('en-IN')} of ${b.rows_ready.toLocaleString('en-IN')}`} pct={pct} done={b.status === 'done'} />
-            {b.mode === 'job' && b.status === 'running' && <span style={{ fontSize: 13, color: 'var(--k-mute)' }}>Step {Math.max(1, JOB_STAGES.indexOf(b.job_stage ?? 'resolve') + 1)} of {JOB_STAGES.length}</span>}
+            <span className="wl-clock">{[b.mode === 'job' && b.status === 'running' ? `Step ${Math.max(1, JOB_STAGES.indexOf(b.job_stage ?? 'resolve') + 1)} of ${JOB_STAGES.length}` : '', runClock(b.started_at ?? null, b.finished_at ?? null, pct, b.status === 'running', now)].filter(Boolean).join(' · ')}</span>
           </div>}
           {fixes.length > 0 && <div>
             <span className="th" style={{ display: 'block', paddingBottom: 8 }}>{b.status === 'checked' ? 'Rows to fix' : 'Rows left out or failed'}</span>

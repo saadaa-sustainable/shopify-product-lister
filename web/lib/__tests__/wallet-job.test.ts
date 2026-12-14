@@ -1,5 +1,5 @@
 jest.mock('@/lib/wallet', () => ({ walletDb: () => { throw new Error('no db in tests') } }))
-import { customerCollector, historyValues, mutationLine, parseResult, resolveRows, startError, wantedKeys, type SheetRow } from '@/lib/wallet-job'
+import { addDirect, customerCollector, directIds, historyValues, mutationLine, parseResult, resolveRows, startError, wantedKeys, type SheetRow } from '@/lib/wallet-job'
 
 const row = (row_no: number, who: string, direction: 'credit' | 'debit', amount: number): SheetRow =>
   ({ row_no, raw: { phone_or_email: who }, customer_gid: null, direction, amount })
@@ -98,5 +98,23 @@ describe('startError', () => {
   })
   it('keeps other errors short', () => {
     expect(startError(new Error('x'.repeat(500)))).toHaveLength('Could not start: '.length + 200)
+  })
+})
+
+describe('direct customer read (sheets of customer IDs)', () => {
+  const G = (n: number) => `gid://shopify/Customer/${n}`
+  it('reads IDs one by one only when every key is a customer ID', () => {
+    expect(directIds(new Set([G(1), G(2)]))).toEqual([G(1), G(2)])
+    expect(directIds(new Set([G(1), 'a@b.co']))).toBeNull()
+    expect(directIds(new Set(['+919876543210']))).toBeNull()
+    expect(directIds(new Set())).toBeNull()
+    expect(directIds(new Set(Array.from({ length: 2001 }, (_, i) => G(i))))).toBeNull()
+  })
+  it('feeds a normal-query customer into the collector like the bulk file', () => {
+    const col = customerCollector(new Set([G(7)]))
+    addDirect(col, { id: G(7), email: 'X@Y.CO', phone: null, firstName: 'Asha', lastName: 'R', displayName: 'Asha R', metafield: { value: 'log' },
+      storeCreditAccounts: { edges: [{ node: { id: 'gid://shopify/StoreCreditAccount/9', balance: { amount: '12.50', currencyCode: 'INR' } } }] } })
+    const c = col.byId.get(G(7))!
+    expect(c).toMatchObject({ email: 'x@y.co', balance: 12.5, accountId: 'gid://shopify/StoreCreditAccount/9', log: 'log' })
   })
 })
