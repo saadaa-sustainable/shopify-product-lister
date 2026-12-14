@@ -31,7 +31,7 @@ export const NEEDS_ORDER: ReadonlySet<ListerKind> = new Set(['refund', 'refund_r
 /** One line can move at most this much (a typo guard: ₹50,000 is ~25 orders). */
 export const MAX_LINE = 50_000
 /** A bulk sheet holds at most this many rows. */
-export const MAX_ROWS = 3_000
+export const MAX_ROWS = 2_00_000 // above JOB_MIN_ROWS (lib/wallet-job) a sheet runs as a Shopify bulk job
 
 const DAY = 86_400_000
 /** YYYY-MM-DD in India time. */

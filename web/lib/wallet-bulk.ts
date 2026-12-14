@@ -12,6 +12,7 @@ export interface BatchRow {
   id: string; code: string; file_name: string; rows_total: number; rows_ready: number; rows_to_fix: number; amount_total: number
   status: 'checked' | 'running' | 'done' | 'failed' | 'cancelled'; rows_done: number; rows_failed: number
   created_by: string; confirmed_by: string | null; started_at: string | null; finished_at: string | null; created_at: string
+  mode?: 'rows' | 'job'; job_stage?: string | null; job_note?: string | null
 }
 
 export async function createBatch(fileName: string, csv: string, actor: string): Promise<{ batch: BatchRow } | { error: string }> {
@@ -31,8 +32,8 @@ export async function createBatch(fileName: string, csv: string, actor: string):
     direction: x.value?.direction ?? null, kind: x.value?.kind ?? null, amount: x.value?.amount ?? null, reason: x.value?.reason ?? null,
     order_ref: x.value?.orderRef ?? null, expires_on: x.value?.expiresOn ?? null, customer_gid: x.who?.startsWith('gid://') ? x.who : null,
   }))
-  for (let i = 0; i < rows.length; i += 500) {
-    const { error: e } = await c.from('wallet_batch_rows').insert(rows.slice(i, i + 500))
+  for (let i = 0; i < rows.length; i += 5000) {
+    const { error: e } = await c.from('wallet_batch_rows').insert(rows.slice(i, i + 5000))
     fail('wallet_batch_rows insert', e)
   }
   return { batch: batch as BatchRow }
