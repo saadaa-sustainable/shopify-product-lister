@@ -18,7 +18,7 @@ interface Line {
 interface Account { customer_gid: string; display_name: string; contact_hint: string; balance: number; expiring_30d: number; next_expiry_on: string | null; last_line_at: string | null; synced_at: string | null }
 interface Card { id: string; name: string; contact: string; email?: string; phone?: string; orders: number; balance: number; expiring_30d?: number; next_expiry_on?: string | null; last_line_at?: string | null }
 interface Page<T> { rows: T[]; total: number; page: number; size: number }
-interface Batch { id: string; code: string; file_name: string; rows_total: number; rows_ready: number; rows_to_fix: number; amount_total: number; status: string; rows_done: number; rows_failed: number; created_by?: string | null; created_at: string; mode?: 'rows' | 'job'; job_stage?: string | null; job_note?: string | null; job_done?: number | null; job_total?: number | null }
+interface Batch { id: string; code: string; file_name: string; rows_total: number; rows_ready: number; rows_to_fix: number; amount_total: number; status: string; rows_done: number; rows_failed: number; created_by?: string | null; confirmed_by?: string | null; started_at?: string | null; finished_at?: string | null; created_at: string; mode?: 'rows' | 'job'; job_stage?: string | null; job_note?: string | null; job_done?: number | null; job_total?: number | null }
 
 const inr = (v: number) => `₹${Math.round(v).toLocaleString('en-IN')}`
 const signed = (l: Pick<Line, 'direction' | 'amount'>) => `${l.direction === 'credit' ? '+' : '−'}${inr(l.amount)}`
@@ -906,9 +906,11 @@ function CustomerPick({ picked, onPick, onClear }: { picked: Card | null; onPick
 
 // ── Bulk credit (board Bulk) ──────────────────────────────────────────────────────────────────────
 
-interface BatchView { batch: Batch; problems: { row_no: number; raw: Record<string, string>; problem: string; line_id: number | null }[]; summary?: { customers: number; adds: number; add_amount: number; deducts: number; deduct_amount: number } | null }
+interface SheetRow { row_no: number; raw: Record<string, string>; direction: Dir | null; amount: number | null; reason: string | null; expires_on: string | null; display_name: string | null }
+interface BatchView { batch: Batch; rows?: SheetRow[]; problems: { row_no: number; raw: Record<string, string>; problem: string; line_id: number | null }[]; summary?: { customers: number; adds: number; add_amount: number; deducts: number; deduct_amount: number } | null }
 
 const JOB_MIN_ROWS = 300 // same as lib/wallet-job
+const COLUMN_HELP = ['Mobile number, email or Shopify customer ID', 'Rupees, above 0', 'add or deduct; blank = add', 'Shown on the customer’s passbook', 'Order or ticket, optional', 'YYYY-MM-DD, adds only; blank = never']
 const JOB_STAGES = ['resolve', 'lines', 'credit', 'debit', 'history']
 const JOB_STAGE_LABEL: Record<string, string> = { resolve: 'Finding the customers in Shopify', lines: 'Writing ledger lines', credit: 'Adding in Shopify', debit: 'Deducting in Shopify', history: 'Updating customer pages', done: 'Done' }
 // Share of the bar each stage owns; inside a stage Shopify's own count of finished lines moves it.
@@ -936,6 +938,8 @@ function Bulk({ go }: { go: Go }) {
   const [over, setOver] = useState(false)
   const [allFix, setAllFix] = useState(false)
   const [jobPick, setJobPick] = useState(false)
+  const [pane, setPane] = useState<'new' | 'history'>('new')
+  const [allRows, setAllRows] = useState(false)
   const stop = useRef(false)
   const file = useRef<HTMLInputElement>(null)
 
@@ -944,7 +948,7 @@ function Bulk({ go }: { go: Go }) {
     try {
       // big sheets go compressed: a lakh rows is ~5 MB of text, over the server's request limit
       const sheet = f.size > 1_000_000 ? { csvGz: await gzipBase64(f) } : { csv: await f.text() }
-      setView(await api<BatchView>('/api/wallet/bulk', { action: 'check', fileName: f.name, ...sheet })); setJobPick(false); list.load()
+      setView(await api<BatchView>('/api/wallet/bulk', { action: 'check', fileName: f.name, ...sheet })); setJobPick(false); setAllRows(false)
     }
     catch (e) { setError(e instanceof Error ? e.message : String(e)) } finally { setBusy(false); if (file.current) file.current.value = '' }
   }
@@ -965,11 +969,15 @@ function Bulk({ go }: { go: Go }) {
   async function cancel() {
     if (!view) return
     stop.current = true
-    await api('/api/wallet/bulk', { action: 'cancel', id: view.batch.id }).catch(() => {})
+    setError(null)
+    await api('/api/wallet/bulk', { action: 'cancel', id: view.batch.id }).catch(e => setError(e instanceof Error ? e.message : String(e)))
     setView(await api<BatchView>(`/api/wallet/bulk?id=${view.batch.id}`)); list.load()
   }
-  const sampleRows = [['9876543210', '500', 'add', 'Late delivery', '#1601204', ''], ['anita@example.com', '250', 'add', 'Festive goodwill', '', addDays(todayIST(), 90)]]
-  const sample = `${SHEET_COLUMNS.join(',')}\n${sampleRows.map(r => r.join(',')).join('\n')}\n`
+  // examples live on the page only: the download is a blank sheet, so an untouched template can never credit anyone
+  const sampleRows = [['9876543210', '500', 'add', 'Late delivery', '#1601204', ''], ['anita@example.com', '250', 'add', 'Festive goodwill', '', addDays(todayIST(), 90)], ['8204127830262', '100', 'deduct', 'Credit given twice', '', '']]
+  const blank = `${SHEET_COLUMNS.join(',')}\n`
+  const open = async (id: string) => { setAllFix(false); setAllRows(false); setError(null); setView(await api<BatchView>(`/api/wallet/bulk?id=${id}`)); setPane('new') }
+  const fresh = () => { setView(null); setError(null); list.load() }
 
   const b = view?.batch
   const sum = view?.summary ?? null
@@ -990,16 +998,39 @@ function Bulk({ go }: { go: Go }) {
       : `${who} ${onlyDeduct ? 'lose' : 'get'} ${inr(sum ? (onlyDeduct ? sum.deduct_amount : sum.add_amount) : Math.abs(b.amount_total))}`)
   const head = !b ? '' : b.status === 'checked' || b.status === 'running' ? goal // the bar carries the count while it runs
     : b.status === 'done' ? `${inr(b.amount_total)} is in ${plural(b.rows_done, 'wallet')}` : b.status === 'cancelled' ? `Stopped at ${b.rows_done.toLocaleString('en-IN')} of ${b.rows_ready.toLocaleString('en-IN')}` : 'This sheet failed'
-  const sub = !b ? '' : b.status === 'checked' ? `${plural(b.rows_total, 'row')} checked against Shopify.${b.rows_to_fix ? ` ${plural(b.rows_to_fix, 'row')} wait for a fix and are left out.` : ' Every row is ready.'}`
+  const sub = !b ? '' : b.status === 'checked' ? `${b.rows_to_fix ? `${plural(b.rows_to_fix, 'row')} need a fix and stay out.` : `All ${plural(b.rows_total, 'row')} are ready.`} Shopify matches each customer when the run starts; nothing moves before you confirm.`
     : b.status === 'running' && b.mode === 'job' ? (/^(Waiting|Could not)/.test(b.job_note ?? '') ? `${b.job_note}.` : 'One Shopify bulk job: you can close this page. The Lister checks on it every 5 minutes.')
     : b.status === 'running' ? (busy ? 'Keep this page open while it runs. It never credits anyone twice.' : 'Paused. Press Continue to carry on; nobody is credited twice.')
     : `Sheet ${b.code}${b.mode === 'job' && b.job_note ? ` · ${b.job_note}` : ''} · ${b.rows_failed.toLocaleString('en-IN')} failed · ${plural(b.rows_to_fix, 'row')} left out · every line is in the ledger.`
   const fixes = view?.problems ?? []
+  const rows = view?.rows ?? []
+  const runs = list.data?.batches ?? []
+  const runState = (x: Batch) => x.status === 'running' ? 'Running' : x.status === 'cancelled' ? 'Stopped' : x.status === 'failed' ? 'Failed' : 'Done' // failures have their own column
+  const when = (t?: string | null) => (t ? `${day(t, false)}, ${time(t)}` : '—')
   return (
     <>
-      <Steps items={[{ l: 'Upload' }, { l: 'Check' }, { l: 'Run' }]} step={stepNo} done={!!finished} />
+      <div className="wl-seg" role="tablist" aria-label="Bulk credit" style={{ alignSelf: 'flex-start' }}>
+        <button type="button" role="tab" aria-selected={pane === 'new'} className={pane === 'new' ? 'on' : ''} onClick={() => setPane('new')}>New run</button>
+        <button type="button" role="tab" aria-selected={pane === 'history'} className={pane === 'history' ? 'on' : ''} onClick={() => { setPane('history'); list.load() }}>Run history{runs.length ? ` · ${runs.length}` : ''}</button>
+      </div>
+      {pane === 'history' && <section className="wl-panel" style={{ padding: 0 }}>
+        {!list.data ? <p className="wl-empty">Loading…</p> : !runs.length ? <p className="wl-empty">No runs yet. A sheet shows here once it starts.</p> : <div className="wl-sheet wl-runs" style={{ border: 0 }}><table>
+          <thead><tr>{['Run', 'File', 'Lines', 'Done', 'Failed', 'Net', 'Status', 'Started', 'Finished', 'By'].map(h => <th key={h} scope="col">{h}</th>)}</tr></thead>
+          <tbody>{runs.map(x => (
+            <tr key={x.id} tabIndex={0} onClick={() => open(x.id)} onKeyDown={e => { if (e.key === 'Enter') open(x.id) }}>
+              <td data-l="Run" className="mono">{x.code}</td><td data-l="File" className="wl-ell" style={{ maxWidth: 220 }}>{x.file_name}</td>
+              <td data-l="Lines" className="num">{x.rows_ready.toLocaleString('en-IN')}</td><td data-l="Done" className="num">{x.rows_done.toLocaleString('en-IN')}</td>
+              <td data-l="Failed" className={`num${x.rows_failed ? ' bad' : ''}`}>{x.rows_failed.toLocaleString('en-IN')}</td>
+              <td data-l="Net" className="num">{x.amount_total < 0 ? '−' : ''}{inr(Math.abs(x.amount_total))}</td>
+              <td data-l="Status">{runState(x)}</td><td data-l="Started">{when(x.started_at)}</td><td data-l="Finished">{when(x.finished_at)}</td><td data-l="By" className="wl-ell" style={{ maxWidth: 160 }}>{x.confirmed_by ?? x.created_by ?? '—'}</td>
+            </tr>
+          ))}</tbody>
+        </table></div>}
+      </section>}
+      {pane === 'new' && <>
+      <Steps items={[{ l: 'Upload' }, { l: 'Review' }, { l: 'Run' }]} step={stepNo} done={!!finished} />
       <section className="wl-panel" style={{ padding: 26 }}>
-        {!b && <div style={{ display: 'grid', gridTemplateColumns: 'repeat(auto-fit, minmax(300px, 1fr))', gap: 24, alignItems: 'stretch' }}>
+        {!b && <div style={{ display: 'flex', flexDirection: 'column', gap: 24 }}>
           <label className={`wl-drop${over ? ' over' : ''}`} onDragOver={e => { e.preventDefault(); setOver(true) }} onDragLeave={() => setOver(false)}
             onDrop={e => { e.preventDefault(); setOver(false); const f = e.dataTransfer.files?.[0]; if (f) upload(f) }}>
             <svg width="56" height="56" viewBox="0 0 24 24" className="wl-g" aria-hidden><path className="kp" d="M6 2.8h8.6L19 7.2v13a1.2 1.2 0 0 1-1.2 1.2H6a1.2 1.2 0 0 1-1.2-1.2V4A1.2 1.2 0 0 1 6 2.8Z" /><path className="ky" d="M14.6 2.8v4.4H19" /><path d="M8 11h8M8 14h3" stroke="var(--k-sand)" /><circle className="kr" cx="15.4" cy="17" r="3.2" /><path d="M15.4 18.6v-3.2M14 16.6l1.4-1.4 1.4 1.4" stroke="#FFFFFF" strokeWidth="1.3" /></svg>
@@ -1007,15 +1038,20 @@ function Bulk({ go }: { go: Go }) {
             <span style={{ fontSize: 13, color: 'var(--k-mute)' }}>CSV · up to 2,00,000 rows · nothing is sent before you confirm</span>
             <input ref={file} type="file" accept=".csv,text/csv" disabled={busy} aria-label="Choose a CSV sheet" onChange={e => e.target.files?.[0] && upload(e.target.files[0])} />
           </label>
-          <div style={{ display: 'flex', flexDirection: 'column', gap: 14, justifyContent: 'center', minWidth: 0 }}>
-            <span className="th">The sheet</span>
+          {error && <span className="err">{error}</span>}
+          <div style={{ display: 'flex', flexDirection: 'column', gap: 14, minWidth: 0 }}>
+            <div style={{ display: 'flex', justifyContent: 'space-between', alignItems: 'center', gap: 12, flexWrap: 'wrap' }}>
+              <span className="wl-who" style={{ gap: 2 }}><b>Sheet format</b><small style={{ whiteSpace: 'normal' }}>Use these column names. The rows below are examples only.</small></span>
+              <a className="wl-btn" href={`data:text/csv;charset=utf-8,${encodeURIComponent(blank)}`} download="wallet-sheet.csv">Download blank sheet</a>
+            </div>
             <div className="wl-sheet"><table>
-              <thead><tr>{SHEET_COLUMNS.map(c => <th key={c} scope="col">{c}</th>)}</tr></thead>
-              <tbody>{sampleRows.map((r, i) => <tr key={i}>{r.map((v, j) => <td key={j}>{v}</td>)}</tr>)}</tbody>
+              <thead><tr>{SHEET_COLUMNS.map(c => <th key={c} scope="col">{c}{c === 'phone_or_email' || c === 'amount' || c === 'reason' ? ' *' : ''}</th>)}</tr></thead>
+              <tbody>
+                {sampleRows.map((r, i) => <tr key={i}>{r.map((v, j) => <td key={j} className={j === 0 || j === 5 ? 'mono' : ''}>{v || '—'}</td>)}</tr>)}
+                <tr className="wl-colhelp">{COLUMN_HELP.map((h, j) => <td key={j}>{h}</td>)}</tr>
+              </tbody>
             </table></div>
-            <span style={{ fontSize: 13, color: 'var(--k-mute)' }}>Phone, email or Shopify ID finds the customer. Type is add or deduct; blank means add. expires_on is for adds only; blank means it never expires. Up to 2,00,000 rows; one sheet runs at a time.</span>
-            {error && <span className="err">{error}</span>}
-            <div className="wl-acts"><a className="wl-btn" href={`data:text/csv;charset=utf-8,${encodeURIComponent(sample)}`} download="wallet-sheet-template.csv">Download template</a></div>
+            <span style={{ fontSize: 13, color: 'var(--k-mute)' }}>Up to 2,00,000 rows; one sheet runs at a time. Customers are not emailed.</span>
           </div>
         </div>}
         {b && <div className="wl-pop" style={{ display: 'flex', flexDirection: 'column', gap: 24 }}>
@@ -1033,6 +1069,24 @@ function Bulk({ go }: { go: Go }) {
                 {sum.deducts > 0 && <div><span className="th">Deducted</span><b>−{inr(sum.deduct_amount)}</b></div>}
               </> : <div><span className="th">{b.amount_total >= 0 ? 'Credit given' : 'Credit taken'}</span><b>{inr(Math.abs(b.amount_total))}</b></div>}
             </div>
+            {rows.length > 0 && <div style={{ display: 'flex', flexDirection: 'column', gap: 10, minWidth: 0 }}>
+              <span className="th">What each customer gets</span>
+              <div className="wl-sheet"><table>
+                <thead><tr>{['Row', 'Customer', 'Type', 'Amount', 'Reason', 'Expires'].map(h => <th key={h} scope="col">{h}</th>)}</tr></thead>
+                <tbody>{(allRows ? rows : rows.slice(0, 20)).map(r => (
+                  <tr key={r.row_no}>
+                    <td className="mono" style={{ color: 'var(--k-mute)' }}>{r.row_no}</td>
+                    <td className="mono wl-ell" style={{ maxWidth: 260 }}>{r.display_name || r.raw.phone_or_email}</td>
+                    <td>{r.direction === 'debit' ? 'Deduct' : 'Add'}</td>
+                    <td className={`num${r.direction === 'debit' ? '' : ' add'}`}>{r.direction === 'debit' ? '−' : '+'}{inr2(Number(r.amount ?? 0))}</td>
+                    <td className="wl-ell" style={{ maxWidth: 280 }}>{r.reason}</td>
+                    <td>{r.direction === 'debit' ? '—' : r.expires_on ? day(r.expires_on) : 'Never'}</td>
+                  </tr>
+                ))}</tbody>
+              </table></div>
+              {(rows.length > 20 && !allRows) ? <span style={{ fontSize: 13, color: 'var(--k-mute)' }}>Showing 20 of {b.rows_ready.toLocaleString('en-IN')} · <button type="button" className="wl-link" onClick={() => setAllRows(true)}>show {rows.length < b.rows_ready ? `the first ${rows.length}` : `all ${rows.length}`}</button></span>
+                : b.rows_ready > rows.length ? <span style={{ fontSize: 13, color: 'var(--k-mute)' }}>Showing the first {rows.length.toLocaleString('en-IN')} of {b.rows_ready.toLocaleString('en-IN')}; the rest follow the same sheet.</span> : null}
+            </div>}
             {b.rows_ready > JOB_MIN_ROWS
               ? <p style={{ fontSize: 13, color: 'var(--k-mute)', margin: 0 }}>Runs as one Shopify bulk job: Shopify does the work on its side, so you can close this page.</p>
               : <label style={{ display: 'flex', gap: 8, alignItems: 'center', fontSize: 13, color: 'var(--k-mute)' }}>
@@ -1058,31 +1112,20 @@ function Bulk({ go }: { go: Go }) {
           <div className="wl-acts">
             {b.status === 'checked' && <>
               <button type="button" className="wl-btn" onClick={cancel} disabled={busy}>Discard</button>
-              <button type="button" className="wl-btn" onClick={() => { setView(null); setError(null) }}>Another sheet</button>
+              <button type="button" className="wl-btn" onClick={fresh}>Another sheet</button>
               <button type="button" className="wl-btn y big" style={{ fontSize: 15 }} disabled={!b.rows_ready || busy} onClick={() => setConfirm(true)}>
                 {mixed ? `Run ${plural(b.rows_ready, 'line')}` : `${onlyDeduct ? 'Deduct from' : 'Credit'} ${who}`}</button>
             </>}
             {b.status === 'running' && (busy ? <button type="button" className="wl-btn" onClick={cancel}>Stop</button>
               : <><button type="button" className="wl-btn" onClick={cancel}>Stop</button><button type="button" className="wl-btn y" onClick={run}>Continue</button></>)}
             {finished && <>
-              <button type="button" className="wl-btn" onClick={() => { setView(null); setError(null) }}>Another sheet</button>
+              <button type="button" className="wl-btn" onClick={fresh}>Another sheet</button>
               <button type="button" className="wl-btn k" onClick={() => go({ tab: 'ledger' })}>See in ledger</button>
             </>}
           </div>
         </div>}
       </section>
-      <section className="wl-panel">
-        <h2 className="pt" style={{ marginBottom: 6 }}>Earlier sheets</h2>
-        {!list.data ? <p className="wl-empty">Loading…</p> : !list.data.batches.length ? <p className="wl-empty">No sheets yet.</p> : list.data.batches.map(x => (
-          <button key={x.id} type="button" className="wl-row wl-past" onClick={async () => { setAllFix(false); setView(await api<BatchView>(`/api/wallet/bulk?id=${x.id}`)) }}>
-            <span className="wl-who" style={{ gap: 2 }}><b>{x.file_name}</b><small className="mono" style={{ fontSize: 12 }}>{[x.code, x.created_by, day(x.created_at, false)].filter(Boolean).join(' · ')}</small></span>
-            <span style={{ fontSize: 13, color: 'var(--k-ink-3)' }}>{x.status === 'checked' ? `Checked · ${plural(x.rows_ready, 'row')} ready`
-              : x.status === 'running' ? `Running · ${x.rows_done}/${x.rows_ready}` : x.status === 'cancelled' ? `Stopped · ${x.rows_done} credited`
-              : x.rows_failed ? `${x.rows_done.toLocaleString('en-IN')} credited · ${x.rows_failed} failed, retry` : `All ${x.rows_done.toLocaleString('en-IN')} credited${x.rows_to_fix ? ` · ${x.rows_to_fix} left out` : ''}`}</span>
-            <span className="wl-amt">{inr(x.amount_total)}</span>
-          </button>
-        ))}
-      </section>
+      </>}
       {confirm && b && <Confirm title={mixed ? `Add ${inr(sum!.add_amount)} and deduct ${inr(sum!.deduct_amount)} across ${who}?`
           : onlyDeduct ? `Deduct ${inr(sum?.deduct_amount ?? Math.abs(b.amount_total))} from ${who}?` : `Give ${inr(sum?.add_amount ?? b.amount_total)} to ${who}?`}
         text={`Shopify store credit, each line with its own expiry.${b.rows_to_fix ? ` The ${plural(b.rows_to_fix, 'row')} to fix stay out.` : ''} Every line runs once, even if the run restarts.`}

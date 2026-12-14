@@ -58,7 +58,9 @@ export async function POST(req: NextRequest) {
     const id = String(body.id ?? '')
     if (!id) return err('Sheet id is missing', 400)
     if (body.action === 'cancel') {
-      const b = await cancelBatch(id)
+      const r = await cancelBatch(id)
+      if ('error' in r) return err(r.error, 409)
+      const b = r.batch
       if (b) await logChange(user.name, user.role, 'Wallet sheet cancelled', `${b.code} ${b.file_name}: ${b.rows_done} of ${b.rows_ready} rows had run`, { entryType: 'Change' })
       return NextResponse.json({ batch: b })
     }

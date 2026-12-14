@@ -283,3 +283,15 @@
 .wl-work-top b { font-size: 22px; font-weight: 600; color: var(--k-ink); font-variant-numeric: tabular-nums; flex: none; }
 .wl-work .wl-progress span { transition: width .12s linear, background-color .3s; }
 .wl-dlg .wl-work .wl-progress span { transition: background-color .3s; } /* the creep moves every frame; a width transition would lag it */
+.wl-sheet tr.wl-colhelp td { color: var(--k-mute); font-size: 12px; white-space: normal; vertical-align: top; min-width: 140px; line-height: 1.45; }
+.wl-runs tbody tr { cursor: pointer; }
+.wl-runs tbody tr:hover, .wl-runs tbody tr:focus-visible { background: var(--k-track); outline: none; }
+.wl-runs td { white-space: nowrap; }
+@media (max-width: 640px) {
+  .wl-runs thead { display: none; }
+  .wl-runs table, .wl-runs tbody { display: block; }
+  .wl-runs tr { display: grid; grid-template-columns: repeat(3, minmax(0, 1fr)); gap: 10px 12px; padding: 16px; border-bottom: 1px solid var(--k-line-4); }
+  .wl-runs td { display: block; padding: 0; border: 0; white-space: normal; max-width: none !important; min-width: 0; }
+  .wl-runs td::before { content: attr(data-l); display: block; margin-bottom: 2px; font-size: 11px; color: var(--k-mute); font-family: inherit; }
+  .wl-runs td[data-l="File"], .wl-runs td[data-l="By"] { grid-column: span 2; }
+}
