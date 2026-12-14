@@ -1005,6 +1005,13 @@ function Bulk({ go }: { go: Go }) {
   const fixes = view?.problems ?? []
   const rows = view?.rows ?? []
   const runs = list.data?.batches ?? []
+  const anyRunning = runs.some(x => x.status === 'running')
+  useEffect(() => { // history keeps itself current while a run is going
+    if (pane !== 'history' || !anyRunning) return
+    const t = setInterval(() => list.load(), 10_000)
+    return () => clearInterval(t)
+  }, [pane, anyRunning, list.load]) // eslint-disable-line react-hooks/exhaustive-deps
+  const runPct = (x: Batch) => x.mode === 'job' ? jobPct(x) : x.rows_ready ? Math.round(((x.rows_done + x.rows_failed) / x.rows_ready) * 100) : 0
   const runState = (x: Batch) => x.status === 'running' ? 'Running' : x.status === 'cancelled' ? 'Stopped' : x.status === 'failed' ? 'Failed' : 'Done' // failures have their own column
   const when = (t?: string | null) => (t ? `${day(t, false)}, ${time(t)}` : '—')
   return (
@@ -1022,7 +1029,7 @@ function Bulk({ go }: { go: Go }) {
               <td data-l="Lines" className="num">{x.rows_ready.toLocaleString('en-IN')}</td><td data-l="Done" className="num">{x.rows_done.toLocaleString('en-IN')}</td>
               <td data-l="Failed" className={`num${x.rows_failed ? ' bad' : ''}`}>{x.rows_failed.toLocaleString('en-IN')}</td>
               <td data-l="Net" className="num">{x.amount_total < 0 ? '−' : ''}{inr(Math.abs(x.amount_total))}</td>
-              <td data-l="Status">{runState(x)}</td><td data-l="Started">{when(x.started_at)}</td><td data-l="Finished">{when(x.finished_at)}</td><td data-l="By" className="wl-ell" style={{ maxWidth: 160 }}>{x.confirmed_by ?? x.created_by ?? '—'}</td>
+              <td data-l="Status">{x.status === 'running' ? <span className="wl-minibar"><span className="wl-progress" role="progressbar" aria-label={`${x.code} progress`} aria-valuemin={0} aria-valuemax={100} aria-valuenow={runPct(x)}><span style={{ width: `${runPct(x)}%` }} /></span><b className="num">{runPct(x)}%</b></span> : runState(x)}</td><td data-l="Started">{when(x.started_at)}</td><td data-l="Finished">{when(x.finished_at)}</td><td data-l="By" className="wl-ell" style={{ maxWidth: 160 }}>{x.confirmed_by ?? x.created_by ?? '—'}</td>
             </tr>
           ))}</tbody>
         </table></div>}

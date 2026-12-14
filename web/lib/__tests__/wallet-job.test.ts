@@ -94,6 +94,7 @@ describe('startError', () => {
     expect(m).toMatch(/^Waiting for Shopify: bulk writes are off/)
     expect(m).toMatch(/Bulk mutations/)
     expect(startError(new Error('Access denied for bulkOperationRunQuery field'))).toMatch(/Bulk queries/)
+    expect(startError(new Error('Access denied for bulkOperationRunMutation'), 'SAADAA: Daily Reports')).toMatch(/Apps → SAADAA: Daily Reports → Settings/)
   })
   it('keeps other errors short', () => {
     expect(startError(new Error('x'.repeat(500)))).toHaveLength('Could not start: '.length + 200)
