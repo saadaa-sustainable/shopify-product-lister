@@ -1,77 +1,55 @@
 'use client'
 
-import { Suspense, useCallback, useEffect, useRef, useState } from 'react'
-import { IdChip, PageHero, Panel, Status, StickyTabs } from '@/components/kit'
-import Skeleton from '@/components/ui/Skeleton'
-import { useUrlParam } from '@/lib/use-url-param'
-import { CREDIT_KINDS, DEBIT_KINDS, KIND_LABEL, NEEDS_ORDER, SHEET_COLUMNS, defaultExpiry, lineCode, normOrder, todayIST, addDays, type Kind, type ListerKind } from '@/lib/wallet-rules'
+import { Suspense, useCallback, useEffect, useMemo, useRef, useState } from 'react'
+import { usePathname, useRouter, useSearchParams } from 'next/navigation'
+import { ArrowRight, Mail, Phone, User, X } from 'lucide-react'
+import { CREDIT_KINDS, DEBIT_KINDS, KIND_LABEL, NEEDS_ORDER, SHEET_COLUMNS, lineCode, normOrder, todayIST, addDays, type Kind, type ListerKind } from '@/lib/wallet-rules'
 
-/** Wallet (canvas https://claude.ai/artifact/VoEivYEFJd5Pu1sEABJqDn): Shopify store credit with a ledger.
- *  Tabs (?tab=): overview · customers · ledger · adjust · bulk. Detail views: ?customer=<id> and ?line=<id>.
+/** Wallet: a 1:1 port of canvas v4 https://claude.ai/artifact/VoEivYEFJd5Pu1sEABJqDn (boards Main, Holders, Customer, Ledger,
+ *  Entry, Adjust, Bulk, PhoneMain, PhoneBulk). Tabs (?tab=): overview · customers · ledger · adjust · bulk; detail views ?customer=<id>, ?line=<id>.
  *  Data: GET/POST /api/wallet, /api/wallet/bulk. Every add/deduct is confirmed in a popup first. */
 
 type Dir = 'credit' | 'debit'
 interface Line {
-  id: number; customer_gid: string; customer_name: string; direction: Dir; kind: Kind; amount: number; balance_after: number | null; balance_before: number | null
-  expires_on: string | null; reason: string; order_ref: string | null; team_note: string | null; source: 'lister' | 'bulk' | 'shopify'; actor: string | null
-  idempotency_key: string; status: 'pending' | 'synced' | 'failed'; shopify_txn_gid: string | null; error: string | null; created_at: string
+  id: number; customer_gid: string; customer_name: string; customer_contact?: string; direction: Dir; kind: Kind; amount: number; balance_after: number | null; balance_before: number | null
+  expires_on: string | null; reason: string; order_ref: string | null; team_note: string | null; source: 'lister' | 'bulk' | 'shopify'; actor: string | null; batch_id: string | null
+  idempotency_key: string; status: 'pending' | 'synced' | 'failed'; shopify_txn_gid: string | null; error: string | null; created_at: string; synced_at: string | null
 }
-interface Account { customer_gid: string; display_name: string; contact_hint: string; balance: number; expiring_30d: number; next_expiry_on: string | null; synced_at: string | null }
-interface Card { id: string; name: string; contact: string; orders: number; balance: number }
+interface Account { customer_gid: string; display_name: string; contact_hint: string; balance: number; expiring_30d: number; next_expiry_on: string | null; last_line_at: string | null; synced_at: string | null }
+interface Card { id: string; name: string; contact: string; email?: string; phone?: string; orders: number; balance: number; expiring_30d?: number; next_expiry_on?: string | null; last_line_at?: string | null }
 interface Page<T> { rows: T[]; total: number; page: number; size: number }
-interface Batch { id: string; code: string; file_name: string; rows_total: number; rows_ready: number; rows_to_fix: number; amount_total: number; status: string; rows_done: number; rows_failed: number; created_at: string }
+interface Batch { id: string; code: string; file_name: string; rows_total: number; rows_ready: number; rows_to_fix: number; amount_total: number; status: string; rows_done: number; rows_failed: number; created_by?: string | null; created_at: string }
 
 const inr = (v: number) => `₹${Math.round(v).toLocaleString('en-IN')}`
 const signed = (l: Pick<Line, 'direction' | 'amount'>) => `${l.direction === 'credit' ? '+' : '−'}${inr(l.amount)}`
-const day = (s: string | null, year = true) => (s ? new Date(s.length === 10 ? `${s}T12:00:00+05:30` : s).toLocaleDateString('en-IN', { day: 'numeric', month: 'short', ...(year ? { year: 'numeric' } : {}), timeZone: 'Asia/Kolkata' }) : '')
-const when = (s: string) => new Date(s).toLocaleString('en-IN', { day: 'numeric', month: 'short', hour: 'numeric', minute: '2-digit', timeZone: 'Asia/Kolkata' })
+const IST = { timeZone: 'Asia/Kolkata' } as const
+const asDate = (s: string) => new Date(s.length === 10 ? `${s}T12:00:00+05:30` : s)
+const day = (s: string | null, year = true) => (s ? asDate(s).toLocaleDateString('en-GB', { day: 'numeric', month: 'short', ...(year ? { year: 'numeric' } : {}), ...IST }).replace('Sept', 'Sep') : '')
+const time = (s: string) => new Date(s).toLocaleTimeString('en-GB', { hour: '2-digit', minute: '2-digit', hour12: false, ...IST })
+const ymd = (s: string) => new Date(new Date(s).getTime() + 5.5 * 3_600_000).toISOString().slice(0, 10)
 const plural = (n: number, w: string) => `${n.toLocaleString('en-IN')} ${w}${n === 1 ? '' : 's'}`
 const custParam = (gid: string) => gid.split('/').pop() ?? gid
+const custId = (gid: string) => `#CUST-${custParam(gid)}`
+const contactBits = (c: Card) => (c.contact ?? '').split(/ \| | · /).filter(Boolean)
+const mailOf = (c: Card) => c.email ?? contactBits(c).find(p => p.includes('@')) ?? ''
+const phoneOf = (c: Card) => c.phone ?? contactBits(c).find(p => !p.includes('@')) ?? ''
+const inr2 = (v: number) => `₹${v.toLocaleString('en-IN', { minimumFractionDigits: 2, maximumFractionDigits: 2 })}`
+const initials = (n: string) => n.split(/\s+/).filter(Boolean).slice(0, 2).map(w => w[0]!.toUpperCase()).join('') || '?'
+const first = (n: string) => n.split(/\s+/)[0] || n
+const relDay = (s: string | null) => {
+  if (!s) return '—'
+  const d = ymd(s), t = todayIST()
+  return d === t ? 'Today' : d === addDays(t, -1) ? 'Yesterday' : day(s, false)
+}
+const amtClass = (l: Line) => (l.status !== 'synced' ? 'bad' : l.direction === 'credit' ? 'add' : '')
+const whyLine = (l: Line, withKind = false) => [withKind && KIND_LABEL[l.kind], l.reason || (l.order_ref && `Order ${l.order_ref}`),
+  l.expires_on && `expires ${day(l.expires_on, false)}`, l.source === 'shopify' ? 'Shopify' : l.actor].filter(Boolean).join(' · ')
 
 async function api<T>(url: string, body?: unknown): Promise<T> {
   const r = await fetch(url, body ? { method: 'POST', headers: { 'Content-Type': 'application/json' }, body: JSON.stringify(body) } : { cache: 'no-store' })
   const j = await r.json().catch(() => ({}))
   if (!r.ok && !(j && (j.line || j.batch))) throw new Error(j.error ?? `HTTP ${r.status}`)
   return j as T
-}
-
-const TABS = [
-  { id: 'overview', label: 'Overview' }, { id: 'customers', label: 'Customers' }, { id: 'ledger', label: 'Ledger' },
-  { id: 'adjust', label: 'Add or deduct' }, { id: 'bulk', label: 'Bulk sheet' },
-]
-
-export default function WalletPage() {
-  return <Suspense fallback={null}><WalletScreen /></Suspense>
-}
-
-function WalletScreen() {
-  const [tabParam, setTab] = useUrlParam('tab', 'overview')
-  const [customer, setCustomer] = useUrlParam('customer')
-  const [line, setLine] = useUrlParam('line')
-  const [preset, setPreset] = useState<{ card: Card; dir: Dir } | null>(null)
-  const tab = TABS.some(t => t.id === tabParam) ? tabParam : 'overview'
-  const openCustomer = (gid: string) => { setLine(null); setCustomer(custParam(gid), { push: true }) }
-  const openLine = (id: number) => setLine(String(id), { push: true })
-  const go = (t: string) => { setCustomer(null); setLine(null); setTab(t) }
-
-  let body
-  if (line) body = <LineView id={Number(line)} onBack={() => history.back()} onCustomer={openCustomer} />
-  else if (customer) body = <CustomerView id={customer} onBack={() => history.back()} onLine={openLine}
-    onAdjust={(card, dir) => { setPreset({ card, dir }); go('adjust') }} />
-  else if (tab === 'customers') body = <Customers onOpen={openCustomer} />
-  else if (tab === 'ledger') body = <Ledger onLine={openLine} />
-  else if (tab === 'adjust') body = <Adjust preset={preset} onDone={openLine} key={preset ? `${preset.card.id}:${preset.dir}` : 'new'} />
-  else if (tab === 'bulk') body = <Bulk />
-  else body = <Overview onLine={openLine} onCustomer={openCustomer} go={go} />
-
-  return (
-    <div className="wl-page">
-      <PageHero glyph="key" kicker="Customers · Wallet" title="Wallet"
-        text="Shopify store credit with a reason and an expiry on every move, kept in one ledger." />
-      <StickyTabs label="Wallet sections" items={TABS} value={customer || line ? '' : tab} onChange={t => { if (t === 'adjust') setPreset(null); go(t) }} />
-      {body}
-    </div>
-  )
 }
 
 function useLoad<T>(url: string | null) {
@@ -82,232 +60,585 @@ function useLoad<T>(url: string | null) {
     setError(null)
     try { setData(await api<T>(url)) } catch (e) { setError(e instanceof Error ? e.message : String(e)) }
   }, [url])
-  useEffect(() => { setData(null); load() }, [load])
+  useEffect(() => { load() }, [load])
   return { data, error, load, setData }
 }
 
-function Failed({ what, error, retry }: { what: string; error: string; retry: () => void }) {
-  return (
-    <Panel title={`${what} could not load`} glyph="alert" actions={<button type="button" className="k-btn" onClick={retry}>Try again</button>}>
-      <Status tone="bad">{error}</Status>
-    </Panel>
-  )
+const TABS = [
+  { id: 'overview', label: 'Overview' }, { id: 'customers', label: 'Customers' }, { id: 'ledger', label: 'Ledger' },
+  { id: 'adjust', label: 'Add or deduct' }, { id: 'bulk', label: 'Bulk credit' },
+] as const
+
+type Go = (to: { tab?: string; customer?: string; line?: number }, push?: boolean) => void
+
+export default function WalletPage() {
+  return <Suspense fallback={<div className="wl"><div className="wl-skel" /></div>}><WalletScreen /></Suspense>
 }
 
-function LineRow({ l, onClick, showWho = true }: { l: Line; onClick: () => void; showWho?: boolean }) {
-  const state = l.status === 'synced' ? null : l.status === 'pending' ? 'Waiting for Shopify' : 'Not done'
-  return (
-    <button type="button" className="wl-line" onClick={onClick}>
-      <span style={{ minWidth: 0 }}>
-        <span className="wl-who">{showWho ? l.customer_name : KIND_LABEL[l.kind]}</span>
-        <span className="wl-sub" style={{ display: 'block' }}>
-          {[showWho && KIND_LABEL[l.kind], l.reason || l.order_ref, when(l.created_at), l.expires_on && `expires ${day(l.expires_on)}`].filter(Boolean).join(' · ')}
-        </span>
-      </span>
-      <span className={`wl-amt ${l.direction === 'credit' ? 'add' : ''}`}>
-        {signed(l)}
-        <small>{state ? <Status tone={l.status === 'failed' ? 'bad' : 'warn'}>{state}</Status> : l.balance_after != null ? `${inr(l.balance_after)} after` : ''}</small>
-      </span>
-    </button>
-  )
-}
+function WalletScreen() {
+  const router = useRouter(), pathname = usePathname(), params = useSearchParams()
+  const tabParam = params.get('tab') ?? 'overview'
+  const customer = params.get('customer'), line = params.get('line')
+  const tab = TABS.some(t => t.id === tabParam) ? tabParam : 'overview'
+  const [preset, setPreset] = useState<{ card: Card; dir: Dir } | null>(null)
+  // One URL write per move, so tab/customer/line never race each other.
+  const go: Go = useCallback((to, push = true) => {
+    const q = new URLSearchParams()
+    if (to.tab && to.tab !== 'overview') q.set('tab', to.tab)
+    if (to.customer) q.set('customer', custParam(to.customer))
+    if (to.line) q.set('line', String(to.line))
+    const url = q.size ? `${pathname}?${q}` : pathname
+    if (push) router.push(url, { scroll: false }); else router.replace(url, { scroll: false })
+  }, [pathname, router])
+  const adjust = (card: Card | null, dir: Dir) => { setPreset(card ? { card, dir } : null); go({ tab: 'adjust' }) }
 
-// ── Overview ──────────────────────────────────────────────────────────────────────────────────────
-
-interface OverviewData {
-  figures: { held: number; holders: number; expiring_30d: number; expiring_customers: number; given_28d: number; spent_28d: number; taken_28d: number; expired_28d: number; not_synced: number }
-  recent: Line[]; expiring: Account[]
-}
-
-function Overview({ onLine, onCustomer, go }: { onLine: (id: number) => void; onCustomer: (gid: string) => void; go: (t: string) => void }) {
-  const { data, error, load } = useLoad<OverviewData>('/api/wallet?view=overview')
-  if (error) return <Failed what="Wallet" error={error} retry={load} />
-  if (!data) return <Skeleton height="420px" borderRadius="22px" />
-  const f = data.figures
-  return (
-    <>
-      <div className="wl-stats">
-        <div className="wl-stat"><span className="wl-lbl">Held now</span><b>{inr(f.held)}</b><span>{plural(f.holders, 'customer')}</span></div>
-        <div className="wl-stat"><span className="wl-lbl">Expires in 30 days</span><b>{inr(f.expiring_30d)}</b><span>{plural(f.expiring_customers, 'customer')}</span></div>
-        <div className="wl-stat"><span className="wl-lbl">Given, last 28 days</span><b>{inr(f.given_28d)}</b><span>{inr(f.taken_28d)} deducted</span></div>
-        <div className="wl-stat"><span className="wl-lbl">Spent at checkout</span><b>{inr(f.spent_28d)}</b><span>{inr(f.expired_28d)} expired unused</span></div>
-      </div>
-      {f.not_synced > 0 && (
-        <Panel title={`${plural(f.not_synced, 'line')} not in Shopify yet`} glyph="alert" soft
-          actions={<button type="button" className="k-btn" onClick={() => go('ledger')}>Open the ledger</button>}>
-          <p className="wl-note">Waiting lines are checked and sent again tonight. Lines marked Not done need a new entry.</p>
-        </Panel>
-      )}
-      <div className="wl-grid2">
-        <Panel title="Latest moves" glyph="log" actions={<button type="button" className="k-btn" onClick={() => go('ledger')}>All lines</button>}>
-          <div className="wl-list">
-            {data.recent.length ? data.recent.map(l => <LineRow key={l.id} l={l} onClick={() => onLine(l.id)} />) : <p className="wl-note">No store credit moves yet. Add the first from Add or deduct.</p>}
-          </div>
-        </Panel>
-        <Panel title="Expiring soon" glyph="alarm">
-          <div className="wl-list">
-            {data.expiring.length ? data.expiring.map(a => (
-              <button key={a.customer_gid} type="button" className="wl-line" onClick={() => onCustomer(a.customer_gid)}>
-                <span><span className="wl-who">{a.display_name}</span><span className="wl-sub" style={{ display: 'block' }}>{day(a.next_expiry_on)}</span></span>
-                <span className="wl-amt">{inr(a.expiring_30d)}<small>of {inr(a.balance)}</small></span>
-              </button>
-            )) : <p className="wl-note">Nothing expires in the next 30 days.</p>}
-          </div>
-        </Panel>
-      </div>
-    </>
-  )
-}
-
-// ── Customers ─────────────────────────────────────────────────────────────────────────────────────
-
-function Customers({ onOpen }: { onOpen: (gid: string) => void }) {
-  const [q, setQ] = useState('')
-  const [debounced, setDebounced] = useState('')
-  const [filter, setFilter] = useState<'all' | 'expiring'>('all')
-  const [page, setPage] = useState(0)
-  useEffect(() => { const t = setTimeout(() => { setDebounced(q); setPage(0) }, 300); return () => clearTimeout(t) }, [q])
-  const { data, error, load } = useLoad<Page<Account>>(`/api/wallet?view=accounts&q=${encodeURIComponent(debounced)}&filter=${filter}&page=${page}`)
-  return (
-    <Panel title="Customers with store credit" glyph="people" sub={data ? plural(data.total, 'customer') : undefined}>
-      <div className="wl-list">
-        <div className="wl-tools">
-          <label className="k-search"><span aria-hidden>⌕</span><input value={q} onChange={e => setQ(e.target.value)} placeholder="Search by name" aria-label="Search customers by name" /></label>
-          <div className="k-seg" role="group" aria-label="Filter">
-            <button type="button" className={filter === 'all' ? 'on' : ''} onClick={() => { setFilter('all'); setPage(0) }}>All</button>
-            <button type="button" className={filter === 'expiring' ? 'on' : ''} onClick={() => { setFilter('expiring'); setPage(0) }}>Expiring in 30 days</button>
-          </div>
-        </div>
-        {error ? <Status tone="bad">{error} <button type="button" className="k-btn" onClick={load}>Try again</button></Status>
-          : !data ? <Skeleton height="240px" borderRadius="14px" />
-          : !data.rows.length ? <p className="wl-note">{debounced ? `No wallet customer named "${debounced}". To give credit to someone new, use Add or deduct.` : 'No customers in the wallet yet.'}</p>
-          : data.rows.map(a => (
-            <button key={a.customer_gid} type="button" className="wl-line" onClick={() => onOpen(a.customer_gid)}>
-              <span style={{ minWidth: 0 }}><span className="wl-who">{a.display_name}</span><span className="wl-sub" style={{ display: 'block' }}>{a.contact_hint || custParam(a.customer_gid)}</span></span>
-              <span className="wl-amt">{inr(a.balance)}{a.expiring_30d > 0 && <small>{inr(a.expiring_30d)} expires {day(a.next_expiry_on, false)}</small>}</span>
-            </button>
-          ))}
-        {data && data.total > (page + 1) * data.size && <button type="button" className="k-btn wl-more" onClick={() => setPage(p => p + 1)}>Next {data.size}</button>}
-        {page > 0 && <button type="button" className="k-btn wl-more" onClick={() => setPage(p => p - 1)}>Back</button>}
-      </div>
-    </Panel>
-  )
-}
-
-function CustomerView({ id, onBack, onLine, onAdjust }: { id: string; onBack: () => void; onLine: (id: number) => void; onAdjust: (c: Card, d: Dir) => void }) {
-  const { data, error, load } = useLoad<{ account: Account | null; customer: Card; lines: Page<Line> }>(`/api/wallet?view=customer&id=${encodeURIComponent(id)}`)
-  const [syncing, setSyncing] = useState(false)
-  async function sync() {
-    setSyncing(true)
-    try { await api('/api/wallet', { action: 'sync', customerId: id }); await load() } finally { setSyncing(false) }
+  let body
+  if (line) body = <LineView id={Number(line)} go={go} onCorrect={c => adjust(c, 'debit')} />
+  else if (customer) body = <CustomerView id={customer} go={go} onAdjust={adjust} />
+  else {
+    const tabs = <Tabs value={tab} onChange={t => { if (t === 'adjust') setPreset(null); go({ tab: t }, false) }} />
+    if (tab === 'customers') body = <>{tabs}<Customers go={go} /></>
+    else if (tab === 'ledger') body = <Ledger go={go} tabs={tabs} />
+    else if (tab === 'adjust') body = <>{tabs}<Adjust preset={preset} go={go} key={preset ? `${preset.card.id}:${preset.dir}` : 'new'} /></>
+    else if (tab === 'bulk') body = <>{tabs}<Bulk go={go} /></>
+    else body = <Overview go={go} tabs={tabs} />
   }
-  if (error) return <Failed what="This customer" error={error} retry={load} />
-  if (!data) return <Skeleton height="420px" borderRadius="22px" />
-  const { customer: c, account: a, lines } = data
+  return <div className="wl">{body}</div>
+}
+
+function Tabs({ value, onChange }: { value: string; onChange: (t: string) => void }) {
   return (
-    <>
-      <button type="button" className="wl-back" onClick={onBack}>← Back</button>
-      <div className="wl-grid2">
-        <Panel title={c.name} glyph="people" sub={c.contact || undefined}>
-          <div className="wl-list">
-            <div className="wl-big">{inr(c.balance)}</div>
-            <p className="wl-note">{a?.expiring_30d ? `${inr(a.expiring_30d)} expires on ${day(a.next_expiry_on)}` : a?.next_expiry_on ? `Next expiry ${day(a.next_expiry_on)}` : 'Nothing expiring'}</p>
-            <div className="wl-acts">
-              <button type="button" className="k-btn k-btn--y" onClick={() => onAdjust(c, 'credit')}>Add credit</button>
-              <button type="button" className="k-btn" onClick={() => onAdjust(c, 'debit')} disabled={c.balance <= 0} title={c.balance <= 0 ? 'No balance to deduct' : undefined}>Deduct</button>
-              <button type="button" className="k-btn" onClick={sync} disabled={syncing}>{syncing ? 'Reading Shopify…' : 'Reread Shopify'}</button>
-            </div>
-          </div>
-        </Panel>
-        <Panel title="Customer" glyph="key">
-          <dl className="wl-facts">
-            <dt>Shopify ID</dt><dd><IdChip>{custParam(c.id)}</IdChip></dd>
-            <dt>Orders</dt><dd>{c.orders.toLocaleString('en-IN')}</dd>
-            <dt>Last read</dt><dd>{a?.synced_at ? when(a.synced_at) : 'Not yet'}</dd>
-          </dl>
-        </Panel>
-      </div>
-      <Panel title="Ledger" glyph="log" sub={plural(lines.total, 'line')}>
-        <div className="wl-list">
-          {lines.rows.length ? lines.rows.map(l => <LineRow key={l.id} l={l} showWho={false} onClick={() => onLine(l.id)} />) : <p className="wl-note">No store credit moves for this customer yet.</p>}
-        </div>
-      </Panel>
-    </>
+    <nav className="wl-tabs" aria-label="Wallet pages">
+      {TABS.map(t => <button key={t.id} type="button" className={`wl-tab${value === t.id ? ' on' : ''}`} aria-current={value === t.id ? 'page' : undefined} onClick={() => onChange(t.id)}>{t.label}</button>)}
+    </nav>
   )
 }
 
-// ── Ledger ────────────────────────────────────────────────────────────────────────────────────────
-
-const LEDGER_FILTERS = [
-  { id: 'all', label: 'All', q: '' }, { id: 'credit', label: 'Added', q: '&direction=credit' }, { id: 'debit', label: 'Deducted', q: '&direction=debit' },
-  { id: 'pending', label: 'Waiting', q: '&status=pending' }, { id: 'failed', label: 'Not done', q: '&status=failed' },
-]
-
-function Ledger({ onLine }: { onLine: (id: number) => void }) {
-  const [f, setF] = useState('all')
-  const [page, setPage] = useState(0)
-  const { data, error, load } = useLoad<Page<Line>>(`/api/wallet?view=lines${LEDGER_FILTERS.find(x => x.id === f)!.q}&page=${page}`)
+function Hero({ kick, title, count, text, children }: { kick: string; title: string; count?: string; text?: React.ReactNode; children?: React.ReactNode }) {
   return (
-    <Panel title="Ledger" glyph="log" sub={data ? plural(data.total, 'line') : undefined}>
-      <div className="wl-list">
-        <div className="k-seg" role="group" aria-label="Filter lines">
-          {LEDGER_FILTERS.map(x => <button key={x.id} type="button" className={f === x.id ? 'on' : ''} onClick={() => { setF(x.id); setPage(0) }}>{x.label}</button>)}
-        </div>
-        {error ? <Status tone="bad">{error} <button type="button" className="k-btn" onClick={load}>Try again</button></Status>
-          : !data ? <Skeleton height="300px" borderRadius="14px" />
-          : !data.rows.length ? <p className="wl-note">No lines here.</p>
-          : data.rows.map(l => <LineRow key={l.id} l={l} onClick={() => onLine(l.id)} />)}
-        {data && data.total > (page + 1) * data.size && <button type="button" className="k-btn wl-more" onClick={() => setPage(p => p + 1)}>Next {data.size}</button>}
-        {page > 0 && <button type="button" className="k-btn wl-more" onClick={() => setPage(p => p - 1)}>Back</button>}
+    <header className="wl-hero">
+      <div className="grow">
+        <span className="wl-kick">{kick}</span>
+        <h1 className="wl-h1">{title}{count && <span className="wl-count">{count}</span>}</h1>
+        {text && <p className="text">{text}</p>}
       </div>
-    </Panel>
+      {children && <div className="wl-acts hero-acts">{children}</div>}
+    </header>
   )
 }
 
-const SOURCE = { lister: 'Lister', bulk: 'Bulk sheet', shopify: 'Shopify' } as const
+function Failed({ error, retry }: { error: string; retry: () => void }) {
+  return (
+    <div className="wl-panel wl-banner">
+      <span className="wl-st bad" />
+      <span style={{ flex: '1 1 300px', fontSize: 14 }}>Could not load: {error}</span>
+      <button type="button" className="wl-btn" onClick={retry}>Try again</button>
+    </div>
+  )
+}
 
-function LineView({ id, onBack, onCustomer }: { id: number; onBack: () => void; onCustomer: (gid: string) => void }) {
-  const { data, error, load, setData } = useLoad<{ line: Line }>(`/api/wallet?view=line&id=${id}`)
+function Confirm({ title, text, yes, busy, onYes, onNo }: { title: string; text: string; yes: string; busy: boolean; onYes: () => void; onNo: () => void }) {
+  return (
+    <div className="wl-dlg-bg" onClick={e => { if (e.target === e.currentTarget && !busy) onNo() }}>
+      <div role="dialog" aria-modal="true" aria-labelledby="wl-cf" className="wl-dlg wl-pop">
+        <h2 id="wl-cf">{title}</h2>
+        <p className="text">{text}</p>
+        <div className="wl-acts">
+          <button type="button" className="wl-btn" onClick={onNo} disabled={busy}>Cancel</button>
+          <button type="button" className="wl-btn y" onClick={onYes} disabled={busy}>{busy ? 'Sending…' : yes}</button>
+        </div>
+      </div>
+    </div>
+  )
+}
+
+function Steps({ items, step, done = false }: { items: { l: string; sub?: string }[]; step: number; done?: boolean }) {
+  return (
+    <ol className="wl-steps" aria-label="Steps">
+      {items.map((it, i) => {
+        const past = i + 1 < step || done, now = i + 1 === step && !done
+        return (
+          <li key={it.l} className={`${past ? 'past' : now ? 'now' : ''}${i < items.length - 1 ? ' grow' : ''}`} aria-current={now ? 'step' : undefined}>
+            <span className="n">{past ? '✓' : i + 1}</span>
+            <span className="l">{it.l}{it.sub && <span className="sub">{it.sub}</span>}</span>
+            {i < items.length - 1 && <span className="bar" />}
+          </li>
+        )
+      })}
+    </ol>
+  )
+}
+
+function Retry({ line, go, onDone }: { line: Line; go: Go; onDone: () => void }) {
   const [busy, setBusy] = useState(false)
   const [msg, setMsg] = useState<string | null>(null)
   async function resend() {
     setBusy(true); setMsg(null)
-    try { const r = await api<{ line: Line }>('/api/wallet', { action: 'resend', id }); setData({ line: { ...data!.line, ...r.line } }); load() }
-    catch (e) { setMsg(e instanceof Error ? e.message : String(e)) } finally { setBusy(false) }
+    try { await api('/api/wallet', { action: 'resend', id: line.id }); onDone() } catch (e) { setMsg(e instanceof Error ? e.message : String(e)) } finally { setBusy(false) }
   }
-  if (error) return <Failed what="This line" error={error} retry={load} />
-  if (!data) return <Skeleton height="360px" borderRadius="22px" />
-  const l = data.line
+  const canSend = line.status === 'pending' && line.source !== 'shopify'
+  return (
+    <div className="wl-panel wl-banner">
+      <span className="wl-st bad" />
+      <span style={{ flex: '1 1 300px', fontSize: 14 }}>
+        <button type="button" className="wl-link" style={{ color: 'var(--k-ink)', fontSize: 14 }} onClick={() => go({ line: line.id })}><b>{line.customer_name}&apos;s {inr(line.amount)} {KIND_LABEL[line.kind].toLowerCase()}</b></button>
+        {line.status === 'failed' ? ` was refused by Shopify${line.error ? `: ${line.error}` : ''}` : ' is in the ledger but not in Shopify yet'}
+        {msg && <span className="err" style={{ display: 'block' }}>{msg}</span>}
+      </span>
+      {canSend && <button type="button" className="wl-btn k" style={{ minHeight: 36 }} onClick={resend} disabled={busy}>{busy ? 'Checking Shopify…' : 'Send again'}</button>}
+    </div>
+  )
+}
+
+// ── Overview (board Main) ─────────────────────────────────────────────────────────────────────────
+
+interface OverviewData {
+  figures: { held: number; holders: number; expiring_30d: number; expiring_customers: number; given_28d: number; spent_28d: number; taken_28d: number; expired_28d: number; not_synced: number
+    weeks: { week: string; given: number | null; spent: number | null; net: number | null }[] }
+  recent: Line[]; waiting: Line | null; top: { customer_gid: string; display_name: string; balance: number }[]
+}
+
+function Overview({ go, tabs }: { go: Go; tabs: React.ReactNode }) {
+  const { data, error, load } = useLoad<OverviewData>('/api/wallet?view=overview')
+  const f = data?.figures
   return (
     <>
-      <button type="button" className="wl-back" onClick={onBack}>← Back</button>
-      <Panel title={`${signed(l)} · ${KIND_LABEL[l.kind]}`} glyph="log" sub={lineCode(l.id)}
-        actions={l.status === 'pending' && l.source !== 'shopify' ? <button type="button" className="k-btn k-btn--y" onClick={resend} disabled={busy}>{busy ? 'Checking Shopify…' : 'Send again'}</button> : undefined}>
-        <div className="wl-list">
-          {l.balance_after != null && <div className="wl-big">{inr(l.balance_before ?? 0)} → {inr(l.balance_after)}</div>}
-          {l.status !== 'synced' && <Status tone={l.status === 'failed' ? 'bad' : 'warn'}>{l.status === 'failed' ? `Not done: ${l.error ?? 'Shopify refused it'}` : `Waiting for Shopify${l.error ? `: ${l.error}` : ''}`}</Status>}
-          {msg && <p className="wl-err">{msg}</p>}
-          <dl className="wl-facts">
-            <dt>Customer</dt><dd><button type="button" className="wl-back" style={{ color: 'var(--k-ink)', textDecoration: 'underline' }} onClick={() => onCustomer(l.customer_gid)}>{l.customer_name}</button></dd>
-            {l.reason && <><dt>Reason</dt><dd>{l.reason}</dd></>}
-            {l.order_ref && <><dt>Order</dt><dd>{l.order_ref}</dd></>}
-            {l.direction === 'credit' && <><dt>Expires</dt><dd>{l.expires_on ? day(l.expires_on) : 'Never'}</dd></>}
-            {l.team_note && <><dt>Team note</dt><dd>{l.team_note}</dd></>}
-            <dt>When</dt><dd>{when(l.created_at)}</dd>
-            <dt>By</dt><dd>{SOURCE[l.source]}{l.actor ? ` · ${l.actor}` : ''}</dd>
-            {l.shopify_txn_gid && <><dt>Shopify</dt><dd><IdChip>{custParam(l.shopify_txn_gid)}</IdChip></dd></>}
-          </dl>
+      <Hero kick="Customers · Store credit" title="Wallet" count={f ? plural(f.holders, 'holder') : undefined}
+        text="Credit held by customers, what was given and what was spent. Every line is kept in the ledger and lands in Shopify.">
+        <button type="button" className="wl-btn" onClick={() => go({ tab: 'adjust' })}>Add or deduct</button>
+        <button type="button" className="wl-btn y" onClick={() => go({ tab: 'bulk' })}>Bulk credit</button>
+      </Hero>
+      {tabs}
+      {error ? <Failed error={error} retry={load} /> : !data || !f ? <div className="wl-skel" /> : <>
+        <section className="wl-panel wl-feature">
+          <div style={{ display: 'flex', flexDirection: 'column', justifyContent: 'space-between', gap: 24, minWidth: 0 }}>
+            <div style={{ display: 'flex', flexDirection: 'column', gap: 10 }}>
+              <span className="th">Credit held by customers</span>
+              <span className="wl-big">{inr(f.held)}</span>
+              {f.not_synced === 0
+                ? <span className="wl-live add"><span className="wl-dot pulse" />Ledger and Shopify agree</span>
+                : <span className="wl-live bad"><span className="wl-dot" />{plural(f.not_synced, 'line')} not in Shopify yet</span>}
+            </div>
+            <div>
+              {[['Given, last 4 weeks', inr(f.given_28d)], ['Spent at checkout, last 4 weeks', inr(f.spent_28d)], ['Taken back as corrections', inr(f.taken_28d)],
+                [`Expires in the next 30 days · ${plural(f.expiring_customers, 'customer')}`, inr(f.expiring_30d)]].map(([l, v]) => (
+                <div key={l} className="wl-kpi"><span>{l}</span><span>{v}</span></div>
+              ))}
+            </div>
+          </div>
+          <HeldChart held={f.held} weeks={f.weeks ?? []} />
+        </section>
+        <div className="wl-phone-acts">
+          <button type="button" className="wl-btn" onClick={() => go({ tab: 'adjust' })}>Add or deduct</button>
+          <button type="button" className="wl-btn y" onClick={() => go({ tab: 'bulk' })}>Bulk credit</button>
         </div>
-      </Panel>
+        <section className="wl-cols">
+          <div className="wl-panel">
+            <div className="wl-head"><h2 className="pt">Latest lines</h2><button type="button" className="wl-link" onClick={() => go({ tab: 'ledger' })}>Open ledger</button></div>
+            {data.recent.length ? data.recent.map(l => (
+              <button key={l.id} type="button" className="wl-row" onClick={() => go({ line: l.id })}>
+                <span className="wl-who"><b>{l.customer_name}</b><small>{[whyLine(l, true), relDay(l.created_at) === 'Today' ? time(l.created_at) : relDay(l.created_at).toLowerCase()].filter(Boolean).join(' · ')}</small></span>
+                <span className={`wl-amt ${amtClass(l)}`}>{signed(l)}</span>
+              </button>
+            )) : <p className="wl-empty">No store credit moves yet. Add the first from Add or deduct.</p>}
+          </div>
+          <div className="wl-stack">
+            {data.waiting && <div className="wl-panel" style={{ display: 'flex', flexDirection: 'column', gap: 12 }}>
+              <span className="th bad">Needs a retry</span>
+              <WaitingRow line={data.waiting} go={go} onDone={load} />
+            </div>}
+            <div className="wl-panel">
+              <h2 className="pt" style={{ marginBottom: 4 }}>Largest balances</h2>
+              {data.top.length ? data.top.map(t => (
+                <button key={t.customer_gid} type="button" className="wl-row" onClick={() => go({ customer: t.customer_gid })}>
+                  <span style={{ fontSize: 14 }}>{t.display_name}</span><span className="wl-amt" style={{ fontSize: 14.5 }}>{inr(t.balance)}</span>
+                </button>
+              )) : <p className="wl-empty">No customer holds credit yet.</p>}
+            </div>
+          </div>
+        </section>
+      </>}
     </>
   )
 }
 
-// ── Add or deduct ─────────────────────────────────────────────────────────────────────────────────
+function WaitingRow({ line, go, onDone }: { line: Line; go: Go; onDone: () => void }) {
+  const [busy, setBusy] = useState(false)
+  const [msg, setMsg] = useState<string | null>(null)
+  async function resend() {
+    setBusy(true); setMsg(null)
+    try { await api('/api/wallet', { action: 'resend', id: line.id }); onDone() } catch (e) { setMsg(e instanceof Error ? e.message : String(e)) } finally { setBusy(false) }
+  }
+  return (
+    <div style={{ display: 'flex', alignItems: 'center', gap: 14, flexWrap: 'wrap' }}>
+      <button type="button" className="wl-who" style={{ flex: '1 1 220px', background: 'none', border: 0, padding: 0, textAlign: 'left', cursor: 'pointer', color: 'inherit', font: 'inherit' }} onClick={() => go({ line: line.id })}>
+        <b style={{ fontSize: 14.5 }}>{line.customer_name} · {inr(line.amount)} {KIND_LABEL[line.kind].toLowerCase()}</b>
+        <small>{line.status === 'failed' ? `Shopify refused it${line.error ? `: ${line.error}` : ''}` : 'In the ledger, not in Shopify yet'}</small>
+        {msg && <small className="bad">{msg}</small>}
+      </button>
+      {line.status === 'pending' && line.source !== 'shopify' && <button type="button" className="wl-btn k" style={{ minHeight: 38 }} onClick={resend} disabled={busy}>{busy ? 'Checking…' : 'Send again'}</button>}
+    </div>
+  )
+}
 
-type ExpiryPick = 'default' | 'never' | 'date'
+/** Credit held at the end of each of the last 12 weeks: today's balance walked back by each later week's net move. */
+function HeldChart({ held, weeks }: { held: number; weeks: OverviewData['figures']['weeks'] }) {
+  const pts = useMemo(() => {
+    const monday = new Date(`${todayIST()}T00:00:00Z`)
+    monday.setUTCDate(monday.getUTCDate() - ((monday.getUTCDay() + 6) % 7))
+    const by = new Map(weeks.map(w => [String(w.week).slice(0, 10), w]))
+    const out: { d: string; held: number; given: number; spent: number }[] = []
+    let h = held
+    for (let i = 0; i < 12; i++) {
+      const wk = new Date(monday); wk.setUTCDate(monday.getUTCDate() - i * 7)
+      const key = wk.toISOString().slice(0, 10), w = by.get(key)
+      out.unshift({ d: day(key, false), held: Math.max(0, h), given: Number(w?.given ?? 0), spent: Number(w?.spent ?? 0) })
+      h -= Number(w?.net ?? 0)
+    }
+    return out
+  }, [held, weeks])
+  const [hover, setHover] = useState<number | null>(null)
+  const i = hover ?? 11
+  const max = Math.max(1, ...pts.map(p => p.held)) * 1.08
+  const X = (k: number) => (k / 11) * 640, Y = (v: number) => 160 - (v / max) * 150
+  const line = 'M' + pts.map((p, k) => `${X(k).toFixed(1)} ${Y(p.held).toFixed(1)}`).join('L')
+  const xp = (X(i) / 640) * 100, yp = (Y(pts[i].held) / 170) * 100
+  return (
+    <div style={{ minWidth: 0, display: 'flex', flexDirection: 'column', gap: 10 }}>
+      <div style={{ display: 'flex', alignItems: 'baseline', justifyContent: 'space-between' }}><span className="th">Last 12 weeks</span><span className="hint">Hover a week</span></div>
+      <div className="wl-chart" onMouseLeave={() => setHover(null)}>
+        <svg viewBox="0 0 640 170" width="100%" role="img" aria-label={`Credit held over the last 12 weeks, from ${inr(pts[0].held)} to ${inr(pts[11].held)}`}>
+          <path className="grid" d="M0 160H640M0 85H640M0 10H640" />
+          <path className="area" d={`${line}L640 160L0 160Z`} />
+          <path className="ln" d={line} />
+        </svg>
+        {hover != null && <span className="vline" style={{ left: `${xp}%` }} />}
+        <span className="pin" style={{ left: `${xp}%`, top: `${yp}%` }} />
+        {hover != null && <div className="wl-tip" style={{ left: `${Math.min(Math.max(xp, 14), 86)}%` }}>
+          <span className="th">Week of {pts[i].d}</span>
+          <span className="num" style={{ fontSize: 18, fontWeight: 600 }}>{inr(pts[i].held)}</span>
+          <span style={{ fontSize: 12, color: 'var(--k-ink-3)' }}>given {inr(pts[i].given)} · spent {inr(pts[i].spent)}</span>
+        </div>}
+        {pts.map((_, k) => <span key={k} className="col" style={{ left: `calc(${(k / 11) * 100}% - 4.2%)`, width: '8.4%' }} onMouseEnter={() => setHover(k)} />)}
+      </div>
+      <div className="wl-axis"><span>{pts[0].d}</span><span>{pts[11].d}</span></div>
+    </div>
+  )
+}
 
-function Adjust({ preset, onDone }: { preset: { card: Card; dir: Dir } | null; onDone: (id: number) => void }) {
+// ── Customers (board Holders) ─────────────────────────────────────────────────────────────────────
+
+function Customers({ go }: { go: Go }) {
+  const [q, setQ] = useState('')
+  const [term, setTerm] = useState('')
+  const [filter, setFilter] = useState<'all' | 'expiring'>('all')
+  const [page, setPage] = useState(0)
+  useEffect(() => { const t = setTimeout(() => { setTerm(q.trim()); setPage(0) }, 300); return () => clearTimeout(t) }, [q])
+  // Typed search goes to Shopify (every customer, balance read live); the empty box lists wallet holders by balance.
+  const searching = term.length >= 2
+  const list = useLoad<Page<Account>>(searching ? null : `/api/wallet?view=accounts&filter=${filter}&page=${page}`)
+  const found = useLoad<{ customers: Card[] }>(searching ? `/api/wallet?view=search&q=${encodeURIComponent(term)}` : null)
+  const rows: Card[] = searching
+    ? (found.data?.customers ?? []).filter(c => filter === 'all' || (c.expiring_30d ?? 0) > 0)
+    : (list.data?.rows ?? []).map(a => ({ id: a.customer_gid, name: a.display_name, contact: a.contact_hint, orders: 0, balance: a.balance, expiring_30d: a.expiring_30d, next_expiry_on: a.next_expiry_on, last_line_at: a.last_line_at }))
+  const loading = searching ? !found.data && !found.error : !list.data && !list.error
+  const error = searching ? found.error : list.error
+  const stale = searching && found.data && found.data !== null && q.trim() !== term
+  return (
+    <section className="wl-panel" style={{ padding: '18px 22px' }}>
+      <div className="wl-tools">
+        <label className="wl-search">
+          <svg width="15" height="15" viewBox="0 0 24 24" fill="none" stroke="currentColor" strokeWidth="1.8" strokeLinecap="round" aria-hidden style={{ color: 'var(--k-mute)' }}><circle cx="11" cy="11" r="7" /><path d="M20 20l-3.5-3.5" /></svg>
+          <input value={q} onChange={e => setQ(e.target.value)} placeholder="Name, phone, email or Shopify ID" aria-label="Search customers" />
+        </label>
+        <div className="wl-seg" role="tablist" aria-label="Show">
+          {([['all', 'All holders'], ['expiring', 'Expiring in 30 days']] as const).map(([k, l]) => (
+            <button key={k} type="button" role="tab" aria-selected={filter === k} className={filter === k ? 'on' : ''} onClick={() => { setFilter(k); setPage(0) }}>{l}</button>
+          ))}
+        </div>
+      </div>
+      <div className="wl-scroll"><div className="wl-holders">
+        <div className="wl-tbl-h th"><span>Customer</span><span>Contact</span><span className="wl-r">Balance</span><span>Expiring</span><span className="wl-r">Last change</span></div>
+        {error ? <p className="wl-empty bad">{error} <button type="button" className="wl-link" onClick={searching ? found.load : list.load}>Try again</button></p>
+          : loading ? <p className="wl-empty">{searching ? 'Searching Shopify…' : 'Loading…'}</p>
+          : !rows.length ? <p className="wl-empty">{searching ? `No Shopify customer matches “${term}”. Try the phone number or email.` : filter === 'expiring' ? 'Nothing expires in the next 30 days.' : 'No customer holds store credit yet. Search above to find anyone in Shopify.'}</p>
+          : rows.map(c => (
+            <button key={c.id} type="button" className="wl-tbl-r" style={stale ? { opacity: .6 } : undefined} onClick={() => go({ customer: c.id })}>
+              <span className="wl-ell" style={{ fontSize: 14, fontWeight: 600 }}>{c.name}</span>
+              <span className="mono wl-ell" style={{ fontSize: 12.5, color: 'var(--k-mute)' }}>{c.contact || custParam(c.id)}</span>
+              <span className="num wl-r" style={{ fontSize: 15, fontWeight: 600 }}>{inr(c.balance)}</span>
+              {c.expiring_30d ? <span className="bad" style={{ fontSize: 13, fontWeight: 600 }}>{inr(c.expiring_30d)} on {day(c.next_expiry_on ?? null, false)}</span>
+                : <span style={{ fontSize: 13, color: 'var(--k-mute-2)' }}>{c.balance > 0 ? 'Never' : '—'}</span>}
+              <span className="wl-r" style={{ fontSize: 13, color: 'var(--k-mute)' }}>{relDay(c.last_line_at ?? null)}</span>
+            </button>
+          ))}
+      </div></div>
+      <div className="wl-foot">
+        <span>{searching && loading ? '' : searching ? `${plural(rows.length, 'Shopify customer')} match${rows.length === 1 ? 'es' : ''} · balances read live` : list.data ? `Showing ${rows.length.toLocaleString('en-IN')} of ${plural(list.data.total, 'holder')}` : ''}</span>
+        <span style={{ display: 'flex', gap: 12 }}>
+          {!searching && page > 0 && <button type="button" className="wl-link" onClick={() => setPage(p => p - 1)}>Previous</button>}
+          {!searching && list.data && list.data.total > (page + 1) * list.data.size && <button type="button" className="wl-link" onClick={() => setPage(p => p + 1)}>Next {list.data.size}</button>}
+          <span>{searching ? 'Best match first' : filter === 'expiring' ? 'Soonest expiry first' : 'Sorted by balance'}</span>
+        </span>
+      </div>
+    </section>
+  )
+}
+
+// ── Customer (board Customer) ─────────────────────────────────────────────────────────────────────
+
+function CustomerView({ id, go, onAdjust }: { id: string; go: Go; onAdjust: (c: Card, d: Dir) => void }) {
+  const [page, setPage] = useState(0)
+  const { data, error, load } = useLoad<{ account: Account | null; customer: Card; lines: Page<Line> }>(`/api/wallet?view=customer&id=${encodeURIComponent(id)}&page=${page}`)
+  const [f, setF] = useState<'all' | 'credit' | 'debit'>('all')
+  const synced = useRef(false)
+  // Opening a passbook rereads Shopify once when the wallet copy is older than 10 minutes (spends at checkout, expiries).
+  useEffect(() => {
+    if (!data || synced.current) return
+    synced.current = true
+    const at = data.account?.synced_at ? Date.parse(data.account.synced_at) : 0
+    if (Date.now() - at > 10 * 60_000) api('/api/wallet', { action: 'sync', customerId: id }).then(load).catch(() => {})
+  }, [data, id, load])
+  if (error) return <Failed error={error} retry={load} />
+  if (!data) return <div className="wl-skel" />
+  const { customer: c, account: a, lines } = data
+  const rows = lines.rows.filter(l => f === 'all' || l.direction === f)
+  return (
+    <>
+      <Hero kick="Wallet · Customer" title={c.name}
+        text={<>{plural(c.orders, 'order')} · <span className="mono">{[c.contact, `Shopify ${custParam(c.id)}`].filter(Boolean).join(' · ')}</span></>}>
+        <button type="button" className="wl-btn" onClick={() => onAdjust(c, 'debit')} disabled={c.balance <= 0} title={c.balance <= 0 ? 'No balance to deduct' : undefined}>Deduct</button>
+        <button type="button" className="wl-btn y" onClick={() => onAdjust(c, 'credit')}>Add credit</button>
+      </Hero>
+      <section className="wl-panel wl-feature" style={{ gridTemplateColumns: 'repeat(auto-fit, minmax(280px, 1fr))', alignItems: 'center' }}>
+        <div style={{ display: 'flex', flexDirection: 'column', gap: 10 }}>
+          <span className="th">Balance</span>
+          <span className="wl-big">{inr(c.balance)}</span>
+          <span style={{ fontSize: 13.5, color: 'var(--k-ink-3)' }}>Spendable at checkout · {a && Math.abs(a.balance - c.balance) < 0.5 ? 'same in Shopify' : 'read from Shopify'}</span>
+          {a?.expiring_30d ? <span className="bad" style={{ fontSize: 13.5, fontWeight: 600 }}>{inr(a.expiring_30d)} expires on {day(a.next_expiry_on)}</span>
+            : a?.next_expiry_on ? <span className="hint">Next expiry {day(a.next_expiry_on)}</span> : null}
+          <div className="wl-phone-acts" style={{ marginTop: 8 }}>
+            <button type="button" className="wl-btn" onClick={() => onAdjust(c, 'debit')} disabled={c.balance <= 0}>Deduct</button>
+            <button type="button" className="wl-btn y" onClick={() => onAdjust(c, 'credit')}>Add credit</button>
+          </div>
+        </div>
+        <BalanceChart lines={lines.rows} balance={c.balance} />
+      </section>
+      <section className="wl-panel">
+        <div className="wl-head" style={{ alignItems: 'center' }}>
+          <h2 className="pt">Passbook</h2>
+          <div className="wl-seg" role="tablist" aria-label="Filter lines">
+            {([['all', 'All'], ['credit', 'Added'], ['debit', 'Taken']] as const).map(([k, l]) => <button key={k} type="button" role="tab" aria-selected={f === k} className={f === k ? 'on' : ''} onClick={() => setF(k)}>{l}</button>)}
+          </div>
+        </div>
+        <div className="wl-scroll"><div className="wl-pass">
+          <div className="wl-tbl-h th"><span>Date</span><span>What</span><span className="wl-r">Amount</span><span className="wl-r">Balance</span></div>
+          {rows.length ? rows.map(l => (
+            <button key={l.id} type="button" className="wl-tbl-r" onClick={() => go({ line: l.id })}>
+              <span style={{ fontSize: 13, color: 'var(--k-mute)' }}>{day(l.created_at, false)}</span>
+              <span className="wl-who"><b>{KIND_LABEL[l.kind]}</b><small>{whyLine(l)}</small></span>
+              <span className={`wl-amt ${amtClass(l)}`}>{signed(l)}</span>
+              <span className="num wl-r" style={{ fontSize: 14, color: 'var(--k-ink-3)' }}>{l.balance_after != null ? inr(l.balance_after) : '—'}</span>
+            </button>
+          )) : <p className="wl-empty">{lines.total ? 'No lines here.' : 'No store credit moves for this customer yet.'}</p>}
+        </div></div>
+        <div className="wl-foot" style={{ borderTop: 0 }}>
+          <span>Lines are never edited. A mistake gets a correction line, so the passbook always adds up.</span>
+          <span style={{ display: 'flex', gap: 12 }}>
+            {page > 0 && <button type="button" className="wl-link" onClick={() => setPage(p => p - 1)}>Newer</button>}
+            {lines.total > (page + 1) * lines.size && <button type="button" className="wl-link" onClick={() => setPage(p => p + 1)}>Older</button>}
+          </span>
+        </div>
+      </section>
+    </>
+  )
+}
+
+/** Step line of the balance after each move (oldest → now), like the passbook board. */
+function BalanceChart({ lines, balance }: { lines: Line[]; balance: number }) {
+  const pts = lines.filter(l => l.balance_after != null && l.status === 'synced').map(l => ({ t: Date.parse(l.created_at), v: l.balance_after! })).reverse()
+  if (!pts.length) return <div className="hint" style={{ textAlign: 'center' }}>The chart starts with the first move.</div>
+  const t0 = pts[0].t, t1 = Math.max(Date.now(), t0 + 1)
+  const max = Math.max(1, balance, ...pts.map(p => p.v)) * 1.08
+  const X = (t: number) => ((t - t0) / (t1 - t0)) * 640, Y = (v: number) => 110 - (v / max) * 100
+  let d = `M0 110H${X(pts[0].t).toFixed(1)}`
+  for (const p of pts) d += `H${X(p.t).toFixed(1)}V${Y(p.v).toFixed(1)}`
+  d += `H640V${Y(balance).toFixed(1)}`
+  return (
+    <div className="wl-chart" style={{ minWidth: 0, marginTop: 0 }}>
+      <svg viewBox="0 0 640 120" width="100%" role="img" aria-label={`Balance from ${day(new Date(t0).toISOString())} to today, now ${inr(balance)}`}>
+        <path className="grid" d="M0 110H640M0 60H640" />
+        <path className="area" d={`${d}V110Z`} />
+        <path className="ln" d={d} />
+        <circle cx="640" cy={Y(balance)} r="5.5" fill="var(--k-y)" stroke="var(--k-ink)" strokeWidth="2" />
+      </svg>
+      <div className="wl-axis" style={{ marginTop: 6 }}><span>{day(new Date(t0).toISOString(), false)}</span><span>Today</span></div>
+    </div>
+  )
+}
+
+// ── Ledger (board Ledger) ─────────────────────────────────────────────────────────────────────────
+
+function Ledger({ go, tabs }: { go: Go; tabs: React.ReactNode }) {
+  const [f, setF] = useState<'all' | 'credit' | 'debit'>('all')
+  const [days, setDays] = useState<30 | 0>(30)
+  const [q, setQ] = useState('')
+  const [term, setTerm] = useState('')
+  const [page, setPage] = useState(0)
+  useEffect(() => { const t = setTimeout(() => { setTerm(q.trim()); setPage(0) }, 300); return () => clearTimeout(t) }, [q])
+  const url = `/api/wallet?view=lines${f === 'all' ? '' : `&direction=${f}`}${days ? `&days=${days}` : ''}${term ? `&q=${encodeURIComponent(term)}` : ''}&page=${page}`
+  const { data, error, load } = useLoad<Page<Line>>(url)
+  const waiting = useLoad<Page<Line>>('/api/wallet?view=lines&status=pending')
+  const groups = useMemo(() => {
+    const out: { d: string; net: number; rows: Line[] }[] = []
+    for (const l of data?.rows ?? []) {
+      const d = ymd(l.created_at)
+      if (out.at(-1)?.d !== d) out.push({ d, net: 0, rows: [] })
+      const g = out.at(-1)!
+      g.rows.push(l); g.net += l.direction === 'credit' ? l.amount : -l.amount
+    }
+    return out
+  }, [data])
+  const label = (d: string) => { const r = relDay(`${d}T12:00:00+05:30`); return r === 'Today' || r === 'Yesterday' ? `${r} · ${day(d, false)}` : day(d, false) }
+  function csv() {
+    const head = ['line', 'date', 'customer', 'type', 'amount', 'balance_after', 'expires_on', 'reason', 'order', 'source', 'by', 'status']
+    const esc = (v: unknown) => { const s = String(v ?? ''); return /[",\n]/.test(s) ? `"${s.replace(/"/g, '""')}"` : s }
+    const body = (data?.rows ?? []).map(l => [lineCode(l.id), l.created_at, l.customer_name, KIND_LABEL[l.kind], (l.direction === 'credit' ? 1 : -1) * l.amount, l.balance_after, l.expires_on, l.reason, l.order_ref, l.source, l.actor, l.status].map(esc).join(','))
+    const a = document.createElement('a')
+    a.href = URL.createObjectURL(new Blob([[head.join(','), ...body].join('\n')], { type: 'text/csv' }))
+    a.download = `wallet-ledger-${todayIST()}.csv`; a.click(); URL.revokeObjectURL(a.href)
+  }
+  return (
+    <>
+      <Hero kick="Wallet · Ledger" title="Ledger" count={data ? plural(data.total, 'line') : undefined}
+        text="Every credit and debit, newest first. Lines are never edited; a mistake gets a correction line.">
+        <button type="button" className="wl-btn" onClick={csv} disabled={!data?.rows.length}>Download CSV</button>
+      </Hero>
+      {tabs}
+      {waiting.data?.rows[0] && <Retry line={waiting.data.rows[0]} go={go} onDone={() => { waiting.load(); load() }} />}
+      <section className="wl-panel" style={{ padding: '18px 22px' }}>
+        <div className="wl-tools">
+          <label className="wl-search" style={{ flexBasis: 260 }}>
+            <svg width="15" height="15" viewBox="0 0 24 24" fill="none" stroke="currentColor" strokeWidth="1.8" strokeLinecap="round" aria-hidden style={{ color: 'var(--k-mute)' }}><circle cx="11" cy="11" r="7" /><path d="M20 20l-3.5-3.5" /></svg>
+            <input value={q} onChange={e => setQ(e.target.value)} placeholder="Customer, order, reason or sheet" aria-label="Search lines" />
+          </label>
+          <div className="wl-seg" role="tablist" aria-label="Direction">
+            {([['all', 'All'], ['credit', 'Added'], ['debit', 'Taken']] as const).map(([k, l]) => <button key={k} type="button" role="tab" aria-selected={f === k} className={f === k ? 'on' : ''} onClick={() => { setF(k); setPage(0) }}>{l}</button>)}
+          </div>
+          <button type="button" className="wl-btn" aria-pressed={days === 30} onClick={() => { setDays(d => (d ? 0 : 30)); setPage(0) }}>{days ? 'Last 30 days' : 'All time'}</button>
+        </div>
+        <div className="wl-scroll"><div className="wl-ledger">
+          {error ? <p className="wl-empty bad">{error} <button type="button" className="wl-link" onClick={load}>Try again</button></p>
+            : !data ? <p className="wl-empty">Loading…</p>
+            : !groups.length ? <p className="wl-empty">{term ? `No line matches “${term}”.` : days ? 'No lines in the last 30 days.' : 'No lines yet.'}</p>
+            : groups.map(g => (
+              <div key={g.d}>
+                <div className="wl-day"><span className="th">{label(g.d)}</span><span className="num">net {g.net >= 0 ? '+' : '−'}{inr(Math.abs(g.net))}</span></div>
+                {g.rows.map(l => {
+                  const st = l.status === 'synced' ? 'In Shopify' : l.status === 'pending' ? 'Not in Shopify yet' : 'Refused by Shopify'
+                  return (
+                    <button key={l.id} type="button" className="wl-tbl-r" onClick={() => go({ line: l.id })}>
+                      <span className="mono" style={{ fontSize: 12, color: 'var(--k-mute)' }}>{time(l.created_at)}</span>
+                      <span className="wl-ell" style={{ fontSize: 14, fontWeight: 600 }}>{l.customer_name}</span>
+                      <span className="wl-who" style={{ gap: 0 }}><span style={{ fontSize: 13 }}>{KIND_LABEL[l.kind]}</span><small style={{ fontSize: 12 }}>{whyLine(l)}</small></span>
+                      <span className={`wl-amt ${amtClass(l)}`}>{signed(l)}</span>
+                      <span className="num wl-r" style={{ fontSize: 13, color: 'var(--k-ink-3)' }}>{l.balance_after != null ? inr(l.balance_after) : '—'}</span>
+                      <span title={st} aria-label={st} className={`wl-st${l.status === 'synced' ? '' : ' bad'}`} />
+                    </button>
+                  )
+                })}
+              </div>
+            ))}
+        </div></div>
+        {data && (page > 0 || data.total > (page + 1) * data.size) && (
+          <div className="wl-foot">
+            <span>{plural(data.total, 'line')}</span>
+            <span style={{ display: 'flex', gap: 12 }}>
+              {page > 0 && <button type="button" className="wl-link" onClick={() => setPage(p => p - 1)}>Newer</button>}
+              {data.total > (page + 1) * data.size && <button type="button" className="wl-link" onClick={() => setPage(p => p + 1)}>Older</button>}
+            </span>
+          </div>
+        )}
+      </section>
+    </>
+  )
+}
+
+// ── Ledger line (board Entry) ─────────────────────────────────────────────────────────────────────
+
+const SOURCE = { lister: 'Add or deduct · Lister', bulk: 'Bulk credit sheet', shopify: 'Shopify' } as const
+
+function LineView({ id, go, onCorrect }: { id: number; go: Go; onCorrect: (c: Card) => void }) {
+  const { data, error, load } = useLoad<{ line: Line }>(`/api/wallet?view=line&id=${id}`)
+  const [busy, setBusy] = useState(false)
+  const [msg, setMsg] = useState<string | null>(null)
+  async function resend() {
+    setBusy(true); setMsg(null)
+    try { await api('/api/wallet', { action: 'resend', id }); await load() } catch (e) { setMsg(e instanceof Error ? e.message : String(e)) } finally { setBusy(false) }
+  }
+  async function correct() {
+    setBusy(true); setMsg(null)
+    try { const r = await api<{ customer: Card }>(`/api/wallet?view=customer&id=${encodeURIComponent(custParam(data!.line.customer_gid))}`); onCorrect(r.customer) }
+    catch (e) { setMsg(e instanceof Error ? e.message : String(e)) } finally { setBusy(false) }
+  }
+  if (error) return <Failed error={error} retry={load} />
+  if (!data) return <div className="wl-skel" />
+  const l = data.line, add = l.direction === 'credit'
+  const by = l.source === 'shopify' ? 'from Shopify' : `${add ? 'added' : 'taken'} by ${l.actor ?? (l.source === 'bulk' ? 'a sheet' : 'Lister')}`
+  const facts: [string, React.ReactNode, boolean?][] = [
+    ['Reason', l.reason || '—'], ['Order', l.order_ref || '—'],
+    ...(add ? [['Expires', l.expires_on ? `${day(l.expires_on)}` : 'Never'] as [string, string]] : []),
+    ...(l.team_note ? [['Team note', l.team_note] as [string, string]] : []),
+    ['Source', SOURCE[l.source]],
+    ...(l.shopify_txn_gid ? [['Shopify', l.shopify_txn_gid, true] as [string, string, boolean]] : []),
+    ['Line ID', `${lineCode(l.id)} · key ${l.idempotency_key}`, true],
+  ]
+  return (
+    <>
+      <section className="wl-panel wl-feature" style={{ alignItems: 'start' }}>
+        <div style={{ display: 'flex', flexDirection: 'column', gap: 10 }}>
+          <span className="th">{KIND_LABEL[l.kind]} · {by}</span>
+          <span className={`wl-big ${amtClass(l)}`}>{signed(l)}</span>
+          {l.status === 'synced'
+            ? <span className="wl-live add"><span className="wl-dot" />In Shopify · {day(l.synced_at ?? l.created_at)}, {time(l.synced_at ?? l.created_at)}</span>
+            : <span className="wl-live bad"><span className="wl-dot" />{l.status === 'failed' ? `Shopify refused it${l.error ? `: ${l.error}` : ''}` : 'In the ledger, not in Shopify yet'}</span>}
+          {l.status === 'pending' && l.source !== 'shopify' && <button type="button" className="wl-btn k" style={{ alignSelf: 'flex-start' }} onClick={resend} disabled={busy}>{busy ? 'Checking Shopify…' : 'Send again'}</button>}
+          {msg && <span className="err">{msg}</span>}
+        </div>
+        {l.balance_after != null && <div>
+          <div className="wl-sum" style={{ color: 'var(--k-ink-3)' }}><span>Balance before</span><span className="num">{inr(l.balance_before ?? 0)}</span></div>
+          <div className="wl-sum hair"><span style={{ color: 'var(--k-ink-3)' }}>This line</span><span className={`num ${amtClass(l)}`} style={{ fontWeight: 600 }}>{signed(l)}</span></div>
+          <div className="wl-sum hair" style={{ paddingBottom: 0, fontWeight: 600 }}><span>Balance after</span><span className="num">{inr(l.balance_after)}</span></div>
+        </div>}
+      </section>
+      <div className="wl-cols" style={{ gap: 20 }}>
+        <section className="wl-panel">
+          <h2 className="pt" style={{ marginBottom: 8 }}>Details</h2>
+          {facts.map(([k, v, mono]) => (
+            <div key={k} className="wl-review"><span style={{ width: 140 }}>{k}</span><span className={mono ? 'mono' : ''} style={mono ? { fontSize: 12.5, fontWeight: 400 } : undefined}>{v}</span></div>
+          ))}
+        </section>
+        <section className="wl-panel" style={{ display: 'flex', flexDirection: 'column', gap: 12 }}>
+          <h2 className="pt">Customer</h2>
+          <button type="button" className="wl-row" style={{ display: 'flex', gap: 12, margin: 0, width: '100%', borderTop: 0, padding: 8 }} onClick={() => go({ customer: l.customer_gid })}>
+            <span className="wl-ava l">{initials(l.customer_name)}</span>
+            <span className="wl-who"><b style={{ fontSize: 15 }}>{l.customer_name}</b>{l.customer_contact && <small className="mono" style={{ fontSize: 12 }}>{l.customer_contact}</small>}</span>
+          </button>
+          <span className="hint">Lines are never edited. To undo this one, add a correction line.</span>
+          <button type="button" className="wl-btn" style={{ alignSelf: 'flex-start' }} onClick={correct} disabled={busy}>Add a correction</button>
+        </section>
+      </div>
+    </>
+  )
+}
+
+// ── Add or deduct (board Adjust) ──────────────────────────────────────────────────────────────────
+
+type ExpiryPick = 'never' | '30' | '90' | '180' | 'date'
+const EXPIRY_CHIPS: [ExpiryPick, string][] = [['never', 'Never'], ['30', '30 days'], ['90', '90 days'], ['180', '180 days'], ['date', 'Pick a date']]
+const defaultPick = (k: ListerKind): ExpiryPick => { const d = CREDIT_KINDS.find(x => x.id === k)?.expiryDays; return d ? (String(d) as ExpiryPick) : 'never' }
+
+function Adjust({ preset, go }: { preset: { card: Card; dir: Dir } | null; go: Go }) {
   const [step, setStep] = useState(preset ? 2 : 1)
   const [card, setCard] = useState<Card | null>(preset?.card ?? null)
   const [dir, setDir] = useState<Dir>(preset?.dir ?? 'credit')
@@ -316,155 +647,232 @@ function Adjust({ preset, onDone }: { preset: { card: Card; dir: Dir } | null; o
   const [reason, setReason] = useState('')
   const [order, setOrder] = useState('')
   const [note, setNote] = useState('')
-  const [exp, setExp] = useState<ExpiryPick>('default')
+  const [exp, setExp] = useState<ExpiryPick>(defaultPick(preset?.dir === 'debit' ? 'correction' : 'goodwill'))
   const [expDate, setExpDate] = useState('')
   const [confirm, setConfirm] = useState(false)
   const [busy, setBusy] = useState(false)
   const [error, setError] = useState<string | null>(null)
+  const [done, setDone] = useState<{ id: number; after: number | null; at: string } | null>(null)
   const key = useRef(`adj:${crypto.randomUUID()}`)
 
-  const kinds = dir === 'credit' ? CREDIT_KINDS : DEBIT_KINDS
-  const amt = Number(amount)
-  const expiresOn = dir === 'debit' ? null : exp === 'never' ? null : exp === 'date' ? expDate || null : defaultExpiry(kind)
+  const add = dir === 'credit'
+  const kinds = add ? CREDIT_KINDS : DEBIT_KINDS
+  const amt = Number(amount) || 0
+  const expiresOn = !add || exp === 'never' ? null : exp === 'date' ? expDate || null : addDays(todayIST(), Number(exp))
   const needsOrder = NEEDS_ORDER.has(kind)
-  const after = card ? card.balance + (dir === 'credit' ? amt : -amt) : 0
-  const formError = !(amt > 0) ? 'Enter an amount' : amt > 50_000 ? 'At most ₹50,000 in one line'
-    : dir === 'debit' && card && amt > card.balance ? `More than the balance (${inr(card.balance)})`
+  const bal = card?.balance ?? 0
+  const after = Math.max(0, add ? bal + amt : bal - amt)
+  const why = !(amt > 0) ? 'Type an amount above ₹0' : amt > 50_000 ? 'At most ₹50,000 in one line'
+    : !add && card && amt > bal ? `${first(card.name)} has ${inr(bal)}. Deduct up to that.`
     : reason.trim().length < 3 ? 'Add a reason' : needsOrder && !order.trim() ? `${KIND_LABEL[kind]} needs the order number`
-    : exp === 'date' && dir === 'credit' && (!expDate || expDate <= todayIST()) ? 'Pick an expiry after today' : null
+    : add && exp === 'date' && (!expDate || expDate <= todayIST()) ? 'Pick an expiry after today' : ''
+  const expTxt = !expiresOn ? 'Never expires' : `Expires ${day(expiresOn)}`
+  const expHint = kind === 'refund' ? 'Refund credit is the customer’s own money, so it never expires by default.'
+    : exp === 'never' ? 'Stays until it is spent.' : 'Shopify removes what is left on that date and the ledger gets an “Expired” line.'
 
-  function setDirection(d: Dir) { setDir(d); setKind(d === 'credit' ? 'goodwill' : 'correction'); setExp('default') }
+  function setMode(d: Dir) { setDir(d); const k = d === 'credit' ? 'goodwill' : 'correction'; setKind(k); setExp(defaultPick(k)); setStep(s => Math.min(s, card ? 2 : 1)) }
 
   async function submit() {
     setBusy(true); setError(null)
     try {
-      const r = await api<{ line: { id: number; status: string; error: string | null } }>('/api/wallet', {
+      const r = await api<{ line: { id: number; status: string; error: string | null; balance_after: number | null; synced_at: string | null; created_at: string } }>('/api/wallet', {
         action: 'adjust', customerId: card!.id, key: key.current, direction: dir, kind, amount: amt, reason, orderRef: order || null, teamNote: note || null, expiresOn, confirm: true,
       })
       setConfirm(false)
       if (r.line.status === 'failed') { setError(`Shopify refused it: ${r.line.error}`); key.current = `adj:${crypto.randomUUID()}`; return }
-      onDone(r.line.id)
+      setDone({ id: r.line.id, after: r.line.balance_after, at: r.line.synced_at ?? r.line.created_at }); setStep(4)
     } catch (e) { setError(e instanceof Error ? e.message : String(e)); setConfirm(false) } finally { setBusy(false) }
   }
+  function again() {
+    key.current = `adj:${crypto.randomUUID()}`
+    setCard(null); setAmount(''); setReason(''); setOrder(''); setNote(''); setExpDate(''); setError(null); setDone(null); setStep(1)
+  }
 
-  const steps = ['Customer', 'Amount and reason', 'Review']
+  const stations = [
+    { l: 'Customer', sub: card ? card.name : 'Search Shopify' },
+    { l: add ? 'Amount and reason' : 'Deduction', sub: step > 2 ? `${add ? '+' : '−'}${inr(amt)} · ${KIND_LABEL[kind]}` : add ? 'Amount, type, expiry' : 'Amount, type' },
+    { l: 'Review', sub: 'Confirm and sync' },
+  ]
   return (
-    <Panel title={dir === 'credit' ? 'Add store credit' : 'Deduct store credit'} glyph="key">
-      <div className="wl-form">
-        <div className="wl-steps">{steps.map((s, i) => <span key={s} className={step === i + 1 ? 'on' : ''}><i>{i + 1}</i>{s}</span>)}</div>
-
-        {step === 1 && <CustomerSearch picked={card} onPick={c => { setCard(c); setStep(2) }} />}
-
-        {step === 2 && card && <>
-          <div className="wl-pick"><span><b>{card.name}</b> <span className="wl-note">· {inr(card.balance)} now</span></span><button type="button" className="k-btn" onClick={() => setStep(1)}>Change</button></div>
-          <div className="k-seg" role="group" aria-label="Add or deduct">
-            <button type="button" className={dir === 'credit' ? 'on' : ''} onClick={() => setDirection('credit')}>Add</button>
-            <button type="button" className={dir === 'debit' ? 'on' : ''} onClick={() => setDirection('debit')} disabled={card.balance <= 0}>Deduct</button>
-          </div>
-          <div className="wl-fld" role="group" aria-labelledby="wl-type"><span id="wl-type">Type</span><div className="wl-chips">{kinds.map(k => <button key={k.id} type="button" aria-pressed={kind === k.id} className={kind === k.id ? 'on' : ''} onClick={() => { setKind(k.id); setExp('default') }}>{k.label}</button>)}</div></div>
-          <label>Amount (₹)<input className="k-field" inputMode="decimal" value={amount} onChange={e => setAmount(e.target.value.replace(/[^\d.]/g, ''))} placeholder="500" /></label>
-          {dir === 'credit' && (
-            <div className="wl-fld" role="group" aria-labelledby="wl-exp"><span id="wl-exp">Expires</span>
-              <div className="wl-chips">
-                <button type="button" aria-pressed={exp === 'default'} className={exp === 'default' ? 'on' : ''} onClick={() => setExp('default')}>{defaultExpiry(kind) ? `${day(defaultExpiry(kind))} (${CREDIT_KINDS.find(k => k.id === kind)?.expiryDays} days)` : 'Never (default)'}</button>
-                {defaultExpiry(kind) && <button type="button" aria-pressed={exp === 'never'} className={exp === 'never' ? 'on' : ''} onClick={() => setExp('never')}>Never</button>}
-                <button type="button" aria-pressed={exp === 'date'} className={exp === 'date' ? 'on' : ''} onClick={() => setExp('date')}>Pick a date</button>
-              </div>
-              {exp === 'date' && <input className="k-field" type="date" aria-label="Expiry date" min={addDays(todayIST(), 1)} value={expDate} onChange={e => setExpDate(e.target.value)} />}
-              {kind === 'refund' && <small>Refund credit is the customer&apos;s own money, so it never expires unless you pick a date.</small>}
-            </div>
-          )}
-          <label>Reason <small>shown in the ledger</small><input className="k-field" value={reason} onChange={e => setReason(e.target.value)} maxLength={300} placeholder="Late delivery on her last order" /></label>
-          <label>Order {needsOrder ? <small>needed for {KIND_LABEL[kind].toLowerCase()}</small> : <small>optional</small>}<input className="k-field" value={order} onChange={e => setOrder(e.target.value)} placeholder="#1601204" /></label>
-          <label>Team note <small>optional, only the team sees it</small><input className="k-field" value={note} onChange={e => setNote(e.target.value)} maxLength={500} /></label>
-          <div className="wl-acts"><button type="button" className="k-btn k-btn--y" disabled={!!formError} onClick={() => setStep(3)}>Review</button>{formError && amount && <span className="wl-err">{formError}</span>}</div>
-        </>}
-
-        {step === 3 && card && <>
-          <dl className="wl-facts">
-            <dt>Customer</dt><dd>{card.name}</dd>
-            <dt>{dir === 'credit' ? 'Add' : 'Deduct'}</dt><dd><b>{inr(amt)}</b> · {KIND_LABEL[kind]}</dd>
-            <dt>Balance</dt><dd>{inr(card.balance)} → <b>{inr(after)}</b></dd>
-            {dir === 'credit' && <><dt>Expires</dt><dd>{expiresOn ? day(expiresOn) : 'Never'}</dd></>}
-            <dt>Reason</dt><dd>{reason}</dd>
-            {order.trim() && <><dt>Order</dt><dd>{normOrder(order)}</dd></>}
-            {note && <><dt>Team note</dt><dd>{note}</dd></>}
-          </dl>
-          <p className="wl-note">Saved in the ledger and sent to Shopify store credit at once. The customer is not emailed.</p>
-          {error && <p className="wl-err">{error}</p>}
-          <div className="wl-acts">
-            <button type="button" className="k-btn" onClick={() => setStep(2)}>Edit</button>
-            <button type="button" className="k-btn k-btn--y" onClick={() => setConfirm(true)}>{dir === 'credit' ? 'Add' : 'Deduct'} {inr(amt)}</button>
-          </div>
-        </>}
+    <>
+      <div className="wl-modebar">
+        <div className="wl-mode" role="radiogroup" aria-label="Add or deduct">
+          <button type="button" role="radio" aria-checked={add} className={add ? 'on' : ''} onClick={() => setMode('credit')} disabled={step === 4}>Add</button>
+          <button type="button" role="radio" aria-checked={!add} className={!add ? 'on' : ''} onClick={() => setMode('debit')} disabled={step === 4}>Deduct</button>
+        </div>
+        <Steps items={stations} step={Math.min(step, 3)} done={step === 4} />
       </div>
+      <div className="wl-adjust">
+        <section className="wl-panel wl-form">
+          {step === 1 && <CustomerPick picked={card} onPick={setCard} onClear={() => setCard(null)} />}
+
+          {step === 2 && card && <div className="wl-pop" style={{ display: 'flex', flexDirection: 'column', gap: 20 }}>
+            <label className="wl-field"><span className="wl-lbl">Amount</span>
+              <span className="wl-amtbox"><span>₹</span><input inputMode="decimal" autoFocus value={amount} onChange={e => setAmount(e.target.value.replace(/[^\d.]/g, ''))} placeholder="0" aria-label="Amount in rupees" /></span>
+            </label>
+            <div className="wl-field" role="group" aria-labelledby="wl-type"><span id="wl-type" className="wl-lbl">Type</span>
+              <div className="wl-chips">{kinds.map(k => <button key={k.id} type="button" aria-pressed={kind === k.id} className={kind === k.id ? 'on' : ''} onClick={() => { setKind(k.id); if (add) setExp(defaultPick(k.id)) }}>{k.label}</button>)}</div>
+            </div>
+            {add ? <div className="wl-field" role="group" aria-labelledby="wl-exp"><span id="wl-exp" className="wl-lbl">Expires</span>
+              <div className="wl-chips">{EXPIRY_CHIPS.map(([k, l]) => <button key={k} type="button" aria-pressed={exp === k} className={exp === k ? 'on' : ''} onClick={() => setExp(k)}>{l}</button>)}</div>
+              {exp === 'date' && <input className="wl-fld mono wl-pop" type="date" aria-label="Expiry date" min={addDays(todayIST(), 1)} value={expDate} onChange={e => setExpDate(e.target.value)} style={{ maxWidth: 220 }} />}
+              <span className="hint">{expHint}</span>
+            </div> : <span className="hint">Each credit keeps its own expiry date in Shopify.</span>}
+            <label className="wl-field"><span className="wl-lbl">Reason · shown on the passbook</span><input className="wl-fld" value={reason} onChange={e => setReason(e.target.value)} maxLength={300} placeholder="Late delivery on #1601204" /></label>
+            <label className="wl-field"><span className="wl-lbl">{needsOrder ? `Order number · needed for ${KIND_LABEL[kind].toLowerCase()}` : 'Order or ticket · optional'}</span><input className="wl-fld mono" value={order} onChange={e => setOrder(e.target.value)} placeholder="#1601204 or ticket" /></label>
+            <label className="wl-field"><span className="wl-lbl">Team note · optional, only in Lister</span><input className="wl-fld" value={note} onChange={e => setNote(e.target.value)} maxLength={500} placeholder="Anything the team should know" /></label>
+            <div style={{ display: 'flex', justifyContent: 'space-between', gap: 8 }}>
+              <button type="button" className="wl-btn" onClick={() => setStep(1)}>Back</button>
+              <button type="button" className="wl-btn y big" disabled={!!why} onClick={() => setStep(3)}>Review</button>
+            </div>
+            {why && amount && <span className="err" style={{ textAlign: 'right' }}>{why}</span>}
+          </div>}
+
+          {step === 3 && card && <div className="wl-pop" style={{ display: 'flex', flexDirection: 'column', gap: 4 }}>
+            <span className="th" style={{ paddingBottom: 8 }}>Check before it goes to Shopify</span>
+            {([['Customer', `${card.name}${card.contact ? ` · ${card.contact}` : ''}`], [add ? 'Adds' : 'Takes back', `${add ? '+' : '−'}${inr(amt)} · ${KIND_LABEL[kind]}`],
+              ...(add ? [['Expires', expTxt]] : []), ['Reason', reason], ['Order', order.trim() ? normOrder(order) : '—'], ...(note ? [['Team note', note]] : [])] as [string, string][]).map(([k, v]) => (
+              <div key={k} className="wl-review"><span>{k}</span><span className={k === 'Adds' ? 'add' : ''}>{v}</span></div>
+            ))}
+            {error && <p className="err">{error}</p>}
+            <div style={{ display: 'flex', justifyContent: 'space-between', gap: 8, paddingTop: 16 }}>
+              <button type="button" className="wl-btn" onClick={() => setStep(2)}>Back</button>
+              <button type="button" className="wl-btn y big" onClick={() => setConfirm(true)}>{add ? 'Add' : 'Deduct'} {inr(amt)}</button>
+            </div>
+          </div>}
+
+          {step === 4 && card && done && <div className="wl-pop" style={{ display: 'flex', flexDirection: 'column', gap: 14 }}>
+            <span className="wl-live add"><span className="wl-dot" />In Shopify</span>
+            <span className="num" style={{ fontSize: 40, lineHeight: 1.05, fontWeight: 600, letterSpacing: '-.03em' }}>{first(card.name)} has {inr(done.after ?? after)}</span>
+            <span className="mono" style={{ fontSize: 12.5, color: 'var(--k-mute)' }}>Ledger line {lineCode(done.id)} · Shopify transaction synced {time(done.at)}</span>
+            <div className="wl-acts">
+              <button type="button" className="wl-btn" onClick={() => go({ line: done.id })}>Open the line</button>
+              <button type="button" className="wl-btn" onClick={() => go({ customer: card.id })}>Open passbook</button>
+              <button type="button" className="wl-btn y" onClick={again}>Another customer</button>
+            </div>
+          </div>}
+        </section>
+
+        {step < 4 && <aside className="wl-panel wl-aside wl-info">
+          <h3 className="wl-info-h">Customer information</h3>
+          {card ? <>
+            <div className="wl-info-who">
+              <span className="wl-ava xl">{initials(card.name)}</span>
+              <span className="wl-who" style={{ flex: 1, minWidth: 0, gap: 4 }}><b className="wl-info-name">{card.name}</b><small className="wl-info-id" style={{ fontSize: 13.5, color: 'var(--k-mute)' }}>{custId(card.id)}</small></span>
+              <span className="wl-badge">Selected</span>
+            </div>
+            {(mailOf(card) || phoneOf(card)) && <div style={{ display: 'flex', flexDirection: 'column', gap: 12 }}>
+              {mailOf(card) && <span className="wl-info-row"><Mail size={16} aria-hidden />{mailOf(card)}</span>}
+              {phoneOf(card) && <span className="wl-info-row"><Phone size={16} aria-hidden />{phoneOf(card)}</span>}
+            </div>}
+            <div className="wl-info-bal">
+              <span className="hint">Current Shopify store credit</span>
+              <span className="num">{inr2(bal)}</span>
+              {card.expiring_30d ? <span className="hint">{inr(card.expiring_30d)} of it expires on {day(card.next_expiry_on ?? null)}</span> : null}
+            </div>
+            {step > 1 && <div>
+              <div className="wl-sum hair"><span style={{ color: 'var(--k-ink-3)' }}>{KIND_LABEL[kind]}</span><span className={`num ${add ? 'add' : ''}`} style={{ fontWeight: 600 }}>{add ? '+' : '−'}{inr2(amt)}</span></div>
+              <div className="wl-sum hair" style={{ paddingBottom: 0, fontWeight: 600 }}><span>Balance after</span><span className="num">{inr2(after)}</span></div>
+            </div>}
+          </> : <div className="wl-info-empty">
+            <span className="wl-info-ico"><User size={30} aria-hidden /></span>
+            <b>No customer selected</b>
+            <span>Search and select a Shopify customer to continue with the next steps.</span>
+          </div>}
+        </aside>}
+      </div>
+      {step === 1 && <div className="wl-flowfoot">
+        <button type="button" className="wl-btn" onClick={() => go({ tab: 'overview' })}>Cancel</button>
+        <button type="button" className="wl-btn y big" disabled={!card} onClick={() => setStep(2)}>{add ? 'Continue to amount & reason' : 'Continue to deduction'}<ArrowRight size={16} aria-hidden /></button>
+      </div>}
       {confirm && card && (
-        <Confirm title={`${dir === 'credit' ? 'Add' : 'Deduct'} ${inr(amt)} ${dir === 'credit' ? 'to' : 'from'} ${card.name}?`}
-          text={`This changes their Shopify store credit to ${inr(after)}.`} yes={dir === 'credit' ? 'Add credit' : 'Deduct'}
-          busy={busy} onYes={submit} onNo={() => setConfirm(false)} />
+        <Confirm title={`${add ? 'Add' : 'Deduct'} ${inr(amt)} ${add ? 'to' : 'from'} ${card.name}?`}
+          text="Shopify store credit changes in the same step. The ledger keeps this line for good. The customer is not emailed."
+          yes={add ? 'Yes, add' : 'Yes, deduct'} busy={busy} onYes={submit} onNo={() => setConfirm(false)} />
       )}
-    </Panel>
+    </>
   )
 }
 
-function CustomerSearch({ picked, onPick }: { picked: Card | null; onPick: (c: Card) => void }) {
+function CustomerPick({ picked, onPick, onClear }: { picked: Card | null; onPick: (c: Card) => void; onClear: () => void }) {
   const [q, setQ] = useState('')
   const [res, setRes] = useState<{ q: string; rows: Card[] } | null>(null)
+  const [hi, setHi] = useState(0)
   const [err, setErr] = useState<string | null>(null)
+  const [busy, setBusy] = useState(false)
   useEffect(() => {
     const t = q.trim()
     if (t.length < 2) { setRes(null); return }
+    let live = true
     const timer = setTimeout(async () => {
-      try { setErr(null); const r = await api<{ customers: Card[] }>(`/api/wallet?view=search&q=${encodeURIComponent(t)}`); setRes({ q: t, rows: r.customers }) }
-      catch (e) { setErr(e instanceof Error ? e.message : String(e)) }
-    }, 350)
-    return () => clearTimeout(timer)
+      setBusy(true)
+      try { setErr(null); const r = await api<{ customers: Card[] }>(`/api/wallet?view=search&q=${encodeURIComponent(t)}`); if (live) { setRes({ q: t, rows: r.customers }); setHi(0) } }
+      catch (e) { if (live) setErr(e instanceof Error ? e.message : String(e)) } finally { if (live) setBusy(false) }
+    }, 300)
+    return () => { live = false; clearTimeout(timer) }
   }, [q])
+  const rows = res?.rows ?? []
+  function key(e: React.KeyboardEvent) {
+    if (e.key === 'ArrowDown' && rows.length) { e.preventDefault(); setHi(h => (h + 1) % rows.length) }
+    else if (e.key === 'ArrowUp' && rows.length) { e.preventDefault(); setHi(h => (h - 1 + rows.length) % rows.length) }
+    else if (e.key === 'Enter' && rows[hi]) { e.preventDefault(); onPick(rows[hi]) }
+    else if (e.key === 'Escape') { setQ(''); setRes(null) }
+  }
   return (
-    <div className="wl-list">
-      <label className="k-search"><span aria-hidden>⌕</span><input autoFocus value={q} onChange={e => setQ(e.target.value)} placeholder="Name, email, mobile or Shopify ID" aria-label="Find a Shopify customer" /></label>
-      {err && <p className="wl-err">{err}</p>}
-      {res && !res.rows.length && <p className="wl-note">No Shopify customer matches “{res.q}”.</p>}
-      {res?.rows.map(c => (
-        <button key={c.id} type="button" className="wl-line" onClick={() => onPick(c)} style={picked?.id === c.id ? { borderColor: 'var(--k-y-line)' } : undefined}>
-          <span style={{ minWidth: 0 }}><span className="wl-who">{c.name}</span><span className="wl-sub" style={{ display: 'block' }}>{[c.contact, plural(c.orders, 'order')].filter(Boolean).join(' · ')}</span></span>
-          <span className="wl-amt">{inr(c.balance)}<small>store credit</small></span>
-        </button>
-      ))}
-    </div>
-  )
-}
-
-function Confirm({ title, text, yes, busy, onYes, onNo }: { title: string; text: string; yes: string; busy: boolean; onYes: () => void; onNo: () => void }) {
-  return (
-    <div className="wl-dlg-bg" role="dialog" aria-modal="true" aria-label={title} onClick={e => { if (e.target === e.currentTarget && !busy) onNo() }}>
-      <div className="wl-dlg">
-        <h2>{title}</h2>
-        <p className="wl-note">{text}</p>
-        <div className="wl-acts">
-          <button type="button" className="k-btn" onClick={onNo} disabled={busy}>Cancel</button>
-          <button type="button" className="k-btn k-btn--y" onClick={onYes} disabled={busy}>{busy ? 'Sending…' : yes}</button>
-        </div>
+    <div className="wl-pick">
+      <span className="wl-stepk">Step 1 of 3</span>
+      <div className="wl-stephead">
+        <span className="wl-stepn">1</span>
+        <span className="wl-who"><b>{picked ? 'Customer' : 'Customer details'}</b>
+          <small>{picked ? 'Confirm the customer for this action, or change selection.' : 'Search Shopify by name, email, mobile number, or customer ID.'}</small></span>
       </div>
+      {picked ? (
+        <div className="wl-picked wl-pop">
+          <span className="wl-ava">{initials(picked.name)}</span>
+          <span className="wl-ell"><b>{picked.name}</b>{[mailOf(picked), phoneOf(picked)].filter(Boolean).map(p => ` | ${p}`).join('')}</span>
+          <button type="button" className="wl-x" aria-label="Change customer" onClick={() => { onClear(); setQ(''); setRes(null) }}><X size={18} aria-hidden /></button>
+        </div>
+      ) : (
+        <div className="wl-field">
+          <label className="wl-lbl" htmlFor="wl-cust">Customer <span className="wl-req">*</span></label>
+          <span className="wl-search big"><User size={17} aria-hidden style={{ color: 'var(--k-mute)', flex: 'none' }} />
+            <input id="wl-cust" autoFocus value={q} onChange={e => setQ(e.target.value)} onKeyDown={key} autoComplete="off"
+              placeholder="Name, email, mobile number or customer ID" role="combobox" aria-expanded={rows.length > 0} aria-controls="wl-cust-list" /></span>
+          {busy && <span className="hint">Searching Shopify…</span>}
+          {err && <p className="err">{err}</p>}
+          {res && <div className="wl-hits" id="wl-cust-list" role="listbox">
+            {rows.map((c, i) => (
+              <button key={c.id} type="button" role="option" aria-selected={i === hi} className={`wl-sug${i === hi ? ' on' : ''}`} onMouseEnter={() => setHi(i)} onClick={() => onPick(c)}>
+                <span className="wl-ava">{initials(c.name)}</span>
+                <span className="wl-who" style={{ flex: 1, minWidth: 0, gap: 2 }}><b>{c.name}</b>
+                  <small className="wl-ell">{[mailOf(c), phoneOf(c), custId(c.id)].filter(Boolean).join(' | ')}</small></span>
+              </button>
+            ))}
+            {!rows.length && <span style={{ display: 'block', padding: 16, fontSize: 13.5, color: 'var(--k-mute)' }}>No Shopify customer matches “{res.q}”. Try the mobile number or email.</span>}
+          </div>}
+        </div>
+      )}
     </div>
   )
 }
 
-// ── Bulk sheet ────────────────────────────────────────────────────────────────────────────────────
+// ── Bulk credit (board Bulk) ──────────────────────────────────────────────────────────────────────
 
 interface BatchView { batch: Batch; problems: { row_no: number; raw: Record<string, string>; problem: string; line_id: number | null }[] }
 
-function Bulk() {
+function Bulk({ go }: { go: Go }) {
   const list = useLoad<{ batches: Batch[] }>('/api/wallet/bulk')
   const [view, setView] = useState<BatchView | null>(null)
   const [busy, setBusy] = useState(false)
   const [confirm, setConfirm] = useState(false)
   const [error, setError] = useState<string | null>(null)
+  const [over, setOver] = useState(false)
+  const [allFix, setAllFix] = useState(false)
   const stop = useRef(false)
   const file = useRef<HTMLInputElement>(null)
 
   async function upload(f: File) {
-    setError(null); setBusy(true)
+    setError(null); setBusy(true); setAllFix(false)
     try { setView(await api<BatchView>('/api/wallet/bulk', { action: 'check', fileName: f.name, csv: await f.text() })); list.load() }
     catch (e) { setError(e instanceof Error ? e.message : String(e)) } finally { setBusy(false); if (file.current) file.current.value = '' }
   }
@@ -483,63 +891,105 @@ function Bulk() {
     await api('/api/wallet/bulk', { action: 'cancel', id: view.batch.id }).catch(() => {})
     setView(await api<BatchView>(`/api/wallet/bulk?id=${view.batch.id}`)); list.load()
   }
-  const sample = `${SHEET_COLUMNS.join(',')}\n9876543210,500,add,Late delivery,#1601204,\nanita@example.com,250,add,Festive goodwill,,${addDays(todayIST(), 90)}\n`
+  const sampleRows = [['9876543210', '500', 'add', 'Late delivery', '#1601204', ''], ['anita@example.com', '250', 'add', 'Festive goodwill', '', addDays(todayIST(), 90)]]
+  const sample = `${SHEET_COLUMNS.join(',')}\n${sampleRows.map(r => r.join(',')).join('\n')}\n`
 
   const b = view?.batch
-  const pct = b && b.rows_ready ? Math.round(((b.rows_done + b.rows_failed) / b.rows_ready) * 100) : 0
+  const handled = b ? b.rows_done + b.rows_failed : 0
+  const pct = b && b.rows_ready ? Math.round((handled / b.rows_ready) * 100) : 0
+  const stepNo = !b ? 1 : b.status === 'checked' ? 2 : 3
+  const finished = b && ['done', 'cancelled', 'failed'].includes(b.status)
+  const head = !b ? '' : b.status === 'checked' ? `${plural(b.rows_ready, 'customer')} ${b.amount_total >= 0 ? 'get' : 'lose'} ${inr(Math.abs(b.amount_total))}`
+    : b.status === 'running' ? `${b.rows_done.toLocaleString('en-IN')} of ${b.rows_ready.toLocaleString('en-IN')} credited`
+    : b.status === 'done' ? `${inr(b.amount_total)} is in ${plural(b.rows_done, 'wallet')}` : b.status === 'cancelled' ? `Stopped at ${b.rows_done.toLocaleString('en-IN')} of ${b.rows_ready.toLocaleString('en-IN')}` : 'This sheet failed'
+  const sub = !b ? '' : b.status === 'checked' ? `${plural(b.rows_total, 'row')} checked against Shopify.${b.rows_to_fix ? ` ${plural(b.rows_to_fix, 'row')} wait for a fix and are left out.` : ' Every row is ready.'}`
+    : b.status === 'running' ? (busy ? 'Keep this page open while it runs. It never credits anyone twice.' : 'Paused. Press Continue to carry on; nobody is credited twice.')
+    : `Sheet ${b.code} · ${b.rows_failed.toLocaleString('en-IN')} failed · ${plural(b.rows_to_fix, 'row')} left out · every line is in the ledger.`
+  const fixes = view?.problems ?? []
   return (
     <>
-      <Panel title="Bulk sheet" glyph="sheet" sub="CSV, up to 3,000 rows, one sheet runs at a time">
-        <div className="wl-list">
-          {!b && <>
-            <button type="button" className="wl-drop" onClick={() => file.current?.click()} disabled={busy}>
-              <b>{busy ? 'Checking the sheet…' : 'Choose a CSV file'}</b>
-              <span className="wl-note">Columns: <span className="wl-code">{SHEET_COLUMNS.join(', ')}</span></span>
-              <span className="wl-note">type is add or deduct (blank = add) · expires_on YYYY-MM-DD, adds only, blank = never</span>
-            </button>
-            <input ref={file} type="file" accept=".csv,text/csv" hidden onChange={e => e.target.files?.[0] && upload(e.target.files[0])} />
-            <a className="k-btn wl-more" href={`data:text/csv;charset=utf-8,${encodeURIComponent(sample)}`} download="wallet-sheet-sample.csv">Download a sample sheet</a>
-          </>}
-          {b && <>
-            <div className="wl-stats">
-              <div className="wl-stat"><span className="wl-lbl">Ready</span><b>{b.rows_ready.toLocaleString('en-IN')}</b><span>of {plural(b.rows_total, 'row')}</span></div>
-              <div className="wl-stat"><span className="wl-lbl">To fix</span><b>{b.rows_to_fix.toLocaleString('en-IN')}</b><span>skipped when it runs</span></div>
-              <div className="wl-stat"><span className="wl-lbl">Net change</span><b>{inr(b.amount_total)}</b><span>adds minus deducts</span></div>
-              <div className="wl-stat"><span className="wl-lbl">{b.code}</span><b style={{ fontSize: 18 }}>{b.status === 'checked' ? 'Checked' : b.status === 'running' ? 'Running' : b.status === 'done' ? 'Done' : b.status === 'cancelled' ? 'Stopped' : 'Failed'}</b><span>{b.file_name}</span></div>
-            </div>
-            {b.status !== 'checked' && <><div className="wl-bar" aria-label={`${pct}% done`}><span style={{ width: `${pct}%` }} /></div>
-              <p className="wl-note">{b.rows_done.toLocaleString('en-IN')} done · {b.rows_failed.toLocaleString('en-IN')} not done{b.status === 'running' && !busy ? ' · press Continue to carry on' : ''}</p></>}
-            {error && <p className="wl-err">{error}</p>}
-            <div className="wl-acts">
-              {b.status === 'checked' && <button type="button" className="k-btn k-btn--y" disabled={!b.rows_ready || busy} onClick={() => setConfirm(true)}>Run {plural(b.rows_ready, 'row')}</button>}
-              {b.status === 'running' && !busy && <button type="button" className="k-btn k-btn--y" onClick={run}>Continue</button>}
-              {(b.status === 'checked' || b.status === 'running') && <button type="button" className="k-btn" onClick={cancel}>{b.status === 'running' ? 'Stop' : 'Discard'}</button>}
-              {!busy && <button type="button" className="k-btn" onClick={() => { setView(null); setError(null) }}>Another sheet</button>}
-            </div>
-            {view!.problems.length > 0 && (
-              <div className="wl-tbl"><table>
-                <thead><tr><th>Row</th><th>Customer</th><th>Amount</th><th>What to fix</th></tr></thead>
-                <tbody>{view!.problems.map(p => <tr key={p.row_no}><td>{p.row_no}</td><td>{p.raw.phone_or_email}</td><td>{p.raw.amount}</td><td>{p.problem}</td></tr>)}</tbody>
-              </table></div>
-            )}
-          </>}
-          {!b && error && <p className="wl-err">{error}</p>}
-        </div>
-      </Panel>
-      {!b && list.data && list.data.batches.length > 0 && (
-        <Panel title="Recent sheets" glyph="log">
-          <div className="wl-list">
-            {list.data.batches.map(x => (
-              <button key={x.id} type="button" className="wl-line" onClick={async () => setView(await api<BatchView>(`/api/wallet/bulk?id=${x.id}`))}>
-                <span style={{ minWidth: 0 }}><span className="wl-who">{x.code} · {x.file_name}</span><span className="wl-sub" style={{ display: 'block' }}>{when(x.created_at)} · {x.rows_done}/{x.rows_ready} done{x.rows_failed ? ` · ${x.rows_failed} not done` : ''}</span></span>
-                <span className="wl-amt">{inr(x.amount_total)}<small>{x.status}</small></span>
-              </button>
-            ))}
+      <Steps items={[{ l: 'Upload' }, { l: 'Check' }, { l: 'Run' }]} step={stepNo} done={!!finished} />
+      <section className="wl-panel" style={{ padding: 26 }}>
+        {!b && <div style={{ display: 'grid', gridTemplateColumns: 'repeat(auto-fit, minmax(300px, 1fr))', gap: 24, alignItems: 'stretch' }}>
+          <label className={`wl-drop${over ? ' over' : ''}`} onDragOver={e => { e.preventDefault(); setOver(true) }} onDragLeave={() => setOver(false)}
+            onDrop={e => { e.preventDefault(); setOver(false); const f = e.dataTransfer.files?.[0]; if (f) upload(f) }}>
+            <svg width="56" height="56" viewBox="0 0 24 24" className="wl-g" aria-hidden><path className="kp" d="M6 2.8h8.6L19 7.2v13a1.2 1.2 0 0 1-1.2 1.2H6a1.2 1.2 0 0 1-1.2-1.2V4A1.2 1.2 0 0 1 6 2.8Z" /><path className="ky" d="M14.6 2.8v4.4H19" /><path d="M8 11h8M8 14h3" stroke="var(--k-sand)" /><circle className="kr" cx="15.4" cy="17" r="3.2" /><path d="M15.4 18.6v-3.2M14 16.6l1.4-1.4 1.4 1.4" stroke="#FFFFFF" strokeWidth="1.3" /></svg>
+            <span style={{ fontSize: 18, fontWeight: 600 }}>{busy ? 'Checking the sheet…' : 'Drop the sheet here'}</span>
+            <span style={{ fontSize: 13, color: 'var(--k-mute)' }}>CSV · up to 3,000 rows · nothing is sent before you confirm</span>
+            <input ref={file} type="file" accept=".csv,text/csv" disabled={busy} aria-label="Choose a CSV sheet" onChange={e => e.target.files?.[0] && upload(e.target.files[0])} />
+          </label>
+          <div style={{ display: 'flex', flexDirection: 'column', gap: 14, justifyContent: 'center', minWidth: 0 }}>
+            <span className="th">The sheet</span>
+            <div className="wl-sheet"><table>
+              <thead><tr>{SHEET_COLUMNS.map(c => <th key={c} scope="col">{c}</th>)}</tr></thead>
+              <tbody>{sampleRows.map((r, i) => <tr key={i}>{r.map((v, j) => <td key={j}>{v}</td>)}</tr>)}</tbody>
+            </table></div>
+            <span style={{ fontSize: 13, color: 'var(--k-mute)' }}>Phone, email or Shopify ID finds the customer. Type is add or deduct; blank means add. expires_on is for adds only; blank means it never expires. Up to 3,000 rows, one sheet runs at a time.</span>
+            {error && <span className="err">{error}</span>}
+            <div className="wl-acts"><a className="wl-btn" href={`data:text/csv;charset=utf-8,${encodeURIComponent(sample)}`} download="wallet-sheet-template.csv">Download template</a></div>
           </div>
-        </Panel>
-      )}
-      {confirm && b && <Confirm title={`Run ${plural(b.rows_ready, 'row')}?`} text={`Changes Shopify store credit by ${inr(b.amount_total)} in total. Rows to fix are skipped. Keep this page open while it runs.`}
-        yes="Run the sheet" busy={busy} onYes={run} onNo={() => setConfirm(false)} />}
+        </div>}
+        {b && <div className="wl-pop" style={{ display: 'flex', flexDirection: 'column', gap: 24 }}>
+          <div style={{ display: 'flex', flexDirection: 'column', gap: 10 }}>
+            <span className="th">{b.file_name}</span>
+            <h2 className="wl-head2">{head}</h2>
+            <p className="text" style={{ fontSize: 15 }}>{sub}</p>
+          </div>
+          {b.status === 'checked' && <>
+            <div className="wl-figs">
+              <div><span className="th">Ready</span><b>{b.rows_ready.toLocaleString('en-IN')}</b></div>
+              <div><span className="th">To fix</span><b className={b.rows_to_fix ? 'bad' : ''}>{b.rows_to_fix.toLocaleString('en-IN')}</b></div>
+              <div><span className="th">{b.amount_total >= 0 ? 'Credit given' : 'Credit taken'}</span><b>{inr(Math.abs(b.amount_total))}</b></div>
+            </div>
+          </>}
+          {b.status !== 'checked' && <div style={{ display: 'flex', flexDirection: 'column', gap: 10 }}>
+            <div className={`wl-progress${b.status === 'done' ? ' done' : ''}`} role="progressbar" aria-valuemin={0} aria-valuemax={100} aria-valuenow={pct}><span style={{ width: `${pct}%` }} /></div>
+            <span style={{ fontSize: 13, color: 'var(--k-mute)' }}>{pct}% done</span>
+          </div>}
+          {fixes.length > 0 && <div>
+            <span className="th" style={{ display: 'block', paddingBottom: 8 }}>{b.status === 'checked' ? 'Rows to fix' : 'Rows left out or failed'}</span>
+            {(allFix ? fixes : fixes.slice(0, 5)).map(p => (
+              <div key={p.row_no} className="wl-fix">
+                <span className="mono" style={{ fontSize: 12, color: 'var(--k-mute)' }}>Row {p.row_no}</span>
+                <span className="mono wl-ell" style={{ fontSize: 12.5 }}>{p.raw.phone_or_email || '—'}</span>
+                <span className="bad">{p.problem}</span>
+              </div>
+            ))}
+            {fixes.length > 5 && !allFix && <span style={{ display: 'block', padding: '12px 8px 0', borderTop: '1px solid var(--k-line-4)', fontSize: 13, color: 'var(--k-mute)' }}>
+              + {plural(fixes.length - 5, 'more row')} · <button type="button" className="wl-link" onClick={() => setAllFix(true)}>show all {fixes.length}</button></span>}
+          </div>}
+          {error && <p className="err">{error}</p>}
+          <div className="wl-acts">
+            {b.status === 'checked' && <>
+              <button type="button" className="wl-btn" onClick={cancel} disabled={busy}>Discard</button>
+              <button type="button" className="wl-btn" onClick={() => { setView(null); setError(null) }}>Another sheet</button>
+              <button type="button" className="wl-btn y big" style={{ fontSize: 15 }} disabled={!b.rows_ready || busy} onClick={() => setConfirm(true)}>
+                {b.amount_total >= 0 ? 'Credit' : 'Update'} {plural(b.rows_ready, 'customer')}</button>
+            </>}
+            {b.status === 'running' && (busy ? <button type="button" className="wl-btn" onClick={cancel}>Stop</button>
+              : <><button type="button" className="wl-btn" onClick={cancel}>Stop</button><button type="button" className="wl-btn y" onClick={run}>Continue</button></>)}
+            {finished && <>
+              <button type="button" className="wl-btn" onClick={() => { setView(null); setError(null) }}>Another sheet</button>
+              <button type="button" className="wl-btn k" onClick={() => go({ tab: 'ledger' })}>See in ledger</button>
+            </>}
+          </div>
+        </div>}
+      </section>
+      <section className="wl-panel">
+        <h2 className="pt" style={{ marginBottom: 6 }}>Earlier sheets</h2>
+        {!list.data ? <p className="wl-empty">Loading…</p> : !list.data.batches.length ? <p className="wl-empty">No sheets yet.</p> : list.data.batches.map(x => (
+          <button key={x.id} type="button" className="wl-row wl-past" onClick={async () => { setAllFix(false); setView(await api<BatchView>(`/api/wallet/bulk?id=${x.id}`)) }}>
+            <span className="wl-who" style={{ gap: 2 }}><b>{x.file_name}</b><small className="mono" style={{ fontSize: 12 }}>{[x.code, x.created_by, day(x.created_at, false)].filter(Boolean).join(' · ')}</small></span>
+            <span style={{ fontSize: 13, color: 'var(--k-ink-3)' }}>{x.status === 'checked' ? `Checked · ${plural(x.rows_ready, 'row')} ready`
+              : x.status === 'running' ? `Running · ${x.rows_done}/${x.rows_ready}` : x.status === 'cancelled' ? `Stopped · ${x.rows_done} credited`
+              : x.rows_failed ? `${x.rows_done.toLocaleString('en-IN')} credited · ${x.rows_failed} failed, retry` : `All ${x.rows_done.toLocaleString('en-IN')} credited${x.rows_to_fix ? ` · ${x.rows_to_fix} left out` : ''}`}</span>
+            <span className="wl-amt">{inr(x.amount_total)}</span>
+          </button>
+        ))}
+      </section>
+      {confirm && b && <Confirm title={`${b.amount_total >= 0 ? 'Give' : 'Move'} ${inr(Math.abs(b.amount_total))} ${b.amount_total >= 0 ? 'to' : 'for'} ${plural(b.rows_ready, 'customer')}?`}
+        text={`As store credit in Shopify, each row with its own expiry.${b.rows_to_fix ? ` The ${plural(b.rows_to_fix, 'row')} to fix stay out.` : ''} Each customer is credited once, even if the run restarts.`}
+        yes="Yes, credit them" busy={busy} onYes={run} onNo={() => setConfirm(false)} />}
     </>
   )
 }
