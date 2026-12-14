@@ -907,7 +907,7 @@ function CustomerPick({ picked, onPick, onClear }: { picked: Card | null; onPick
 // ── Bulk credit (board Bulk) ──────────────────────────────────────────────────────────────────────
 
 interface SheetRow { row_no: number; raw: Record<string, string>; direction: Dir | null; amount: number | null; reason: string | null; expires_on: string | null; display_name: string | null }
-interface BatchView { batch: Batch; rows?: SheetRow[]; problems: { row_no: number; raw: Record<string, string>; problem: string; line_id: number | null }[]; summary?: { customers: number; adds: number; add_amount: number; deducts: number; deduct_amount: number } | null }
+interface BatchView { batch: Batch; rows?: SheetRow[]; problems: { row_no: number; raw: Record<string, string>; problem: string; line_id: number | null }[]; summary?: { customers: number; adds: number; add_amount: number; deducts: number; deduct_amount: number } | null; dup?: { id: string; code: string; status: string } | null }
 
 const JOB_MIN_ROWS = 300 // same as lib/wallet-job
 const COLUMN_HELP = ['Mobile number, email or Shopify customer ID', 'Rupees, above 0', 'add or deduct; blank = add', 'Shown on the customer’s passbook', 'Order or ticket, optional', 'YYYY-MM-DD, adds only; blank = never']
@@ -1115,6 +1115,7 @@ function Bulk({ go }: { go: Go }) {
             {fixes.length > 5 && !allFix && <span style={{ display: 'block', padding: '12px 8px 0', borderTop: '1px solid var(--k-line-4)', fontSize: 13, color: 'var(--k-mute)' }}>
               + {plural(fixes.length - 5, 'more row')} · <button type="button" className="wl-link" onClick={() => setAllFix(true)}>show all {fixes.length}</button></span>}
           </div>}
+          {b.status === 'checked' && view?.dup && <p className="err">A sheet named {b.file_name} {view.dup.status === 'running' ? 'is already running' : 'already ran'} as {view.dup.code}. Running this one too moves the money again. <button type="button" className="wl-link" onClick={() => open(view.dup!.id)}>Open {view.dup.code}</button></p>}
           {error && <p className="err">{error}</p>}
           <div className="wl-acts">
             {b.status === 'checked' && <>

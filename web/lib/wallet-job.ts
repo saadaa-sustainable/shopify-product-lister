@@ -1,5 +1,5 @@
 import type { ShopifyClient } from '@/lib/shopify-client'
-import { walletDb } from '@/lib/wallet'
+import { busyMessage, walletDb } from '@/lib/wallet'
 import { HISTORY_KEY, HISTORY_NS, contactHint, expiresAtIso, historyLine, identify, mergeHistory, money, shortName, type Direction } from '@/lib/wallet-rules'
 
 /** Big wallet sheets as Shopify bulk operations (migration 20261215090000_wallet_bulk_job.sql).
@@ -210,7 +210,7 @@ export async function startJob(id: string, actor: string): Promise<void> {
   const c = walletDb()
   const { error } = await c.from('wallet_batches').update({ status: 'running', mode: 'job', job_stage: 'resolve', job_op: null, job_note: 'Starting', confirmed_by: actor, started_at: new Date().toISOString() })
     .eq('id', id).eq('status', 'checked')
-  if (error?.code === '23505') throw new Error('Another sheet is running; wait for it to finish')
+  if (error?.code === '23505') throw new Error(await busyMessage())
   fail('wallet_batches start', error)
 }
 

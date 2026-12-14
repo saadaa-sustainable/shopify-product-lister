@@ -1,5 +1,5 @@
 import type { ShopifyClient } from '@/lib/shopify-client'
-import { customerCard, findCustomer, getCustomer, postLine, syncAccount, walletDb } from '@/lib/wallet'
+import { busyMessage, customerCard, findCustomer, getCustomer, postLine, syncAccount, walletDb } from '@/lib/wallet'
 import { checkSheet, identify, money, type AdjustInput } from '@/lib/wallet-rules'
 
 /** Bulk sheet: upload → every row checked (wallet_batch_rows) → confirm → rows run in chunks (one request each,
@@ -60,7 +60,11 @@ export async function getBatch(id: string) {
     c.from('wallet_batch_rows').select('row_no,raw,direction,amount,reason,expires_on,display_name').eq('batch_id', id).eq('check_state', 'ready').order('row_no').limit(ROWS_SHOWN),
   ])
   fail('wallet_batches read', error)
-  return batch ? { batch: batch as BatchRow, problems: problems ?? [], summary: (summary as BatchSummary | null) ?? null, rows: rows ?? [] } : null
+  if (!batch) return null
+  // Same file already started (running or done) in the last 7 days: the review warns before it runs twice.
+  const dup = batch.status === 'checked' ? (await c.from('wallet_batches').select('id,code,status').eq('file_name', batch.file_name).neq('id', id)
+    .in('status', ['running', 'done']).gte('started_at', new Date(Date.now() - 7 * 864e5).toISOString()).order('started_at', { ascending: false }).limit(1).maybeSingle()).data : null
+  return { batch: batch as BatchRow, problems: problems ?? [], summary: (summary as BatchSummary | null) ?? null, rows: rows ?? [], dup: dup as { id: string; code: string; status: string } | null }
 }
 
 /** Runs ready rows for up to `budgetMs`, then returns; call again until status is done. */
@@ -71,7 +75,7 @@ export async function runBatch(client: ShopifyClient, id: string, actor: string,
   fail('wallet_batches read', error)
   if (b.status === 'checked') {
     const { error: e } = await c.from('wallet_batches').update({ status: 'running', confirmed_by: actor, started_at: new Date().toISOString() }).eq('id', id).eq('status', 'checked')
-    if (e?.code === '23505') throw new Error('Another sheet is running; wait for it to finish')
+    if (e?.code === '23505') throw new Error(await busyMessage())
     fail('wallet_batches start', e)
   } else if (b.status !== 'running') return b as BatchRow
 
