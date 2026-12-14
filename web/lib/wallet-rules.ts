@@ -309,3 +309,8 @@ export function mergeHistory(existing: string | null | undefined, line: string, 
   const old = (existing ?? '').split('\n').map(s => s.trim()).filter(s => s && !(code && new RegExp(` · ${code}( · |$)`).test(s)))
   return [line, ...old].slice(0, max).join('\n')
 }
+
+/** A bulk-job sheet whose pending lines must not be sent again yet: still running, or stopped less than 24 h ago
+ *  (a Shopify bulk operation may run up to 24 h after it started). */
+export const jobHolds = (b: { status: string; finished_at: string | null }, now = Date.now()) =>
+  b.status === 'running' || b.status === 'checked' || !b.finished_at || now - Date.parse(b.finished_at) < 24 * 3600_000

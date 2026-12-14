@@ -76,3 +76,14 @@ describe('wallet bulk job', () => {
     expect(v.get('C2')!.split('\n')).toHaveLength(1)
   })
 })
+
+import { jobHolds } from '@/lib/wallet-rules'
+describe('jobHolds (no resend while a bulk job may still credit)', () => {
+  const now = Date.parse('2026-12-15T12:00:00Z')
+  it('holds running jobs and jobs stopped under 24 h ago, releases older ones', () => {
+    expect(jobHolds({ status: 'running', finished_at: null }, now)).toBe(true)
+    expect(jobHolds({ status: 'failed', finished_at: '2026-12-15T02:00:00Z' }, now)).toBe(true)
+    expect(jobHolds({ status: 'failed', finished_at: '2026-12-14T11:00:00Z' }, now)).toBe(false)
+    expect(jobHolds({ status: 'cancelled', finished_at: null }, now)).toBe(true)
+  })
+})
