@@ -240,10 +240,11 @@ async function claim(c: Db, b: JobBatch, patch: Record<string, unknown>): Promis
 }
 
 /** Plain words for a failed start. Shopify asks each app to switch on bulk writes (and again after 31 idle days). */
-export function startError(e: unknown): string {
+export function startError(e: unknown, app = 'the Lister'): string {
   const m = e instanceof Error ? e.message : String(e)
-  if (/Access denied for bulkOperationRunMutation/i.test(m)) return 'Waiting for Shopify: bulk writes are off for the Lister app. Turn on Bulk mutations in the Dev Dashboard (Apps → Lister → Settings → Access requests); the job carries on by itself within 5 minutes'
-  if (/Access denied for bulkOperationRunQuery/i.test(m)) return 'Waiting for Shopify: bulk reads are off for the Lister app. Turn on Bulk queries in the Dev Dashboard (Apps → Lister → Settings → Access requests); the job carries on by itself within 5 minutes'
+  // the Lister talks to Shopify through another app's key, so name that app: it is where the switch lives
+  if (/Access denied for bulkOperationRunMutation/i.test(m)) return `Waiting for Shopify: bulk writes are off for the app “${app}”. Turn on Bulk mutations in the Dev Dashboard (Apps → ${app} → Settings → Access requests); the job carries on by itself within 5 minutes`
+  if (/Access denied for bulkOperationRunQuery/i.test(m)) return `Waiting for Shopify: bulk reads are off for the app “${app}”. Turn on Bulk queries in the Dev Dashboard (Apps → ${app} → Settings → Access requests); the job carries on by itself within 5 minutes`
   return `Could not start: ${m.slice(0, 200)}`
 }
 
@@ -257,11 +258,11 @@ async function startLocked(c: Db, client: ShopifyClient, b: JobBatch, type: 'QUE
   } catch (e) {
     // No answer: Shopify may still have started it. Adopt a bulk operation of this type created since the lock, so a
     // retry never starts the same credits twice; otherwise nothing started and the next call tries again.
-    const cur = await client.graphql<{ currentBulkOperation: { id: string; createdAt: string } | null }>(
-      `query($t: BulkOperationType!) { currentBulkOperation(type: $t) { id createdAt } }`, { t: type }).catch(() => null)
+    const cur = await client.graphql<{ currentBulkOperation: { id: string; createdAt: string } | null; currentAppInstallation: { app: { title: string } } }>(
+      `query($t: BulkOperationType!) { currentBulkOperation(type: $t) { id createdAt } currentAppInstallation { app { title } } }`, { t: type }).catch(() => null)
     const op = cur?.currentBulkOperation
     if (op && Date.parse(op.createdAt) >= at - 5000) await save(c, b.id, { job_op: op.id, job_note: note })
-    else if (cur) await save(c, b.id, { job_op: null, job_note: startError(e) })
+    else if (cur) await save(c, b.id, { job_op: null, job_note: startError(e, cur.currentAppInstallation?.app?.title) })
     // Shopify unreachable for the check too: the lock stays; after 15 minutes the job stops and asks for a check
   }
   return false

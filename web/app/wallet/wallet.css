@@ -295,3 +295,7 @@
   .wl-runs td::before { content: attr(data-l); display: block; margin-bottom: 2px; font-size: 11px; color: var(--k-mute); font-family: inherit; }
   .wl-runs td[data-l="File"], .wl-runs td[data-l="By"] { grid-column: span 2; }
 }
+.wl-minibar { display: inline-flex; align-items: center; gap: 8px; min-width: 120px; }
+.wl-minibar .wl-progress { flex: 1; height: 6px; min-width: 64px; }
+.wl-minibar b { font-size: 12.5px; font-weight: 600; color: var(--k-ink); }
+@media (max-width: 640px) { .wl-runs .wl-minibar { min-width: 0; width: 100%; } .wl-runs .wl-minibar .wl-progress { min-width: 0; } }
