@@ -5,6 +5,10 @@
   ],
   "crons": [
     {
+      "path": "/api/cron/initial-catalogue",
+      "schedule": "13 * * * *"
+    },
+    {
       "path": "/api/cron/nightly",
       "schedule": "30 20 * * *"
     },

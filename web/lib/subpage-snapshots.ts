@@ -25,7 +25,7 @@ import { mainTheme, readThemeFiles, type Theme } from '@/lib/theme-file'
 
 const STOREFRONT_API = 'https://saadaa-design.myshopify.com/api/2025-10/graphql.json'
 /** Public token — the theme ships it in its own source. */
-const STOREFRONT_TOKEN = process.env.SHOPIFY_STOREFRONT_TOKEN || '388bd37219d8ab7daee1c58a23c03cc8'
+export const STOREFRONT_TOKEN = process.env.SHOPIFY_STOREFRONT_TOKEN || '388bd37219d8ab7daee1c58a23c03cc8'
 const PAGE_SIZE = 100
 const MAX = 400
 // ponytail: readThemeFiles asks for first: 20, so a 21st sub-page template would be dropped. 7 planned.
