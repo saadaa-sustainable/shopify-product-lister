@@ -8,8 +8,8 @@ const ROUTE_ROLES: [string, string[]][] = [
   ['/admin', ['admin']],
   ['/graphic', ['admin', 'graphic']],
   ['/dashboard', ['admin', 'uploader']],
-  ['/content-vault', ['admin', 'graphic']],
-  ['/api/content-vault', ['admin', 'graphic']],
+  ['/content-vault', ['admin', 'uploader', 'graphic']],
+  ['/api/content-vault', ['admin', 'uploader', 'graphic']],
 ]
 
 // Keep token verification local to proxy so the request boundary stays lightweight.
