@@ -4,7 +4,7 @@ import type { GlyphKind } from '@/components/kit/Glyph'
 export type NavId =
   | 'home' | 'changelog' | 'dashboard' | 'duplicate' | 'collections'
   | 'colors' | 'graphic' | 'customer-tagger' | 'prelaunch-pricing' | 'pdp-categories' | 'home-nav'
-  | 'product-master' | 'size-charts' | 'admin' | 'color-launch' | 'bundles' | 'subpages' | 'nightly' | 'giftcards' | 'wallet' | 'product-media' | 'content-vault' | 'swatch-order'
+  | 'product-master' | 'size-charts' | 'admin' | 'color-launch' | 'bundles' | 'subpages' | 'nightly' | 'giftcards' | 'wallet' | 'product-media' | 'content-vault' | 'swatch-order' | 'stock-price-drop'
 
 export const NAV_GROUPS = ['Home', 'Create', 'Catalog', 'Operations', 'Customers', 'Settings'] as const
 export type NavGroup = (typeof NAV_GROUPS)[number]
@@ -44,6 +44,7 @@ export const NAV_ITEMS: NavItem[] = [
   { href: '/subpages',         label: 'Sub-pages',   id: 'subpages',      roles: ['admin', 'uploader'],   group: 'Catalog',   icon: Layers, glyph: 'layers' },
   { href: '/nightly',          label: 'Nightly jobs', id: 'nightly',      roles: ['admin', 'uploader'],   group: 'Operations', icon: AlarmClock, glyph: 'alarm' },
   { href: '/swatch-order',    label: 'Swatch order', id: 'swatch-order', roles: ['admin', 'uploader'],    group: 'Operations', icon: Palette, glyph: 'swatch' },
+  { href: '/stock-price-drop', label: 'Stock price drop', id: 'stock-price-drop', roles: ['admin', 'uploader'], group: 'Operations', icon: BadgePercent, glyph: 'tag' },
   { href: '/admin',           label: 'User Panel',    id: 'admin',           roles: ['admin'],                        group: 'Settings',  icon: Users, glyph: 'key' },
 ]
 

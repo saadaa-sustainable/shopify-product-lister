@@ -19,6 +19,10 @@
     {
       "path": "/api/cron/wallet-jobs",
       "schedule": "*/5 * * * *"
+    },
+    {
+      "path": "/api/cron/stock-price-drop",
+      "schedule": "0 21 * * *"
     }
   ]
 }
