@@ -17,7 +17,7 @@ export async function catalogue(version: string, first: string) {
     })
     if (!r.ok) throw Error('Storefront ' + r.status)
     const json = await r.json()
-    const alias = /^\{\s*b\d+_t\d+: products\(/.test(first)
+    const alias = /^\{\s*(?:b\d+_)?t\d+: products\(/.test(first)
     const products: { nodes?: unknown[], edges?: unknown[], pageInfo?: {hasNextPage:boolean,endCursor:string} } = alias ? { nodes: Object.values(json.data ?? {}).flatMap((x: any) => x?.edges ?? []) }
       : json.data?.collection?.products ?? json.data?.products
     if (json.errors?.length || !(products?.nodes ?? products?.edges)?.length) {
