@@ -30,11 +30,11 @@ async function run(req: Request, isCron: boolean) {
   const runId = dry ? null : await startRun('reco-score', { trigger: isCron ? 'cron' : 'manual' })
   try {
     const client = clientFromEnv()
-    const { plan, scores, codeOf } = await buildRecoPlan(client)
+    const { plan, scores, codeOf, rank90 } = await buildRecoPlan(client)
     const lists = plan.filter(r => r.more?.length).length
-    if (dry) return NextResponse.json({ ok: true, dry, collections: plan.length, lists, scores: scores.size,
+    if (dry) return NextResponse.json({ ok: true, dry, rank90Products: Object.keys(rank90).length, collections: plan.length, lists, scores: scores.size,
       sample: plan.filter(r => r.more?.length).slice(0, 5).map(r => ({ handle: r.handle, kind: r.kind, more: r.more!.length, pair: r.pair?.length ?? 0 })) })
-    const written = await writeRecoPlan(client, plan, scores, codeOf)
+    const written = await writeRecoPlan(client, plan, scores, codeOf, rank90)
     // Product page info strip: orders per product in the last 7 days -> custom.sold_7d. Off until SOLD_7D=1 (cron) or ?sold7d=on|test (manual); never breaks the run.
     const sp = new URL(req.url).searchParams.get('sold7d')
     const sold7d = (sp === 'on' || sp === 'test' || (isCron && process.env.SOLD_7D === '1'))

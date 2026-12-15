@@ -9,8 +9,9 @@ import { loadCredentials } from '@/lib/change-log'
  *    custom.pair_products  "Pair It With · More Bottoms / More Tops": the opposite kind, same order
  *    custom.fbt_products   Bought Together keeps its members, re-ordered by the same rule
  *    custom.reco_score     (product) 1,000,000 if >=50% of sizes in stock, + 90-day units (main grid colour order)
- *  Order = in-stock rate band of the style (80%+ / 50–80% / <50%) → colours with good stock (>=50% sizes in stock
- *  AND >=5 avg units per size) → 90-day units sold. Card colour = best good-stock, best-selling colour not used yet.
+ *  More/Pair: total net sales then positive stock, same keys for available colours.
+ *  custom.rank90 (shop): normalized sales and stock for all active products, including sets.
+ *  FBT and reco_score retain their legacy scoring.
  *  Collections spanning more than one kind (campaign / fabric pages) get no list. Jackets show More Kurtas. */
 
 const TEMPLATES = new Set(['new-collection-template', 'ncp-style-tabs-v2'])
@@ -23,18 +24,18 @@ const RULE = [
   "2. Style = gender + kind + style code (e.g. Women · Bottoms · SDAWP). All colours of a style are one card.",
   "3. Kind: from product type (kurta, sweat/hoodie=Winter, t-shirt/polo, shirt, dress, pant/palazzo/short/trouser/chino/jogger=Bottoms, jacket/waistcoat=Jackets shown as Kurtas, top/blouse/camisole/crop=Tops).",
   "4. Which styles are listed: same kind + same gender as the collection, minus styles already on the collection. Collections with both genders list both. Mixed-kind collections (campaign, fabric, offer pages) get no list and keep the old Similar Styles.",
-  "5. Order, first key wins: (a) in-stock band: 80%+ sizes in stock, then 50-80%, then below 50%; (b) most colours with good stock (good = 50%+ sizes in stock AND 5+ units per size on average); (c) most units sold in last 90 days.",
-  "6. Card colour per style: best good-stock colour first, then the colour used least so far in this block, then highest 90-day sales. Colours spread across cards.",
+  "5. More and Pair: highest family net units first, then total positive stock.",
+  "6. Card colour: among available colours, highest net units first, then positive stock.",
   "7. Style with zero sizes in stock is dropped from the list.",
   "8. Pair It With: opposite kind. Bottoms collections pair with Tops (Kurtas, Shirts, Tops, T-shirts). Tops, Shirts, Kurtas, T-shirts and Winter pair with Bottoms. Dresses get no pair block.",
-  "9. Bought Together: members kept, only re-ordered by each product style rank in step 5.",
+  "9. Bought Together: members kept, only re-ordered by legacy stock band, good-stock colours and sales.",
   "10. Product score (reco_score): 1,000,000 if 50%+ sizes in stock, plus units sold in 90 days. Drives main grid colour order.",
-  "11. Sales: all orders, counted by product ID, last 90 days.",
+  "11. More and Pair: 90 complete IST days through yesterday. Shop rank90 covers all active products, normalized per column.",
   "12. Refresh: hourly from Product Lister (job reco-score). Metafields update only when a value changed."
 ]
 
 type Variant = { inventoryQuantity: number | null }
-type Product = { id: string; title: string; handle: string; tags: string[]; productType: string | null; onlineStoreUrl: string | null; variants: { nodes: Variant[] } }
+type Product = { id: string; title: string; handle: string; tags: string[]; productType: string | null; onlineStoreUrl: string | null; variants: { nodes: Variant[]; pageInfo: { hasNextPage: boolean; endCursor: string | null } } }
 type Coll = { id: string; handle: string; title: string; templateSuffix: string | null }
 type Key = [number, number, number]
 type Stat = { code: string; type: string; card: string; instock: number; good: number; colours: number; sold90: number }
@@ -45,7 +46,7 @@ export type RecoRow = {
   pair?: string[]; pairLabel?: string; pairStats?: Stat[]
 }
 
-const PF = 'id title handle tags productType onlineStoreUrl variants(first:15){nodes{inventoryQuantity}}'
+const PF = 'id title handle tags productType onlineStoreUrl variants(first:15){pageInfo{hasNextPage endCursor} nodes{inventoryQuantity}}'
 const KINDS: [string, RegExp][] = [['Kurtas', /kurta/], ['Winter', /sweat|hoodie/], ['T-shirts', /t-?shirt|polo/], ['Shirts', /shirt/],
   ['Dresses', /dress/], ['Bottoms', /pant|palazzo|short|trouser|chino|jogger/], ['Jackets', /jacket|waist ?coat/], ['Tops', /top|blouse|camisole|crop/]]
 const TOPS = new Set(['Kurtas', 'Shirts', 'Tops', 'T-shirts'])
@@ -58,11 +59,69 @@ const bad = (p: Product) => !p.onlineStoreUrl || /combo|\bset\b|pick any|co-?ord
 const qty = (v: Variant) => v.inventoryQuantity ?? 0
 const ratio = (p: Product) => { const v = p.variants.nodes; return v.length ? v.filter(x => qty(x) > 0).length / v.length : 0 }
 const good = (p: Product) => { const v = p.variants.nodes; return v.length > 0 && ratio(p) >= 0.5 && v.reduce((s, x) => s + Math.max(0, qty(x)), 0) / v.length >= 5 }
-const words = (x: string | null) => ((x ?? '').toLowerCase().replace(/-/g, ' ').replace(/^(men|women|unisex)\s+/, '').match(/[a-z0-9%]+/g) ?? [])
-function colour(p: Product) {
-  const ty = new Set([...words(p.productType), 'pants', 'pant', 'shorts', 'short', 'trouser', 'sleeve', 'linen', 'airy', 'flowy'])
-  return words(p.title).filter(w => !ty.has(w)).join(' ') || p.handle
+type Rank90 = Record<string, [number, number]>
+
+// ShopifyQL calendar dates use the shop timezone. Pin both ends before fetching any pages.
+async function completeSales(client: ShopifyClient) {
+  const istNow = Date.now() + 330 * 60_000
+  const day = (ago: number) => new Date(istNow - ago * 86_400_000).toISOString().slice(0, 10)
+  const q = `FROM sales SHOW net_items_sold GROUP BY product_id SINCE ${day(90)} UNTIL ${day(1)} LIMIT 10000`
+  const { shop, shopifyqlQuery } = await retryShopify5xx(() => client.graphql<{
+    shop: { ianaTimezone: string }
+    shopifyqlQuery: { parseErrors: unknown[] | null; tableData: { rows: { product_id: string; net_items_sold: string }[] } | null }
+  }>('query($q:String!){shop{ianaTimezone} shopifyqlQuery(query:$q){parseErrors tableData{rows}}}', { q }))
+  const rows = shopifyqlQuery.tableData?.rows
+  if (!['Asia/Kolkata', 'Asia/Calcutta'].includes(shop.ianaTimezone) || shopifyqlQuery.parseErrors?.length || !rows?.length || rows.length >= 10000)
+    throw Error('Incomplete rank90 sales or unexpected shop timezone: ' + JSON.stringify(shopifyqlQuery.parseErrors))
+  const units = new Map<string, number>()
+  for (const row of rows) {
+    if (row.product_id == null) continue
+    const n = Number(row.net_items_sold)
+    if (!Number.isSafeInteger(n) || row.net_items_sold == null) throw Error('Invalid rank90 sales')
+    units.set(String(row.product_id), n)
+  }
+  if (!units.size) throw Error('Missing rank90 product IDs')
+  return units
 }
+
+function publicRanks(raw: Rank90): Rank90 {
+  const rows = Object.values(raw)
+  const max = (i: number) => rows.reduce((m, row) => Math.max(m, Math.abs(row[i])), 0)
+  const sales = max(0), stock = max(1)
+  const scale = (n: number, peak: number) => peak ? Number(((n / peak) * 1e9).toFixed(4)) : 0
+  return Object.fromEntries(Object.entries(raw).map(([id, [n, s]]) => [id, [scale(n, sales), scale(s, stock)]]))
+}
+
+async function activeRanks(client: ShopifyClient, products: Product[], sales: Map<string, number>) {
+  // Fetch large sets in batches. Never mutate the legacy sample used for product scores.
+  const large = products.filter(p => p.variants.pageInfo.hasNextPage).map(p => p.id)
+  const expanded = new Map<string, Product['variants']>()
+  for (let i = 0; i < large.length; i += 8) {
+    const ids = large.slice(i, i + 8)
+    const { nodes } = await retryShopify5xx(() => client.graphql<{ nodes: Pick<Product, 'id' | 'variants'>[] }>(
+      'query($ids:[ID!]!){nodes(ids:$ids){... on Product{id variants(first:150){pageInfo{hasNextPage endCursor} nodes{inventoryQuantity}}}}}', { ids }))
+    for (const node of nodes) expanded.set(node.id, node.variants)
+  }
+  const raw: Rank90 = {}
+  for (const p of products) {
+    const id = p.id.split('/').pop()!
+    if (!/^\d+$/.test(id)) throw Error('Invalid rank90 product ID')
+    let variants = expanded.get(p.id) ?? p.variants
+    let stock = 0
+    for (;;) {
+      stock += variants.nodes.reduce((sum, v) => sum + Math.max(0, qty(v)), 0)
+      if (!variants.pageInfo.hasNextPage) break
+      const c = variants.pageInfo.endCursor
+      if (!c) throw Error('Missing rank90 variant cursor')
+      const { node } = await retryShopify5xx(() => client.graphql<{ node: Pick<Product, 'variants'> }>(
+        'query($id:ID!,$c:String!){node(id:$id){... on Product{variants(first:250,after:$c){pageInfo{hasNextPage endCursor} nodes{inventoryQuantity}}}}}', { id: p.id, c }))
+      variants = node.variants
+    }
+    raw[id] = [sales.get(id) ?? 0, stock]
+  }
+  return raw
+}
+
 const cmp = (a: (number | string)[], b: (number | string)[]) => { for (let i = 0; i < a.length; i++) if (a[i] !== b[i]) return a[i] < b[i] ? -1 : 1; return 0 }
 
 async function paged<T>(client: ShopifyClient, q: string, path: string[], v: Record<string, unknown> = {}): Promise<T[]> {
@@ -72,7 +131,10 @@ async function paged<T>(client: ShopifyClient, q: string, path: string[], v: Rec
     // eslint-disable-next-line @typescript-eslint/no-explicit-any
     let d: any = await retryShopify5xx(() => client.graphql(q, { ...v, c }))
     for (const k of path) d = d?.[k]
-    if (!d) return out
+    if (!d) {
+      if (path[0] === 'products') throw Error('Missing active catalog page')
+      return out
+    }
     out.push(...d.nodes)
     if (!d.pageInfo.hasNextPage) return out
     c = d.pageInfo.endCursor
@@ -82,7 +144,12 @@ async function paged<T>(client: ShopifyClient, q: string, path: string[], v: Rec
 export async function buildRecoPlan(client: ShopifyClient) {
   const sold = await salesLast30d(client, 90)      // bare numeric id → units
   const S = (gid: string) => sold.get(gid.split('/').pop() ?? '') ?? 0
-  const all = (await paged<Product>(client, `query($c:String){products(first:100,after:$c,query:"status:active"){pageInfo{hasNextPage endCursor} nodes{${PF}}}}`, ['products'])).filter(p => !bad(p))
+  const sales = await completeSales(client)
+  const active = await paged<Product>(client, `query($c:String){products(first:100,after:$c,query:"status:active"){pageInfo{hasNextPage endCursor} nodes{${PF}}}}`, ['products'])
+  if (!active.length) throw Error('Empty rank90 catalog')
+  const raw = await activeRanks(client, active, sales)
+  const rank = (p: Product) => raw[p.id.split('/').pop()!]
+  const all = active.filter(p => !bad(p))
   const fams = new Map<string, { g: string; k: string | null; c: string; ps: Product[] }>()
   for (const p of all) {
     const f = `${gender(p)}|${kind(p)}|${code(p.tags)}`
@@ -93,7 +160,9 @@ export async function buildRecoPlan(client: ShopifyClient) {
     const skus = ps.flatMap(p => p.variants.nodes)
     const r = skus.filter(v => qty(v) > 0).length / Math.max(1, skus.length)
     const key: Key = [r >= 0.8 ? 0 : r >= 0.5 ? 1 : 2, -ps.filter(good).length, -ps.reduce((s, p) => s + S(p.id), 0)]
-    return { key, rate: Math.round(r * 100) }
+    const sold90 = ps.reduce((sum, p) => sum + rank(p)[0], 0)
+    const stock = ps.reduce((sum, p) => sum + rank(p)[1], 0)
+    return { key, sold90, stock, rate: Math.round(r * 100) }
   }
   const famKey = new Map<string, Key>()
   for (const f of fams.values()) { const { key } = famStats(f.ps); for (const p of f.ps) famKey.set(p.id, key) }
@@ -125,13 +194,14 @@ export async function buildRecoPlan(client: ShopifyClient) {
 
     const build = (kinds: Set<string>) => {
       const styles = [...fams.values()].filter(f => (g === 'All' || f.g === g) && f.k && kinds.has(f.k) && !own.has(f.c))
-        .map(f => ({ f, ...famStats(f.ps) })).sort((a, b) => cmp([...a.key, a.f.c], [...b.key, b.f.c]))
-      const used = new Map<string, number>(); const picks: Product[] = []; const stats: Stat[] = []
+        .map(f => ({ f, ...famStats(f.ps) })).sort((a, b) => cmp([-a.sold90, -a.stock, a.f.c], [-b.sold90, -b.stock, b.f.c]))
+      const picks: Product[] = []; const stats: Stat[] = []
       for (const s of styles) {
-        const best = [...s.f.ps].sort((a, b) => cmp([good(a) ? 0 : 1, used.get(colour(a)) ?? 0, -S(a.id)], [good(b) ? 0 : 1, used.get(colour(b)) ?? 0, -S(b.id)]))[0]
-        if (ratio(best) === 0) continue
-        used.set(colour(best), (used.get(colour(best)) ?? 0) + 1); picks.push(best)
-        stats.push({ code: s.f.c, type: s.f.ps[0].productType ?? '', card: best.title, instock: s.rate, good: -s.key[1], colours: s.f.ps.length, sold90: -s.key[2] })
+        const best = s.f.ps.filter(p => rank(p)[1] > 0)
+          .sort((a, b) => rank(b)[0] - rank(a)[0] || rank(b)[1] - rank(a)[1] || a.id.localeCompare(b.id))[0]
+        if (!best) continue
+        picks.push(best)
+        stats.push({ code: s.f.c, type: s.f.ps[0].productType ?? '', card: best.title, instock: s.rate, good: -s.key[1], colours: s.f.ps.length, sold90: s.sold90 })
       }
       return { picks, stats }
     }
@@ -142,7 +212,7 @@ export async function buildRecoPlan(client: ShopifyClient) {
       pair: pair.picks.map(p => p.id), pairLabel: oppLabel ? 'More ' + oppLabel : '', pairStats: pair.stats })
   }
   const codeOf = new Map<string, string>(all.map(p => [p.id, code(p.tags) ?? p.handle]))
-  return { plan, scores, codeOf }
+  return { plan, scores, codeOf, rank90: publicRanks(raw) }
 }
 
 /** Writes only values that changed (reads the current metafields first), so an hourly run is cheap. */
@@ -156,7 +226,7 @@ export function diffCodes(before: string[], after: string[]): string {
   return out.length > 10 ? out.slice(0, 10).join(' · ') + ` · +${out.length - 10} more` : out.join(' · ')
 }
 
-export async function writeRecoPlan(client: ShopifyClient, plan: RecoRow[], scores: Map<string, number>, codeOf: Map<string, string> = new Map()) {
+export async function writeRecoPlan(client: ShopifyClient, plan: RecoRow[], scores: Map<string, number>, codeOf: Map<string, string>, rank90: Rank90) {
   type Cur = { id: string; more: { value: string } | null; pair: { value: string } | null }
   const cur = new Map<string, Cur>()
   const ids = plan.map(r => r.id)
@@ -189,18 +259,35 @@ export async function writeRecoPlan(client: ShopifyClient, plan: RecoRow[], scor
     }
     if (r.fbtChanged) {
       mf.push({ ownerId: r.id, namespace: 'custom', key: 'fbt_products', type: L, value: JSON.stringify(r.fbt) })
-      changes.push({ title: r.title, handle: r.handle, block: 'Bought Together (order)', summary: 'reordered by the same rule' })
+      changes.push({ title: r.title, handle: r.handle, block: 'Bought Together (order)', summary: 'reordered by legacy stock and sales' })
     }
   }
   for (const [pid, v] of scores) if (curScore.get(pid) !== String(v)) mf.push({ ownerId: pid, namespace: 'custom', key: 'reco_score', type: 'number_integer', value: String(v) })
   const errors: string[] = []
+  let rank90Written = false
+  try {
+    const { shop } = await retryShopify5xx(() => client.graphql<{ shop: { id: string; metafield: { value: string } | null } }>(
+      'query{shop{id metafield(namespace:"custom",key:"rank90"){value}}}'))
+    const value = JSON.stringify(rank90)
+    const current = JSON.parse(shop.metafield?.value ?? 'null')
+    if (!current || Object.keys(current).length !== Object.keys(rank90).length ||
+        Object.entries(rank90).some(([id, row]) => JSON.stringify(current[id]) !== JSON.stringify(row))) {
+      const m = [{ ownerId: shop.id, namespace: 'custom', key: 'rank90', type: 'json', value }]
+      const { metafieldsSet } = await retryShopify5xx(() => client.graphql<{ metafieldsSet: { userErrors: { message: string }[] } }>(
+        'mutation($m:[MetafieldsSetInput!]!){metafieldsSet(metafields:$m){userErrors{message}}}', { m }))
+      errors.push(...metafieldsSet.userErrors.map(e => 'rank90: ' + e.message))
+      rank90Written = !metafieldsSet.userErrors.length
+    }
+  } catch (e) {
+    errors.push('rank90: ' + String(e))
+  }
   for (let i = 0; i < mf.length; i += 25) {
     const o = await retryShopify5xx(() => client.graphql<{ metafieldsSet: { userErrors: { message: string }[] } }>(
       'mutation($m:[MetafieldsSetInput!]!){metafieldsSet(metafields:$m){userErrors{message}}}', { m: mf.slice(i, i + 25) }))
     errors.push(...o.metafieldsSet.userErrors.map(e => e.message))
   }
   const by = (k: string) => mf.filter(m => m.key === k).length
-  return { written: mf.length, more: by('more_products'), pair: by('pair_products'), fbt: by('fbt_products'), scores: by('reco_score'), errors: errors.slice(0, 5), changes }
+  return { written: mf.length + Number(rank90Written), rank90Written, rank90Products: Object.keys(rank90).length, more: by('more_products'), pair: by('pair_products'), fbt: by('fbt_products'), scores: by('reco_score'), errors: errors.slice(0, 5), changes }
 }
 
 /** Rewrites the "Collection Sorting (hourly)" tab with every collection's lists. */
