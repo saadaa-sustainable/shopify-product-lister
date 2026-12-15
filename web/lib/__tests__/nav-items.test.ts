@@ -34,7 +34,7 @@ describe('navigation contract', () => {
   it('keeps role-based visibility intact', () => {
     expect(navItemsForRole('admin')).toHaveLength(NAV_ITEMS.length)
     expect(navItemsForRole('uploader').map(item => item.id)).toEqual([
-      'home', 'changelog', 'dashboard', 'duplicate', 'color-launch', 'collections', 'colors', 'product-media',
+      'home', 'changelog', 'dashboard', 'duplicate', 'color-launch', 'collections', 'colors', 'product-media', 'content-vault',
       'prelaunch-pricing', 'pdp-categories', 'home-nav', 'product-master', 'size-charts', 'bundles', 'subpages', 'nightly', 'swatch-order',
     ])
     expect(navItemsForRole('graphic').map(item => item.id)).toEqual(['home', 'changelog', 'colors', 'graphic', 'product-media', 'content-vault'])

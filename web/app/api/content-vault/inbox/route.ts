@@ -15,7 +15,7 @@ export const runtime = 'nodejs'
 export const dynamic = 'force-dynamic'
 export const maxDuration = 60
 
-const REVIEWER_ROLES = new Set(['admin', 'graphic'])
+const REVIEWER_ROLES = new Set(['admin', 'uploader', 'graphic'])
 
 async function reviewer() {
   const user = await getSessionUser()

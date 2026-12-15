@@ -31,7 +31,7 @@ export const NAV_ITEMS: NavItem[] = [
   { href: '/colors',          label: 'Colors',        id: 'colors',          roles: ['admin', 'uploader', 'graphic'], group: 'Catalog',   icon: Palette, glyph: 'swatch' },
   { href: '/graphic',         label: 'Images',        id: 'graphic',         roles: ['admin', 'graphic'],             group: 'Catalog',   icon: ImageIcon, glyph: 'image' },
   { href: '/product-media',   label: 'Product media', id: 'product-media',  roles: ['admin', 'uploader', 'graphic'], group: 'Catalog', icon: FolderOpen, glyph: 'folder' },
-  { href: '/content-vault',   label: 'UI Canvas', id: 'content-vault', roles: ['admin', 'graphic'],            group: 'Catalog', icon: ImageIcon, glyph: 'image' },
+  { href: '/content-vault',   label: 'UI Canvas', id: 'content-vault', roles: ['admin', 'uploader', 'graphic'],            group: 'Catalog', icon: ImageIcon, glyph: 'image' },
   { href: '/customer-tagger', label: 'Customers', id: 'customer-tagger', roles: ['admin'],                        group: 'Customers', icon: Users, glyph: 'people' },
   { href: '/giftcards',       label: 'Gift cards',    id: 'giftcards',       roles: ['admin'],                        group: 'Customers', icon: Gift, glyph: 'box' },
   { href: '/wallet',          label: 'Wallet',        id: 'wallet',          roles: ['admin'],                        group: 'Customers', icon: Wallet, glyph: 'key' },
