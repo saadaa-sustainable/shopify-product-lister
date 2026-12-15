@@ -133,7 +133,7 @@ export async function buildPlan(client: ShopifyClient): Promise<DropPlan> {
   return planFrom(await readProducts(client))
 }
 
-export type ApplyResult = { productId: string; code: string; title: string; action: Action; ok: boolean; error?: string; from: number; to: number }
+export type ApplyResult = { productId: string; code: string; title: string; handle?: string; action: Action; ok: boolean; error?: string; from: number; to: number }
 
 type Errs = { userErrors: { message: string }[] }
 async function setPrices(client: ShopifyClient, productId: string, changes: PriceChange[]) {
@@ -150,7 +150,7 @@ export async function applyPlan(client: ShopifyClient, plan: DropPlan): Promise<
   const results: ApplyResult[] = []
   for (const r of plan.rows) {
     if (r.action !== 'cut' && r.action !== 'restore') continue
-    const res: ApplyResult = { productId: r.productId, code: r.code, title: r.title, action: r.action, ok: false, from: r.from, to: r.to }
+    const res: ApplyResult = { productId: r.productId, code: r.code, title: r.title, handle: r.handle, action: r.action, ok: false, from: r.from, to: r.to }
     try {
       if (r.action === 'cut') {
         const m = await retryShopify5xx(() => client.graphql<{ metafieldsSet: Errs }>(

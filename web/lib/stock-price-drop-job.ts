@@ -9,11 +9,37 @@ export const sheetUrl = () => `https://docs.google.com/spreadsheets/d/${SORT_SHE
 
 export type Mode = 'preview' | 'auto'
 export type LastApply = { at: string; by: string; ok: number; failed: number; results: ApplyResult[] }
-export type DropState = { mode: Mode; plan?: DropPlan; lastApply?: LastApply; sheet?: string }
+/** End-to-end timeline (owner, 16 Dec 2026: "there should be history to track end to end timeline").
+ *  plan = a list was built (counts only), apply = live prices changed (one row per colour), mode = preview/automatic switched. */
+export type HistRow = { productId: string; code: string; title: string; handle?: string; action: ApplyResult['action']; from: number; to: number; ok: boolean; error?: string }
+export type HistEvent =
+  | { kind: 'plan'; at: string; by: string; styles: number; cut: number; restore: number; keep: number; flagged: number }
+  | { kind: 'apply'; at: string; by: string; ok: number; failed: number; rows: HistRow[] }
+  | { kind: 'mode'; at: string; by: string; mode: Mode }
+export const HISTORY_CAP = 200
+export type DropState = { mode: Mode; plan?: DropPlan; lastApply?: LastApply; sheet?: string; history: HistEvent[] }
+
+const histRows = (results: ApplyResult[]): HistRow[] => results.map(r => ({ productId: r.productId, code: r.code, title: r.title, handle: r.handle, action: r.action, from: r.from, to: r.to, ok: r.ok, ...(r.error ? { error: r.error } : {}) }))
+const planEvent = (plan: DropPlan, by: string): HistEvent => ({ kind: 'plan', at: plan.builtAt, by, styles: plan.styles, cut: plan.cut, restore: plan.restore, keep: plan.keep, flagged: plan.flagged })
+
+/** States saved before the history existed get one: their plan and last apply become the first events. */
+export function backfillHistory(plan?: DropPlan, lastApply?: LastApply): HistEvent[] {
+  const h: HistEvent[] = []
+  if (plan) h.push(planEvent(plan, 'Plan'))
+  if (lastApply) h.push({ kind: 'apply', at: lastApply.at, by: lastApply.by, ok: lastApply.ok, failed: lastApply.failed, rows: histRows(lastApply.results) })
+  return h.sort((a, b) => b.at.localeCompare(a.at))
+}
+
+/** Newest first, capped. */
+export function withEvent(history: HistEvent[], e: HistEvent): HistEvent[] {
+  return [e, ...history].slice(0, HISTORY_CAP)
+}
 
 export async function readState(): Promise<DropState> {
   const s = (await jobState(JOB_KEY)) ?? {}
-  return { mode: s.mode === 'auto' ? 'auto' : 'preview', plan: s.plan as DropPlan | undefined, lastApply: s.lastApply as LastApply | undefined, sheet: s.sheet as string | undefined }
+  const plan = s.plan as DropPlan | undefined, lastApply = s.lastApply as LastApply | undefined
+  const history = Array.isArray(s.history) ? s.history as HistEvent[] : backfillHistory(plan, lastApply)
+  return { mode: s.mode === 'auto' ? 'auto' : 'preview', plan, lastApply, sheet: s.sheet as string | undefined, history }
 }
 
 async function saveState(s: DropState) {
@@ -58,7 +84,7 @@ export async function applyNow(client: ShopifyClient, by: string, role: string, 
     const ok = results.filter(r => r.ok).length, failed = results.length - ok
     const lastApply: LastApply = { at: new Date().toISOString(), by, ok, failed, results }
     const sheet = await writeSheet(plan, state.mode, results)
-    await saveState({ ...state, plan, lastApply, sheet })
+    await saveState({ ...state, plan, lastApply, sheet, history: withEvent(state.history, { kind: 'apply', at: lastApply.at, by, ok, failed, rows: histRows(results) }) })
     if (ok) await logChange(by, role, 'Stock price drop applied', changeDetails(results), { db: { before: results.filter(r => r.ok).map(r => ({ code: r.code, title: r.title, price: r.from })), after: results.filter(r => r.ok).map(r => ({ code: r.code, title: r.title, price: r.to })) } })
     await finishRun(runId, { status: failed ? (ok ? 'partial' : 'failed') : 'ok', summary: { applied: ok, failed, sheet }, error: failed ? results.filter(r => !r.ok).map(r => `${r.title}: ${r.error}`).join('; ').slice(0, 900) : null })
     return { plan, results }
@@ -70,7 +96,7 @@ export async function applyNow(client: ShopifyClient, by: string, role: string, 
 
 /** Daily cron / "Rebuild" button: builds today's plan, saves it, writes the sheet; applies only in automatic mode. */
 /** previewOnly: build the list and never touch prices (the page's Rebuild, open to non-admins). */
-export async function runDaily(client: ShopifyClient, trigger: RunTrigger, opts: { previewOnly?: boolean } = {}) {
+export async function runDaily(client: ShopifyClient, trigger: RunTrigger, opts: { previewOnly?: boolean; by?: string } = {}) {
   const state = await readState()
   if (state.mode === 'auto' && !opts.previewOnly) {
     const { plan, results } = await applyNow(client, 'Stock price drop (daily job)', 'system', trigger)
@@ -80,7 +106,8 @@ export async function runDaily(client: ShopifyClient, trigger: RunTrigger, opts:
   try {
     const plan = await buildPlan(client)
     const sheet = await writeSheet(plan, state.mode)
-    await saveState({ ...(await readState()), plan, sheet })
+    const now = await readState()
+    await saveState({ ...now, plan, sheet, history: withEvent(now.history, planEvent(plan, opts.by || (trigger === 'cron' ? 'Daily job' : 'Rebuild'))) })
     await finishRun(runId, { status: 'ok', summary: { mode: 'preview', previewOnly: !!opts.previewOnly, styles: plan.styles, cut: plan.cut, restore: plan.restore, keep: plan.keep, flagged: plan.flagged, sheet } })
     return { mode: state.mode, plan, applied: 0 }
   } catch (e) {
@@ -89,9 +116,9 @@ export async function runDaily(client: ShopifyClient, trigger: RunTrigger, opts:
   }
 }
 
-export async function setMode(mode: Mode) {
+export async function setMode(mode: Mode, by = 'admin') {
   // the jobs row only exists after a first run; register it so the mode can be saved before the first daily run
   if (!(await jobState(JOB_KEY))) await finishRun(await startRun(JOB_KEY, { trigger: 'manual' }), { status: 'ok', summary: { mode } })
   const state = await readState()
-  await saveState({ ...state, mode })
+  await saveState({ ...state, mode, history: withEvent(state.history, { kind: 'mode', at: new Date().toISOString(), by, mode }) })
 }
