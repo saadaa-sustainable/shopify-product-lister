@@ -69,9 +69,10 @@ export async function applyNow(client: ShopifyClient, by: string, role: string, 
 }
 
 /** Daily cron / "Rebuild" button: builds today's plan, saves it, writes the sheet; applies only in automatic mode. */
-export async function runDaily(client: ShopifyClient, trigger: RunTrigger) {
+/** previewOnly: build the list and never touch prices (the page's Rebuild, open to non-admins). */
+export async function runDaily(client: ShopifyClient, trigger: RunTrigger, opts: { previewOnly?: boolean } = {}) {
   const state = await readState()
-  if (state.mode === 'auto') {
+  if (state.mode === 'auto' && !opts.previewOnly) {
     const { plan, results } = await applyNow(client, 'Stock price drop (daily job)', 'system', trigger)
     return { mode: state.mode, plan, applied: results.length }
   }
@@ -80,7 +81,7 @@ export async function runDaily(client: ShopifyClient, trigger: RunTrigger) {
     const plan = await buildPlan(client)
     const sheet = await writeSheet(plan, state.mode)
     await saveState({ ...(await readState()), plan, sheet })
-    await finishRun(runId, { status: 'ok', summary: { mode: 'preview', styles: plan.styles, cut: plan.cut, restore: plan.restore, keep: plan.keep, flagged: plan.flagged, sheet } })
+    await finishRun(runId, { status: 'ok', summary: { mode: 'preview', previewOnly: !!opts.previewOnly, styles: plan.styles, cut: plan.cut, restore: plan.restore, keep: plan.keep, flagged: plan.flagged, sheet } })
     return { mode: state.mode, plan, applied: 0 }
   } catch (e) {
     await finishRun(runId, { status: 'failed', error: e instanceof Error ? e.message : String(e) })

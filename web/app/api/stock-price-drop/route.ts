@@ -15,15 +15,15 @@ export async function GET() {
   return NextResponse.json({ mode: s.mode, plan: s.plan ?? null, lastApply: s.lastApply ?? null, sheet: s.sheet ?? null, sheetUrl: sheetUrl(), canApply: user.role === 'admin' })
 }
 
-/** { action: 'rebuild' } any viewer · { action: 'apply' } admin only (changes live prices) · { action: 'mode', mode } admin only */
+/** { action: 'rebuild' } any viewer, builds the list only, never changes prices · { action: 'apply' } admin only (changes live prices) · { action: 'mode', mode } admin only */
 export async function POST(req: Request) {
   const user = await getSessionUser()
   if (!user || !canSee(user.role)) return NextResponse.json({ error: 'Unauthorized' }, { status: 401 })
   const body = await req.json().catch(() => ({})) as { action?: string; mode?: string }
   try {
     if (body.action === 'rebuild') {
-      const r = await runDaily(clientFromEnv(), 'manual')
-      return NextResponse.json({ ok: true, mode: r.mode, applied: r.applied })
+      const r = await runDaily(clientFromEnv(), 'manual', { previewOnly: true })
+      return NextResponse.json({ ok: true, mode: r.mode, applied: 0, cut: r.plan.cut, restore: r.plan.restore })
     }
     if (user.role !== 'admin') return NextResponse.json({ error: 'Only an admin can change prices or the mode' }, { status: 403 })
     if (body.action === 'apply') {
