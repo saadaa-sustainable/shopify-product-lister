@@ -179,7 +179,18 @@ export function pick(t: Tab, list: Card[], limit: number, g: string): Card[] {
   })
   inTab.sort(rankSort)
   if (t.extra) inTab.sort((a, b) => (/^unisex\s/i.test(a.t || '') ? 1 : 0) - (/^unisex\s/i.test(b.t || '') ? 1 : 0))   // gender copies first, Unisex after
-  return families(inTab, limit)
+  // = dhv2-home-shop.js pick(): two style codes with the same product name show once, first in rank wins
+  // (owner 15 Dec: Women tab showed 3 "Wide Leg Pant" cards, SDBWLP + SDBWP + SDWLP)
+  const seenPt = new Set<string>()
+  let fams = families(inTab, 0).filter(p => {
+    let k = String(p.pt || p.t || '').toLowerCase().replace(/^\s*(women|men|unisex)('s)?\s+/, '').trim()
+    if (/^\s*unisex\b/i.test(p.t || '')) k += '|u'
+    return seenPt.has(k) ? false : (seenPt.add(k), true)
+  })
+  // = dhv2-home-shop.js: Linen Blend styles with 20+ pieces move up to card 4 (only up, never down)
+  const lb = fams.filter((p, i) => i > 3 && /linen blend/i.test(p.pt || p.t || '') && p.inv! >= 20)
+  if (lb.length) { const rest = fams.filter(p => !lb.includes(p)); fams = [...rest.slice(0, 3), ...lb, ...rest.slice(3)] }
+  return limit > 0 ? fams.slice(0, limit) : fams
 }
 
 /** = sections/pick-any-bundle-v2.liquid genderOf, title first. */

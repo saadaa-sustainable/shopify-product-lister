@@ -60,4 +60,14 @@ describe('dhv2 home snapshot pick', () => {
     const pant = sw('women-black-cotton-pant', 'Women Black Cotton Pant', 'sdcp', 'Women Cotton Pant')
     expect(pick(bt, [winter[0], pant], 10, 'women').map(p => p.h)).toEqual(['women-black-cotton-pant'])
   })
+  it('two style codes with the same product name show once, first in rank wins', () => {
+    const t0 = { kind: 'coll', label: 'Top Wear', match: 'women-shop-all', codes: {} } as unknown as Parameters<typeof pick>[0]
+    const list = [
+      sw('women-brown-wide-leg-pant', 'Women Dark Brown Wide Leg Pant', 'sdbwlp', 'Women Wide Leg Pant'),
+      sw('women-grey-wide-leg-pant', 'Women Cement Grey Wide Leg Pant', 'sdbwp', 'Women Wide Leg Pant'),
+      sw('women-mint-wide-leg-pant', 'Women Mint Green Wide Leg Pant', 'sdwlp', 'Women Wide Leg Pant'),
+      sw('women-black-cotton-pant', 'Women Black Cotton Pant', 'sdcp', 'Women Cotton Pant'),
+    ]
+    expect(pick(t0, list, 2, 'women').map(p => p.h)).toEqual(['women-brown-wide-leg-pant', 'women-black-cotton-pant'])
+  })
 })
