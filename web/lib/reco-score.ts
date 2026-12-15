@@ -103,13 +103,18 @@ async function activeRanks(client: ShopifyClient, products: Product[], sales: Ma
     for (const node of nodes) expanded.set(node.id, node.variants)
   }
   const raw: Rank90 = {}
+  const eligible = new Set<string>()
   for (const p of products) {
     const id = p.id.split('/').pop()!
     if (!/^\d+$/.test(id)) throw Error('Invalid rank90 product ID')
     let variants = expanded.get(p.id) ?? p.variants
-    let stock = 0
+    let stock = 0, positive = 0, sizes = 0
     for (;;) {
-      stock += variants.nodes.reduce((sum, v) => sum + Math.max(0, qty(v)), 0)
+      for (const v of variants.nodes) {
+        sizes++
+        if (qty(v) > 0) positive++
+        stock += Math.max(0, qty(v))
+      }
       if (!variants.pageInfo.hasNextPage) break
       const c = variants.pageInfo.endCursor
       if (!c) throw Error('Missing rank90 variant cursor')
@@ -117,9 +122,10 @@ async function activeRanks(client: ShopifyClient, products: Product[], sales: Ma
         'query($id:ID!,$c:String!){node(id:$id){... on Product{variants(first:250,after:$c){pageInfo{hasNextPage endCursor} nodes{inventoryQuantity}}}}}', { id: p.id, c }))
       variants = node.variants
     }
+    if (positive > sizes * 0.4) eligible.add(id)
     raw[id] = [sales.get(id) ?? 0, stock]
   }
-  return raw
+  return { raw, eligible }
 }
 
 const cmp = (a: (number | string)[], b: (number | string)[]) => { for (let i = 0; i < a.length; i++) if (a[i] !== b[i]) return a[i] < b[i] ? -1 : 1; return 0 }
@@ -141,13 +147,19 @@ async function paged<T>(client: ShopifyClient, q: string, path: string[], v: Rec
   }
 }
 
-export async function buildRecoPlan(client: ShopifyClient) {
-  const sold = await salesLast30d(client, 90)      // bare numeric id → units
-  const S = (gid: string) => sold.get(gid.split('/').pop() ?? '') ?? 0
+export async function buildRankCatalog(client: ShopifyClient) {
   const sales = await completeSales(client)
   const active = await paged<Product>(client, `query($c:String){products(first:100,after:$c,query:"status:active"){pageInfo{hasNextPage endCursor} nodes{${PF}}}}`, ['products'])
   if (!active.length) throw Error('Empty rank90 catalog')
-  const raw = await activeRanks(client, active, sales)
+  const roundelRanks = await activeRanks(client, active, sales)
+  return { active, roundelRanks }
+}
+
+export async function buildRecoPlan(client: ShopifyClient) {
+  const sold = await salesLast30d(client, 90)      // bare numeric id → units
+  const S = (gid: string) => sold.get(gid.split('/').pop() ?? '') ?? 0
+  const { active, roundelRanks } = await buildRankCatalog(client)
+  const { raw } = roundelRanks
   const rank = (p: Product) => raw[p.id.split('/').pop()!]
   const all = active.filter(p => !bad(p))
   const fams = new Map<string, { g: string; k: string | null; c: string; ps: Product[] }>()
@@ -212,7 +224,7 @@ export async function buildRecoPlan(client: ShopifyClient) {
       pair: pair.picks.map(p => p.id), pairLabel: oppLabel ? 'More ' + oppLabel : '', pairStats: pair.stats })
   }
   const codeOf = new Map<string, string>(all.map(p => [p.id, code(p.tags) ?? p.handle]))
-  return { plan, scores, codeOf, rank90: publicRanks(raw) }
+  return { plan, scores, codeOf, roundelRanks, rank90: publicRanks(raw) }
 }
 
 /** Writes only values that changed (reads the current metafields first), so an hourly run is cheap. */

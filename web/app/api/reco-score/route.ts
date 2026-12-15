@@ -1,3 +1,4 @@
+import { syncRoundels90 } from '@/lib/roundels90'
 import { NextResponse } from 'next/server'
 import { clientFromEnv } from '@/lib/shopify-client'
 import { getSessionUser } from '@/lib/auth'
@@ -30,11 +31,17 @@ async function run(req: Request, isCron: boolean) {
   const runId = dry ? null : await startRun('reco-score', { trigger: isCron ? 'cron' : 'manual' })
   try {
     const client = clientFromEnv()
-    const { plan, scores, codeOf, rank90 } = await buildRecoPlan(client)
+    const { plan, scores, codeOf, rank90, roundelRanks } = await buildRecoPlan(client)
     const lists = plan.filter(r => r.more?.length).length
     if (dry) return NextResponse.json({ ok: true, dry, rank90Products: Object.keys(rank90).length, collections: plan.length, lists, scores: scores.size,
       sample: plan.filter(r => r.more?.length).slice(0, 5).map(r => ({ handle: r.handle, kind: r.kind, more: r.more!.length, pair: r.pair?.length ?? 0 })) })
     const written = await writeRecoPlan(client, plan, scores, codeOf, rank90)
+    const roundels90 = isCron && !written.errors.length
+      ? await syncRoundels90(client, roundelRanks).catch(e => {
+          written.errors.push('roundels90: ' + (e instanceof Error ? e.message : String(e)))
+          return { written: false }
+        })
+      : undefined
     // Product page info strip: orders per product in the last 7 days -> custom.sold_7d. Off until SOLD_7D=1 (cron) or ?sold7d=on|test (manual); never breaks the run.
     const sp = new URL(req.url).searchParams.get('sold7d')
     const sold7d = (sp === 'on' || sp === 'test' || (isCron && process.env.SOLD_7D === '1'))
@@ -47,7 +54,7 @@ async function run(req: Request, isCron: boolean) {
     const setsOos = (so === 'on' || so === 'dry' || (isCron && process.env.SETS_OOS === '1'))
       ? await syncSetsOos(client, { dry: so === 'dry' }).catch(e => ({ error: e instanceof Error ? e.message : String(e) }))
       : undefined
-    const summary = { collections: plan.length, lists, ...counts, changed: changes.length, changes: changes.slice(0, 40), sheetRows, sold7d, setsOos }
+    const summary = { collections: plan.length, lists, ...counts, changed: changes.length, changes: changes.slice(0, 40), sheetRows, sold7d, setsOos, roundels90 }
     await finishRun(runId, { status: written.errors.length ? 'partial' : 'ok', summary, error: written.errors.join('; ') || null })
     return NextResponse.json({ ok: true, ...summary })
   } catch (e) {

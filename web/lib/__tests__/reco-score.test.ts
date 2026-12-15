@@ -12,7 +12,7 @@ const product = (n: number, tag: string, stock: number[], type = 'Shirt') => ({
 })
 function fixture(current?: string, units?: number[]) {
   const items = [product(1, 'SDAB', [1]), product(2, 'SDAC', [0]), product(3, 'SDAC', [1, -9]),
-    product(4, 'SDAD', [90]), product(5, 'SDAE', [4], 'Pant'), product(6, 'SDAE', [7], 'Pant'),
+    product(4, 'SDAD', [89, 1, 0, 0, 0]), product(5, 'SDAE', [4], 'Pant'), product(6, 'SDAE', [7], 'Pant'),
     product(7, 'SDAF', [2], 'Set'), product(8, 'SDAG', [8], 'Pant'), product(9, 'SDAH', [0]),
     product(10, 'SDAI', [100], 'Pant'), product(11, 'SDAJ', [1], 'Shirt')]
   items[6].variants.pageInfo = { hasNextPage: true, endCursor: 'next' }
@@ -43,10 +43,13 @@ afterEach(() => { jest.useRealTimers() })
 test('complete IST days, all active IDs, legacy scores and membership', async () => {
   jest.useFakeTimers().setSystemTime(new Date('2026-12-14T18:30:00Z'))
   const { client, graphql } = fixture()
-  const { rank90, scores, plan } = await buildRecoPlan(client)
+  const { rank90, scores, plan, roundelRanks } = await buildRecoPlan(client)
   expect(graphql.mock.calls.some(([, v]) => String(v?.q).includes('SINCE 2026-09-16 UNTIL 2026-12-14'))).toBe(true)
   expect(Object.keys(rank90)).toHaveLength(11)
   expect(rank90).toMatchObject({ '3': [5000000, 10000000], '7': [-15000000, 70000000], '2': [500000000, 0] })
+  expect(roundelRanks.eligible.has("4")).toBe(false) // exactly 40%
+  expect(roundelRanks.eligible.has("3")).toBe(true)
+  expect(roundelRanks.eligible.has("7")).toBe(true) // stock on next page
   expect(plan[0].stats?.[0].sold90).toBe(101)
   expect(scores.has(id(7))).toBe(false)
   expect(scores.get(id(1))).toBe(1000077)
