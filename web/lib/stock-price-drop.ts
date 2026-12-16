@@ -22,6 +22,8 @@ export const MIN_COLOURS = 3
 export const RATIO = 1.5
 export const MIN_UNITS = 20
 export const PRICE_FLOOR = 199
+/** Owner, 16 Dec 2026: "anything below 599 dont include in this" — products priced under this are left out of the plan and the report. */
+export const MIN_PRICE = 599
 export const MF = { namespace: 'custom', key: 'stock_drop_base' } as const
 
 export type Variant = { id: string; price: string; inventoryQuantity: number | null; sku?: string | null }
@@ -59,12 +61,20 @@ const units = (p: Product) => p.variants.nodes.reduce((s, v) => s + Math.max(0, 
 const rupees = (s: string) => Math.round(Number(s))
 const minPrice = (m: Record<string, number>) => Math.min(...Object.values(m))
 
+/** Lowest size price before any cut: the saved base while a colour is cut, so a ₹599 colour cut to ₹499 is not dropped mid-cut. */
+function fullPrice(p: Product): number {
+  const base = p.base?.value ? (() => { try { return Object.values(JSON.parse(p.base!.value) as Record<string, number>) } catch { return [] } })() : []
+  const prices = base.length ? base : p.variants.nodes.map(v => Math.round(Number(v.price)))
+  return prices.length ? Math.min(...prices) : 0
+}
+
 export function skipReason(p: Product): string | null {
   if (!p.onlineStoreUrl) return 'not on the online store'
   if (SKIP.test(p.title) || SKIP.test(p.productType ?? '')) return 'combo / set / bundle'
   if (/-2$/.test(p.handle) || /\sAB$/.test(p.productType ?? '')) return 'A/B copy'
   if (p.pre?.value) return 'pre-launch price'
   if (!code(p.tags)) return 'no style code'
+  if (fullPrice(p) < MIN_PRICE) return `priced under ₹${MIN_PRICE}`
   return null
 }
 
@@ -233,7 +243,7 @@ export function sheetRows(plan: DropPlan, mode: string, applied?: ApplyResult[])
     ['1. Every day the job groups live products by style code (e.g. SDCP); each colour product is one row.'],
     ['2. A style needs 3+ live colours. A colour qualifies when all 3 hold: 1.5× the style\'s median colour and 20+ units, every size in stock, and 90-day sales at or below the style\'s median colour. The top 2 qualifying colours by units get ₹100 off every size.'],
     ['3. The price before the cut is saved on the product (custom.stock_drop_base). When a colour leaves the top 2, it goes back to that price.'],
-    ['4. Compare-at (MRP) never changes. Pick Any, combos, sets, packs, bundles, A/B copies and pre-launch prices are skipped.'],
+    ['4. Compare-at (MRP) never changes. Products priced under ₹599, Pick Any, combos, sets, packs, bundles, A/B copies and pre-launch prices are skipped.'],
     ['5. A price changed by hand while cut is flagged, not overwritten.'],
   ]
 }

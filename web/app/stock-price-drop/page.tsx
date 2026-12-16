@@ -281,7 +281,7 @@ export default function StockPriceDropPage() {
           <li>A style needs 3 or more live colours. A colour qualifies when all 3 hold: high inventory (1.5× the style’s median colour and 20+ units), every size in stock (100% in-stock rate), and 90-day sales at or below the style’s median colour. The top 2 qualifying colours by inventory get ₹100 off every size.</li>
           <li>Excel report lists every colour with its in-stock rate, inventory and 90-day sales: yellow rows are the top 2 to clear, cream rows match all 3 conditions.</li>
           <li>The price before the cut is saved on the product. When a colour leaves its style’s top 2, it goes back to that price.</li>
-          <li>MRP (compare-at) never changes. Pick Any, combos, sets, packs, bundles, A/B copies and pre-launch prices are skipped.</li>
+          <li>MRP (compare-at) never changes. Products priced under ₹599, Pick Any, combos, sets, packs, bundles, A/B copies and pre-launch prices are skipped.</li>
           <li>A price changed by hand while cut is shown as “Left as is” and never overwritten.</li>
           <li>Every applied change is written to the Lister change log, the Master Change Log, the sheet tab “Stock price drop (daily)” and the History tab here.</li>
         </ol>

@@ -112,3 +112,23 @@ describe('stock clearance Excel', () => {
     expect(file.length).toBeGreaterThan(3000)
   })
 })
+
+describe('stock price drop: minimum price ₹599', () => {
+  const style = (price: number, extra: Partial<Product> = {}) => [P('a', 'SDCP', [100, 100], price, extra), P('b', 'SDCP', [60, 60], price), P('c', 'SDCP', [20, 20], price), P('d', 'SDCP', [10, 10], price), P('e', 'SDCP', [15, 15], price)]
+  it('control: a ₹599 style is planned', () => {
+    expect(planFrom(style(599)).rows.filter(r => r.action === 'cut')).toHaveLength(2)
+  })
+  it('a style priced under ₹599 is left out of the plan and the report', () => {
+    const plan = planFrom(style(598))
+    expect(plan.rows).toHaveLength(0)
+    expect(plan.report).toHaveLength(0)
+    expect(plan.styles).toBe(0)
+  })
+  it('a ₹599 colour already cut to ₹499 stays in (judged on its saved price), so it can still be restored', () => {
+    const ps = style(599)
+    ps[0] = P('a', 'SDCP', [1, 1], 499, { base: { value: JSON.stringify({ 'gid://shopify/ProductVariant/a0': 599, 'gid://shopify/ProductVariant/a1': 599 }) } })
+    const a = planFrom(ps).rows.find(r => r.productId.endsWith('/a'))!
+    expect(a.action).toBe('restore')
+    expect(a.to).toBe(599)
+  })
+})
