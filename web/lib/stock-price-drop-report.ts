@@ -110,7 +110,7 @@ export async function reportWorkbook(rows: ColourRow[], builtAt: string): Promis
     '',
     'In-stock rate = sizes with stock ÷ all sizes. Days of stock = current inventory ÷ (90-day sales ÷ 90).',
     'Price action shows what the Stock price drop job does with the colour (₹100 off the top 2; back to full price when a colour leaves the top 2).',
-    'Skipped: Pick Any, combos, sets, packs, bundles, A/B copies, pre-launch priced products and products not on the online store.',
+    'Skipped: products priced under ₹599, Pick Any, combos, sets, packs, bundles, A/B copies, pre-launch priced products and products not on the online store.',
   ].forEach((t, i) => { const c = info.getCell(i + 1, 1); c.value = t; if (i === 0) c.font = { bold: true } })
   info.getCell(3, 1).fill = fill('FFFFEE03'); info.getCell(4, 1).fill = fill('FFF7F0E8')
   return Buffer.from(await wb.xlsx.writeBuffer())
