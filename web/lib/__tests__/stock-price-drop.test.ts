@@ -65,3 +65,50 @@ describe('stock price drop history', () => {
     expect(h[0].kind).toBe('mode')
   })
 })
+
+describe('stock price drop: 3-condition match and clearance report', () => {
+  const fam = (over: Partial<Record<string, Partial<Product> & { qty?: number[] }>> = {}) =>
+    ['a', 'b', 'c', 'd', 'e'].map((id, i) => P(id, 'SDCP', over[id]?.qty ?? [[100, 100], [60, 60], [20, 20], [10, 10], [15, 15]][i], 999, { sold90: 10, ...over[id] }))
+  const cuts = (ps: Product[]) => planFrom(ps).rows.filter(r => r.action === 'cut').map(r => r.productId.split('/').pop())
+
+  it('control: high stock, every size in stock, sales at the style median -> both top colours cut', () => {
+    expect(cuts(fam())).toEqual(['a', 'b'])
+  })
+  it('a size out of stock (in-stock rate under 100%) is not cut', () => {
+    expect(cuts(fam({ a: { qty: [200, 0] } }))).toEqual(['b'])
+  })
+  it('a colour selling above the style median in 90 days is not cut', () => {
+    expect(cuts(fam({ a: { sold90: 500 } }))).toEqual(['b'])
+  })
+  it('report has one row per colour with rates, sales, flags, top 2 and the colour-wise code from the SKU', () => {
+    const ps = fam({ a: { sold90: 500 } })
+    ps[1].variants.nodes[0].sku = 'SDCPWH_S'
+    const plan = planFrom(ps)
+    expect(plan.report).toHaveLength(5)
+    const b = plan.report!.find(r => r.productId.endsWith('/b'))!
+    expect(b).toMatchObject({ variantCode: 'SDCPWH', units: 120, sizes: 2, sizesInStock: 2, inStockRate: 100, sold90: 10, highStock: true, fullSizes: true, lowSales: true, match: true, top2: true, action: 'cut', coverDays: 1080 })
+    const a = plan.report!.find(r => r.productId.endsWith('/a'))!
+    expect(a).toMatchObject({ highStock: true, fullSizes: true, lowSales: false, match: false, top2: false, action: 'none' })
+    expect(plan.matched).toBe(1)
+  })
+})
+
+describe('stock clearance Excel', () => {
+  // eslint-disable-next-line @typescript-eslint/no-require-imports
+  const { reportValues, reportWorkbook, REPORT_COLUMNS } = require('../stock-price-drop-report') as typeof import('../stock-price-drop-report')
+  const row = { code: 'SDCP', variantCode: 'SDCPWH', productId: 'gid://shopify/Product/1', title: 'Women White Cotton Pant', handle: 'white-pant', colours: 12,
+    units: 1815, sizes: 8, sizesInStock: 8, inStockRate: 100, sold90: 40, medianUnits: 700, medianSold90: 120, coverDays: 4084,
+    highStock: true, fullSizes: true, lowSales: true, match: true, top2: true, action: 'cut' as const, price: 999 }
+  it('one value per column, rate as a fraction for the % format', () => {
+    const v = reportValues(row)
+    expect(v).toHaveLength(REPORT_COLUMNS.length)
+    expect(v.slice(0, 7)).toEqual(['SDCP', 'SDCPWH', 'Women White Cotton Pant', 1, '8/8', 1815, 40])
+    expect(v[14]).toBe('TOP 2')
+    expect(reportValues({ ...row, coverDays: null, top2: false })[9]).toBe('No sales')
+  })
+  it('builds a workbook file', async () => {
+    const file = await reportWorkbook([row, { ...row, variantCode: 'SDCPGY', top2: false, match: false, lowSales: false }], '2026-12-16T10:00:00.000Z')
+    expect(file.subarray(0, 2).toString()).toBe('PK')   // xlsx = zip
+    expect(file.length).toBeGreaterThan(3000)
+  })
+})

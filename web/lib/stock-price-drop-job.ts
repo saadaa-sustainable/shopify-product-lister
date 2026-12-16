@@ -3,6 +3,7 @@ import { SORT_SHEET_ID } from '@/lib/reco-score'
 import { finishRun, jobState, saveJobState, startRun, type RunTrigger } from '@/lib/lister-db'
 import type { ShopifyClient } from '@/lib/shopify-client'
 import { applyPlan, buildPlan, JOB_KEY, sheetRows, type ApplyResult, type DropPlan } from '@/lib/stock-price-drop'
+import { saveReport } from '@/lib/stock-price-drop-report'
 
 export const SHEET_TAB = 'Stock price drop (daily)'
 export const sheetUrl = () => `https://docs.google.com/spreadsheets/d/${SORT_SHEET_ID}/edit`
@@ -43,8 +44,13 @@ export async function readState(): Promise<DropState> {
 }
 
 async function saveState(s: DropState) {
-  await saveJobState(JOB_KEY, s as unknown as Record<string, unknown>)
+  // the per-colour report (700+ rows) lives in its own table, not in jobs.state
+  const plan = s.plan ? { ...s.plan, report: undefined } : s.plan
+  await saveJobState(JOB_KEY, { ...s, plan } as unknown as Record<string, unknown>)
 }
+
+/** Saves the per-colour clearance report of a fresh plan (table stock_price_drop_colours). */
+const storeReport = (plan: DropPlan) => (plan.report ? saveReport(plan.report, plan.builtAt) : Promise.resolve('no report'))
 
 /** Rewrites the sheet tab with the plan (and apply status when given). Never throws. */
 export async function writeSheet(plan: DropPlan, mode: Mode, applied?: ApplyResult[]): Promise<string> {
@@ -84,6 +90,7 @@ export async function applyNow(client: ShopifyClient, by: string, role: string, 
     const ok = results.filter(r => r.ok).length, failed = results.length - ok
     const lastApply: LastApply = { at: new Date().toISOString(), by, ok, failed, results }
     const sheet = await writeSheet(plan, state.mode, results)
+    await storeReport(plan)
     await saveState({ ...state, plan, lastApply, sheet, history: withEvent(state.history, { kind: 'apply', at: lastApply.at, by, ok, failed, rows: histRows(results) }) })
     if (ok) await logChange(by, role, 'Stock price drop applied', changeDetails(results), { db: { before: results.filter(r => r.ok).map(r => ({ code: r.code, title: r.title, price: r.from })), after: results.filter(r => r.ok).map(r => ({ code: r.code, title: r.title, price: r.to })) } })
     await finishRun(runId, { status: failed ? (ok ? 'partial' : 'failed') : 'ok', summary: { applied: ok, failed, sheet }, error: failed ? results.filter(r => !r.ok).map(r => `${r.title}: ${r.error}`).join('; ').slice(0, 900) : null })
@@ -106,9 +113,10 @@ export async function runDaily(client: ShopifyClient, trigger: RunTrigger, opts:
   try {
     const plan = await buildPlan(client)
     const sheet = await writeSheet(plan, state.mode)
+    const report = await storeReport(plan)
     const now = await readState()
     await saveState({ ...now, plan, sheet, history: withEvent(now.history, planEvent(plan, opts.by || (trigger === 'cron' ? 'Daily job' : 'Rebuild'))) })
-    await finishRun(runId, { status: 'ok', summary: { mode: 'preview', previewOnly: !!opts.previewOnly, styles: plan.styles, cut: plan.cut, restore: plan.restore, keep: plan.keep, flagged: plan.flagged, sheet } })
+    await finishRun(runId, { status: 'ok', summary: { mode: 'preview', previewOnly: !!opts.previewOnly, styles: plan.styles, cut: plan.cut, restore: plan.restore, keep: plan.keep, flagged: plan.flagged, matched: plan.matched, sheet, report } })
     return { mode: state.mode, plan, applied: 0 }
   } catch (e) {
     await finishRun(runId, { status: 'failed', error: e instanceof Error ? e.message : String(e) })
