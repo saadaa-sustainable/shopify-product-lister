@@ -576,11 +576,101 @@ html.dark .cva-btn-primary:hover:not(:disabled) { background: #fff; }
 .cva-fs .cva-btn-rework:hover:not(:disabled) { filter: brightness(1.06); box-shadow: 0 0 18px rgba(245, 158, 11, 0.45); }
 .cva-fs .cva-btn-reject:hover:not(:disabled) { filter: brightness(1.06); box-shadow: 0 0 18px rgba(239, 68, 68, 0.45); }
 
+/* ==========================================================================
+   Full-Screen Pending Approval Grid & Multi-Select Lower Action Dock
+   ========================================================================== */
+
+.cva-grid-shell {
+  display: flex;
+  flex-direction: column;
+  gap: 14px;
+}
+
+.cva-grid-shell[data-fullscreen='true'] {
+  position: fixed;
+  inset: 0;
+  z-index: 80;
+  background: var(--k-bg, #f7f4ec);
+  padding: 16px 20px;
+  overflow: hidden;
+}
+
+html.dark .cva-grid-shell[data-fullscreen='true'] {
+  background: #11100e;
+}
+
+.cva-grid-card {
+  position: relative;
+  display: flex;
+  flex-direction: column;
+  border-radius: 16px;
+  transition: transform 160ms var(--cva-ease), box-shadow 200ms var(--cva-ease);
+}
+
+.cva-grid-card:hover {
+  transform: translateY(-2px);
+}
+
+.cva-grid-card[data-checked='true'] {
+  box-shadow: 0 0 0 2.5px var(--cva-primary-bg), 0 12px 26px -10px rgba(0, 0, 0, 0.28);
+}
+
+.cva-grid-select-btn {
+  display: inline-flex;
+  align-items: center;
+  justify-content: center;
+  height: 28px;
+  width: 28px;
+  border-radius: 9999px;
+  border: 1.5px solid rgba(255, 255, 255, 0.78);
+  background: rgba(17, 17, 17, 0.56);
+  color: #ffffff;
+  backdrop-filter: blur(8px);
+  transition: transform 140ms var(--cva-ease), background-color 140ms var(--cva-ease), border-color 140ms var(--cva-ease);
+}
+
+.cva-grid-select-btn:hover {
+  transform: scale(1.08);
+  background: rgba(17, 17, 17, 0.85);
+}
+
+.cva-grid-select-btn[aria-pressed='true'] {
+  border-color: #ffffff;
+  background: #111111;
+  color: #ffffff;
+  box-shadow: 0 0 0 2px rgba(255, 255, 255, 0.9);
+}
+
+html.dark .cva-grid-select-btn[aria-pressed='true'] {
+  background: #f7f3f0;
+  color: #111111;
+  border-color: #111111;
+}
+
+.cva-grid-bulk-dock {
+  position: sticky;
+  bottom: 14px;
+  z-index: 40;
+  border-radius: 18px;
+  border: 1px solid rgba(255, 255, 255, 0.14);
+  background: rgba(18, 17, 15, 0.94);
+  color: #f7f3f0;
+  box-shadow: 0 22px 48px -12px rgba(0, 0, 0, 0.55);
+  backdrop-filter: blur(18px);
+  -webkit-backdrop-filter: blur(18px);
+}
+
+.cva-grid-bulk-dock .cva-btn-approve { background: #22c55e; color: #052e16; }
+.cva-grid-bulk-dock .cva-btn-rework { background: #f59e0b; color: #1c1002; }
+.cva-grid-bulk-dock .cva-btn-reject { background: #ef4444; color: #ffffff; }
+
 @media (prefers-reduced-motion: reduce) {
   .cva-border-frame,
   .cva-border-frame[data-burst='true'],
   .cva-fs-aura[data-burst='true'],
-  .cva-fs-input[data-error='true'] {
+  .cva-fs-input[data-error='true'],
+  .cva-grid-card {
     animation: none !important;
+    transition: none !important;
   }
 }

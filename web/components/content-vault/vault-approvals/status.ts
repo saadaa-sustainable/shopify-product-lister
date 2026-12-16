@@ -76,8 +76,17 @@ export const LIFESTYLE_QUICK_NOTES: Array<{ label: string; text: string }> = [
   { label: 'Reframe crop', text: 'Adjust subject framing and headroom for 3:4 editorial crop.' },
 ]
 
-export function quickNotesForChannel(channel?: ApprovalChannel): Array<{ label: string; text: string }> {
-  return channel === 'lifestyle' ? LIFESTYLE_QUICK_NOTES : QUICK_NOTES
+export function quickNotesForChannel(channel?: ApprovalChannel | 'all'): Array<{ label: string; text: string }> {
+  if (channel === 'lifestyle') return LIFESTYLE_QUICK_NOTES
+  if (channel === 'all') {
+    return [
+      QUICK_NOTES[0],
+      QUICK_NOTES[1],
+      LIFESTYLE_QUICK_NOTES[2],
+      QUICK_NOTES[2],
+    ]
+  }
+  return QUICK_NOTES
 }
 
 export const DELTA_PASS = 1.5
@@ -90,63 +99,227 @@ export function noteRequiredMessage(decision: SlotDecision, batch = false): stri
     : 'Add a brief rejection reason in the review box before rejecting.'
 }
 
-const storageKey = (key: string) => `lister:cv-slot-reviews:${key}`
+export const slotStorageKey = (key: string) => `lister:cv-slot-reviews:${key}`
 
-function readStored(key: string): Record<number, SlotReview> {
+export function readStoredSlotReviews(key: string): Record<number, SlotReview> {
   if (typeof window === 'undefined') return {}
   try {
-    const raw = window.localStorage.getItem(storageKey(key))
+    const raw = window.localStorage.getItem(slotStorageKey(key))
     return raw ? (JSON.parse(raw) as Record<number, SlotReview>) : {}
   } catch {
     return {}
   }
 }
 
-interface Options {
+export function writeStoredSlotReviews(key: string, next: Record<number, SlotReview>): void {
+  if (typeof window === 'undefined') return
+  try {
+    window.localStorage.setItem(slotStorageKey(key), JSON.stringify(next))
+  } catch {
+    /* storage full or blocked: decisions still work for this visit */
+  }
+}
+
+export interface ListingSlotDescriptor {
   idempotencyKey: string
   serverStatus: 'pending_review' | 'approved' | 'rejected' | 'superseded'
   incoming: Array<{ position: number; version?: number }>
-  /** Slots flagged by an earlier Final Rework on this transfer (closed listings only). */
   flaggedPositions: number[]
 }
 
+export function deriveListingReviews(
+  desc: ListingSlotDescriptor,
+  local: Record<number, SlotReview>,
+): Map<number, SlotReview> {
+  const editable = desc.serverStatus === 'pending_review'
+  const out = new Map<number, SlotReview>()
+  for (const m of desc.incoming) {
+    const saved = local[m.position]
+    if (editable) out.set(m.position, saved ?? { status: 'in_review', history: [] })
+    else if (desc.serverStatus === 'approved') {
+      out.set(m.position, { status: 'approved', note: saved?.note, history: saved?.history ?? [] })
+    } else if (desc.serverStatus === 'rejected') {
+      const flagged = desc.flaggedPositions.includes(m.position)
+      out.set(m.position, {
+        status: flagged ? (saved?.status === 'rejected' ? 'rejected' : 'rework') : 'approved',
+        note: saved?.note,
+        history: saved?.history ?? [],
+      })
+    } else {
+      out.set(m.position, { status: saved?.status ?? 'in_review', note: saved?.note, history: saved?.history ?? [] })
+    }
+  }
+  return out
+}
+
+export function countListingReviews(reviews: Map<number, SlotReview>): Record<SlotFilter, number> {
+  const c: Record<SlotFilter, number> = { in_review: 0, approved: 0, rework: 0, rejected: 0, all: 0 }
+  for (const r of reviews.values()) {
+    c[r.status] += 1
+    c.all += 1
+  }
+  return c
+}
+
+function buildReviewEntry(
+  decision: SlotDecision,
+  note: string,
+  reviewer: string,
+  role: string,
+  now: string,
+  version?: number,
+): SlotReviewEntry {
+  return {
+    id: `rev-${Date.now()}-${Math.random().toString(36).slice(2, 6)}`,
+    decision,
+    note:
+      note.trim() ||
+      (decision === 'approved'
+        ? 'Approved on the Lister UI Canvas.'
+        : decision === 'rework'
+          ? 'Rework requested by Final Approver.'
+          : 'Rejected by Final Approver.'),
+    reviewer,
+    role,
+    timestamp: now,
+    version,
+    source: 'lister',
+  }
+}
+
 /**
- * Slot decisions for one transfer. While a listing waits for Final Approval the decisions are local
- * and editable; once the server has decided, the statuses are derived from the server outcome.
+ * Multi-listing slot decision store shared across the UI Canvas Landing Grid, Full-Screen Lightbox,
+ * and PDP Canvas cards. Reads/writes the same `lister:cv-slot-reviews:<idempotencyKey>` keys so
+ * decisions stay 100% synced across every view and survive reloads.
  */
-export function useSlotReviews({ idempotencyKey, serverStatus, incoming, flaggedPositions }: Options) {
+export function useMultiListingSlotReviews(listings: ListingSlotDescriptor[], resetNonce = 0) {
+  const keysSignature = useMemo(() => listings.map(l => l.idempotencyKey).sort().join('|'), [listings])
+  const [storeByKey, setStoreByKey] = useState<Record<string, Record<number, SlotReview>>>({})
+
+  useEffect(() => {
+    const loaded: Record<string, Record<number, SlotReview>> = {}
+    for (const l of listings) {
+      loaded[l.idempotencyKey] = readStoredSlotReviews(l.idempotencyKey)
+    }
+    setStoreByKey(loaded)
+    // eslint-disable-next-line react-hooks/exhaustive-deps
+  }, [keysSignature, resetNonce])
+
+  const reviewsByKey = useMemo(() => {
+    const map = new Map<string, Map<number, SlotReview>>()
+    for (const l of listings) {
+      map.set(l.idempotencyKey, deriveListingReviews(l, storeByKey[l.idempotencyKey] ?? {}))
+    }
+    return map
+  }, [listings, storeByKey])
+
+  const countsByKey = useMemo(() => {
+    const map = new Map<string, Record<SlotFilter, number>>()
+    for (const [k, r] of reviewsByKey) {
+      map.set(k, countListingReviews(r))
+    }
+    return map
+  }, [reviewsByKey])
+
+  const decideMany = useCallback(
+    (
+      targets: Array<{ idempotencyKey: string; position: number }>,
+      decision: SlotDecision,
+      note: string,
+      reviewer: string,
+      role: string,
+    ) => {
+      if (targets.length === 0) return
+      const byListing = new Map<string, ListingSlotDescriptor>(listings.map(l => [l.idempotencyKey, l]))
+      const grouped = new Map<string, number[]>()
+      for (const t of targets) {
+        const desc = byListing.get(t.idempotencyKey)
+        if (!desc || desc.serverStatus !== 'pending_review') continue
+        const arr = grouped.get(t.idempotencyKey) ?? []
+        if (!arr.includes(t.position)) arr.push(t.position)
+        grouped.set(t.idempotencyKey, arr)
+      }
+      if (grouped.size === 0) return
+
+      const now = new Date().toISOString()
+      setStoreByKey(prev => {
+        const nextAll = { ...prev }
+        for (const [key, positions] of grouped) {
+          const desc = byListing.get(key)!
+          const nextListing = { ...(prev[key] ?? readStoredSlotReviews(key)) }
+          for (const pos of positions) {
+            const cur = nextListing[pos] ?? { status: 'in_review' as SlotStatus, history: [] }
+            const ver = desc.incoming.find(m => m.position === pos)?.version
+            const entry = buildReviewEntry(decision, note, reviewer, role, now, ver)
+            nextListing[pos] = { status: decision, note: note.trim() || undefined, history: [entry, ...cur.history] }
+          }
+          writeStoredSlotReviews(key, nextListing)
+          nextAll[key] = nextListing
+        }
+        return nextAll
+      })
+    },
+    [listings],
+  )
+
+  const resetMany = useCallback(
+    (targets: Array<{ idempotencyKey: string; position: number }>) => {
+      if (targets.length === 0) return
+      const byListing = new Map<string, ListingSlotDescriptor>(listings.map(l => [l.idempotencyKey, l]))
+      const grouped = new Map<string, number[]>()
+      for (const t of targets) {
+        const desc = byListing.get(t.idempotencyKey)
+        if (!desc || desc.serverStatus !== 'pending_review') continue
+        const arr = grouped.get(t.idempotencyKey) ?? []
+        if (!arr.includes(t.position)) arr.push(t.position)
+        grouped.set(t.idempotencyKey, arr)
+      }
+      if (grouped.size === 0) return
+
+      setStoreByKey(prev => {
+        const nextAll = { ...prev }
+        for (const [key, positions] of grouped) {
+          const nextListing = { ...(prev[key] ?? readStoredSlotReviews(key)) }
+          for (const pos of positions) {
+            const cur = nextListing[pos]
+            if (cur) nextListing[pos] = { status: 'in_review', history: cur.history }
+          }
+          writeStoredSlotReviews(key, nextListing)
+          nextAll[key] = nextListing
+        }
+        return nextAll
+      })
+    },
+    [listings],
+  )
+
+  return { reviewsByKey, countsByKey, decideMany, resetMany }
+}
+
+/**
+ * Single-listing hook (kept for backwards compatibility with isolated Canvas usage).
+ */
+export function useSlotReviews({ idempotencyKey, serverStatus, incoming, flaggedPositions }: ListingSlotDescriptor) {
+  const desc = useMemo(
+    () => ({ idempotencyKey, serverStatus, incoming, flaggedPositions }),
+    [idempotencyKey, serverStatus, incoming, flaggedPositions],
+  )
   const [local, setLocal] = useState<Record<number, SlotReview>>({})
   const editable = serverStatus === 'pending_review'
 
   useEffect(() => {
-    setLocal(readStored(idempotencyKey))
+    setLocal(readStoredSlotReviews(idempotencyKey))
   }, [idempotencyKey])
 
   const persist = useCallback(
     (next: Record<number, SlotReview>) => {
       setLocal(next)
-      try {
-        window.localStorage.setItem(storageKey(idempotencyKey), JSON.stringify(next))
-      } catch {
-        /* storage full or blocked: decisions still work for this visit */
-      }
+      writeStoredSlotReviews(idempotencyKey, next)
     },
     [idempotencyKey],
   )
 
-  const reviews = useMemo(() => {
-    const out = new Map<number, SlotReview>()
-    for (const m of incoming) {
-      const saved = local[m.position]
-      if (editable) out.set(m.position, saved ?? { status: 'in_review', history: [] })
-      else if (serverStatus === 'approved') out.set(m.position, { status: 'approved', note: saved?.note, history: saved?.history ?? [] })
-      else if (serverStatus === 'rejected') {
-        const flagged = flaggedPositions.includes(m.position)
-        out.set(m.position, { status: flagged ? (saved?.status === 'rejected' ? 'rejected' : 'rework') : 'approved', note: saved?.note, history: saved?.history ?? [] })
-      } else out.set(m.position, { status: saved?.status ?? 'in_review', note: saved?.note, history: saved?.history ?? [] })
-    }
-    return out
-  }, [incoming, local, editable, serverStatus, flaggedPositions])
+  const reviews = useMemo(() => deriveListingReviews(desc, local), [desc, local])
 
   const decide = useCallback(
     (positions: number[], decision: SlotDecision, note: string, reviewer: string, role: string) => {
@@ -155,18 +328,14 @@ export function useSlotReviews({ idempotencyKey, serverStatus, incoming, flagged
       const next = { ...local }
       for (const pos of positions) {
         const prev = next[pos] ?? { status: 'in_review' as SlotStatus, history: [] }
-        const entry: SlotReviewEntry = {
-          id: `rev-${Date.now()}-${Math.random().toString(36).slice(2, 6)}`,
+        const entry = buildReviewEntry(
           decision,
-          note:
-            note.trim() ||
-            (decision === 'approved' ? 'Approved on the Lister UI Canvas.' : decision === 'rework' ? 'Rework requested by Final Approver.' : 'Rejected by Final Approver.'),
+          note,
           reviewer,
           role,
-          timestamp: now,
-          version: incoming.find(m => m.position === pos)?.version,
-          source: 'lister',
-        }
+          now,
+          incoming.find(m => m.position === pos)?.version,
+        )
         next[pos] = { status: decision, note: note.trim() || undefined, history: [entry, ...prev.history] }
       }
       persist(next)
@@ -174,24 +343,20 @@ export function useSlotReviews({ idempotencyKey, serverStatus, incoming, flagged
     [editable, local, persist, incoming],
   )
 
-  const reset = useCallback((positions: number[]) => {
-    if (!editable) return
-    const next = { ...local }
-    for (const pos of positions) {
-      const prev = next[pos]
-      if (prev) next[pos] = { status: 'in_review', history: prev.history }
-    }
-    persist(next)
-  }, [editable, local, persist])
+  const reset = useCallback(
+    (positions: number[]) => {
+      if (!editable) return
+      const next = { ...local }
+      for (const pos of positions) {
+        const prev = next[pos]
+        if (prev) next[pos] = { status: 'in_review', history: prev.history }
+      }
+      persist(next)
+    },
+    [editable, local, persist],
+  )
 
-  const counts = useMemo(() => {
-    const c: Record<SlotFilter, number> = { in_review: 0, approved: 0, rework: 0, rejected: 0, all: 0 }
-    for (const r of reviews.values()) {
-      c[r.status] += 1
-      c.all += 1
-    }
-    return c
-  }, [reviews])
+  const counts = useMemo(() => countListingReviews(reviews), [reviews])
 
   return { reviews, counts, decide, reset, editable }
 }

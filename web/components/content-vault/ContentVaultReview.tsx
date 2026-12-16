@@ -1,20 +1,45 @@
 'use client'
 
 import { useCallback, useEffect, useMemo, useRef, useState } from 'react'
-import { Check, ChevronDown, ExternalLink, Loader2, Lock, Maximize2, MessageSquarePlus, RefreshCw, RotateCcw, Trash2 } from 'lucide-react'
+import {
+  Check,
+  ChevronDown,
+  ExternalLink,
+  LayoutGrid,
+  Loader2,
+  Lock,
+  Maximize2,
+  MessageSquarePlus,
+  PanelLeft,
+  RefreshCw,
+  RotateCcw,
+  Trash2,
+} from 'lucide-react'
 import PageHero from '@/components/kit/PageHero'
+import { VaultApprovalGrid, type GridApprovalItem, type ListingGateSummary } from './vault-approvals/VaultApprovalGrid'
 import { VaultApprovalLightbox } from './vault-approvals/VaultApprovalLightbox'
 import { VaultGate, VaultQueue, VaultReviewBox, type ContentNote, type QueueSlot } from './vault-approvals/VaultSlotReview'
 import { SAMPLE_KEY, SAMPLE_LIFESTYLE_KEY, sampleSubmissions } from './vault-approvals/sample'
-import { noteRequiredMessage, useSlotReviews, type ApprovalChannel, type BorderActionTone, type SlotDecision, type SlotFilter } from './vault-approvals/status'
+import {
+  noteRequiredMessage,
+  useMultiListingSlotReviews,
+  type ApprovalChannel,
+  type BorderActionTone,
+  type ListingSlotDescriptor,
+  type SlotDecision,
+  type SlotFilter,
+  type SlotReview,
+} from './vault-approvals/status'
 
-// Stage 3 — Lister UI Canvas. Each card is one listing (style × colour = one Shopify product),
-// laid out for both E-Com (15-slot PDP) and Lifestyle images using the same universal approval
-// mechanism as the Content Vault Admin Approval Center, plus Full-Screen Approval mode with
-// lower-side controls and action-colored border animations.
+// Stage 3 — Lister UI Canvas.
+// Default landing view: Full-Width / Full-Screen Pending Approval Grid showing ALL pending-for-approval
+// E-Com images at once (Lifestyle hidden for now), with multi-select (checkboxes, Shift+Click range,
+// Select All, Multi-select mode) and a lower-side bulk moderation dock. Clicking any image opens the
+// Full-Screen Single-Image Approval Lightbox with lower-side controls and action-colored border
+// animations. Users can switch seamlessly between "All Images Grid" and "PDP Canvas" with 100% synced state.
 
 type Status = 'pending_review' | 'approved' | 'rejected' | 'superseded'
-type ChannelFilter = 'all' | ApprovalChannel
+type CanvasViewMode = 'grid' | 'canvas'
 
 interface Media {
   position: number
@@ -75,12 +100,6 @@ const TABS: Array<[Tab, string]> = [
   ['all', 'All'],
 ]
 
-const CHANNEL_TABS: Array<[ChannelFilter, string]> = [
-  ['all', 'All channels'],
-  ['ecom', '01 E-Com'],
-  ['lifestyle', '02 Lifestyle'],
-]
-
 const STATUS_LABEL: Record<Status, string> = {
   pending_review: 'In Lister · waiting for Final Approval',
   approved: 'Final Approved · locked',
@@ -127,34 +146,90 @@ function Img({ src, alt, className, fit = 'cover' }: { src?: string; alt: string
 
 interface SlotView { position: number; src?: string; label: string; incoming?: Media; keepsLive: boolean }
 
-function useSlots(s: Sub): SlotView[] {
-  return useMemo(() => {
-    if (s.payload.channel === 'lifestyle') {
-      return [...s.payload.media].sort((a, b) => a.position - b.position).map(m => ({ position: m.position, src: m.previewUrl ?? m.url, label: m.slotCode, incoming: m, keepsLive: false }))
+function buildSlots(s: Sub): SlotView[] {
+  if (s.payload.channel === 'lifestyle') {
+    return [...s.payload.media]
+      .sort((a, b) => a.position - b.position)
+      .map(m => ({ position: m.position, src: m.previewUrl ?? m.url, label: m.slotCode, incoming: m, keepsLive: false }))
+  }
+  const byPos = new Map(s.payload.media.map(m => [m.position, m]))
+  const live = new Map(s.liveAtSubmit.map(l => [l.position, l]))
+  return Array.from({ length: 15 }, (_, i) => i + 1).map(pos => {
+    const m = byPos.get(pos)
+    const keeps = !m || !!m.preserveExisting
+    return {
+      position: pos,
+      src: keeps ? live.get(pos)?.src : m?.previewUrl ?? m?.url,
+      label: keeps ? (live.get(pos) ? 'Live (kept)' : 'Empty') : m!.slotCode,
+      incoming: keeps ? undefined : m,
+      keepsLive: keeps,
     }
-    const byPos = new Map(s.payload.media.map(m => [m.position, m]))
-    const live = new Map(s.liveAtSubmit.map(l => [l.position, l]))
-    return Array.from({ length: 15 }, (_, i) => i + 1).map(pos => {
-      const m = byPos.get(pos)
-      const keeps = !m || !!m.preserveExisting
-      return {
-        position: pos,
-        src: keeps ? live.get(pos)?.src : m?.previewUrl ?? m?.url,
-        label: keeps ? (live.get(pos) ? 'Live (kept)' : 'Empty') : m!.slotCode,
-        incoming: keeps ? undefined : m,
-        keepsLive: keeps,
-      }
-    })
-  }, [s])
+  })
+}
+
+function incomingQueueSlots(s: Sub): QueueSlot[] {
+  return buildSlots(s)
+    .filter(x => x.incoming)
+    .map(x => ({
+      position: x.position,
+      slotCode: x.incoming!.slotCode,
+      src: x.src,
+      version: x.incoming!.version,
+      deltaE00: x.incoming!.deltaE00,
+    }))
+}
+
+function buildReworkItemsForSub(s: Sub, reviews: Map<number, SlotReview>, contentNotes: ContentNote[] = []): ReworkItem[] {
+  const lifestyle = subChannel(s) === 'lifestyle'
+  const items: ReworkItem[] = incomingQueueSlots(s).flatMap(q => {
+    const r = reviews.get(q.position)
+    if (!r || (r.status !== 'rework' && r.status !== 'rejected')) return []
+    const base = r.note || (r.status === 'rejected' ? 'Rejected by Final Approver.' : 'Rework requested by Final Approver.')
+    return [
+      {
+        section: lifestyle ? ('lifestyle' as const) : ('ecom' as const),
+        position: q.position,
+        slotCode: q.slotCode,
+        note: r.status === 'rejected' ? `Rejected — ${base}` : base,
+      },
+    ]
+  })
+  return [...items, ...contentNotes.map(n => ({ section: n.section, field: n.field, note: n.note }))]
 }
 
 type ReviewStyle = 'vault' | 'classic'
 const STYLE_KEY = 'lister:cv-review-style'
 
-function Canvas({ s, busy, onFinalApprove, onFinalRework, reviewer }: { s: Sub; busy: boolean; onFinalApprove: () => void; onFinalRework: (items: ReworkItem[]) => void; reviewer: { name: string; role: string } }) {
+function Canvas({
+  s,
+  busy,
+  onFinalApprove,
+  onFinalRework,
+  reviews,
+  counts,
+  onDecidePositions,
+  onResetPositions,
+  autoAdvance,
+  onAutoAdvance,
+}: {
+  s: Sub
+  busy: boolean
+  onFinalApprove: () => void
+  onFinalRework: (items: ReworkItem[]) => void
+  reviews: Map<number, SlotReview>
+  counts: Record<SlotFilter, number>
+  onDecidePositions: (positions: number[], decision: SlotDecision, note: string, batch?: boolean) => string | null
+  onResetPositions: (positions: number[]) => void
+  autoAdvance: boolean
+  onAutoAdvance: (v: boolean) => void
+}) {
   const channel: ApprovalChannel = subChannel(s)
   const lifestyle = channel === 'lifestyle'
-  const slots = useSlots(s)
+  const slots = useMemo(() => buildSlots(s), [s])
+  const queueSlots = useMemo<QueueSlot[]>(
+    () => slots.filter(x => x.incoming).map(x => ({ position: x.position, slotCode: x.incoming!.slotCode, src: x.src, version: x.incoming!.version, deltaE00: x.incoming!.deltaE00 })),
+    [slots],
+  )
   const firstIncoming = slots.find(x => x.incoming)?.position ?? 1
   const [sel, setSel] = useState(firstIncoming)
   const [notes, setNotes] = useState<ReworkItem[]>([])
@@ -168,6 +243,7 @@ function Canvas({ s, busy, onFinalApprove, onFinalRework, reviewer }: { s: Sub; 
   const stageSeqRef = useRef(0)
 
   const pending = s.status === 'pending_review'
+  const editable = pending
   const selected = slots.find(x => x.position === sel) ?? slots[0]
   const flagged = new Map<number, string>()
   for (const r of s.status === 'rejected' ? s.reworkItems ?? [] : notes) if (r.position) flagged.set(r.position, r.note)
@@ -188,8 +264,6 @@ function Canvas({ s, busy, onFinalApprove, onFinalRework, reviewer }: { s: Sub; 
     }, 700)
   }, [])
 
-  // Vault-style universal approvals (default): mirrors the Content Vault Admin Approval Center
-  // for both E-Com & Lifestyle images. 'classic' keeps the original Final Rework notes panel.
   const [style, setStyle] = useState<ReviewStyle>('vault')
   useEffect(() => {
     const saved = window.localStorage.getItem(STYLE_KEY)
@@ -200,15 +274,8 @@ function Canvas({ s, busy, onFinalApprove, onFinalRework, reviewer }: { s: Sub; 
     try { window.localStorage.setItem(STYLE_KEY, v) } catch { /* ignore */ }
   }
   const vault = style === 'vault'
-  const queueSlots = useMemo<QueueSlot[]>(
-    () => slots.filter(x => x.incoming).map(x => ({ position: x.position, slotCode: x.incoming!.slotCode, src: x.src, version: x.incoming!.version, deltaE00: x.incoming!.deltaE00 })),
-    [slots],
-  )
-  const flaggedPositions = useMemo(() => (s.reworkItems ?? []).flatMap(r => (r.position ? [r.position] : [])), [s.reworkItems])
-  const { reviews, counts, decide, reset, editable } = useSlotReviews({ idempotencyKey: s.idempotencyKey, serverStatus: s.status, incoming: queueSlots, flaggedPositions })
   const [filter, setFilter] = useState<SlotFilter>('in_review')
   const [checked, setChecked] = useState<number[]>([])
-  const [autoAdvance, setAutoAdvance] = useState(true)
   const [contentNotes, setContentNotes] = useState<ContentNote[]>([])
   const stepList = (() => {
     const filtered = queueSlots.filter(q => filter === 'all' || reviews.get(q.position)?.status === filter)
@@ -229,11 +296,8 @@ function Canvas({ s, busy, onFinalApprove, onFinalRework, reviewer }: { s: Sub; 
 
   const decideSlots = (positions: number[], d: SlotDecision, note: string, opts?: { batch?: boolean; skipAutoAdvance?: boolean }): string | null => {
     const batch = opts?.batch ?? false
-    if (!note.trim()) {
-      const msg = noteRequiredMessage(d, batch)
-      if (msg) return msg
-    }
-    decide(positions, d, note, reviewer.name, reviewer.role)
+    const err = onDecidePositions(positions, d, note, batch)
+    if (err) return err
     triggerStageBurst(d)
     if (batch) setChecked([])
     else if (!opts?.skipAutoAdvance && autoAdvance && queueSlots.length > 1) {
@@ -244,18 +308,12 @@ function Canvas({ s, busy, onFinalApprove, onFinalRework, reviewer }: { s: Sub; 
   }
 
   const resetSlots = (positions: number[]) => {
-    reset(positions)
+    onResetPositions(positions)
     triggerStageBurst('reset')
   }
 
   const sendVaultRework = () => {
-    const items: ReworkItem[] = queueSlots.flatMap(q => {
-      const r = reviews.get(q.position)
-      if (!r || (r.status !== 'rework' && r.status !== 'rejected')) return []
-      const base = r.note || (r.status === 'rejected' ? 'Rejected by Final Approver.' : 'Rework requested by Final Approver.')
-      return [{ section: lifestyle ? 'lifestyle' as const : 'ecom' as const, position: q.position, slotCode: q.slotCode, note: r.status === 'rejected' ? `Rejected — ${base}` : base }]
-    })
-    onFinalRework([...items, ...contentNotes.map(n => ({ section: n.section, field: n.field, note: n.note }))])
+    onFinalRework(buildReworkItemsForSub(s, reviews, contentNotes))
   }
   if (vault && pending) {
     for (const [pos, r] of reviews) if ((r.status === 'rework' || r.status === 'rejected') && r.note) flagged.set(pos, r.note)
@@ -434,7 +492,7 @@ function Canvas({ s, busy, onFinalApprove, onFinalRework, reviewer }: { s: Sub; 
               onDecide={(d, note) => decideSlots([sel], d, note)}
               onReset={() => resetSlots([sel])}
               autoAdvance={autoAdvance}
-              onAutoAdvance={setAutoAdvance}
+              onAutoAdvance={onAutoAdvance}
               editable={editable}
               itemId={s.itemId}
             />
@@ -564,7 +622,7 @@ function Canvas({ s, busy, onFinalApprove, onFinalRework, reviewer }: { s: Sub; 
         colourHex={s.payload.variant.colourHex}
         editable={editable}
         autoAdvance={autoAdvance}
-        onAutoAdvance={setAutoAdvance}
+        onAutoAdvance={onAutoAdvance}
         onDecide={(pos, d, note) => decideSlots([pos], d, note, { skipAutoAdvance: true })}
         onReset={pos => resetSlots([pos])}
         canFinalApprove={canFinalApprove}
@@ -582,7 +640,11 @@ export default function ContentVaultReview() {
   const [data, setData] = useState<Data | null>(null)
   const [error, setError] = useState<string | null>(null)
   const [tab, setTab] = useState<Tab>('pending_review')
-  const [channelFilter, setChannelFilter] = useState<ChannelFilter>('all')
+  const [viewMode, setViewMode] = useState<CanvasViewMode>('grid')
+  const [gridStatusFilter, setGridStatusFilter] = useState<SlotFilter>('in_review')
+  const [fullScreenGrid, setFullScreenGrid] = useState(false)
+  const [autoAdvance, setAutoAdvance] = useState(true)
+  const [gridLightbox, setGridLightbox] = useState<{ idempotencyKey: string; position: number } | null>(null)
   const [busyKey, setBusyKey] = useState<string | null>(null)
   const [flash, setFlash] = useState<string | null>(null)
 
@@ -603,20 +665,28 @@ export default function ContentVaultReview() {
     return () => clearInterval(id)
   }, [load])
 
-  const decide = async (s: Sub, body: Record<string, unknown>, done: string) => {
-    setBusyKey(s.idempotencyKey)
-    setFlash(null)
-    const r = await fetch('/api/content-vault/inbox', {
-      method: 'POST', headers: { 'Content-Type': 'application/json' },
-      body: JSON.stringify({ idempotencyKey: s.idempotencyKey, ...body }),
-    })
-    const j = await r.json().catch(() => ({}))
-    setBusyKey(null)
-    setFlash(r.ok ? done : `Could not complete: ${j.error ?? r.status}`)
-    await load()
-  }
+  const decideServer = useCallback(
+    async (s: Sub, body: Record<string, unknown>, done: string) => {
+      setBusyKey(s.idempotencyKey)
+      setFlash(null)
+      const r = await fetch('/api/content-vault/inbox', {
+        method: 'POST',
+        headers: { 'Content-Type': 'application/json' },
+        body: JSON.stringify({ idempotencyKey: s.idempotencyKey, ...body }),
+      })
+      const j = await r.json().catch(() => ({}))
+      setBusyKey(null)
+      setFlash(r.ok ? done : `Could not complete: ${j.error ?? r.status}`)
+      await load()
+    },
+    [load],
+  )
 
-  const subs = data?.submissions ?? []
+  // Show E-Com listings only for approval right now (Lifestyle hidden for now).
+  const subs = useMemo(
+    () => (data?.submissions ?? []).filter(s => subChannel(s) === 'ecom'),
+    [data?.submissions],
+  )
   const counts: Record<Tab, number> = {
     pending_review: subs.filter(s => s.status === 'pending_review').length,
     approved: subs.filter(s => s.status === 'approved').length,
@@ -625,13 +695,15 @@ export default function ContentVaultReview() {
   }
   const byStatus = tab === 'all' ? subs : subs.filter(s => s.status === tab)
 
-  // Practice listings: whenever nothing live is waiting (or the feed can't be read), show both
-  // E-Com and Lifestyle practice listings so the universal approval panel + full-screen approval
-  // lightbox are always ready to use. Local only.
-  const [practiceSubs] = useState<Sub[]>(() => sampleSubmissions() as unknown as Sub[])
+  // Practice listing: whenever no live E-Com listing is waiting (or the feed can't be read), show
+  // the SUOST Oversized T-Shirt E-Com set so the full-screen approval grid and lightbox are always
+  // ready to use. Local only.
+  const [practiceSubs] = useState<Sub[]>(() =>
+    (sampleSubmissions() as unknown as Sub[]).filter(s => subChannel(s) === 'ecom'),
+  )
   const showPractice = tab === 'pending_review' && counts.pending_review === 0 && (!!data || !!error)
   const [practiceRun, setPracticeRun] = useState(0)
-  const practiceDone = (key: string, what: string) => {
+  const practiceDone = useCallback((key: string, what: string) => {
     try {
       window.localStorage.removeItem(`lister:cv-slot-reviews:${key}`)
       if (key === SAMPLE_KEY || key === SAMPLE_LIFESTYLE_KEY) {
@@ -640,54 +712,245 @@ export default function ContentVaultReview() {
     } catch { /* ignore */ }
     setFlash(`Practice listing: ${what} would be sent now. Nothing was sent; the practice listing has been reset.`)
     setPracticeRun(n => n + 1)
-  }
+  }, [])
 
-  const activePool = showPractice ? practiceSubs : byStatus
-  const channelCounts: Record<ChannelFilter, number> = {
-    all: activePool.length,
-    ecom: activePool.filter(s => subChannel(s) === 'ecom').length,
-    lifestyle: activePool.filter(s => subChannel(s) === 'lifestyle').length,
-  }
-  const visibleSubs = channelFilter === 'all' ? byStatus : byStatus.filter(s => subChannel(s) === channelFilter)
-  const visiblePractice = channelFilter === 'all' ? practiceSubs : practiceSubs.filter(s => subChannel(s) === channelFilter)
+  const activePool = useMemo(() => (showPractice ? practiceSubs : byStatus), [showPractice, practiceSubs, byStatus])
+
+  const descriptors = useMemo<ListingSlotDescriptor[]>(
+    () =>
+      activePool.map(s => ({
+        idempotencyKey: s.idempotencyKey,
+        serverStatus: s.status,
+        incoming: incomingQueueSlots(s).map(q => ({ position: q.position, version: q.version })),
+        flaggedPositions: (s.reworkItems ?? []).flatMap(r => (r.position ? [r.position] : [])),
+      })),
+    [activePool],
+  )
+
+  const { reviewsByKey, countsByKey, decideMany, resetMany } = useMultiListingSlotReviews(descriptors, practiceRun)
+  const reviewer = useMemo(
+    () => ({ name: data?.you?.name || 'Final Approver', role: data?.you?.role || 'Final Approver' }),
+    [data?.you?.name, data?.you?.role],
+  )
+
+  const visibleSubs = byStatus
+  const visiblePractice = practiceSubs
+
+  // Flat list of every incoming image across the active listings for the All-Pending Full-Screen Grid.
+  const gridItems = useMemo<GridApprovalItem[]>(() => {
+    const out: GridApprovalItem[] = []
+    for (const s of activePool) {
+      const ch = subChannel(s)
+      const reviews = reviewsByKey.get(s.idempotencyKey) ?? new Map<number, SlotReview>()
+      const editable = s.status === 'pending_review'
+      for (const q of incomingQueueSlots(s)) {
+        out.push({
+          key: `${s.idempotencyKey}::${q.position}`,
+          idempotencyKey: s.idempotencyKey,
+          itemId: s.itemId,
+          position: q.position,
+          slotCode: q.slotCode,
+          src: q.src,
+          version: q.version,
+          deltaE00: q.deltaE00,
+          channel: ch,
+          sku: s.payload.product.externalSku,
+          productTitle: s.product.title,
+          colourName: s.payload.variant.colourName,
+          colourHex: s.payload.variant.colourHex,
+          review: reviews.get(q.position) ?? { status: 'in_review', history: [] },
+          editable,
+        })
+      }
+    }
+    return out
+  }, [activePool, reviewsByKey])
+
+  const pendingImageCount = useMemo(
+    () => gridItems.filter(i => i.review.status === 'in_review').length,
+    [gridItems],
+  )
+
+  const isPracticeSub = useCallback((s: Sub) => s.idempotencyKey === SAMPLE_KEY || s.idempotencyKey === SAMPLE_LIFESTYLE_KEY, [])
+
+  const triggerFinalApprove = useCallback(
+    (s: Sub) => {
+      if (isPracticeSub(s)) {
+        practiceDone(s.idempotencyKey, `Final Approval (${subChannel(s) === 'lifestyle' ? 'Lifestyle' : 'E-Com'})`)
+      } else {
+        void decideServer(s, { action: 'final_approve' }, `${s.product.title}: Final Approval granted. Listing locked as publish-ready.`)
+      }
+    },
+    [isPracticeSub, practiceDone, decideServer],
+  )
+
+  const triggerFinalRework = useCallback(
+    (s: Sub, items: ReworkItem[]) => {
+      if (isPracticeSub(s)) {
+        practiceDone(s.idempotencyKey, `a Final Rework with ${items.length} ${items.length === 1 ? 'note' : 'notes'}`)
+      } else {
+        void decideServer(
+          s,
+          { action: 'final_rework', items },
+          `${s.product.title}: Final Rework sent back to the Content Vault (${items.length} ${items.length === 1 ? 'note' : 'notes'}).`,
+        )
+      }
+    },
+    [isPracticeSub, practiceDone, decideServer],
+  )
+
+  const listingGates = useMemo<ListingGateSummary[]>(
+    () =>
+      activePool.map(s => {
+        const reviews = reviewsByKey.get(s.idempotencyKey) ?? new Map<number, SlotReview>()
+        const c = countsByKey.get(s.idempotencyKey) ?? { in_review: 0, approved: 0, rework: 0, rejected: 0, all: 0 }
+        const blocked = (s.blockers?.length ?? 0) > 0 || s.problems.length > 0
+        return {
+          idempotencyKey: s.idempotencyKey,
+          itemId: s.itemId,
+          sku: s.payload.product.externalSku,
+          colourName: s.payload.variant.colourName,
+          colourHex: s.payload.variant.colourHex,
+          channel: subChannel(s),
+          counts: c,
+          editable: s.status === 'pending_review',
+          blocked,
+          busy: busyKey === s.idempotencyKey,
+          onFinalApprove: () => triggerFinalApprove(s),
+          onFinalRework: () => triggerFinalRework(s, buildReworkItemsForSub(s, reviews)),
+        }
+      }),
+    [activePool, reviewsByKey, countsByKey, busyKey, triggerFinalApprove, triggerFinalRework],
+  )
+
+  const handleGridDecide = useCallback(
+    (targetItems: GridApprovalItem[], decision: SlotDecision, note: string): string | null => {
+      const batch = targetItems.length > 1
+      if (!note.trim()) {
+        const msg = noteRequiredMessage(decision, batch)
+        if (msg) return msg
+      }
+      decideMany(
+        targetItems.map(t => ({ idempotencyKey: t.idempotencyKey, position: t.position })),
+        decision,
+        note,
+        reviewer.name,
+        reviewer.role,
+      )
+      return null
+    },
+    [decideMany, reviewer],
+  )
+
+  const handleGridReset = useCallback(
+    (targetItems: GridApprovalItem[]) => {
+      resetMany(targetItems.map(t => ({ idempotencyKey: t.idempotencyKey, position: t.position })))
+    },
+    [resetMany],
+  )
+
+  // Active listing for the single-image full-screen lightbox opened from the landing grid.
+  const lightboxSub = gridLightbox ? activePool.find(s => s.idempotencyKey === gridLightbox.idempotencyKey) ?? null : null
+  const lightboxSlots = useMemo(() => (lightboxSub ? incomingQueueSlots(lightboxSub) : []), [lightboxSub])
+  const lightboxReviews = lightboxSub ? reviewsByKey.get(lightboxSub.idempotencyKey) ?? new Map<number, SlotReview>() : new Map<number, SlotReview>()
+  const lightboxCounts = lightboxSub
+    ? countsByKey.get(lightboxSub.idempotencyKey) ?? { in_review: 0, approved: 0, rework: 0, rejected: 0, all: 0 }
+    : { in_review: 0, approved: 0, rework: 0, rejected: 0, all: 0 }
+  const lightboxBlocked = lightboxSub ? (lightboxSub.blockers?.length ?? 0) > 0 || lightboxSub.problems.length > 0 : false
+  const lightboxCanApprove = Boolean(
+    lightboxSub &&
+      lightboxSub.status === 'pending_review' &&
+      !lightboxBlocked &&
+      busyKey !== lightboxSub.idempotencyKey &&
+      lightboxCounts.all > 0 &&
+      lightboxCounts.approved === lightboxCounts.all,
+  )
+  const lightboxReworkCount = lightboxCounts.rework + lightboxCounts.rejected
+
+  const decideForSub = useCallback(
+    (idempotencyKey: string, positions: number[], decision: SlotDecision, note: string, batch = false): string | null => {
+      if (!note.trim()) {
+        const msg = noteRequiredMessage(decision, batch)
+        if (msg) return msg
+      }
+      decideMany(
+        positions.map(position => ({ idempotencyKey, position })),
+        decision,
+        note,
+        reviewer.name,
+        reviewer.role,
+      )
+      return null
+    },
+    [decideMany, reviewer],
+  )
+
+  const resetForSub = useCallback(
+    (idempotencyKey: string, positions: number[]) => {
+      resetMany(positions.map(position => ({ idempotencyKey, position })))
+    },
+    [resetMany],
+  )
 
   return (
-    <div className="k-root mx-auto flex max-w-[1240px] flex-col gap-4 p-4 sm:p-6">
+    <div
+      className={`k-root mx-auto flex flex-col gap-4 p-4 sm:p-6 ${
+        viewMode === 'grid' ? 'w-full max-w-none' : 'max-w-[1240px]'
+      }`}
+    >
       <PageHero
         kicker="Content Vault → Lister"
         glyph="image"
         title="UI Canvas · Universal approval"
-        count={counts.pending_review || undefined}
+        count={pendingImageCount || counts.pending_review || undefined}
         text={
           <>
-            E-Com and Lifestyle listings from the Content Vault arrive here using the same universal approval mechanism. Click any image (or <b>Full screen</b>) to review full-screen with lower-side controls and live action-colored border feedback. As {data?.you?.role ?? 'Final Approver'}, grant <b>Final Approval</b> once all slots are approved, or send <b>Final Rework</b> notes back to the Vault.
+            View all pending E-Com images at once in the full-screen approval grid, multi-select to batch approve/rework/reject, or open any image full-screen with lower-side controls and action-colored border feedback.
             {data && <> Writing to: <b>{data.target.kind === 'fixture' ? 'stand-in galleries (no Shopify)' : data.target.label}</b>.</>}
           </>
         }
-        actions={<button type="button" className="k-btn" onClick={() => void load()}><RefreshCw size={15} />Refresh</button>}
+        actions={
+          <div className="flex flex-wrap items-center gap-2">
+            <span className="cva-mode" role="group" aria-label="Canvas view mode" data-testid="cv-view-switch">
+              <button
+                type="button"
+                aria-pressed={viewMode === 'grid'}
+                onClick={() => setViewMode('grid')}
+                className="inline-flex items-center gap-1"
+                data-testid="cv-view-grid"
+              >
+                <LayoutGrid size={12} />All Images Grid
+              </button>
+              <button
+                type="button"
+                aria-pressed={viewMode === 'canvas'}
+                onClick={() => { setFullScreenGrid(false); setViewMode('canvas') }}
+                className="inline-flex items-center gap-1"
+                data-testid="cv-view-canvas"
+              >
+                <PanelLeft size={12} />PDP Canvas
+              </button>
+            </span>
+            <button type="button" className="k-btn" onClick={() => void load()}><RefreshCw size={15} />Refresh</button>
+          </div>
+        }
       />
 
       <div className="flex flex-wrap items-center justify-between gap-2.5">
         <div className="k-tabs" role="tablist" aria-label="Listing status">
           {TABS.map(([id, label]) => (
-            <button key={id} type="button" role="tab" aria-selected={tab === id} className={`k-tab ${tab === id ? 'on' : ''}`} onClick={() => setTab(id)}>
-              {label} <span className="tabular-nums opacity-70">{counts[id]}</span>
-            </button>
-          ))}
-        </div>
-
-        <div className="k-tabs" role="tablist" aria-label="Channel filter" data-testid="cv-channel-tabs">
-          {CHANNEL_TABS.map(([id, label]) => (
             <button
               key={id}
               type="button"
               role="tab"
-              aria-selected={channelFilter === id}
-              className={`k-tab ${channelFilter === id ? 'on' : ''}`}
-              onClick={() => setChannelFilter(id)}
-              data-testid={`cv-channel-${id}`}
+              aria-selected={tab === id}
+              className={`k-tab ${tab === id ? 'on' : ''}`}
+              onClick={() => {
+                setTab(id)
+                setGridStatusFilter(id === 'pending_review' ? 'in_review' : 'all')
+              }}
             >
-              {label} <span className="tabular-nums opacity-70">{channelCounts[id]}</span>
+              {label} <span className="tabular-nums opacity-70">{counts[id]}</span>
             </button>
           ))}
         </div>
@@ -696,38 +959,105 @@ export default function ContentVaultReview() {
       {flash && <p className="m-0 rounded-xl border border-[var(--k-line)] bg-[var(--k-paper)] px-4 py-2 text-[13px] text-[var(--k-ink)]" role="status">{flash}</p>}
       {error && <p className="m-0 rounded-xl border border-rose-300 bg-rose-50 px-4 py-2 text-[13px] text-rose-800">{error}</p>}
       {!data && !error && <p className="text-[13px] text-[var(--k-mute)]">Loading…</p>}
-      {data && !showPractice && visibleSubs.length === 0 && (
-        <p className="rounded-[20px] border border-dashed border-[var(--k-line)] p-8 text-center text-[13.5px] text-[var(--k-mute)]">
-          {tab === 'pending_review' ? 'Nothing waiting in this channel. Listings approved in the Content Vault appear here automatically.' : 'Nothing here yet.'}
+
+      {showPractice && (
+        <p className="m-0 rounded-xl border border-amber-300 bg-amber-50 px-4 py-2 text-[13px] text-amber-900 dark:border-amber-700 dark:bg-amber-950/40 dark:text-amber-100" data-testid="cv-practice-banner">
+          <b>Practice listing (E-Com).</b> No live E-Com listing is waiting, so the sample Oversized T-Shirt E-Com set (SUOST Beige · 13 images) is loaded with the full-screen approval grid, multi-select, and full-screen reviewer. Nothing is sent to the Content Vault or Shopify. Real E-Com listings replace it as soon as they arrive.
         </p>
       )}
-      {showPractice && (
+
+      {/* DEFAULT LANDING VIEW: Full-Width / Full-Screen Pending Approval Grid with Multi-Select */}
+      {viewMode === 'grid' && (activePool.length > 0 || !!data || !!error) && (
+        <VaultApprovalGrid
+          items={gridItems}
+          statusFilter={gridStatusFilter}
+          onStatusFilter={setGridStatusFilter}
+          channelFilter="ecom"
+          showChannelFilter={false}
+          fullScreenGrid={fullScreenGrid}
+          onToggleFullScreenGrid={() => setFullScreenGrid(v => !v)}
+          onOpenImage={item => setGridLightbox({ idempotencyKey: item.idempotencyKey, position: item.position })}
+          onDecideItems={handleGridDecide}
+          onResetItems={handleGridReset}
+          listingGates={listingGates}
+          lightboxOpen={Boolean(gridLightbox)}
+        />
+      )}
+
+      {/* SECONDARY VIEW: PDP Canvas per Listing */}
+      {viewMode === 'canvas' && (
         <>
-          <p className="m-0 rounded-xl border border-amber-300 bg-amber-50 px-4 py-2 text-[13px] text-amber-900 dark:border-amber-700 dark:bg-amber-950/40 dark:text-amber-100" data-testid="cv-practice-banner">
-            <b>Practice listings (E-Com + Lifestyle).</b> No live listing is waiting, so sample Oversized T-Shirt E-Com and Lifestyle sets (SUOST Beige) are loaded with the universal approval panel and full-screen reviewer. Nothing is sent to the Content Vault or Shopify. Real listings replace them as soon as they arrive.
-          </p>
-          {visiblePractice.map(ps => (
+          {data && !showPractice && visibleSubs.length === 0 && (
+            <p className="rounded-[20px] border border-dashed border-[var(--k-line)] p-8 text-center text-[13.5px] text-[var(--k-mute)]">
+              {tab === 'pending_review' ? 'Nothing waiting in this channel. Listings approved in the Content Vault appear here automatically.' : 'Nothing here yet.'}
+            </p>
+          )}
+          {showPractice &&
+            visiblePractice.map(ps => (
+              <Canvas
+                key={`${ps.idempotencyKey}-${practiceRun}`}
+                s={ps}
+                busy={false}
+                reviews={reviewsByKey.get(ps.idempotencyKey) ?? new Map()}
+                counts={countsByKey.get(ps.idempotencyKey) ?? { in_review: 0, approved: 0, rework: 0, rejected: 0, all: 0 }}
+                onDecidePositions={(positions, d, note, batch) => decideForSub(ps.idempotencyKey, positions, d, note, batch)}
+                onResetPositions={positions => resetForSub(ps.idempotencyKey, positions)}
+                autoAdvance={autoAdvance}
+                onAutoAdvance={setAutoAdvance}
+                onFinalApprove={() => triggerFinalApprove(ps)}
+                onFinalRework={items => triggerFinalRework(ps, items)}
+              />
+            ))}
+          {visibleSubs.map(s => (
             <Canvas
-              key={`${ps.idempotencyKey}-${practiceRun}`}
-              s={ps}
-              busy={false}
-              reviewer={{ name: data?.you?.name || 'Final Approver', role: data?.you?.role || 'Final Approver' }}
-              onFinalApprove={() => practiceDone(ps.idempotencyKey, `Final Approval (${subChannel(ps) === 'lifestyle' ? 'Lifestyle' : 'E-Com'})`)}
-              onFinalRework={items => practiceDone(ps.idempotencyKey, `a Final Rework with ${items.length} ${items.length === 1 ? 'note' : 'notes'}`)}
+              key={s.idempotencyKey}
+              s={s}
+              busy={busyKey === s.idempotencyKey}
+              reviews={reviewsByKey.get(s.idempotencyKey) ?? new Map()}
+              counts={countsByKey.get(s.idempotencyKey) ?? { in_review: 0, approved: 0, rework: 0, rejected: 0, all: 0 }}
+              onDecidePositions={(positions, d, note, batch) => decideForSub(s.idempotencyKey, positions, d, note, batch)}
+              onResetPositions={positions => resetForSub(s.idempotencyKey, positions)}
+              autoAdvance={autoAdvance}
+              onAutoAdvance={setAutoAdvance}
+              onFinalApprove={() => triggerFinalApprove(s)}
+              onFinalRework={items => triggerFinalRework(s, items)}
             />
           ))}
         </>
       )}
-      {visibleSubs.map(s => (
-        <Canvas
-          key={s.idempotencyKey}
-          s={s}
-          busy={busyKey === s.idempotencyKey}
-          reviewer={{ name: data?.you?.name || 'Final Approver', role: data?.you?.role || 'Final Approver' }}
-          onFinalApprove={() => void decide(s, { action: 'final_approve' }, `${s.product.title}: Final Approval granted. Listing locked as publish-ready.`)}
-          onFinalRework={items => void decide(s, { action: 'final_rework', items }, `${s.product.title}: Final Rework sent back to the Content Vault (${items.length} ${items.length === 1 ? 'note' : 'notes'}).`)}
+
+      {/* Full-Screen Single-Image Approval Lightbox opened from Landing Grid / Full-Screen Grid */}
+      {lightboxSub && gridLightbox && (
+        <VaultApprovalLightbox
+          open
+          onClose={() => setGridLightbox(null)}
+          slots={lightboxSlots}
+          selectedPosition={gridLightbox.position}
+          onSelectPosition={pos => setGridLightbox(prev => (prev ? { ...prev, position: pos } : null))}
+          reviews={lightboxReviews}
+          counts={lightboxCounts}
+          channel={subChannel(lightboxSub)}
+          sku={lightboxSub.payload.product.externalSku}
+          productTitle={lightboxSub.product.title}
+          colourName={lightboxSub.payload.variant.colourName}
+          colourHex={lightboxSub.payload.variant.colourHex}
+          editable={lightboxSub.status === 'pending_review'}
+          autoAdvance={autoAdvance}
+          onAutoAdvance={setAutoAdvance}
+          onDecide={(pos, d, note) => decideForSub(lightboxSub.idempotencyKey, [pos], d, note, false)}
+          onReset={pos => resetForSub(lightboxSub.idempotencyKey, [pos])}
+          canFinalApprove={lightboxCanApprove}
+          finalReworkCount={lightboxReworkCount}
+          busy={busyKey === lightboxSub.idempotencyKey}
+          onFinalApprove={lightboxSub.status === 'pending_review' ? () => triggerFinalApprove(lightboxSub) : undefined}
+          onFinalRework={
+            lightboxSub.status === 'pending_review'
+              ? () => triggerFinalRework(lightboxSub, buildReworkItemsForSub(lightboxSub, lightboxReviews))
+              : undefined
+          }
+          itemId={lightboxSub.itemId}
         />
-      ))}
+      )}
     </div>
   )
 }

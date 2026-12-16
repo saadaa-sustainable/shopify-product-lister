@@ -1,7 +1,7 @@
-// Practice listings for the UI Canvas: shown when no live Content Vault listing is waiting, so the
-// universal Vault-style approval panel + full-screen approval lightbox are always ready to use for
-// BOTH E-Com and Lifestyle images. Built from SAADAA's own SUOST Unisex Oversized T-Shirt (Beige)
-// shoots (public/content-vault-sample). Nothing here is sent to the server or Shopify.
+// Practice listing for the UI Canvas: shown when no live Content Vault E-Com listing is waiting,
+// so the universal Vault-style full-screen approval grid, multi-select, and lightbox are always
+// ready to use. Built from SAADAA's own SUOST Unisex Oversized T-Shirt (Beige) E-Com shoot
+// (public/content-vault-sample). Nothing here is sent to the server or Shopify.
 
 export const SAMPLE_KEY = 'sample:SUOST:beige:practice'
 export const SAMPLE_LIFESTYLE_KEY = 'sample:SUOST:beige:lifestyle:practice'
@@ -239,6 +239,7 @@ export function sampleLifestyleSubmission() {
   }
 }
 
+// Active practice listings for approval: E-Com only for now (sampleLifestyleSubmission stays available above).
 export function sampleSubmissions() {
-  return [sampleSubmission(), sampleLifestyleSubmission()]
+  return [sampleSubmission()]
 }

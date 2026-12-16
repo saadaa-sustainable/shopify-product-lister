@@ -4,6 +4,8 @@ import {
   ACTION_FEEDBACK,
   LIFESTYLE_QUICK_NOTES,
   QUICK_NOTES,
+  countListingReviews,
+  deriveListingReviews,
   noteRequiredMessage,
   quickNotesForChannel,
   type SlotReview,
@@ -11,8 +13,8 @@ import {
 import { sampleLifestyleSubmission, sampleSubmission, sampleSubmissions } from '../sample'
 import { VaultReviewBox, type QueueSlot } from '../VaultSlotReview'
 import { VaultApprovalLightbox } from '../VaultApprovalLightbox'
+import { VaultApprovalGrid, type GridApprovalItem } from '../VaultApprovalGrid'
 
-// CSS imports in jest node environment are ignored by mocking or skipped when needed — check if jest needs stub.
 jest.mock('../vault-approvals.css', () => ({}))
 
 const SLOTS: QueueSlot[] = [
@@ -20,24 +22,24 @@ const SLOTS: QueueSlot[] = [
   { position: 3, slotCode: 'E02_FullBodyFront', src: '/content-vault-sample/03.webp', version: 1, deltaE00: 1.85 },
 ]
 
-describe('UI Canvas universal approvals (E-Com + Lifestyle)', () => {
-  it('provides both E-Com and Lifestyle SUOST oversized t-shirt practice listings with local WebP assets', () => {
-    const all = sampleSubmissions()
-    expect(all).toHaveLength(2)
+describe('UI Canvas universal approvals (E-Com active)', () => {
+  it('provides E-Com SUOST oversized t-shirt practice listing by default (and keeps lifestyle helper available)', () => {
+    const active = sampleSubmissions()
+    expect(active).toHaveLength(1)
+    expect(active[0].payload.channel).toBe('ecom')
     expect(sampleSubmission().payload.channel).toBe('ecom')
     expect(sampleSubmission().payload.product.sku).toBe('SUOST')
+    expect(sampleSubmission().payload.media.filter(m => !m.preserveExisting)).toHaveLength(13)
     expect(sampleLifestyleSubmission().payload.channel).toBe('lifestyle')
     expect(sampleLifestyleSubmission().payload.product.sku).toBe('SUOST')
     expect(sampleLifestyleSubmission().payload.media).toHaveLength(4)
-    for (const m of sampleLifestyleSubmission().payload.media) {
-      expect(m.previewUrl).toMatch(/^\/content-vault-sample\/lifestyle\/.+\.webp$/)
-    }
   })
 
   it('returns channel-appropriate quick notes and enforces note rules for rework/reject', () => {
     expect(quickNotesForChannel('ecom')).toEqual(QUICK_NOTES)
     expect(quickNotesForChannel('lifestyle')).toEqual(LIFESTYLE_QUICK_NOTES)
     expect(quickNotesForChannel('lifestyle').some(q => q.label === 'Lighting / mood')).toBe(true)
+    expect(quickNotesForChannel('all').some(q => q.label === 'Lighting / mood')).toBe(true)
 
     expect(noteRequiredMessage('approved')).toBeNull()
     expect(noteRequiredMessage('rework')).toMatch(/rework note/i)
@@ -47,12 +49,33 @@ describe('UI Canvas universal approvals (E-Com + Lifestyle)', () => {
     expect(ACTION_FEEDBACK.rejected.label).toBe('Rejected')
   })
 
+  it('derives and counts multi-listing slot reviews consistently', () => {
+    const reviews = deriveListingReviews(
+      {
+        idempotencyKey: 'sample:SUOST:beige:practice',
+        serverStatus: 'pending_review',
+        incoming: [{ position: 1, version: 1 }, { position: 3, version: 1 }],
+        flaggedPositions: [],
+      },
+      { 1: { status: 'approved', history: [] } },
+    )
+    expect(reviews.get(1)?.status).toBe('approved')
+    expect(reviews.get(3)?.status).toBe('in_review')
+    expect(countListingReviews(reviews)).toEqual({
+      in_review: 1,
+      approved: 1,
+      rework: 0,
+      rejected: 0,
+      all: 2,
+    })
+  })
+
   it('renders the full-screen trigger button in VaultReviewBox alongside slot navigation', () => {
     const html = renderToStaticMarkup(
       h(VaultReviewBox, {
         slot: SLOTS[0],
         review: { status: 'in_review', history: [] },
-        sku: 'SDJRT',
+        sku: 'SUOST',
         colourName: 'Beige',
         colourHex: '#D6C8B4',
         channel: 'lifestyle',
@@ -74,6 +97,72 @@ describe('UI Canvas universal approvals (E-Com + Lifestyle)', () => {
     expect(html).toContain('Approve')
     expect(html).toContain('Rework')
     expect(html).toContain('Reject')
+  })
+
+  it('renders VaultApprovalGrid with all pending images, multi-select checkboxes, and full-screen grid toggle', () => {
+    const gridItems: GridApprovalItem[] = [
+      {
+        key: 'ecom::1',
+        idempotencyKey: 'sample:SUOST:beige:practice',
+        itemId: 'sample-SUOST-beige',
+        position: 1,
+        slotCode: 'E01_HeroFront',
+        src: '/content-vault-sample/01.webp',
+        version: 1,
+        deltaE00: 0.72,
+        channel: 'ecom',
+        sku: 'SUOST',
+        productTitle: 'Unisex Oversized Round Neck T-Shirt (210 GSM) - Beige',
+        colourName: 'Beige',
+        colourHex: '#D6C8B4',
+        review: { status: 'in_review', history: [] },
+        editable: true,
+      },
+      {
+        key: 'life::1',
+        idempotencyKey: 'sample:SUOST:beige:lifestyle:practice',
+        itemId: 'sample-SUOST-beige-lifestyle',
+        position: 1,
+        slotCode: 'L01_DaylightHero',
+        src: '/content-vault-sample/lifestyle/01-editorial.webp',
+        version: 1,
+        deltaE00: 0.89,
+        channel: 'lifestyle',
+        sku: 'SUOST',
+        productTitle: 'Unisex Oversized Round Neck T-Shirt (210 GSM) - Beige (Lifestyle)',
+        colourName: 'Beige',
+        colourHex: '#D6C8B4',
+        review: { status: 'in_review', history: [] },
+        editable: true,
+      },
+    ]
+
+    const html = renderToStaticMarkup(
+      h(VaultApprovalGrid, {
+        items: gridItems,
+        statusFilter: 'in_review',
+        onStatusFilter: () => {},
+        channelFilter: 'ecom',
+        showChannelFilter: false,
+        fullScreenGrid: false,
+        onToggleFullScreenGrid: () => {},
+        onOpenImage: () => {},
+        onDecideItems: () => null,
+        onResetItems: () => {},
+        listingGates: [],
+      }),
+    )
+
+    expect(html).toContain('data-testid="cva-landing-grid"')
+    expect(html).toContain('data-testid="cva-grid-cards"')
+    expect(html).toContain('data-testid="cva-grid-select-mode"')
+    expect(html).toContain('data-testid="cva-grid-select-all"')
+    expect(html).toContain('data-testid="cva-grid-fullscreen-toggle"')
+    expect(html).toContain('data-testid="cva-grid-check-sample-SUOST-beige-1"')
+    expect(html).toContain('E01_HeroFront')
+    // Lifestyle image & channel switcher are excluded while E-Com-only mode is active
+    expect(html).not.toContain('L01_DaylightHero')
+    expect(html).not.toContain('cva-grid-channel-lifestyle')
   })
 
   it('renders VaultApprovalLightbox with lower-side controls and action-colored border tones', () => {
@@ -99,8 +188,8 @@ describe('UI Canvas universal approvals (E-Com + Lifestyle)', () => {
             all: 2,
           },
           channel: 'ecom',
-          sku: 'SDJRT',
-          productTitle: "Women's Relaxed Round Neck T-Shirt - Beige",
+          sku: 'SUOST',
+          productTitle: 'Unisex Oversized Round Neck T-Shirt (210 GSM) - Beige',
           colourName: 'Beige',
           colourHex: '#D6C8B4',
           editable: true,
