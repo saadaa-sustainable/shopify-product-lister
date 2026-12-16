@@ -1,5 +1,6 @@
 import type { ShopifyClient } from '@/lib/shopify-client'
 import { retryShopify5xx } from '@/lib/shopify-client'
+import { completeSales } from '@/lib/reco-score'
 
 /** Stock price drop (owner, 16 Dec 2026): "for all the product code like SDCP … set a cron that check every day and set the
  *  color price of any 2 product color with excessive stock than all other color of the product code reduce the price − ₹100".
@@ -23,21 +24,34 @@ export const MIN_UNITS = 20
 export const PRICE_FLOOR = 199
 export const MF = { namespace: 'custom', key: 'stock_drop_base' } as const
 
-export type Variant = { id: string; price: string; inventoryQuantity: number | null }
+export type Variant = { id: string; price: string; inventoryQuantity: number | null; sku?: string | null }
 export type Product = {
   id: string; title: string; handle: string; tags: string[]; productType: string | null; onlineStoreUrl: string | null
   variants: { nodes: Variant[] }
   base: { value: string } | null
   pre: { value: string } | null
+  /** net units sold in the last 90 complete IST days (ShopifyQL, same source as reco-score); set by buildPlan */
+  sold90?: number
 }
 export type Action = 'cut' | 'restore' | 'keep' | 'hand-edited'
 export type PriceChange = { id: string; from: number; to: number }
 export type DropRow = {
   code: string; productId: string; title: string; handle: string
   units: number; median: number; ratio: number; colours: number
+  sizes?: number; sizesInStock?: number; sold90?: number
   action: Action; from: number; to: number; changes: PriceChange[]; base: Record<string, number>; note?: string
 }
-export type DropPlan = { builtAt: string; styles: number; checked: number; cut: number; restore: number; keep: number; flagged: number; rows: DropRow[] }
+/** One line per live colour of every style: the clearance report (Excel export + Supabase table stock_price_drop_colours).
+ *  A colour "matches" when all three hold: high inventory (>= 1.5 x the style's median colour and 20+ units), 100% in-stock rate
+ *  (every size has stock) and low sales (sold in 90 days <= the style's median colour). top2 = the 2 matching colours with most units. */
+export type ColourRow = {
+  code: string; variantCode: string; productId: string; title: string; handle: string; colours: number
+  units: number; sizes: number; sizesInStock: number; inStockRate: number; sold90: number
+  medianUnits: number; medianSold90: number; coverDays: number | null
+  highStock: boolean; fullSizes: boolean; lowSales: boolean; match: boolean; top2: boolean
+  action: Action | 'none'; price: number
+}
+export type DropPlan = { builtAt: string; styles: number; checked: number; cut: number; restore: number; keep: number; flagged: number; matched?: number; rows: DropRow[]; report?: ColourRow[] }
 
 const SKIP = /combo|\bset\b|pick any|co-?ord|pack of|bundle|gift card/i
 const code = (tags: string[]) => tags.filter(t => t.length >= 4 && t.length <= 6 && /^S[DMU][A-Z0-9]+$/.test(t)).sort()[0] ?? null
@@ -78,18 +92,29 @@ export function planFrom(products: Product[], now = new Date()): DropPlan {
     fams.get(c)!.push(p)
   }
   const rows: DropRow[] = []
+  const report: ColourRow[] = []
   for (const [c, ps] of fams) {
-    const stock = ps.map(p => ({ p, u: units(p) }))
+    const stock = ps.map(p => {
+      const v = p.variants.nodes
+      return { p, u: units(p), sizes: v.length, inStock: v.filter(x => (x.inventoryQuantity ?? 0) > 0).length, sold: Math.max(0, p.sold90 ?? 0) }
+    })
     const med = median(stock.map(s => s.u))
-    const picked = new Set(stock.length >= MIN_COLOURS
-      ? stock.filter(s => s.u >= MIN_UNITS && s.u >= RATIO * med).sort((a, b) => b.u - a.u).slice(0, 2).map(s => s.p.id)
-      : [])
+    const medSold = median(stock.map(s => s.sold))
+    const flags = new Map(stock.map(s => {
+      const highStock = s.u >= MIN_UNITS && s.u >= RATIO * med
+      const fullSizes = s.sizes > 0 && s.inStock === s.sizes
+      const lowSales = s.sold <= medSold
+      return [s.p.id, { highStock, fullSizes, lowSales, match: stock.length >= MIN_COLOURS && highStock && fullSizes && lowSales }]
+    }))
+    const picked = new Set(stock.filter(s => flags.get(s.p.id)!.match).sort((a, b) => b.u - a.u).slice(0, 2).map(s => s.p.id))
+    const before = rows.length
     for (const { p, u } of stock) {
       const saved = savedBase(p)
       const current = Object.fromEntries(p.variants.nodes.map(v => [v.id, rupees(v.price)]))
       const base = saved ?? current
       const ratio = med > 0 ? Math.round((u / med) * 10) / 10 : 0
-      const row = { code: c, productId: p.id, title: p.title, handle: p.handle, units: u, median: med, ratio, colours: stock.length, base }
+      const st = stock.find(s => s.p.id === p.id)!
+      const row = { code: c, productId: p.id, title: p.title, handle: p.handle, units: u, median: med, ratio, colours: stock.length, base, sizes: st.sizes, sizesInStock: st.inStock, sold90: st.sold }
       if (saved) {
         // currently cut: every variant must still sit at saved − CUT, else someone changed the price by hand
         const edited = p.variants.nodes.some(v => base[v.id] == null || current[v.id] !== base[v.id] - CUT)
@@ -104,15 +129,26 @@ export function planFrom(products: Product[], now = new Date()): DropPlan {
       if (changes.some(ch => ch.to < PRICE_FLOOR)) { rows.push({ ...row, action: 'hand-edited', from: minPrice(current), to: minPrice(current), changes: [], note: `Price would drop under ₹${PRICE_FLOOR}: skipped.` }); continue }
       rows.push({ ...row, action: 'cut', from: minPrice(current), to: minPrice(current) - CUT, changes })
     }
+    const acted = new Map(rows.slice(before).map(r => [r.productId, r.action]))
+    for (const s of stock) {
+      const f = flags.get(s.p.id)!
+      const sku = s.p.variants.nodes.map(v => v.sku ?? '').find(Boolean) ?? ''
+      report.push({ code: c, variantCode: sku.split(/[_-]/)[0] || c, productId: s.p.id, title: s.p.title, handle: s.p.handle, colours: stock.length,
+        units: s.u, sizes: s.sizes, sizesInStock: s.inStock, inStockRate: s.sizes ? Math.round((s.inStock / s.sizes) * 100) : 0, sold90: s.sold,
+        medianUnits: med, medianSold90: medSold, coverDays: s.sold > 0 ? Math.round(s.u / (s.sold / 90)) : null,
+        ...f, top2: picked.has(s.p.id), action: acted.get(s.p.id) ?? 'none',
+        price: s.p.variants.nodes.length ? Math.min(...s.p.variants.nodes.map(v => rupees(v.price))) : 0 })
+    }
   }
   rows.sort((a, b) => a.code.localeCompare(b.code) || b.units - a.units)
+  report.sort((a, b) => a.code.localeCompare(b.code) || Number(b.top2) - Number(a.top2) || Number(b.match) - Number(a.match) || b.units - a.units)
   const n = (a: Action) => rows.filter(r => r.action === a).length
   return { builtAt: now.toISOString(), styles: fams.size, checked: [...fams.values()].reduce((s, ps) => s + ps.length, 0),
-    cut: n('cut'), restore: n('restore'), keep: n('keep'), flagged: n('hand-edited'), rows }
+    cut: n('cut'), restore: n('restore'), keep: n('keep'), flagged: n('hand-edited'), matched: report.filter(r => r.match).length, rows, report }
 }
 
 const PF = `id title handle tags productType onlineStoreUrl
-  variants(first: 50) { nodes { id price inventoryQuantity } }
+  variants(first: 50) { nodes { id price inventoryQuantity sku } }
   base: metafield(namespace: "${MF.namespace}", key: "${MF.key}") { value }
   pre: metafield(namespace: "custom", key: "prelaunch_price") { value }`
 
@@ -130,7 +166,10 @@ export async function readProducts(client: ShopifyClient): Promise<Product[]> {
 }
 
 export async function buildPlan(client: ShopifyClient): Promise<DropPlan> {
-  return planFrom(await readProducts(client))
+  // sales first: if the 90-day sales read is incomplete it throws, and no plan is built on half data
+  const [sold, products] = [await completeSales(client), await readProducts(client)]
+  for (const p of products) p.sold90 = sold.get(p.id.split('/').pop()!) ?? 0
+  return planFrom(products)
 }
 
 export type ApplyResult = { productId: string; code: string; title: string; handle?: string; action: Action; ok: boolean; error?: string; from: number; to: number }
@@ -192,7 +231,7 @@ export function sheetRows(plan: DropPlan, mode: string, applied?: ApplyResult[])
     [''],
     ['HOW IT WORKS'],
     ['1. Every day the job groups live products by style code (e.g. SDCP); each colour product is one row.'],
-    ['2. A style needs 3+ live colours. The top 2 colours by units get ₹100 off every size, only if each holds 1.5× the style\'s median colour and 20+ units.'],
+    ['2. A style needs 3+ live colours. A colour qualifies when all 3 hold: 1.5× the style\'s median colour and 20+ units, every size in stock, and 90-day sales at or below the style\'s median colour. The top 2 qualifying colours by units get ₹100 off every size.'],
     ['3. The price before the cut is saved on the product (custom.stock_drop_base). When a colour leaves the top 2, it goes back to that price.'],
     ['4. Compare-at (MRP) never changes. Pick Any, combos, sets, packs, bundles, A/B copies and pre-launch prices are skipped.'],
     ['5. A price changed by hand while cut is flagged, not overwritten.'],

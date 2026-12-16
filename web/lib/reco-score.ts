@@ -62,7 +62,7 @@ const good = (p: Product) => { const v = p.variants.nodes; return v.length > 0 &
 type Rank90 = Record<string, [number, number]>
 
 // ShopifyQL calendar dates use the shop timezone. Pin both ends before fetching any pages.
-async function completeSales(client: ShopifyClient) {
+export async function completeSales(client: ShopifyClient) {
   const istNow = Date.now() + 330 * 60_000
   const day = (ago: number) => new Date(istNow - ago * 86_400_000).toISOString().slice(0, 10)
   const q = `FROM sales SHOW net_items_sold GROUP BY product_id SINCE ${day(90)} UNTIL ${day(1)} LIMIT 10000`
