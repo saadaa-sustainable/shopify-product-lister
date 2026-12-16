@@ -2,19 +2,36 @@
 
 import { useState, type ReactNode } from 'react'
 import { AnimatePresence, motion } from 'framer-motion'
-import { Check, CheckCircle2, ChevronLeft, ChevronRight, Loader2, MessageSquarePlus, RotateCcw, Trash2, Undo2, XCircle } from 'lucide-react'
 import {
-  DELTA_PASS, FILTER_TABS, QUICK_NOTES, STATUS_LABEL, noteRequiredMessage,
-  type SlotDecision, type SlotFilter, type SlotReview,
+  Check,
+  CheckCircle2,
+  ChevronLeft,
+  ChevronRight,
+  Loader2,
+  Maximize2,
+  MessageSquarePlus,
+  RotateCcw,
+  Trash2,
+  Undo2,
+  XCircle,
+} from 'lucide-react'
+import {
+  DELTA_PASS,
+  FILTER_TABS,
+  STATUS_LABEL,
+  quickNotesForChannel,
+  type ApprovalChannel,
+  type SlotDecision,
+  type SlotFilter,
+  type SlotReview,
 } from './status'
 import './vault-approvals.css'
 
-// The Content Vault Admin Approval Center, rebuilt for one Lister listing:
+// The Content Vault Universal Approval Center, rebuilt for one Lister listing (E-Com or Lifestyle):
 //   VaultQueue      = status filter pills + queue rows + batch moderation bar (Vault left column)
-//   VaultReviewBox  = sticky review sheet: slot preview strip, review note, quick notes,
-//                     Approve / Rework / Reject, auto-advance, review history (Vault right column)
+//   VaultReviewBox  = sticky review sheet: slot preview strip, fullscreen trigger, review note,
+//                     channel-aware quick notes, Approve / Rework / Reject, auto-advance, review history
 //   VaultGate       = how the slot decisions turn into the Lister's Final Approval / Final Rework
-// Entrance motion follows react-bits' AnimatedList (scale + fade, staggered) via framer-motion.
 
 export interface QueueSlot {
   position: number
@@ -41,7 +58,7 @@ export function StatusPill({ status, className = '' }: { status: SlotReview['sta
 /* ───────────────────────────── Queue ───────────────────────────── */
 
 export function VaultQueue({
-  slots, reviews, counts, filter, onFilter, selected, onSelect, checked, onChecked, onBatch, editable, colourName, colourHex, itemId,
+  slots, reviews, counts, filter, onFilter, selected, onSelect, onOpenFullscreen, checked, onChecked, onBatch, editable, colourName, colourHex, channel = 'ecom', itemId,
 }: {
   slots: QueueSlot[]
   reviews: Map<number, SlotReview>
@@ -50,12 +67,14 @@ export function VaultQueue({
   onFilter: (f: SlotFilter) => void
   selected: number
   onSelect: (pos: number) => void
+  onOpenFullscreen?: (pos: number) => void
   checked: number[]
   onChecked: (next: number[]) => void
   onBatch: (decision: SlotDecision, note: string) => string | null
   editable: boolean
   colourName: string
   colourHex: string
+  channel?: ApprovalChannel
   itemId: string
 }) {
   const [batchNote, setBatchNote] = useState('')
@@ -159,6 +178,7 @@ export function VaultQueue({
                 transition={{ duration: 0.22, delay: Math.min(i, 12) * 0.022 }}
                 data-selected={isSel}
                 onClick={() => onSelect(s.position)}
+                onDoubleClick={() => onOpenFullscreen?.(s.position)}
                 className="cva-row group flex cursor-pointer items-center gap-3.5 px-3.5 py-2.5"
                 data-testid={`cva-row-${itemId}-${s.position}`}
               >
@@ -179,7 +199,7 @@ export function VaultQueue({
                       {colourName}
                     </span>
                     <span className="opacity-35">·</span>
-                    <span>Image</span>
+                    <span>{channel === 'lifestyle' ? 'Lifestyle' : 'E-Com'} Image</span>
                     {typeof s.deltaE00 === 'number' && (
                       <>
                         <span className="opacity-35">·</span>
@@ -189,17 +209,30 @@ export function VaultQueue({
                   </div>
                   {r.note && <p className="m-0 mt-1 truncate text-[12px] text-[var(--cva-label-3)]">{r.note}</p>}
                 </div>
-                {editable && (
-                  <button
-                    type="button"
-                    className="cva-check"
-                    aria-pressed={isChecked}
-                    aria-label={isChecked ? `Deselect slot ${pad(s.position)}` : `Select slot ${pad(s.position)} for batch action`}
-                    onClick={e => { e.stopPropagation(); onChecked(isChecked ? checked.filter(p => p !== s.position) : [...checked, s.position]) }}
-                  >
-                    <Check size={14} strokeWidth={2.4} />
-                  </button>
-                )}
+                <div className="flex shrink-0 items-center gap-1.5">
+                  {onOpenFullscreen && (
+                    <button
+                      type="button"
+                      className="cva-check"
+                      title={`Open slot ${pad(s.position)} full screen`}
+                      aria-label={`Open slot ${pad(s.position)} in full-screen approval`}
+                      onClick={e => { e.stopPropagation(); onOpenFullscreen(s.position) }}
+                    >
+                      <Maximize2 size={12} strokeWidth={2.2} />
+                    </button>
+                  )}
+                  {editable && (
+                    <button
+                      type="button"
+                      className="cva-check"
+                      aria-pressed={isChecked}
+                      aria-label={isChecked ? `Deselect slot ${pad(s.position)}` : `Select slot ${pad(s.position)} for batch action`}
+                      onClick={e => { e.stopPropagation(); onChecked(isChecked ? checked.filter(p => p !== s.position) : [...checked, s.position]) }}
+                    >
+                      <Check size={14} strokeWidth={2.4} />
+                    </button>
+                  )}
+                </div>
               </motion.article>
             )
           })}
@@ -212,17 +245,19 @@ export function VaultQueue({
 /* ─────────────────────────── Review box ─────────────────────────── */
 
 export function VaultReviewBox({
-  slot, review, sku, colourName, colourHex, index, total, onPrev, onNext, onDecide, onReset, autoAdvance, onAutoAdvance, editable, itemId,
+  slot, review, sku, colourName, colourHex, channel = 'ecom', index, total, onPrev, onNext, onOpenFullscreen, onDecide, onReset, autoAdvance, onAutoAdvance, editable, itemId,
 }: {
   slot?: QueueSlot
   review?: SlotReview
   sku: string
   colourName: string
   colourHex: string
+  channel?: ApprovalChannel
   index: number
   total: number
   onPrev: () => void
   onNext: () => void
+  onOpenFullscreen?: () => void
   onDecide: (decision: SlotDecision, note: string) => string | null
   onReset: () => void
   autoAdvance: boolean
@@ -232,6 +267,7 @@ export function VaultReviewBox({
 }) {
   const [note, setNote] = useState('')
   const [error, setError] = useState('')
+  const quickNotes = quickNotesForChannel(channel)
 
   if (!slot || !review) {
     return (
@@ -271,6 +307,18 @@ export function VaultReviewBox({
         <div className="flex shrink-0 items-center gap-1.5">
           <button type="button" className="cva-nav-pill" onClick={onPrev} disabled={total <= 1} aria-label="Previous slot"><ChevronLeft size={16} /></button>
           <button type="button" className="cva-nav-pill" onClick={onNext} disabled={total <= 1} aria-label="Next slot"><ChevronRight size={16} /></button>
+          {onOpenFullscreen && (
+            <button
+              type="button"
+              className="cva-nav-pill cva-btn-primary !border-transparent"
+              onClick={onOpenFullscreen}
+              title="Open full-screen approval"
+              aria-label="Open full-screen approval"
+              data-testid={`cva-open-fs-${itemId}`}
+            >
+              <Maximize2 size={13} />
+            </button>
+          )}
         </div>
       </div>
 
@@ -292,7 +340,7 @@ export function VaultReviewBox({
             <div className="flex flex-wrap items-center justify-between gap-2">
               <label htmlFor={`cva-note-${itemId}`} className="text-[12px] font-semibold">Review Note</label>
               <div className="flex flex-wrap items-center gap-1.5">
-                {QUICK_NOTES.map(q => <button key={q.label} type="button" className="cva-chip" onClick={() => appendQuick(q.text)}>{q.label}</button>)}
+                {quickNotes.map(q => <button key={q.label} type="button" className="cva-chip" onClick={() => appendQuick(q.text)}>{q.label}</button>)}
               </div>
             </div>
             <textarea

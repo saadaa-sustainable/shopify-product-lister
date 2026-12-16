@@ -1,19 +1,20 @@
 'use client'
 
-import { useCallback, useEffect, useMemo, useState } from 'react'
-import { Check, ChevronDown, ExternalLink, Loader2, Lock, MessageSquarePlus, RefreshCw, RotateCcw, Trash2 } from 'lucide-react'
+import { useCallback, useEffect, useMemo, useRef, useState } from 'react'
+import { Check, ChevronDown, ExternalLink, Loader2, Lock, Maximize2, MessageSquarePlus, RefreshCw, RotateCcw, Trash2 } from 'lucide-react'
 import PageHero from '@/components/kit/PageHero'
+import { VaultApprovalLightbox } from './vault-approvals/VaultApprovalLightbox'
 import { VaultGate, VaultQueue, VaultReviewBox, type ContentNote, type QueueSlot } from './vault-approvals/VaultSlotReview'
-import { sampleSubmission, SAMPLE_KEY } from './vault-approvals/sample'
-import { noteRequiredMessage, useSlotReviews, type SlotDecision, type SlotFilter } from './vault-approvals/status'
+import { SAMPLE_KEY, SAMPLE_LIFESTYLE_KEY, sampleSubmissions } from './vault-approvals/sample'
+import { noteRequiredMessage, useSlotReviews, type ApprovalChannel, type BorderActionTone, type SlotDecision, type SlotFilter } from './vault-approvals/status'
 
 // Stage 3 — Lister UI Canvas. Each card is one listing (style × colour = one Shopify product),
-// laid out the way the product page will look: hero, 15-slot gallery, listing content.
-// The Final Approver either grants Final Approval (images placed, listing locked publish-ready)
-// or raises a Final Rework with notes on exact slots / sections / content fields, which loops the
-// listing back to the Content Vault. All rework and iterations happen in the Vault.
+// laid out for both E-Com (15-slot PDP) and Lifestyle images using the same universal approval
+// mechanism as the Content Vault Admin Approval Center, plus Full-Screen Approval mode with
+// lower-side controls and action-colored border animations.
 
 type Status = 'pending_review' | 'approved' | 'rejected' | 'superseded'
+type ChannelFilter = 'all' | ApprovalChannel
 
 interface Media {
   position: number
@@ -41,7 +42,7 @@ interface Sub {
     media: Media[]
     approval: { approvals: Array<{ approvedBy: string; approvedAt: string }> }
     allowPartial?: boolean
-    channel?: 'ecom' | 'lifestyle'
+    channel?: ApprovalChannel
   }
   product: { id: string; handle: string; title: string }
   liveAtSubmit: Array<{ position: number; id: string; src: string }>
@@ -72,6 +73,12 @@ const TABS: Array<[Tab, string]> = [
   ['rejected', 'Final Rework'],
   ['approved', 'Final Approved'],
   ['all', 'All'],
+]
+
+const CHANNEL_TABS: Array<[ChannelFilter, string]> = [
+  ['all', 'All channels'],
+  ['ecom', '01 E-Com'],
+  ['lifestyle', '02 Lifestyle'],
 ]
 
 const STATUS_LABEL: Record<Status, string> = {
@@ -107,6 +114,7 @@ const CONTENT_FIELDS: Array<[string, string]> = [
 const fmt = (iso?: string) => (iso ? new Date(iso).toLocaleString('en-IN', { timeZone: 'Asia/Kolkata', dateStyle: 'medium', timeStyle: 'short' }) : '')
 const isRealUrl = (u?: string) => !!u && (u.startsWith('/') || (/^https?:\/\//.test(u) && !/\.test(\/|$)/.test(new URL(u).hostname + '/')))
 const pad = (n: number) => String(n).padStart(2, '0')
+const subChannel = (s: Sub): ApprovalChannel => (s.payload.channel === 'lifestyle' ? 'lifestyle' : 'ecom')
 
 function Img({ src, alt, className, fit = 'cover' }: { src?: string; alt: string; className: string; fit?: 'cover' | 'contain' }) {
   const [broken, setBroken] = useState(false)
@@ -144,7 +152,8 @@ type ReviewStyle = 'vault' | 'classic'
 const STYLE_KEY = 'lister:cv-review-style'
 
 function Canvas({ s, busy, onFinalApprove, onFinalRework, reviewer }: { s: Sub; busy: boolean; onFinalApprove: () => void; onFinalRework: (items: ReworkItem[]) => void; reviewer: { name: string; role: string } }) {
-  const lifestyle = s.payload.channel === 'lifestyle'
+  const channel: ApprovalChannel = subChannel(s)
+  const lifestyle = channel === 'lifestyle'
   const slots = useSlots(s)
   const firstIncoming = slots.find(x => x.incoming)?.position ?? 1
   const [sel, setSel] = useState(firstIncoming)
@@ -153,6 +162,11 @@ function Canvas({ s, busy, onFinalApprove, onFinalRework, reviewer }: { s: Sub; 
   const [field, setField] = useState('title')
   const [contentDraft, setContentDraft] = useState('')
   const [showAudit, setShowAudit] = useState(false)
+  const [fullscreenOpen, setFullscreenOpen] = useState(false)
+  const [stageBurst, setStageBurst] = useState<{ tone: BorderActionTone; seq: number } | null>(null)
+  const stageBurstRef = useRef<ReturnType<typeof setTimeout> | null>(null)
+  const stageSeqRef = useRef(0)
+
   const pending = s.status === 'pending_review'
   const selected = slots.find(x => x.position === sel) ?? slots[0]
   const flagged = new Map<number, string>()
@@ -160,8 +174,22 @@ function Canvas({ s, busy, onFinalApprove, onFinalRework, reviewer }: { s: Sub; 
   const blocked = (s.blockers?.length ?? 0) > 0 || s.problems.length > 0
   const p = s.payload.product
 
-  // Vault-style approvals (default): the Content Vault Admin Approval Center, per incoming slot.
-  // 'classic' keeps the original Final Rework notes panel exactly as it was.
+  useEffect(() => () => {
+    if (stageBurstRef.current) clearTimeout(stageBurstRef.current)
+  }, [])
+
+  const triggerStageBurst = useCallback((tone: BorderActionTone) => {
+    if (stageBurstRef.current) clearTimeout(stageBurstRef.current)
+    stageSeqRef.current += 1
+    setStageBurst({ tone, seq: stageSeqRef.current })
+    stageBurstRef.current = setTimeout(() => {
+      setStageBurst(null)
+      stageBurstRef.current = null
+    }, 700)
+  }, [])
+
+  // Vault-style universal approvals (default): mirrors the Content Vault Admin Approval Center
+  // for both E-Com & Lifestyle images. 'classic' keeps the original Final Rework notes panel.
   const [style, setStyle] = useState<ReviewStyle>('vault')
   useEffect(() => {
     const saved = window.localStorage.getItem(STYLE_KEY)
@@ -191,19 +219,35 @@ function Canvas({ s, busy, onFinalApprove, onFinalRework, reviewer }: { s: Sub; 
     if (stepList.length <= 1) return
     setSel(stepList[(stepIdx + d + stepList.length) % stepList.length].position)
   }
-  const decideSlots = (positions: number[], d: SlotDecision, note: string, batch = false): string | null => {
+
+  const openFullscreenAt = (pos?: number) => {
+    const targetPos = pos ?? (selected?.incoming ? selected.position : queueSlots[0]?.position)
+    if (!targetPos) return
+    setSel(targetPos)
+    setFullscreenOpen(true)
+  }
+
+  const decideSlots = (positions: number[], d: SlotDecision, note: string, opts?: { batch?: boolean; skipAutoAdvance?: boolean }): string | null => {
+    const batch = opts?.batch ?? false
     if (!note.trim()) {
       const msg = noteRequiredMessage(d, batch)
       if (msg) return msg
     }
     decide(positions, d, note, reviewer.name, reviewer.role)
+    triggerStageBurst(d)
     if (batch) setChecked([])
-    else if (autoAdvance && queueSlots.length > 1) {
+    else if (!opts?.skipAutoAdvance && autoAdvance && queueSlots.length > 1) {
       const next = queueSlots.find(q => q.position !== positions[0] && reviews.get(q.position)?.status === 'in_review')
       if (next) setSel(next.position)
     }
     return null
   }
+
+  const resetSlots = (positions: number[]) => {
+    reset(positions)
+    triggerStageBurst('reset')
+  }
+
   const sendVaultRework = () => {
     const items: ReworkItem[] = queueSlots.flatMap(q => {
       const r = reviews.get(q.position)
@@ -228,6 +272,11 @@ function Canvas({ s, busy, onFinalApprove, onFinalRework, reviewer }: { s: Sub; 
     setContentDraft('')
   }
 
+  const selectedReview = selected?.incoming ? reviews.get(selected.position) : undefined
+  const stageTone: BorderActionTone | 'in_review' = stageBurst ? stageBurst.tone : selectedReview?.status ?? 'in_review'
+  const canFinalApprove = !busy && !blocked && counts.all > 0 && counts.approved === counts.all && contentNotes.length === 0
+  const finalReworkCount = counts.rework + counts.rejected + contentNotes.length
+
   return (
     <article className="k-panel rounded-[22px] border border-[var(--k-line)] bg-[var(--k-paper)] p-4 sm:p-5" data-testid={`cv-canvas-${s.itemId}`}>
       <header className="flex flex-wrap items-start justify-between gap-3">
@@ -237,7 +286,9 @@ function Canvas({ s, busy, onFinalApprove, onFinalRework, reviewer }: { s: Sub; 
               {s.locked && <Lock size={11} className="mr-1 inline" />}
               {STATUS_LABEL[s.status]}
             </span>
-            <span className="rounded-full border border-[var(--k-line)] px-2 py-0.5 text-[11px] font-semibold text-[var(--k-ink-3)]">{lifestyle ? 'Lifestyle (test section)' : 'E-Com · 15-slot PDP'}</span>
+            <span className="rounded-full border border-[var(--k-line)] px-2 py-0.5 text-[11px] font-semibold text-[var(--k-ink-3)]">
+              {lifestyle ? '02 Lifestyle · Editorial' : '01 E-Com · 15-slot PDP'}
+            </span>
             <span className="font-mono text-[11px] text-[var(--k-mute)]">Vault {p.sku} → {p.externalSku}</span>
             <span className="cva-mode" role="group" aria-label="Review style">
               <button type="button" aria-pressed={vault} onClick={() => chooseStyle('vault')} data-testid={`cva-style-vault-${s.itemId}`}>Vault approvals</button>
@@ -258,34 +309,79 @@ function Canvas({ s, busy, onFinalApprove, onFinalRework, reviewer }: { s: Sub; 
       {s.problems.map(x => <p key={x.message} className="m-0 mt-2 text-[12.5px] text-rose-700">{x.message}</p>)}
       {s.lastError && <p className="m-0 mt-2 text-[12.5px] text-rose-700">Last Final Approval attempt failed: {s.lastError}</p>}
 
-      {/* Listing canvas: as it will look live */}
+      {/* Listing canvas: as it will look live, with action-colored animated frame + fullscreen trigger */}
       <div className="mt-4 grid gap-5 lg:grid-cols-[minmax(0,1.05fr)_minmax(0,1fr)]">
         <div className="min-w-0">
-          <div className="relative overflow-hidden rounded-2xl border border-[var(--k-line)] bg-[var(--k-bg)]">
-            <Img src={selected?.src} alt={selected?.label ?? ''} className="aspect-[3/4] w-full" fit="contain" />
-            <span className="absolute left-2 top-2 rounded-md bg-black/60 px-2 py-0.5 font-mono text-[11px] font-semibold text-white">
-              {pad(selected?.position ?? 1)} · {selected?.label}{selected?.incoming?.version ? ` · v${selected.incoming.version}` : ''}
-            </span>
-            {selected && flagged.has(selected.position) && (
-              <span className="absolute inset-x-2 bottom-2 rounded-md bg-rose-600/90 px-2 py-1 text-[12px] text-white">Rework: {flagged.get(selected.position)}</span>
-            )}
+          <div
+            key={`stage-${stageBurst?.seq ?? 'steady'}`}
+            className="cva cva-border-frame"
+            data-tone={stageTone}
+            data-burst={stageBurst ? 'true' : 'false'}
+            data-testid={`cv-stage-frame-${s.itemId}`}
+          >
+            <div
+              className={`cva-border-inner group relative bg-[var(--k-bg)] ${queueSlots.length > 0 ? 'cursor-zoom-in' : ''}`}
+              onClick={() => queueSlots.length > 0 && openFullscreenAt(selected?.incoming ? selected.position : queueSlots[0].position)}
+            >
+              <Img src={selected?.src} alt={selected?.label ?? ''} className="aspect-[3/4] w-full" fit="contain" />
+              <span className="absolute left-2.5 top-2.5 rounded-md bg-black/65 px-2 py-0.5 font-mono text-[11px] font-semibold text-white backdrop-blur-sm">
+                {pad(selected?.position ?? 1)} · {selected?.label}{selected?.incoming?.version ? ` · v${selected.incoming.version}` : ''}
+              </span>
+              {queueSlots.length > 0 && (
+                <button
+                  type="button"
+                  onClick={e => { e.stopPropagation(); openFullscreenAt(selected?.incoming ? selected.position : queueSlots[0].position) }}
+                  aria-label="Open full-screen approval"
+                  title="Open full-screen approval"
+                  className="absolute right-2.5 top-2.5 inline-flex items-center gap-1.5 rounded-full bg-black/70 px-3 py-1 text-[11.5px] font-semibold text-white backdrop-blur-sm transition hover:bg-black"
+                  data-testid={`cv-stage-fs-${s.itemId}`}
+                >
+                  <Maximize2 size={12} />
+                  <span>Full screen</span>
+                </button>
+              )}
+              {selected && flagged.has(selected.position) && (
+                <span
+                  className={`absolute inset-x-2.5 bottom-2.5 rounded-md px-2.5 py-1 text-[12px] font-medium backdrop-blur-sm ${
+                    selectedReview?.status === 'rejected'
+                      ? 'bg-red-600/92 text-white'
+                      : 'bg-amber-500/95 text-[#1c1002]'
+                  }`}
+                >
+                  {selectedReview?.status === 'rejected' ? 'Rejected' : 'Rework'}: {flagged.get(selected.position)}
+                </span>
+              )}
+            </div>
           </div>
-          <div className={`mt-2 grid gap-1.5 ${lifestyle ? 'grid-cols-6' : 'grid-cols-8 sm:grid-cols-[repeat(15,minmax(0,1fr))]'}`}>
-            {slots.map(x => (
-              <button
-                key={x.position}
-                type="button"
-                onClick={() => setSel(x.position)}
-                title={`${pad(x.position)} · ${x.label}`}
-                className={`relative overflow-hidden rounded-md border ${sel === x.position ? 'border-[var(--k-ink)] ring-2 ring-[var(--k-ink)]' : 'border-[var(--k-line)]'} ${x.keepsLive ? 'opacity-60' : ''}`}
-                data-testid={`cv-slot-${s.itemId}-${x.position}`}
-              >
-                <Img src={x.src} alt={pad(x.position)} className="aspect-[3/4] w-full" />
-                {flagged.has(x.position) && <span className="absolute right-0.5 top-0.5 h-2.5 w-2.5 rounded-full bg-rose-600 ring-2 ring-white" />}
-                {vault && !flagged.has(x.position) && reviews.get(x.position)?.status === 'approved' && <span className="cva absolute right-0.5 top-0.5 h-2.5 w-2.5 rounded-full ring-2 ring-white"><span className="cva-dot-approved block h-full w-full rounded-full" /></span>}
-                <span className="absolute inset-x-0 bottom-0 bg-black/45 text-center font-mono text-[9px] text-white">{pad(x.position)}</span>
-              </button>
-            ))}
+
+          <div className={`mt-2 grid gap-1.5 ${lifestyle ? 'grid-cols-4 sm:grid-cols-6' : 'grid-cols-8 sm:grid-cols-[repeat(15,minmax(0,1fr))]'}`}>
+            {slots.map(x => {
+              const slotStatus = vault ? reviews.get(x.position)?.status : undefined
+              const isFlagged = flagged.has(x.position)
+              return (
+                <button
+                  key={x.position}
+                  type="button"
+                  onClick={() => setSel(x.position)}
+                  onDoubleClick={() => x.incoming && openFullscreenAt(x.position)}
+                  title={`${pad(x.position)} · ${x.label}`}
+                  className={`relative overflow-hidden rounded-md border ${sel === x.position ? 'border-[var(--k-ink)] ring-2 ring-[var(--k-ink)]' : 'border-[var(--k-line)]'} ${x.keepsLive ? 'opacity-60' : ''}`}
+                  data-testid={`cv-slot-${s.itemId}-${x.position}`}
+                >
+                  <Img src={x.src} alt={pad(x.position)} className="aspect-[3/4] w-full" />
+                  {vault && slotStatus === 'approved' && (
+                    <span className="cva absolute right-0.5 top-0.5 h-2.5 w-2.5 rounded-full ring-2 ring-white"><span className="cva-dot-approved block h-full w-full rounded-full" /></span>
+                  )}
+                  {vault && slotStatus === 'rework' && (
+                    <span className="cva absolute right-0.5 top-0.5 h-2.5 w-2.5 rounded-full ring-2 ring-white"><span className="cva-dot-rework block h-full w-full rounded-full" /></span>
+                  )}
+                  {((vault && slotStatus === 'rejected') || (!vault && isFlagged)) && (
+                    <span className="cva absolute right-0.5 top-0.5 h-2.5 w-2.5 rounded-full ring-2 ring-white"><span className="cva-dot-rejected block h-full w-full rounded-full" /></span>
+                  )}
+                  <span className="absolute inset-x-0 bottom-0 bg-black/45 text-center font-mono text-[9px] text-white">{pad(x.position)}</span>
+                </button>
+              )
+            })}
           </div>
           {vault && (
             <VaultQueue
@@ -296,12 +392,14 @@ function Canvas({ s, busy, onFinalApprove, onFinalRework, reviewer }: { s: Sub; 
               onFilter={setFilter}
               selected={sel}
               onSelect={setSel}
+              onOpenFullscreen={pos => openFullscreenAt(pos)}
               checked={checked}
               onChecked={setChecked}
-              onBatch={(d, note) => decideSlots(checked, d, note, true)}
+              onBatch={(d, note) => decideSlots(checked, d, note, { batch: true })}
               editable={editable}
               colourName={s.payload.variant.colourName}
               colourHex={s.payload.variant.colourHex}
+              channel={channel}
               itemId={s.itemId}
             />
           )}
@@ -327,12 +425,14 @@ function Canvas({ s, busy, onFinalApprove, onFinalRework, reviewer }: { s: Sub; 
               sku={p.externalSku}
               colourName={s.payload.variant.colourName}
               colourHex={s.payload.variant.colourHex}
+              channel={channel}
               index={stepIdx}
               total={stepList.length}
               onPrev={() => step(-1)}
               onNext={() => step(1)}
+              onOpenFullscreen={() => openFullscreenAt(sel)}
               onDecide={(d, note) => decideSlots([sel], d, note)}
-              onReset={() => reset([sel])}
+              onReset={() => resetSlots([sel])}
               autoAdvance={autoAdvance}
               onAutoAdvance={setAutoAdvance}
               editable={editable}
@@ -447,6 +547,33 @@ function Canvas({ s, busy, onFinalApprove, onFinalRework, reviewer }: { s: Sub; 
           </div>
         </div>
       </div>
+
+      {/* Full-Screen Approval Lightbox (all buttons at lower side + action-colored border animation) */}
+      <VaultApprovalLightbox
+        open={fullscreenOpen}
+        onClose={() => setFullscreenOpen(false)}
+        slots={queueSlots}
+        selectedPosition={sel}
+        onSelectPosition={setSel}
+        reviews={reviews}
+        counts={counts}
+        channel={channel}
+        sku={p.externalSku}
+        productTitle={s.product.title}
+        colourName={s.payload.variant.colourName}
+        colourHex={s.payload.variant.colourHex}
+        editable={editable}
+        autoAdvance={autoAdvance}
+        onAutoAdvance={setAutoAdvance}
+        onDecide={(pos, d, note) => decideSlots([pos], d, note, { skipAutoAdvance: true })}
+        onReset={pos => resetSlots([pos])}
+        canFinalApprove={canFinalApprove}
+        finalReworkCount={finalReworkCount}
+        busy={busy}
+        onFinalApprove={pending ? onFinalApprove : undefined}
+        onFinalRework={pending ? sendVaultRework : undefined}
+        itemId={s.itemId}
+      />
     </article>
   )
 }
@@ -455,6 +582,7 @@ export default function ContentVaultReview() {
   const [data, setData] = useState<Data | null>(null)
   const [error, setError] = useState<string | null>(null)
   const [tab, setTab] = useState<Tab>('pending_review')
+  const [channelFilter, setChannelFilter] = useState<ChannelFilter>('all')
   const [busyKey, setBusyKey] = useState<string | null>(null)
   const [flash, setFlash] = useState<string | null>(null)
 
@@ -495,67 +623,102 @@ export default function ContentVaultReview() {
     rejected: subs.filter(s => s.status === 'rejected').length,
     all: subs.length,
   }
-  const shown = tab === 'all' ? subs : subs.filter(s => s.status === tab)
-  // Practice listing: whenever nothing live is waiting (or the feed can't be read), show a sample
-  // listing so the Vault-style approval panel is always there to see and try. Local only.
-  const [practiceSub] = useState(() => sampleSubmission() as unknown as Sub)
-  const showPractice = (tab === 'pending_review' && counts.pending_review === 0 && (!!data || !!error))
-  const practiceDone = (what: string) => {
-    try { window.localStorage.removeItem(`lister:cv-slot-reviews:${SAMPLE_KEY}`) } catch { /* ignore */ }
+  const byStatus = tab === 'all' ? subs : subs.filter(s => s.status === tab)
+
+  // Practice listings: whenever nothing live is waiting (or the feed can't be read), show both
+  // E-Com and Lifestyle practice listings so the universal approval panel + full-screen approval
+  // lightbox are always ready to use. Local only.
+  const [practiceSubs] = useState<Sub[]>(() => sampleSubmissions() as unknown as Sub[])
+  const showPractice = tab === 'pending_review' && counts.pending_review === 0 && (!!data || !!error)
+  const [practiceRun, setPracticeRun] = useState(0)
+  const practiceDone = (key: string, what: string) => {
+    try {
+      window.localStorage.removeItem(`lister:cv-slot-reviews:${key}`)
+      if (key === SAMPLE_KEY || key === SAMPLE_LIFESTYLE_KEY) {
+        window.localStorage.removeItem(`lister:cv-slot-reviews:${key}`)
+      }
+    } catch { /* ignore */ }
     setFlash(`Practice listing: ${what} would be sent now. Nothing was sent; the practice listing has been reset.`)
     setPracticeRun(n => n + 1)
   }
-  const [practiceRun, setPracticeRun] = useState(0)
+
+  const activePool = showPractice ? practiceSubs : byStatus
+  const channelCounts: Record<ChannelFilter, number> = {
+    all: activePool.length,
+    ecom: activePool.filter(s => subChannel(s) === 'ecom').length,
+    lifestyle: activePool.filter(s => subChannel(s) === 'lifestyle').length,
+  }
+  const visibleSubs = channelFilter === 'all' ? byStatus : byStatus.filter(s => subChannel(s) === channelFilter)
+  const visiblePractice = channelFilter === 'all' ? practiceSubs : practiceSubs.filter(s => subChannel(s) === channelFilter)
 
   return (
     <div className="k-root mx-auto flex max-w-[1240px] flex-col gap-4 p-4 sm:p-6">
       <PageHero
         kicker="Content Vault → Lister"
         glyph="image"
-        title="UI Canvas · Final approval"
+        title="UI Canvas · Universal approval"
         count={counts.pending_review || undefined}
         text={
           <>
-            Listings approved in the Content Vault arrive here laid out as they will look live. As {data?.you?.role ?? 'Final Approver'}, grant <b>Final Approval</b> to place
-            the images and lock the listing, or raise a <b>Final Rework</b> with notes on exact slots or content; it loops back to the Content Vault, where the fix is made, re-approved and synced back.
+            E-Com and Lifestyle listings from the Content Vault arrive here using the same universal approval mechanism. Click any image (or <b>Full screen</b>) to review full-screen with lower-side controls and live action-colored border feedback. As {data?.you?.role ?? 'Final Approver'}, grant <b>Final Approval</b> once all slots are approved, or send <b>Final Rework</b> notes back to the Vault.
             {data && <> Writing to: <b>{data.target.kind === 'fixture' ? 'stand-in galleries (no Shopify)' : data.target.label}</b>.</>}
           </>
         }
         actions={<button type="button" className="k-btn" onClick={() => void load()}><RefreshCw size={15} />Refresh</button>}
       />
 
-      <div className="k-tabs" role="tablist">
-        {TABS.map(([id, label]) => (
-          <button key={id} type="button" role="tab" aria-selected={tab === id} className={`k-tab ${tab === id ? 'on' : ''}`} onClick={() => setTab(id)}>
-            {label} <span className="tabular-nums opacity-70">{counts[id]}</span>
-          </button>
-        ))}
+      <div className="flex flex-wrap items-center justify-between gap-2.5">
+        <div className="k-tabs" role="tablist" aria-label="Listing status">
+          {TABS.map(([id, label]) => (
+            <button key={id} type="button" role="tab" aria-selected={tab === id} className={`k-tab ${tab === id ? 'on' : ''}`} onClick={() => setTab(id)}>
+              {label} <span className="tabular-nums opacity-70">{counts[id]}</span>
+            </button>
+          ))}
+        </div>
+
+        <div className="k-tabs" role="tablist" aria-label="Channel filter" data-testid="cv-channel-tabs">
+          {CHANNEL_TABS.map(([id, label]) => (
+            <button
+              key={id}
+              type="button"
+              role="tab"
+              aria-selected={channelFilter === id}
+              className={`k-tab ${channelFilter === id ? 'on' : ''}`}
+              onClick={() => setChannelFilter(id)}
+              data-testid={`cv-channel-${id}`}
+            >
+              {label} <span className="tabular-nums opacity-70">{channelCounts[id]}</span>
+            </button>
+          ))}
+        </div>
       </div>
 
       {flash && <p className="m-0 rounded-xl border border-[var(--k-line)] bg-[var(--k-paper)] px-4 py-2 text-[13px] text-[var(--k-ink)]" role="status">{flash}</p>}
       {error && <p className="m-0 rounded-xl border border-rose-300 bg-rose-50 px-4 py-2 text-[13px] text-rose-800">{error}</p>}
       {!data && !error && <p className="text-[13px] text-[var(--k-mute)]">Loading…</p>}
-      {data && shown.length === 0 && (
+      {data && !showPractice && visibleSubs.length === 0 && (
         <p className="rounded-[20px] border border-dashed border-[var(--k-line)] p-8 text-center text-[13.5px] text-[var(--k-mute)]">
-          {tab === 'pending_review' ? 'Nothing waiting. Listings approved in the Content Vault appear here automatically.' : 'Nothing here yet.'}
+          {tab === 'pending_review' ? 'Nothing waiting in this channel. Listings approved in the Content Vault appear here automatically.' : 'Nothing here yet.'}
         </p>
       )}
       {showPractice && (
         <>
           <p className="m-0 rounded-xl border border-amber-300 bg-amber-50 px-4 py-2 text-[13px] text-amber-900 dark:border-amber-700 dark:bg-amber-950/40 dark:text-amber-100" data-testid="cv-practice-banner">
-            <b>Practice listing.</b> No live listing is waiting, so here is a sample (SDJRT Beige) with the Content Vault approval panel. Try Approve, Rework and Reject per slot; nothing is sent to the Content Vault or Shopify. Real listings replace it as soon as they arrive.
+            <b>Practice listings (E-Com + Lifestyle).</b> No live listing is waiting, so sample Oversized T-Shirt E-Com and Lifestyle sets (SUOST Beige) are loaded with the universal approval panel and full-screen reviewer. Nothing is sent to the Content Vault or Shopify. Real listings replace them as soon as they arrive.
           </p>
-          <Canvas
-            key={`practice-${practiceRun}`}
-            s={practiceSub}
-            busy={false}
-            reviewer={{ name: data?.you?.name || 'Final Approver', role: data?.you?.role || 'Final Approver' }}
-            onFinalApprove={() => practiceDone('Final Approval')}
-            onFinalRework={items => practiceDone(`a Final Rework with ${items.length} ${items.length === 1 ? 'note' : 'notes'}`)}
-          />
+          {visiblePractice.map(ps => (
+            <Canvas
+              key={`${ps.idempotencyKey}-${practiceRun}`}
+              s={ps}
+              busy={false}
+              reviewer={{ name: data?.you?.name || 'Final Approver', role: data?.you?.role || 'Final Approver' }}
+              onFinalApprove={() => practiceDone(ps.idempotencyKey, `Final Approval (${subChannel(ps) === 'lifestyle' ? 'Lifestyle' : 'E-Com'})`)}
+              onFinalRework={items => practiceDone(ps.idempotencyKey, `a Final Rework with ${items.length} ${items.length === 1 ? 'note' : 'notes'}`)}
+            />
+          ))}
         </>
       )}
-      {shown.map(s => (
+      {visibleSubs.map(s => (
         <Canvas
           key={s.idempotencyKey}
           s={s}

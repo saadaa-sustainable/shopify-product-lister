@@ -3,9 +3,9 @@
 import { useCallback, useEffect, useMemo, useState } from 'react'
 
 /**
- * Vault-style slot approvals for the Lister UI Canvas.
+ * Vault-style universal approvals for the Lister UI Canvas (E-Com & Lifestyle).
  *
- * Copied (not imported) from the SAADAA Content Vault so the two apps stay separate:
+ * Mirrored (not imported) from the SAADAA Content Vault so the two apps stay separate:
  *   AssetStatus / AdminDecision / MediaReviewEntry  → src/types/vault.ts
  *   getStatusLabel / getStatusPillClasses           → src/lib/mediaResolver.ts
  *   QUICK_NOTES, "note required for rework/reject"  → src/pages/AdminPanelPage.tsx
@@ -21,6 +21,8 @@ import { useCallback, useEffect, useMemo, useState } from 'react'
 export type SlotStatus = 'in_review' | 'approved' | 'rework' | 'rejected'
 export type SlotDecision = Exclude<SlotStatus, 'in_review'>
 export type SlotFilter = SlotStatus | 'all'
+export type ApprovalChannel = 'ecom' | 'lifestyle'
+export type BorderActionTone = SlotDecision | 'reset'
 
 export interface SlotReviewEntry {
   id: string
@@ -46,6 +48,13 @@ export const STATUS_LABEL: Record<SlotStatus, string> = {
   rejected: 'Rejected',
 }
 
+export const ACTION_FEEDBACK: Record<BorderActionTone, { label: string; badge: string }> = {
+  approved: { label: 'Approved', badge: 'Approved' },
+  rework: { label: 'Rework Requested', badge: 'Rework' },
+  rejected: { label: 'Rejected', badge: 'Rejected' },
+  reset: { label: 'Reset to Pending', badge: 'Pending Review' },
+}
+
 export const FILTER_TABS: Array<{ id: SlotFilter; label: string }> = [
   { id: 'in_review', label: 'Waiting for Approval' },
   { id: 'rework', label: 'Rework' },
@@ -59,6 +68,17 @@ export const QUICK_NOTES: Array<{ label: string; text: string }> = [
   { label: 'Colour drift', text: 'Colour drifts beyond ΔE₀₀ ≤ 1.5 — recalibrate white balance to match swatch.' },
   { label: 'Reframe crop', text: 'Adjust framing and top/bottom studio margin before resubmitting.' },
 ]
+
+export const LIFESTYLE_QUICK_NOTES: Array<{ label: string; text: string }> = [
+  { label: 'Verified', text: 'Natural daylight tone, garment colour fidelity, and editorial framing verified.' },
+  { label: 'Colour drift', text: 'Garment hue shifts under ambient light — recalibrate colour to match reference swatch.' },
+  { label: 'Lighting / mood', text: 'Balance exposure and shadows so fabric texture stays crisp and natural.' },
+  { label: 'Reframe crop', text: 'Adjust subject framing and headroom for 3:4 editorial crop.' },
+]
+
+export function quickNotesForChannel(channel?: ApprovalChannel): Array<{ label: string; text: string }> {
+  return channel === 'lifestyle' ? LIFESTYLE_QUICK_NOTES : QUICK_NOTES
+}
 
 export const DELTA_PASS = 1.5
 
