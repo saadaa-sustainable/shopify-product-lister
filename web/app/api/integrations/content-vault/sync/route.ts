@@ -10,6 +10,7 @@ import { parseBatch } from '@/lib/content-vault/validate'
  *
  *   POST /api/integrations/content-vault/sync      { items: ListingPayload[] } (or one item)
  *   GET  /api/integrations/content-vault/sync?idempotencyKey=scv-…   reconcile one transfer
+ *   GET  /api/integrations/content-vault/sync?submissions=1          list recent submission decisions (for rework loopback)
  *   GET  /api/integrations/content-vault/sync?health=1               connection check
  *   GET  /api/integrations/content-vault/sync?productId=…             live gallery read-back (verification)
  *
@@ -41,6 +42,31 @@ export async function GET(req: NextRequest) {
       return await withContext(async ({ target }) =>
         NextResponse.json({ ok: true, contractVersion: CONTRACT_VERSION, target: target.kind, targetLabel: target.label, reviewMode: reviewModeFromEnv(), storage: storageMode() }),
       )
+    }
+
+    // Backend-only loopback feed: lets the Content Vault pull Final Rework / Final Approval
+    // decisions (including exact vaultAssetId items) across devices without any user redirect.
+    if (sp.get('submissions')) {
+      return await withContext(async ({ store }) => {
+        const submissions = store
+          .listSubmissions()
+          .slice(0, 100)
+          .map(s => ({
+            idempotencyKey: s.idempotencyKey,
+            itemId: s.itemId,
+            channel: s.payload.channel ?? 'ecom',
+            status: s.status,
+            submittedAt: s.submittedAt,
+            decidedAt: s.decidedAt,
+            decidedBy: s.decidedBy,
+            decidedRole: s.decidedRole,
+            note: s.note,
+            reworkItems: s.reworkItems,
+            locked: s.locked,
+            assetIds: s.payload.media.map(m => m.vaultAssetId),
+          }))
+        return NextResponse.json({ ok: true, submissions })
+      })
     }
 
     // Read-back for placement verification: the product's live gallery, in order.

@@ -443,8 +443,9 @@ export function VaultApprovalGrid({
                     disabled={g.busy}
                     onClick={g.onFinalRework}
                     className="cva-btn cva-btn-rework h-[28px] px-2.5 text-[11px]"
+                    title="Send flagged/rejected images back to Content Vault via backend pipeline"
                   >
-                    <RotateCcw size={12} />Final Rework ({sendBack})
+                    <RotateCcw size={12} />Send Rework to Vault ({sendBack})
                   </button>
                 )}
                 {canApprove && (
