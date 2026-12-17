@@ -434,6 +434,52 @@ describe('content vault: two-stage workflow (UI Canvas)', () => {
     expect(receipt.review?.status).toBe('approved')
     expect(receipt.placements.length).toBeGreaterThan(0)
   })
+
+  it('disambiguates SUOST Women / Men / Unisex products via collection and resolves Jet Black / Mocha Taupe aliases', async () => {
+    const multiTarget = {
+      kind: 'shopify-live' as const,
+      label: 'test',
+      getProduct: async () => null,
+      findByHandle: async () => null,
+      findFamily: async () => [
+        { id: '101', handle: 'women-black-oversized-t-shirt', title: 'Women Black Oversized T-shirt', tags: ['SUOST', 'Women'], colourName: 'Black', colourHex: '#1B1B1D' },
+        { id: '102', handle: 'men-black-oversized-t-shirt', title: 'Men Black Oversized T-shirt', tags: ['SUOST', 'Men'], colourName: 'Black', colourHex: '#1B1B1D' },
+        { id: '103', handle: 'unisex-black-oversized-t-shirt', title: 'Unisex Black Oversized T-shirt', tags: ['SUOST', 'Unisex'], colourName: 'Black', colourHex: '#1B1B1D' },
+        { id: '104', handle: 'women-mesa-taupe-oversized-t-shirt', title: 'Women Mesa Taupe Oversized T-shirt', tags: ['SUOST', 'Women'], colourName: 'Mesa Taupe', colourHex: '#9E8D7F' },
+      ],
+      listImages: async () => [],
+      addImage: async () => ({ id: '1', position: 1, src: '', alt: '' }),
+      setPosition: async () => {},
+      deleteImage: async () => {},
+      adminUrl: () => '',
+    }
+
+    const pWomen = payload({
+      product: { sku: 'SUOSTW', externalSku: 'SUOST', title: 'Women Oversized T-Shirt', collection: 'WOMEN' },
+      variant: { colourwayId: 'black', colourName: 'Jet Black', colourHex: '#1B1B1D' },
+    })
+    const pMen = payload({
+      product: { sku: 'SUOSTM', externalSku: 'SUOST', title: 'Men Oversized T-Shirt', collection: 'MEN' },
+      variant: { colourwayId: 'black', colourName: 'Jet Black', colourHex: '#1B1B1D' },
+    })
+    const pCouple = payload({
+      product: { sku: 'SUOSTC', externalSku: 'SUOST', title: 'Unisex Oversized T-Shirt', collection: 'UNISEX' },
+      variant: { colourwayId: 'black', colourName: 'Black', colourHex: '#1B1B1D' },
+    })
+    const pMocha = payload({
+      product: { sku: 'SUOSTW', externalSku: 'SUOST', title: 'Women Oversized T-Shirt', collection: 'WOMEN' },
+      variant: { colourwayId: 'mesa-taupe', colourName: 'Mocha Taupe', colourHex: '#9E8D7F' },
+    })
+
+    const rW = await resolveProduct(multiTarget, pWomen)
+    const rM = await resolveProduct(multiTarget, pMen)
+    const rC = await resolveProduct(multiTarget, pCouple)
+    const rMocha = await resolveProduct(multiTarget, pMocha)
+    expect(rW.ok && rW.product.id).toBe('101')
+    expect(rM.ok && rM.product.id).toBe('102')
+    expect(rC.ok && rC.product.id).toBe('103')
+    expect(rMocha.ok && rMocha.product.id).toBe('104')
+  })
 })
 
 describe('content vault: off by default on Vercel', () => {

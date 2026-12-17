@@ -216,3 +216,126 @@ export function groupItemsBySku<T extends SkuGroupableItem>(items: readonly T[])
     }
   })
 }
+
+export interface WebsitePreviewSlotInput {
+  position: number
+  slotCode: string
+  src?: string
+  altText?: string
+  version?: number
+  deltaE00?: number
+  status: SlotStatus
+}
+
+export interface WebsitePreviewPinnedInput {
+  position: number
+  src?: string
+  label?: string
+}
+
+export interface WebsitePreviewCell {
+  /** 1-based Shopify PDP gallery index (#01 → #15). */
+  position: number
+  slotCode: string
+  title: string
+  shortTitle: string
+  segmentLabel: string
+  /**
+   * 'approved' = approved Content Vault image ready for / live on website
+   * 'pinned'   = live Shopify merchandising card (#02 Model Specs, #15 Infographic) kept in place
+   * 'pending'  = incoming slot not yet approved (only emitted when includeUnapprovedGaps is true)
+   */
+  kind: 'approved' | 'pinned' | 'pending'
+  src?: string
+  altText: string
+  version?: number
+  deltaE00?: number
+  pendingStatus?: SlotStatus
+}
+
+/**
+ * Builds the exact ordered #01 → #15 website PDP gallery cells for one colourway.
+ *
+ * - Approved images are placed in their exact 1-based Shopify upload position.
+ * - Pinned Shopify merchandising slots (#02 Model Specs, #15 Infographic) are woven into their
+ *   real positions when `includePinned` is true and no approved override occupies that slot.
+ * - Unapproved incoming slots are excluded by default (reflecting only approved media), or
+ *   emitted as explicit slot-gap placeholders when `includeUnapprovedGaps` is true.
+ */
+export function buildWebsitePreviewSlots(params: {
+  slots: readonly WebsitePreviewSlotInput[]
+  pinnedSlots?: readonly WebsitePreviewPinnedInput[]
+  includePinned?: boolean
+  includeUnapprovedGaps?: boolean
+}): WebsitePreviewCell[] {
+  const { slots, pinnedSlots = [], includePinned = true, includeUnapprovedGaps = false } = params
+  const byPos = new Map<number, WebsitePreviewSlotInput>()
+  for (const s of slots) {
+    byPos.set(s.position, s)
+  }
+  const pinnedByPos = new Map<number, WebsitePreviewPinnedInput>(pinnedSlots.map(p => [p.position, p]))
+
+  const positions = new Set<number>(byPos.keys())
+  if (includePinned) {
+    for (const spec of SHOPIFY_PDP_SLOTS) {
+      if (spec.pinned) positions.add(spec.position)
+    }
+  }
+
+  const orderedPositions = Array.from(positions).sort((a, b) => a - b)
+  const cells: WebsitePreviewCell[] = []
+
+  for (const pos of orderedPositions) {
+    const incoming = byPos.get(pos)
+    const meta = getShopifySlotMeta(pos, incoming?.slotCode)
+
+    if (incoming) {
+      const normalized = normalizeSlotStatus(incoming.status)
+      if (normalized === 'approved') {
+        cells.push({
+          position: pos,
+          slotCode: incoming.slotCode || meta.slotCode,
+          title: meta.title,
+          shortTitle: meta.shortTitle,
+          segmentLabel: meta.segmentLabel,
+          kind: 'approved',
+          src: incoming.src,
+          altText: incoming.altText || meta.title,
+          version: incoming.version,
+          deltaE00: incoming.deltaE00,
+        })
+        continue
+      }
+      if (includeUnapprovedGaps) {
+        cells.push({
+          position: pos,
+          slotCode: incoming.slotCode || meta.slotCode,
+          title: meta.title,
+          shortTitle: meta.shortTitle,
+          segmentLabel: meta.segmentLabel,
+          kind: 'pending',
+          altText: incoming.altText || meta.title,
+          version: incoming.version,
+          pendingStatus: normalized,
+        })
+      }
+      continue
+    }
+
+    if (includePinned && meta.pinned) {
+      const livePinned = pinnedByPos.get(pos)
+      cells.push({
+        position: pos,
+        slotCode: meta.slotCode,
+        title: meta.title,
+        shortTitle: livePinned?.label || meta.shortTitle,
+        segmentLabel: meta.segmentLabel,
+        kind: 'pinned',
+        src: livePinned?.src,
+        altText: livePinned?.label || meta.title,
+      })
+    }
+  }
+
+  return cells
+}

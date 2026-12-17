@@ -7,6 +7,7 @@ import {
   Check,
   CheckCircle2,
   CheckSquare,
+  Globe,
   Layers,
   Loader2,
   Maximize2,
@@ -83,6 +84,7 @@ export interface ListingGateSummary {
   pinnedSlots?: PinnedSlotPreview[]
   onFinalApprove: () => void
   onFinalRework: () => void
+  onOpenWebsitePreview?: () => void
 }
 
 export interface VaultApprovalGridProps {
@@ -99,6 +101,7 @@ export interface VaultApprovalGridProps {
   onResetItems: (items: GridApprovalItem[]) => void
   listingGates: ListingGateSummary[]
   targetKind?: string
+  onOpenWebsitePreview?: (idempotencyKey?: string) => void
   /** When single-image lightbox is open above full-screen grid, suppress grid Escape handler. */
   lightboxOpen?: boolean
 }
@@ -142,6 +145,7 @@ export function VaultApprovalGrid({
   onResetItems,
   listingGates,
   targetKind,
+  onOpenWebsitePreview,
   lightboxOpen = false,
 }: VaultApprovalGridProps) {
   const [selectedKeys, setSelectedKeys] = useState<string[]>([])
@@ -646,15 +650,72 @@ export function VaultApprovalGrid({
                 ? `${statusCounts.in_review} pending · ${statusCounts.approved} approved · ${statusCounts.rework} rework · ${statusCounts.rejected} rejected across ${statusCounts.all} image(s).`
                 : 'E-Com images approved in Content Vault arrive here automatically in SKU sections.'}
             </p>
-            {statusFilter !== 'all' && statusCounts.all > 0 && (
-              <button
-                type="button"
-                className="cva-chip mt-4 !px-4 !py-1.5 !text-[12px]"
-                onClick={() => onStatusFilter('all')}
-              >
-                Show all {statusCounts.all} images
-              </button>
-            )}
+            <div className="mt-4 flex flex-wrap items-center justify-center gap-2">
+              {statusFilter === 'in_review' && statusCounts.approved > 0 && onOpenWebsitePreview && (
+                <button
+                  type="button"
+                  onClick={() => onOpenWebsitePreview()}
+                  className="inline-flex items-center gap-1.5 rounded-full bg-[var(--cva-primary-bg)] px-4 py-2 text-[12px] font-semibold text-[var(--cva-primary-ink)] transition hover:opacity-90"
+                  data-testid="cva-grid-all-done-website-preview"
+                >
+                  <Globe size={13} />
+                  <span>Open Website Preview ({statusCounts.approved} approved)</span>
+                </button>
+              )}
+              {statusFilter === 'in_review' &&
+                listingGates
+                  .filter(g => g.editable && g.counts.all > 0 && g.counts.approved === g.counts.all)
+                  .map(g => (
+                    <button
+                      key={`done-finalize-${g.idempotencyKey}`}
+                      type="button"
+                      disabled={g.busy}
+                      onClick={g.onFinalApprove}
+                      className="cva-btn cva-btn-approve h-9 px-4 text-[12px]"
+                      data-testid={`cva-grid-all-done-finalize-${g.itemId}`}
+                    >
+                      {g.busy ? (
+                        <Loader2 size={13} className="animate-spin" />
+                      ) : isLiveShopify ? (
+                        <UploadCloud size={13} />
+                      ) : (
+                        <CheckCircle2 size={13} />
+                      )}
+                      <span>
+                        {isLiveShopify
+                          ? `Final Approve & Upload ${g.sku} (${g.colourName}) to Shopify`
+                          : `Final Approval · ${g.sku} (${g.colourName})`}
+                      </span>
+                    </button>
+                  ))}
+              {statusFilter === 'in_review' &&
+                listingGates
+                  .filter(g => g.editable && g.counts.rework + g.counts.rejected > 0)
+                  .map(g => (
+                    <button
+                      key={`done-rework-${g.idempotencyKey}`}
+                      type="button"
+                      disabled={g.busy}
+                      onClick={g.onFinalRework}
+                      className="cva-btn cva-btn-rework h-9 px-4 text-[12px]"
+                      data-testid={`cva-grid-all-done-rework-${g.itemId}`}
+                    >
+                      <RotateCcw size={13} />
+                      <span>
+                        Send Rework to Vault · {g.sku} ({g.counts.rework + g.counts.rejected})
+                      </span>
+                    </button>
+                  ))}
+              {statusFilter !== 'all' && statusCounts.all > 0 && (
+                <button
+                  type="button"
+                  className="cva-chip !px-4 !py-1.5 !text-[12px]"
+                  onClick={() => onStatusFilter('all')}
+                >
+                  Show all {statusCounts.all} images
+                </button>
+              )}
+            </div>
           </div>
         ) : (
           renderedSkuSections.map(skuSection => {
@@ -677,7 +738,7 @@ export function VaultApprovalGrid({
                       </span>
                       {skuSection.vaultSku && skuSection.vaultSku !== skuSection.sku && (
                         <span className="font-mono text-[11px] text-[var(--cva-label-3)]">
-                          Vault {skuSection.vaultSku} → Shopify {skuSection.sku}
+                          Shopify {skuSection.vaultSku}
                         </span>
                       )}
                       <h3 className="m-0 truncate text-[15px] font-semibold text-[var(--cva-label)]">
@@ -751,9 +812,25 @@ export function VaultApprovalGrid({
                             </span>
                           </div>
 
-                          {gate && gate.editable && (
+                          {gate && (
                             <div className="flex flex-wrap items-center gap-2">
-                              {sendBack > 0 && (
+                              {gate.onOpenWebsitePreview && cw.counts.approved > 0 && (
+                                <button
+                                  type="button"
+                                  onClick={gate.onOpenWebsitePreview}
+                                  className={`inline-flex h-[30px] items-center gap-1.5 rounded-full border px-3 text-[11px] font-semibold transition ${
+                                    allApproved
+                                      ? 'border-emerald-500/60 bg-emerald-500/12 text-emerald-800 hover:bg-emerald-500/20 dark:text-emerald-200'
+                                      : 'border-[var(--cva-hairline)] bg-[var(--cva-surface)] text-[var(--cva-label)] hover:border-[var(--cva-accent)]'
+                                  }`}
+                                  title="Preview how approved images look on the saadaa.in product page"
+                                  data-testid={`cva-grid-website-preview-${gate.itemId}`}
+                                >
+                                  <Globe size={12} />
+                                  <span>Website Preview</span>
+                                </button>
+                              )}
+                              {gate.editable && sendBack > 0 && (
                                 <button
                                   type="button"
                                   disabled={gate.busy}

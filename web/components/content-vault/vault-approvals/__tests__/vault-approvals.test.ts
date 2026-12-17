@@ -14,7 +14,14 @@ import { sampleLifestyleSubmission, sampleSubmission, sampleSubmissions } from '
 import { VaultReviewBox, type QueueSlot } from '../VaultSlotReview'
 import { VaultApprovalLightbox } from '../VaultApprovalLightbox'
 import { VaultApprovalGrid, type GridApprovalItem } from '../VaultApprovalGrid'
-import { SHOPIFY_PDP_SLOTS, getShopifySlotMeta, groupItemsBySku, summarizeStatuses } from '../pdp-index'
+import { WebsitePreviewPanel, type WebsitePreviewListing } from '../WebsitePreviewPanel'
+import {
+  SHOPIFY_PDP_SLOTS,
+  buildWebsitePreviewSlots,
+  getShopifySlotMeta,
+  groupItemsBySku,
+  summarizeStatuses,
+} from '../pdp-index'
 
 jest.mock('../vault-approvals.css', () => ({}))
 
@@ -290,5 +297,102 @@ describe('UI Canvas universal approvals (E-Com active)', () => {
         expect(html).toContain('data-testid="cva-fs-undo-fs-item"')
       }
     }
+  })
+
+  it('builds exact #01-#15 website preview slots containing only approved images plus pinned Shopify cards', () => {
+    const slots = [
+      { position: 5, slotCode: 'E04_StudioBack', src: '/content-vault-sample/05.webp', status: 'approved' as const },
+      { position: 1, slotCode: 'E01_HeroFront', src: '/content-vault-sample/01.webp', status: 'approved' as const },
+      { position: 3, slotCode: 'E02_FullBodyFront', src: '/content-vault-sample/03.webp', status: 'in_review' as const },
+      { position: 4, slotCode: 'E03_SideProfile', src: '/content-vault-sample/04.webp', status: 'rework' as const },
+    ]
+    const approvedOnly = buildWebsitePreviewSlots({ slots, includePinned: true, includeUnapprovedGaps: false })
+    expect(approvedOnly.map(c => `${c.position}:${c.kind}`)).toEqual([
+      '1:approved',
+      '2:pinned',
+      '5:approved',
+      '15:pinned',
+    ])
+
+    const withGaps = buildWebsitePreviewSlots({ slots, includePinned: true, includeUnapprovedGaps: true })
+    expect(withGaps.map(c => `${c.position}:${c.kind}`)).toEqual([
+      '1:approved',
+      '2:pinned',
+      '3:pending',
+      '4:pending',
+      '5:approved',
+      '15:pinned',
+    ])
+  })
+
+  it('renders WebsitePreviewPanel with SKU segmentation, saadaa.in 2-col desktop grid, and direct Shopify upload CTA', () => {
+    const listings: WebsitePreviewListing[] = [
+      {
+        idempotencyKey: 'sample:SUOST:beige:practice',
+        itemId: 'sample-SUOST-beige',
+        sku: 'SUOST',
+        vaultSku: 'SUOST',
+        productTitle: 'Unisex Oversized Round Neck T-Shirt (210 GSM) - Beige',
+        handle: 'unisex-oversized-t-shirts',
+        collection: 'UNISEX',
+        fabric: '100% Organic Cotton Jersey',
+        gsm: '210 GSM',
+        colourName: 'Beige',
+        colourHex: '#D6C8B4',
+        serverStatus: 'pending_review',
+        slots: [
+          { position: 1, slotCode: 'E01_HeroFront', src: '/content-vault-sample/01.webp', status: 'approved' },
+          { position: 3, slotCode: 'E02_FullBodyFront', src: '/content-vault-sample/03.webp', status: 'approved' },
+          { position: 4, slotCode: 'E03_SideProfile', src: '/content-vault-sample/04.webp', status: 'approved' },
+        ],
+        pinnedSlots: [
+          { position: 2, label: 'Model Specs Card' },
+          { position: 15, label: 'GSM & Care Infographic' },
+        ],
+        counts: { in_review: 0, approved: 3, rework: 0, rejected: 0, all: 3 },
+        editable: true,
+        busy: false,
+        onFinalApprove: () => {},
+      },
+      {
+        idempotencyKey: 'scv-sdjrt-live',
+        itemId: 'SDJRT:beige',
+        sku: 'SDJRT',
+        vaultSku: 'SDJRT',
+        productTitle: 'Women Daily Jersey Tee - Beige',
+        colourName: 'Beige',
+        colourHex: '#D6C8B4',
+        serverStatus: 'approved',
+        slots: [{ position: 1, slotCode: 'E01_HeroFront', src: '/content-vault-sample/01.webp', status: 'approved' }],
+        pinnedSlots: [],
+        counts: { in_review: 0, approved: 1, rework: 0, rejected: 0, all: 1 },
+        editable: false,
+        busy: false,
+      },
+    ]
+
+    const html = renderToStaticMarkup(
+      h(WebsitePreviewPanel, {
+        listings,
+        focusedKey: 'sample:SUOST:beige:practice',
+        targetKind: 'shopify-live',
+      }),
+    )
+
+    expect(html).toContain('data-testid="cva-website-preview-panel"')
+    expect(html).toContain('data-testid="cva-web-sku-tab-SUOST"')
+    expect(html).toContain('data-testid="cva-web-sku-tab-SDJRT"')
+    expect(html).toContain('data-testid="cva-web-desktop-grid"')
+    expect(html).toContain('data-testid="cva-web-product-info"')
+    expect(html).toContain('data-testid="cva-web-layout-desktop"')
+    expect(html).toContain('data-testid="cva-web-layout-mobile"')
+    expect(html).toContain('data-testid="cva-web-layout-index_grid"')
+    expect(html).toContain('data-testid="cva-web-slot-1"')
+    expect(html).toContain('data-testid="cva-web-slot-2"')
+    expect(html).toContain('data-testid="cva-web-slot-3"')
+    expect(html).toContain('data-testid="cva-web-slot-4"')
+    expect(html).toContain('data-testid="cva-web-slot-15"')
+    expect(html).toContain('data-testid="cva-web-upload-shopify-sample-SUOST-beige"')
+    expect(html).toContain('Final Approve &amp; Upload to Shopify')
   })
 })

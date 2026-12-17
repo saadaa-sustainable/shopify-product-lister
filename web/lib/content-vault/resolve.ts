@@ -19,6 +19,35 @@ export type Resolution =
 export const normaliseColour = (s: string) => s.toLowerCase().replace(/[^a-z0-9]+/g, '')
 const slug = (s: string) => s.toLowerCase().replace(/[^a-z0-9]+/g, '-').replace(/^-|-$/g, '')
 
+const COLOUR_ALIASES: Record<string, string> = {
+  jetblack: 'black',
+  mochataupe: 'mesataupe',
+  offwhite: 'offwhite',
+}
+
+function canonicalColour(s: string): string {
+  const n = normaliseColour(s)
+  return COLOUR_ALIASES[n] ?? n
+}
+
+function matchesCollection(p: TargetProduct, collection?: string): boolean {
+  const c = collection?.toUpperCase()
+  if (!c) return false
+  const title = p.title.trim().toLowerCase()
+  const handle = p.handle.trim().toLowerCase()
+  const tags = p.tags.map(t => t.trim().toLowerCase())
+  if (c === 'WOMEN') return /^women\b/.test(title) || handle.startsWith('women-') || tags.includes('women')
+  if (c === 'MEN') return /^men\b/.test(title) || handle.startsWith('men-') || tags.includes('men')
+  if (c === 'UNISEX') return /^unisex\b/.test(title) || handle.startsWith('unisex-') || tags.includes('unisex')
+  return false
+}
+
+function narrowByCollection(candidates: TargetProduct[], collection?: string): TargetProduct[] {
+  if (candidates.length <= 1 || !collection) return candidates
+  const matched = candidates.filter(p => matchesCollection(p, collection))
+  return matched.length > 0 ? matched : candidates
+}
+
 function hexDistance(a: string, b: string): number {
   const pa = [1, 3, 5].map(i => parseInt(a.slice(i, i + 2), 16))
   const pb = [1, 3, 5].map(i => parseInt(b.slice(i, i + 2), 16))
@@ -43,8 +72,9 @@ export async function resolveProduct(target: MediaTarget, payload: ListingPayloa
 
   const family = await target.findFamily(familyCode)
   if (family.length) {
-    const want = normaliseColour(variant.colourName)
-    const byName = family.filter(p => normaliseColour(colourOf(p)) === want)
+    const want = canonicalColour(variant.colourName)
+    const rawByName = family.filter(p => canonicalColour(colourOf(p)) === want)
+    const byName = narrowByCollection(rawByName, product.collection)
     if (byName.length === 1) return { ok: true, product: byName[0], matchedBy: 'family_colour_name' }
     if (byName.length > 1)
       return { ok: false, error: { code: 'ambiguous_colour', field: 'variant.colourName', message: `${byName.length} ${familyCode} products are "${variant.colourName}"` } }
@@ -56,14 +86,27 @@ export async function resolveProduct(target: MediaTarget, payload: ListingPayloa
         .map(p => ({ p, d: hexDistance(hex, p.colourHex as string) }))
         .filter(x => x.d <= HEX_TOLERANCE)
         .sort((a, b) => a.d - b.d)
-      if (near.length === 1 || (near.length > 1 && near[0].d < near[1].d)) return { ok: true, product: near[0].p, matchedBy: 'family_colour_hex' }
-      if (near.length > 1)
+      if (near.length) {
+        const bestDist = near[0].d
+        const tied = near.filter(x => x.d === bestDist).map(x => x.p)
+        const narrowed = narrowByCollection(tied, product.collection)
+        if (narrowed.length === 1) return { ok: true, product: narrowed[0], matchedBy: 'family_colour_hex' }
         return { ok: false, error: { code: 'ambiguous_colour', field: 'variant.colourHex', message: `Several ${familyCode} products match ${hex}` } }
+      }
     }
   }
 
   if (product.shopifyHandle) {
-    for (const h of [`${product.shopifyHandle}-${slug(variant.colourName)}`, product.shopifyHandle]) {
+    const cSlug = slug(variant.colourName)
+    const genderSlug = product.collection ? product.collection.toLowerCase() : ''
+    const candidates = [
+      `${product.shopifyHandle}-${cSlug}`,
+      ...(genderSlug && product.shopifyHandle.startsWith(`${genderSlug}-`)
+        ? [`${genderSlug}-${cSlug}-${product.shopifyHandle.slice(genderSlug.length + 1)}`]
+        : []),
+      product.shopifyHandle,
+    ]
+    for (const h of candidates) {
       const p = await target.findByHandle(h)
       if (p) return { ok: true, product: p, matchedBy: 'handle' }
     }

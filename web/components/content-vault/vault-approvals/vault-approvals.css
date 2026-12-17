@@ -664,6 +664,15 @@ html.dark .cva-grid-select-btn[aria-pressed='true'] {
 .cva-grid-bulk-dock .cva-btn-rework { background: #f59e0b; color: #1c1002; }
 .cva-grid-bulk-dock .cva-btn-reject { background: #ef4444; color: #ffffff; }
 
+/* Website PDP Preview Panel (saadaa.in 2-column desktop & swipe mobile) */
+.cva-web-mobile-track {
+  scrollbar-width: none;
+  -ms-overflow-style: none;
+}
+.cva-web-mobile-track::-webkit-scrollbar {
+  display: none;
+}
+
 @media (prefers-reduced-motion: reduce) {
   .cva-border-frame,
   .cva-border-frame[data-burst='true'],
