@@ -148,6 +148,11 @@ export function TagOverview({ label, codeChip, kindTitle, groups, loading = fals
                           <p className="text-[11px] text-[var(--k-mute-2)]">
                             {g.colors} colors · {g.variants} SKUs{price(g) ? ` · ${price(g)}` : ''}
                           </p>
+                          {g.items.some(it => it.discontinued) && (
+                            <p className="mt-0.5 text-[11px] font-semibold text-[var(--k-rust)]">
+                              {g.items.every(it => it.discontinued) ? 'Discontinued' : `${g.items.filter(it => it.discontinued).length} of ${g.items.length} discontinued`}
+                            </p>
+                          )}
                         </button>
                       )
                     })}
@@ -175,6 +180,7 @@ export function TagOverview({ label, codeChip, kindTitle, groups, loading = fals
                                 {it.color ? `${it.color} · ` : ''}{it.price != null ? `₹${it.price}` : ''}
                                 {it.productUrl && <ExternalLink size={8} className="ml-1 inline text-[var(--k-mute-2)]" aria-hidden />}
                               </p>
+                              {it.discontinued && <p className="mt-0.5 text-[11px] font-semibold text-[var(--k-rust)]">Discontinued</p>}
                               {sizes.length > 0 && (
                                 <div className="mt-1.5 flex flex-wrap gap-1 border-t border-[var(--k-line-4)] pt-1.5">
                                   {sizes.map(s => {

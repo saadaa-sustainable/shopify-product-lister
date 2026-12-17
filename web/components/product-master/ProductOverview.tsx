@@ -8,6 +8,8 @@ import { FAMILY_TAG_RE } from '@/lib/family-variants'
 import { cdnImg } from '@/lib/cdn'
 import { fetchLiveInventory } from './api'
 import { FamilyStrip } from './FamilyStrip'
+import { DiscontinueButton, type DiscontinueRequest } from './Discontinue'
+import { Status } from '@/components/kit'
 
 /**
  * "Sync colour list" — rewrites custom.product_variants on every live product
@@ -73,6 +75,10 @@ interface ProductOverviewProps {
   onClose: () => void
   /** Taxonomy codes of this product code (master category, sub category, fabric, fit). */
   tax?: { label: string; code: string | null; value: string | null }[]
+  /** Sohan, Devesh and the founders: shows Discontinue and Revert, for the whole code and per colour. */
+  canDiscontinue?: boolean
+  /** Opens the confirm popup (owned by the board, so it sits above this overlay). */
+  onDiscontinue?: (request: DiscontinueRequest) => void
 }
 
 /**
@@ -81,7 +87,7 @@ interface ProductOverviewProps {
  * fetched LIVE from Shopify on open; the synced copy shows until (or if) the
  * live numbers arrive. Clicking a card opens the live product page.
  */
-export function ProductOverview({ baseSku, productType, items, loading = false, images, colors, onClose, tax }: ProductOverviewProps) {
+export function ProductOverview({ baseSku, productType, items, loading = false, images, colors, onClose, tax, canDiscontinue = false, onDiscontinue }: ProductOverviewProps) {
   // Live SKU → qty from Shopify; null = still loading / failed (stored values shown).
   const [live, setLive] = useState<Record<string, number> | null>(null)
 
@@ -95,6 +101,22 @@ export function ProductOverview({ baseSku, productType, items, loading = false, 
 
   const qtyOf = (s: OverviewSize) => live?.[s.sku] ?? s.qty
 
+  // Whole-code actions follow what the colours show: Revert appears once any colour is discontinued.
+  const act = canDiscontinue && onDiscontinue ? onDiscontinue : null
+  const tagged = items.filter(it => it.discontinued).length
+  const codeLabel = `${productType || 'Product'}, all colours`
+  const actions = (
+    <>
+      {act && items.length > 0 && tagged < items.length && (
+        <DiscontinueButton action="discontinue" onClick={() => act({ action: 'discontinue', level: 'code', code: baseSku, label: codeLabel })}>Discontinue all</DiscontinueButton>
+      )}
+      {act && tagged > 0 && (
+        <DiscontinueButton action="revert" onClick={() => act({ action: 'revert', level: 'code', code: baseSku, label: codeLabel })}>Revert all</DiscontinueButton>
+      )}
+      <SyncFamilyButton code={baseSku} count={items.length} />
+    </>
+  )
+
   return (
     <div
       data-modal-overlay
@@ -102,25 +124,29 @@ export function ProductOverview({ baseSku, productType, items, loading = false, 
       onClick={e => { if (e.target === e.currentTarget) onClose() }}
     >
       <div role="dialog" aria-modal="true" aria-label={`${baseSku} overview`} className="flex max-h-[88vh] w-full max-w-3xl flex-col overflow-hidden rounded-[22px] border border-[var(--k-line)] bg-[var(--k-paper)] text-[var(--k-ink)] shadow-xl">
-        <div className="flex items-start justify-between gap-3 border-b border-[var(--k-line-2)] bg-[var(--k-cream-2)] px-5 py-4">
-          <div className="min-w-0">
-            <span className="k-cap">Product overview</span>
-            <p className="mt-1 flex flex-wrap items-center gap-2 text-[18px] font-semibold leading-tight">
-              <code className="k-id">{baseSku}</code> <span>{productType}</span>
-            </p>
-            <p className="mt-1 text-[12px] text-[var(--k-mute)]">
-              {items.length} product{items.length === 1 ? '' : 's'} — click a card to open the live product page ·{' '}
-              <span className={live ? 'text-[var(--k-green)] font-semibold' : ''}>
-                {live ? 'inventory live from Shopify' : 'inventory from last sync…'}
-              </span>
-            </p>
+        {/* Phone: the actions drop to their own row so the title keeps its width. */}
+        <div className="flex flex-col gap-3 border-b border-[var(--k-line-2)] bg-[var(--k-cream-2)] px-5 py-4">
+          <div className="flex items-start justify-between gap-3">
+            <div className="min-w-0">
+              <span className="k-cap">Product overview</span>
+              <p className="mt-1 flex flex-wrap items-center gap-2 text-[18px] font-semibold leading-tight">
+                <code className="k-id">{baseSku}</code> <span>{productType}</span>
+              </p>
+              <p className="mt-1 text-[12px] text-[var(--k-mute)]">
+                {items.length} product{items.length === 1 ? '' : 's'} — click a card to open the live product page ·{' '}
+                <span className={live ? 'text-[var(--k-green)] font-semibold' : ''}>
+                  {live ? 'inventory live from Shopify' : 'inventory from last sync…'}
+                </span>
+              </p>
+            </div>
+            <div className="flex shrink-0 items-center gap-2">
+              <div className="hidden items-center gap-2 sm:flex">{actions}</div>
+              <button type="button" onClick={onClose} className="k-icon-btn" aria-label="Close">
+                <X size={16} />
+              </button>
+            </div>
           </div>
-          <div className="flex shrink-0 items-center gap-2">
-            <SyncFamilyButton code={baseSku} count={items.length} />
-            <button type="button" onClick={onClose} className="k-icon-btn" aria-label="Close">
-              <X size={16} />
-            </button>
-          </div>
+          <div className="flex flex-wrap items-center gap-2 sm:hidden">{actions}</div>
         </div>
         {tax && (
           <div className="grid grid-cols-2 gap-2.5 border-b border-[var(--k-line-2)] px-5 py-3.5 sm:grid-cols-4">
@@ -177,12 +203,23 @@ export function ProductOverview({ baseSku, productType, items, loading = false, 
                   )}
                 </>
               )
-              return it.productUrl ? (
-                <a key={it.key} href={it.productUrl} target="_blank" rel="noreferrer" className="k-card k-hl group block p-3">
-                  {card}
-                </a>
-              ) : (
-                <div key={it.key} className="k-card p-3 opacity-80">{card}</div>
+              // The colour's own action sits outside the link, so a click on it never opens the product page.
+              const foot = (it.discontinued || (act && it.productId)) && (
+                <div className="mh-dfoot mh-dfoot--col">
+                  {it.discontinued && <Status tone="bad">Discontinued</Status>}
+                  {act && it.productId && (
+                    <DiscontinueButton action={it.discontinued ? 'revert' : 'discontinue'}
+                      onClick={() => act({ action: it.discontinued ? 'revert' : 'discontinue', level: 'colour', code: baseSku, productId: it.productId!, label: it.title })}>
+                      {it.discontinued ? 'Revert' : 'Discontinue'}
+                    </DiscontinueButton>
+                  )}
+                </div>
+              )
+              return (
+                <div key={it.key} className={`k-card k-hl flex flex-col p-3 ${it.productUrl ? '' : 'opacity-80'}`}>
+                  {it.productUrl ? <a href={it.productUrl} target="_blank" rel="noreferrer" className="group mb-2.5 block">{card}</a> : <div className="mb-2.5">{card}</div>}
+                  {foot}
+                </div>
               )
             })}
           </div>

@@ -38,6 +38,8 @@ export interface ProductMasterRow {
   shopify_product_id: string | null
   shopify_variant_id: string | null
   tags: string[] | null
+  /** Generated from tags in the DAM database: 'discontinued' | 'continuing' (absent before that migration). */
+  discontinue_status?: string | null
   is_active: boolean
   created_at: string | null
   updated_at: string | null
@@ -130,6 +132,10 @@ export interface OverviewItem {
   imageUrl: string | null
   productUrl: string | null
   sizes: OverviewSize[]
+  /** Shopify product gid — what a colour-level Discontinue acts on. */
+  productId: string | null
+  /** Carries the `discontinued` tag in Shopify; undefined when that could not be read. */
+  discontinued?: boolean
 }
 
 /** One product code carrying a taxonomy value — a card in the tag-wise Overview. */
@@ -205,6 +211,7 @@ export function overviewItems(rows: ProductMasterRow[]): OverviewItem[] {
       imageUrl: row.image_url,
       productUrl: row.product_url,
       sizes: [size],
+      productId: row.shopify_product_id,
     })
   }
   return [...items.values()].sort((a, b) => a.title.localeCompare(b.title))
@@ -259,6 +266,7 @@ export function taxonomyOverviewGroups(rows: ProductMasterRow[]): TagOverviewGro
         imageUrl: row.image_url,
         productUrl: row.product_url,
         sizes: [size],
+        productId: row.shopify_product_id,
       })
     } else {
       group.items.find(item => item.key === itemKey)?.sizes.push(size)

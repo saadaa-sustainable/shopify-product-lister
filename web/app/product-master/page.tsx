@@ -6,6 +6,8 @@ import { MasterHubTabs } from '@/components/product-master/MasterHubTabs'
 import { MASTER_HUB_HERO } from '@/components/product-master/hero'
 import { PageHero } from '@/components/kit'
 import { fetchFamilyImages } from '@/lib/product-master-data'
+import { loadDiscontinueState } from '@/lib/discontinue-data'
+import { canDiscontinue } from '@/lib/discontinue'
 import { loadMasterHub } from './data'
 
 export const dynamic = 'force-dynamic'
@@ -23,9 +25,11 @@ export default async function ProductMasterPage() {
 
   try {
     // Photos are decoration: a failed read shows placeholders, never an error page.
-    const [{ families, taxonomyCounts, taxonomy }, images] = await Promise.all([
+    // Discontinued state is read live from Shopify; if that fails the board still opens (badges off, a line says so).
+    const [{ families, taxonomyCounts, taxonomy }, images, discontinued] = await Promise.all([
       loadMasterHub(),
       fetchFamilyImages().catch(() => ({} as Record<string, string[]>)),
+      loadDiscontinueState().catch(() => null),
     ])
     return (
       <MasterHubTabs
@@ -33,6 +37,8 @@ export default async function ProductMasterPage() {
         taxonomyCounts={taxonomyCounts}
         taxonomy={taxonomy}
         images={images}
+        discontinued={discontinued}
+        canDiscontinue={canDiscontinue(user)}
         canManageTaxonomy={canManageTaxonomy}
         tools={tools}
       />

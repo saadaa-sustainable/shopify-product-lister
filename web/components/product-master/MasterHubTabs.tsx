@@ -13,6 +13,7 @@ import { ErrorPortal } from './ErrorPortal'
 import { ProductMasterDashboard } from './ProductMasterDashboard'
 import { TaxonomyBoard } from './TaxonomyBoard'
 import { MASTER_HUB_HERO } from './hero'
+import type { CodeState } from '@/lib/discontinue'
 
 interface MasterHubTabsProps {
   families: ProductMasterFamilyRow[]
@@ -20,6 +21,10 @@ interface MasterHubTabsProps {
   taxonomy: TaxonomyRow[]
   /** Product code → colour photos for the product board. */
   images?: Record<string, string[]>
+  /** Product code → discontinued colours; null when Shopify could not be read. */
+  discontinued?: Record<string, CodeState> | null
+  /** Sohan, Devesh and the founders only (lib/discontinue canDiscontinue). */
+  canDiscontinue?: boolean
   canManageTaxonomy: boolean
   /** History + Know more, rendered by the server page into the hero actions. */
   tools?: ReactNode
@@ -28,7 +33,7 @@ interface MasterHubTabsProps {
 type MappedKey = 'working_sub_mapped' | 'working_fabric_mapped' | 'working_fit_mapped'
 
 /** Master Hub: hero + coverage strip, then the product board, one master per dimension, Error Portal. */
-export function MasterHubTabs({ families, taxonomyCounts, taxonomy, images = {}, canManageTaxonomy, tools }: MasterHubTabsProps) {
+export function MasterHubTabs({ families, taxonomyCounts, taxonomy, images = {}, discontinued = null, canDiscontinue = false, canManageTaxonomy, tools }: MasterHubTabsProps) {
   const [tab, setTab] = useState<MasterTab>('products')
   const [drill, setDrill] = useState<DrillSpec | null>(null)
 
@@ -145,7 +150,7 @@ export function MasterHubTabs({ families, taxonomyCounts, taxonomy, images = {},
       </nav>
 
       <div>
-        {tab === 'products' && <ProductMasterDashboard families={families} taxonomy={taxonomy} images={images} />}
+        {tab === 'products' && <ProductMasterDashboard families={families} taxonomy={taxonomy} images={images} discontinued={discontinued} canDiscontinue={canDiscontinue} />}
         {DIMENSION_TABS.map(d =>
           tab === d.kind ? (
             <TaxonomyBoard

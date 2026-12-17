@@ -50,6 +50,14 @@ export function KnowMoreButton() {
           <li><strong>Overview</strong> · on a product card/row it opens every product in that code — featured image, title, price and the <strong>per-size stock</strong> (fetched live from Shopify when the overlay opens; the synced copy shows until it arrives, red chip = out of stock). On a <strong>taxonomy value</strong> it&apos;s tag-wise: every product <em>code</em> carrying that tag.</li>
         </Section>
 
+        <Section tag="Discontinue">
+          <li><strong>What it does</strong> · adds the Shopify tag <Code>discontinued</Code> to the product. The tag only marks it: nothing is hidden, unpublished or repriced. <strong>Revert</strong> removes the tag again.</li>
+          <li><strong>Two levels</strong> · the button on a product-code card or row takes <strong>every colour</strong> of that code (archived ones too). The button on a colour inside Overview takes <strong>that colour only</strong>.</li>
+          <li><strong>Always confirmed</strong> · every button first shows the exact products it will change; only the button in that popup writes to Shopify. For now only Sohan, Devesh and the founders see the buttons; everyone else sees the badges.</li>
+          <li><strong>Discontinue list</strong> · the <Code>DISCONTINUE</Code> tab of the FY26-27 Production Sheet checked against Shopify, line by line: to tag, already tagged, awaiting approval (Final Approval not ticked — never tagged), not in Shopify. Every approved line can be tagged in one go.</li>
+          <li><strong>Who and when</strong> · each run is in <strong>History</strong> (top of this page) and in the Master Change Log sheet.</li>
+        </Section>
+
         <Section tag="Master tabs (the taxonomy hub)">
           <li><strong>One tab per dimension</strong> · Sub Category / Fabric / Size Focused / Master Category — each with <strong>Cards, Rows and Kanban</strong> views. Adding a value needs a name, a code and a <strong>reason</strong>; it appears immediately in both apps. The hub is visible to uploaders; <strong>adding and deactivating stays with admins</strong>.</li>
           <li><strong>Delete never deletes</strong> · removing a value deactivates it (with a mandatory reason, both stored with the actor). Dropdowns lose the option; tag generation stops using it; re-adding the same name reactivates it.</li>
@@ -59,7 +67,7 @@ export function KnowMoreButton() {
 
         <p className="mt-5 rounded-[10px] border border-[var(--info-mid)]/40 bg-[var(--info-bg)] px-3.5 py-3 text-[13px] leading-relaxed text-[var(--info-text)]">
           Fixing a product&apos;s mapping = fix the tag in Shopify; the DAM&apos;s next sync updates this view automatically.
-          Product data is never edited here — Shopify is the source of truth. The taxonomy (the code lists) IS edited here, by admins.
+          Product data is never edited here (the Discontinue tag is the one exception) — Shopify is the source of truth. The taxonomy (the code lists) IS edited here, by admins.
         </p>
       </Modal>
     </>
