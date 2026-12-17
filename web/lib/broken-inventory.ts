@@ -69,12 +69,12 @@ async function scan(client: ShopifyClient): Promise<ScanProduct[]> {
   }
 }
 
-/** tagsAdd / tagsRemove of BROKEN_TAG, ~20 aliased mutations a request. Returns userError messages. */
-async function retag(client: ShopifyClient, op: 'tagsAdd' | 'tagsRemove', ids: string[]): Promise<string[]> {
+/** tagsAdd / tagsRemove of one tag (BROKEN_TAG unless given), ~20 aliased mutations a request. Returns userError messages. */
+export async function retag(client: ShopifyClient, op: 'tagsAdd' | 'tagsRemove', ids: string[], tag: string = BROKEN_TAG): Promise<string[]> {
   const errors: string[] = []
   for (let i = 0; i < ids.length; i += TAG_BATCH) {
     const chunk = ids.slice(i, i + TAG_BATCH)
-    const body = chunk.map((id, j) => `m${j}: ${op}(id: ${JSON.stringify(id)}, tags: [${JSON.stringify(BROKEN_TAG)}]) { userErrors { message } }`).join('\n')
+    const body = chunk.map((id, j) => `m${j}: ${op}(id: ${JSON.stringify(id)}, tags: [${JSON.stringify(tag)}]) { userErrors { message } }`).join('\n')
     const d = await client.graphql<Record<string, { userErrors: { message: string }[] } | null>>(`mutation {\n${body}\n}`)
     chunk.forEach((id, j) => { for (const e of d[`m${j}`]?.userErrors ?? []) errors.push(`${op} ${id}: ${e.message}`) })
   }
