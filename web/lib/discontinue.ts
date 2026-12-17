@@ -19,6 +19,24 @@ export const DISCONTINUED_TAG = 'discontinued'
 export type DiscontinueAction = 'discontinue' | 'revert'
 
 /**
+ * A step that must answer within `ms`, or fail with a sentence the popup can show. None of the
+ * outbound calls here (Google Sheets, Shopify, Supabase) has a timeout of its own: on 17 Dec 2026
+ * one stalled and the first live run sat until the platform killed it at 60 s, having written nothing.
+ * The call itself is not cancelled; whatever it did is read back from Shopify by the next check.
+ */
+export async function within<T>(what: string, ms: number, work: Promise<T>): Promise<T> {
+  let timer: ReturnType<typeof setTimeout> | undefined
+  const stall = new Promise<never>((_, reject) => {
+    timer = setTimeout(() => reject(new Error(`${what} did not answer in ${Math.round(ms / 1000)} seconds. Check again: anything already done is skipped.`)), ms)
+  })
+  try {
+    return await Promise.race([work, stall])
+  } finally {
+    clearTimeout(timer)
+  }
+}
+
+/**
  * Who may discontinue or revert (owner, 17 Dec 2026: "for now only Sohan, Devesh and founders").
  * Sohan Rawat, Devesh Bhargava, and the founders Mahesh Tekwani and Akshay Shivpuri (the "AK / MT"
  * who give Final Approval on the Production Sheet). Matched on the signed-in email, not the role:

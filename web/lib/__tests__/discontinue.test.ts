@@ -2,7 +2,7 @@ import type { ShopifyClient } from '@/lib/shopify-client'
 import { classifyAction } from '@/lib/change-log'
 import { isSiteChange, styleCodesOf, typeOf } from '@/lib/master-change-log'
 import {
-  DISCONTINUED_TAG, DISCONTINUE_EMAILS, applyDiscontinue, canDiscontinue, discontinueStatus, productTags, codeVerdict, discontinueByCode, familyProducts, fetchDiscontinuedIds, matchSheet,
+  DISCONTINUED_TAG, DISCONTINUE_EMAILS, applyDiscontinue, canDiscontinue, discontinueStatus, productTags, within, codeVerdict, discontinueByCode, familyProducts, fetchDiscontinuedIds, matchSheet,
   parseDiscontinueSheet, planDiscontinue, planLines, scopeProducts, sheetExtras, sheetTargets, taggedAmong, type WarehouseRow,
 } from '@/lib/discontinue'
 
@@ -215,5 +215,18 @@ describe('product_master.discontinue_status', () => {
     const tags = await productTags(client, [gid(1), gid(2), gid(3)])
     expect([...tags.keys()]).toEqual([gid(1), gid(2)])
     expect(tags.get(gid(1))).toEqual(['SDCP', 'discontinued'])
+  })
+})
+
+describe('within', () => {
+  it('hands back the answer of a step that finishes in time', async () => {
+    await expect(within('Shopify', 1000, Promise.resolve(7))).resolves.toBe(7)
+  })
+  it('fails a stalled step with a sentence instead of waiting for the platform to kill the request', async () => {
+    const never = new Promise<number>(() => {})
+    await expect(within('The Production Sheet', 20, never)).rejects.toThrow('The Production Sheet did not answer in 0 seconds. Check again: anything already done is skipped.')
+  })
+  it('passes the step\'s own error through', async () => {
+    await expect(within('Shopify', 1000, Promise.reject(new Error('GraphQL HTTP 502')))).rejects.toThrow('GraphQL HTTP 502')
   })
 })
