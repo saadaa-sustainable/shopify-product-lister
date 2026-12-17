@@ -22,10 +22,17 @@ interface Plan {
 }
 interface Result extends Plan { written: number; errors: string[]; states: Record<string, CodeState> }
 
+/** A failure with no message of its own (the platform answered, not the route), said in plain words. */
+const plainFailure = (status: number) =>
+  status === 504 || status === 502 || status === 503
+    ? 'The server stopped before it finished. Check again: the list shows what is still left, and anything already tagged is skipped.'
+    : status === 401 ? 'You are signed out. Sign in again, then check again.'
+    : `The server answered with an error (${status}). Check again.`
+
 async function post<T>(body: object): Promise<T> {
   const res = await fetch('/api/product-master/discontinue', { method: 'POST', headers: { 'Content-Type': 'application/json' }, body: JSON.stringify(body) })
   const json = await res.json().catch(() => ({}))
-  if (!res.ok) throw new Error(json.error ?? `HTTP ${res.status}`)
+  if (!res.ok) throw new Error(json.error ?? plainFailure(res.status))
   return json as T
 }
 

@@ -3,7 +3,7 @@ import { clientFromEnv, type ShopifyClient } from '@/lib/shopify-client'
 import { fetchDiscontinueRows, fetchFamilyProducts } from '@/lib/product-master-data'
 import {
   PRODUCTION_SHEET_ID, PRODUCTION_SHEET_TAB, discontinueByCode, familyProducts, fetchDiscontinuedIds, matchSheet,
-  parseDiscontinueSheet, planDiscontinue, scopeProducts, sheetExtras, sheetTargets, taggedAmong,
+  parseDiscontinueSheet, planDiscontinue, scopeProducts, sheetExtras, sheetTargets, taggedAmong, within,
   type CodeState, type DiscontinueAction, type DiscontinuePlan, type DiscontinueScope, type FamilyProduct, type SheetMatch, type SheetRow,
 } from '@/lib/discontinue'
 
@@ -27,6 +27,9 @@ export async function readDiscontinueSheet(): Promise<SheetRow[]> {
   return parseDiscontinueSheet((res.data.values ?? []) as unknown[][])
 }
 
+/** A read that has not answered in this long is treated as stalled. */
+const READ_MS = 25_000
+
 export interface SheetReport {
   matches: SheetMatch[]
   /** Product Discontinue codes with Shopify colours the sheet does not list (left untouched by the bulk apply). */
@@ -46,16 +49,25 @@ export interface Resolved {
  */
 export async function resolveDiscontinue(
   client: ShopifyClient, action: DiscontinueAction, scope: DiscontinueScope | { level: 'sheet' },
+  /** Called with the name and milliseconds of each step, for the route's timing line. */
+  mark: (step: string, ms: number) => void = () => {},
 ): Promise<Resolved> {
-  if (scope.level !== 'sheet') {
-    const families = familyProducts(await fetchDiscontinueRows(scope.code.trim().toUpperCase()))
-    const targets = scopeProducts(families, scope)
-    return { families, plan: planDiscontinue(action, targets, await taggedAmong(client, targets.map(p => p.id))) }
+  const timed = async <T>(step: string, ms: number, work: Promise<T>): Promise<T> => {
+    const t = Date.now()
+    try { return await within(step, ms, work) } finally { mark(step, Date.now() - t) }
   }
-  const [rows, all] = await Promise.all([readDiscontinueSheet(), fetchDiscontinueRows().then(familyProducts)])
+  if (scope.level !== 'sheet') {
+    const families = familyProducts(await timed('The product warehouse', READ_MS, fetchDiscontinueRows(scope.code.trim().toUpperCase())))
+    const targets = scopeProducts(families, scope)
+    return { families, plan: planDiscontinue(action, targets, await timed('Shopify (reading tags)', READ_MS, taggedAmong(client, targets.map(p => p.id)))) }
+  }
+  const [rows, all] = await Promise.all([
+    timed('The Production Sheet', READ_MS, readDiscontinueSheet()),
+    timed('The product warehouse', READ_MS, fetchDiscontinueRows()).then(familyProducts),
+  ])
   const listed = new Set(rows.map(r => r.variantCode))
   const candidates = all.filter(p => p.colorSkus.some(s => listed.has(s)))
-  const tagged = await taggedAmong(client, candidates.map(p => p.id))
+  const tagged = await timed('Shopify (reading tags)', READ_MS, taggedAmong(client, candidates.map(p => p.id)))
   const matches = matchSheet(rows, all, tagged)
   const plan = planDiscontinue('discontinue', sheetTargets(matches, all), tagged)
   const codes = new Set(plan.products.map(p => p.code))
