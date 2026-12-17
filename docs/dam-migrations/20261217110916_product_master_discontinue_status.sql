@@ -1,4 +1,4 @@
--- DAM Supabase project (npxpywozmrptzzytzdmg), table public.product_master.
+-- DAM Supabase project (npxpywozmrptzzytzdmg), table public.product_master. APPLIED 17 Dec 2026 as migration 20261217110916.
 -- Owner, 17 Dec 2026: "once a variant or product code is discontinued the same should be mapped to
 -- supabase product master table, create new status column for this".
 --
