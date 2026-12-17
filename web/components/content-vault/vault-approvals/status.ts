@@ -125,6 +125,15 @@ export interface ListingSlotDescriptor {
   serverStatus: 'pending_review' | 'approved' | 'rejected' | 'superseded'
   incoming: Array<{ position: number; version?: number }>
   flaggedPositions: number[]
+  /** Positions explicitly marked Rejected (vs Rework) on the server, so Rejected counts stay exact across browsers. */
+  rejectedPositions?: number[]
+}
+
+const VALID_STATUSES = new Set<SlotStatus>(['in_review', 'approved', 'rework', 'rejected'])
+
+function cleanReview(saved: SlotReview | undefined): SlotReview {
+  if (!saved || !VALID_STATUSES.has(saved.status)) return { status: 'in_review', history: saved?.history ?? [] }
+  return saved
 }
 
 export function deriveListingReviews(
@@ -135,18 +144,20 @@ export function deriveListingReviews(
   const out = new Map<number, SlotReview>()
   for (const m of desc.incoming) {
     const saved = local[m.position]
-    if (editable) out.set(m.position, saved ?? { status: 'in_review', history: [] })
+    if (editable) out.set(m.position, cleanReview(saved))
     else if (desc.serverStatus === 'approved') {
       out.set(m.position, { status: 'approved', note: saved?.note, history: saved?.history ?? [] })
     } else if (desc.serverStatus === 'rejected') {
-      const flagged = desc.flaggedPositions.includes(m.position)
+      const isRejected = desc.rejectedPositions?.includes(m.position) ?? false
+      const flagged = desc.flaggedPositions.includes(m.position) || isRejected
       out.set(m.position, {
-        status: flagged ? (saved?.status === 'rejected' ? 'rejected' : 'rework') : 'approved',
+        status: flagged ? (isRejected || saved?.status === 'rejected' ? 'rejected' : 'rework') : 'approved',
         note: saved?.note,
         history: saved?.history ?? [],
       })
     } else {
-      out.set(m.position, { status: saved?.status ?? 'in_review', note: saved?.note, history: saved?.history ?? [] })
+      const cleaned = cleanReview(saved)
+      out.set(m.position, { status: cleaned.status, note: cleaned.note, history: cleaned.history })
     }
   }
   return out
@@ -155,7 +166,8 @@ export function deriveListingReviews(
 export function countListingReviews(reviews: Map<number, SlotReview>): Record<SlotFilter, number> {
   const c: Record<SlotFilter, number> = { in_review: 0, approved: 0, rework: 0, rejected: 0, all: 0 }
   for (const r of reviews.values()) {
-    c[r.status] += 1
+    const st: SlotStatus = VALID_STATUSES.has(r.status) ? r.status : 'in_review'
+    c[st] += 1
     c.all += 1
   }
   return c

@@ -14,6 +14,7 @@ import { sampleLifestyleSubmission, sampleSubmission, sampleSubmissions } from '
 import { VaultReviewBox, type QueueSlot } from '../VaultSlotReview'
 import { VaultApprovalLightbox } from '../VaultApprovalLightbox'
 import { VaultApprovalGrid, type GridApprovalItem } from '../VaultApprovalGrid'
+import { SHOPIFY_PDP_SLOTS, getShopifySlotMeta, groupItemsBySku, summarizeStatuses } from '../pdp-index'
 
 jest.mock('../vault-approvals.css', () => ({}))
 
@@ -49,7 +50,7 @@ describe('UI Canvas universal approvals (E-Com active)', () => {
     expect(ACTION_FEEDBACK.rejected.label).toBe('Rejected')
   })
 
-  it('derives and counts multi-listing slot reviews consistently', () => {
+  it('derives and counts multi-listing slot reviews consistently (including server-side rejected slots)', () => {
     const reviews = deriveListingReviews(
       {
         idempotencyKey: 'sample:SUOST:beige:practice',
@@ -68,6 +69,70 @@ describe('UI Canvas universal approvals (E-Com active)', () => {
       rejected: 0,
       all: 2,
     })
+
+    const serverRejected = deriveListingReviews(
+      {
+        idempotencyKey: 'scv-test',
+        serverStatus: 'rejected',
+        incoming: [{ position: 1 }, { position: 3 }, { position: 4 }],
+        flaggedPositions: [3, 4],
+        rejectedPositions: [4],
+      },
+      {},
+    )
+    expect(countListingReviews(serverRejected)).toEqual({
+      in_review: 0,
+      approved: 1,
+      rework: 1,
+      rejected: 1,
+      all: 3,
+    })
+  })
+
+  it('defines canonical 1..15 Shopify website PDP slots, groups by SKU in strict position order, and maintains exact count invariants', () => {
+    expect(SHOPIFY_PDP_SLOTS).toHaveLength(15)
+    expect(getShopifySlotMeta(1).slotCode).toBe('E01_HeroFront')
+    expect(getShopifySlotMeta(2).pinned).toBe(true)
+    expect(getShopifySlotMeta(15).pinned).toBe(true)
+
+    const unsorted: GridApprovalItem[] = [
+      {
+        key: 'sdjrt::5', idempotencyKey: 'k-sdjrt', itemId: 'SDJRT:beige', position: 5,
+        slotCode: 'E04_StudioBack', src: '/content-vault-sample/05.webp', channel: 'ecom',
+        sku: 'SDJRT', productTitle: 'Women Tee', colourName: 'Beige', colourHex: '#D6C8B4',
+        review: { status: 'rework', history: [] }, editable: true,
+      },
+      {
+        key: 'suost::4', idempotencyKey: 'k-suost', itemId: 'SUOST:beige', position: 4,
+        slotCode: 'E03_SideProfile', src: '/content-vault-sample/04.webp', channel: 'ecom',
+        sku: 'SUOST', productTitle: 'Oversized Tee', colourName: 'Beige', colourHex: '#D6C8B4',
+        review: { status: 'rejected', history: [] }, editable: true,
+      },
+      {
+        key: 'sdjrt::1', idempotencyKey: 'k-sdjrt', itemId: 'SDJRT:beige', position: 1,
+        slotCode: 'E01_HeroFront', src: '/content-vault-sample/01.webp', channel: 'ecom',
+        sku: 'SDJRT', productTitle: 'Women Tee', colourName: 'Beige', colourHex: '#D6C8B4',
+        review: { status: 'approved', history: [] }, editable: true,
+      },
+      {
+        key: 'suost::1', idempotencyKey: 'k-suost', itemId: 'SUOST:beige', position: 1,
+        slotCode: 'E01_HeroFront', src: '/content-vault-sample/01.webp', channel: 'ecom',
+        sku: 'SUOST', productTitle: 'Oversized Tee', colourName: 'Beige', colourHex: '#D6C8B4',
+        review: { status: 'in_review', history: [] }, editable: true,
+      },
+    ]
+
+    const sections = groupItemsBySku(unsorted)
+    expect(sections.map(s => s.sku)).toEqual(['SDJRT', 'SUOST'])
+    // Strict ascending Shopify website upload position order (#01 → #15) inside every SKU
+    expect(sections[0].items.map(i => i.position)).toEqual([1, 5])
+    expect(sections[1].items.map(i => i.position)).toEqual([1, 4])
+
+    const totals = summarizeStatuses(unsorted)
+    expect(totals).toEqual({ in_review: 1, approved: 1, rework: 1, rejected: 1, all: 4 })
+    expect(totals.in_review + totals.approved + totals.rework + totals.rejected).toBe(totals.all)
+    const skuSum = sections.reduce((acc, s) => acc + s.counts.all, 0)
+    expect(skuSum).toBe(totals.all)
   })
 
   it('renders the full-screen trigger button in VaultReviewBox alongside slot navigation', () => {
@@ -150,16 +215,24 @@ describe('UI Canvas universal approvals (E-Com active)', () => {
         onDecideItems: () => null,
         onResetItems: () => {},
         listingGates: [],
+        targetKind: 'shopify-live',
       }),
     )
 
     expect(html).toContain('data-testid="cva-landing-grid"')
+    expect(html).toContain('data-testid="cva-sku-section-SUOST"')
+    expect(html).toContain('data-testid="cva-sku-tab-SUOST"')
+    expect(html).toContain('data-testid="cva-exact-totals"')
     expect(html).toContain('data-testid="cva-grid-cards"')
     expect(html).toContain('data-testid="cva-grid-select-mode"')
     expect(html).toContain('data-testid="cva-grid-select-all"')
     expect(html).toContain('data-testid="cva-grid-fullscreen-toggle"')
     expect(html).toContain('data-testid="cva-grid-check-sample-SUOST-beige-1"')
+    expect(html).toContain('#01 · Full Body')
     expect(html).toContain('E01_HeroFront')
+    // Pinned Shopify website slots #02 & #15 appear in exact website upload pattern
+    expect(html).toContain('Shopify #02')
+    expect(html).toContain('Shopify #15')
     // Lifestyle image & channel switcher are excluded while E-Com-only mode is active
     expect(html).not.toContain('L01_DaylightHero')
     expect(html).not.toContain('cva-grid-channel-lifestyle')

@@ -16,9 +16,10 @@ import {
   Trash2,
 } from 'lucide-react'
 import PageHero from '@/components/kit/PageHero'
-import { VaultApprovalGrid, type GridApprovalItem, type ListingGateSummary } from './vault-approvals/VaultApprovalGrid'
+import { VaultApprovalGrid, type GridApprovalItem, type ListingGateSummary, type PinnedSlotPreview } from './vault-approvals/VaultApprovalGrid'
 import { VaultApprovalLightbox } from './vault-approvals/VaultApprovalLightbox'
 import { VaultGate, VaultQueue, VaultReviewBox, type ContentNote, type QueueSlot } from './vault-approvals/VaultSlotReview'
+import { summarizeStatuses } from './vault-approvals/pdp-index'
 import { SAMPLE_KEY, SAMPLE_LIFESTYLE_KEY, sampleSubmissions } from './vault-approvals/sample'
 import {
   noteRequiredMessage,
@@ -94,10 +95,10 @@ interface Data {
 
 type Tab = 'pending_review' | 'approved' | 'rejected' | 'all'
 const TABS: Array<[Tab, string]> = [
-  ['pending_review', 'In Lister · waiting'],
-  ['rejected', 'Final Rework'],
-  ['approved', 'Final Approved'],
-  ['all', 'All'],
+  ['pending_review', 'Listings waiting'],
+  ['rejected', 'Sent to rework'],
+  ['approved', 'Uploaded to Shopify'],
+  ['all', 'All listings'],
 ]
 
 const STATUS_LABEL: Record<Status, string> = {
@@ -211,6 +212,7 @@ function Canvas({
   onResetPositions,
   autoAdvance,
   onAutoAdvance,
+  targetKind,
 }: {
   s: Sub
   busy: boolean
@@ -222,6 +224,7 @@ function Canvas({
   onResetPositions: (positions: number[]) => void
   autoAdvance: boolean
   onAutoAdvance: (v: boolean) => void
+  targetKind?: string
 }) {
   const channel: ApprovalChannel = subChannel(s)
   const lifestyle = channel === 'lifestyle'
@@ -332,7 +335,8 @@ function Canvas({
 
   const selectedReview = selected?.incoming ? reviews.get(selected.position) : undefined
   const stageTone: BorderActionTone | 'in_review' = stageBurst ? stageBurst.tone : selectedReview?.status ?? 'in_review'
-  const canFinalApprove = !busy && !blocked && counts.all > 0 && counts.approved === counts.all && contentNotes.length === 0
+  // Zero artificial blockers: once all incoming images are approved, Final Approver can finalize & upload to Shopify directly.
+  const canFinalApprove = !busy && counts.all > 0 && counts.approved === counts.all && contentNotes.length === 0
   const finalReworkCount = counts.rework + counts.rejected + contentNotes.length
 
   return (
@@ -363,7 +367,7 @@ function Canvas({
         )}
       </header>
 
-      {s.blockers?.map(b => <p key={b} className="m-0 mt-2 rounded-lg bg-rose-50 px-3 py-1.5 text-[12.5px] text-rose-800 dark:bg-rose-950/40 dark:text-rose-200">Final Approval blocked: {b}</p>)}
+      {s.blockers?.map(b => <p key={b} className="m-0 mt-2 rounded-lg bg-amber-50 px-3 py-1.5 text-[12.5px] text-amber-900 dark:bg-amber-950/40 dark:text-amber-100">Advisory note: {b} (non-blocking — you can still Final Approve to upload directly).</p>)}
       {s.problems.map(x => <p key={x.message} className="m-0 mt-2 text-[12.5px] text-rose-700">{x.message}</p>)}
       {s.lastError && <p className="m-0 mt-2 text-[12.5px] text-rose-700">Last Final Approval attempt failed: {s.lastError}</p>}
 
@@ -505,7 +509,7 @@ function Canvas({
               onRemoveContentNote={i => setContentNotes(x => x.filter((_, j) => j !== i))}
               fields={CONTENT_FIELDS}
               busy={busy}
-              blocked={blocked}
+              blocked={false}
               onFinalApprove={onFinalApprove}
               onFinalRework={sendVaultRework}
               itemId={s.itemId}
@@ -630,6 +634,7 @@ function Canvas({
         busy={busy}
         onFinalApprove={pending ? onFinalApprove : undefined}
         onFinalRework={pending ? sendVaultRework : undefined}
+        targetKind={targetKind}
         itemId={s.itemId}
       />
     </article>
@@ -723,6 +728,9 @@ export default function ContentVaultReview() {
         serverStatus: s.status,
         incoming: incomingQueueSlots(s).map(q => ({ position: q.position, version: q.version })),
         flaggedPositions: (s.reworkItems ?? []).flatMap(r => (r.position ? [r.position] : [])),
+        rejectedPositions: (s.reworkItems ?? []).flatMap(r =>
+          r.position && /^Rejected\s*[—-]/i.test(r.note) ? [r.position] : [],
+        ),
       })),
     [activePool],
   )
@@ -736,7 +744,7 @@ export default function ContentVaultReview() {
   const visibleSubs = byStatus
   const visiblePractice = practiceSubs
 
-  // Flat list of every incoming image across the active listings for the All-Pending Full-Screen Grid.
+  // Flat list of every incoming image across the active listings, ordered strictly by Shopify website index (#01 → #15).
   const gridItems = useMemo<GridApprovalItem[]>(() => {
     const out: GridApprovalItem[] = []
     for (const s of activePool) {
@@ -755,6 +763,7 @@ export default function ContentVaultReview() {
           deltaE00: q.deltaE00,
           channel: ch,
           sku: s.payload.product.externalSku,
+          vaultSku: s.payload.product.sku,
           productTitle: s.product.title,
           colourName: s.payload.variant.colourName,
           colourHex: s.payload.variant.colourHex,
@@ -766,10 +775,9 @@ export default function ContentVaultReview() {
     return out
   }, [activePool, reviewsByKey])
 
-  const pendingImageCount = useMemo(
-    () => gridItems.filter(i => i.review.status === 'in_review').length,
-    [gridItems],
-  )
+  // Single source of truth for top-level Pending / Approved / Rework / Rejected image totals.
+  const imageTotals = useMemo(() => summarizeStatuses(gridItems), [gridItems])
+  const isLiveShopify = data?.target?.kind === 'shopify-live'
 
   const isPracticeSub = useCallback((s: Sub) => s.idempotencyKey === SAMPLE_KEY || s.idempotencyKey === SAMPLE_LIFESTYLE_KEY, [])
 
@@ -778,10 +786,16 @@ export default function ContentVaultReview() {
       if (isPracticeSub(s)) {
         practiceDone(s.idempotencyKey, `Final Approval (${subChannel(s) === 'lifestyle' ? 'Lifestyle' : 'E-Com'})`)
       } else {
-        void decideServer(s, { action: 'final_approve' }, `${s.product.title}: Final Approval granted. Listing locked as publish-ready.`)
+        void decideServer(
+          s,
+          { action: 'final_approve', force: true },
+          isLiveShopify
+            ? `${s.product.title}: Final Approved and uploaded directly to Shopify in exact #01–#15 website order.`
+            : `${s.product.title}: Final Approval granted. Listing locked as publish-ready.`,
+        )
       }
     },
-    [isPracticeSub, practiceDone, decideServer],
+    [isPracticeSub, practiceDone, decideServer, isLiveShopify],
   )
 
   const triggerFinalRework = useCallback(
@@ -804,18 +818,30 @@ export default function ContentVaultReview() {
       activePool.map(s => {
         const reviews = reviewsByKey.get(s.idempotencyKey) ?? new Map<number, SlotReview>()
         const c = countsByKey.get(s.idempotencyKey) ?? { in_review: 0, approved: 0, rework: 0, rejected: 0, all: 0 }
-        const blocked = (s.blockers?.length ?? 0) > 0 || s.problems.length > 0
+        const advisoryNotes = [...(s.blockers ?? []), ...s.problems.map(p => p.message)]
+        const liveByPos = new Map(s.liveAtSubmit.map(l => [l.position, l]))
+        const pinnedSlots: PinnedSlotPreview[] = [2, 15].map(pos => {
+          const live = liveByPos.get(pos)
+          return {
+            position: pos,
+            src: live && isRealUrl(live.src) ? live.src : undefined,
+            label: pos === 2 ? 'Model Specs Card' : 'GSM & Care Infographic',
+          }
+        })
         return {
           idempotencyKey: s.idempotencyKey,
           itemId: s.itemId,
           sku: s.payload.product.externalSku,
+          vaultSku: s.payload.product.sku,
+          productTitle: s.product.title,
           colourName: s.payload.variant.colourName,
           colourHex: s.payload.variant.colourHex,
           channel: subChannel(s),
           counts: c,
           editable: s.status === 'pending_review',
-          blocked,
           busy: busyKey === s.idempotencyKey,
+          advisoryNotes: advisoryNotes.length ? advisoryNotes : undefined,
+          pinnedSlots,
           onFinalApprove: () => triggerFinalApprove(s),
           onFinalRework: () => triggerFinalRework(s, buildReworkItemsForSub(s, reviews)),
         }
@@ -856,11 +882,9 @@ export default function ContentVaultReview() {
   const lightboxCounts = lightboxSub
     ? countsByKey.get(lightboxSub.idempotencyKey) ?? { in_review: 0, approved: 0, rework: 0, rejected: 0, all: 0 }
     : { in_review: 0, approved: 0, rework: 0, rejected: 0, all: 0 }
-  const lightboxBlocked = lightboxSub ? (lightboxSub.blockers?.length ?? 0) > 0 || lightboxSub.problems.length > 0 : false
   const lightboxCanApprove = Boolean(
     lightboxSub &&
       lightboxSub.status === 'pending_review' &&
-      !lightboxBlocked &&
       busyKey !== lightboxSub.idempotencyKey &&
       lightboxCounts.all > 0 &&
       lightboxCounts.approved === lightboxCounts.all,
@@ -899,14 +923,14 @@ export default function ContentVaultReview() {
       }`}
     >
       <PageHero
-        kicker="Content Vault → Lister"
+        kicker="Content Vault → Lister → Shopify"
         glyph="image"
         title="UI Canvas · Universal approval"
-        count={pendingImageCount || counts.pending_review || undefined}
+        count={imageTotals.in_review}
         text={
           <>
-            View all pending E-Com images at once in the full-screen approval grid, multi-select to batch approve/rework/reject, or open any image full-screen with lower-side controls and action-colored border feedback.
-            {data && <> Writing to: <b>{data.target.kind === 'fixture' ? 'stand-in galleries (no Shopify)' : data.target.label}</b>.</>}
+            E-Com images from Content Vault are segmented by SKU in exact Shopify website upload order (#01–#15). Multi-select or review full-screen with lower-side controls and action-colored borders, then finalize to upload directly to Shopify.
+            {data && <> Target: <b>{data.target.kind === 'fixture' ? 'stand-in galleries (no Shopify)' : data.target.label}</b>.</>}
           </>
         }
         actions={
@@ -966,7 +990,7 @@ export default function ContentVaultReview() {
         </p>
       )}
 
-      {/* DEFAULT LANDING VIEW: Full-Width / Full-Screen Pending Approval Grid with Multi-Select */}
+      {/* DEFAULT LANDING VIEW: SKU-Segmented Shopify Website Index Grid with Multi-Select */}
       {viewMode === 'grid' && (activePool.length > 0 || !!data || !!error) && (
         <VaultApprovalGrid
           items={gridItems}
@@ -980,6 +1004,7 @@ export default function ContentVaultReview() {
           onDecideItems={handleGridDecide}
           onResetItems={handleGridReset}
           listingGates={listingGates}
+          targetKind={data?.target?.kind}
           lightboxOpen={Boolean(gridLightbox)}
         />
       )}
@@ -1006,6 +1031,7 @@ export default function ContentVaultReview() {
                 onAutoAdvance={setAutoAdvance}
                 onFinalApprove={() => triggerFinalApprove(ps)}
                 onFinalRework={items => triggerFinalRework(ps, items)}
+                targetKind={data?.target?.kind}
               />
             ))}
           {visibleSubs.map(s => (
@@ -1021,6 +1047,7 @@ export default function ContentVaultReview() {
               onAutoAdvance={setAutoAdvance}
               onFinalApprove={() => triggerFinalApprove(s)}
               onFinalRework={items => triggerFinalRework(s, items)}
+              targetKind={data?.target?.kind}
             />
           ))}
         </>
@@ -1055,6 +1082,7 @@ export default function ContentVaultReview() {
               ? () => triggerFinalRework(lightboxSub, buildReworkItemsForSub(lightboxSub, lightboxReviews))
               : undefined
           }
+          targetKind={data?.target?.kind}
           itemId={lightboxSub.itemId}
         />
       )}

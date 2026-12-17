@@ -104,8 +104,14 @@ export async function placeListing(
 
     for (let i = 0; i < desired.length; i++) await target.setPosition(pid, desired[i].id, i + 1)
 
-    const after = (await target.listImages(pid)).sort((a, b) => a.position - b.position)
-    const mismatch = desired.findIndex((img, i) => after[i]?.id !== img.id)
+    // Allow brief Shopify read-after-write propagation before declaring a position mismatch.
+    let mismatch = -1
+    for (let check = 0; check < 3; check++) {
+      const after = (await target.listImages(pid)).sort((a, b) => a.position - b.position)
+      mismatch = desired.findIndex((img, i) => after[i]?.id !== img.id)
+      if (mismatch < 0) break
+      if (check < 2) await new Promise(resolve => setTimeout(resolve, 500))
+    }
     if (mismatch >= 0) throw new PlacementError(`verification failed at position ${mismatch + 1}`, 'verification_failed')
 
     for (const img of toDelete) await target.deleteImage(pid, img.id)

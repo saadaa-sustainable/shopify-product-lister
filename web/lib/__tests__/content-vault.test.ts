@@ -401,7 +401,7 @@ describe('content vault: two-stage workflow (UI Canvas)', () => {
     expect(r.review?.reworkItems).toHaveLength(2)
     expect(r.review?.audit?.map(e => e.action)).toEqual(expect.arrayContaining(['vault_approved', 'received', 'final_rework_requested']))
 
-    // Same file, same iteration at slot 03 (only the key changed) → arrives, but Final Approval is blocked.
+    // Same file, same iteration at slot 03 (only the key changed) → arrives, advisory blocker set.
     const m2 = withVersion(1)
     m2[0] = { ...m2[0], contentSha256: sha('hero-new') }
     const p2 = payload({}, m2)
@@ -420,6 +420,19 @@ describe('content vault: two-stage workflow (UI Canvas)', () => {
     expect(done.review?.locked).toBe(true)
     expect(done.review?.decidedRole).toBe('Final Approver')
     expect(done.review?.audit?.at(-1)?.action).toBe('final_approved')
+  })
+
+  it('allows Final Approver force-finalize without blocker lock and auto re-resolves stale fixture product IDs', async () => {
+    const { target, store } = fresh()
+    const p1 = payload({}, withVersion(1))
+    await submitForReview(target, store, p1, null)
+    // Simulate a submission queued earlier against a fixture product ID before switching to live Shopify.
+    const stored = store.getSubmission(p1.idempotencyKey)!
+    store.saveSubmission({ ...stored, product: { ...stored.product, id: '9999999999' }, blockers: ['Slot 03 advisory'] })
+    const receipt = await approveSubmission(target, store, p1.idempotencyKey, 'Final Approver', null, undefined, { force: true })
+    expect(receipt.status).toBe('listed')
+    expect(receipt.review?.status).toBe('approved')
+    expect(receipt.placements.length).toBeGreaterThan(0)
   })
 })
 

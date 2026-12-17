@@ -5,6 +5,7 @@ import { placeListing, PlacementError } from './place'
 import { resolveProduct } from './resolve'
 import type { ItemOutcome } from './service'
 import type { Submission, SyncStore } from './store'
+import { warmUrls } from '@/lib/warm-photos'
 
 /**
  * Stage 3 — Lister UI Canvas (final review). In `queue` mode (default) a Content Vault transfer is
@@ -145,7 +146,7 @@ export function unresolvedRework(rework: Submission, next: ListingPayload): stri
   return out
 }
 
-/** Final Approval: places the images at their exact slots and locks the listing as publish-ready. */
+/** Final Approval: places the images at their exact Shopify positions (#01–#15) and locks the listing. */
 export async function approveSubmission(
   target: MediaTarget,
   store: SyncStore,
@@ -153,11 +154,14 @@ export async function approveSubmission(
   user: string,
   mediaStore: MediaStore | null,
   role: string = ROLES.finalApprover,
+  opts: { force?: boolean } = {},
 ): Promise<PlacementReceipt> {
   const sub = store.getSubmission(key)
   if (!sub) throw new ReviewError('Submission not found', 404)
   if (sub.status !== 'pending_review') throw new ReviewError(`Already ${sub.status === 'rejected' ? 'sent back for Final Rework' : sub.status.replace('_', ' ')}`, 409)
-  if (sub.blockers?.length) throw new ReviewError(`Final Approval is blocked until the Final Rework is re-approved in the Content Vault: ${sub.blockers.join('; ')}`, 409)
+  if (sub.blockers?.length && !opts.force) {
+    throw new ReviewError(`Final Approval is blocked until the Final Rework is re-approved in the Content Vault: ${sub.blockers.join('; ')}`, 409)
+  }
 
   const media = await Promise.all(sub.payload.media.map(async m => {
     if (!m.attachmentFile) return m
@@ -168,8 +172,14 @@ export async function approveSubmission(
   }))
   const payload: ListingPayload = { ...sub.payload, media }
 
-  const product = await target.getProduct(sub.product.id)
-  if (!product) throw new ReviewError('The Shopify product no longer exists', 409)
+  // Look up by stored product id first; if the submission was queued on an earlier stand-in
+  // target (fixture id) or moved, re-resolve cleanly against the active Shopify target.
+  let product = await target.getProduct(sub.product.id)
+  if (!product) {
+    const resolved = await resolveProduct(target, payload)
+    if (resolved.ok) product = resolved.product
+  }
+  if (!product) throw new ReviewError(`No matching Shopify product found for ${payload.product.externalSku} (${payload.variant.colourName})`, 409)
   if (!store.begin(key, product.id)) throw new ReviewError('This product is being updated right now; try again', 409)
   try {
     const { placements, removed } =
@@ -191,9 +201,20 @@ export async function approveSubmission(
     }
     store.saveReceipt(receipt)
     store.saveSubmission({
-      ...sub, status: 'approved', decidedAt, decidedBy: user, decidedRole: role, locked: true, lastError: undefined,
-      audit: [...(sub.audit ?? []), { at: decidedAt, actor: user, role, action: 'final_approved', note: `Locked as publish-ready · ${placements.length} ${placements.length === 1 ? 'image' : 'images'} placed` }],
+      ...sub,
+      product: { id: product.id, handle: product.handle, title: product.title, colourName: product.colourName },
+      status: 'approved',
+      decidedAt,
+      decidedBy: user,
+      decidedRole: role,
+      locked: true,
+      lastError: undefined,
+      audit: [...(sub.audit ?? []), { at: decidedAt, actor: user, role, action: 'final_approved', note: `Uploaded to ${target.kind} · ${placements.length} ${placements.length === 1 ? 'image' : 'images'} placed` }],
     })
+    if (target.kind !== 'fixture') {
+      const cdnUrls = placements.map(p => p.url).filter(u => /^https:\/\//.test(u))
+      if (cdnUrls.length) void warmUrls(cdnUrls).catch(() => {})
+    }
     return receiptFor(store, target, key) as PlacementReceipt
   } catch (e) {
     const message = e instanceof Error ? e.message : String(e)

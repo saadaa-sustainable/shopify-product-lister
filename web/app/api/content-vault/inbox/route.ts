@@ -13,7 +13,7 @@ import { approveSubmission, rejectSubmission, reviewModeFromEnv, ReviewError, su
 
 export const runtime = 'nodejs'
 export const dynamic = 'force-dynamic'
-export const maxDuration = 60
+export const maxDuration = 300
 
 const REVIEWER_ROLES = new Set(['admin', 'uploader', 'graphic'])
 
@@ -52,13 +52,13 @@ export async function GET() {
 export async function POST(req: NextRequest) {
   const user = await reviewer()
   if (!user) return NextResponse.json(DENIED, { status: 403 })
-  const body = (await req.json().catch(() => ({}))) as { action?: string; idempotencyKey?: string; note?: string; items?: unknown[] }
+  const body = (await req.json().catch(() => ({}))) as { action?: string; idempotencyKey?: string; note?: string; items?: unknown[]; force?: boolean }
   const key = String(body.idempotencyKey ?? '')
   const who = user.name || user.email
   try {
     return await withContext(async ({ target, store, media }) => {
       if (body.action === 'approve' || body.action === 'final_approve') {
-        const receipt = await approveSubmission(target, store, key, who, media, ROLES.finalApprover)
+        const receipt = await approveSubmission(target, store, key, who, media, ROLES.finalApprover, { force: Boolean(body.force) })
         void Promise.resolve(logChange(who, user.role, 'Content Vault Approved', `${receipt.itemId} → ${receipt.placements.length} images on product ${receipt.shopifyProductId} (${target.kind})`)).catch(() => {})
         return NextResponse.json({ ok: true, receipt })
       }

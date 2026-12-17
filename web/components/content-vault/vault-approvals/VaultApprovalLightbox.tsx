@@ -10,11 +10,13 @@ import {
   Loader2,
   RotateCcw,
   Undo2,
+  UploadCloud,
   X,
   XCircle,
   ZoomIn,
   ZoomOut,
 } from 'lucide-react'
+import { getShopifySlotMeta } from './pdp-index'
 import {
   ACTION_FEEDBACK,
   DELTA_PASS,
@@ -56,6 +58,7 @@ export interface VaultApprovalLightboxProps {
   busy: boolean
   onFinalApprove?: () => void
   onFinalRework?: () => void
+  targetKind?: string
   itemId: string
 }
 
@@ -88,6 +91,7 @@ export function VaultApprovalLightbox({
   busy,
   onFinalApprove,
   onFinalRework,
+  targetKind,
   itemId,
 }: VaultApprovalLightboxProps) {
   const dialogRef = useRef<HTMLDivElement>(null)
@@ -291,6 +295,8 @@ export function VaultApprovalLightbox({
   const activeTone: BorderActionTone | 'in_review' = burst ? burst.tone : review.status
   const deltaPass = typeof slot.deltaE00 === 'number' && slot.deltaE00 <= DELTA_PASS
   const imgBroken = !slot.src || brokenUrl === slot.src
+  const slotMeta = getShopifySlotMeta(slot.position, slot.slotCode)
+  const isLiveShopify = targetKind === 'shopify-live'
 
   const handleImageMove = (e: React.MouseEvent<HTMLDivElement>) => {
     if (!zoomed) return
@@ -323,8 +329,8 @@ export function VaultApprovalLightbox({
       {/* Minimal Top Info HUD */}
       <header className="relative z-20 flex h-[52px] shrink-0 items-center justify-between gap-3 border-b border-white/10 bg-[#12110f]/90 px-4 backdrop-blur-md sm:px-6">
         <div className="flex min-w-0 items-center gap-2">
-          <span className="rounded-full bg-white/12 px-2.5 py-0.5 text-[10.5px] font-semibold uppercase tracking-[0.06em] text-white/90">
-            {channel === 'lifestyle' ? 'Lifestyle' : 'E-Com'}
+          <span className="rounded-full bg-white/15 px-2.5 py-0.5 font-mono text-[10.5px] font-bold uppercase tracking-[0.05em] text-white">
+            Shopify #{pad(slot.position)} · {slotMeta.segmentLabel}
           </span>
           <span className="inline-flex items-center gap-1.5 font-mono text-[11.5px] text-white/80">
             <span className="h-2.5 w-2.5 rounded-full border border-white/30" style={{ backgroundColor: colourHex }} />
@@ -333,7 +339,8 @@ export function VaultApprovalLightbox({
           </span>
           <span className="text-white/25">/</span>
           <span className="truncate text-[13.5px] font-semibold text-white">
-            {pad(slot.position)} · {slot.slotCode}
+            {slotMeta.shortTitle}
+            <span className="ml-1.5 font-mono text-[11px] font-normal text-white/60">{slot.slotCode}</span>
             {slot.version ? <span className="ml-1.5 font-mono text-[11px] font-normal text-white/60">v{slot.version}</span> : null}
           </span>
           <span
@@ -705,8 +712,14 @@ export function VaultApprovalLightbox({
                   className="cva-btn cva-btn-approve h-9 px-3.5 text-[11.5px]"
                   data-testid={`cva-fs-final-approve-${itemId}`}
                 >
-                  {busy ? <Loader2 size={13} className="animate-spin" /> : <CheckCircle2 size={13} />}
-                  <span>Final Approval</span>
+                  {busy ? (
+                    <Loader2 size={13} className="animate-spin" />
+                  ) : isLiveShopify ? (
+                    <UploadCloud size={13} />
+                  ) : (
+                    <CheckCircle2 size={13} />
+                  )}
+                  <span>{isLiveShopify ? 'Upload to Shopify' : 'Final Approval'}</span>
                 </button>
               )}
               <button

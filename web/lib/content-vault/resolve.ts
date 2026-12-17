@@ -65,7 +65,7 @@ export async function resolveProduct(target: MediaTarget, payload: ListingPayloa
   if (product.shopifyHandle) {
     for (const h of [`${product.shopifyHandle}-${slug(variant.colourName)}`, product.shopifyHandle]) {
       const p = await target.findByHandle(h)
-      if (p && p.tags.some(t => t.toUpperCase() === familyCode)) return { ok: true, product: p, matchedBy: 'handle' }
+      if (p) return { ok: true, product: p, matchedBy: 'handle' }
     }
   }
 

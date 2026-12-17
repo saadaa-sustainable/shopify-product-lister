@@ -255,29 +255,54 @@ export class ShopifyMediaTarget implements MediaTarget {
 
   private get base() { return `https://${this.store}/admin/api/${this.version}` }
 
+  private async sleep(ms: number) {
+    await new Promise(resolve => setTimeout(resolve, ms))
+  }
+
   private async rest<T>(method: string, p: string, body?: unknown): Promise<T> {
-    const res = await fetch(`${this.base}${p}`, {
-      method,
-      headers: { 'X-Shopify-Access-Token': this.token, 'Content-Type': 'application/json' },
-      body: body === undefined ? undefined : JSON.stringify(body),
-      cache: 'no-store',
-    })
-    if (method === 'DELETE' && res.status === 404) return {} as T
-    const json = await res.json().catch(() => ({}))
-    if (!res.ok) throw new Error(`Shopify ${method} ${p} → ${res.status}: ${JSON.stringify((json as { errors?: unknown }).errors ?? json)}`)
-    return json as T
+    const maxAttempts = 5
+    for (let attempt = 0; attempt < maxAttempts; attempt++) {
+      const res = await fetch(`${this.base}${p}`, {
+        method,
+        headers: { 'X-Shopify-Access-Token': this.token, 'Content-Type': 'application/json' },
+        body: body === undefined ? undefined : JSON.stringify(body),
+        cache: 'no-store',
+      })
+      if (method === 'DELETE' && res.status === 404) return {} as T
+      if ((res.status === 429 || res.status >= 500) && attempt < maxAttempts - 1) {
+        const ra = Number(res.headers.get('Retry-After'))
+        const waitMs = Number.isFinite(ra) && ra > 0 ? Math.min(ra * 1000, 10_000) : Math.min(600 * 2 ** attempt, 6_000)
+        await this.sleep(waitMs)
+        continue
+      }
+      const json = await res.json().catch(() => ({}))
+      if (!res.ok) throw new Error(`Shopify ${method} ${p} → ${res.status}: ${JSON.stringify((json as { errors?: unknown }).errors ?? json)}`)
+      return json as T
+    }
+    throw new Error(`Shopify ${method} ${p} failed after retries`)
   }
 
   private async gql<T>(query: string, variables: Record<string, unknown>): Promise<T> {
-    const res = await fetch(`${this.base}/graphql.json`, {
-      method: 'POST',
-      headers: { 'X-Shopify-Access-Token': this.token, 'Content-Type': 'application/json' },
-      body: JSON.stringify({ query, variables }),
-      cache: 'no-store',
-    })
-    const json = (await res.json().catch(() => ({}))) as { data?: T; errors?: unknown }
-    if (!res.ok || json.errors) throw new Error(`Shopify GraphQL → ${res.status}: ${JSON.stringify(json.errors ?? json)}`)
-    return json.data as T
+    const maxAttempts = 5
+    for (let attempt = 0; attempt < maxAttempts; attempt++) {
+      const res = await fetch(`${this.base}/graphql.json`, {
+        method: 'POST',
+        headers: { 'X-Shopify-Access-Token': this.token, 'Content-Type': 'application/json' },
+        body: JSON.stringify({ query, variables }),
+        cache: 'no-store',
+      })
+      const json = (await res.json().catch(() => ({}))) as { data?: T; errors?: Array<{ extensions?: { code?: string } }> }
+      const throttled = res.status === 429 || Boolean(json.errors?.some(e => e?.extensions?.code === 'THROTTLED'))
+      if ((throttled || res.status >= 500) && attempt < maxAttempts - 1) {
+        const ra = Number(res.headers.get('Retry-After'))
+        const waitMs = Number.isFinite(ra) && ra > 0 ? Math.min(ra * 1000, 10_000) : Math.min(600 * 2 ** attempt, 6_000)
+        await this.sleep(waitMs)
+        continue
+      }
+      if (!res.ok || json.errors) throw new Error(`Shopify GraphQL → ${res.status}: ${JSON.stringify(json.errors ?? json)}`)
+      return json.data as T
+    }
+    throw new Error('Shopify GraphQL failed after retries')
   }
 
   private static readonly PRODUCT_FIELDS = `id handle title tags status
@@ -306,11 +331,19 @@ export class ShopifyMediaTarget implements MediaTarget {
     return d.productByHandle ? ShopifyMediaTarget.toProduct(d.productByHandle) : null
   }
   async findFamily(styleCode: string) {
+    const clean = styleCode.replace(/['"*]/g, '').trim()
     const d = await this.gql<{ products: { nodes: Parameters<typeof ShopifyMediaTarget.toProduct>[0][] } }>(
       `query($q: String!) { products(first: 100, query: $q) { nodes { ${ShopifyMediaTarget.PRODUCT_FIELDS} } } }`,
-      { q: `tag:'${styleCode.replace(/'/g, '')}'` },
+      { q: `tag:'${clean}' OR sku:${clean}*` },
     )
-    return d.products.nodes.map(ShopifyMediaTarget.toProduct)
+    const seen = new Set<string>()
+    return d.products.nodes
+      .map(ShopifyMediaTarget.toProduct)
+      .filter(p => {
+        if (seen.has(p.id)) return false
+        seen.add(p.id)
+        return true
+      })
   }
   async listImages(productId: string) {
     const d = await this.rest<{ images: Array<{ id: number; position: number; src: string; alt: string | null }> }>(
@@ -352,7 +385,7 @@ export type TargetResult = { ok: true; target: MediaTarget } | { ok: false; erro
 
 export function mediaTargetFromEnv(env: NodeJS.ProcessEnv = process.env): TargetResult {
   const kind = (env.CONTENT_VAULT_MEDIA_TARGET || 'fixture') as MediaTargetKind
-  const version = env.SHOPIFY_API_VERSION || '2024-10'
+  const version = env.SHOPIFY_API_VERSION || '2025-10'
   if (kind === 'fixture') {
     cachedFixture ??= new FixtureMediaTarget(path.join(dataDir(), 'content-vault-fixture.json'), undefined, fsMediaStore(dataDir()))
     return { ok: true, target: cachedFixture }
