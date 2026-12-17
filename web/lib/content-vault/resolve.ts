@@ -36,9 +36,22 @@ function matchesCollection(p: TargetProduct, collection?: string): boolean {
   const title = p.title.trim().toLowerCase()
   const handle = p.handle.trim().toLowerCase()
   const tags = p.tags.map(t => t.trim().toLowerCase())
-  if (c === 'WOMEN') return /^women\b/.test(title) || handle.startsWith('women-') || tags.includes('women')
-  if (c === 'MEN') return /^men\b/.test(title) || handle.startsWith('men-') || tags.includes('men')
-  if (c === 'UNISEX') return /^unisex\b/.test(title) || handle.startsWith('unisex-') || tags.includes('unisex')
+  const isUnisex =
+    /^unisex\b/.test(title) ||
+    handle.startsWith('unisex-') ||
+    tags.some(t => t === 'unisex' || /-\s*unisex$/.test(t))
+  const isWomen =
+    /^women\b/.test(title) ||
+    handle.startsWith('women-') ||
+    tags.some(t => /-\s*women$/.test(t))
+  const isMen =
+    /^men\b/.test(title) ||
+    handle.startsWith('men-') ||
+    tags.some(t => /-\s*men$/.test(t))
+
+  if (c === 'UNISEX') return isUnisex
+  if (c === 'WOMEN') return isWomen || (tags.includes('women') && !isUnisex && !isMen)
+  if (c === 'MEN') return isMen || (tags.includes('men') && !isUnisex && !isWomen)
   return false
 }
 
@@ -58,22 +71,47 @@ export const HEX_TOLERANCE = 12
 
 const colourOf = (p: TargetProduct) => p.colourName ?? p.title.split(/\s[-–—|]\s/).pop() ?? ''
 
+function handleContainsColour(handle: string, colourName: string): boolean {
+  const h = `-${handle.toLowerCase()}-`
+  const candidates = new Set([slug(colourName)])
+  const canon = canonicalColour(colourName)
+  if (canon === 'black') candidates.add('black')
+  if (canon === 'mesataupe') {
+    candidates.add('mesa-taupe')
+    candidates.add('mase-taupe')
+    candidates.add('mocha-taupe')
+  }
+  if (canon === 'offwhite') candidates.add('off-white')
+  for (const s of candidates) {
+    if (s && h.includes(`-${s}-`)) return true
+  }
+  return false
+}
+
 export async function resolveProduct(target: MediaTarget, payload: ListingPayload): Promise<Resolution> {
   const { product, variant } = payload
   const familyCode = product.externalSku.toUpperCase()
 
   if (product.shopifyProductId) {
     const p = await target.getProduct(numericId(product.shopifyProductId))
-    if (!p) return { ok: false, error: { code: 'product_not_found', field: 'product.shopifyProductId', message: `Shopify product ${product.shopifyProductId} does not exist` } }
-    if (!p.tags.some(t => t.toUpperCase() === familyCode))
-      return { ok: false, error: { code: 'product_family_mismatch', field: 'product.shopifyProductId', message: `Product ${p.id} is not tagged ${familyCode}` } }
-    return { ok: true, product: p, matchedBy: 'product_id' }
+    if (!p) {
+      if (target.kind !== 'fixture') {
+        return { ok: false, error: { code: 'product_not_found', field: 'product.shopifyProductId', message: `Shopify product ${product.shopifyProductId} does not exist` } }
+      }
+    } else {
+      if (!p.tags.some(t => t.toUpperCase() === familyCode))
+        return { ok: false, error: { code: 'product_family_mismatch', field: 'product.shopifyProductId', message: `Product ${p.id} is not tagged ${familyCode}` } }
+      return { ok: true, product: p, matchedBy: 'product_id' }
+    }
   }
 
   const family = await target.findFamily(familyCode)
   if (family.length) {
     const want = canonicalColour(variant.colourName)
-    const rawByName = family.filter(p => canonicalColour(colourOf(p)) === want)
+    let rawByName = family.filter(p => canonicalColour(colourOf(p)) === want)
+    if (rawByName.length === 0) {
+      rawByName = family.filter(p => handleContainsColour(p.handle, variant.colourName))
+    }
     const byName = narrowByCollection(rawByName, product.collection)
     if (byName.length === 1) return { ok: true, product: byName[0], matchedBy: 'family_colour_name' }
     if (byName.length > 1)

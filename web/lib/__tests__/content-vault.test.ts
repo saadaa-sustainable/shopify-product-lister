@@ -107,6 +107,21 @@ describe('content vault: product resolution', () => {
   it('normalises rgb() swatches', () => {
     expect(normaliseHex('rgb(167,188,169)')).toBe('#A7BCA9')
   })
+  it('disambiguates SUOST Women, Men, and Unisex even when Unisex carries both Men and women tags', async () => {
+    const state = buildFixtureState()
+    state.products = [
+      { id: '9510412746998', handle: 'women-beige-oversized-t-shirt', title: 'Women Beige Oversized T-shirt', tags: ['SUOST', 'SUOST - Women', 'women'], colourName: 'Beige', colourHex: '#D6C8B4' },
+      { id: '9510412714230', handle: 'men-beige-oversized-t-shirt', title: 'Men Beige Oversized T-shirt', tags: ['Men', 'SUOST', 'SUOST - Men'], colourName: 'Beige', colourHex: '#D6C8B4' },
+      { id: '9347788898550', handle: 'unisex-beige-oversized-t-shirt', title: 'Unisex Beige Oversized T-shirt', tags: ['Men', 'SUOST', 'SUOST - Unisex', 'women'], colourName: 'Beige', colourHex: '#D6C8B4' },
+    ]
+    const target = new FixtureMediaTarget(null, state)
+    const w = await resolveProduct(target, payload({ product: { sku: 'SUOSTW', externalSku: 'SUOST', title: 'Women Oversized T-Shirt', collection: 'WOMEN' }, variant: { colourwayId: 'beige', colourName: 'Beige', colourHex: '#D6C8B4' } }))
+    const m = await resolveProduct(target, payload({ product: { sku: 'SUOSTM', externalSku: 'SUOST', title: 'Men Oversized T-Shirt', collection: 'MEN' }, variant: { colourwayId: 'beige', colourName: 'Beige', colourHex: '#D6C8B4' } }))
+    const u = await resolveProduct(target, payload({ product: { sku: 'SUOSTC', externalSku: 'SUOST', title: 'Unisex Oversized T-Shirt', collection: 'UNISEX' }, variant: { colourwayId: 'beige', colourName: 'Beige', colourHex: '#D6C8B4' } }))
+    expect(w.ok && w.product.id).toBe('9510412746998')
+    expect(m.ok && m.product.id).toBe('9510412714230')
+    expect(u.ok && u.product.id).toBe('9347788898550')
+  })
 })
 
 describe('content vault: placement', () => {
