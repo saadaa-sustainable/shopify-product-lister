@@ -122,6 +122,10 @@ export interface ChangeInput {
   actor?: { id?: string | null; label: string }
   runId?: string | null
   themeId?: string | null
+  /** Optional unique idempotency key; when set, duplicate inserts on the same source_key are ignored. */
+  sourceKey?: string | null
+  /** Optional event timestamp (ISO string); defaults to now() in Postgres when omitted. */
+  occurredAt?: string | null
 }
 
 /** Appends a change_events row (kept forever); returns its id so a snapshot can point at it. */
@@ -129,7 +133,7 @@ export async function recordChange(ch: ChangeInput): Promise<string | null> {
   const c = db()
   if (!c) return null
   try {
-    const { data, error } = await c.from('change_events').insert({
+    const row: Database['public']['Tables']['change_events']['Insert'] = {
       area: ch.area,
       action: ch.action,
       op: ch.op ?? changeOp(ch.action, ch.area),
@@ -143,7 +147,17 @@ export async function recordChange(ch: ChangeInput): Promise<string | null> {
       actor_label: ch.actor?.label ?? 'system',
       run_id: ch.runId ?? null,
       theme_id: ch.themeId ?? null,
-    }).select('id').single()
+      ...(ch.sourceKey ? { source_key: ch.sourceKey } : {}),
+      ...(ch.occurredAt ? { occurred_at: ch.occurredAt } : {}),
+    }
+    if (ch.sourceKey) {
+      const { data, error } = await c.from('change_events')
+        .upsert(row, { onConflict: 'source_key', ignoreDuplicates: true })
+        .select('id').maybeSingle()
+      if (error) throw error
+      return data?.id ?? null
+    }
+    const { data, error } = await c.from('change_events').insert(row).select('id').single()
     if (error) throw error
     return data.id
   } catch (e) { report(`recordChange(${ch.area}/${ch.action})`, e); return null }
@@ -673,4 +687,25 @@ export async function saveJobState(jobKey: string, state: Record<string, unknown
     if (error) throw error
     return true
   } catch (e) { report(`saveJobState(${jobKey})`, e); return false }
+}
+
+export interface RecentThemeWriteRow {
+  target_id: string
+  occurred_at: string
+  actor_label: string
+  after: Json | null
+}
+
+/** Recent theme_file change_events since `sinceIso` — lets shopify-theme-sync skip writes that
+ *  Product Lister already recorded itself (e.g. nightly snapshots via writeThemeFile). */
+export async function recentThemeWrites(sinceIso: string): Promise<RecentThemeWriteRow[]> {
+  const rows = await read<RecentThemeWriteRow[]>('recentThemeWrites', c =>
+    c.from('change_events')
+      .select('target_id,occurred_at,actor_label,after')
+      .eq('area', 'theme')
+      .eq('target_kind', 'theme_file')
+      .gte('occurred_at', sinceIso)
+      .order('occurred_at', { ascending: false })
+      .limit(500))
+  return rows ?? []
 }
