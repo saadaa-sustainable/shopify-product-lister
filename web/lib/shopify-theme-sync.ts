@@ -292,26 +292,44 @@ export function diffThemeState(
   return { themeChanges, fileChanges, mainThemeSwitched: false }
 }
 
-/** True when Product Lister itself already recorded this exact theme file write via writeThemeFile(). */
-export function wasLoggedByLister(change: FileLevelChange, recentWrites: RecentThemeWriteRow[]): boolean {
-  if (change.op === 'delete') return false
-  const changeTs = Date.parse(change.occurredAt)
-  if (!Number.isFinite(changeTs)) return false
+function extractRecordedSha256(after: RecentThemeWriteRow['after']): string | null {
+  if (!after || typeof after !== 'object' || Array.isArray(after)) return null
+  const val = (after as { sha256?: unknown }).sha256
+  return typeof val === 'string' && val.length > 0 ? val : null
+}
 
+function matchingListerWrites(change: FileLevelChange, recentWrites: RecentThemeWriteRow[]): RecentThemeWriteRow[] {
+  if (change.op === 'delete') return []
+  const changeTs = Date.parse(change.occurredAt)
+  if (!Number.isFinite(changeTs)) return []
+
+  const matches: RecentThemeWriteRow[] = []
   for (const w of recentWrites) {
     if (w.target_id !== change.filename) continue
+    if (w.theme_id !== change.themeId) continue
     // Ignore rows produced by this monitor itself; only dedupe against Lister's own writes.
     if (/^Shopify\b|\(Shopify\)$/i.test(w.actor_label)) continue
     const wTs = Date.parse(w.occurred_at)
     if (!Number.isFinite(wTs) || Math.abs(wTs - changeTs) > LISTER_DEDUPE_WINDOW_MS) continue
-    const afterObj = w.after && typeof w.after === 'object' && !Array.isArray(w.after)
-      ? (w.after as { bytes?: unknown })
-      : null
-    if (afterObj && typeof afterObj.bytes === 'number' && change.after && afterObj.bytes === change.after.size) {
-      return true
-    }
-    // Even if line-ending bytes differ by a few bytes, a Lister write within 90s for the same file is the same write.
-    if (Math.abs(wTs - changeTs) <= 90_000) return true
+    if (!extractRecordedSha256(w.after)) continue
+    matches.push(w)
+  }
+  return matches
+}
+
+/**
+ * True ONLY when Product Lister already recorded this exact theme, filename, and SHA-256 content
+ * digest via writeThemeFile(). Never deduplicates on timestamp or byte-size alone so a distinct
+ * edit made right after a Lister write is always audited and snapshotted.
+ */
+export function wasLoggedByLister(
+  change: FileLevelChange,
+  recentWrites: RecentThemeWriteRow[],
+  bodySha256: string | null,
+): boolean {
+  if (!bodySha256) return false
+  for (const w of matchingListerWrites(change, recentWrites)) {
+    if (extractRecordedSha256(w.after) === bodySha256) return true
   }
   return false
 }
@@ -350,9 +368,9 @@ function formatIstDayAndTime(iso: string): { day: string; time: string } {
   return { day, time }
 }
 
-/** True when recent rows in "Master Change Log 2.0" already cover this set of files around `atMs`. */
-export function sheetAlreadyCovers(recentEntries: ChangelogEntry[], files: string[], atMs: number): boolean {
-  if (!files.length || !recentEntries.length) return false
+function coveredSheetFiles(recentEntries: ChangelogEntry[], files: string[], atMs: number): Set<string> {
+  const covered = new Set<string>()
+  if (!files.length || !recentEntries.length) return covered
   const targetSet = new Set(files.map(f => f.toLowerCase()))
   const istDay = new Date(atMs + IST_MS).toISOString().slice(0, 10)
 
@@ -365,10 +383,21 @@ export function sheetAlreadyCovers(recentEntries: ChangelogEntry[], files: strin
       ...((`${e.description} ${e.page}`).toLowerCase().match(/(?:assets|sections|snippets|templates|layout|config|locales)\/[a-z0-9._-]+/g) ?? []),
     ])
     for (const f of targetSet) {
-      if (entryFiles.has(f)) return true
+      if (entryFiles.has(f)) covered.add(f)
     }
   }
-  return false
+  return covered
+}
+
+/** True when recent rows in "Master Change Log 2.0" already cover every file in `files` around `atMs`. */
+export function sheetAlreadyCovers(recentEntries: ChangelogEntry[], files: string[], atMs: number): boolean {
+  if (!files.length || !recentEntries.length) return false
+  const targetSet = new Set(files.map(f => f.toLowerCase()))
+  const covered = coveredSheetFiles(recentEntries, files, atMs)
+  for (const f of targetSet) {
+    if (!covered.has(f)) return false
+  }
+  return true
 }
 
 /** Builds grouped 21-column (A–U) rows matching Master Change Log 2.0 spec for unlogged Shopify edits. */
@@ -433,19 +462,23 @@ export function buildMasterSheetRows(
   for (const burst of bursts) {
     const latest = burst[burst.length - 1]
     const atMs = Date.parse(latest.occurredAt)
-    const filenames = [...new Set(burst.map(b => b.filename))]
-    if (sheetAlreadyCovers(recentEntries, filenames, atMs)) {
+    const allFilenames = [...new Set(burst.map(b => b.filename))]
+    const covered = coveredSheetFiles(recentEntries, allFilenames, atMs)
+    const uncoveredBurst = burst.filter(b => !covered.has(b.filename.toLowerCase()))
+    if (!uncoveredBurst.length) {
       skippedDuplicates++
       continue
     }
-    const { day, time } = formatIstDayAndTime(latest.occurredAt)
+    const latestUncovered = uncoveredBurst[uncoveredBurst.length - 1]
+    const filenames = [...new Set(uncoveredBurst.map(b => b.filename))]
+    const { day, time } = formatIstDayAndTime(latestUncovered.occurredAt)
     const { page, type } = inferPageAndType(filenames)
-    const actor = latest.actorLabel.replace(/\s*\(Shopify\)$/, '')
-    const notes = [...new Set(burst.map(b => b.note).filter(Boolean))]
+    const actor = latestUncovered.actorLabel.replace(/\s*\(Shopify\)$/, '')
+    const notes = [...new Set(uncoveredBurst.map(b => b.note).filter(Boolean))]
     const counts = {
-      created: burst.filter(b => b.op === 'create').length,
-      updated: burst.filter(b => b.op === 'write').length,
-      deleted: burst.filter(b => b.op === 'delete').length,
+      created: uncoveredBurst.filter(b => b.op === 'create').length,
+      updated: uncoveredBurst.filter(b => b.op === 'write').length,
+      deleted: uncoveredBurst.filter(b => b.op === 'delete').length,
     }
     const actionBits = [
       counts.created ? `${counts.created} created` : '',
@@ -459,11 +492,11 @@ export function buildMasterSheetRows(
       ? `${title} — ${notes.join(' | ')}`
       : `${title} — Direct Shopify update on "${mainThemeName}" detected automatically (${filenames.join(', ')})`
     const codes = styleCodesOf(`${detail} ${filenames.join(' ')}`)
-    const beforeStr = burst
+    const beforeStr = uncoveredBurst
       .slice(0, 5)
       .map(b => `${b.filename}: ${b.before ? `${b.before.size} B` : 'new'}`)
       .join('; ')
-    const afterStr = burst
+    const afterStr = uncoveredBurst
       .slice(0, 5)
       .map(b => `${b.filename}: ${b.after ? `${b.after.size} B` : 'deleted'}`)
       .join('; ')
@@ -629,24 +662,41 @@ export async function runShopifyThemeSync(
 
     const diff = diffThemeState(prev, themes, mainTheme, files, nowIso)
     const lookbackIso = new Date(Date.now() - 24 * 60 * 60_000).toISOString()
-    const recentWrites = diff.fileChanges.length ? await recentThemeWrites(lookbackIso) : []
+    const recentWrites = diff.fileChanges.length ? await recentThemeWrites(lookbackIso, mainTheme.id) : []
 
-    let skippedListerWrites = 0
-    const unloggedFileChanges: FileLevelChange[] = []
+    // Fetch bodies BEFORE Lister deduplication so we verify exact SHA-256 content digests.
+    // Always fetch every file that matches a recent Lister write on this theme, plus up to
+    // MAX_BODY_FETCH remaining changed text files for inline changelog parsing and snapshots.
+    const listerCandidateNames: string[] = []
+    const otherTextNames: string[] = []
+    const seenFetch = new Set<string>()
     for (const fc of diff.fileChanges) {
-      if (wasLoggedByLister(fc, recentWrites)) {
-        skippedListerWrites++
-      } else {
-        unloggedFileChanges.push(fc)
+      if (fc.op === 'delete' || seenFetch.has(fc.filename)) continue
+      if (matchingListerWrites(fc, recentWrites).length > 0) {
+        seenFetch.add(fc.filename)
+        listerCandidateNames.push(fc.filename)
       }
     }
+    for (const fc of diff.fileChanges) {
+      if (fc.op === 'delete' || seenFetch.has(fc.filename) || !isTextThemeFile(fc.filename)) continue
+      if (otherTextNames.length >= MAX_BODY_FETCH) break
+      seenFetch.add(fc.filename)
+      otherTextNames.push(fc.filename)
+    }
+    const toFetch = [...listerCandidateNames, ...otherTextNames]
+    const bodies = toFetch.length ? await readThemeFiles(client, mainTheme.id, toFetch) : new Map<string, string>()
 
-    // Fetch bodies of changed text files (capped to keep runs well inside Vercel's timeout)
-    const textToFetch = unloggedFileChanges
-      .filter(fc => fc.op !== 'delete' && isTextThemeFile(fc.filename))
-      .slice(0, MAX_BODY_FETCH)
-      .map(fc => fc.filename)
-    const bodies = textToFetch.length ? await readThemeFiles(client, mainTheme.id, textToFetch) : new Map<string, string>()
+    let skippedListerWrites = 0
+    const unloggedFileChanges: { change: FileLevelChange; body: string | null; bodySha256: string | null }[] = []
+    for (const fc of diff.fileChanges) {
+      const body = bodies.get(fc.filename) ?? null
+      const bodySha256 = body !== null ? sha256(body) : null
+      if (wasLoggedByLister(fc, recentWrites, bodySha256)) {
+        skippedListerWrites++
+      } else {
+        unloggedFileChanges.push({ change: fc, body, bodySha256 })
+      }
+    }
 
     const recordedFiles: RecordedFileChange[] = []
     let snapshotsSaved = 0
@@ -682,9 +732,7 @@ export async function runShopifyThemeSync(
     }
 
     // 2. Record file-level events + save content snapshots into Supabase
-    for (const fc of unloggedFileChanges) {
-      const body = bodies.get(fc.filename) ?? null
-      const bodyHash = body !== null ? sha256(body) : null
+    for (const { change: fc, body, bodySha256: bodyHash } of unloggedFileChanges) {
       const cl = body !== null ? extractInlineChangelog(body, fc.occurredAt) : null
       const actorLabel = cl ? `${cl.author} (Shopify)` : 'Shopify Direct'
       const verb = fc.op === 'create' ? 'Created' : fc.op === 'delete' ? 'Deleted' : 'Updated'

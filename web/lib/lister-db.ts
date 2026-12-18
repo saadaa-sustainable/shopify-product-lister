@@ -691,6 +691,7 @@ export async function saveJobState(jobKey: string, state: Record<string, unknown
 
 export interface RecentThemeWriteRow {
   target_id: string
+  theme_id: string | null
   occurred_at: string
   actor_label: string
   after: Json | null
@@ -698,14 +699,15 @@ export interface RecentThemeWriteRow {
 
 /** Recent theme_file change_events since `sinceIso` — lets shopify-theme-sync skip writes that
  *  Product Lister already recorded itself (e.g. nightly snapshots via writeThemeFile). */
-export async function recentThemeWrites(sinceIso: string): Promise<RecentThemeWriteRow[]> {
-  const rows = await read<RecentThemeWriteRow[]>('recentThemeWrites', c =>
-    c.from('change_events')
-      .select('target_id,occurred_at,actor_label,after')
+export async function recentThemeWrites(sinceIso: string, themeId?: string): Promise<RecentThemeWriteRow[]> {
+  const rows = await read<RecentThemeWriteRow[]>('recentThemeWrites', c => {
+    let q = c.from('change_events')
+      .select('target_id,theme_id,occurred_at,actor_label,after')
       .eq('area', 'theme')
       .eq('target_kind', 'theme_file')
       .gte('occurred_at', sinceIso)
-      .order('occurred_at', { ascending: false })
-      .limit(500))
+    if (themeId) q = q.eq('theme_id', themeId)
+    return q.order('occurred_at', { ascending: false }).limit(500)
+  })
   return rows ?? []
 }

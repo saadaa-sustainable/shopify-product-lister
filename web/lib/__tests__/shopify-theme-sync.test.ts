@@ -123,7 +123,12 @@ describe('diffThemeState', () => {
 })
 
 describe('deduplication helpers', () => {
-  it('skips files written by Product Lister Nightly job within window', () => {
+  const sampleBody = '{"products":[1,2,3]}'
+  const sampleHash = listerDb.sha256(sampleBody)
+  const alteredSameSizeBody = '{"products":[9,9,9]}'
+  const alteredHash = listerDb.sha256(alteredSameSizeBody)
+
+  it('skips files written by Product Lister only when theme, filename, and SHA-256 match', () => {
     const fc = {
       op: 'write' as const,
       filename: 'assets/dhv2-home-snap.json',
@@ -131,24 +136,71 @@ describe('deduplication helpers', () => {
       themeName: 'After PSO - Main Live Theme',
       occurredAt: '2026-12-17T20:30:46Z',
       before: { size: 114611, checksumMd5: 'old', updatedAt: '2026-12-16T20:30:46Z' },
-      after: { size: 114950, checksumMd5: 'new', updatedAt: '2026-12-17T20:30:46Z' },
+      after: { size: Buffer.byteLength(sampleBody, 'utf8'), checksumMd5: 'new', updatedAt: '2026-12-17T20:30:46Z' },
     }
     expect(wasLoggedByLister(fc, [{
       target_id: 'assets/dhv2-home-snap.json',
+      theme_id: MAIN_ID,
       occurred_at: '2026-12-17T20:30:46.939Z',
       actor_label: 'Nightly job',
-      after: { bytes: 114950 },
-    }])).toBe(true)
+      after: { bytes: Buffer.byteLength(sampleBody, 'utf8'), sha256: sampleHash },
+    }], sampleHash)).toBe(true)
 
+    // Distinct revision within the 90s window (timestamp-only bypass attempt) must NOT be skipped
     expect(wasLoggedByLister(fc, [{
       target_id: 'assets/dhv2-home-snap.json',
+      theme_id: MAIN_ID,
+      occurred_at: '2026-12-17T20:30:20.000Z',
+      actor_label: 'Nightly job',
+      after: { bytes: Buffer.byteLength(sampleBody, 'utf8'), sha256: sampleHash },
+    }], alteredHash)).toBe(false)
+
+    // Distinct revision with identical byte size within the 10-min window (size-only bypass attempt) must NOT be skipped
+    expect(Buffer.byteLength(alteredSameSizeBody, 'utf8')).toBe(Buffer.byteLength(sampleBody, 'utf8'))
+    expect(wasLoggedByLister(fc, [{
+      target_id: 'assets/dhv2-home-snap.json',
+      theme_id: MAIN_ID,
+      occurred_at: '2026-12-17T20:27:00.000Z',
+      actor_label: 'Nightly job',
+      after: { bytes: Buffer.byteLength(sampleBody, 'utf8'), sha256: sampleHash },
+    }], alteredHash)).toBe(false)
+
+    // Missing fetched digest or missing recorded sha256 must fail closed (never suppress audit)
+    expect(wasLoggedByLister(fc, [{
+      target_id: 'assets/dhv2-home-snap.json',
+      theme_id: MAIN_ID,
+      occurred_at: '2026-12-17T20:30:46.939Z',
+      actor_label: 'Nightly job',
+      after: { bytes: Buffer.byteLength(sampleBody, 'utf8'), sha256: sampleHash },
+    }], null)).toBe(false)
+    expect(wasLoggedByLister(fc, [{
+      target_id: 'assets/dhv2-home-snap.json',
+      theme_id: MAIN_ID,
+      occurred_at: '2026-12-17T20:30:46.939Z',
+      actor_label: 'Nightly job',
+      after: { bytes: Buffer.byteLength(sampleBody, 'utf8') },
+    }], sampleHash)).toBe(false)
+
+    // Write on a different theme must NOT suppress audit on the live theme
+    expect(wasLoggedByLister(fc, [{
+      target_id: 'assets/dhv2-home-snap.json',
+      theme_id: STAGING_ID,
+      occurred_at: '2026-12-17T20:30:46.939Z',
+      actor_label: 'Nightly job',
+      after: { bytes: Buffer.byteLength(sampleBody, 'utf8'), sha256: sampleHash },
+    }], sampleHash)).toBe(false)
+
+    // Monitor's own rows must never suppress subsequent writes
+    expect(wasLoggedByLister(fc, [{
+      target_id: 'assets/dhv2-home-snap.json',
+      theme_id: MAIN_ID,
       occurred_at: '2026-12-17T20:30:46.939Z',
       actor_label: 'Devesh (Shopify)',
-      after: { bytes: 114950 },
-    }])).toBe(false)
+      after: { bytes: Buffer.byteLength(sampleBody, 'utf8'), sha256: sampleHash },
+    }], sampleHash)).toBe(false)
   })
 
-  it('skips Master Sheet append when a manual row already covers the files within 45 min', () => {
+  it('skips Master Sheet append only for files already covered within 45 min', () => {
     const ts = Date.parse('2026-12-18T04:44:27Z')
     const existing = [{
       row: 2447,
@@ -162,6 +214,7 @@ describe('deduplication helpers', () => {
     }] as ChangelogEntry[]
 
     expect(sheetAlreadyCovers(existing, ['sections/this-is-saadaa.liquid'], ts)).toBe(true)
+    expect(sheetAlreadyCovers(existing, ['sections/this-is-saadaa.liquid', 'sections/header.liquid'], ts)).toBe(false)
     expect(sheetAlreadyCovers(existing, ['sections/header.liquid'], ts)).toBe(false)
   })
 
@@ -262,5 +315,76 @@ describe('runShopifyThemeSync', () => {
     expect(listerDb.saveSnapshot).toHaveBeenCalledTimes(1)
     expect(masterChangeLog.appendMasterChange).not.toHaveBeenCalled()
     expect(listerDb.finishRun).toHaveBeenCalledWith('run-1', expect.objectContaining({ status: 'ok' }))
+  })
+
+  it('skips exact Lister write by SHA-256 but records a tampering edit made 30s later with identical byte size', async () => {
+    const listerBody = '{"v":1,"items":["a"]}'
+    const tamperedBody = '{"v":1,"items":["x"]}'
+    expect(Buffer.byteLength(listerBody, 'utf8')).toBe(Buffer.byteLength(tamperedBody, 'utf8'))
+
+    const baseline = buildStateSnapshot(
+      [{ id: MAIN_ID, name: 'After PSO - Main Live Theme', role: 'MAIN', updatedAt: '2026-12-18T04:00:00Z' }],
+      { id: MAIN_ID, name: 'After PSO - Main Live Theme', role: 'MAIN', updatedAt: '2026-12-18T04:00:00Z' },
+      [
+        { filename: 'assets/dhv2-home-snap.json', size: 10, updatedAt: '2026-12-17T00:00:00Z', checksumMd5: 'old1' },
+        { filename: 'assets/saw-tabs.json', size: 10, updatedAt: '2026-12-17T00:00:00Z', checksumMd5: 'old2' },
+      ],
+      '2026-12-18T00:00:00Z',
+      '2026-12-18T04:00:00Z',
+    )
+    ;(listerDb.jobState as jest.Mock).mockResolvedValueOnce(baseline)
+    ;(listerDb.recentThemeWrites as jest.Mock).mockResolvedValueOnce([
+      {
+        target_id: 'assets/dhv2-home-snap.json',
+        theme_id: MAIN_ID,
+        occurred_at: '2026-12-18T05:00:00Z',
+        actor_label: 'Nightly job',
+        after: { bytes: Buffer.byteLength(listerBody, 'utf8'), sha256: listerDb.sha256(listerBody) },
+      },
+      {
+        target_id: 'assets/saw-tabs.json',
+        theme_id: MAIN_ID,
+        occurred_at: '2026-12-18T05:00:00Z',
+        actor_label: 'Nightly job',
+        after: { bytes: Buffer.byteLength(listerBody, 'utf8'), sha256: listerDb.sha256(listerBody) },
+      },
+    ])
+    ;(themeFile.readThemeFiles as jest.Mock).mockResolvedValueOnce(new Map([
+      ['assets/dhv2-home-snap.json', listerBody],
+      ['assets/saw-tabs.json', tamperedBody],
+    ]))
+    ;(changeLog.loadCredentials as jest.Mock).mockResolvedValueOnce(null)
+
+    const client = {
+      graphql: jest.fn()
+        .mockResolvedValueOnce({ themes: { nodes: [{ id: MAIN_ID, name: 'After PSO - Main Live Theme', role: 'MAIN', createdAt: '2026-09-10T00:00:00Z', updatedAt: '2026-12-18T05:00:30Z' }] } })
+        .mockResolvedValueOnce({
+          theme: {
+            files: {
+              pageInfo: { hasNextPage: false, endCursor: null },
+              nodes: [
+                { filename: 'assets/dhv2-home-snap.json', size: String(Buffer.byteLength(listerBody, 'utf8')), createdAt: '2026-09-10T00:00:00Z', updatedAt: '2026-12-18T05:00:01Z', checksumMd5: 'md5-lister' },
+                { filename: 'assets/saw-tabs.json', size: String(Buffer.byteLength(tamperedBody, 'utf8')), createdAt: '2026-09-10T00:00:00Z', updatedAt: '2026-12-18T05:00:30Z', checksumMd5: 'md5-tampered' },
+              ],
+            },
+          },
+        }),
+    } as unknown as ShopifyClient
+
+    const res = await runShopifyThemeSync(client, { source: 'vercel-cron' })
+    expect(res.ok).toBe(true)
+    expect(res.fileChangesDetected).toBe(2)
+    expect(res.skippedListerWrites).toBe(1)
+    expect(res.fileChangesRecorded).toBe(1)
+    expect(res.snapshotsSaved).toBe(1)
+    expect(listerDb.recordChange).toHaveBeenCalledTimes(1)
+    expect(listerDb.recordChange).toHaveBeenCalledWith(expect.objectContaining({
+      target: { kind: 'theme_file', id: 'assets/saw-tabs.json', label: 'After PSO - Main Live Theme' },
+      after: expect.objectContaining({ sha256: listerDb.sha256(tamperedBody) }),
+    }))
+    expect(listerDb.saveSnapshot).toHaveBeenCalledWith(expect.objectContaining({
+      key: 'theme:assets/saw-tabs.json',
+      content: tamperedBody,
+    }))
   })
 })
