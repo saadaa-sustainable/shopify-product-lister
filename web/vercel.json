@@ -28,5 +28,10 @@
       "path": "/api/cron/stock-price-drop",
       "schedule": "0 21 * * *"
     }
-  ]
+  ],
+  "git": {
+    "deploymentEnabled": {
+      "feature/shopify-governance-dec06": false
+    }
+  }
 }

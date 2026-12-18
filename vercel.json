@@ -24,5 +24,10 @@
       "path": "/api/cron/wallet-jobs",
       "schedule": "*/5 * * * *"
     }
-  ]
+  ],
+  "git": {
+    "deploymentEnabled": {
+      "feature/shopify-governance-dec06": false
+    }
+  }
 }

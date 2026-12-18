@@ -126,3 +126,7 @@ Use graph tools BEFORE Grep/Glob/Read. Agents should prefer:
 | `detect_changes` | Risk-scored diff review |
 | `query_graph` | Trace callers, callees, imports, tests |
 | `get_architecture_overview` | Understand module structure |
+
+## Shared AI handoff — owner rule, 7 Dec 2026
+
+Read [AI-HANDOFF.md](./AI-HANDOFF.md) before starting or resuming work. Claude and ChatGPT must append decisions, verified work, test evidence, blockers and next actions at every meaningful handoff and mirror cross-system decisions across both repositories. Engineering sign-off does not grant authority to merge, deploy, modify live data or write Shopify.

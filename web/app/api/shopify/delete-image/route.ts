@@ -1,3 +1,4 @@
+import { guardedShopifyFetch, governedStaging } from '@/lib/shopify-change-boundary'
 import { NextRequest, NextResponse } from 'next/server'
 import { sendEmail } from '@/lib/email'
 import { logChange } from '@/lib/change-log'
@@ -7,6 +8,7 @@ import { getSessionUser } from '@/lib/auth'
 export const runtime = 'nodejs'
 
 export async function DELETE(req: NextRequest) {
+  if (governedStaging()) return NextResponse.json({ error: 'Governed staging requires an approved operation adapter' }, { status: 409 })
   const store   = process.env.SHOPIFY_STORE
   const token   = process.env.SHOPIFY_ACCESS_TOKEN
   const version = process.env.SHOPIFY_API_VERSION ?? '2025-10'
@@ -24,8 +26,8 @@ export async function DELETE(req: NextRequest) {
 
   // Fetch image URL and product title before deleting
   const [imgRes, prodRes] = await Promise.all([
-    fetch(`${base}/products/${productId}/images/${imageId}.json`, { headers: { 'X-Shopify-Access-Token': token } }),
-    fetch(`${base}/products/${productId}.json?fields=title,handle`,  { headers: { 'X-Shopify-Access-Token': token } }),
+    guardedShopifyFetch(`${base}/products/${productId}/images/${imageId}.json`, { headers: { 'X-Shopify-Access-Token': token } }),
+    guardedShopifyFetch(`${base}/products/${productId}.json?fields=title,handle`,  { headers: { 'X-Shopify-Access-Token': token } }),
   ])
   const imgSrc: string  = imgRes.ok  ? ((await imgRes.json()).image?.src  ?? '') : ''
   const prod = prodRes.ok ? (await prodRes.json()).product : null
@@ -33,7 +35,7 @@ export async function DELETE(req: NextRequest) {
   const prodHandle: string = prod?.handle ?? String(productId)
 
   // Delete the image
-  const res = await fetch(`${base}/products/${productId}/images/${imageId}.json`, {
+  const res = await guardedShopifyFetch(`${base}/products/${productId}/images/${imageId}.json`, {
     method: 'DELETE',
     headers: { 'X-Shopify-Access-Token': token },
   })
