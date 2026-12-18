@@ -116,7 +116,7 @@ export async function GET(req: Request) {
     tracked('customer_count', id => run('/api/shopify/customer-count', 'publish', id)),
     authed
       ? tracked('units_sold', id => run('/api/shopify/units-sold', 'publish', id))
-      : Promise.resolve({ ok: true, skipped: 'cron bearer authorization required' }),
+      : Promise.resolve<TaskResult>({ ok: true, skipped: 'cron bearer authorization required' }),
     tracked('vendor_check', id => run('/api/shopify/vendor-check', 'fix', id)),
     tracked('warm_photos', id => run('/api/shopify/warm-photos', 'run', id)),
     tracked('rfp_swatches', id => run('/api/shopify/rfp-swatches', 'publish', id)),   // Shopify colour swatches → RFP sheet tab SHOPIFY SWATCHES (Gemini spec dashboard)   // first 2 photos of products changed in 48 h: CDN copies built before shoppers arrive
