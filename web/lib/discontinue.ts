@@ -1,6 +1,7 @@
 import type { ShopifyClient } from '@/lib/shopify-client'
 import type { ProductMasterRow } from '@/lib/master-hub'
 import { retag } from '@/lib/broken-inventory'
+import { isAbHidden } from '@/lib/ab-copy'
 
 /**
  * Discontinue — a product is discontinued when it carries the Shopify tag below.
@@ -34,6 +35,12 @@ export async function within<T>(what: string, ms: number, work: Promise<T>): Pro
   } finally {
     clearTimeout(timer)
   }
+}
+
+/** `within`, plus the step's name and milliseconds handed to `mark` for the route's one timing line. */
+export const stepTimer = (mark: (step: string, ms: number) => void) => async <T>(step: string, ms: number, work: Promise<T>): Promise<T> => {
+  const t = Date.now()
+  try { return await within(step, ms, work) } finally { mark(step, Date.now() - t) }
 }
 
 /**
@@ -167,6 +174,7 @@ export interface SheetRow {
 }
 
 const norm = (s: unknown) => String(s ?? '').trim()
+const hasTag = (tags: readonly string[]) => tags.some(t => t.trim().toLowerCase() === DISCONTINUED_TAG)
 const COLS: Record<'type' | 'code' | 'variant' | 'name' | 'colour' | 'reason' | 'approved', [RegExp, number]> = {
   type: [/^discontinue type/i, 0], code: [/^product code/i, 2], variant: [/^vari[ea]nt code/i, 3], name: [/^product name/i, 4],
   colour: [/^colou?r$/i, 5], reason: [/^primary reason/i, 9], approved: [/^final approval/i, 11],
@@ -204,21 +212,29 @@ export function parseDiscontinueSheet(values: readonly (readonly unknown[])[]): 
   return out
 }
 
-export type SheetState = 'to-tag' | 'tagged' | 'not-approved' | 'not-found'
+/** 'to-untag' = not approved, yet its product carries the tag today: the sync takes the tag off. */
+export type SheetState = 'to-tag' | 'tagged' | 'to-untag' | 'not-approved' | 'not-found'
 
 export interface SheetMatch extends SheetRow {
   state: SheetState
   products: { id: string; title: string; status: string | null; tagged: boolean }[]
 }
 
-/** Each sheet line against Shopify: found by colour code, never by name. Unapproved lines are shown, never tagged. */
+/**
+ * Each sheet line against Shopify: found by colour code, never by name. Only an approved line tags.
+ * An unapproved line whose product carries the tag loses it, unless another approved line names the
+ * same product (one product can sell under two codes).
+ */
 export function matchSheet(rows: readonly SheetRow[], products: readonly FamilyProduct[], tagged: ReadonlySet<string>): SheetMatch[] {
   const bySku = new Map<string, FamilyProduct[]>()
   for (const p of products) for (const sku of p.colorSkus) bySku.set(sku, [...(bySku.get(sku) ?? []), p])
+  const found = (row: SheetRow) => [...new Map((bySku.get(row.variantCode) ?? []).map(p => [p.id, p])).values()]
+  const backed = new Set(rows.filter(r => r.approved).flatMap(r => found(r).map(p => p.id)))
   return rows.map(row => {
-    const found = [...new Map((bySku.get(row.variantCode) ?? []).map(p => [p.id, p])).values()]
-    const hits = found.map(p => ({ id: p.id, title: p.title, status: p.status, tagged: tagged.has(p.id) }))
-    const state: SheetState = !hits.length ? 'not-found' : !row.approved ? 'not-approved' : hits.every(h => h.tagged) ? 'tagged' : 'to-tag'
+    const hits = found(row).map(p => ({ id: p.id, title: p.title, status: p.status, tagged: tagged.has(p.id) }))
+    const state: SheetState = !hits.length ? 'not-found'
+      : !row.approved ? (hits.some(h => h.tagged && !backed.has(h.id)) ? 'to-untag' : 'not-approved')
+      : hits.every(h => h.tagged) ? 'tagged' : 'to-tag'
     return { ...row, state, products: hits }
   })
 }
@@ -244,9 +260,107 @@ export function sheetExtras(matches: readonly SheetMatch[], products: readonly F
   return out
 }
 
-// ── Shopify ──────────────────────────────────────────────────────────────────
+// ── Sheet sync: Shopify's tag follows the approved lines, both ways ──────────
 
-const hasTag = (tags: readonly string[]) => tags.some(t => t.trim().toLowerCase() === DISCONTINUED_TAG)
+/** What Shopify itself holds for a product, read by id (exact, unlike the search index). */
+export interface ShopifyFacts {
+  id: string
+  title: string
+  handle: string
+  status: string | null
+  productType: string
+  tags: string[]
+  /** Option names (Size, or Color + Size on a Pick Any product). */
+  options: string[]
+  skus: string[]
+}
+
+export type SyncExclusion = 'bundle' | 'ab-copy'
+
+/**
+ * Products the sheet never writes, in either direction. Pick Any / pack / combo "items" products hold
+ * several colours behind a second option, so one colour's line cannot speak for them; an A/B copy
+ * (ab-hide) shadows its original and is the owner's call. They are reported, not written.
+ */
+export function syncExclusion(p: Pick<ShopifyFacts, 'tags' | 'options' | 'productType'>): SyncExclusion | null {
+  if (isAbHidden(p.tags)) return 'ab-copy'
+  if (p.options.length > 1 || /pick any|pack of/i.test(p.productType) || p.tags.some(t => t.trim().toUpperCase() === 'COMBOPICKANY')) return 'bundle'
+  return null
+}
+
+export interface SyncUntag extends FamilyProduct {
+  /** On the sheet but not approved (blank or FALSE), or not on the sheet at all. */
+  why: 'not-approved' | 'not-on-sheet'
+}
+
+export interface SheetSync {
+  matches: SheetMatch[]
+  /** Approved, found, not tagged yet. */
+  tag: FamilyProduct[]
+  /** Carries the tag with no approved line behind it. */
+  untag: SyncUntag[]
+  /** Seen on the sheet or carrying the tag, but never written (bundles, A/B copies). */
+  excluded: { id: string; title: string; handle: string; status: string | null; why: SyncExclusion; tagged: boolean }[]
+  /** Approved lines no Shopify product answers to. */
+  notFound: SheetRow[]
+}
+
+/**
+ * THE sheet rule (owner, 21 Dec 2026: "if its not approved by MT AK nothing should be marked as
+ * discontinue"). Tag = every product of an approved line. Untag = every product that carries the tag
+ * with no approved line behind it: blank or FALSE on the sheet, or not on the sheet at all.
+ * `products` is the warehouse; `facts` is Shopify, read by id, for every product on the sheet plus
+ * every product carrying the tag. The nightly cron and the Hub's sheet button both run this.
+ */
+export function planSheetSync(rows: readonly SheetRow[], products: readonly FamilyProduct[], facts: ReadonlyMap<string, ShopifyFacts>): SheetSync {
+  const out = new Map([...facts.values()].flatMap(f => { const why = syncExclusion(f); return why ? [[f.id, why] as const] : [] }))
+  const tagged = new Set([...facts.values()].filter(f => hasTag(f.tags)).map(f => f.id))
+  // A product the warehouse lists but Shopify no longer has cannot be tagged: it is left out, so its line reads "not found".
+  // Status is Shopify's own (read just now); the warehouse copy can trail it by a sync.
+  const usable = products.filter(p => facts.has(p.id) && !out.has(p.id)).map(p => ({ ...p, status: facts.get(p.id)!.status }))
+  // A tagged product the warehouse does not list is still judged by its own Shopify SKUs, so a late warehouse row never costs an approved product its tag.
+  const known = new Set(usable.map(p => p.id))
+  const codes = [...new Set(rows.map(r => r.code))].sort((a, b) => b.length - a.length)
+  for (const f of facts.values()) {
+    if (known.has(f.id) || out.has(f.id) || !tagged.has(f.id)) continue
+    const colorSkus = [...new Set(f.skus.map(colourCode).filter(Boolean))]
+    // ponytail: style code guessed as the sheet's code, else the SKU minus its two-letter colour; it only labels the report.
+    const code = codes.find(c => colorSkus.some(s => s.startsWith(c))) ?? (colorSkus[0] ?? '').slice(0, -2)
+    usable.push({ id: f.id, code, colorSkus, title: f.title, color: null, status: f.status })
+  }
+
+  const matches = matchSheet(rows, usable, tagged)
+  const backed = new Set(matches.filter(m => m.approved).flatMap(m => m.products.map(p => p.id)))
+  const listed = new Set(rows.map(r => r.variantCode))
+  const untag = new Map<string, SyncUntag>()
+  for (const p of usable) {
+    if (!tagged.has(p.id) || backed.has(p.id) || untag.has(p.id)) continue
+    const onSheet = usable.some(q => q.id === p.id && q.colorSkus.some(s => listed.has(s)))
+    untag.set(p.id, { ...p, why: onSheet ? 'not-approved' : 'not-on-sheet' })
+  }
+  return {
+    matches,
+    tag: sheetTargets(matches, usable),
+    untag: [...untag.values()],
+    excluded: [...out].map(([id, why]) => { const f = facts.get(id)!; return { id, title: f.title, handle: f.handle, status: f.status, why, tagged: tagged.has(id) } }),
+    notFound: matches.filter(m => m.approved && m.state === 'not-found').map(({ state: _s, products: _p, ...row }) => row),
+  }
+}
+
+/** A run that would change more than this is treated as a broken read, not a decision. */
+export const SYNC_MAX_UNTAG = 150
+export const SYNC_MAX_TAG = 300
+
+/** Why this sync must write nothing, or null when it may run. */
+export function syncStop(rows: readonly SheetRow[], sync: Pick<SheetSync, 'tag' | 'untag'>): string | null {
+  if (!rows.length) return 'The Production Sheet DISCONTINUE tab came back with no lines. Nothing was written.'
+  if (!rows.some(r => r.approved)) return 'No line on the sheet reads as approved, so the "Final Approval of AK / MT" column may have moved. Nothing was written.'
+  if (sync.untag.length > SYNC_MAX_UNTAG) return `The sheet would take the tag off ${sync.untag.length} products, more than the limit of ${SYNC_MAX_UNTAG}. Nothing was written.`
+  if (sync.tag.length > SYNC_MAX_TAG) return `The sheet would tag ${sync.tag.length} products, more than the limit of ${SYNC_MAX_TAG}. Nothing was written.`
+  return null
+}
+
+// ── Shopify ──────────────────────────────────────────────────────────────────
 
 /**
  * Every product carrying the tag — one cheap search, for the board's badges.
@@ -276,6 +390,27 @@ export async function productTags(client: ShopifyClient, ids: readonly string[])
     const d = await client.graphql<{ nodes: ({ id?: string; tags?: string[] } | null)[] }>(
       `query($ids: [ID!]!) { nodes(ids: $ids) { ... on Product { id tags } } }`, { ids: unique.slice(i, i + 250) })
     for (const n of d.nodes) if (n?.id) out.set(n.id, n.tags ?? [])
+  }
+  return out
+}
+
+/** Tags, type, options and SKUs of each product as Shopify holds them now, read by id. A product Shopify no longer has is absent. */
+export async function productFacts(client: ShopifyClient, ids: readonly string[]): Promise<Map<string, ShopifyFacts>> {
+  type Node = { id?: string; title?: string; handle?: string; status?: string; productType?: string; tags?: string[]; options?: { name: string }[]; variants?: { nodes: { sku: string | null }[] } } | null
+  const out = new Map<string, ShopifyFacts>()
+  const unique = [...new Set(ids)]
+  for (let i = 0; i < unique.length; i += 250) {
+    // 100 variants cover every single-colour product; a bundle with more is excluded by its options before its SKUs are read.
+    const d = await client.graphql<{ nodes: Node[] }>(
+      `query($ids: [ID!]!) { nodes(ids: $ids) { ... on Product { id title handle status productType tags options { name } variants(first: 100) { nodes { sku } } } } }`,
+      { ids: unique.slice(i, i + 250) })
+    for (const n of d.nodes) {
+      if (!n?.id) continue
+      out.set(n.id, {
+        id: n.id, title: n.title ?? '', handle: n.handle ?? '', status: n.status ?? null, productType: n.productType ?? '', tags: n.tags ?? [],
+        options: (n.options ?? []).map(o => o.name), skus: (n.variants?.nodes ?? []).flatMap(v => (v.sku ? [v.sku] : [])),
+      })
+    }
   }
   return out
 }

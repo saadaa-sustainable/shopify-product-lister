@@ -37,9 +37,11 @@ html.dark .mh-strip__none { background: var(--k-cream-4); color: var(--k-mute); 
 .mh-dtile[aria-pressed="true"] { border-color: var(--k-inv); box-shadow: inset 0 0 0 1px var(--k-inv); }
 .mh-dtile[data-state="not-found"] > :first-child { color: var(--k-rust); }
 .mh-dtile[data-state="tagged"] > :first-child { color: var(--k-green); }
+.mh-dtile[data-state="to-untag"] > :first-child { color: var(--k-rust); }
 .mh-dchip { display: inline-flex; align-items: center; gap: 4px; padding: 2px 8px; border-radius: 6px; border: 1px solid var(--k-line); background: var(--k-paper); color: var(--k-ink); font: 500 11px/1.5 var(--k-mono); white-space: nowrap; cursor: default; }
 .mh-dchip[data-state="tagged"] { border-color: transparent; background: var(--k-track); color: var(--k-green); }
 .mh-dchip[data-state="not-approved"] { border-style: dashed; color: var(--k-mute); }
+.mh-dchip[data-state="to-untag"] { border-color: var(--k-rust); color: var(--k-rust); }
 .mh-dchip[data-state="not-found"] { border-color: transparent; background: #FDECEA; color: #9B2C1F; }
 html.dark .mh-dchip[data-state="not-found"] { background: rgba(224, 138, 85, .16); color: var(--k-rust); }
 /* List view: the actions column stays put on wide screens while the table scrolls under it. */
