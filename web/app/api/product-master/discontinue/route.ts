@@ -1,12 +1,10 @@
 import { NextRequest, NextResponse } from 'next/server'
 import { getSessionUser } from '@/lib/auth'
-import { logChange } from '@/lib/change-log'
 import { clientFromEnv } from '@/lib/shopify-client'
-import { finishRun, startRun } from '@/lib/lister-db'
 import { TaxonomyConfigError } from '@/lib/product-taxonomy'
-import { DISCONTINUED_TAG, applyDiscontinue, canDiscontinue, discontinueByCode, planLines, productTags, within, type DiscontinueAction, type DiscontinueScope } from '@/lib/discontinue'
+import { canDiscontinue, type DiscontinueAction, type DiscontinueScope } from '@/lib/discontinue'
 import { resolveDiscontinue } from '@/lib/discontinue-data'
-import { mirrorProductTags } from '@/lib/product-master-data'
+import { syncDiscontinueSheet, writeDiscontinue } from '@/lib/discontinue-sync'
 
 export const runtime = 'nodejs'
 // Same ceiling as the other Shopify-writing routes; every step below also has its own, shorter limit.
@@ -20,7 +18,8 @@ const PRODUCT_RE = /^gid:\/\/shopify\/Product\/\d+$/
  * Discontinue / revert — adds or removes the `discontinued` tag in Shopify.
  *   { action, level: 'code',   code }             every colour of the style code
  *   { action, level: 'colour', code, productId }  that one colour
- *   { action: 'discontinue', level: 'sheet' }     the approved lines of the Production Sheet's DISCONTINUE tab
+ *   { action: 'discontinue', level: 'sheet' }     the Production Sheet's DISCONTINUE tab, both ways: approved lines are
+ *                                                 tagged, every other tagged product loses the tag (the nightly cron's rule)
  * `dryRun: true` answers with the exact list and writes nothing — the confirm
  * popup shows it. The real call repeats the resolve and, when the popup sent
  * `expect`, refuses to write if the list changed in between.
@@ -38,7 +37,7 @@ export async function POST(req: NextRequest) {
 
   let scope: DiscontinueScope | { level: 'sheet' }
   if (body.level === 'sheet') {
-    if (action !== 'discontinue') return NextResponse.json({ error: 'The sheet list can only be applied, not reverted in bulk' }, { status: 400 })
+    if (action !== 'discontinue') return NextResponse.json({ error: 'The sheet list is applied as it stands. To bring a product back, untick its approval on the sheet.' }, { status: 400 })
     scope = { level: 'sheet' }
   } else {
     const code = String(body.code ?? '').trim().toUpperCase()
@@ -51,79 +50,41 @@ export async function POST(req: NextRequest) {
   // One line per request in the function log: which step took how long (and which one stalled).
   const steps: string[] = []
   const mark = (step: string, ms: number) => { steps.push(`${step} ${ms}ms`) }
-  const timed = async <T>(step: string, ms: number, work: Promise<T>): Promise<T> => {
-    const t = Date.now()
-    try { return await within(step, ms, work) } finally { mark(step, Date.now() - t) }
-  }
   const report = (outcome: string) => console.info(`[discontinue] ${action} ${scope.level}${'code' in scope ? ` ${scope.code}` : ''}${dryRun ? ' (preview)' : ''} by ${user.email}: ${outcome} · ${steps.join(' · ')}`)
 
   try {
     const client = clientFromEnv()
-    const { families, plan, sheet } = await resolveDiscontinue(client, action, scope, mark)
-    if (scope.level !== 'sheet' && plan.products.length === 0) {
+    const by = { name: user.name, role: user.role }
+    if (scope.level === 'sheet') {
+      const r = await syncDiscontinueSheet(client, { jobKey: JOB_KEY, trigger: 'manual', by, mark, write: !dryRun, expect: typeof body.expect === 'number' ? body.expect : undefined })
+      const { result, outcome, ...plan } = r
+      report(outcome === 'written' ? `${result!.tagged} tagged, ${result!.untagged} untagged of ${r.writes}${result!.errors.length ? `, ${result!.errors.length} errors` : ''}${result!.productMaster.error ? `, product_master: ${result!.productMaster.error}` : ''}` : `${outcome}, ${r.toTag.length} to tag, ${r.untag.length} to untag`)
+      // A safety stop is part of the preview (the popup shows it); asked to write through one, it is a refusal.
+      if (outcome === 'stopped' && !dryRun) return NextResponse.json({ error: r.stop, ...plan }, { status: 409 })
+      if (outcome === 'changed') return NextResponse.json({ error: 'Shopify or the sheet changed since this list was shown. Review it again.', ...plan }, { status: 409 })
+      if (outcome === 'written') return NextResponse.json({ ...plan, ...result })
+      return NextResponse.json(dryRun ? { dryRun: true, ...plan } : { ...plan, written: 0, tagged: 0, untagged: 0, errors: [], states: {} })
+    }
+
+    const resolved = await resolveDiscontinue(client, action, scope, mark)
+    const { plan } = resolved
+    if (plan.products.length === 0) {
       return NextResponse.json({ error: scope.level === 'code' ? `No Shopify products found for ${scope.code}` : `That colour is not part of ${scope.code}` }, { status: 404 })
     }
-    if (dryRun) { report(`${plan.writes} to write`); return NextResponse.json({ dryRun: true, ...plan, ...(sheet ?? {}) }) }
+    if (dryRun) { report(`${plan.writes} to write`); return NextResponse.json({ dryRun: true, ...plan }) }
 
     if (typeof body.expect === 'number' && body.expect !== plan.writes) {
       return NextResponse.json({ error: 'Shopify changed since this list was shown. Review it again.', ...plan }, { status: 409 })
     }
     if (plan.writes === 0) return NextResponse.json({ ...plan, written: 0, errors: [], states: {} })
 
-    // The run log never blocks a write: a stalled or failed start just leaves this run unlogged there.
-    const runId = await timed('The run log', 10_000, startRun(JOB_KEY, { trigger: 'manual' })).catch(() => null)
-    let errors: string[]
-    try {
-      errors = await timed('Shopify (writing tags)', 200_000, applyDiscontinue(client, plan))
-    } catch (e) {
-      await finishRun(runId, { status: 'failed', error: e instanceof Error ? e.message : String(e) })
-      throw e
-    }
-
-    // Read the tags back by id: the count reported and logged is what Shopify now holds, not what was sent.
-    const tagsNow = await timed('Shopify (reading tags back)', 30_000, productTags(client, families.map(p => p.id)))
-    const after = new Set([...tagsNow].filter(([, t]) => t.some(x => x.trim().toLowerCase() === DISCONTINUED_TAG)).map(([id]) => id))
-    const done = plan.products.filter(p => p.write && after.has(p.id) === (action === 'discontinue'))
-    const states = discontinueByCode(families, after)
-    const codes = [...new Set(done.map(p => p.code))]
-    // product_master.discontinue_status (DAM database) follows at once, not at the next sync.
-    const doneIds = new Set(done.map(p => p.id))
-    const mirror = await timed('product_master', 30_000, mirrorProductTags(new Map([...tagsNow].filter(([id]) => doneIds.has(id)))))
-      .catch(e => ({ products: 0, error: e instanceof Error ? e.message : String(e) }))
-    await finishRun(runId, {
-      status: errors.length ? 'failed' : 'ok',
-      summary: { action, level: scope.level, tag: DISCONTINUED_TAG, codes, planned: plan.writes, written: done.length, errors, productMaster: mirror },
-      error: errors.length ? errors.slice(0, 5).join('; ') : null,
+    const code = scope.code
+    const r = await writeDiscontinue(client, resolved, {
+      jobKey: JOB_KEY, trigger: 'manual', by, level: scope.level, mark, subject: { id: code, label: code },
+      where: done => (scope.level === 'code' ? `${code}, all colours` : `${code}, ${done[0].title}`),
     })
-
-    if (done.length) {
-      const verb = action === 'discontinue' ? 'added to' : 'removed from'
-      const n = `${done.length} product${done.length === 1 ? '' : 's'}`
-      const where = scope.level === 'sheet' ? `Production Sheet list (${codes.join(', ')})`
-        : scope.level === 'code' ? `${scope.code}, all colours`
-        : `${scope.code}, ${done[0].title}`
-      const titles = done.map(p => p.title).join(', ')
-      void logChange(
-        user.name, user.role,
-        action === 'discontinue' ? 'Product discontinued' : 'Product discontinue reverted',
-        `${where}: tag "${DISCONTINUED_TAG}" ${verb} ${n}` + (errors.length ? ` (${errors.length} failed)` : ''),
-        {
-          entryType: 'Change',
-          history: {
-            area: 'product_master',
-            subjectId: scope.level === 'sheet' ? 'production-sheet' : scope.code,
-            subject: scope.level === 'sheet' ? 'Production Sheet list' : scope.code,
-            changes: planLines({ ...plan, products: done }).map(line => `${action === 'discontinue' ? 'Discontinued' : 'Brought back'} — ${line}`),
-          },
-          db: action === 'discontinue'
-            ? { before: `No "${DISCONTINUED_TAG}" tag: ${titles}`, after: `Tag "${DISCONTINUED_TAG}" on ${n}: ${titles}` }
-            : { before: `Tag "${DISCONTINUED_TAG}" on ${n}: ${titles}`, after: `No "${DISCONTINUED_TAG}" tag: ${titles}` },
-          runId,
-        },
-      )
-    }
-    report(`${done.length} of ${plan.writes} written${errors.length ? `, ${errors.length} errors` : ''}${mirror.error ? `, product_master: ${mirror.error}` : ''}`)
-    return NextResponse.json({ ...plan, written: done.length, errors, states, productMaster: mirror })
+    report(`${r.written} of ${plan.writes} written${r.errors.length ? `, ${r.errors.length} errors` : ''}${r.productMaster.error ? `, product_master: ${r.productMaster.error}` : ''}`)
+    return NextResponse.json({ ...plan, ...r })
   } catch (e) {
     report(`failed: ${e instanceof Error ? e.message : e}`)
     const status = e instanceof TaxonomyConfigError ? 503 : 500

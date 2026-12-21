@@ -54,7 +54,7 @@ export function KnowMoreButton() {
           <li><strong>What it does</strong> · adds the Shopify tag <Code>discontinued</Code> to the product. The tag only marks it: nothing is hidden, unpublished or repriced. <strong>Revert</strong> removes the tag again.</li>
           <li><strong>Two levels</strong> · the button on a product-code card or row takes <strong>every colour</strong> of that code (archived ones too). The button on a colour inside Overview takes <strong>that colour only</strong>.</li>
           <li><strong>Always confirmed</strong> · every button first shows the exact products it will change; only the button in that popup writes to Shopify. For now only Sohan, Devesh and the founders see the buttons; everyone else sees the badges.</li>
-          <li><strong>Discontinue list</strong> · the <Code>DISCONTINUE</Code> tab of the FY26-27 Production Sheet checked against Shopify, line by line: to tag, already tagged, awaiting approval (Final Approval not ticked — never tagged), not in Shopify. Every approved line can be tagged in one go.</li>
+          <li><strong>Discontinue list</strong> · the <Code>DISCONTINUE</Code> tab of the FY26-27 Production Sheet checked against Shopify, line by line: to tag, tag comes off, already tagged, awaiting approval, not in Shopify. Only a line with Final Approval of AK / MT ticked is tagged. Every other product carrying the tag loses it: approval blank or unticked, or not on the sheet at all. Pick Any bundles and A/B copies are never written. The same check runs by itself every night.</li>
           <li><strong>Who and when</strong> · each run is in <strong>History</strong> (top of this page) and in the Master Change Log sheet.</li>
         </Section>
 

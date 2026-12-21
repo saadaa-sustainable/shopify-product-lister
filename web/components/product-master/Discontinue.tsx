@@ -5,6 +5,7 @@ import { Check, Loader2, RotateCcw, Tag, TriangleAlert, X } from 'lucide-react'
 import { useToast } from '@/components/ui/Toast'
 import { Status } from '@/components/kit'
 import { codeVerdict, type CodeState, type DiscontinueAction, type PlanProduct, type SheetMatch, type SheetState } from '@/lib/discontinue'
+import type { SheetReport } from '@/lib/discontinue-data'
 
 /** What a Discontinue / Revert button asks for; the server works out the products. */
 export type DiscontinueRequest =
@@ -12,15 +13,15 @@ export type DiscontinueRequest =
   | { action: DiscontinueAction; level: 'colour'; code: string; productId: string; label: string }
   | { action: 'discontinue'; level: 'sheet' }
 
-interface Plan {
-  action: DiscontinueAction
+interface Plan extends Partial<SheetReport> {
+  action?: DiscontinueAction
   tag: string
-  products: PlanProduct[]
+  /** Code and colour level: the colours looked at. The sheet level sends toTag and untag instead. */
+  products?: PlanProduct[]
   writes: number
-  matches?: SheetMatch[]
-  extras?: Record<string, { id: string; title: string; status: string | null }[]>
+  toTag?: { id: string }[]
 }
-interface Result extends Plan { written: number; errors: string[]; states: Record<string, CodeState> }
+interface Result extends Plan { written: number; tagged?: number; untagged?: number; errors: string[]; states: Record<string, CodeState> }
 
 /** A failure with no message of its own (the platform answered, not the route), said in plain words. */
 const plainFailure = (status: number) =>
@@ -82,14 +83,16 @@ function Shell({ label, heading, onClose, children, footer, wide }: { label: str
 
 const SHEET_STATES: { key: SheetState; label: string }[] = [
   { key: 'to-tag', label: 'to tag' },
+  { key: 'to-untag', label: 'tag comes off' },
   { key: 'tagged', label: 'already tagged' },
   { key: 'not-approved', label: 'awaiting approval' },
   { key: 'not-found', label: 'not in Shopify' },
 ]
 const SHEET_TITLE: Record<SheetState, string> = {
   'to-tag': 'Approved, will be tagged',
-  tagged: 'Already tagged in Shopify',
-  'not-approved': 'Final approval not ticked on the sheet — left alone',
+  'to-untag': 'Final approval not ticked, yet tagged in Shopify: the tag comes off',
+  tagged: 'Approved and tagged in Shopify',
+  'not-approved': 'Final approval not ticked on the sheet, so not tagged',
   'not-found': 'No Shopify product has this colour code',
 }
 
@@ -97,7 +100,7 @@ const SHEET_TITLE: Record<SheetState, string> = {
 function SheetList({ matches, extras }: { matches: SheetMatch[]; extras: NonNullable<Plan['extras']> }) {
   const [only, setOnly] = useState<SheetState | null>(null)
   const counts = useMemo(() => {
-    const c: Record<SheetState, number> = { 'to-tag': 0, tagged: 0, 'not-approved': 0, 'not-found': 0 }
+    const c: Record<SheetState, number> = { 'to-tag': 0, 'to-untag': 0, tagged: 0, 'not-approved': 0, 'not-found': 0 }
     for (const m of matches) c[m.state] += 1
     return c
   }, [matches])
@@ -109,9 +112,10 @@ function SheetList({ matches, extras }: { matches: SheetMatch[]; extras: NonNull
 
   return (
     <div className="flex flex-col gap-4">
-      <div className="grid grid-cols-2 gap-2 sm:grid-cols-4" role="group" aria-label="Show lines by state">
-        {SHEET_STATES.map(s => (
-          <button key={s.key} type="button" aria-pressed={only === s.key} onClick={() => setOnly(only === s.key ? null : s.key)} className="mh-dtile" data-state={s.key}>
+      <div className="grid grid-cols-2 gap-2 sm:grid-cols-5" role="group" aria-label="Show lines by state">
+        {SHEET_STATES.map((s, i) => (
+          <button key={s.key} type="button" aria-pressed={only === s.key} onClick={() => setOnly(only === s.key ? null : s.key)}
+            className={`mh-dtile${i === SHEET_STATES.length - 1 ? ' col-span-2 sm:col-span-1' : ''}`} data-state={s.key}>
             <span className="text-[22px] font-semibold leading-none tabular-nums">{counts[s.key]}</span>
             <span className="text-[12px] text-[var(--k-mute)]">{s.label}</span>
           </button>
@@ -131,13 +135,14 @@ function SheetList({ matches, extras }: { matches: SheetMatch[]; extras: NonNull
                   <span key={m.variantCode} className="mh-dchip" data-state={m.state}
                     title={`${m.variantCode}${m.colour ? ` · ${m.colour}` : ''} — ${SHEET_TITLE[m.state]}${m.products[0] ? ` (${m.products[0].title})` : ''}`}>
                     {m.state === 'tagged' && <Check size={10} aria-hidden />}
+                    {m.state === 'to-untag' && <X size={10} aria-hidden />}
                     {m.variantCode.startsWith(code) && m.variantCode.length > code.length ? m.variantCode.slice(code.length) : m.variantCode}
                   </span>
                 ))}
               </div>
               {!only && extras[code]?.length > 0 && (
                 <p className="m-0 text-[12px] text-[var(--k-mute)]">
-                  {plural(extras[code].length, 'more colour')} in Shopify not on the sheet — left as {extras[code].length === 1 ? 'it is' : 'they are'}.
+                  {plural(extras[code].length, 'more colour')} in Shopify not on the sheet, so never tagged from here.
                 </p>
               )}
             </div>
@@ -146,6 +151,65 @@ function SheetList({ matches, extras }: { matches: SheetMatch[]; extras: NonNull
         {groups.length === 0 && <li className="py-6 text-center text-[12px] text-[var(--k-mute)]">No lines in this state.</li>}
       </ul>
     </div>
+  )
+}
+
+type Untag = NonNullable<Plan['untag']>
+const UNTAG_WHY: { key: Untag[number]['why']; label: string }[] = [
+  { key: 'not-approved', label: 'On the sheet, Final Approval not ticked' },
+  { key: 'not-on-sheet', label: 'Not on the sheet' },
+]
+
+/** "Women Black Cotton Top" + "Women Grey Cotton Top" → "Women Cotton Top": the words every colour's title shares. */
+function sharedName(titles: string[]): string {
+  if (titles.length === 1) return titles[0]
+  const words = titles.map(t => t.split(/\s+/))
+  const short = Math.min(...words.map(w => w.length))
+  let head = 0
+  while (head < short && words.every(w => w[head] === words[0][head])) head += 1
+  let tail = 0
+  while (tail < short - head && words.every(w => w[w.length - 1 - tail] === words[0][words[0].length - 1 - tail])) tail += 1
+  return [...words[0].slice(0, head), ...words[0].slice(words[0].length - tail)].join(' ') || titles[0]
+}
+
+/** Tagged in Shopify with no approved line behind it: one row per style code, one chip per colour losing the tag. */
+function UntagList({ untag }: { untag: Untag }) {
+  const groups = useMemo(() => UNTAG_WHY.map(w => {
+    const by = new Map<string, Untag>()
+    for (const p of untag) if (p.why === w.key) by.set(p.code, [...(by.get(p.code) ?? []), p])
+    return { ...w, count: untag.filter(p => p.why === w.key).length, codes: [...by].sort((a, b) => a[0].localeCompare(b[0])) }
+  }).filter(g => g.count > 0), [untag])
+  const shade = (p: Untag[number]) => { const sku = p.colorSkus.find(c => c.startsWith(p.code)) ?? p.colorSkus[0] ?? ''; return sku.startsWith(p.code) && sku.length > p.code.length ? sku.slice(p.code.length) : sku || '?' }
+  return (
+    <section aria-label="Products losing the tag" className="flex flex-col gap-3">
+      {groups.map(g => (
+        <div key={g.key}>
+          <h3 className="m-0 flex items-baseline justify-between gap-3 border-b border-[var(--k-line-2)] pb-1.5 text-[13px] font-semibold">
+            <span>{g.label}</span>
+            <span className="flex-none font-normal text-[var(--k-mute)]">tag comes off {plural(g.count, 'product')}</span>
+          </h3>
+          <ul className="m-0 flex list-none flex-col divide-y divide-[var(--k-line-4)] p-0">
+            {g.codes.map(([code, list]) => {
+              const idle = list.filter(p => p.status !== 'ACTIVE').length
+              return (
+                <li key={code} className="grid grid-cols-[minmax(0,1fr)] gap-x-3 gap-y-1.5 py-2.5 sm:grid-cols-[92px_minmax(0,1fr)_minmax(0,1.3fr)] sm:items-start">
+                  <code className="k-id justify-self-start">{code || 'No code'}</code>
+                  <div className="min-w-0">
+                    <p className="m-0 truncate text-[13px] font-semibold" title={sharedName(list.map(p => p.title))}>{sharedName(list.map(p => p.title))}</p>
+                    <p className="m-0 text-[12px] text-[var(--k-mute)]">{plural(list.length, 'colour')}{idle ? ` · ${idle} not live` : ''}</p>
+                  </div>
+                  <div className="flex flex-wrap gap-1">
+                    {list.map(p => (
+                      <span key={p.id} className="mh-dchip" data-state="to-untag" title={`${p.title} · ${statusWord(p.status)}`}>{shade(p)}</span>
+                    ))}
+                  </div>
+                </li>
+              )
+            })}
+          </ul>
+        </div>
+      ))}
+    </section>
   )
 }
 
@@ -183,7 +247,9 @@ export function DiscontinueDialog({ request, onClose, onDone }: DialogProps) {
       const res = await post<Result>({ ...request, expect: plan.writes })
       onDone(res.states)
       if (res.errors.length) { setFailed(res); return }
-      toast.show(revert
+      toast.show(sheet
+        ? `${[res.tagged ? `${plural(res.tagged, 'product')} tagged` : '', res.untagged ? `${plural(res.untagged, 'product')} untagged` : ''].filter(Boolean).join(', ')}.`
+        : revert
         ? `Tag removed from ${plural(res.written, 'product')}. Back in the range.`
         : `${plural(res.written, 'product')} tagged ${res.tag}.`, { tone: 'success' })
       onClose()
@@ -203,20 +269,25 @@ export function DiscontinueDialog({ request, onClose, onDone }: DialogProps) {
     </>
   )
 
+  const adds = plan?.toTag?.length ?? 0
+  const removes = plan?.untag?.length ?? 0
+  const stopped = sheet ? plan?.stop ?? null : null
   const close = <button type="button" className="k-btn" onClick={onClose} autoFocus>{plan && plan.writes === 0 && !failed ? 'Close' : 'Cancel'}</button>
   const footer = failed ? <button type="button" className="k-btn" onClick={onClose}>Close</button> : (
     <>
       {close}
-      {plan && plan.writes > 0 && (
+      {plan && plan.writes > 0 && !stopped && (
         <button type="button" className="k-btn k-btn--k" onClick={run} disabled={busy}>
-          {busy ? <Loader2 size={14} className="animate-spin" aria-hidden /> : revert ? <RotateCcw size={14} aria-hidden /> : <Tag size={14} aria-hidden />}
-          {busy ? 'Writing to Shopify…' : revert ? `Remove tag from ${plural(plan.writes, 'product')}` : `Tag ${plural(plan.writes, 'product')}`}
+          {busy ? <Loader2 size={14} className="animate-spin" aria-hidden /> : revert || (sheet && !adds) ? <RotateCcw size={14} aria-hidden /> : <Tag size={14} aria-hidden />}
+          {busy ? 'Writing to Shopify…'
+            : sheet ? (adds && removes ? `Tag ${adds}, untag ${removes}` : adds ? `Tag ${plural(adds, 'product')}` : `Remove tag from ${plural(removes, 'product')}`)
+            : revert ? `Remove tag from ${plural(plan.writes, 'product')}` : `Tag ${plural(plan.writes, 'product')}`}
         </button>
       )}
     </>
   )
 
-  const skipped = plan ? plan.products.length - plan.writes : 0
+  const skipped = plan ? (plan.products?.length ?? 0) - plan.writes : 0
   return (
     <Shell label={sheet ? 'Production Sheet discontinue list' : `${revert ? 'Revert' : 'Discontinue'} ${request.code}`} heading={heading} onClose={busy ? () => {} : onClose} footer={footer} wide={sheet}>
       {error && (
@@ -243,15 +314,27 @@ export function DiscontinueDialog({ request, onClose, onDone }: DialogProps) {
 
       {plan && !error && !failed && (
         <div className="flex flex-col gap-3.5">
+          {stopped && (
+            <div role="alert" className="flex items-start gap-2.5 rounded-[14px] border border-[var(--error-mid)]/40 bg-[var(--error-bg)] px-4 py-3 text-[13px] text-[var(--error-text)]">
+              <TriangleAlert size={16} className="mt-0.5 shrink-0" aria-hidden />
+              <span className="min-w-0 flex-1">{stopped}</span>
+            </div>
+          )}
           <p className="m-0 text-[15px] font-semibold leading-snug">
             {plan.writes === 0
-              ? sheet ? 'Every approved line is already tagged in Shopify.'
+              ? sheet ? 'Shopify already matches the sheet. Nothing to change.'
                 : revert ? 'None of these carry the tag. Nothing to revert.' : 'Already discontinued. Nothing to change.'
-              : <>{revert ? 'Removes' : 'Adds'} the Shopify tag <code className="k-id">{plan.tag}</code> {revert ? 'from' : 'to'} {plural(plan.writes, 'product')}.</>}
+              : sheet
+                ? <>{stopped ? 'Would make' : 'Makes'} the Shopify tag <code className="k-id">{plan.tag}</code> match the approved lines: {[adds ? `added to ${plural(adds, 'product')}` : '', removes ? `removed from ${plural(removes, 'product')}` : ''].filter(Boolean).join(', ')}.</>
+                : <>{revert ? 'Removes' : 'Adds'} the Shopify tag <code className="k-id">{plan.tag}</code> {revert ? 'from' : 'to'} {plural(plan.writes, 'product')}.</>}
           </p>
           {sheet && plan.matches
-            ? <SheetList matches={plan.matches} extras={plan.extras ?? {}} />
-            : plan.writes > 0 && (
+            ? <>
+                {removes > 0 && <UntagList untag={plan.untag!} />}
+                <h3 className="m-0 mt-1 text-[13px] font-semibold">The sheet, line by line</h3>
+                <SheetList matches={plan.matches} extras={plan.extras ?? {}} />
+              </>
+            : plan.writes > 0 && plan.products && (
               <ul className="m-0 flex max-h-[38dvh] list-none flex-col divide-y divide-[var(--k-line-4)] overflow-y-auto rounded-[14px] border border-[var(--k-line-2)] p-0">
                 {plan.products.filter(p => p.write).map(p => (
                   <li key={p.id} className="flex items-center gap-3 px-3 py-2 text-[13px]">
@@ -263,6 +346,8 @@ export function DiscontinueDialog({ request, onClose, onDone }: DialogProps) {
             )}
           <p className="m-0 text-[12px] text-[var(--k-mute)]">
             {!sheet && plan.writes > 0 && skipped > 0 && `${plural(skipped, 'other colour')} ${revert ? (skipped === 1 ? 'is not tagged and stays' : 'are not tagged and stay') : (skipped === 1 ? 'is already tagged and stays' : 'are already tagged and stay')} as ${skipped === 1 ? 'it is' : 'they are'}. `}
+            {sheet && (plan.excluded?.length ?? 0) > 0 && `${plural(plan.excluded!.length, 'Pick Any bundle or A/B copy', 'Pick Any bundles and A/B copies')} left as ${plan.excluded!.length === 1 ? 'it is' : 'they are'}: the sheet never writes those. `}
+            {sheet && 'Only lines with Final Approval ticked stay tagged; the same check runs every night. '}
             The tag only marks a product. Nothing is hidden, unpublished or repriced.
           </p>
         </div>

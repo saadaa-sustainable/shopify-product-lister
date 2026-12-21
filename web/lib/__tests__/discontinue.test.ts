@@ -3,7 +3,8 @@ import { classifyAction } from '@/lib/change-log'
 import { isSiteChange, styleCodesOf, typeOf } from '@/lib/master-change-log'
 import {
   DISCONTINUED_TAG, DISCONTINUE_EMAILS, applyDiscontinue, canDiscontinue, discontinueStatus, productTags, within, codeVerdict, discontinueByCode, familyProducts, fetchDiscontinuedIds, matchSheet,
-  parseDiscontinueSheet, planDiscontinue, planLines, scopeProducts, sheetExtras, sheetTargets, taggedAmong, type WarehouseRow,
+  parseDiscontinueSheet, planDiscontinue, planLines, planSheetSync, productFacts, scopeProducts, sheetExtras, sheetTargets, syncExclusion, syncStop, taggedAmong,
+  SYNC_MAX_TAG, SYNC_MAX_UNTAG, type FamilyProduct, type ShopifyFacts, type SheetRow, type WarehouseRow,
 } from '@/lib/discontinue'
 
 const gid = (n: number) => `gid://shopify/Product/${n}`
@@ -121,10 +122,111 @@ describe('Production Sheet', () => {
     expect(matches.map(m => m.state)).toEqual(['to-tag', 'not-approved', 'tagged', 'not-found'])
     expect(ids(sheetTargets(matches, PRODUCTS))).toEqual([gid(1)])
   })
+  it('marks an unapproved line whose product is tagged, unless an approved line names the same product', () => {
+    expect(matchSheet(rows, PRODUCTS, new Set([gid(2)])).map(m => m.state)).toEqual(['to-tag', 'to-untag', 'to-tag', 'not-found'])
+    // gid(9) sells as SDCP-SET under two codes: one approved line is enough to keep its tag.
+    const two = parseDiscontinueSheet([HEADER, line('Color Discontinue', 'SDCP', 'SDCP-SET', 'TRUE'), line('Color Discontinue', 'SMCP', 'SDCP-SET', '')])
+    expect(two).toHaveLength(1)
+    const shared: FamilyProduct[] = [{ id: gid(9), code: 'SDCP', colorSkus: ['SDCPSG', 'SDCPSP'], title: 'Two', color: null, status: 'ACTIVE' }]
+    expect(matchSheet(rows, shared, new Set([gid(9)])).map(m => m.state).slice(0, 2)).toEqual(['tagged', 'not-approved'])
+  })
   it('reports colours of a Product Discontinue code the sheet does not list', () => {
     const matches = matchSheet(rows, PRODUCTS, new Set())
     expect(Object.keys(sheetExtras(matches, PRODUCTS))).toEqual(['SMCP'])
     expect(ids(sheetExtras(matches, PRODUCTS).SMCP)).toEqual([gid(9)])
+  })
+})
+
+describe('sheet sync: Shopify follows the approved lines, both ways', () => {
+  const sheetRow = (variantCode: string, approval: 'TRUE' | 'FALSE' | '', code = variantCode.slice(0, -2)): SheetRow =>
+    ({ row: 2, type: 'product', code, variantCode, name: 'NAME', colour: 'C', reason: '', approved: approval === 'TRUE' })
+  const fact = (n: number, skus: string[], tags: string[] = [], extra: Partial<ShopifyFacts> = {}): ShopifyFacts =>
+    ({ id: gid(n), title: `Title ${n}`, handle: `h-${n}`, status: 'ACTIVE', productType: 'Women Cotton Pant', tags, options: ['Size'], skus, ...extra })
+  const facts = (...list: ShopifyFacts[]) => new Map(list.map(f => [f.id, f]))
+  const TAG = ['SDCP', 'discontinued']
+  // Sheet: SG approved, SP blank, BG FALSE. SMCPBL is not on the sheet.
+  const ROWS_SYNC = [sheetRow('SDCPSG', 'TRUE'), sheetRow('SDCPSP', ''), sheetRow('SDCPBG', 'FALSE')]
+
+  it('approved: tags the product of an approved line, and leaves it alone once tagged', () => {
+    const open = planSheetSync(ROWS_SYNC, PRODUCTS, facts(fact(1, ['SDCPSG_S'])))
+    expect(ids(open.tag)).toEqual([gid(1)])
+    expect(open.untag).toEqual([])
+    const done = planSheetSync(ROWS_SYNC, PRODUCTS, facts(fact(1, ['SDCPSG_S'], TAG)))
+    expect(done.tag).toEqual([])
+    expect(done.untag).toEqual([])
+  })
+  it('blank approval: never tagged, and a tagged one loses the tag', () => {
+    const sync = planSheetSync(ROWS_SYNC, PRODUCTS, facts(fact(1, ['SDCPSG_S'], TAG), fact(2, ['SDCPSP_S'], TAG)))
+    expect(sync.tag).toEqual([])
+    expect(sync.untag.map(p => [p.id, p.why])).toEqual([[gid(2), 'not-approved']])
+    expect(planSheetSync(ROWS_SYNC, PRODUCTS, facts(fact(2, ['SDCPSP_S']))).tag).toEqual([])
+  })
+  it('FALSE approval: never tagged, and a tagged one loses the tag', () => {
+    const sync = planSheetSync(ROWS_SYNC, PRODUCTS, facts(fact(3, ['SDCPBG_S'], TAG)))
+    expect(sync.tag).toEqual([])
+    expect(sync.untag.map(p => [p.id, p.code, p.why])).toEqual([[gid(3), 'SDCP', 'not-approved']])
+  })
+  it('not on the sheet: a tagged product loses the tag, warehouse row or not', () => {
+    const sync = planSheetSync(ROWS_SYNC, PRODUCTS, facts(fact(4, ['SMCPBL_M'], TAG), fact(50, ['SUPFHBL_S', 'SUPFHBL_M'], TAG, { title: 'Unisex Black Hoodie' })))
+    expect(sync.untag.map(p => [p.id, p.code, p.title, p.why])).toEqual([
+      [gid(4), 'SMCP', 'Title SMCPBL', 'not-on-sheet'],
+      [gid(50), 'SUPFH', 'Unisex Black Hoodie', 'not-on-sheet'],
+    ])
+  })
+  it('a tagged product the warehouse has not listed yet keeps its tag when its own Shopify SKU is on an approved line', () => {
+    const sync = planSheetSync([sheetRow('SDXXBL', 'TRUE', 'SDXX')], PRODUCTS, facts(fact(60, ['SDXXBL_S'], TAG)))
+    expect(sync.untag).toEqual([])
+    expect(sync.notFound).toEqual([])
+    expect(sync.matches[0].state).toBe('tagged')
+  })
+  it('bundle: a Pick Any / pack product is never tagged and never untagged, only reported', () => {
+    const bundle = { options: ['Color', 'Size'], productType: 'Parent Pick any 3 Combo', tags: ['COMBOPICKANY'] }
+    expect(syncExclusion(bundle)).toBe('bundle')
+    expect(syncExclusion({ options: ['Size'], productType: 'pack of 3 color size combo', tags: [] })).toBe('bundle')
+    expect(syncExclusion({ options: ['Size'], productType: 'Your Token SDCP pick any 2', tags: [] })).toBe('bundle')
+    expect(syncExclusion({ options: ['Size'], productType: 'Women Cotton Pant', tags: ['pick any 3 sdcp'] })).toBeNull()
+    // The warehouse lists a bundle under an approved colour (gid 70) and another bundle carries the tag (gid 71).
+    const withBundle = [...PRODUCTS, { id: gid(70), code: 'SDCP', colorSkus: ['SDCPSG', 'SDCPSP'], title: 'Pick Any 3', color: null, status: 'ACTIVE' }]
+    const sync = planSheetSync(ROWS_SYNC, withBundle, facts(
+      fact(1, ['SDCPSG_S'], TAG), fact(70, ['SDCPSG_S', 'SDCPSP_S'], [], bundle), fact(71, ['SMCPBL_M'], [], { ...bundle, tags: ['discontinued', 'COMBOPICKANY'], title: 'Pick Any 2' })))
+    expect(sync.tag).toEqual([])
+    expect(sync.untag).toEqual([])
+    expect(sync.excluded.map(e => [e.id, e.why, e.tagged])).toEqual([[gid(70), 'bundle', false], [gid(71), 'bundle', true]])
+  })
+  it('A/B copy: an ab-hide product is never tagged and never untagged, only reported', () => {
+    expect(syncExclusion({ options: ['Size'], productType: 'Women Cotton Pant AB', tags: ['AB-Hide'] })).toBe('ab-copy')
+    const withCopy = [...PRODUCTS, { id: gid(80), code: 'SDCP', colorSkus: ['SDCPSG'], title: 'Copy', color: null, status: 'ACTIVE' }]
+    const sync = planSheetSync(ROWS_SYNC, withCopy, facts(fact(1, ['SDCPSG_S']), fact(80, ['SDCPSG_S'], ['ab-hide']), fact(81, ['SDCPSP_S'], ['ab-hide', 'discontinued'])))
+    expect(ids(sync.tag)).toEqual([gid(1)])
+    expect(sync.untag).toEqual([])
+    expect(sync.excluded.map(e => [e.id, e.why, e.tagged])).toEqual([[gid(80), 'ab-copy', false], [gid(81), 'ab-copy', true]])
+  })
+  it('reports an approved line with no Shopify product, and one whose warehouse product Shopify no longer has', () => {
+    const sync = planSheetSync([sheetRow('SDCRPBE', 'TRUE', 'SDCRP'), sheetRow('SDCPSG', 'TRUE'), sheetRow('SDCPZZ', '')], PRODUCTS, facts())
+    expect(sync.notFound.map(r => r.variantCode)).toEqual(['SDCRPBE', 'SDCPSG'])
+    expect(sync.tag).toEqual([])
+  })
+
+  describe('safety stops', () => {
+    const many = (n: number): FamilyProduct[] => Array.from({ length: n }, (_, i) => ({ id: gid(1000 + i), code: 'SDXX', colorSkus: ['SDXXBL'], title: `T${i}`, color: null, status: 'ACTIVE' }))
+    const ok = [sheetRow('SDCPSG', 'TRUE')]
+    it('an empty sheet writes nothing, even though every tagged product would otherwise lose its tag', () => {
+      const sync = planSheetSync([], PRODUCTS, facts(fact(1, ['SDCPSG_S'], TAG)))
+      expect(sync.untag).toHaveLength(1)
+      expect(syncStop([], sync)).toMatch(/no lines/)
+    })
+    it('a sheet with no approved line writes nothing (the approval column moved)', () => {
+      expect(syncStop([sheetRow('SDCPSG', ''), sheetRow('SDCPSP', 'FALSE')], { tag: [], untag: [] })).toMatch(/approved/)
+    })
+    it(`more than ${SYNC_MAX_UNTAG} to untag writes nothing; exactly ${SYNC_MAX_UNTAG} may run`, () => {
+      const untag = (n: number) => many(n).map(p => ({ ...p, why: 'not-on-sheet' as const }))
+      expect(syncStop(ok, { tag: [], untag: untag(SYNC_MAX_UNTAG + 1) })).toMatch(/151 products, more than the limit of 150/)
+      expect(syncStop(ok, { tag: [], untag: untag(SYNC_MAX_UNTAG) })).toBeNull()
+    })
+    it(`more than ${SYNC_MAX_TAG} to tag writes nothing; exactly ${SYNC_MAX_TAG} may run`, () => {
+      expect(syncStop(ok, { tag: many(SYNC_MAX_TAG + 1), untag: [] })).toMatch(/301 products, more than the limit of 300/)
+      expect(syncStop(ok, { tag: many(SYNC_MAX_TAG), untag: [] })).toBeNull()
+    })
   })
 })
 
@@ -144,6 +246,14 @@ describe('Shopify calls', () => {
   it('reads tags by id for the products a write is about to touch', async () => {
     const { client } = fakeClient((_q, v) => ({ nodes: (v.ids as string[]).map(id => (id === gid(2) ? { id, tags: ['discontinued'] } : id === gid(3) ? null : { id, tags: [] })) }))
     expect([...await taggedAmong(client, [gid(1), gid(2), gid(3), gid(2)])]).toEqual([gid(2)])
+  })
+  it('reads what the sync judges a product by: tags, type, options and SKUs, skipping products Shopify no longer has', async () => {
+    const { client, calls } = fakeClient((_q, v) => ({ nodes: (v.ids as string[]).map(id => (id === gid(3) ? null
+      : { id, title: 'T', handle: 'h', status: 'ACTIVE', productType: 'Parent Pick any 2 Combo', tags: ['discontinued'], options: [{ name: 'Color' }, { name: 'Size' }], variants: { nodes: [{ sku: 'SDCPSG_S' }, { sku: null }] } })) }))
+    const read = await productFacts(client, [gid(1), gid(3), gid(1)])
+    expect(calls).toHaveLength(1)
+    expect([...read.keys()]).toEqual([gid(1)])
+    expect(read.get(gid(1))).toMatchObject({ productType: 'Parent Pick any 2 Combo', options: ['Color', 'Size'], skus: ['SDCPSG_S'], tags: ['discontinued'] })
   })
   it('discontinue adds the tag, revert removes it, and neither touches a no-op product', async () => {
     const family = scopeProducts(PRODUCTS, { level: 'code', code: 'SDCP' })
