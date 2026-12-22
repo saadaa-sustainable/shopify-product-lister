@@ -18,7 +18,7 @@ export function swatchSheetRows(run: SwatchRun, events: SwatchEvent[]): Array<Ar
   const row = (key: string, at: string, stage: string, status: string, pages: number) =>
     [`${run.id}:${key}`, run.id, istTimestamp(new Date(at)), mode, stage, '', pages, '', '', '', status, '']
   const rows = [row('started', run.started_at, 'Run started',
-    summary.retryOf ? `Retry of ${summary.retryOf}` : 'Midnight IST schedule', 0)]
+    summary.retryOf ? `Retry of ${summary.retryOf}` : '12:15 AM IST schedule', 0)]
   if (summary.stockReadAt) rows.push(row('stock', summary.stockReadAt, 'Stock checked',
     `${summary.products} pages across ${summary.families} colour lists`, summary.products))
   for (const event of events) {

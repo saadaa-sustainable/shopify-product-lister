@@ -4,7 +4,7 @@ import type { Json } from '@/lib/lister-db.types'
 import type { SwatchFamily } from '@/lib/swatch-rank'
 
 export const SWATCH_JOB = 'swatch-order'
-export const SWATCH_SCHEDULE = '30 18 * * *'
+export const SWATCH_SCHEDULE = '45 18 * * *'
 export const SWATCH_SHEET = 'Swatch Order Timeline'
 export const SWATCH_SHEET_GID = 1705135623
 export const SWATCH_EVENT_PREFIX = 'swatch-order:'
