@@ -1,9 +1,9 @@
-import { colourCode, MAX_HIDE, parseMaking, planLowStock, runLowStock, swatchUpdates, TABS, tabsOf, type Colour } from '@/lib/goodbye-low-stock'
+import { colourCode, MAX_HIDE, parseMaking, planLowStock, runLowStock, searchText, swatchUpdates, TABS, tabsOf, type Colour } from '@/lib/goodbye-low-stock'
 import type { ShopifyClient } from '@/lib/shopify-client'
 
 const NOW = Date.parse('2026-12-22T00:00:00Z')
 const c = (id: string, stock: number, o: Partial<Colour> = {}): Colour => ({
-  id, title: `Women ${id}`, type: 'Pants', status: 'ACTIVE', tags: [], createdAt: '2025-01-01T00:00:00Z', options: ['Size'], sku: `SD${id}`, stock, swatches: null, parts: [], ...o })
+  id, handle: `h-${id}`, title: `Women ${id}`, type: 'Pants', status: 'ACTIVE', tags: [], createdAt: '2025-01-01T00:00:00Z', options: ['Size'], sku: `SD${id}`, stock, swatches: null, parts: [], ...o })
 const filler = Array.from({ length: 300 }, (_, i) => c(`f${i}`, 50))
 const plan = (active: Colour[], hidden: Colour[] = [], lists = { women: [] as string[], men: [] as string[] }, making = new Map<string, number>()) => planLowStock([...active, ...filler], hidden, lists, making, NOW)
 const ids = (l: { id: string }[]) => l.map(x => x.id)
@@ -39,6 +39,9 @@ describe('swatchUpdates', () => {
   })
 })
 
+it('builds the text search matches on', () =>
+  expect(searchText({ title: 'Women Beige Wide-Leg Pants', type: 'Pants', sku: 'SDBWPBE', tags: ['PAUSE', 'SDBWP', 'women'] })).toBe('women beige wide leg pants pants sdbwpbe sdbwp'))
+
 it('reads the colour code and the production sheet strictly', () => {
   expect(colourCode(['SDWPBE_XS', 'SDBWPBE_S', 'SDBWPBE_M', null])).toBe('SDBWPBE')
   expect(() => parseMaking([['x']])).toThrow(/TOTAL \(IN PROCESS\)/)
@@ -51,19 +54,19 @@ jest.mock('googleapis', () => ({ google: { auth: { GoogleAuth: class {} }, sheet
 describe('runLowStock', () => {
   const store = (stockA: number) => {
     const P = new Map([...filler, c('a', stockA, { swatches: ['a', 'b'] }), c('b', 50, { swatches: ['a', 'b'] })].map(p => [p.id, structuredClone(p)]))
-    const lists: Record<string, string> = {}, log: string[] = []
+    const lists: Record<string, string> = {}, search: Record<string, string> = {}, log: string[] = []
     let refuse = ''
-    const node = (p: Colour) => ({ id: p.id, title: p.title, productType: p.type, status: p.status, tags: p.tags, createdAt: p.createdAt, options: p.options.map(name => ({ name })), variants: { nodes: [{ sku: `${p.sku}_S`, inventoryQuantity: p.stock }] }, pv: p.swatches && { value: JSON.stringify(p.swatches) }, si: null })
+    const node = (p: Colour) => ({ id: p.id, handle: p.handle, title: p.title, productType: p.type, status: p.status, tags: p.tags, createdAt: p.createdAt, options: p.options.map(name => ({ name })), variants: { nodes: [{ sku: `${p.sku}_S`, inventoryQuantity: p.stock }] }, pv: p.swatches && { value: JSON.stringify(p.swatches) }, si: null })
     const graphql = async (q: string, v: any) => { // eslint-disable-line @typescript-eslint/no-explicit-any
       if (q.includes('products(')) return { products: { pageInfo: { hasNextPage: false, endCursor: '' }, nodes: [...P.values()].filter(p => p.status === 'ACTIVE').map(node) } }
-      if (q.includes('collection(')) return { women: { m: lists[TABS.women] ? { value: lists[TABS.women] } : null }, men: { m: null } }
+      if (q.includes('collection(')) return { women: { m: lists[TABS.women] ? { value: lists[TABS.women] } : null, s: search[TABS.women] ? { value: search[TABS.women] } : null }, men: { m: lists[TABS.men] ? { value: lists[TABS.men] } : null, s: search[TABS.men] ? { value: search[TABS.men] } : null } }
       if (q.includes('nodes(ids')) return { nodes: v.ids.map((i: string) => P.has(i) ? node(P.get(i)!) : null) }
-      if (q.includes('metafieldsSet')) { for (const m of v.m) { log.push(`meta ${m.key} ${m.ownerId}`); if (m.key === 'goodbye_low_stock') lists[m.ownerId] = m.value; else P.get(m.ownerId)!.swatches = JSON.parse(m.value) } return { metafieldsSet: { userErrors: [] } } }
+      if (q.includes('metafieldsSet')) { for (const m of v.m) { log.push(`meta ${m.key} ${m.ownerId}`); if (m.key === 'goodbye_low_stock') lists[m.ownerId] = m.value; else if (m.key === 'goodbye_low_stock_search') search[m.ownerId] = m.value; else P.get(m.ownerId)!.swatches = JSON.parse(m.value) } return { metafieldsSet: { userErrors: [] } } }
       if (q.includes('productUpdate')) { if (refuse === v.p.status) return { productUpdate: { userErrors: [{ message: 'no' }] } }; P.get(v.p.id)!.status = v.p.status; log.push(`${v.p.status} ${v.p.id}`); return { productUpdate: { userErrors: [] } } }
       for (const m of q.matchAll(/(tagsAdd|tagsRemove)\(id: "([^"]+)", tags: \["([^"]+)"\]/g)) { const p = P.get(m[2])!; p.tags = m[1] === 'tagsAdd' ? [...p.tags, m[3]] : p.tags.filter(t => t !== m[3]); log.push(`${m[1]} ${m[2]}`) }
       return {}
     }
-    return { P, lists, log, client: { graphql } as unknown as ShopifyClient, refuse: (s: string) => { refuse = s } }
+    return { P, lists, search, log, client: { graphql } as unknown as ShopifyClient, refuse: (s: string) => { refuse = s } }
   }
   it('dry run writes nothing', async () => { const s = store(3); const r = await runLowStock(s.client, false); expect(r.plan.hide).toHaveLength(1); expect(s.log).toEqual([]) })
   it('goes out, settles, comes back whole', async () => {
@@ -71,9 +74,10 @@ describe('runLowStock', () => {
     expect((await runLowStock(s.client, true)).result).toMatchObject({ hidden: [{ id: 'a' }], errors: [] })
     expect(s.log[0]).toMatch(/goodbye_low_stock/)
     expect(s.P.get('a')).toMatchObject({ status: 'UNLISTED', tags: ['PAUSE'], swatches: ['a', 'b'] }); expect(s.P.get('b')!.swatches).toEqual(['b'])
+    expect(JSON.parse(s.search[TABS.women])).toEqual([['h-a', 'women a pants sda']])
     s.log.length = 0; await runLowStock(s.client, true); expect(s.log).toEqual([])
     s.P.get('a')!.stock = 15; await runLowStock(s.client, true)
-    expect(s.P.get('a')).toMatchObject({ status: 'ACTIVE', tags: [] }); expect(s.P.get('b')!.swatches).toEqual(['b', 'a']); expect(JSON.parse(s.lists[TABS.women])).toEqual([])
+    expect(s.P.get('a')).toMatchObject({ status: 'ACTIVE', tags: [] }); expect(s.P.get('b')!.swatches).toEqual(['b', 'a']); expect(JSON.parse(s.lists[TABS.women])).toEqual([]); expect(JSON.parse(s.search[TABS.women])).toEqual([])
   })
   it('keeps the swatches and leaves no PAUSE behind when Shopify refuses the move, and retries a refused return', async () => {
     const s = store(3); s.refuse('UNLISTED')
