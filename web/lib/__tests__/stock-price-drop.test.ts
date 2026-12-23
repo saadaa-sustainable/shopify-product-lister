@@ -200,3 +200,56 @@ describe('stock price drop: owner rules of 23 Dec 2026', () => {
     expect(planFrom(ps).rows.find(r => r.productId.endsWith('/a'))!.action).toBe('keep')
   })
 })
+
+describe('stock price drop: one stock on several products counts as one colour (owner, 23 Dec 2026)', () => {
+  const item = (id: string, tag: string, sku: string, qty: number[], sold90: number, extra: Partial<Product> = {}) => {
+    const p = P(id, tag, qty, 1699, { sold90, title: `Unisex ${id} Hoodie`, ...extra }); p.variants.nodes.forEach((v, i) => { v.sku = `${sku}_${i}` }); return p
+  }
+  const last = (r: { productId: string }) => r.productId.split('/').pop()
+  // 5 colours, each on Men, Women and Unisex products with the same stock
+  const hoodies = (sold: Record<string, number[]> = {}) => Object.entries({ WH: 300, RT: 200, BL: 60, GY: 50, NB: 40 }).flatMap(([c, q]) =>
+    ['m', 'w', 'u'].map((g, i) => item(`${g}${c}`, 'SUPFH', `SUPFH${c}`, [q / 2, q / 2], sold[c]?.[i] ?? 2)))
+
+  it('top 2 are two different colours, and all 3 products of each get the same price', () => {
+    const plan = planFrom(hoodies())
+    expect(plan.rows.filter(r => r.action === 'cut').map(last).sort()).toEqual(['mRT', 'mWH', 'uRT', 'uWH', 'wRT', 'wWH'])
+    expect(new Set(plan.rows.map(r => r.to))).toEqual(new Set([1599]))
+    expect(plan.rows[0]).toMatchObject({ colours: 5, median: 60, sold90: 6 })
+  })
+
+  it('low sales is judged on the colour: one product selling well stops the cut on all of them', () => {
+    const plan = planFrom(hoodies({ WH: [2, 40, 2] }))   // Men and Unisex barely sell, Women does
+    expect(plan.rows.map(last).sort()).toEqual(['mRT', 'uRT', 'wRT'])
+  })
+
+  it('2 colours on 3 products each are 2 colours, not 6: no cut', () => {
+    expect(planFrom(hoodies().filter(p => /WH|RT/.test(p.id))).cut).toBe(0)
+  })
+
+  it('a cut product whose colour is no longer picked goes back, its sister products are untouched', () => {
+    const ps = hoodies({ WH: [2, 40, 2] })
+    const i = ps.findIndex(p => p.id.endsWith('/mWH'))
+    ps[i] = { ...ps[i], variants: { nodes: ps[i].variants.nodes.map(v => ({ ...v, price: '1599' })) }, base: { value: JSON.stringify(Object.fromEntries(ps[i].variants.nodes.map(v => [v.id, 1699]))) } }
+    const wh = planFrom(ps).rows.filter(r => /WH$/.test(r.productId))
+    expect(wh.map(r => [last(r), r.action, r.to])).toEqual([['mWH', 'restore', 1699]])
+  })
+
+  it('jackets: Nehru, Bandhgala and Modi share SMANJ stock, so they are one product code with one days-of-stock figure', () => {
+    const jackets = Object.entries({ DB: 300, RT: 60, BL: 50, FA: 40 }).flatMap(([c, q]) =>
+      ([['n', 'SMANJ', 200], ['b', 'SMABJ', 1], ['m', 'SMAMJ', 1]] as const).map(([g, tag, sold]) => item(`${g}${c}`, tag, `SMANJ${c}`, [q], c === 'DB' ? 1 : sold)))
+    const plan = planFrom(jackets)   // 450 units, about 609 sold in 90 days = 66 days
+    expect(plan.styles).toBe(1)
+    expect(new Set(plan.report!.map(r => r.code))).toEqual(new Set(['SMANJ']))
+    expect(plan.report![0].styleDoh).toBe(66)
+    expect(plan.rows.map(last).sort()).toEqual(['bDB', 'mDB', 'nDB'])
+    // the same jackets selling twice as fast: 33 days, the Bandhgala listing is no longer cut on its own slow sales
+    const fast = planFrom(jackets.map(p => ({ ...p, sold90: p.sold90! * 2 })))
+    expect(fast.cut).toBe(0)
+    expect(fast.leftOut).toMatchObject([{ code: 'SMANJ', products: 3, reason: 'Style has 33 days of stock (under 50)' }])
+  })
+
+  it('styles that share nothing stay apart', () => {
+    const ps = ['a', 'b', 'c'].flatMap((x, i) => [item(`1${x}`, 'SDAA', `SDAA${x}`, [10 + i], 1), item(`2${x}`, 'SDBB', `SDBB${x}`, [10 + i], 1)])
+    expect(planFrom(ps).styles).toBe(2)
+  })
+})

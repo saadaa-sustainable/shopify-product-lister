@@ -64,7 +64,7 @@ export type ColourRow = {
   styleDoh?: number | null; leftOut?: string | null
 }
 /** A colour that meets all 3 stock conditions but is left out by the 23 Dec 2026 rules (shown on the page, never cut). */
-export type LeftOut = { code: string; productId: string; title: string; handle: string; units: number; price: number; reason: string }
+export type LeftOut = { code: string; productId: string; title: string; handle: string; units: number; price: number; reason: string; /** products that share this colour's stock */ products?: number }
 export type DropPlan = { builtAt: string; styles: number; checked: number; cut: number; restore: number; keep: number; flagged: number; matched?: number; rows: DropRow[]; report?: ColourRow[]; leftOut?: LeftOut[] }
 
 const SKIP = /combo|\bset\b|pick any|co-?ord|pack of|bundle|gift card/i
@@ -92,6 +92,29 @@ export function styleUnits(rows: { colour: string; units: number }[]): number {
   const by = new Map<string, number>()
   for (const r of rows) by.set(r.colour, Math.max(by.get(r.colour) ?? 0, r.units))
   return [...by.values()].reduce((a, b) => a + b, 0)
+}
+
+/** Styles that sell the same stock under different style tags count as one product code: the Nehru, Bandhgala and Modi jackets all
+ *  carry SMANJ colour codes. Joined under the tag the colour codes start with. */
+export function joinSharedStyles(fams: Map<string, Product[]>): Map<string, Product[]> {
+  const parent = new Map([...fams.keys()].map(c => [c, c]))
+  const root = (c: string): string => (parent.get(c) === c ? c : root(parent.get(c)!))
+  const seen = new Map<string, string>()   // colour code -> style tag it was first seen under
+  for (const [c, ps] of fams) for (const p of ps) {
+    const col = colourCode(p)
+    if (!col) continue
+    const first = seen.get(col)
+    if (first) parent.set(root(c), root(first)); else seen.set(col, c)
+  }
+  const sets = new Map<string, string[]>()
+  for (const c of fams.keys()) sets.set(root(c), [...(sets.get(root(c)) ?? []), c])
+  const out = new Map<string, Product[]>()
+  for (const codes of sets.values()) {
+    const ps = codes.flatMap(c => fams.get(c)!)
+    const home = codes.length === 1 ? codes[0] : codes.sort().find(c => ps.some(p => colourCode(p).startsWith(c))) ?? codes[0]
+    out.set(home, ps)
+  }
+  return out
 }
 
 /** Why a colour gets no cut even when it meets the 3 stock conditions; null = it can be cut. */
@@ -135,34 +158,41 @@ export function median(xs: number[]): number {
 
 /** Pure planner — tested in lib/__tests__/stock-price-drop.test.ts. */
 export function planFrom(products: Product[], now = new Date()): DropPlan {
-  const fams = new Map<string, Product[]>()
+  const byTag = new Map<string, Product[]>()
   for (const p of products) {
     if (skipReason(p)) continue
     const c = code(p.tags)!
-    if (!fams.has(c)) fams.set(c, [])
-    fams.get(c)!.push(p)
+    if (!byTag.has(c)) byTag.set(c, [])
+    byTag.get(c)!.push(p)
   }
+  const fams = joinSharedStyles(byTag)
   const rows: DropRow[] = []
   const report: ColourRow[] = []
   const leftOut: LeftOut[] = []
   for (const [c, ps] of fams) {
     const stock = ps.map(p => {
       const v = p.variants.nodes
-      return { p, u: units(p), sizes: v.length, inStock: v.filter(x => (x.inventoryQuantity ?? 0) > 0).length, sold: Math.max(0, p.sold90 ?? 0) }
+      return { p, col: colourCode(p) || p.id, u: units(p), sizes: v.length, inStock: v.filter(x => (x.inventoryQuantity ?? 0) > 0).length, sold: Math.max(0, p.sold90 ?? 0) }
     })
-    const med = median(stock.map(s => s.u))
-    const medSold = median(stock.map(s => s.sold))
-    const styleDoh = daysOnHand(styleUnits(stock.map(s => ({ colour: colourCode(s.p) || s.p.id, units: s.u }))), stock.reduce((n, s) => n + s.sold, 0))
-    const flags = new Map(stock.map(s => {
-      const highStock = s.u >= MIN_UNITS && s.u >= RATIO * med
-      const fullSizes = s.sizes > 0 && s.inStock === s.sizes
-      const lowSales = s.sold <= medSold
-      const out = leftOutReason({ title: s.p.title, productType: s.p.productType, price: fullPrice(s.p), styleDoh })
-      const all3 = stock.length >= MIN_COLOURS && highStock && fullSizes && lowSales
-      if (all3 && out) leftOut.push({ code: c, productId: s.p.id, title: s.p.title, handle: s.p.handle, units: s.u, price: fullPrice(s.p), reason: out })
-      return [s.p.id, { highStock, fullSizes, lowSales, match: all3 && !out, leftOut: out }]
+    // one entry per real colour: products that share a colour code share one stock, so stock counts once and their sales add up
+    const byColour = new Map<string, typeof stock>()
+    for (const s of stock) byColour.set(s.col, [...(byColour.get(s.col) ?? []), s])
+    const colours = [...byColour.values()].map(list => ({ list, u: Math.max(...list.map(s => s.u)), sold: list.reduce((n, s) => n + s.sold, 0), full: list.every(s => s.sizes > 0 && s.inStock === s.sizes) }))
+    const med = median(colours.map(c => c.u))
+    const medSold = median(colours.map(c => c.sold))
+    const styleDoh = daysOnHand(styleUnits(stock.map(s => ({ colour: s.col, units: s.u }))), stock.reduce((n, s) => n + s.sold, 0))
+    const flags = new Map(colours.flatMap(k => {
+      const highStock = k.u >= MIN_UNITS && k.u >= RATIO * med
+      const lowSales = k.sold <= medSold
+      const out = k.list.map(s => leftOutReason({ title: s.p.title, productType: s.p.productType, price: fullPrice(s.p), styleDoh })).find(Boolean) ?? null
+      const all3 = colours.length >= MIN_COLOURS && highStock && k.full && lowSales
+      const p = k.list[0].p
+      if (all3 && out) leftOut.push({ code: c, productId: p.id, title: p.title, handle: p.handle, units: k.u, price: fullPrice(p), reason: out, ...(k.list.length > 1 ? { products: k.list.length } : {}) })
+      return k.list.map(s => [s.p.id, { highStock, fullSizes: k.full, lowSales, match: all3 && !out, leftOut: out }] as const)
     }))
-    const picked = new Set(stock.filter(s => flags.get(s.p.id)!.match).sort((a, b) => b.u - a.u).slice(0, 2).map(s => s.p.id))
+    // the top 2 are two different colours; every product of a picked colour gets the cut, so the same garment never has two prices
+    const picked = new Set(colours.filter(k => flags.get(k.list[0].p.id)!.match).sort((a, b) => b.u - a.u).slice(0, 2).flatMap(k => k.list.map(s => s.p.id)))
+    const colourSold = new Map(colours.flatMap(k => k.list.map(s => [s.p.id, k.sold] as const)))
     const before = rows.length
     for (const { p, u } of stock) {
       const saved = savedBase(p)
@@ -170,7 +200,7 @@ export function planFrom(products: Product[], now = new Date()): DropPlan {
       const base = saved ?? current
       const ratio = med > 0 ? Math.round((u / med) * 10) / 10 : 0
       const st = stock.find(s => s.p.id === p.id)!
-      const row = { code: c, productId: p.id, title: p.title, handle: p.handle, units: u, median: med, ratio, colours: stock.length, base, sizes: st.sizes, sizesInStock: st.inStock, sold90: st.sold, styleDoh }
+      const row = { code: c, productId: p.id, title: p.title, handle: p.handle, units: u, median: med, ratio, colours: colours.length, base, sizes: st.sizes, sizesInStock: st.inStock, sold90: colourSold.get(p.id)!, styleDoh }
       const off = minPrice(base) - cutPrice(minPrice(base))
       if (saved) {
         // currently cut: every variant must still sit at its cut price, else someone changed the price by hand
@@ -195,9 +225,9 @@ export function planFrom(products: Product[], now = new Date()): DropPlan {
     const acted = new Map(rows.slice(before).map(r => [r.productId, r.action]))
     for (const s of stock) {
       const f = flags.get(s.p.id)!
-      report.push({ code: c, variantCode: colourCode(s.p) || c, productId: s.p.id, title: s.p.title, handle: s.p.handle, colours: stock.length,
+      report.push({ code: c, variantCode: colourCode(s.p) || c, productId: s.p.id, title: s.p.title, handle: s.p.handle, colours: colours.length,
         units: s.u, sizes: s.sizes, sizesInStock: s.inStock, inStockRate: s.sizes ? Math.round((s.inStock / s.sizes) * 100) : 0, sold90: s.sold,
-        medianUnits: med, medianSold90: medSold, coverDays: s.sold > 0 ? Math.round(s.u / (s.sold / 90)) : null,
+        medianUnits: med, medianSold90: medSold, coverDays: colourSold.get(s.p.id)! > 0 ? Math.round(s.u / (colourSold.get(s.p.id)! / 90)) : null,
         ...f, styleDoh, top2: picked.has(s.p.id), action: acted.get(s.p.id) ?? 'none',
         price: s.p.variants.nodes.length ? Math.min(...s.p.variants.nodes.map(v => rupees(v.price))) : 0 })
     }
@@ -296,6 +326,7 @@ export function sheetRows(plan: DropPlan, mode: string, applied?: ApplyResult[])
     ['1. Every day the job groups live products by style code (e.g. SDCP); each colour product is one row.'],
     ['2. A style needs 3+ live colours. A colour qualifies when all 3 hold: 1.5× the style\'s median colour and 20+ units, every size in stock, and 90-day sales at or below the style\'s median colour. The top 2 qualifying colours by units get ₹100 off every size. When that would land on ₹1,000–1,099 the price goes to ₹999 (₹1,199 → ₹999).'],
     ['   Left out: product codes with under 50 days of stock (style stock ÷ daily sales of the last 90 days), pure linen, and products above ₹2,000.'],
+    ['   Same stock on more than one product (Men, Women and Unisex; Nehru, Bandhgala and Modi jackets): counted as one colour with its sales added up, and all those products get the same price.'],
     ['3. The price before the cut is saved on the product (custom.stock_drop_base). When a colour leaves the top 2, it goes back to that price.'],
     ['4. Compare-at (MRP) never changes. Products priced under ₹599, Pick Any, combos, sets, packs, bundles, A/B copies and pre-launch prices are skipped.'],
     ['5. A price changed by hand while cut is flagged, not overwritten.'],
