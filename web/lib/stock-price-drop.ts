@@ -30,6 +30,9 @@ export const MIN_PRICE = 599
 export const MIN_DOH = 50
 /** Owner, 23 Dec 2026: "exclude pure linen and super-premium products (>₹2,000 price point)". */
 export const MAX_PRICE = 2000
+/** Style codes the owner has taken out of the price drop; they always keep full price. SDAWC: owner, 23 Dec 2026 ("remove SDAWC"). */
+export const NO_CUT_CODES: readonly string[] = ['SDAWC']
+export const NO_CUT_REASON = 'Taken out by the team'
 const PURE_LINEN = /pure\s+linen|100%.*linen/i
 export const MF = { namespace: 'custom', key: 'stock_drop_base' } as const
 
@@ -118,7 +121,8 @@ export function joinSharedStyles(fams: Map<string, Product[]>): Map<string, Prod
 }
 
 /** Why a colour gets no cut even when it meets the 3 stock conditions; null = it can be cut. */
-export function leftOutReason(o: { title: string; productType?: string | null; price: number; styleDoh: number | null }): string | null {
+export function leftOutReason(o: { code?: string; title: string; productType?: string | null; price: number; styleDoh: number | null }): string | null {
+  if (o.code && NO_CUT_CODES.includes(o.code)) return NO_CUT_REASON
   if (PURE_LINEN.test(o.title) || PURE_LINEN.test(o.productType ?? '')) return 'Pure linen'
   if (o.price > MAX_PRICE) return `Above ₹${MAX_PRICE.toLocaleString('en-IN')}`
   if (o.styleDoh != null && o.styleDoh < MIN_DOH) return `Style has ${o.styleDoh} days of stock (under ${MIN_DOH})`
@@ -184,7 +188,7 @@ export function planFrom(products: Product[], now = new Date()): DropPlan {
     const flags = new Map(colours.flatMap(k => {
       const highStock = k.u >= MIN_UNITS && k.u >= RATIO * med
       const lowSales = k.sold <= medSold
-      const out = k.list.map(s => leftOutReason({ title: s.p.title, productType: s.p.productType, price: fullPrice(s.p), styleDoh })).find(Boolean) ?? null
+      const out = k.list.map(s => leftOutReason({ code: c, title: s.p.title, productType: s.p.productType, price: fullPrice(s.p), styleDoh })).find(Boolean) ?? null
       const all3 = colours.length >= MIN_COLOURS && highStock && k.full && lowSales
       const p = k.list[0].p
       if (all3 && out) leftOut.push({ code: c, productId: p.id, title: p.title, handle: p.handle, units: k.u, price: fullPrice(p), reason: out, ...(k.list.length > 1 ? { products: k.list.length } : {}) })
@@ -325,7 +329,7 @@ export function sheetRows(plan: DropPlan, mode: string, applied?: ApplyResult[])
     ['HOW IT WORKS'],
     ['1. Every day the job groups live products by style code (e.g. SDCP); each colour product is one row.'],
     ['2. A style needs 3+ live colours. A colour qualifies when all 3 hold: 1.5× the style\'s median colour and 20+ units, every size in stock, and 90-day sales at or below the style\'s median colour. The top 2 qualifying colours by units get ₹100 off every size. When that would land on ₹1,000–1,099 the price goes to ₹999 (₹1,199 → ₹999).'],
-    ['   Left out: product codes with under 50 days of stock (style stock ÷ daily sales of the last 90 days), pure linen, and products above ₹2,000.'],
+    ['   Left out: product codes with under 50 days of stock (style stock ÷ daily sales of the last 90 days), pure linen, products above ₹2,000, and style codes taken out by the team (' + NO_CUT_CODES.join(', ') + ').'],
     ['   Same stock on more than one product (Men, Women and Unisex; Nehru, Bandhgala and Modi jackets): counted as one colour with its sales added up, and all those products get the same price.'],
     ['3. The price before the cut is saved on the product (custom.stock_drop_base). When a colour leaves the top 2, it goes back to that price.'],
     ['4. Compare-at (MRP) never changes. Products priced under ₹599, Pick Any, combos, sets, packs, bundles, A/B copies and pre-launch prices are skipped.'],

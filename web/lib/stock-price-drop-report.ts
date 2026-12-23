@@ -1,6 +1,6 @@
 import type { SupabaseClient } from '@supabase/supabase-js'
 import { listerDbEnabled, requireListerDb } from '@/lib/lister-db'
-import { daysOnHand, leftOutReason, styleUnits, type ColourRow } from '@/lib/stock-price-drop'
+import { daysOnHand, leftOutReason, NO_CUT_CODES, styleUnits, type ColourRow } from '@/lib/stock-price-drop'
 
 /** Clearance report store (table public.stock_price_drop_colours, migration 20261216120000) and its Excel file.
  *  One snapshot per IST day, 30 days kept. The table is not in the generated Database types yet, hence the untyped client. */
@@ -61,7 +61,7 @@ export async function latestReport(): Promise<{ builtAt: string; rows: ColourRow
   return {
     builtAt: (last.data as DbRow).built_at,
     rows: out.map(r => ({
-      styleDoh: doh(r.code), leftOut: leftOutReason({ title: r.title, price: r.price, styleDoh: doh(r.code) }),
+      styleDoh: doh(r.code), leftOut: leftOutReason({ code: r.code, title: r.title, price: r.price, styleDoh: doh(r.code) }),
       code: r.code, variantCode: r.variant_code, productId: r.product_id, title: r.title, handle: r.handle, colours: r.colours, units: r.units, sizes: r.sizes,
       sizesInStock: r.sizes_in_stock, inStockRate: r.in_stock_rate, sold90: r.sold_90d, medianUnits: Number(r.median_units), medianSold90: Number(r.median_sold_90d),
       coverDays: r.cover_days, highStock: r.high_stock, fullSizes: r.full_sizes, lowSales: r.low_sales, match: r.all_match, top2: r.top2,
@@ -120,7 +120,7 @@ export async function reportWorkbook(rows: ColourRow[], builtAt: string): Promis
     'Price action shows what the Stock price drop job does with the colour (price cut on the top 2; back to full price when a colour leaves the top 2).',
     'Price cut = ₹100 off. When that would land on ₹1,000–1,099 the price goes to ₹999 (₹1,199 → ₹999).',
     'Same stock on more than one product (Men, Women and Unisex; Nehru, Bandhgala and Modi jackets): counted as one colour. High inventory and Low sales are judged on that colour, with the sales of its products added up. Sold in last 90 days shows each product on its own.',
-    'Left out even when all 3 conditions match: product codes with under 50 days of stock (style stock ÷ daily sales of the last 90 days), pure linen, and products above ₹2,000.',
+    'Left out even when all 3 conditions match: product codes with under 50 days of stock (style stock ÷ daily sales of the last 90 days), pure linen, products above ₹2,000, and style codes taken out by the team (' + NO_CUT_CODES.join(', ') + ').',
     'Skipped: products priced under ₹599, Pick Any, combos, sets, packs, bundles, A/B copies, pre-launch priced products and products not on the online store.',
   ].forEach((t, i) => { const c = info.getCell(i + 1, 1); c.value = t; if (i === 0) c.font = { bold: true } })
   info.getCell(3, 1).fill = fill('FFFFEE03'); info.getCell(4, 1).fill = fill('FFF7F0E8')

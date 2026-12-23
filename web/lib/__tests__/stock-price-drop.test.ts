@@ -253,3 +253,18 @@ describe('stock price drop: one stock on several products counts as one colour (
     expect(planFrom(ps).styles).toBe(2)
   })
 })
+
+describe('stock price drop: style codes taken out by the owner', () => {
+  const style = (code: string) => [[100, 100], [60, 60], [20, 20], [10, 10], [15, 15]].map((q, i) => P('abcde'[i], code, q, 999, { sold90: 1 }))
+  it('SDAWC gets no cut and shows under Left out; the same stock under another code is cut', () => {
+    expect(planFrom(style('SDCP')).cut).toBe(2)
+    const plan = planFrom(style('SDAWC'))
+    expect(plan.cut).toBe(0)
+    expect(plan.leftOut!.map(l => l.reason)).toEqual(['Taken out by the team', 'Taken out by the team'])
+  })
+  it('an SDAWC colour that is already cut goes back to full price', () => {
+    const ps = style('SDAWC')
+    ps[0] = P('a', 'SDAWC', [100, 100], 899, { sold90: 1, base: { value: JSON.stringify({ 'gid://shopify/ProductVariant/a0': 999, 'gid://shopify/ProductVariant/a1': 999 }) } })
+    expect(planFrom(ps).rows.find(r => r.productId.endsWith('/a'))).toMatchObject({ action: 'restore', to: 999 })
+  })
+})
