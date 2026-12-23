@@ -1,6 +1,6 @@
 import { retryShopify5xx, type ShopifyClient } from './shopify-client'
 
-type Ranks = { raw: Record<string, [number, number]>; eligible: Set<string> }
+type Ranks = { raw: Record<string, [number, number, number?]>; eligible: Set<string> }
 type Member = {
   id: string; title: string; productType: string; tags: string[]; status: string; onlineStoreUrl: string | null
   category: { value: string } | null; color: { value: string } | null
