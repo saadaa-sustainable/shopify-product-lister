@@ -6,8 +6,9 @@ import { PageHero, Panel, StatStrip, Status, StickyTabs, type StatusTone } from 
 import { foldQuery, foldText, matchesFolded } from '@/lib/search/fuzzy'
 
 type Action = 'cut' | 'restore' | 'keep' | 'hand-edited'
-type Row = { code: string; productId: string; title: string; handle: string; units: number; median: number; ratio: number; colours: number; sizes?: number; sizesInStock?: number; sold90?: number; action: Action; from: number; to: number; note?: string }
-type Plan = { builtAt: string; styles: number; checked: number; cut: number; restore: number; keep: number; flagged: number; matched?: number; rows: Row[] }
+type Row = { code: string; productId: string; title: string; handle: string; units: number; median: number; ratio: number; colours: number; sizes?: number; sizesInStock?: number; sold90?: number; action: Action; from: number; to: number; note?: string; off?: number; styleDoh?: number | null }
+type LeftOut = { code: string; productId: string; title: string; handle: string; units: number; price: number; reason: string }
+type Plan = { builtAt: string; styles: number; checked: number; cut: number; restore: number; keep: number; flagged: number; matched?: number; rows: Row[]; leftOut?: LeftOut[] }
 type Result = { productId: string; ok: boolean; error?: string }
 type HistRow = { productId: string; code: string; title: string; handle?: string; action: Action; from: number; to: number; ok: boolean; error?: string }
 type HistEvent =
@@ -24,19 +25,24 @@ const dayName = new Intl.DateTimeFormat('en-IN', { timeZone: 'Asia/Kolkata', wee
 const stamp = (iso?: string) => (iso ? `${when.format(new Date(iso))} IST` : '—')
 const rs = (n: number) => `₹${num.format(n)}`
 const ACT: Record<Action, { label: string; tone: StatusTone }> = {
-  cut: { label: '₹100 off', tone: 'warn' },
+  cut: { label: 'Price cut', tone: 'warn' },
   restore: { label: 'Back to full price', tone: 'ok' },
-  keep: { label: 'Stays ₹100 off', tone: 'muted' },
+  keep: { label: 'Stays cut', tone: 'muted' },
   'hand-edited': { label: 'Left as is', tone: 'bad' },
 }
+/** plans saved before 23 Dec 2026 have no `off`: they were always ₹100 */
+const actLabel = (r: { action: Action; from: number; to: number; off?: number }) =>
+  r.action === 'cut' ? `${rs(r.off ?? r.from - r.to)} off` : r.action === 'keep' ? `Stays ${rs(r.off ?? 100)} off` : ACT[r.action].label
 type Filter = 'all' | Action | 'failed'
 const FILTERS: { id: Filter; label: string }[] = [
-  { id: 'all', label: 'All' }, { id: 'cut', label: '₹100 off' }, { id: 'restore', label: 'Back to full' },
+  { id: 'all', label: 'All' }, { id: 'cut', label: 'Price cut' }, { id: 'restore', label: 'Back to full' },
   { id: 'keep', label: 'Stays off' }, { id: 'hand-edited', label: 'Left as is' }, { id: 'failed', label: 'Failed' },
 ]
 type Sort = 'over' | 'units' | 'code'
 const SORTS: { id: Sort; label: string }[] = [{ id: 'over', label: 'Most overstocked' }, { id: 'units', label: 'Most units' }, { id: 'code', label: 'Style code' }]
 const short = (t: string) => t.replace(/^(Women|Men|Unisex)\s+/i, '')
+/** unisex styles (SU…) list one colour as Men, Women and Unisex products: keep the gender so the rows can be told apart */
+const name = (r: { code: string; title: string }) => (/^SU/.test(r.code) ? r.title : short(r.title))
 /** US/UK and common colour spellings search alike (gray = grey, offwhite = off white) */
 const sameColour = (s: string) => s.replace(/\bgr[ae]y\b/gi, 'grey').replace(/\boff-?white\b/gi, 'off white').replace(/\bcolor\b/gi, 'colour')
 const hay = (r: { code: string; title: string }) => foldText(sameColour(`${r.code} ${r.title}`))
@@ -115,6 +121,12 @@ export default function StockPriceDropPage() {
     return [...m.entries()].sort(([a, ra], [b, rb]) => (sort === 'code' ? a.localeCompare(b) : top(rb) - top(ra)))
   }, [plan, passPlan, sort])
   const shownColours = groups.reduce((n, [, r]) => n + r.length, 0)
+  const leftOut = useMemo(() => (plan?.leftOut ?? []).filter(r => !terms.length || matchesFolded(hay(r), terms)), [plan, terms])
+  const leftOutGroups = useMemo(() => {
+    const m = new Map<string, LeftOut[]>()
+    for (const r of leftOut) { const k = /^Style has/.test(r.reason) ? 'Under 50 days of stock' : r.reason; if (!m.has(k)) m.set(k, []); m.get(k)!.push(r) }
+    return [...m.entries()]
+  }, [leftOut])
 
   const days = useMemo(() => {
     const evs = history
@@ -139,11 +151,12 @@ export default function StockPriceDropPage() {
     return out
   }, [open, history])
   const openRow = plan?.rows.find(r => r.productId === open?.productId)
+  const openLeft = plan?.leftOut?.find(r => r.productId === open?.productId)
   const openHandle = open?.handle || openRow?.handle
 
   function confirmApply() {
     if (!plan || !pending) return
-    if (window.confirm(`This changes live prices on saadaa.in: ${plan.cut} colours get ₹100 off and ${plan.restore} go back to full price. The plan is rebuilt from live stock first. Continue?`)) post('apply')
+    if (window.confirm(`This changes live prices on saadaa.in: ${plan.cut} colours get a price cut (₹100 off, or down to ₹999) and ${plan.restore} go back to full price. The plan is rebuilt from live stock first. Continue?`)) post('apply')
   }
   function toggleMode() {
     if (!data) return
@@ -159,7 +172,7 @@ export default function StockPriceDropPage() {
       <PageHero
         glyph="tag"
         title="Stock price drop"
-        text={<>Every day at <b>2:30 AM IST</b>, the top 2 colours of each style that have high inventory (1.5× the style’s typical colour, 20+ units), every size in stock and low sales in the last 90 days get <b>₹100 off</b>. When a colour drops out of its style’s top 2, it goes back to its saved price. MRP never changes.</>}
+        text={<>Every day at <b>2:30 AM IST</b>, the top 2 colours of each style that have high inventory (1.5× the style’s typical colour, 20+ units), every size in stock and low sales in the last 90 days get <b>₹100 off</b>, or <b>₹999</b> when that lands on ₹1,000–1,099. Styles under 50 days of stock, pure linen and products above ₹2,000 are left out. MRP never changes.</>}
         actions={<>
           {data && <Status tone={data.mode === 'auto' ? 'ok' : 'muted'}>{data.mode === 'auto' ? 'Automatic' : 'Preview: prices change on Apply'}</Status>}
           <button className="k-btn" type="button" disabled={!!busy} onClick={() => post('rebuild')}>{busy === 'rebuild' ? 'Rebuilding…' : 'Rebuild now'}</button>
@@ -176,9 +189,9 @@ export default function StockPriceDropPage() {
       {plan && <StatStrip label="Latest plan" items={[
         { value: stamp(plan.builtAt), label: 'plan built' },
         { value: num.format(plan.styles), label: 'styles checked' },
-        { value: num.format(plan.cut), label: 'colours to cut ₹100' },
+        { value: num.format(plan.cut), label: 'colours to cut' },
         { value: num.format(plan.restore), label: 'back to full price' },
-        { value: num.format(plan.keep), label: 'staying ₹100 off' },
+        { value: num.format(plan.keep), label: 'staying cut' },
       ]} />}
       {data && !plan && !history.length && <Panel title="No plan yet"><p className="k-ps m-0">The first daily run builds it. Press Rebuild now to build it from live stock.</p></Panel>}
 
@@ -217,16 +230,16 @@ export default function StockPriceDropPage() {
             <div className="space-y-4">
               {groups.map(([code, rows]) => (
                 <section key={code} className="rounded-[16px] border border-[var(--k-line-2)] bg-[var(--k-paper)] p-3">
-                  <h3 className="m-0 mb-2 flex flex-wrap items-baseline gap-2 text-[14px] font-semibold">{code}<span className="k-cap">{rows[0].colours} colours · typical {num.format(rows[0].median)} units</span></h3>
+                  <h3 className="m-0 mb-2 flex flex-wrap items-baseline gap-2 text-[14px] font-semibold">{code}<span className="k-cap">{rows[0].colours} colours · typical {num.format(rows[0].median)} units{rows[0].styleDoh != null ? ` · ${num.format(rows[0].styleDoh)} days of stock` : ''}</span></h3>
                   <ul className="m-0 list-none p-0">
                     {rows.map(r => {
                       const res = status.get(r.productId)
                       return (
                         <li key={r.productId} className="flex min-w-0 flex-wrap items-center gap-x-3 gap-y-1 border-b border-[var(--k-line-2)] py-2 text-[13px] last:border-0">
-                          <button type="button" className="min-w-0 flex-[1_1_220px] break-words text-left underline-offset-2 hover:underline" onClick={() => pick(r)}>{short(r.title)}</button>
+                          <button type="button" className="min-w-0 flex-[1_1_220px] break-words text-left underline-offset-2 hover:underline" onClick={() => pick(r)}>{name(r)}</button>
                           <span className="tabular-nums">{num.format(r.units)} units · {r.ratio}×{r.sizes ? ` · ${r.sizesInStock}/${r.sizes} sizes` : ''}{r.sold90 != null ? ` · ${num.format(r.sold90)} sold in 90 days` : ''}</span>
                           <span className="tabular-nums">{r.from === r.to ? rs(r.from) : <>{rs(r.from)} → <b>{rs(r.to)}</b></>}</span>
-                          <Status tone={ACT[r.action].tone}>{ACT[r.action].label}</Status>
+                          <Status tone={ACT[r.action].tone}>{actLabel(r)}</Status>
                           {res && <Status tone={res.ok ? 'ok' : 'bad'}>{res.ok ? 'Applied' : 'Failed'}</Status>}
                           {(r.note || res?.error) && <span className="k-ps basis-full">{r.note || res?.error}</span>}
                         </li>
@@ -257,9 +270,9 @@ export default function StockPriceDropPage() {
                             {e.rows.map(r => (
                               <li key={r.productId} className="flex min-w-0 flex-wrap items-center gap-x-3 gap-y-1 border-b border-[var(--k-line-2)] py-1.5 text-[13px] last:border-0">
                                 <span className="k-cap w-14 shrink-0">{r.code}</span>
-                                <button type="button" className="min-w-0 flex-[1_1_200px] break-words text-left underline-offset-2 hover:underline" onClick={() => pick(r)}>{short(r.title)}</button>
+                                <button type="button" className="min-w-0 flex-[1_1_200px] break-words text-left underline-offset-2 hover:underline" onClick={() => pick(r)}>{name(r)}</button>
                                 <span className="tabular-nums">{rs(r.from)} → <b>{rs(r.to)}</b></span>
-                                {r.ok ? <Status tone={ACT[r.action].tone}>{ACT[r.action].label}</Status> : <Status tone="bad">Failed</Status>}
+                                {r.ok ? <Status tone={ACT[r.action].tone}>{actLabel(r)}</Status> : <Status tone="bad">Failed</Status>}
                                 {r.error && <span className="k-ps basis-full">{r.error}</span>}
                               </li>
                             ))}
@@ -275,11 +288,33 @@ export default function StockPriceDropPage() {
         ) : <Panel title={history.length ? 'Nothing matches' : 'No history yet'}><p className="k-ps m-0">{history.length ? <>No applied price change matches {q ? <>“{q}”</> : 'this filter'}.</> : 'Every list built, price change and mode switch shows here.'}</p></Panel>)}
       </>}
 
+      {tab === 'plan' && !!leftOut.length && <Panel title="Left out" glyph="tag" sub={`${num.format(leftOut.length)} overstocked ${leftOut.length === 1 ? 'colour keeps' : 'colours keep'} full price`}>
+        <div className="space-y-4">
+          {leftOutGroups.map(([group, rows]) => (
+            <details key={group} className="rounded-[14px] border border-[var(--k-line-2)] bg-[var(--k-paper)] p-3" open={terms.length > 0}>
+              <summary className="cursor-pointer text-[13px]"><b>{group}</b> · {num.format(rows.length)}</summary>
+              <ul className="m-0 mt-2 list-none p-0">
+                {rows.map(r => (
+                  <li key={r.productId} className="flex min-w-0 flex-wrap items-center gap-x-3 gap-y-1 border-b border-[var(--k-line-2)] py-1.5 text-[13px] last:border-0">
+                    <span className="k-cap w-14 shrink-0">{r.code}</span>
+                    <button type="button" className="min-w-0 flex-[1_1_200px] break-words text-left underline-offset-2 hover:underline" onClick={() => pick(r)}>{name(r)}</button>
+                    <span className="tabular-nums">{num.format(r.units)} units · {rs(r.price)}</span>
+                    {/^Style has/.test(r.reason) && <span className="k-ps">{r.reason.match(/\d+/)?.[0]} days</span>}
+                  </li>
+                ))}
+              </ul>
+            </details>
+          ))}
+        </div>
+      </Panel>}
+
       <Panel title="Rules" glyph="log">
         <ol className="m-0 list-decimal space-y-2 pl-5 text-sm leading-relaxed">
           <li>Live products are grouped by style code (e.g. SDCP). Each colour product counts its units in stock across sizes.</li>
           <li>A style needs 3 or more live colours. A colour qualifies when all 3 hold: high inventory (1.5× the style’s median colour and 20+ units), every size in stock (100% in-stock rate), and 90-day sales at or below the style’s median colour. The top 2 qualifying colours by inventory get ₹100 off every size.</li>
-          <li>Excel report lists every colour with its in-stock rate, inventory and 90-day sales: yellow rows are the top 2 to clear, cream rows match all 3 conditions.</li>
+          <li>3-digit prices: when ₹100 off would land on ₹1,000–1,099, the price goes to ₹999. So ₹1,199 → ₹999 and ₹1,099 → ₹999, while ₹1,299 → ₹1,199.</li>
+          <li>Left out even when they qualify: style codes with under 50 days of stock (style stock ÷ daily sales of the last 90 days), pure linen, and products above ₹2,000. A colour already cut goes back to full price when one of these starts to apply.</li>
+          <li>Excel report lists every colour with its in-stock rate, inventory and 90-day sales: yellow rows are the top 2 to clear, cream rows also qualify. It shows each style’s days of stock and why a colour was left out.</li>
           <li>The price before the cut is saved on the product. When a colour leaves its style’s top 2, it goes back to that price.</li>
           <li>MRP (compare-at) never changes. Products priced under ₹599, Pick Any, combos, sets, packs, bundles, A/B copies and pre-launch prices are skipped.</li>
           <li>A price changed by hand while cut is shown as “Left as is” and never overwritten.</li>
@@ -289,18 +324,18 @@ export default function StockPriceDropPage() {
 
       {open && <>
         <div className="fixed inset-0 z-40 bg-black/30" onClick={() => setOpen(null)} aria-hidden="true" />
-        <aside role="dialog" aria-modal="true" aria-label={`Timeline of ${short(open.title)}`} className="fixed inset-y-0 right-0 z-50 flex w-full max-w-[440px] flex-col gap-4 overflow-y-auto bg-[var(--k-paper)] p-5 shadow-2xl">
+        <aside role="dialog" aria-modal="true" aria-label={`Timeline of ${name(open)}`} className="fixed inset-y-0 right-0 z-50 flex w-full max-w-[440px] flex-col gap-4 overflow-y-auto bg-[var(--k-paper)] p-5 shadow-2xl">
           <div className="flex items-start gap-3">
             <div className="min-w-0 flex-1">
               <p className="k-cap m-0">{open.code}</p>
-              <h2 className="m-0 text-[18px] font-semibold leading-snug">{short(open.title)}</h2>
+              <h2 className="m-0 text-[18px] font-semibold leading-snug">{name(open)}</h2>
             </div>
             <button type="button" className="k-icon-btn" aria-label="Close" onClick={() => setOpen(null)}><X size={16} aria-hidden="true" /></button>
           </div>
           {openRow ? <div className="rounded-[14px] border border-[var(--k-line-2)] p-3 text-[13px]">
             <p className="k-cap m-0 mb-1">Today’s plan</p>
-            <p className="m-0 flex flex-wrap items-center gap-2"><Status tone={ACT[openRow.action].tone}>{ACT[openRow.action].label}</Status><span className="tabular-nums">{num.format(openRow.units)} units · {openRow.ratio}× the style’s typical {num.format(openRow.median)}</span></p>
-          </div> : <p className="k-ps m-0">Not in today’s plan.</p>}
+            <p className="m-0 flex flex-wrap items-center gap-2"><Status tone={ACT[openRow.action].tone}>{actLabel(openRow)}</Status><span className="tabular-nums">{num.format(openRow.units)} units · {openRow.ratio}× the style’s typical {num.format(openRow.median)}</span></p>
+          </div> : <p className="k-ps m-0">{openLeft ? `Left out, full price: ${openLeft.reason}.` : 'Not in today’s plan.'}</p>}
           <div>
             <p className="k-cap m-0 mb-2">Price timeline</p>
             {timeline.length ? <ol className="m-0 list-none space-y-3 border-l-2 border-[var(--k-line-2)] p-0 pl-4">

@@ -11,6 +11,8 @@ import { completeSales } from '@/lib/reco-score'
  *    - the top 2 colours get ₹100 off every size, only when each holds ≥ 1.5 × the median and ≥ 20 units ("clearly overstocked",
  *      owner's pick); a family with even stock gets no cut;
  *    - a colour that was cut and is no longer in its family's top 2 goes back to its saved price.
+ *    - 23 Dec 2026: no cut for product codes under 50 days of stock, pure linen, or anything above ₹2,000; a cut that would
+ *      land on ₹1,000–1,099 goes to ₹999. A colour that is cut when one of these starts to apply goes back to full price.
  *  The price before the cut is saved per variant in the product metafield custom.stock_drop_base (json) — that is also how the
  *  job knows a colour is currently cut. Compare-at (MRP) is never touched. A price changed by hand while cut is flagged, not
  *  overwritten. Skipped: unpublished, Pick Any / combos / sets / co-ords / packs / bundles, A/B "-2" copies, pre-launch priced,
@@ -24,6 +26,11 @@ export const MIN_UNITS = 20
 export const PRICE_FLOOR = 199
 /** Owner, 16 Dec 2026: "anything below 599 dont include in this" — products priced under this are left out of the plan and the report. */
 export const MIN_PRICE = 599
+/** Owner, 23 Dec 2026: "exclude profitable categories with low days-on-hand … where the product code DOH is less than 50 days". */
+export const MIN_DOH = 50
+/** Owner, 23 Dec 2026: "exclude pure linen and super-premium products (>₹2,000 price point)". */
+export const MAX_PRICE = 2000
+const PURE_LINEN = /pure\s+linen|100%.*linen/i
 export const MF = { namespace: 'custom', key: 'stock_drop_base' } as const
 
 export type Variant = { id: string; price: string; inventoryQuantity: number | null; sku?: string | null }
@@ -42,6 +49,8 @@ export type DropRow = {
   units: number; median: number; ratio: number; colours: number
   sizes?: number; sizesInStock?: number; sold90?: number
   action: Action; from: number; to: number; changes: PriceChange[]; base: Record<string, number>; note?: string
+  /** rupees off the full price while cut (100, or 101–200 when the price is taken to ₹999); style days of stock */
+  off?: number; styleDoh?: number | null
 }
 /** One line per live colour of every style: the clearance report (Excel export + Supabase table stock_price_drop_colours).
  *  A colour "matches" when all three hold: high inventory (>= 1.5 x the style's median colour and 20+ units), 100% in-stock rate
@@ -52,14 +61,46 @@ export type ColourRow = {
   medianUnits: number; medianSold90: number; coverDays: number | null
   highStock: boolean; fullSizes: boolean; lowSales: boolean; match: boolean; top2: boolean
   action: Action | 'none'; price: number
+  styleDoh?: number | null; leftOut?: string | null
 }
-export type DropPlan = { builtAt: string; styles: number; checked: number; cut: number; restore: number; keep: number; flagged: number; matched?: number; rows: DropRow[]; report?: ColourRow[] }
+/** A colour that meets all 3 stock conditions but is left out by the 23 Dec 2026 rules (shown on the page, never cut). */
+export type LeftOut = { code: string; productId: string; title: string; handle: string; units: number; price: number; reason: string }
+export type DropPlan = { builtAt: string; styles: number; checked: number; cut: number; restore: number; keep: number; flagged: number; matched?: number; rows: DropRow[]; report?: ColourRow[]; leftOut?: LeftOut[] }
 
 const SKIP = /combo|\bset\b|pick any|co-?ord|pack of|bundle|gift card/i
 const code = (tags: string[]) => tags.filter(t => t.length >= 4 && t.length <= 6 && /^S[DMU][A-Z0-9]+$/.test(t)).sort()[0] ?? null
+const colourCode = (p: Product) => (p.variants.nodes.map(v => v.sku ?? '').find(Boolean) ?? '').split(/[_-]/)[0]
 const units = (p: Product) => p.variants.nodes.reduce((s, v) => s + Math.max(0, v.inventoryQuantity ?? 0), 0)
 const rupees = (s: string) => Math.round(Number(s))
 const minPrice = (m: Record<string, number>) => Math.min(...Object.values(m))
+
+/** Price after the cut. ₹100 off, and when that would land on ₹1,000–1,099 it goes to ₹999 so the price has 3 digits
+ *  (owner, 23 Dec 2026: "if the product is 1199 so instead of 1099 it should 200 less 999"). ₹1,299 stays ₹1,199. */
+export function cutPrice(full: number): number {
+  const to = full - CUT
+  return to >= 1000 && to < 1100 ? 999 : to
+}
+
+/** Days of stock of a whole product code at its 90-day sales rate; null when nothing sold (never "low"). */
+export function daysOnHand(unitsInStock: number, sold90: number): number | null {
+  return sold90 > 0 ? Math.floor(unitsInStock / (sold90 / 90)) : null
+}
+
+/** Units of a product code, each colour counted once: unisex styles list the same stock on Men, Women and Unisex products
+ *  (same colour code, same units), and adding those up would make the days of stock 2–3× too high. */
+export function styleUnits(rows: { colour: string; units: number }[]): number {
+  const by = new Map<string, number>()
+  for (const r of rows) by.set(r.colour, Math.max(by.get(r.colour) ?? 0, r.units))
+  return [...by.values()].reduce((a, b) => a + b, 0)
+}
+
+/** Why a colour gets no cut even when it meets the 3 stock conditions; null = it can be cut. */
+export function leftOutReason(o: { title: string; productType?: string | null; price: number; styleDoh: number | null }): string | null {
+  if (PURE_LINEN.test(o.title) || PURE_LINEN.test(o.productType ?? '')) return 'Pure linen'
+  if (o.price > MAX_PRICE) return `Above ₹${MAX_PRICE.toLocaleString('en-IN')}`
+  if (o.styleDoh != null && o.styleDoh < MIN_DOH) return `Style has ${o.styleDoh} days of stock (under ${MIN_DOH})`
+  return null
+}
 
 /** Lowest size price before any cut: the saved base while a colour is cut, so a ₹599 colour cut to ₹499 is not dropped mid-cut. */
 function fullPrice(p: Product): number {
@@ -103,6 +144,7 @@ export function planFrom(products: Product[], now = new Date()): DropPlan {
   }
   const rows: DropRow[] = []
   const report: ColourRow[] = []
+  const leftOut: LeftOut[] = []
   for (const [c, ps] of fams) {
     const stock = ps.map(p => {
       const v = p.variants.nodes
@@ -110,11 +152,15 @@ export function planFrom(products: Product[], now = new Date()): DropPlan {
     })
     const med = median(stock.map(s => s.u))
     const medSold = median(stock.map(s => s.sold))
+    const styleDoh = daysOnHand(styleUnits(stock.map(s => ({ colour: colourCode(s.p) || s.p.id, units: s.u }))), stock.reduce((n, s) => n + s.sold, 0))
     const flags = new Map(stock.map(s => {
       const highStock = s.u >= MIN_UNITS && s.u >= RATIO * med
       const fullSizes = s.sizes > 0 && s.inStock === s.sizes
       const lowSales = s.sold <= medSold
-      return [s.p.id, { highStock, fullSizes, lowSales, match: stock.length >= MIN_COLOURS && highStock && fullSizes && lowSales }]
+      const out = leftOutReason({ title: s.p.title, productType: s.p.productType, price: fullPrice(s.p), styleDoh })
+      const all3 = stock.length >= MIN_COLOURS && highStock && fullSizes && lowSales
+      if (all3 && out) leftOut.push({ code: c, productId: s.p.id, title: s.p.title, handle: s.p.handle, units: s.u, price: fullPrice(s.p), reason: out })
+      return [s.p.id, { highStock, fullSizes, lowSales, match: all3 && !out, leftOut: out }]
     }))
     const picked = new Set(stock.filter(s => flags.get(s.p.id)!.match).sort((a, b) => b.u - a.u).slice(0, 2).map(s => s.p.id))
     const before = rows.length
@@ -124,29 +170,35 @@ export function planFrom(products: Product[], now = new Date()): DropPlan {
       const base = saved ?? current
       const ratio = med > 0 ? Math.round((u / med) * 10) / 10 : 0
       const st = stock.find(s => s.p.id === p.id)!
-      const row = { code: c, productId: p.id, title: p.title, handle: p.handle, units: u, median: med, ratio, colours: stock.length, base, sizes: st.sizes, sizesInStock: st.inStock, sold90: st.sold }
+      const row = { code: c, productId: p.id, title: p.title, handle: p.handle, units: u, median: med, ratio, colours: stock.length, base, sizes: st.sizes, sizesInStock: st.inStock, sold90: st.sold, styleDoh }
+      const off = minPrice(base) - cutPrice(minPrice(base))
       if (saved) {
-        // currently cut: every variant must still sit at saved − CUT, else someone changed the price by hand
-        const edited = p.variants.nodes.some(v => base[v.id] == null || current[v.id] !== base[v.id] - CUT)
+        // currently cut: every variant must still sit at its cut price, else someone changed the price by hand
+        // (saved − CUT is also ours: cuts applied before the ₹999 rule of 23 Dec 2026)
+        const edited = p.variants.nodes.some(v => base[v.id] == null || (current[v.id] !== cutPrice(base[v.id]) && current[v.id] !== base[v.id] - CUT))
         if (edited) { rows.push({ ...row, action: 'hand-edited', from: minPrice(current), to: minPrice(current), changes: [], note: 'Price changed by hand while cut: left as is. Clear custom.stock_drop_base to release it.' }); continue }
-        if (picked.has(p.id)) { rows.push({ ...row, action: 'keep', from: minPrice(current), to: minPrice(current), changes: [] }); continue }
+        if (picked.has(p.id)) {
+          const lower = p.variants.nodes.filter(v => current[v.id] !== cutPrice(base[v.id])).map(v => ({ id: v.id, from: current[v.id], to: cutPrice(base[v.id]) }))
+          if (lower.length) rows.push({ ...row, off, action: 'cut', from: minPrice(current), to: cutPrice(minPrice(base)), changes: lower })
+          else rows.push({ ...row, off, action: 'keep', from: minPrice(current), to: minPrice(current), changes: [] })
+          continue
+        }
         rows.push({ ...row, action: 'restore', from: minPrice(current), to: minPrice(base),
           changes: p.variants.nodes.map(v => ({ id: v.id, from: current[v.id], to: base[v.id] })) })
         continue
       }
       if (!picked.has(p.id)) continue
-      const changes = p.variants.nodes.map(v => ({ id: v.id, from: current[v.id], to: current[v.id] - CUT }))
+      const changes = p.variants.nodes.map(v => ({ id: v.id, from: current[v.id], to: cutPrice(current[v.id]) }))
       if (changes.some(ch => ch.to < PRICE_FLOOR)) { rows.push({ ...row, action: 'hand-edited', from: minPrice(current), to: minPrice(current), changes: [], note: `Price would drop under ₹${PRICE_FLOOR}: skipped.` }); continue }
-      rows.push({ ...row, action: 'cut', from: minPrice(current), to: minPrice(current) - CUT, changes })
+      rows.push({ ...row, off, action: 'cut', from: minPrice(current), to: cutPrice(minPrice(current)), changes })
     }
     const acted = new Map(rows.slice(before).map(r => [r.productId, r.action]))
     for (const s of stock) {
       const f = flags.get(s.p.id)!
-      const sku = s.p.variants.nodes.map(v => v.sku ?? '').find(Boolean) ?? ''
-      report.push({ code: c, variantCode: sku.split(/[_-]/)[0] || c, productId: s.p.id, title: s.p.title, handle: s.p.handle, colours: stock.length,
+      report.push({ code: c, variantCode: colourCode(s.p) || c, productId: s.p.id, title: s.p.title, handle: s.p.handle, colours: stock.length,
         units: s.u, sizes: s.sizes, sizesInStock: s.inStock, inStockRate: s.sizes ? Math.round((s.inStock / s.sizes) * 100) : 0, sold90: s.sold,
         medianUnits: med, medianSold90: medSold, coverDays: s.sold > 0 ? Math.round(s.u / (s.sold / 90)) : null,
-        ...f, top2: picked.has(s.p.id), action: acted.get(s.p.id) ?? 'none',
+        ...f, styleDoh, top2: picked.has(s.p.id), action: acted.get(s.p.id) ?? 'none',
         price: s.p.variants.nodes.length ? Math.min(...s.p.variants.nodes.map(v => rupees(v.price))) : 0 })
     }
   }
@@ -154,7 +206,8 @@ export function planFrom(products: Product[], now = new Date()): DropPlan {
   report.sort((a, b) => a.code.localeCompare(b.code) || Number(b.top2) - Number(a.top2) || Number(b.match) - Number(a.match) || b.units - a.units)
   const n = (a: Action) => rows.filter(r => r.action === a).length
   return { builtAt: now.toISOString(), styles: fams.size, checked: [...fams.values()].reduce((s, ps) => s + ps.length, 0),
-    cut: n('cut'), restore: n('restore'), keep: n('keep'), flagged: n('hand-edited'), matched: report.filter(r => r.match).length, rows, report }
+    cut: n('cut'), restore: n('restore'), keep: n('keep'), flagged: n('hand-edited'), matched: report.filter(r => r.match).length, rows, report,
+    leftOut: leftOut.sort((a, b) => a.reason.localeCompare(b.reason) || a.code.localeCompare(b.code) || b.units - a.units) }
 }
 
 const PF = `id title handle tags productType onlineStoreUrl
@@ -231,17 +284,18 @@ export async function applyPlan(client: ShopifyClient, plan: DropPlan): Promise<
 export function sheetRows(plan: DropPlan, mode: string, applied?: ApplyResult[]): (string | number)[][] {
   const ist = (iso: string) => new Date(iso).toLocaleString('en-IN', { timeZone: 'Asia/Kolkata', day: '2-digit', month: 'short', year: 'numeric', hour: '2-digit', minute: '2-digit', hour12: true })
   const status = new Map((applied ?? []).map(a => [a.productId, a.ok ? 'Applied' : `Failed: ${a.error ?? ''}`]))
-  const label: Record<Action, string> = { cut: '₹100 off', restore: 'Back to full price', keep: 'Stays ₹100 off', 'hand-edited': 'Left as is' }
+  const label = (r: DropRow) => ({ cut: `₹${r.off ?? CUT} off`, restore: 'Back to full price', keep: `Stays ₹${r.off ?? CUT} off`, 'hand-edited': 'Left as is' })[r.action]
   return [
     [`Built ${ist(plan.builtAt)} IST · mode: ${mode === 'auto' ? 'automatic' : 'preview (owner presses Apply)'} · ${plan.styles} styles, ${plan.checked} colours checked · ${plan.cut} to cut, ${plan.restore} to restore, ${plan.keep} staying cut, ${plan.flagged} flagged`],
     ['Style code', 'Colour product', 'Units in stock', 'Style median', '× median', 'Colours in style', 'Action', 'Price now', 'Price after', 'Status', 'Note', 'Product link'],
-    ...plan.rows.map(r => [r.code, r.title, r.units, r.median, r.ratio, r.colours, label[r.action], r.from, r.to,
+    ...plan.rows.map(r => [r.code, r.title, r.units, r.median, r.ratio, r.colours, label(r), r.from, r.to,
       status.get(r.productId) ?? (r.action === 'cut' || r.action === 'restore' ? (mode === 'auto' ? 'Pending' : 'Waiting for Apply') : '—'),
       r.note ?? '', `https://saadaa.in/products/${r.handle}`]),
     [''],
     ['HOW IT WORKS'],
     ['1. Every day the job groups live products by style code (e.g. SDCP); each colour product is one row.'],
-    ['2. A style needs 3+ live colours. A colour qualifies when all 3 hold: 1.5× the style\'s median colour and 20+ units, every size in stock, and 90-day sales at or below the style\'s median colour. The top 2 qualifying colours by units get ₹100 off every size.'],
+    ['2. A style needs 3+ live colours. A colour qualifies when all 3 hold: 1.5× the style\'s median colour and 20+ units, every size in stock, and 90-day sales at or below the style\'s median colour. The top 2 qualifying colours by units get ₹100 off every size. When that would land on ₹1,000–1,099 the price goes to ₹999 (₹1,199 → ₹999).'],
+    ['   Left out: product codes with under 50 days of stock (style stock ÷ daily sales of the last 90 days), pure linen, and products above ₹2,000.'],
     ['3. The price before the cut is saved on the product (custom.stock_drop_base). When a colour leaves the top 2, it goes back to that price.'],
     ['4. Compare-at (MRP) never changes. Products priced under ₹599, Pick Any, combos, sets, packs, bundles, A/B copies and pre-launch prices are skipped.'],
     ['5. A price changed by hand while cut is flagged, not overwritten.'],

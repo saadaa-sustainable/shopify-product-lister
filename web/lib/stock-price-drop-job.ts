@@ -76,7 +76,7 @@ function changeDetails(results: ApplyResult[]) {
   const name = (r: ApplyResult) => `${r.code} ${r.title.replace(/^(Women|Men|Unisex)\s+/i, '')} ₹${r.from}→₹${r.to}`
   const cut = results.filter(r => r.ok && r.action === 'cut').map(name)
   const back = results.filter(r => r.ok && r.action === 'restore').map(name)
-  return [cut.length ? `₹100 off (${cut.length}): ${cut.join('; ')}` : '', back.length ? `Back to full price (${back.length}): ${back.join('; ')}` : '']
+  return [cut.length ? `Price cut (${cut.length}): ${cut.join('; ')}` : '', back.length ? `Back to full price (${back.length}): ${back.join('; ')}` : '']
     .filter(Boolean).join(' · ')
 }
 
