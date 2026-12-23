@@ -132,3 +132,71 @@ describe('stock price drop: minimum price ₹599', () => {
     expect(a.to).toBe(599)
   })
 })
+
+describe('stock price drop: owner rules of 23 Dec 2026', () => {
+  // eslint-disable-next-line @typescript-eslint/no-require-imports
+  const { cutPrice, daysOnHand } = require('../stock-price-drop') as typeof import('../stock-price-drop')
+  const style = (price: number, sold: number[] = [1, 1, 1, 1, 1], extra: Partial<Product> = {}) =>
+    [[100, 100], [60, 60], [20, 20], [10, 10], [15, 15]].map((q, i) => P('abcde'[i], 'SDCP', q, price, { sold90: sold[i], ...extra }))   // 410 units
+  const cuts = (ps: Product[]) => planFrom(ps).rows.filter(r => r.action === 'cut')
+  const base = (id: string, full: number) => ({ value: JSON.stringify({ [`gid://shopify/ProductVariant/${id}0`]: full, [`gid://shopify/ProductVariant/${id}1`]: full }) })
+
+  it('3-digit prices: ₹1,199 and ₹1,099 go to ₹999, everything else is ₹100 off', () => {
+    expect([1199, 1100, 1099, 999, 899, 1200, 1299, 1999].map(cutPrice)).toEqual([999, 999, 999, 899, 799, 1100, 1199, 1899])
+    const r = cuts(style(1199))
+    expect(r).toHaveLength(2)
+    expect(r[0]).toMatchObject({ from: 1199, to: 999, off: 200 })
+    expect(r[0].changes.every(c => c.to === 999)).toBe(true)
+  })
+
+  it('days on hand is for the whole product code; nothing sold is never "low"', () => {
+    expect(daysOnHand(410, 738)).toBe(50)
+    expect(daysOnHand(410, 0)).toBeNull()
+  })
+
+  it('unisex styles: the same colour on Men, Women and Unisex products counts its shared stock once', () => {
+    const colour = (id: string, sku: string, qty: number, sold90: number) => { const p = P(id, 'SUOST', [qty], 999, { sold90 }); p.variants.nodes[0].sku = `${sku}_S`; return p }
+    // 200 + 60 + 40 = 300 real units, 450 sold = 60 days; adding all three listings up would say 180
+    const ps = ['m', 'w', 'u'].flatMap(g => [colour(`${g}1`, 'SUOSTOW', 200, 50), colour(`${g}2`, 'SUOSTBL', 60, 50), colour(`${g}3`, 'SUOSTRT', 40, 50)])
+    expect(planFrom(ps).report![0].styleDoh).toBe(60)
+  })
+
+  it('a style under 50 days of stock gets no cut; exactly 50 days does', () => {
+    // 410 units: 738 sold in 90 days = 50 days, 780 sold = 47 days. Sales sit in c, d, e so a and b still have low sales.
+    expect(cuts(style(999, [0, 0, 246, 246, 246]))).toHaveLength(2)
+    const plan = planFrom(style(999, [0, 0, 260, 260, 260]))
+    expect(plan.cut).toBe(0)
+    expect(plan.leftOut!.map(l => [l.productId.split('/').pop(), l.reason])).toEqual([['a', 'Style has 47 days of stock (under 50)'], ['b', 'Style has 47 days of stock (under 50)']])
+    expect(plan.report!.every(r => !r.match && !r.top2)).toBe(true)
+  })
+
+  it('pure linen is left out by title or type; airy, flowy and blended linen are not', () => {
+    expect(cuts(style(1999, undefined, { title: 'Women Black Pure Linen Halter Neck Top' }))).toHaveLength(0)
+    expect(cuts(style(1999, undefined, { title: 'Men Black 100% Full Sleeve Linen Shirt' }))).toHaveLength(0)
+    expect(cuts(style(1999, undefined, { productType: 'Women Pure Linen Shirt' }))).toHaveLength(0)
+    for (const title of ['Women Black Airy Linen Shirt', 'Men Flowy Linen Long Kurta', 'Women Linen Blend Wide Leg Pant']) expect(cuts(style(1199, undefined, { title }))).toHaveLength(2)
+  })
+
+  it('above ₹2,000 is left out, ₹2,000 itself is not', () => {
+    expect(cuts(style(2000))).toHaveLength(2)
+    const plan = planFrom(style(2001))
+    expect(plan.cut).toBe(0)
+    expect(plan.leftOut!.map(l => l.reason)).toEqual(['Above ₹2,000', 'Above ₹2,000'])
+  })
+
+  it('a colour already cut goes back to full price when a rule starts to apply', () => {
+    const ps = style(999, [0, 0, 260, 260, 260])
+    ps[0] = P('a', 'SDCP', [100, 100], 899, { sold90: 0, base: base('a', 999) })
+    expect(planFrom(ps).rows.find(r => r.productId.endsWith('/a'))).toMatchObject({ action: 'restore', from: 899, to: 999 })
+  })
+
+  it('a ₹1,199 colour cut to ₹1,099 under the old rule moves to ₹999, keeps its saved price, and is not taken for a hand edit', () => {
+    const ps = style(1199)
+    ps[0] = P('a', 'SDCP', [100, 100], 1099, { sold90: 1, base: base('a', 1199) })
+    const a = planFrom(ps).rows.find(r => r.productId.endsWith('/a'))!
+    expect(a).toMatchObject({ action: 'cut', from: 1099, to: 999, off: 200 })
+    expect(Object.values(a.base)).toEqual([1199, 1199])
+    ps[0] = P('a', 'SDCP', [100, 100], 999, { sold90: 1, base: base('a', 1199) })
+    expect(planFrom(ps).rows.find(r => r.productId.endsWith('/a'))!.action).toBe('keep')
+  })
+})
