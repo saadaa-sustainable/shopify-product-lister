@@ -1,4 +1,9 @@
-import { planFrom, median, type Product } from '../stock-price-drop'
+import { planFrom as plan0, median, type Product } from '../stock-price-drop'
+import { parseOosDoh } from '../oos-sheet'
+
+/** days of stock from the production sheet; 120 for every code unless a test says otherwise */
+const sheet = (days: Record<string, number> = {}) => ({ get: (c: string) => days[c] ?? 120 }) as unknown as ReadonlyMap<string, number>
+const planFrom = (ps: Product[], days?: Record<string, number>) => plan0(ps, sheet(days))
 
 const P = (id: string, code: string, qty: number[], price = 999, extra: Partial<Product> = {}): Product => ({
   id: `gid://shopify/Product/${id}`, title: `Women ${id} Cotton Pant`, handle: `p-${id}`, tags: [code], productType: 'Women Cotton Pant',
@@ -135,10 +140,10 @@ describe('stock price drop: minimum price ₹599', () => {
 
 describe('stock price drop: owner rules of 23 Dec 2026', () => {
   // eslint-disable-next-line @typescript-eslint/no-require-imports
-  const { cutPrice, daysOnHand } = require('../stock-price-drop') as typeof import('../stock-price-drop')
+  const { cutPrice } = require('../stock-price-drop') as typeof import('../stock-price-drop')
   const style = (price: number, sold: number[] = [1, 1, 1, 1, 1], extra: Partial<Product> = {}) =>
     [[100, 100], [60, 60], [20, 20], [10, 10], [15, 15]].map((q, i) => P('abcde'[i], 'SDCP', q, price, { sold90: sold[i], ...extra }))   // 410 units
-  const cuts = (ps: Product[]) => planFrom(ps).rows.filter(r => r.action === 'cut')
+  const cuts = (ps: Product[], days?: Record<string, number>) => planFrom(ps, days).rows.filter(r => r.action === 'cut')
   const base = (id: string, full: number) => ({ value: JSON.stringify({ [`gid://shopify/ProductVariant/${id}0`]: full, [`gid://shopify/ProductVariant/${id}1`]: full }) })
 
   it('3-digit prices: ₹1,199 and ₹1,099 go to ₹999, everything else is ₹100 off', () => {
@@ -149,25 +154,21 @@ describe('stock price drop: owner rules of 23 Dec 2026', () => {
     expect(r[0].changes.every(c => c.to === 999)).toBe(true)
   })
 
-  it('days on hand is for the whole product code; nothing sold is never "low"', () => {
-    expect(daysOnHand(410, 738)).toBe(50)
-    expect(daysOnHand(410, 0)).toBeNull()
-  })
-
-  it('unisex styles: the same colour on Men, Women and Unisex products counts its shared stock once', () => {
-    const colour = (id: string, sku: string, qty: number, sold90: number) => { const p = P(id, 'SUOST', [qty], 999, { sold90 }); p.variants.nodes[0].sku = `${sku}_S`; return p }
-    // 200 + 60 + 40 = 300 real units, 450 sold = 60 days; adding all three listings up would say 180
-    const ps = ['m', 'w', 'u'].flatMap(g => [colour(`${g}1`, 'SUOSTOW', 200, 50), colour(`${g}2`, 'SUOSTBL', 60, 50), colour(`${g}3`, 'SUOSTRT', 40, 50)])
-    expect(planFrom(ps).report![0].styleDoh).toBe(60)
-  })
-
-  it('a style under 50 days of stock gets no cut; exactly 50 days does', () => {
-    // 410 units: 738 sold in 90 days = 50 days, 780 sold = 47 days. Sales sit in c, d, e so a and b still have low sales.
-    expect(cuts(style(999, [0, 0, 246, 246, 246]))).toHaveLength(2)
-    const plan = planFrom(style(999, [0, 0, 260, 260, 260]))
+  it('days of stock is the production sheet figure: 49 = no cut, 50 = cut, our own stock and sales play no part', () => {
+    const ps = style(999, [0, 0, 900, 900, 900])   // our own sum would say 13 days
+    expect(cuts(ps, { SDCP: 50 })).toHaveLength(2)
+    const plan = planFrom(ps, { SDCP: 49 })
     expect(plan.cut).toBe(0)
-    expect(plan.leftOut!.map(l => [l.productId.split('/').pop(), l.reason])).toEqual([['a', 'Style has 47 days of stock (under 50)'], ['b', 'Style has 47 days of stock (under 50)']])
-    expect(plan.report!.every(r => !r.match && !r.top2)).toBe(true)
+    expect(plan.leftOut!.map(l => [l.productId.split('/').pop(), l.reason])).toEqual([['a', 'Style has 49 days of stock (under 50)'], ['b', 'Style has 49 days of stock (under 50)']])
+    expect(plan.report!.every(r => !r.match && !r.top2 && r.styleDoh === 49)).toBe(true)
+    expect(plan.doh).toEqual({ SDCP: 49 })
+  })
+
+  it('a style with no figure in the sheet gets no cut and says why', () => {
+    const plan = plan0(style(999), new Map())
+    expect(plan.cut).toBe(0)
+    expect(plan.leftOut!.map(l => l.reason)).toEqual(Array(2).fill('No days of stock in the production sheet'))
+    expect(plan.doh).toEqual({ SDCP: null })
   })
 
   it('pure linen is left out by title or type; airy, flowy and blended linen are not', () => {
@@ -185,9 +186,9 @@ describe('stock price drop: owner rules of 23 Dec 2026', () => {
   })
 
   it('a colour already cut goes back to full price when a rule starts to apply', () => {
-    const ps = style(999, [0, 0, 260, 260, 260])
+    const ps = style(999)
     ps[0] = P('a', 'SDCP', [100, 100], 899, { sold90: 0, base: base('a', 999) })
-    expect(planFrom(ps).rows.find(r => r.productId.endsWith('/a'))).toMatchObject({ action: 'restore', from: 899, to: 999 })
+    expect(planFrom(ps, { SDCP: 34 }).rows.find(r => r.productId.endsWith('/a'))).toMatchObject({ action: 'restore', from: 899, to: 999 })
   })
 
   it('a ₹1,199 colour cut to ₹1,099 under the old rule moves to ₹999, keeps its saved price, and is not taken for a hand edit', () => {
@@ -237,15 +238,15 @@ describe('stock price drop: one stock on several products counts as one colour (
   it('jackets: Nehru, Bandhgala and Modi share SMANJ stock, so they are one product code with one days-of-stock figure', () => {
     const jackets = Object.entries({ DB: 300, RT: 60, BL: 50, FA: 40 }).flatMap(([c, q]) =>
       ([['n', 'SMANJ', 200], ['b', 'SMABJ', 1], ['m', 'SMAMJ', 1]] as const).map(([g, tag, sold]) => item(`${g}${c}`, tag, `SMANJ${c}`, [q], c === 'DB' ? 1 : sold)))
-    const plan = planFrom(jackets)   // 450 units, about 609 sold in 90 days = 66 days
+    const plan = planFrom(jackets, { SMANJ: 66, SMABJ: 7, SMAMJ: 7 })
     expect(plan.styles).toBe(1)
     expect(new Set(plan.report!.map(r => r.code))).toEqual(new Set(['SMANJ']))
     expect(plan.report![0].styleDoh).toBe(66)
     expect(plan.rows.map(last).sort()).toEqual(['bDB', 'mDB', 'nDB'])
-    // the same jackets selling twice as fast: 33 days, the Bandhgala listing is no longer cut on its own slow sales
-    const fast = planFrom(jackets.map(p => ({ ...p, sold90: p.sold90! * 2 })))
+    // the sheet lists the shared stock under SMANJ, so its figure decides for all three
+    const fast = planFrom(jackets, { SMANJ: 7 })
     expect(fast.cut).toBe(0)
-    expect(fast.leftOut).toMatchObject([{ code: 'SMANJ', products: 3, reason: 'Style has 33 days of stock (under 50)' }])
+    expect(fast.leftOut).toMatchObject([{ code: 'SMANJ', products: 3, reason: 'Style has 7 days of stock (under 50)' }])
   })
 
   it('styles that share nothing stay apart', () => {
@@ -266,5 +267,28 @@ describe('stock price drop: style codes taken out by the owner', () => {
     const ps = style('SDAWC')
     ps[0] = P('a', 'SDAWC', [100, 100], 899, { sold90: 1, base: { value: JSON.stringify({ 'gid://shopify/ProductVariant/a0': 999, 'gid://shopify/ProductVariant/a1': 999 }) } })
     expect(planFrom(ps).rows.find(r => r.productId.endsWith('/a'))).toMatchObject({ action: 'restore', to: 999 })
+  })
+})
+
+describe('days of stock from the production sheet', () => {
+  // same shape as the tab: a per-size block on the left, headers in row 2, another block with the same names on the right
+  const tab = (rows: unknown[][], n = 45) => [
+    ['DAMK', '', '', '', 'BY PRODUCT CODE'],
+    ['', 'Product Code', 'DOQ', 'Current Stock DOH', '20CT', 'Current Stock', 'DOQ', 'Current Stock Days', 'Inprocess days', 'PRODUCT CODE', 'DOQ', 'Current Stock Days'],
+    ['', 'SDAFD', 2.4, 23, 'PRODUCT CODE', 0, 0, 0, 0, 'SDCP', 1, 999],
+    ...rows.map(r => ['', 'SDXX', 1, 1, ...r]),
+    ...Array.from({ length: n }, (_, i) => ['', '', '', '', `SDZ${10 + i}`, 100, 1, 100, 0]),
+  ]
+  it('reads the product code block by its headers and rounds as the sheet shows it', () => {
+    const d = parseOosDoh(tab([['SDBTJ', 339, 34.5, 9.83, 3], ['SDCP', 13344, 260.01, 51.32, 5]]))
+    expect([d.get('SDBTJ'), d.get('SDCP'), d.get('SDAFD')]).toEqual([10, 51, undefined])
+  })
+  it('no daily order quantity, an empty cell or #N/A is no figure', () => {
+    const d = parseOosDoh(tab([['SDTFP', 716, 0, 0, 0], ['SMFCS', 222, 10.87, '', 0], ['SDLP', 5, 1, '#N/A', 0]]))
+    expect(['SDTFP', 'SMFCS', 'SDLP'].map(c => d.has(c))).toEqual([false, false, false])
+  })
+  it('a changed layout or a half-empty sheet throws, so no list is built', () => {
+    expect(() => parseOosDoh([['a', 'b'], ['c', 'd']])).toThrow(/not found/)
+    expect(() => parseOosDoh(tab([], 5))).toThrow(/only 5/)
   })
 })

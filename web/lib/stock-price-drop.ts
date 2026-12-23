@@ -1,6 +1,7 @@
 import type { ShopifyClient } from '@/lib/shopify-client'
 import { retryShopify5xx } from '@/lib/shopify-client'
 import { completeSales } from '@/lib/reco-score'
+import { readOosDoh } from '@/lib/oos-sheet'
 
 /** Stock price drop (owner, 16 Dec 2026): "for all the product code like SDCP … set a cron that check every day and set the
  *  color price of any 2 product color with excessive stock than all other color of the product code reduce the price − ₹100".
@@ -26,13 +27,15 @@ export const MIN_UNITS = 20
 export const PRICE_FLOOR = 199
 /** Owner, 16 Dec 2026: "anything below 599 dont include in this" — products priced under this are left out of the plan and the report. */
 export const MIN_PRICE = 599
-/** Owner, 23 Dec 2026: "exclude profitable categories with low days-on-hand … where the product code DOH is less than 50 days". */
+/** Owner, 23 Dec 2026: "exclude profitable categories with low days-on-hand … where the product code DOH is less than 50 days".
+ *  The figure is "Current Stock Days" in the production sheet, nothing else ("we need to use this sheet only for DOH"). */
 export const MIN_DOH = 50
 /** Owner, 23 Dec 2026: "exclude pure linen and super-premium products (>₹2,000 price point)". */
 export const MAX_PRICE = 2000
 /** Style codes the owner has taken out of the price drop; they always keep full price. SDAWC: owner, 23 Dec 2026 ("remove SDAWC"). */
 export const NO_CUT_CODES: readonly string[] = ['SDAWC']
 export const NO_CUT_REASON = 'Taken out by the team'
+export const NO_DOH_REASON = 'No days of stock in the production sheet'
 const PURE_LINEN = /pure\s+linen|100%.*linen/i
 export const MF = { namespace: 'custom', key: 'stock_drop_base' } as const
 
@@ -68,7 +71,9 @@ export type ColourRow = {
 }
 /** A colour that meets all 3 stock conditions but is left out by the 23 Dec 2026 rules (shown on the page, never cut). */
 export type LeftOut = { code: string; productId: string; title: string; handle: string; units: number; price: number; reason: string; /** products that share this colour's stock */ products?: number }
-export type DropPlan = { builtAt: string; styles: number; checked: number; cut: number; restore: number; keep: number; flagged: number; matched?: number; rows: DropRow[]; report?: ColourRow[]; leftOut?: LeftOut[] }
+export type DropPlan = { builtAt: string; styles: number; checked: number; cut: number; restore: number; keep: number; flagged: number; matched?: number; rows: DropRow[]; report?: ColourRow[]; leftOut?: LeftOut[]
+  /** style code -> days of stock from the production sheet, for the styles in this plan; null = the sheet has no figure */
+  doh?: Record<string, number | null> }
 
 const SKIP = /combo|\bset\b|pick any|co-?ord|pack of|bundle|gift card/i
 const code = (tags: string[]) => tags.filter(t => t.length >= 4 && t.length <= 6 && /^S[DMU][A-Z0-9]+$/.test(t)).sort()[0] ?? null
@@ -82,19 +87,6 @@ const minPrice = (m: Record<string, number>) => Math.min(...Object.values(m))
 export function cutPrice(full: number): number {
   const to = full - CUT
   return to >= 1000 && to < 1100 ? 999 : to
-}
-
-/** Days of stock of a whole product code at its 90-day sales rate; null when nothing sold (never "low"). */
-export function daysOnHand(unitsInStock: number, sold90: number): number | null {
-  return sold90 > 0 ? Math.floor(unitsInStock / (sold90 / 90)) : null
-}
-
-/** Units of a product code, each colour counted once: unisex styles list the same stock on Men, Women and Unisex products
- *  (same colour code, same units), and adding those up would make the days of stock 2–3× too high. */
-export function styleUnits(rows: { colour: string; units: number }[]): number {
-  const by = new Map<string, number>()
-  for (const r of rows) by.set(r.colour, Math.max(by.get(r.colour) ?? 0, r.units))
-  return [...by.values()].reduce((a, b) => a + b, 0)
 }
 
 /** Styles that sell the same stock under different style tags count as one product code: the Nehru, Bandhgala and Modi jackets all
@@ -125,7 +117,8 @@ export function leftOutReason(o: { code?: string; title: string; productType?: s
   if (o.code && NO_CUT_CODES.includes(o.code)) return NO_CUT_REASON
   if (PURE_LINEN.test(o.title) || PURE_LINEN.test(o.productType ?? '')) return 'Pure linen'
   if (o.price > MAX_PRICE) return `Above ₹${MAX_PRICE.toLocaleString('en-IN')}`
-  if (o.styleDoh != null && o.styleDoh < MIN_DOH) return `Style has ${o.styleDoh} days of stock (under ${MIN_DOH})`
+  if (o.styleDoh == null) return NO_DOH_REASON
+  if (o.styleDoh < MIN_DOH) return `Style has ${o.styleDoh} days of stock (under ${MIN_DOH})`
   return null
 }
 
@@ -160,8 +153,8 @@ export function median(xs: number[]): number {
   return s.length % 2 ? s[m] : (s[m - 1] + s[m]) / 2
 }
 
-/** Pure planner — tested in lib/__tests__/stock-price-drop.test.ts. */
-export function planFrom(products: Product[], now = new Date()): DropPlan {
+/** Pure planner — tested in lib/__tests__/stock-price-drop.test.ts. sheetDoh = days of stock per style code (readOosDoh). */
+export function planFrom(products: Product[], sheetDoh: ReadonlyMap<string, number>, now = new Date()): DropPlan {
   const byTag = new Map<string, Product[]>()
   for (const p of products) {
     if (skipReason(p)) continue
@@ -173,6 +166,7 @@ export function planFrom(products: Product[], now = new Date()): DropPlan {
   const rows: DropRow[] = []
   const report: ColourRow[] = []
   const leftOut: LeftOut[] = []
+  const doh: Record<string, number | null> = {}
   for (const [c, ps] of fams) {
     const stock = ps.map(p => {
       const v = p.variants.nodes
@@ -184,7 +178,8 @@ export function planFrom(products: Product[], now = new Date()): DropPlan {
     const colours = [...byColour.values()].map(list => ({ list, u: Math.max(...list.map(s => s.u)), sold: list.reduce((n, s) => n + s.sold, 0), full: list.every(s => s.sizes > 0 && s.inStock === s.sizes) }))
     const med = median(colours.map(c => c.u))
     const medSold = median(colours.map(c => c.sold))
-    const styleDoh = daysOnHand(styleUnits(stock.map(s => ({ colour: s.col, units: s.u }))), stock.reduce((n, s) => n + s.sold, 0))
+    const styleDoh = sheetDoh.get(c) ?? null
+    doh[c] = styleDoh
     const flags = new Map(colours.flatMap(k => {
       const highStock = k.u >= MIN_UNITS && k.u >= RATIO * med
       const lowSales = k.sold <= medSold
@@ -240,7 +235,7 @@ export function planFrom(products: Product[], now = new Date()): DropPlan {
   report.sort((a, b) => a.code.localeCompare(b.code) || Number(b.top2) - Number(a.top2) || Number(b.match) - Number(a.match) || b.units - a.units)
   const n = (a: Action) => rows.filter(r => r.action === a).length
   return { builtAt: now.toISOString(), styles: fams.size, checked: [...fams.values()].reduce((s, ps) => s + ps.length, 0),
-    cut: n('cut'), restore: n('restore'), keep: n('keep'), flagged: n('hand-edited'), matched: report.filter(r => r.match).length, rows, report,
+    cut: n('cut'), restore: n('restore'), keep: n('keep'), flagged: n('hand-edited'), matched: report.filter(r => r.match).length, rows, report, doh,
     leftOut: leftOut.sort((a, b) => a.reason.localeCompare(b.reason) || a.code.localeCompare(b.code) || b.units - a.units) }
 }
 
@@ -263,10 +258,11 @@ export async function readProducts(client: ShopifyClient): Promise<Product[]> {
 }
 
 export async function buildPlan(client: ShopifyClient): Promise<DropPlan> {
-  // sales first: if the 90-day sales read is incomplete it throws, and no plan is built on half data
+  // sheet and sales first: if either read is incomplete it throws, and no plan is built on half data
+  const doh = await readOosDoh()
   const [sold, products] = [await completeSales(client), await readProducts(client)]
   for (const p of products) p.sold90 = sold.get(p.id.split('/').pop()!) ?? 0
-  return planFrom(products)
+  return planFrom(products, doh)
 }
 
 export type ApplyResult = { productId: string; code: string; title: string; handle?: string; action: Action; ok: boolean; error?: string; from: number; to: number }
@@ -329,7 +325,7 @@ export function sheetRows(plan: DropPlan, mode: string, applied?: ApplyResult[])
     ['HOW IT WORKS'],
     ['1. Every day the job groups live products by style code (e.g. SDCP); each colour product is one row.'],
     ['2. A style needs 3+ live colours. A colour qualifies when all 3 hold: 1.5× the style\'s median colour and 20+ units, every size in stock, and 90-day sales at or below the style\'s median colour. The top 2 qualifying colours by units get ₹100 off every size. When that would land on ₹1,000–1,099 the price goes to ₹999 (₹1,199 → ₹999).'],
-    ['   Left out: product codes with under 50 days of stock (style stock ÷ daily sales of the last 90 days), pure linen, products above ₹2,000, and style codes taken out by the team (' + NO_CUT_CODES.join(', ') + ').'],
+    ['   Left out: product codes with under 50 days of stock ("Current Stock Days" in the production sheet, tab OOS as per Production Plan) or with no figure there, pure linen, products above ₹2,000, and style codes taken out by the team (' + NO_CUT_CODES.join(', ') + ').'],
     ['   Same stock on more than one product (Men, Women and Unisex; Nehru, Bandhgala and Modi jackets): counted as one colour with its sales added up, and all those products get the same price.'],
     ['3. The price before the cut is saved on the product (custom.stock_drop_base). When a colour leaves the top 2, it goes back to that price.'],
     ['4. Compare-at (MRP) never changes. Products priced under ₹599, Pick Any, combos, sets, packs, bundles, A/B copies and pre-launch prices are skipped.'],
