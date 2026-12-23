@@ -7,7 +7,7 @@ import { foldQuery, foldText, matchesFolded } from '@/lib/search/fuzzy'
 
 type Action = 'cut' | 'restore' | 'keep' | 'hand-edited'
 type Row = { code: string; productId: string; title: string; handle: string; units: number; median: number; ratio: number; colours: number; sizes?: number; sizesInStock?: number; sold90?: number; action: Action; from: number; to: number; note?: string; off?: number; styleDoh?: number | null }
-type LeftOut = { code: string; productId: string; title: string; handle: string; units: number; price: number; reason: string }
+type LeftOut = { code: string; productId: string; title: string; handle: string; units: number; price: number; reason: string; products?: number }
 type Plan = { builtAt: string; styles: number; checked: number; cut: number; restore: number; keep: number; flagged: number; matched?: number; rows: Row[]; leftOut?: LeftOut[] }
 type Result = { productId: string; ok: boolean; error?: string }
 type HistRow = { productId: string; code: string; title: string; handle?: string; action: Action; from: number; to: number; ok: boolean; error?: string }
@@ -156,7 +156,7 @@ export default function StockPriceDropPage() {
 
   function confirmApply() {
     if (!plan || !pending) return
-    if (window.confirm(`This changes live prices on saadaa.in: ${plan.cut} colours get a price cut (₹100 off, or down to ₹999) and ${plan.restore} go back to full price. The plan is rebuilt from live stock first. Continue?`)) post('apply')
+    if (window.confirm(`This changes live prices on saadaa.in: ${plan.cut} products get a price cut (₹100 off, or down to ₹999) and ${plan.restore} go back to full price. The plan is rebuilt from live stock first. Continue?`)) post('apply')
   }
   function toggleMode() {
     if (!data) return
@@ -189,7 +189,7 @@ export default function StockPriceDropPage() {
       {plan && <StatStrip label="Latest plan" items={[
         { value: stamp(plan.builtAt), label: 'plan built' },
         { value: num.format(plan.styles), label: 'styles checked' },
-        { value: num.format(plan.cut), label: 'colours to cut' },
+        { value: num.format(plan.cut), label: 'products to cut' },
         { value: num.format(plan.restore), label: 'back to full price' },
         { value: num.format(plan.keep), label: 'staying cut' },
       ]} />}
@@ -226,7 +226,7 @@ export default function StockPriceDropPage() {
         </div>
 
         {tab === 'plan' && (groups.length ? (
-          <Panel title={narrowed ? 'Matching styles' : 'Styles with a change'} glyph="tag" sub={`${num.format(groups.length)} styles · ${num.format(shownColours)} colours · tap a colour for its timeline`}>
+          <Panel title={narrowed ? 'Matching styles' : 'Styles with a change'} glyph="tag" sub={`${num.format(groups.length)} styles · ${num.format(shownColours)} products · tap one for its timeline`}>
             <div className="space-y-4">
               {groups.map(([code, rows]) => (
                 <section key={code} className="rounded-[16px] border border-[var(--k-line-2)] bg-[var(--k-paper)] p-3">
@@ -298,7 +298,7 @@ export default function StockPriceDropPage() {
                   <li key={r.productId} className="flex min-w-0 flex-wrap items-center gap-x-3 gap-y-1 border-b border-[var(--k-line-2)] py-1.5 text-[13px] last:border-0">
                     <span className="k-cap w-14 shrink-0">{r.code}</span>
                     <button type="button" className="min-w-0 flex-[1_1_200px] break-words text-left underline-offset-2 hover:underline" onClick={() => pick(r)}>{name(r)}</button>
-                    <span className="tabular-nums">{num.format(r.units)} units · {rs(r.price)}</span>
+                    <span className="tabular-nums">{num.format(r.units)} units · {rs(r.price)}{r.products ? ` · on ${r.products} products` : ''}</span>
                     {/^Style has/.test(r.reason) && <span className="k-ps">{r.reason.match(/\d+/)?.[0]} days</span>}
                   </li>
                 ))}
@@ -312,6 +312,7 @@ export default function StockPriceDropPage() {
         <ol className="m-0 list-decimal space-y-2 pl-5 text-sm leading-relaxed">
           <li>Live products are grouped by style code (e.g. SDCP). Each colour product counts its units in stock across sizes.</li>
           <li>A style needs 3 or more live colours. A colour qualifies when all 3 hold: high inventory (1.5× the style’s median colour and 20+ units), every size in stock (100% in-stock rate), and 90-day sales at or below the style’s median colour. The top 2 qualifying colours by inventory get ₹100 off every size.</li>
+          <li>Same stock on more than one product (Men, Women and Unisex tees, hoodies and sweatshirts; Nehru, Bandhgala and Modi jackets) counts as one colour, with its sales added up. The top 2 are always two different colours, and every product of a picked colour gets the same price.</li>
           <li>3-digit prices: when ₹100 off would land on ₹1,000–1,099, the price goes to ₹999. So ₹1,199 → ₹999 and ₹1,099 → ₹999, while ₹1,299 → ₹1,199.</li>
           <li>Left out even when they qualify: style codes with under 50 days of stock (style stock ÷ daily sales of the last 90 days), pure linen, and products above ₹2,000. A colour already cut goes back to full price when one of these starts to apply.</li>
           <li>Excel report lists every colour with its in-stock rate, inventory and 90-day sales: yellow rows are the top 2 to clear, cream rows also qualify. It shows each style’s days of stock and why a colour was left out.</li>

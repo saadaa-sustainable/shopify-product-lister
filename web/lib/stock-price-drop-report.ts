@@ -119,6 +119,7 @@ export async function reportWorkbook(rows: ColourRow[], builtAt: string): Promis
     'In-stock rate = sizes with stock ÷ all sizes. Days of stock = current inventory ÷ (90-day sales ÷ 90).',
     'Price action shows what the Stock price drop job does with the colour (price cut on the top 2; back to full price when a colour leaves the top 2).',
     'Price cut = ₹100 off. When that would land on ₹1,000–1,099 the price goes to ₹999 (₹1,199 → ₹999).',
+    'Same stock on more than one product (Men, Women and Unisex; Nehru, Bandhgala and Modi jackets): counted as one colour. High inventory and Low sales are judged on that colour, with the sales of its products added up. Sold in last 90 days shows each product on its own.',
     'Left out even when all 3 conditions match: product codes with under 50 days of stock (style stock ÷ daily sales of the last 90 days), pure linen, and products above ₹2,000.',
     'Skipped: products priced under ₹599, Pick Any, combos, sets, packs, bundles, A/B copies, pre-launch priced products and products not on the online store.',
   ].forEach((t, i) => { const c = info.getCell(i + 1, 1); c.value = t; if (i === 0) c.font = { bold: true } })
