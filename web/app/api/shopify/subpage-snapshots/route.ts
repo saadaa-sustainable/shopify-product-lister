@@ -4,7 +4,7 @@ import { getSessionUser } from '@/lib/auth'
 import { logChange } from '@/lib/change-log'
 import { mainTheme, writeThemeFile } from '@/lib/theme-file'
 import {
-  appendSnapshotPush, discoverSubPages, historyForDisplay, historyRow, planSync, readLastRun, readSnapshotHistory, readSnapshots,
+  appendSnapshotPush, discoverSubPages, historyForDisplay, historyRow, planSync, readLastRun, refreshStoreSnapshots, readSnapshotHistory, readSnapshots,
   runPages, snapshotFile, summarisePage, summaryLine, writeLastRun, type LastRun,
 } from '@/lib/subpage-snapshots'
 import { runIdFrom } from '@/lib/nightly-tasks'
@@ -17,7 +17,8 @@ export const maxDuration = 300
  *
  *  GET / POST { action: 'status' }   list the sub-pages with their snapshot age and size
  *  POST { action: 'preview' }        rebuild in memory and return the before/after diff, write nothing
- *  POST { action: 'publish' }        write every changed snapshot that passes the guard (the nightly job's action);
+ *  POST { action: 'publish' }        write every changed snapshot that passes the guard, plus the files behind Shop All Women / Men
+ *                                    3–5, Broken Sizes and Get 2 (nightly job, and after a stock price drop Apply);
  *                                    every run, quiet or not, overwrites custom.subpage_snapshot_last_run
  */
 async function auth(req: Request) {
@@ -82,27 +83,32 @@ export async function POST(req: Request) {
         d.error = `Write failed: ${e instanceof Error ? e.message : String(e)}`
       }
     }
+    // the other pages on the same engine (Shop All Women / Men 3–5, Broken Sizes, Get 2)
+    const store = await refreshStoreSnapshots(client, theme, { actor: user.name, runId })
+    const storeFailed = store.filter(s => s.status === 'failed')
     const failed = diffs.filter(d => d.error)
     const reported = diffs.filter(d => written.includes(d.page.source) || d.error)
     const lines = [
       ...diffs.filter(d => written.includes(d.page.source)).map(summaryLine),
       ...failed.map(d => `${d.page.title}: NOT published — ${d.error}`),
+      ...store.filter(s => s.status !== 'unchanged').map(s => (s.status === 'written' ? `${s.title}: ${s.products} products` : `${s.title}: NOT published — ${s.error}`)),
     ]
 
     let history
     if (lines.length) {
       history = await appendSnapshotPush(client, {
         id: crypto.randomUUID(), ts: new Date().toISOString(), user: user.name, theme: theme.name,
-        lines, rows: reported.map(historyRow), written: written.length, failed: failed.length,
+        lines, rows: reported.map(historyRow), written: written.length, failed: failed.length + storeFailed.length,
       }).catch(() => undefined)
       await logChange(user.name, user.role, 'Sub-page snapshots rebuilt', lines.join('\n'), { runId })
     }
 
     await writeLastRun(client, run(runPages(diffs, written))).catch(() => {})
 
-    const ok = !failed.length
+    const errors = [...failed.map(d => `${d.page.title}: ${d.error}`), ...storeFailed.map(s => `${s.title}: ${s.error}`)]
+    const ok = !errors.length
     return NextResponse.json(
-      { action, theme: theme.name, diffs, written, history, ...(ok ? {} : { error: failed.map(d => `${d.page.title}: ${d.error}`).join('; ') }) },
+      { action, theme: theme.name, diffs, written, store, history, ...(ok ? {} : { error: errors.join('; ') }) },
       { status: ok ? 200 : 500 })
   } catch (e) {
     const message = e instanceof Error ? e.message : String(e)

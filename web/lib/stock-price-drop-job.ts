@@ -1,3 +1,4 @@
+import { after } from 'next/server'
 import { loadCredentials, logChange } from '@/lib/change-log'
 import { SORT_SHEET_ID } from '@/lib/reco-score'
 import { finishRun, jobState, saveJobState, startRun, type RunTrigger } from '@/lib/lister-db'
@@ -80,6 +81,25 @@ function changeDetails(results: ApplyResult[]) {
     .filter(Boolean).join(' · ')
 }
 
+/** Home and Shop All cards paint from saved product files, so a new price would show there only after the 2 AM rebuild. Runs both
+ *  rebuilds after the response, each in its own request with its own time limit (owner, 23 Dec 2026: "instead of waiting for 2 am …
+ *  all the site show correct shopify pricing"). Never throws: the prices are already live. */
+export async function refreshListingFiles(fetcher: typeof fetch = fetch): Promise<string[]> {
+  const host = process.env.VERCEL_PROJECT_PRODUCTION_URL, secret = process.env.CRON_SECRET
+  if (!host || !secret) return []
+  return Promise.all(['subpage-snapshots', 'dhv2-snapshot'].map(async path => {
+    try {
+      const r = await fetcher(`https://${host}/api/shopify/${path}`, { method: 'POST', headers: { 'Content-Type': 'application/json', 'x-cron-key': secret },
+        body: JSON.stringify({ action: 'publish' }), signal: AbortSignal.timeout(180_000) })
+      if (!r.ok) throw new Error(`HTTP ${r.status}`)
+      return `${path}: ok`
+    } catch (e) {
+      console.error(`[stock-price-drop] ${path} not refreshed; the nightly job will`, e instanceof Error ? e.message : e)
+      return `${path}: failed`
+    }
+  }))
+}
+
 /** Applies a FRESH plan (built now, never the stored one) and logs it. */
 export async function applyNow(client: ShopifyClient, by: string, role: string, trigger: RunTrigger): Promise<{ plan: DropPlan; results: ApplyResult[] }> {
   const runId = await startRun(JOB_KEY, { trigger })
@@ -92,6 +112,7 @@ export async function applyNow(client: ShopifyClient, by: string, role: string, 
     const sheet = await writeSheet(plan, state.mode, results)
     await storeReport(plan)
     await saveState({ ...state, plan, lastApply, sheet, history: withEvent(state.history, { kind: 'apply', at: lastApply.at, by, ok, failed, rows: histRows(results) }) })
+    if (ok) after(() => refreshListingFiles())
     if (ok) await logChange(by, role, 'Stock price drop applied', changeDetails(results), { db: { before: results.filter(r => r.ok).map(r => ({ code: r.code, title: r.title, price: r.from })), after: results.filter(r => r.ok).map(r => ({ code: r.code, title: r.title, price: r.to })) } })
     await finishRun(runId, { status: failed ? (ok ? 'partial' : 'failed') : 'ok', summary: { applied: ok, failed, sheet }, error: failed ? results.filter(r => !r.ok).map(r => `${r.title}: ${r.error}`).join('; ').slice(0, 900) : null })
     return { plan, results }

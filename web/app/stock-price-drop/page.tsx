@@ -80,7 +80,7 @@ export default function StockPriceDropPage() {
       const r = await fetch('/api/stock-price-drop', { method: 'POST', headers: { 'Content-Type': 'application/json' }, body: JSON.stringify({ action, ...extra }) })
       const j = await r.json().catch(() => ({})) as { error?: string; applied?: number; failed?: number }
       if (!r.ok) throw new Error(j.error || 'Request failed')
-      if (action === 'apply') setMsg(`${j.applied ?? 0} products updated${j.failed ? `, ${j.failed} failed` : ''}. Logged in the change log.`)
+      if (action === 'apply') setMsg(`${j.applied ?? 0} products updated${j.failed ? `, ${j.failed} failed` : ''}. Logged in the change log. Home and Shop All cards follow in about a minute.`)
       if (action === 'rebuild') setMsg('Plan rebuilt from live stock.')
       await load()
     } catch (e) { setMsg(e instanceof Error ? e.message : 'Request failed') }

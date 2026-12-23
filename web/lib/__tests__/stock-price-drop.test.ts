@@ -292,3 +292,23 @@ describe('days of stock from the production sheet', () => {
     expect(() => parseOosDoh(tab([], 5))).toThrow(/only 5/)
   })
 })
+
+describe('stock price drop: home and Shop All files follow an Apply', () => {
+  // eslint-disable-next-line @typescript-eslint/no-require-imports
+  const { refreshListingFiles } = require('../stock-price-drop-job') as typeof import('../stock-price-drop-job')
+  const env = { ...process.env }
+  afterEach(() => { process.env = { ...env }; jest.restoreAllMocks() })
+  it('publishes both rebuilds with the job key; one failing is reported, not thrown', async () => {
+    process.env.VERCEL_PROJECT_PRODUCTION_URL = 'lister.test'; process.env.CRON_SECRET = 'k'
+    jest.spyOn(console, 'error').mockImplementation(() => {})
+    const calls: [string, RequestInit][] = []
+    const f = (async (u: string, o: RequestInit) => { calls.push([u, o]); return { ok: !u.includes('dhv2'), status: 500 } }) as unknown as typeof fetch
+    expect(await refreshListingFiles(f)).toEqual(['subpage-snapshots: ok', 'dhv2-snapshot: failed'])
+    expect(calls.map(c => c[0])).toEqual(['https://lister.test/api/shopify/subpage-snapshots', 'https://lister.test/api/shopify/dhv2-snapshot'])
+    expect(calls.every(([, o]) => (o.headers as Record<string, string>)['x-cron-key'] === 'k' && o.body === '{"action":"publish"}')).toBe(true)
+  })
+  it('does nothing on a local run', async () => {
+    delete process.env.VERCEL_PROJECT_PRODUCTION_URL
+    expect(await refreshListingFiles((() => { throw new Error('called') }) as unknown as typeof fetch)).toEqual([])
+  })
+})

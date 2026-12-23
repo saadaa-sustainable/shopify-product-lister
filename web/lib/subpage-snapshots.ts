@@ -21,7 +21,7 @@
 import type { ShopifyClient } from '@/lib/shopify-client'
 import { salesLast30d } from '@/lib/sales-30d'
 import { isAbHidden } from '@/lib/ab-copy'
-import { mainTheme, readThemeFiles, type Theme } from '@/lib/theme-file'
+import { mainTheme, readThemeFiles, writeThemeFile, type Theme } from '@/lib/theme-file'
 
 const STOREFRONT_API = 'https://saadaa-design.myshopify.com/api/2025-10/graphql.json'
 /** Public token — the theme ships it in its own source. */
@@ -98,7 +98,7 @@ export async function discoverSubPages(client: ShopifyClient, themeId: string): 
 }
 
 /** The snapshots now on the theme, by source handle. Missing or unreadable → absent. */
-export async function readSnapshots(client: ShopifyClient, themeId: string, pages: SubPage[]): Promise<Map<string, Snapshot>> {
+export async function readSnapshots(client: ShopifyClient, themeId: string, pages: readonly Pick<SubPage, 'source'>[]): Promise<Map<string, Snapshot>> {
   const files = await readThemeFiles(client, themeId, pages.map(p => snapshotFile(p.source)))
   const out = new Map<string, Snapshot>()
   for (const p of pages) {
@@ -134,7 +134,7 @@ const query = (handle: string, after: string | null) =>
 type RawNode = Record<string, unknown>
 
 /** BEST_SELLING order, 100 a page, stopping once MAX is reached (a page may overshoot, as in Python). */
-export async function fetchCollectionNodes(handle: string): Promise<RawNode[]> {
+export async function fetchCollectionNodes(handle: string, max = MAX): Promise<RawNode[]> {
   const nodes: RawNode[] = []
   let after: string | null = null
   for (;;) {
@@ -152,7 +152,7 @@ export async function fetchCollectionNodes(handle: string): Promise<RawNode[]> {
     const conn = json.data?.collection?.products
     if (!conn) throw new Error(`Collection "${handle}" not found on the Storefront API`)
     nodes.push(...conn.edges.map(e => e.node))
-    if (!conn.pageInfo.hasNextPage || nodes.length >= MAX) return nodes
+    if (!conn.pageInfo.hasNextPage || nodes.length >= max) return nodes
     after = conn.pageInfo.endCursor
   }
 }
@@ -190,6 +190,45 @@ export function buildSnapshot(raw: RawNode[], units: Map<string, number>, t = Ma
   return { snapshot, body: JSON.stringify(snapshot) }
 }
 
+
+// ── Snapshots outside the sub-pages ──────────────────────────────────────────────────────────
+
+/** Other live pages on the same engine. Nothing rebuilt their files between 28 Oct and 23 Dec 2026, so for the first 10 seconds
+ *  they showed old prices (Men Cotton Pant ₹899 when it was ₹999). `max` = products in the file. */
+export const STORE_SNAPSHOTS: readonly { source: string; title: string; max?: number }[] = [
+  { source: 'women-shop-all', title: 'Shop All Women 3, 4 and 5' },
+  { source: 'shop-all-men-2', title: 'Shop All Men 3, 4 and 5' },
+  { source: 'broken-sizes', title: 'Broken Sizes and Sizes In Stock', max: 600 },
+  { source: 'get2-discounted-products', title: 'Get 2' },
+]
+
+export interface StoreResult { source: string; title: string; status: 'written' | 'unchanged' | 'failed'; products: number; error?: string }
+
+/** These files carry no 30-day units: the pages were ranked without them, and adding units would change their order. */
+export function buildStoreSnapshot(raw: RawNode[], t?: number): { snapshot: Snapshot; body: string } {
+  const { snapshot } = buildSnapshot(raw, new Map(), t)
+  for (const n of snapshot.nodes) delete n.u30
+  return { snapshot, body: JSON.stringify(snapshot) }
+}
+
+/** Rebuilds and writes each file that changed. Same guard as the sub-pages; one failing page never stops the others. */
+export async function refreshStoreSnapshots(client: ShopifyClient, theme: Theme, opts: { actor?: string; runId?: string | null } = {}): Promise<StoreResult[]> {
+  return Promise.all(STORE_SNAPSHOTS.map(async ({ source, title, max }): Promise<StoreResult> => {
+    let products = 0
+    try {
+      const { snapshot, body } = buildStoreSnapshot(await fetchCollectionNodes(source, max))
+      products = snapshot.nodes.length
+      const before = (await readSnapshots(client, theme.id, [{ source }])).get(source) ?? null
+      const refused = guardSnapshot(before, snapshot)
+      if (refused) throw new Error(refused)
+      if (before && JSON.stringify(before.nodes) === JSON.stringify(snapshot.nodes)) return { source, title, status: 'unchanged', products }
+      await writeThemeFile(client, theme.id, snapshotFile(source), body, opts)
+      return { source, title, status: 'written', products }
+    } catch (e) {
+      return { source, title, status: 'failed', products, error: e instanceof Error ? e.message : String(e) }
+    }
+  }))
+}
 
 // ── Ranking + diff (pure) ────────────────────────────────────────────────────────────────────
 
