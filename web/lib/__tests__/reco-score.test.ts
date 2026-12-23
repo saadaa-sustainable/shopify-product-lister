@@ -46,7 +46,7 @@ test('complete IST days, all active IDs, legacy scores and membership', async ()
   const { rank90, scores, plan, roundelRanks } = await buildRecoPlan(client)
   expect(graphql.mock.calls.some(([, v]) => String(v?.q).includes('SINCE 2026-09-16 UNTIL 2026-12-14'))).toBe(true)
   expect(Object.keys(rank90)).toHaveLength(11)
-  expect(rank90).toMatchObject({ '3': [5000000, 10000000], '7': [-15000000, 70000000], '2': [500000000, 0] })
+  expect(rank90).toMatchObject({ '3': [5000000, 10000000, 0], '7': [-15000000, 70000000, 2], '2': [500000000, 0, 0], '4': [495000000, 900000000, 0] })
   expect(roundelRanks.eligible.has("4")).toBe(false) // exactly 40%
   expect(roundelRanks.eligible.has("3")).toBe(true)
   expect(roundelRanks.eligible.has("7")).toBe(true) // stock on next page
@@ -59,7 +59,7 @@ test('complete IST days, all active IDs, legacy scores and membership', async ()
 })
 
 test('shop JSON isolated from other writes, unchanged snapshot skipped', async () => {
-  const rank90: Record<string, [number, number]> = { '123': [0, 4] }
+  const rank90: Record<string, [number, number, number]> = { '123': [0, 4, 2] }
   for (const current of [undefined, JSON.stringify(rank90)]) {
     const { client, graphql } = fixture(current)
     await writeRecoPlan(client, [], new Map(), new Map(), rank90)
@@ -72,9 +72,9 @@ test('shop JSON isolated from other writes, unchanged snapshot skipped', async (
 
 test('scales signed sales independently to four decimals and defaults missing IDs to zero', async () => {
   const { rank90 } = await buildRecoPlan(fixture(undefined, [-3, 1]).client)
-  expect(rank90['1']).toEqual([-1e9, 1e7])
-  expect(rank90['2']).toEqual([333333333.3333, 0])
-  expect(rank90['10']).toEqual([0, 1e9])
+  expect(rank90['1']).toEqual([-1e9, 1e7, 2])
+  expect(rank90['2']).toEqual([333333333.3333, 0, 0])
+  expect(rank90['10']).toEqual([0, 1e9, 2])
   const zero = await buildRecoPlan(fixture(undefined, [0]).client)
   expect(Object.values(zero.rank90).every(([units]) => units === 0)).toBe(true)
 })
@@ -83,4 +83,18 @@ test('rejects empty sales results before writing', async () => {
   const { client, graphql } = fixture(undefined, [])
   await expect(buildRecoPlan(client)).rejects.toThrow('Incomplete rank90')
   expect(graphql.mock.calls.every(([q]) => !q.includes('mutation'))).toBe(true)
+})
+
+test('a colour with every size in stock is the style card, ahead of a better seller with broken sizes', async () => {
+  // SDAE: product 5 has 1 of 3 sizes and sells most, product 6 has all sizes
+  const { client, graphql } = fixture()
+  const real = graphql.getMockImplementation()!
+  graphql.mockImplementation(async (q, v) => {
+    const d = await real(q, v) as { products?: { nodes: { id: string; variants: unknown }[] } }
+    if (q.includes('status:active')) for (const p of d.products!.nodes) if (p.id === id(5)) p.variants = page([4, 0, 0].map(inventoryQuantity => ({ inventoryQuantity })))
+    return d
+  })
+  const { rank90, plan } = await buildRecoPlan(client)
+  expect([rank90['5'][2], rank90['6'][2]]).toEqual([0, 2])
+  expect(plan[0].pair![0]).toBe(id(6))
 })

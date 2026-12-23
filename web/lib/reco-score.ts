@@ -25,7 +25,7 @@ const RULE = [
   "3. Kind: from product type (kurta, sweat/hoodie=Winter, t-shirt/polo, shirt, dress, pant/palazzo/short/trouser/chino/jogger=Bottoms, jacket/waistcoat=Jackets shown as Kurtas, top/blouse/camisole/crop=Tops).",
   "4. Which styles are listed: same kind + same gender as the collection, minus styles already on the collection. Collections with both genders list both. Mixed-kind collections (campaign, fabric, offer pages) get no list and keep the old Similar Styles.",
   "5. More and Pair: highest family net units first, then total positive stock.",
-  "6. Card colour: among available colours, highest net units first, then positive stock.",
+  "6. Colour order inside a style: every size in stock first, then more than half of the sizes, then broken sizes; in each group highest net units first, then positive stock.",
   "7. Style with zero sizes in stock is dropped from the list.",
   "8. Pair It With: opposite kind. Bottoms collections pair with Tops (Kurtas, Shirts, Tops, T-shirts). Tops, Shirts, Kurtas, T-shirts and Winter pair with Bottoms. Dresses get no pair block.",
   "9. Bought Together: members kept, only re-ordered by legacy stock band, good-stock colours and sales.",
@@ -59,7 +59,8 @@ const bad = (p: Product) => !p.onlineStoreUrl || /combo|\bset\b|pick any|co-?ord
 const qty = (v: Variant) => v.inventoryQuantity ?? 0
 const ratio = (p: Product) => { const v = p.variants.nodes; return v.length ? v.filter(x => qty(x) > 0).length / v.length : 0 }
 const good = (p: Product) => { const v = p.variants.nodes; return v.length > 0 && ratio(p) >= 0.5 && v.reduce((s, x) => s + Math.max(0, qty(x)), 0) / v.length >= 5 }
-type Rank90 = Record<string, [number, number]>
+/** [90-day net units, positive stock, size band]. Band (owner, 23 Dec 2026): 2 = every size in stock, 1 = more than half, 0 = broken sizes. */
+type Rank90 = Record<string, [number, number, number]>
 
 // ShopifyQL calendar dates use the shop timezone. Pin both ends before fetching any pages.
 export async function completeSales(client: ShopifyClient) {
@@ -89,7 +90,7 @@ function publicRanks(raw: Rank90): Rank90 {
   const max = (i: number) => rows.reduce((m, row) => Math.max(m, Math.abs(row[i])), 0)
   const sales = max(0), stock = max(1)
   const scale = (n: number, peak: number) => peak ? Number(((n / peak) * 1e9).toFixed(4)) : 0
-  return Object.fromEntries(Object.entries(raw).map(([id, [n, s]]) => [id, [scale(n, sales), scale(s, stock)]]))
+  return Object.fromEntries(Object.entries(raw).map(([id, [n, s, band]]) => [id, [scale(n, sales), scale(s, stock), band]]))
 }
 
 async function activeRanks(client: ShopifyClient, products: Product[], sales: Map<string, number>) {
@@ -123,7 +124,7 @@ async function activeRanks(client: ShopifyClient, products: Product[], sales: Ma
       variants = node.variants
     }
     if (positive > sizes * 0.4) eligible.add(id)
-    raw[id] = [sales.get(id) ?? 0, stock]
+    raw[id] = [sales.get(id) ?? 0, stock, sizes && positive === sizes ? 2 : positive * 2 > sizes ? 1 : 0]
   }
   return { raw, eligible }
 }
@@ -210,7 +211,7 @@ export async function buildRecoPlan(client: ShopifyClient) {
       const picks: Product[] = []; const stats: Stat[] = []
       for (const s of styles) {
         const best = s.f.ps.filter(p => rank(p)[1] > 0)
-          .sort((a, b) => rank(b)[0] - rank(a)[0] || rank(b)[1] - rank(a)[1] || a.id.localeCompare(b.id))[0]
+          .sort((a, b) => rank(b)[2] - rank(a)[2] || rank(b)[0] - rank(a)[0] || rank(b)[1] - rank(a)[1] || a.id.localeCompare(b.id))[0]
         if (!best) continue
         picks.push(best)
         stats.push({ code: s.f.c, type: s.f.ps[0].productType ?? '', card: best.title, instock: s.rate, good: -s.key[1], colours: s.f.ps.length, sold90: s.sold90 })
