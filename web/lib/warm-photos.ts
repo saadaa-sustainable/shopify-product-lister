@@ -10,10 +10,13 @@ export function withWidth(url: string, w: number): string {
   return `${base}?${qs.join('&')}`
 }
 
-export async function warmUrls(urls: string[], widths = WARM_WIDTHS): Promise<{ ok: number; failed: number }> {
+/** `budgetMs`: no new batch starts after this long; what is left is counted as `skipped` (it warms on first view). */
+export async function warmUrls(urls: string[], widths = WARM_WIDTHS, budgetMs = Infinity): Promise<{ ok: number; failed: number; skipped: number }> {
+  const t0 = Date.now()
   const jobs = urls.filter(Boolean).flatMap(u => widths.map(w => withWidth(u, w)))
   let ok = 0, failed = 0
   for (let i = 0; i < jobs.length; i += 8) {
+    if (Date.now() - t0 >= budgetMs) return { ok, failed, skipped: jobs.length - i }
     const rs = await Promise.allSettled(jobs.slice(i, i + 8).map(async u => {
       const r = await fetch(u, { signal: AbortSignal.timeout(20000) })
       await r.arrayBuffer()
@@ -21,5 +24,5 @@ export async function warmUrls(urls: string[], widths = WARM_WIDTHS): Promise<{ 
     }))
     for (const r of rs) (r.status === 'fulfilled' && r.value ? ok++ : failed++)
   }
-  return { ok, failed }
+  return { ok, failed, skipped: 0 }
 }
