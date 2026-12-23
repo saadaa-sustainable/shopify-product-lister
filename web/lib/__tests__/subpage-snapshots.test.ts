@@ -283,3 +283,20 @@ describe('runPages (last-run record)', () => {
     ])
   })
 })
+
+describe('store snapshots (pages outside the sub-pages)', () => {
+  // eslint-disable-next-line @typescript-eslint/no-require-imports
+  const { buildStoreSnapshot, STORE_SNAPSHOTS, snapshotFile } = require('@/lib/subpage-snapshots') as typeof import('@/lib/subpage-snapshots')
+  const raw = (id: string, price: string, tags: string[] = []) => ({ id: `gid://shopify/Product/${id}`, title: 'Men Grey Cotton Pant', handle: `p-${id}`, tags,
+    variants: { edges: [{ node: { price: { amount: price }, compareAtPrice: { amount: '1798.0' }, quantityAvailable: 4, selectedOptions: [{ name: 'Size', value: 'M' }] } }] } })
+  it('keeps today’s price, leaves out 30-day units and A/B copies', () => {
+    const { snapshot, body } = buildStoreSnapshot([raw('1', '999.0'), raw('2', '899.0', ['ab-hide'])], 100)
+    expect(snapshot.nodes).toHaveLength(1)
+    expect(snapshot.nodes[0].variantData).toEqual([['M', 4, '999.0', '1798.0']])
+    expect('u30' in snapshot.nodes[0]).toBe(false)
+    expect(JSON.parse(body)).toEqual(snapshot)
+  })
+  it('covers the 4 files the nightly missed, none twice', () => {
+    expect(STORE_SNAPSHOTS.map(s => snapshotFile(s.source))).toEqual(['women-shop-all', 'shop-all-men-2', 'broken-sizes', 'get2-discounted-products'].map(h => `assets/saw3-catalog-${h}.json`))
+  })
+})
