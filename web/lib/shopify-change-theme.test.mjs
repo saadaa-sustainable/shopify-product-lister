@@ -1,0 +1,16 @@
+import test from "node:test";
+import assert from "node:assert/strict";
+import {themeManifest,themeDrift,parseThemeEvidence,verifiedLiveTheme,themeCommitUrl} from "./shopify-change-theme.ts";
+import {parseReport,newChangeId,hashReport} from "./shopify-change-contract.ts";
+const a="a".repeat(64),b="b".repeat(64),sha="c".repeat(40),repo="example/private-theme",themeId="gid://shopify/OnlineStoreTheme/123";
+const inventory={complete:true,files:[{path:"layout/theme.liquid",sha256:a},{path:"assets/main.js",sha256:b}]};
+const manifest=themeManifest(inventory);
+const evidence={repository:repo,commitSha:sha,themeId,target:"main",expectedManifest:manifest,observedManifest:manifest};
+const taskId="12345678-1234-1234-1234-123456789abc";
+const report={schemaVersion:1,changeId:newChangeId(new Date("2026-12-06T00:00:00Z"),taskId),revision:1,taskId,category:"theme",title:"Theme release",occurredAt:"2026-12-06T00:00:00Z",approvedByProfileId:taskId,execution:"applied",verification:"verified",revertsChangeId:null,theme:evidence};
+test("manifest stable across listing order",()=>assert.equal(themeManifest({...inventory,files:[...inventory.files].reverse()}),manifest));
+test("missing added and changed files identified",()=>assert.deepEqual(themeDrift(inventory,{complete:true,files:[{path:"layout/theme.liquid",sha256:b},{path:"assets/new.svg",sha256:a}]}),{missing:["assets/main.js"],unexpected:["assets/new.svg"],changed:["layout/theme.liquid"],matches:false}));
+test("incomplete, duplicate and unsafe paths rejected",()=>{for(const i of [{...inventory,complete:false},{...inventory,files:[...inventory.files,inventory.files[0]]},{complete:true,files:[{path:"assets/../private",sha256:a}]}])assert.throws(()=>themeManifest(i));});
+test("verified production requires exact approved commit, current main theme, complete matching manifest",()=>{assert.equal(verifiedLiveTheme(evidence,repo,sha,themeId),true);for(const e of [{...evidence,target:"preview"},{...evidence,observedManifest:b},{...evidence,observedManifest:null},{...evidence,themeId:"gid://shopify/OnlineStoreTheme/999"},{...evidence,commitSha:"d".repeat(40)}])assert.equal(verifiedLiveTheme(e,repo,sha,themeId),false);assert.equal(verifiedLiveTheme(evidence,"example/other",sha,themeId),false);});
+test("commit evidence rejects raw source and untrusted URL components",()=>{assert.throws(()=>parseThemeEvidence({...evidence,source:"secret"}));assert.throws(()=>parseThemeEvidence({...evidence,repository:"https://bad.test/x"}));assert.equal(themeCommitUrl(evidence),"https://github.com/"+repo+"/commit/"+sha);});
+test("theme evidence survives signed report projection; mismatch cannot be marked verified",()=>{assert.deepEqual(parseReport(report).theme,evidence);assert.throws(()=>parseReport({...report,theme:{...evidence,observedManifest:b}}));const without={...report};delete without.theme;assert.throws(()=>parseReport(without));assert.doesNotThrow(()=>parseReport({...without,category:"discount"}));assert.notEqual(hashReport(report),hashReport({...report,theme:{...evidence,target:"preview"}}));});

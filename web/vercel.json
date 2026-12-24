@@ -32,5 +32,10 @@
       "path": "/api/cron/discontinue-sheet",
       "schedule": "15 21 * * *"
     }
-  ]
+  ],
+  "git": {
+    "deploymentEnabled": {
+      "feature/shopify-governance-dec06": false
+    }
+  }
 }
