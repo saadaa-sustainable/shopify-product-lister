@@ -4,7 +4,7 @@ import { getSessionUser } from '@/lib/auth'
 import { logChange } from '@/lib/change-log'
 import { listerDbEnabled } from '@/lib/lister-db'
 import {
-  accountsFor, customerCard, getAccount, getCustomer, getLine, listAccounts, later, listLines, overview, postLine, resendLine, searchCustomers, syncAccount,
+  accountsFor, customerCard, getAccount, getCustomer, getLine, KeyReused, listAccounts, later, listLines, overview, postLine, recordedLine, resendLine, searchCustomers, syncAccount,
 } from '@/lib/wallet'
 import { checkAdjust, KIND_LABEL, lineCode } from '@/lib/wallet-rules'
 
@@ -65,7 +65,7 @@ export async function GET(req: NextRequest) {
         const acc = listerDbEnabled() ? await accountsFor(cards.map(c => c.id)).catch(() => new Map()) : new Map()
         return NextResponse.json({ customers: cards.map(c => {
           const a = acc.get(c.id)
-          return { ...c, expiring_30d: a?.expiring_30d ?? 0, next_expiry_on: a?.next_expiry_on ?? null, last_line_at: a?.last_line_at ?? null }
+          return { ...c, expiry_known: !!a?.history_loaded_at, expiring_30d: a?.expiring_30d ?? 0, next_expiry_on: a?.next_expiry_on ?? null, last_line_at: a?.last_line_at ?? null }
         }) })
       }
       default: return err('Unknown view', 400)
@@ -98,6 +98,11 @@ export async function POST(req: NextRequest) {
     if (!id) return err('Pick a customer', 400)
     if (!/^[\w:-]{8,80}$/.test(key)) return err('Missing request key', 400)
     if (body.confirm !== true) return err('Adding or deducting store credit needs confirming', 400)
+    // A retry of a recorded request answers with that line before any balance check (its own deduct would fail it).
+    const asked = checkAdjust(body, null, '') // no "after today" check: a retry after midnight repeats yesterday's date
+    if ('error' in asked) return err(asked.error, 400)
+    const had = await recordedLine(key, { ...asked.value, customerGid: id })
+    if (had) return NextResponse.json({ line: had, account: null, repeated: true }, { status: had.status === 'failed' ? 422 : 200 })
     const t0 = Date.now()
     const customer = await getCustomer(client, id)
     if (!customer) return err('No such Shopify customer', 404)
@@ -117,5 +122,5 @@ export async function POST(req: NextRequest) {
     // account refresh and change log run after this answer.
     return NextResponse.json({ line: r.line, account: r.account, repeated: r.repeated }, { status: r.line.status === 'failed' ? 422 : 200,
       headers: { 'Server-Timing': `customer;dur=${t1 - t0}, move;dur=${t2 - t1}` } })
-  } catch (e) { return err(e) }
+  } catch (e) { return err(e, e instanceof KeyReused ? 409 : 500) }
 }

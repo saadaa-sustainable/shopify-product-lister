@@ -59,7 +59,19 @@ export interface AdjustInput {
   expiresOn: string | null
 }
 
-const ORDER_RE = /^#?\d{4,10}$/
+export const ORDER_RE = /^#?\d{4,10}$/
+// 500 · 500.50 · 1,000 · 1,00,000 · ₹500. Not 12,50 (a decimal comma), 1e4 or a third decimal.
+const AMOUNT_RE = /^(₹\s*)?(\d+|\d{1,3}(,\d{3})+|\d{1,2}(,\d{2})*,\d{3})(\.\d{1,2})?$/
+
+/** A typed or sheet amount as rupees; null = not a plain amount with at most 2 decimals. */
+export function parseAmount(v: unknown): number | null {
+  if (typeof v === 'number') return Number.isFinite(v) && Math.abs(v * 100 - Math.round(v * 100)) < 1e-6 ? money(v) : null
+  const t = String(v ?? '').trim()
+  return AMOUNT_RE.test(t) ? money(t.replace(/[₹,\s]/g, '')) : null
+}
+
+/** 2027-02-31 parses (it rolls into March), so compare the date with what it parses to. */
+const isDate = (s: string) => /^\d{4}-\d{2}-\d{2}$/.test(s) && !Number.isNaN(Date.parse(s)) && new Date(Date.parse(s)).toISOString().slice(0, 10) === s
 export const normOrder = (s: unknown) => {
   const t = String(s ?? '').trim()
   return t ? (t.startsWith('#') ? t : `#${t}`) : null
@@ -72,8 +84,9 @@ export function checkAdjust(raw: Record<string, unknown>, balance: number | null
   const kinds = direction === 'credit' ? CREDIT_KINDS : DEBIT_KINDS
   const kind = kinds.find(k => k.id === raw.kind)?.id
   if (!kind) return { error: `Type must be one of: ${kinds.map(k => k.label).join(', ')}` }
-  const amount = money(raw.amount)
-  if (!(amount > 0)) return { error: 'Amount must be more than ₹0' }
+  const amount = parseAmount(raw.amount)
+  if (amount === null && /^[^-]*[1-9]/.test(String(raw.amount ?? ''))) return { error: 'Amount must look like 500 or 500.50' }
+  if (amount === null || !(amount > 0)) return { error: 'Amount must be more than ₹0' }
   if (amount > MAX_LINE) return { error: `One line can move at most ₹${MAX_LINE.toLocaleString('en-IN')}` }
   if (direction === 'debit' && balance != null && amount > balance) return { error: `Deduct is more than the balance (₹${balance.toLocaleString('en-IN')})` }
   const reason = String(raw.reason ?? '').trim()
@@ -86,7 +99,7 @@ export function checkAdjust(raw: Record<string, unknown>, balance: number | null
   let expiresOn: string | null = null
   if (direction === 'credit' && raw.expiresOn) {
     expiresOn = String(raw.expiresOn).trim()
-    if (!/^\d{4}-\d{2}-\d{2}$/.test(expiresOn) || Number.isNaN(Date.parse(expiresOn))) return { error: 'Expiry must be a date (YYYY-MM-DD)' }
+    if (!isDate(expiresOn)) return { error: 'Expiry must be a date (YYYY-MM-DD)' }
     if (expiresOn <= today) return { error: 'Expiry must be after today' }
   }
   return { value: { direction, kind, amount, reason, orderRef, teamNote, expiresOn } }
@@ -159,6 +172,8 @@ export function checkSheet(text: string, today = todayIST()): { rows: SheetRow[]
     const raw = Object.fromEntries(head.map((h, j) => [h, (cells[j] ?? '').trim()]))
     const rowNo = i + 2
     const bad = (problem: string): SheetRow => ({ rowNo, raw, who: null, check: 'to_fix', problem, value: null })
+    // an unquoted comma (1,000) shifts every later cell
+    if (cells.slice(head.length).length) return bad('More cells than the header: put amounts or text with a comma in quotes')
     const who = identify(raw.phone_or_email ?? '')
     if (!who) return bad('Not a phone, email or Shopify customer ID')
     const type = (raw.type ?? '').toLowerCase()
@@ -169,7 +184,7 @@ export function checkSheet(text: string, today = todayIST()): { rows: SheetRow[]
     // deduct a refund reversal; without one, goodwill and correction
     const r = checkAdjust({
       direction, kind: direction === 'credit' ? (raw.order ? 'refund' : 'goodwill') : (raw.order ? 'refund_reversal' : 'correction'),
-      amount: raw.amount?.replace(/[₹,\s]/g, ''), reason: raw.reason, orderRef: raw.order, expiresOn: raw.expires_on,
+      amount: raw.amount, reason: raw.reason, orderRef: raw.order, expiresOn: raw.expires_on,
     }, null, today)
     if ('error' in r) return bad(r.error.replace('Expiry must be after today', 'Expiry date is in the past'))
     // the same customer + amount + direction twice in one sheet is almost always a paste mistake
@@ -244,18 +259,60 @@ export function expirySummary(txns: ShopifyTxn[], now = new Date()): { expiring3
   return { expiring30d: money(expiring30d), nextExpiryOn: next ? todayIST(new Date(next)) : null }
 }
 
+/** How long after a send attempt Shopify's transaction can still be that attempt's. */
+const MATCH_WINDOW = 5 * 60_000
+export interface PendingLine { id: number; direction: Direction; amount: number; createdAt: string
+  /** last "send again" (wallet_lines.synced_at while pending) */ sentAt?: string | null
+  /** bulk job lines: Shopify may move them any time until the job is closed */ until?: number }
+
 /** A Lister line still pending is matched to the first Shopify transaction not yet in the ledger with the same
- *  direction and amount, made no earlier than a minute before the line: the write went through but our record of
- *  it did not. Only by-hand adjustments qualify: a shopper's checkout payment or an order refund of the same amount
+ *  direction and amount, made within a few minutes of a send attempt (a minute of clock slack before it): the write
+ *  went through but our record of it did not. Only by-hand adjustments qualify: a shopper's checkout payment or an order refund of the same amount
  *  must never settle a pending deduct or add (Vercel Security Review, PR #104). Returns lineId → transaction. */
-export function matchPending(pending: { id: number; direction: Direction; amount: number; createdAt: string }[], unclaimed: TxnLine[]): Map<number, TxnLine> {
+export function matchPending(pending: PendingLine[], unclaimed: TxnLine[]): Map<number, TxnLine> {
   const out = new Map<number, TxnLine>(), used = new Set<string>()
-  for (const p of [...pending].sort((a, b) => a.createdAt.localeCompare(b.createdAt))) {
+  const oldest = [...pending].sort((a, b) => a.createdAt.localeCompare(b.createdAt))
+  // two passes: every line first gets its own few minutes, then job lines their long window over what is left
+  for (const long of [false, true]) for (const p of oldest) {
+    if (out.has(p.id) || (long && !p.until)) continue
+    const inWindow = (at: number) => [p.createdAt, p.sentAt].some(s => {
+      if (!s) return false
+      const from = Date.parse(s)
+      return at >= from - 60_000 && at <= Math.max(from + MATCH_WINDOW, long ? p.until! : 0)
+    })
     const t = unclaimed.find(u => !used.has(u.key) && u.txnGid && u.direction === p.direction && u.amount === p.amount
-      && u.manual && (u.kind === 'shopify_credit' || u.kind === 'correction') && Date.parse(u.createdAt) >= Date.parse(p.createdAt) - 60_000)
+      && u.manual && (u.kind === 'shopify_credit' || u.kind === 'correction') && inWindow(Date.parse(u.createdAt)))
     if (t) { used.add(t.key); out.set(p.id, t) }
   }
   return out
+}
+
+// ── Sending again, request keys ──────────────────────────────────────────────────────────────────
+
+/** Longer than any request that could still be sending the line (the longest route runs 300 s). */
+export const SEND_AGAIN_AFTER_MS = 10 * 60_000
+export function canSendAgain(l: { status: string; source: string; created_at: string; synced_at?: string | null; held?: boolean }, now = Date.now()): boolean {
+  return l.status === 'pending' && l.source !== 'shopify' && !l.held && now - Date.parse(l.synced_at ?? l.created_at) >= SEND_AGAIN_AFTER_MS
+}
+
+export interface AdjustForm { customerId: string; direction: Direction; kind: ListerKind; amount: number; reason: string; orderRef: string | null
+  /** the expiry choice as picked, not the date it works out to */ exp: 'never' | '30' | '90' | '180' | 'date'; expDate: string }
+
+/** The add/deduct form's request: the same choices keep the key and the expiry date first sent (a retry, even after
+ *  midnight), any change makes a new one. */
+export function adjustRequest(prev: { sig: string; key: string; expiresOn: string | null } | null, f: AdjustForm, today: string, make: () => string): { sig: string; key: string; expiresOn: string | null } {
+  const exp = f.direction === 'credit' ? f.exp : 'never'
+  const sig = JSON.stringify([f.customerId, f.direction, f.kind, f.amount, f.reason.trim(), normOrder(f.orderRef), exp, exp === 'date' ? f.expDate : ''])
+  if (prev?.sig === sig) return prev
+  return { sig, key: make(), expiresOn: exp === 'never' ? null : exp === 'date' ? f.expDate || null : addDays(today, Number(exp)) }
+}
+
+/** The headline of a finished sheet: what really moved. */
+export function finishedHeadline(m: { added: number; deducted: number; wallets: number }, pending: number): string {
+  if (!m.wallets) return pending ? 'Nothing confirmed yet' : 'No money moved'
+  const inr = (v: number) => `₹${v.toLocaleString('en-IN', { minimumFractionDigits: v % 1 ? 2 : 0, maximumFractionDigits: 2 })}`
+  const n = `${m.wallets.toLocaleString('en-IN')} wallet${m.wallets === 1 ? '' : 's'}`
+  return m.added && m.deducted ? `${inr(m.added)} in, ${inr(m.deducted)} out across ${n}` : m.deducted ? `${inr(m.deducted)} taken from ${n}` : `${inr(m.added)} is in ${n}`
 }
 
 // ── Display ──────────────────────────────────────────────────────────────────────────────────────

@@ -68,6 +68,8 @@ export async function POST(req: NextRequest) {
     if (body.confirm !== true) return err('Running a sheet needs confirming', 400)
     const before = await getBatch(id)
     if (!before) return err('No such sheet', 404)
+    const { repeat } = before
+    if (repeat && body.repeatOk !== true) return err(`${repeat.rows} row${repeat.rows === 1 ? '' : 's'} of this sheet already ran as ${repeat.code}. Running it moves that money again: confirm that on the review screen.`, 409)
     const asJob = before.batch.mode === 'job' || (before.batch.status === 'checked' && (body.job === true || before.batch.rows_ready > JOB_MIN_ROWS))
     let batch
     if (asJob) {

@@ -138,7 +138,9 @@ export function parseResult(direction: Direction, line: string): Applied | null 
   const p = o.data?.[direction === 'credit' ? 'storeCreditAccountCredit' : 'storeCreditAccountDebit']
   const t = p?.storeCreditAccountTransaction
   if (t) return { seq: o.__lineNumber, ok: true, txn: t.id, after: money(t.balanceAfterTransaction.amount), account: t.account.id, error: null }
-  const why = [...(p?.userErrors ?? []), ...(o.errors ?? [])].map(e => e.message).join('; ') || 'Shopify did not move the credit'
+  // no userErrors = Shopify did not say no (a top-level error, or no data): the outcome is unknown, the line stays pending
+  if (!p?.userErrors.length) return null
+  const why = p.userErrors.map(e => e.message).join('; ')
   return { seq: o.__lineNumber, ok: false, txn: null, after: null, account: null, error: why }
 }
 
@@ -213,7 +215,7 @@ async function save(c: Db, id: string, patch: Record<string, unknown>) {
 }
 
 /** All rows of the batch matching the filter, 1000 at a time (Supabase caps a read at 1000). */
-async function readAll<T>(c: Db, table: string, cols: string, filter: (q: any) => any, order: string): Promise<T[]> { // eslint-disable-line @typescript-eslint/no-explicit-any
+export async function readAll<T>(c: Db, table: string, cols: string, filter: (q: any) => any, order: string): Promise<T[]> { // eslint-disable-line @typescript-eslint/no-explicit-any
   const out: T[] = []
   for (let from = 0; ; from += 1000) {
     const { data, error } = await filter(c.from(table).select(cols)).order(order).range(from, from + 999)
@@ -359,7 +361,15 @@ async function step(client: ShopifyClient, c: Db, b: JobBatch): Promise<boolean>
     case 'lines': {
       const { data: n, error } = await c.rpc('wallet_job_make_lines', { p_batch: b.id, p_actor: b.confirmed_by ?? b.created_by })
       fail('wallet_job_make_lines', error)
-      return next('credit', `${Number(n).toLocaleString('en-IN')} ledger lines ready`)
+      if (await next('credit', `${Number(n).toLocaleString('en-IN')} ledger lines ready`)) return true
+      // Stop pressed while the lines were being made: none of them was sent, close them all
+      const { data: now, error: e2 } = await c.from('wallet_batches').select('status').eq('id', b.id).single()
+      fail('wallet_batches read', e2)
+      if (now?.status === 'cancelled') {
+        const { error: e3 } = await c.from('wallet_lines').update({ status: 'failed', error: 'Sheet stopped before Shopify got this line' }).eq('batch_id', b.id).eq('status', 'pending')
+        fail('wallet_lines close', e3)
+      }
+      return false
     }
     case 'credit':
     case 'debit': {
@@ -375,6 +385,12 @@ async function step(client: ShopifyClient, c: Db, b: JobBatch): Promise<boolean>
       const results: Applied[] = []
       const file = op.url ?? op.partialDataUrl
       if (file) await streamLines(file, ln => { const r = parseResult(dir, ln); if (r) results.push(r) })
+      // a sync may have given one of these transactions to another line first: release it, or the apply hits the
+      // unique shopify_txn_gid on every poll (100 ids at a time: they go in the URL, and 200 came to ~15 KB of a 16 KB limit)
+      await inChunks(results.flatMap(r => (r.txn ? [r.txn] : [])), 100, async part => {
+        const { error } = await c.from('wallet_lines').update({ status: 'pending', shopify_txn_gid: null, balance_after: null }).in('shopify_txn_gid', part).neq('source', 'shopify')
+        fail('wallet_lines release', error)
+      })
       await inChunks(results, 5000, async part => {
         const { error } = await c.rpc('wallet_job_apply', { p_batch: b.id, p_direction: dir, p_rows: part })
         fail('wallet_job_apply', error)

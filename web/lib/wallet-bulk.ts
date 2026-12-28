@@ -1,5 +1,6 @@
 import type { ShopifyClient } from '@/lib/shopify-client'
-import { busyMessage, customerCard, findCustomer, getCustomer, postLine, syncAccount, walletDb } from '@/lib/wallet'
+import { busyMessage, customerCard, findCustomer, getCustomer, postLine, syncAccount, walletDb, type LineRow } from '@/lib/wallet'
+import { readAll } from '@/lib/wallet-job'
 import { checkSheet, identify, money, type AdjustInput } from '@/lib/wallet-rules'
 
 /** Bulk sheet: upload → every row checked (wallet_batch_rows) → confirm → rows run in chunks (one request each,
@@ -61,10 +62,46 @@ export async function getBatch(id: string) {
   ])
   fail('wallet_batches read', error)
   if (!batch) return null
+  const { count: pending } = await c.from('wallet_lines').select('id', { count: 'exact', head: true }).eq('batch_id', id).eq('status', 'pending')
+  // A finished sheet says what really moved: synced lines only (rows_done may be stale once a pending line is confirmed).
+  let moved: { added: number; deducted: number; wallets: number } | null = null
+  if (['done', 'cancelled', 'failed'].includes(batch.status)) {
+    // ponytail: reads every synced line (1000 a call); a SQL sum if 1 lakh row sheets make this slow
+    const lines = await readAll<{ customer_gid: string; direction: string; amount: number }>(c, 'wallet_lines', 'customer_gid,direction,amount', x => x.eq('batch_id', id).eq('status', 'synced'), 'id')
+    const sum = (d: string) => money(lines.filter(l => l.direction === d).reduce((t, l) => t + Number(l.amount), 0))
+    moved = { added: sum('credit'), deducted: sum('debit'), wallets: new Set(lines.map(l => l.customer_gid)).size }
+    batch.rows_done = lines.length
+  }
   // Same file already started (running or done) in the last 7 days: the review warns before it runs twice.
   const dup = batch.status === 'checked' ? (await c.from('wallet_batches').select('id,code,status').eq('file_name', batch.file_name).neq('id', id)
     .in('status', ['running', 'done']).gte('started_at', new Date(Date.now() - 7 * 864e5).toISOString()).order('started_at', { ascending: false }).limit(1).maybeSingle()).data : null
-  return { batch: batch as BatchRow, problems: problems ?? [], summary: (summary as BatchSummary | null) ?? null, rows: rows ?? [], dup: dup as { id: string; code: string; status: string } | null }
+  const repeat = batch.status === 'checked' ? await repeatOf(id) : null
+  return { batch: batch as BatchRow, problems: problems ?? [], summary: (summary as BatchSummary | null) ?? null, rows: rows ?? [], dup: dup as { id: string; code: string; status: string } | null, repeat, pending: pending ?? 0, moved }
+}
+
+interface Target { row_no: number; raw: Record<string, string>; customer_gid: string | null; direction: string; amount: number }
+const targets = (r: Target) => [identify(r.raw.phone_or_email ?? '')?.value, r.customer_gid].filter(Boolean).map(who => `${who}|${r.direction}|${Number(r.amount)}`)
+
+/** The newest sheet started in the last 7 days (stopped and failed ones too) that already moved money for rows this
+ *  one asks for again: same customer as typed (or customer ID), add or deduct, amount. null = none. */
+export async function repeatOf(id: string): Promise<{ id: string; code: string; status: string; rows: number } | null> {
+  const c = walletDb()
+  const { data: recent, error } = await c.from('wallet_batches').select('id,code,status').neq('id', id).not('started_at', 'is', null)
+    .gte('started_at', new Date(Date.now() - 7 * 864e5).toISOString()).order('started_at', { ascending: false })
+  fail('wallet_batches read', error)
+  if (!recent?.length) return null
+  // ponytail: compares in the app, 1000 rows a call; move to SQL if big sheets make the review slow
+  const rowsOf = (batch: string) => readAll<Target>(c, 'wallet_batch_rows', 'row_no,raw,customer_gid,direction,amount', x => x.eq('batch_id', batch).eq('check_state', 'ready'), 'row_no')
+  const mine = await rowsOf(id)
+  for (const b of recent) {
+    // by the line's key "<batch>:<row>": a cut-off run may have recorded a line without linking its row
+    const ran = new Set((await readAll<{ idempotency_key: string }>(c, 'wallet_lines', 'idempotency_key', x => x.eq('batch_id', b.id).neq('status', 'failed'), 'id')).map(l => l.idempotency_key))
+    if (!ran.size) continue
+    const paid = new Set((await rowsOf(b.id)).filter(r => ran.has(`${b.id}:${r.row_no}`)).flatMap(targets))
+    const rows = mine.filter(r => targets(r).some(k => paid.has(k))).length
+    if (rows) return { id: b.id, code: b.code, status: b.status, rows }
+  }
+  return null
 }
 
 /** Runs ready rows for up to `budgetMs`, then returns; call again until status is done. */
@@ -73,29 +110,42 @@ export async function runBatch(client: ShopifyClient, id: string, actor: string,
   const started = Date.now()
   const { data: b, error } = await c.from('wallet_batches').select('*').eq('id', id).single()
   fail('wallet_batches read', error)
+  if (b.mode === 'job') return b as BatchRow // its rows move in Shopify bulk operations (lib/wallet-job), never here too
   if (b.status === 'checked') {
-    const { error: e } = await c.from('wallet_batches').update({ status: 'running', confirmed_by: actor, started_at: new Date().toISOString() }).eq('id', id).eq('status', 'checked')
+    const { data: won, error: e } = await c.from('wallet_batches').update({ status: 'running', confirmed_by: actor, started_at: new Date().toISOString() }).eq('id', id).eq('status', 'checked').eq('mode', 'rows').select('id')
     if (e?.code === '23505') throw new Error(await busyMessage())
     fail('wallet_batches start', e)
+    if (!won?.length) { // another tab moved it first: carry on only if it started it the same way
+      const { data: now } = await c.from('wallet_batches').select('*').eq('id', id).single()
+      if (now.mode === 'job' || now.status !== 'running') return now as BatchRow
+    }
   } else if (b.status !== 'running') return b as BatchRow
 
   for (;;) {
     if (Date.now() - started > budgetMs) break
+    const { data: state, error: e0 } = await c.from('wallet_batches').select('status').eq('id', id).single()
+    fail('wallet_batches read', e0)
+    if (state?.status !== 'running') break // Stop pressed
     const { data: todo, error: e } = await c.from('wallet_batch_rows').select('*').eq('batch_id', id).eq('check_state', 'ready').is('line_id', null).is('problem', null).order('row_no').limit(10)
     fail('wallet_batch_rows read', e)
     if (!todo?.length) {
-      const { data: done } = await c.from('wallet_batches').update({ status: 'done', finished_at: new Date().toISOString() }).eq('id', id).select().single()
-      return done as BatchRow
+      await c.from('wallet_batches').update({ status: 'done', finished_at: new Date().toISOString() }).eq('id', id).eq('status', 'running')
+      break
     }
     // 5 rows side by side (Shopify's bucket is 1000 points, one credit costs 10); rows of the same customer wait for
     // each other in runRow, so a customer's balance check and history line never race.
     const touched = new Set<string>()
+    // rows a cut-off run already recorded: looked up first, so their own effect on the balance never fails them
+    const { data: had, error: e2 } = await c.from('wallet_lines').select('*').in('idempotency_key', todo.map(r => `${id}:${r.row_no}`))
+    fail('wallet_lines read', e2)
+    const recorded = new Map((had ?? []).map(l => [l.idempotency_key as string, l as LineRow]))
     let next = 0
     await Promise.all(Array.from({ length: Math.min(ROW_PARALLEL, todo.length) }, async () => {
       for (;;) {
         const row = todo[next++]
         if (!row || Date.now() - started > budgetMs) return
-        const problem = await runRow(client, id, row, actor, touched).catch(err => (err instanceof Error ? err.message : String(err)).slice(0, 300))
+        const line = recorded.get(`${id}:${row.row_no}`)
+        const problem = await (line ? link(id, row.row_no, line, touched) : runRow(client, id, row, actor, touched)).catch(err => (err instanceof Error ? err.message : String(err)).slice(0, 300))
         if (problem) await c.from('wallet_batch_rows').update({ problem }).eq('batch_id', id).eq('row_no', row.row_no)
       }
     }))
@@ -122,6 +172,13 @@ export function perCustomer<T>(gid: string, fn: () => Promise<T>): Promise<T> {
   return run
 }
 
+/** Points a sheet row at its ledger line. Returns a problem to show (Shopify refused it), or null. */
+async function link(batchId: string, rowNo: unknown, line: LineRow, touched: Set<string>, extra: Record<string, unknown> = {}): Promise<string | null> {
+  touched.add(line.customer_gid)
+  await walletDb().from('wallet_batch_rows').update({ line_id: line.id, customer_gid: line.customer_gid, ...extra }).eq('batch_id', batchId).eq('row_no', rowNo)
+  return line.status === 'failed' ? line.error ?? 'Shopify refused it' : null
+}
+
 async function runRow(client: ShopifyClient, batchId: string, row: Record<string, unknown>, actor: string, touched: Set<string>): Promise<string | null> {
   const raw = row.raw as Record<string, string>
   const who = (row.customer_gid as string | null) ?? identify(raw.phone_or_email ?? '')?.value
@@ -136,18 +193,21 @@ async function runRow(client: ShopifyClient, batchId: string, row: Record<string
   return perCustomer(found.id, async () => {
   // re-read inside the queue: an earlier row of this customer may have changed the balance
   const fresh = (await getCustomer(client, found.id)) ?? found
-  if (v.direction === 'debit' && v.amount > customerCard(fresh).balance) return `Deduct is more than the balance (₹${customerCard(fresh).balance})`
+  if (v.direction === 'debit' && v.amount > customerCard(fresh).balance) {
+    // another tab may have just run this very row
+    const { data: line, error } = await walletDb().from('wallet_lines').select('*').eq('idempotency_key', `${batchId}:${row.row_no}`).maybeSingle()
+    if (error) return null // unknown: leave the row to be looked at again
+    return line ? link(batchId, row.row_no, line as LineRow, touched) : `Deduct is more than the balance (₹${customerCard(fresh).balance})`
+  }
   const r = await postLine(client, { ...v, customer: fresh, key: `${batchId}:${row.row_no}`, actor, source: 'bulk', batchId, lean: true })
-  touched.add(found.id)
-  await walletDb().from('wallet_batch_rows').update({ line_id: r.line.id, customer_gid: found.id, display_name: customerCard(found).name }).eq('batch_id', batchId).eq('row_no', row.row_no)
-  return r.line.status === 'failed' ? r.line.error ?? 'Shopify refused it' : null
+  return link(batchId, row.row_no, r.line, touched, { display_name: customerCard(found).name })
   })
 }
 
 async function recount(id: string) {
   const c = walletDb()
   const [{ count: done }, { count: failed }] = await Promise.all([
-    c.from('wallet_batch_rows').select('row_no', { count: 'exact', head: true }).eq('batch_id', id).not('line_id', 'is', null).is('problem', null),
+    c.from('wallet_lines').select('id', { count: 'exact', head: true }).eq('batch_id', id).eq('status', 'synced'), // pending is not done
     c.from('wallet_batch_rows').select('row_no', { count: 'exact', head: true }).eq('batch_id', id).eq('check_state', 'ready').not('problem', 'is', null),
   ])
   await c.from('wallet_batches').update({ rows_done: done ?? 0, rows_failed: failed ?? 0 }).eq('id', id)
@@ -164,8 +224,11 @@ export async function cancelBatch(id: string): Promise<{ batch: BatchRow | null 
     if (b?.status === 'running' && b.mode === 'job') return { error: `Shopify is already ${b.job_stage === 'credit' ? 'adding' : 'deducting'} this step. It finishes on its own; Stop works again once the step is through.` }
     return { batch: null }
   }
-  if (data.mode === 'job') {
-    const { error } = await c.from('wallet_lines').update({ status: 'failed', error: 'Sheet stopped before Shopify got this line' }).eq('batch_id', id).eq('status', 'pending')
+  // close only lines of a direction Shopify never got: before the add step all of them, before the deduct step the deducts
+  if (data.mode === 'job' && !['history', 'done'].includes(data.job_stage)) {
+    let close = c.from('wallet_lines').update({ status: 'failed', error: 'Sheet stopped before Shopify got this line' }).eq('batch_id', id).eq('status', 'pending')
+    if (data.job_stage === 'debit') close = close.eq('direction', 'debit')
+    const { error } = await close
     fail('wallet_lines close', error)
   }
   return { batch: data as BatchRow }
