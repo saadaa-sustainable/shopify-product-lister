@@ -1,4 +1,5 @@
 import { NextRequest, NextResponse } from 'next/server'
+import { requireUser } from '@/lib/auth'
 import { clientFromEnv } from '@/lib/shopify-client'
 import type { BundleProduct } from '@/lib/bundles'
 
@@ -22,6 +23,8 @@ interface ProductNode {
  * the reason this endpoint exists.
  */
 export async function GET(req: NextRequest) {
+  const caller = await requireUser()
+  if (caller instanceof Response) return caller
   try {
     const raw = req.nextUrl.searchParams.get('handles') ?? ''
     const handles = [...new Set(raw.split(',').map(h => h.trim()).filter(Boolean))].slice(0, MAX_HANDLES)

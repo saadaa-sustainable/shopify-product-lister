@@ -1,6 +1,6 @@
 import { NextResponse } from 'next/server'
 import { clientFromEnv } from '@/lib/shopify-client'
-import { getSessionUser } from '@/lib/auth'
+import { getStaffUser } from '@/lib/auth'
 import { warmUrls } from '@/lib/warm-photos'
 
 export const runtime = 'nodejs'
@@ -16,7 +16,7 @@ const WARM_BUDGET_MS = 180_000
 export async function POST(req: Request) {
   const cronKey = req.headers.get('x-cron-key')
   const isCron = !!process.env.CRON_SECRET && cronKey === process.env.CRON_SECRET
-  if (!(await getSessionUser()) && !isCron) return NextResponse.json({ error: 'Unauthorized' }, { status: 401 })
+  if (!(await getStaffUser()) && !isCron) return NextResponse.json({ error: 'Unauthorized' }, { status: 401 })
   const body = (await req.json().catch(() => ({}))) as { hours?: unknown }
   const hours = typeof body.hours === 'number' && body.hours > 0 ? body.hours : 48
   try {

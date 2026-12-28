@@ -1,4 +1,5 @@
 import { NextResponse } from 'next/server'
+import { requireUser } from '@/lib/auth'
 import { unstable_cache } from 'next/cache'
 import { clientFromEnv } from '@/lib/shopify-client'
 
@@ -14,6 +15,8 @@ const getCachedSwatches = unstable_cache(
 )
 
 export async function GET() {
+  const caller = await requireUser()
+  if (caller instanceof Response) return caller
   try {
     const colors = await getCachedSwatches()
     return NextResponse.json({ colors }, {

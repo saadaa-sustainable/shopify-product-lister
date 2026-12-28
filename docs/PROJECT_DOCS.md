@@ -197,6 +197,17 @@ All other paths require a valid JWT cookie.
 API routes → 401/403 JSON. Page routes → redirect to /login or role home.
 ```
 
+**The proxy is never the only check.** Next.js has had several proxy bypasses, so every API route handler also checks for itself: start it with
+
+```ts
+const caller = await requireUser()            // or requireUser(['admin'])
+if (caller instanceof Response) return caller // 401 signed out, 403 role not allowed
+```
+
+A handler that has its own answer for "not allowed" (for example one the nightly job also calls with the cron key) uses `getStaffUser()` instead: the user if the role is staff, else null. Never plain `getSessionUser()` as the only check, since it accepts any role.
+
+`lib/__tests__/api-route-sign-in.test.ts` calls every handler signed out, and again signed in as a non-staff role, and fails if one does not refuse. Only `/api/auth/*` is exempt, and Wallet for the role run.
+
 **Role home redirect:** `graphic` → `/graphic`, everyone else → `/dashboard`
 
 ---

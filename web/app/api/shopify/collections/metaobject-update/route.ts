@@ -1,6 +1,6 @@
 import { NextRequest, NextResponse } from 'next/server'
 import { clientFromEnv } from '@/lib/shopify-client'
-import { getSessionUser } from '@/lib/auth'
+import { requireUser } from '@/lib/auth'
 import { logChange } from '@/lib/change-log'
 
 export const runtime = 'nodejs'
@@ -11,6 +11,8 @@ interface Body {
 }
 
 export async function POST(req: NextRequest) {
+  const caller = await requireUser()
+  if (caller instanceof Response) return caller
   try {
     const body = (await req.json()) as Body
     if (!body.id || !Array.isArray(body.fields)) {
@@ -22,7 +24,6 @@ export async function POST(req: NextRequest) {
       return NextResponse.json({ error: r.userErrors.join('; ') }, { status: 400 })
     }
 
-    const caller = await getSessionUser()
     logChange(caller?.name ?? 'Unknown', caller?.role ?? '', 'Metaobject Updated', `"${r.displayName}" — ${body.id}`,
       { history: { area: 'collections', subjectId: body.id, subject: r.displayName } })
 

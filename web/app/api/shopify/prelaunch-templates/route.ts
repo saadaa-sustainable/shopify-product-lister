@@ -1,6 +1,6 @@
 import { NextResponse } from 'next/server'
 import { clientFromEnv } from '@/lib/shopify-client'
-import { getSessionUser } from '@/lib/auth'
+import { getStaffUser } from '@/lib/auth'
 import { mainTheme, readThemeFiles, writeThemeFile } from '@/lib/theme-file'
 import { logChange } from '@/lib/change-log'
 
@@ -69,7 +69,7 @@ const statusOf = (body: string | undefined) => {
 }
 
 export async function GET() {
-  const user = await getSessionUser()
+  const user = await getStaffUser()
   if (!user) return NextResponse.json({ error: 'Unauthorized' }, { status: 401 })
 
   const client = clientFromEnv()
@@ -99,7 +99,7 @@ export async function GET() {
 
 /** Toggle one surface's pre-launch override on/off (see OFF_MARKER above). */
 export async function POST(req: Request) {
-  const user = await getSessionUser()
+  const user = await getStaffUser()
   if (!user) return NextResponse.json({ error: 'Unauthorized' }, { status: 401 })
 
   const { file, on } = (await req.json()) as { file?: string; on?: boolean }

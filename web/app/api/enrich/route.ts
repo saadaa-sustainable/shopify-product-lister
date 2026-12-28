@@ -1,10 +1,13 @@
 import { NextRequest, NextResponse } from 'next/server'
+import { requireUser } from '@/lib/auth'
 import { enrichRule } from '@/lib/enrichment'
 
 // In-process cache (survives warm function invocations on Vercel)
 const cache = new Map<string, { category: string; gender: string; wearType: string }>()
 
 export async function POST(req: NextRequest) {
+  const caller = await requireUser()
+  if (caller instanceof Response) return caller
   const { title } = await req.json()
   if (!title) return NextResponse.json({ category: '', gender: '', wearType: '' })
 

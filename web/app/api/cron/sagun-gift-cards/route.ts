@@ -1,6 +1,6 @@
 import { NextRequest, NextResponse } from 'next/server'
 import { clientFromEnv } from '@/lib/shopify-client'
-import { getSessionUser } from '@/lib/auth'
+import { getStaffUser } from '@/lib/auth'
 import { isCronRequest } from '@/proxy'
 import { runSagunGiftCards } from '@/lib/sagun-gift-cards'
 import { runIdFrom } from '@/lib/nightly-tasks'
@@ -16,7 +16,7 @@ export const dynamic = 'force-dynamic'
 
 async function handle(req: NextRequest, dry: boolean, orderId?: string) {
   const isCron = isCronRequest(req)
-  const sessionUser = await getSessionUser()
+  const sessionUser = await getStaffUser()
   if (!sessionUser && !isCron) return NextResponse.json({ error: 'Unauthorized' }, { status: 401 })
   if (!dry && !isCron && sessionUser?.role !== 'admin') return NextResponse.json({ error: 'Forbidden' }, { status: 403 })
   const actor = sessionUser ?? { name: 'Nightly job', role: 'system' }

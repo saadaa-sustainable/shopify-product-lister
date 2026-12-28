@@ -1,6 +1,6 @@
 import { NextRequest, NextResponse } from 'next/server'
 import { clientFromEnv, type ShopifyClient } from '@/lib/shopify-client'
-import { getSessionUser } from '@/lib/auth'
+import { getStaffUser } from '@/lib/auth'
 import { logChange } from '@/lib/change-log'
 import { appendHistory, activeTags, type HistoryEntry } from '@/lib/prelaunch-history'
 import { styleTagOf } from '@/lib/prelaunch'
@@ -101,7 +101,7 @@ async function scan(client: ShopifyClient): Promise<{ products: ChecklistProduct
 
 // GET — the whole checklist: priced products, pre-launch-template products, scan meta.
 export async function GET() {
-  const user = await getSessionUser()
+  const user = await getStaffUser()
   if (!user) return NextResponse.json({ error: 'Unauthorized' }, { status: 401 })
   try {
     const { products, scanned } = await scan(clientFromEnv())
@@ -168,7 +168,7 @@ async function defaultTemplate(client: ShopifyClient, ids: string[]): Promise<st
 
 // POST { action, ids, tag? } — end a pre-launch: restore price, reset template, or both.
 export async function POST(req: NextRequest) {
-  const user = await getSessionUser()
+  const user = await getStaffUser()
   if (!user) return NextResponse.json({ error: 'Unauthorized' }, { status: 401 })
   try {
     const body = (await req.json()) as Body

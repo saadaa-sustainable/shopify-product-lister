@@ -1,6 +1,6 @@
 import { NextRequest, NextResponse } from 'next/server'
 import { clientFromEnv } from '@/lib/shopify-client'
-import { getSessionUser } from '@/lib/auth'
+import { requireUser } from '@/lib/auth'
 import { logChange } from '@/lib/change-log'
 import { fetchProductMeta, logImageActivity } from '@/lib/activity-log'
 
@@ -13,6 +13,8 @@ interface Body {
 }
 
 export async function POST(req: NextRequest) {
+  const caller = await requireUser()
+  if (caller instanceof Response) return caller
   try {
     const body = (await req.json()) as Body
     if (!body.productId || !body.sku) {
@@ -28,7 +30,6 @@ export async function POST(req: NextRequest) {
       return NextResponse.json({ error: userErrors.join('; ') }, { status: 400 })
     }
 
-    const caller = await getSessionUser()
     logChange(
       caller?.name ?? 'Unknown',
       caller?.role ?? '',

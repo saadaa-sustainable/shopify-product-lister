@@ -1,11 +1,13 @@
 import { NextRequest, NextResponse } from 'next/server'
 import { fetchProductMeta, logImageActivity } from '@/lib/activity-log'
 import { logChange } from '@/lib/change-log'
-import { getSessionUser } from '@/lib/auth'
+import { requireUser } from '@/lib/auth'
 
 export const runtime = 'nodejs'
 
 export async function POST(req: NextRequest) {
+  const caller = await requireUser()
+  if (caller instanceof Response) return caller
   const store   = process.env.SHOPIFY_STORE
   const token   = process.env.SHOPIFY_ACCESS_TOKEN
   const version = process.env.SHOPIFY_API_VERSION ?? '2025-10'
@@ -36,7 +38,6 @@ export async function POST(req: NextRequest) {
   }
 
   // Image activity timeline (fire-and-forget, never affects the response).
-  const caller = await getSessionUser()
   void (async () => {
     try {
       const meta = await fetchProductMeta(productId)

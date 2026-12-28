@@ -1,7 +1,7 @@
 import { BRAND_VENDOR } from '@/lib/brand'
 import { NextRequest, NextResponse } from 'next/server'
 import { clientFromEnv } from '@/lib/shopify-client'
-import { getSessionUser } from '@/lib/auth'
+import { requireUser } from '@/lib/auth'
 import { logChange } from '@/lib/change-log'
 import { createAbCopies } from '@/lib/ab-copy'
 import { normalizeNewProductWeights } from '@/lib/new-product-weights'
@@ -72,7 +72,8 @@ function loadCredentials(): Record<string, unknown> | null {
 }
 
 export async function POST(req: NextRequest) {
-  const caller = await getSessionUser()
+  const caller = await requireUser()
+  if (caller instanceof Response) return caller
   const body: RequestBody = await req.json()
   const { productIds, transform, sheetTabName, originalPrice } = body
 

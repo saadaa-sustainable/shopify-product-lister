@@ -1,5 +1,5 @@
 import { NextRequest, NextResponse } from 'next/server'
-import { getSessionUser } from '@/lib/auth'
+import { getStaffUser } from '@/lib/auth'
 import { sendEmail } from '@/lib/email'
 import { logChange } from '@/lib/change-log'
 
@@ -14,7 +14,7 @@ interface UploadSummary {
 }
 
 export async function POST(req: NextRequest) {
-  const caller = await getSessionUser()
+  const caller = await getStaffUser()
   if (!caller) return NextResponse.json({ error: 'Unauthorized' }, { status: 401 })
 
   const { total, success, partial, error, products } = await req.json() as UploadSummary

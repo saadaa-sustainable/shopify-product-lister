@@ -1,5 +1,5 @@
 import { NextResponse } from 'next/server'
-import { getSessionUser } from '@/lib/auth'
+import { getStaffUser } from '@/lib/auth'
 import { CONTENT_VAULT_DISABLED_MESSAGE, contentVaultEnabled, storageMode } from '@/lib/content-vault/context'
 import { dataDir } from '@/lib/content-vault/media-target'
 import { MIME, blobMediaStore, fsMediaStore, isSafeMediaName } from '@/lib/content-vault/media-files'
@@ -8,7 +8,7 @@ import { MIME, blobMediaStore, fsMediaStore, isSafeMediaName } from '@/lib/conte
 export const runtime = 'nodejs'
 
 export async function GET(_req: Request, ctx: { params: Promise<{ file: string }> }) {
-  const user = await getSessionUser()
+  const user = await getStaffUser()
   if (!user) return NextResponse.json({ error: 'Unauthorized' }, { status: 401 })
   if (!contentVaultEnabled()) return NextResponse.json({ error: CONTENT_VAULT_DISABLED_MESSAGE }, { status: 503 })
   const { file } = await ctx.params
