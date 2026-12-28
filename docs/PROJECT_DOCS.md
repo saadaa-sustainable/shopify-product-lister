@@ -197,6 +197,15 @@ All other paths require a valid JWT cookie.
 API routes → 401/403 JSON. Page routes → redirect to /login or role home.
 ```
 
+**The proxy is never the only check.** Next.js has had several proxy bypasses, so every API route handler also checks for itself: start it with
+
+```ts
+const caller = await requireUser()            // or requireUser(['admin'])
+if (caller instanceof Response) return caller // 401 signed out, 403 role not allowed
+```
+
+`lib/__tests__/api-route-sign-in.test.ts` calls every handler signed out and fails if one does not refuse. Only `/api/auth/*` is exempt.
+
 **Role home redirect:** `graphic` → `/graphic`, everyone else → `/dashboard`
 
 ---
