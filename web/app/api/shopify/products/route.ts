@@ -1,9 +1,12 @@
 import { NextRequest, NextResponse } from 'next/server'
+import { requireUser } from '@/lib/auth'
 import { baseSku } from '@/lib/sku-base'
 
 export const runtime = 'nodejs'
 
 export async function GET(req: NextRequest) {
+  const caller = await requireUser()
+  if (caller instanceof Response) return caller
   const store   = process.env.SHOPIFY_STORE
   const token   = process.env.SHOPIFY_ACCESS_TOKEN
   const version = process.env.SHOPIFY_API_VERSION ?? '2025-10'

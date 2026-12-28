@@ -1,6 +1,6 @@
 import { NextRequest, NextResponse } from 'next/server'
 import { clientFromEnv, type CollectionMetafieldValue } from '@/lib/shopify-client'
-import { getSessionUser } from '@/lib/auth'
+import { requireUser } from '@/lib/auth'
 import { logChange } from '@/lib/change-log'
 import { parseFileRefs, type HistoryImageChange } from '@/lib/lister-history'
 
@@ -15,6 +15,8 @@ interface Body {
 }
 
 export async function POST(req: NextRequest) {
+  const caller = await requireUser()
+  if (caller instanceof Response) return caller
   try {
     const body = (await req.json()) as Body
     if (!body.collectionId || !Array.isArray(body.metafields)) {
@@ -63,7 +65,6 @@ export async function POST(req: NextRequest) {
       `${i.field}: ${!i.after.length ? 'removed' : !i.before.length ? 'added' : 'replaced'}` +
       (i.after.length > 1 || i.before.length > 1 ? ` (${i.before.length} → ${i.after.length} images)` : '')
 
-    const caller = await getSessionUser()
     const details = body.changeDetails
       ? `"${body.collectionTitle ?? body.collectionId}" — ${body.changeDetails}`
       : `"${body.collectionTitle ?? body.collectionId}" — ${body.metafields.length} field(s): ${body.metafields.map(m => `${m.namespace}.${m.key}`).join(', ')}`

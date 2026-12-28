@@ -2,12 +2,14 @@ import { NextRequest, NextResponse } from 'next/server'
 import { sendEmail } from '@/lib/email'
 import { logChange } from '@/lib/change-log'
 import { fetchProductMeta, logImageActivity } from '@/lib/activity-log'
-import { getSessionUser } from '@/lib/auth'
+import { requireUser } from '@/lib/auth'
 import { warmUrls } from '@/lib/warm-photos'
 
 export const runtime = 'nodejs'
 
 export async function POST(req: NextRequest) {
+  const caller = await requireUser()
+  if (caller instanceof Response) return caller
   const store   = process.env.SHOPIFY_STORE
   const token   = process.env.SHOPIFY_ACCESS_TOKEN
   const version = process.env.SHOPIFY_API_VERSION ?? '2025-10'
@@ -47,7 +49,6 @@ export async function POST(req: NextRequest) {
     if (pr.ok) prodTitle = (await pr.json()).product?.title ?? productId
   } catch { /* */ }
 
-  const caller = await getSessionUser()
   const name   = caller?.name ?? 'Unknown'
   const role   = caller?.role ?? ''
 

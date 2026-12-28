@@ -1,5 +1,5 @@
 import { NextRequest, NextResponse } from 'next/server'
-import { getSessionUser } from '@/lib/auth'
+import { getStaffUser } from '@/lib/auth'
 import { logChange } from '@/lib/change-log'
 import {
   addTaxonomyValue,
@@ -17,13 +17,13 @@ export const runtime = 'nodejs'
  * add or retire a value.
  */
 async function requireUser() {
-  const user = await getSessionUser()
+  const user = await getStaffUser()
   if (!user) return NextResponse.json({ error: 'Not authenticated' }, { status: 401 })
   return user
 }
 
 async function requireAdmin() {
-  const user = await getSessionUser()
+  const user = await getStaffUser()
   if (!user) return NextResponse.json({ error: 'Not authenticated' }, { status: 401 })
   if (user.role !== 'admin') {
     return NextResponse.json({ error: 'Only admins can change the masters' }, { status: 403 })

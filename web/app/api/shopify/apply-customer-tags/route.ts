@@ -1,11 +1,13 @@
 import { NextRequest, NextResponse } from 'next/server'
 import { clientFromEnv } from '@/lib/shopify-client'
-import { getSessionUser } from '@/lib/auth'
+import { requireUser } from '@/lib/auth'
 import { logChange } from '@/lib/change-log'
 
 export const runtime = 'nodejs'
 
 export async function POST(req: NextRequest) {
+  const caller = await requireUser()
+  if (caller instanceof Response) return caller
   try {
     const { customerId, tags } = await req.json()
 
@@ -84,8 +86,6 @@ export async function POST(req: NextRequest) {
     const newTagsApplied = tags.filter(t => !existingTags.includes(t))
 
     // Main change-log audit trail (fire-and-forget, labeled 'Change').
-    // getSessionUser reads request cookies, so resolve it before responding.
-    const caller = await getSessionUser().catch(() => null)
     const who = getResult.customer?.displayName || getResult.customer?.email || customerId
     void logChange(
       caller?.name ?? 'Unknown',

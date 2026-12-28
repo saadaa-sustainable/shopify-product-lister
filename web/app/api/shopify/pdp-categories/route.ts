@@ -1,6 +1,6 @@
 import { NextRequest, NextResponse } from 'next/server'
 import { clientFromEnv } from '@/lib/shopify-client'
-import { getSessionUser } from '@/lib/auth'
+import { requireUser } from '@/lib/auth'
 import { logChange } from '@/lib/change-log'
 
 export const runtime = 'nodejs'
@@ -27,6 +27,8 @@ interface CollectionRow {
 // ?sample=<collection gid> instead returns that collection's best-selling product (title + photo),
 // which the page hero uses to show what the breadcrumb looks like on a real product page.
 export async function GET(req: NextRequest) {
+  const caller = await requireUser()
+  if (caller instanceof Response) return caller
   try {
     const client = clientFromEnv()
     const sample = req.nextUrl.searchParams.get('sample')
@@ -88,6 +90,8 @@ interface Body {
 
 // POST — flag/unflag one collection as the PDP category collection
 export async function POST(req: NextRequest) {
+  const caller = await requireUser()
+  if (caller instanceof Response) return caller
   try {
     const body = (await req.json()) as Body
     if (!body.collectionId) return NextResponse.json({ error: 'collectionId is required' }, { status: 400 })
@@ -109,7 +113,6 @@ export async function POST(req: NextRequest) {
       }
     }
 
-    const caller = await getSessionUser()
     logChange(
       caller?.name ?? 'Unknown',
       caller?.role ?? '',

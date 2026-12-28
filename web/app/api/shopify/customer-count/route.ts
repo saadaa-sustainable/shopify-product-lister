@@ -1,6 +1,6 @@
 import { NextResponse } from 'next/server'
 import { clientFromEnv, retryShopify5xx } from '@/lib/shopify-client'
-import { getSessionUser } from '@/lib/auth'
+import { getStaffUser } from '@/lib/auth'
 import { logChange } from '@/lib/change-log'
 import { runIdFrom } from '@/lib/nightly-tasks'
 
@@ -19,7 +19,7 @@ export const maxDuration = 60
 export async function POST(req: Request) {
   const cronKey = req.headers.get('x-cron-key')
   const isCron = !!process.env.CRON_SECRET && cronKey === process.env.CRON_SECRET
-  const sessionUser = await getSessionUser()
+  const sessionUser = await getStaffUser()
   if (!sessionUser && !isCron) return NextResponse.json({ error: 'Unauthorized' }, { status: 401 })
   const user = sessionUser ?? { name: 'Nightly job', role: 'system' }
   const runId = runIdFrom(req)

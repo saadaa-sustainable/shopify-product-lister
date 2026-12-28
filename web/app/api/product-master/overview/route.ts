@@ -1,5 +1,5 @@
 import { NextRequest, NextResponse } from 'next/server'
-import { getSessionUser } from '@/lib/auth'
+import { getStaffUser } from '@/lib/auth'
 import { TaxonomyConfigError } from '@/lib/product-taxonomy'
 import { COUNT_KINDS, overviewItems, taxonomyOverviewGroups, type CountKind } from '@/lib/master-hub'
 import { fetchProductFamilyRows, fetchProductRowsForTaxonomy } from '@/lib/product-master-data'
@@ -25,7 +25,7 @@ async function withDiscontinued<T>(items: OverviewItem[], read: (ids: string[]) 
 }
 
 export async function GET(req: NextRequest) {
-  if (!await getSessionUser()) return NextResponse.json({ error: 'Not authenticated' }, { status: 401 })
+  if (!await getStaffUser()) return NextResponse.json({ error: 'Not authenticated' }, { status: 401 })
   const sp = req.nextUrl.searchParams
   try {
     const code = (sp.get('code') ?? '').trim()

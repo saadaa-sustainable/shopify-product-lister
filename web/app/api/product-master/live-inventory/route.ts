@@ -1,5 +1,5 @@
 import { NextRequest, NextResponse } from 'next/server'
-import { getSessionUser } from '@/lib/auth'
+import { getStaffUser } from '@/lib/auth'
 import { clientFromEnv } from '@/lib/shopify-client'
 
 export const runtime = 'nodejs'
@@ -23,7 +23,7 @@ const QUERY = `
  * answers with an empty map — callers keep showing the stored quantities.
  */
 export async function GET(req: NextRequest) {
-  if (!await getSessionUser()) return NextResponse.json({ error: 'Not authenticated' }, { status: 401 })
+  if (!await getStaffUser()) return NextResponse.json({ error: 'Not authenticated' }, { status: 401 })
   const code = (req.nextUrl.searchParams.get('code') ?? '').trim()
   if (!/^[A-Z0-9]{3,10}$/.test(code)) return NextResponse.json({ error: 'invalid code' }, { status: 400 })
   try {

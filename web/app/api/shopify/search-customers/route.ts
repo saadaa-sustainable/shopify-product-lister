@@ -1,4 +1,5 @@
 import { NextRequest, NextResponse } from 'next/server'
+import { requireUser } from '@/lib/auth'
 import { clientFromEnv } from '@/lib/shopify-client'
 
 export const runtime = 'nodejs'
@@ -67,6 +68,8 @@ function buildCustomerQuery(filters: FilterRule[]): string {
 }
 
 export async function GET(req: NextRequest) {
+  const caller = await requireUser()
+  if (caller instanceof Response) return caller
   const query = req.nextUrl.searchParams.get('q')
 
   if (!query || query.trim().length < 2) {
@@ -125,6 +128,8 @@ export async function GET(req: NextRequest) {
 }
 
 export async function POST(req: NextRequest) {
+  const caller = await requireUser()
+  if (caller instanceof Response) return caller
   try {
     const body = await req.json()
     const { filters } = body as { filters: FilterRule[] }

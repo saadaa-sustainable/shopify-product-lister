@@ -1,4 +1,5 @@
 import { NextResponse } from 'next/server'
+import { requireUser } from '@/lib/auth'
 import path from 'path'
 import fs from 'fs'
 
@@ -26,6 +27,8 @@ interface DuplicateBatch {
 }
 
 export async function GET() {
+  const caller = await requireUser()
+  if (caller instanceof Response) return caller
   const sheetId = process.env.DUPLICATE_SHEET_ID || process.env.GOOGLE_SHEET_ID
   const creds = loadCredentials()
 

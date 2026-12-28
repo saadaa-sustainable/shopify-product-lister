@@ -1,4 +1,5 @@
 import { NextRequest, NextResponse } from 'next/server'
+import { requireUser } from '@/lib/auth'
 import { clientFromEnv } from '@/lib/shopify-client'
 
 export const runtime = 'nodejs'
@@ -9,6 +10,8 @@ function toGid(idParam: string): string {
 }
 
 export async function GET(_req: NextRequest, { params }: { params: Promise<{ id: string }> }) {
+  const caller = await requireUser()
+  if (caller instanceof Response) return caller
   try {
     const { id } = await params
     const gid = toGid(id)

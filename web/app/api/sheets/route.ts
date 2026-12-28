@@ -1,4 +1,5 @@
 import { NextRequest, NextResponse } from 'next/server'
+import { requireUser } from '@/lib/auth'
 import type { UploadOutcome } from '@/context/wizard'
 import path from 'path'
 import fs from 'fs'
@@ -32,6 +33,8 @@ function a1Tab(name: string): string {
 }
 
 export async function POST(req: NextRequest) {
+  const caller = await requireUser()
+  if (caller instanceof Response) return caller
   const sheetId = process.env.GOOGLE_SHEET_ID
   const creds   = loadCredentials()
 

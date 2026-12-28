@@ -2,11 +2,13 @@ import { NextRequest, NextResponse } from 'next/server'
 import { sendEmail } from '@/lib/email'
 import { logChange } from '@/lib/change-log'
 import { logImageActivity } from '@/lib/activity-log'
-import { getSessionUser } from '@/lib/auth'
+import { requireUser } from '@/lib/auth'
 
 export const runtime = 'nodejs'
 
 export async function DELETE(req: NextRequest) {
+  const caller = await requireUser()
+  if (caller instanceof Response) return caller
   const store   = process.env.SHOPIFY_STORE
   const token   = process.env.SHOPIFY_ACCESS_TOKEN
   const version = process.env.SHOPIFY_API_VERSION ?? '2025-10'
@@ -42,7 +44,6 @@ export async function DELETE(req: NextRequest) {
     return NextResponse.json({ error: 'Delete failed' }, { status: res.status })
   }
 
-  const caller = await getSessionUser()
   const name   = caller?.name ?? 'Unknown'
   const role   = caller?.role ?? ''
 

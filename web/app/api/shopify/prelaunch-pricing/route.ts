@@ -1,6 +1,6 @@
 import { NextRequest, NextResponse } from 'next/server'
 import { clientFromEnv, type ShopifyClient } from '@/lib/shopify-client'
-import { getSessionUser } from '@/lib/auth'
+import { requireUser } from '@/lib/auth'
 import { logChange } from '@/lib/change-log'
 import { appendHistory, readHistory, activeTags, type HistoryEntry } from '@/lib/prelaunch-history'
 
@@ -80,6 +80,8 @@ async function fetchTagged(client: ShopifyClient, tag: string): Promise<TaggedPr
 // GET ?history=1 — apply/clear history + currently active tags
 // GET ?tag=SMCHS — preview products carrying the tag with any current pre-launch values
 export async function GET(req: NextRequest) {
+  const caller = await requireUser()
+  if (caller instanceof Response) return caller
   try {
     if (req.nextUrl.searchParams.get('history')) {
       const { history } = await readHistory(clientFromEnv())
@@ -105,6 +107,8 @@ interface Body {
 // POST { action: 'apply', tag, price, compareAt } — write both metafields to every tagged product
 // POST { action: 'clear', tag } — delete both metafields from every tagged product
 export async function POST(req: NextRequest) {
+  const caller = await requireUser()
+  if (caller instanceof Response) return caller
   try {
     const body = (await req.json()) as Body
     const tag = body.tag?.trim()
@@ -194,7 +198,6 @@ export async function POST(req: NextRequest) {
       )
     } catch { /* best-effort: a missed stamp only costs the old 10-minute TTL */ }
 
-    const caller = await getSessionUser()
     const entry: HistoryEntry = {
       ts: new Date().toISOString(),
       user: caller?.name ?? 'Unknown',
