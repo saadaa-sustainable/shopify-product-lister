@@ -1,6 +1,6 @@
 import { NextRequest, NextResponse } from 'next/server'
 import { clientFromEnv, type ShopifyClient } from '@/lib/shopify-client'
-import { getSessionUser } from '@/lib/auth'
+import { getStaffUser } from '@/lib/auth'
 import { logChange } from '@/lib/change-log'
 import { uploadImageToFiles } from '@/lib/shopify-files'
 import { mainTheme, readThemeFiles, writeThemeFile } from '@/lib/theme-file'
@@ -76,7 +76,7 @@ async function collectionForCode(client: ShopifyClient, code: string) {
 
 // GET — the live drawer tree plus every Lister draft.
 export async function GET() {
-  const user = await getSessionUser()
+  const user = await getStaffUser()
   if (!user) return NextResponse.json({ error: 'Unauthorized' }, { status: 401 })
   try {
     const client = clientFromEnv()
@@ -97,7 +97,7 @@ type Body =
   | { action: 'discard'; id: string }
 
 export async function POST(req: NextRequest) {
-  const user = await getSessionUser()
+  const user = await getStaffUser()
   if (!user) return NextResponse.json({ error: 'Unauthorized' }, { status: 401 })
   try {
     const body = (await req.json()) as Body

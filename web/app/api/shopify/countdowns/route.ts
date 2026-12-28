@@ -1,6 +1,6 @@
 import { NextResponse } from 'next/server'
 import { clientFromEnv } from '@/lib/shopify-client'
-import { getSessionUser } from '@/lib/auth'
+import { getStaffUser } from '@/lib/auth'
 import { logChange } from '@/lib/change-log'
 import { mainTheme, readThemeFiles, writeThemeFile } from '@/lib/theme-file'
 import { parseCountdowns, applyCountdown, LOCAL, type Countdown } from '@/lib/countdowns'
@@ -23,7 +23,7 @@ const SIZE_LIMIT = 262144
 export type CountdownRow = Countdown & { page: string }
 
 export async function GET() {
-  const user = await getSessionUser()
+  const user = await getStaffUser()
   if (!user) return NextResponse.json({ error: 'Unauthorized' }, { status: 401 })
 
   const client = clientFromEnv()
@@ -50,7 +50,7 @@ export async function GET() {
 
 /** Rewrite one countdown window in the live theme file. */
 export async function POST(req: Request) {
-  const user = await getSessionUser()
+  const user = await getStaffUser()
   if (!user) return NextResponse.json({ error: 'Unauthorized' }, { status: 401 })
 
   const { file, key, start, end, hours } = (await req.json()) as { file?: string; key?: string; start?: unknown; end?: unknown; hours?: unknown }

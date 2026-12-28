@@ -1,6 +1,6 @@
 import { NextResponse } from 'next/server'
 import { clientFromEnv, type ShopifyClient } from '@/lib/shopify-client'
-import { getSessionUser } from '@/lib/auth'
+import { getStaffUser } from '@/lib/auth'
 import { logChange } from '@/lib/change-log'
 import { mainTheme, readThemeFiles, writeThemeFile } from '@/lib/theme-file'
 import { runIdFrom } from '@/lib/nightly-tasks'
@@ -356,7 +356,7 @@ async function matchProducts(client: ShopifyClient, rules: ChartRule[], mode: Ma
 }
 
 export async function GET() {
-  const user = await getSessionUser()
+  const user = await getStaffUser()
   if (!user) return NextResponse.json({ error: 'Unauthorized' }, { status: 401 })
 
   const client = clientFromEnv()
@@ -459,7 +459,7 @@ export async function POST(req: Request) {
   /* The nightly job has no session; it presents CRON_SECRET instead and may only re-apply. */
   const cronKey = req.headers.get('x-cron-key')
   const isCron = !!process.env.CRON_SECRET && cronKey === process.env.CRON_SECRET
-  const sessionUser = await getSessionUser()
+  const sessionUser = await getStaffUser()
   if (!sessionUser && !isCron) return NextResponse.json({ error: 'Unauthorized' }, { status: 401 })
   const user = sessionUser ?? { name: 'Nightly job', role: 'system' }
 

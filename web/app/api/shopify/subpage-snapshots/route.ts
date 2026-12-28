@@ -1,6 +1,6 @@
 import { NextResponse } from 'next/server'
 import { clientFromEnv } from '@/lib/shopify-client'
-import { getSessionUser } from '@/lib/auth'
+import { getStaffUser } from '@/lib/auth'
 import { logChange } from '@/lib/change-log'
 import { mainTheme, writeThemeFile } from '@/lib/theme-file'
 import {
@@ -25,7 +25,7 @@ async function auth(req: Request) {
   /* The nightly job has no session; it presents CRON_SECRET instead. */
   const cronKey = req.headers.get('x-cron-key')
   const isCron = !!process.env.CRON_SECRET && cronKey === process.env.CRON_SECRET
-  const sessionUser = await getSessionUser()
+  const sessionUser = await getStaffUser()
   if (!sessionUser && !isCron) return null
   return sessionUser ?? { name: 'Nightly job', role: 'system' }
 }

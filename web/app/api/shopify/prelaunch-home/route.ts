@@ -1,6 +1,6 @@
 import { NextRequest, NextResponse } from 'next/server'
 import { clientFromEnv, type ShopifyClient } from '@/lib/shopify-client'
-import { getSessionUser } from '@/lib/auth'
+import { getStaffUser } from '@/lib/auth'
 import { logChange } from '@/lib/change-log'
 import { mainTheme, readThemeFiles, writeThemeFile } from '@/lib/theme-file'
 import {
@@ -45,7 +45,7 @@ function summarize(pills: Pill[]) {
 
 // GET — every pill and the style codes it carries.
 export async function GET() {
-  const user = await getSessionUser()
+  const user = await getStaffUser()
   if (!user) return NextResponse.json({ error: 'Unauthorized' }, { status: 401 })
   try {
     const client = clientFromEnv()
@@ -69,7 +69,7 @@ interface Body {
 
 // POST { action, tag } — put a style code on the home page, or take it off.
 export async function POST(req: NextRequest) {
-  const user = await getSessionUser()
+  const user = await getStaffUser()
   if (!user) return NextResponse.json({ error: 'Unauthorized' }, { status: 401 })
   try {
     const body = (await req.json()) as Body

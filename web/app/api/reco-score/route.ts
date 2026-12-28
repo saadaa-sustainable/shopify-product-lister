@@ -1,7 +1,7 @@
 import { syncRoundels90 } from '@/lib/roundels90'
 import { NextResponse } from 'next/server'
 import { clientFromEnv } from '@/lib/shopify-client'
-import { getSessionUser } from '@/lib/auth'
+import { getStaffUser } from '@/lib/auth'
 import { startRun, finishRun } from '@/lib/lister-db'
 import { buildRecoPlan, writeRecoPlan, writeRecoSheet } from '@/lib/reco-score'
 import { syncSold7d } from '@/lib/sold-7d'
@@ -22,7 +22,7 @@ export async function GET(req: Request) {
 /** Manual run: signed-in user, or x-cron-key = CRON_SECRET. ?dry=1 builds the plan and writes nothing. */
 export async function POST(req: Request) {
   const isCron = !!process.env.CRON_SECRET && req.headers.get('x-cron-key') === process.env.CRON_SECRET
-  if (!isCron && !(await getSessionUser())) return NextResponse.json({ error: 'Unauthorized' }, { status: 401 })
+  if (!isCron && !(await getStaffUser())) return NextResponse.json({ error: 'Unauthorized' }, { status: 401 })
   return run(req, isCron)
 }
 

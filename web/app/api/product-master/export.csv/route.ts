@@ -1,5 +1,5 @@
 import { NextRequest, NextResponse } from 'next/server'
-import { getSessionUser } from '@/lib/auth'
+import { getStaffUser } from '@/lib/auth'
 import { listTaxonomy, TaxonomyConfigError } from '@/lib/product-taxonomy'
 import { isMasterTab, rowsToCsv } from '@/lib/master-hub'
 import {
@@ -12,7 +12,7 @@ export const runtime = 'nodejs'
 
 /** "Export all CSV" — the current tab's rows, same shape the DAM exports. */
 export async function GET(req: NextRequest) {
-  if (!await getSessionUser()) return NextResponse.json({ error: 'Not authenticated' }, { status: 401 })
+  if (!await getStaffUser()) return NextResponse.json({ error: 'Not authenticated' }, { status: 401 })
   const tab = req.nextUrl.searchParams.get('tab')
   if (!isMasterTab(tab)) return NextResponse.json({ error: 'invalid master tab' }, { status: 400 })
 

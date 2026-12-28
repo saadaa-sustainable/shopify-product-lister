@@ -97,3 +97,19 @@ describe('API routes refuse a signed-out request in the handler', () => {
     expect(global.fetch).not.toHaveBeenCalled()
   })
 })
+
+/** Store credit people (PR #136) open Wallet and nothing else. */
+const WALLET = (name: string) => name === 'wallet' || name.startsWith('wallet/') || name === 'cron/wallet-sync'
+
+describe('API routes refuse a signed-in role that is not staff', () => {
+  it.each(routes.filter(r => !PUBLIC.has(r.name) && !WALLET(r.name)))('$name', async ({ file, name }) => {
+    const mod = await import(file)
+    for (const method of METHODS.filter(m => typeof mod[m] === 'function')) {
+      signIn('wallet')
+      const req = new NextRequest(`https://lister.test/api/${name}`, method === 'GET' ? { method } : { method, body: '{}', headers: { 'content-type': 'application/json' } })
+      const res: Response = await mod[method](req, { params: Promise.resolve({ id: '1', file: 'a.png' }) })
+      expect(`${method} ${res.status}`).toMatch(new RegExp(`^${method} 40[13]$`))
+    }
+    expect(global.fetch).not.toHaveBeenCalled()
+  })
+})

@@ -1,5 +1,5 @@
 import { NextResponse } from 'next/server'
-import { getSessionUser } from '@/lib/auth'
+import { getStaffUser } from '@/lib/auth'
 import { loadCredentials } from '@/lib/change-log'
 import { MASTER_CHANGELOG_TAB, masterChangelogSheetId, normaliseRows, type ChangelogEntry } from '@/lib/website-changelog'
 
@@ -14,7 +14,7 @@ let cache: { at: number; sheetId: string; entries: ChangelogEntry[] } | null = n
  * 'no-credentials' | 'not-shared' (+ serviceAccount, the email to share with) | 'not-found' | 'read-failed'.
  */
 export async function GET() {
-  if (!await getSessionUser()) return NextResponse.json({ error: 'Not authenticated' }, { status: 401 })
+  if (!await getStaffUser()) return NextResponse.json({ error: 'Not authenticated' }, { status: 401 })
   const sheetId = masterChangelogSheetId()
   if (cache && cache.sheetId === sheetId && Date.now() - cache.at < TTL) {
     return NextResponse.json({ entries: cache.entries, sheetId, fetchedAt: cache.at })
