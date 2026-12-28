@@ -4,7 +4,7 @@ import type { ShopifyClient } from '@/lib/shopify-client'
 import { requireListerDb } from '@/lib/lister-db'
 import {
   HISTORY_KEY, HISTORY_NS, contactHint, jobHolds, expiresAtIso, expirySummary, fmtPhone, historyLine, isCustomerId, mergeHistory, matchPending, money, shortName, txnLine,
-  type AdjustInput, type Direction, type ShopifyTxn,
+  canSendAgain, SEND_AGAIN_AFTER_MS, lineCode, type AdjustInput, type Direction, type ShopifyTxn,
 } from '@/lib/wallet-rules'
 
 /** Wallet = Shopify store credit with a ledger in the Lister DB (migration 20261214120000_wallet_store_credit.sql).
@@ -176,18 +176,28 @@ export async function syncAccount(client: ShopifyClient, customerGid: string): P
   const { balance, txns } = await accountTransactions(client, accountGid)
   const lines = txns.map(txnLine)
 
-  const { data: known, error: e2 } = await c.from('wallet_lines').select('id,direction,amount,status,created_at,shopify_txn_gid,idempotency_key').eq('customer_gid', customerGid)
+  const { data: known, error: e2 } = await c.from('wallet_lines').select('id,direction,amount,status,created_at,synced_at,batch_id,shopify_txn_gid,idempotency_key').eq('customer_gid', customerGid)
   fail('wallet_lines read', e2)
   const claimed = new Set<string>()
   for (const k of known ?? []) { if (k.shopify_txn_gid) claimed.add(k.shopify_txn_gid); claimed.add(k.idempotency_key) }
   const unclaimed = lines.filter(l => !claimed.has(l.key) && !(l.txnGid && claimed.has(l.txnGid)))
 
   // pending Lister lines whose Shopify write went through
-  const pending = (known ?? []).filter(k => k.status !== 'synced' && !k.shopify_txn_gid)
-    .map(k => ({ id: k.id as number, direction: k.direction as Direction, amount: Number(k.amount), createdAt: k.created_at as string }))
+  // (never a failed line: Shopify refused it, so any transaction is another line's)
+  const waiting = (known ?? []).filter(k => k.status === 'pending' && !k.shopify_txn_gid)
+  const sheets = [...new Set(waiting.map(k => k.batch_id).filter(Boolean))]
+  const until = new Map<string, number>()
+  if (sheets.length) {
+    const { data: b, error: e4 } = await c.from('wallet_batches').select('id,mode,finished_at').in('id', sheets)
+    fail('wallet_batches read', e4)
+    // a Shopify bulk operation may move a job line hours after the line was made, up to 24 h after the job closed
+    for (const s of b ?? []) if (s.mode === 'job') until.set(s.id, s.finished_at ? Date.parse(s.finished_at) + 24 * 3_600_000 : Infinity)
+  }
+  const pending = waiting.map(k => ({ id: k.id as number, direction: k.direction as Direction, amount: Number(k.amount),
+    createdAt: k.created_at as string, sentAt: k.synced_at as string | null, until: until.get(k.batch_id) }))
   const matched = matchPending(pending, unclaimed)
   for (const [id, t] of matched) {
-    const { error: e } = await c.from('wallet_lines').update({ status: 'synced', shopify_txn_gid: t.txnGid, balance_after: t.balanceAfter, error: null, synced_at: now }).eq('id', id)
+    const { error: e } = await c.from('wallet_lines').update({ status: 'synced', shopify_txn_gid: t.txnGid, balance_after: t.balanceAfter, error: null, synced_at: now }).eq('id', id).eq('status', 'pending')
     fail('wallet_lines link', e)
   }
   const used = new Set([...matched.values()].map(t => t.key))
@@ -232,11 +242,27 @@ async function afterSend(client: ShopifyClient, line: LineRow): Promise<AccountR
   return account
 }
 
-/** Records and sends one add/deduct. Same key twice returns the first line untouched. */
+/** The same request key came with a different request. Nothing is sent; the route answers 409. */
+export class KeyReused extends Error {}
+
+/** The line already recorded under this key, or null. Throws KeyReused when what is asked now is not what it records. */
+export async function recordedLine(key: string, p: AdjustInput & { customerGid: string }): Promise<LineRow | null> {
+  const { data, error } = await wdb().from('wallet_lines').select('*').eq('idempotency_key', key).maybeSingle()
+  fail('wallet_lines read', error)
+  if (!data) return null
+  const l = num(data as LineRow, 'amount', 'balance_after')
+  const same = l.customer_gid === p.customerGid && l.direction === p.direction && l.kind === p.kind && l.amount === p.amount
+    && l.reason === p.reason && (l.order_ref ?? null) === p.orderRef && (l.expires_on ?? null) === (p.direction === 'credit' ? p.expiresOn : null)
+  if (!same) throw new KeyReused(`This request was already recorded as ${lineCode(l.id)} (${l.direction === 'credit' ? '+' : '−'}₹${l.amount.toLocaleString('en-IN')}) with different details. Nothing new was sent.`)
+  return l
+}
+
+/** Records and sends one add/deduct. Same key and same request twice returns the first line untouched. */
 export async function postLine(client: ShopifyClient, p: PostLine): Promise<{ line: LineRow; repeated: boolean; account: AccountRow | null }> {
   const c = wdb()
-  const { data: had } = await c.from('wallet_lines').select('*').eq('idempotency_key', p.key).maybeSingle()
-  if (had) return { line: num(had as LineRow, 'amount', 'balance_after'), repeated: true, account: null }
+  const asked = { ...p, customerGid: p.customer.id }
+  const had = await recordedLine(p.key, asked)
+  if (had) return { line: had, repeated: true, account: null }
   const acct = await ensureAccount(p.customer)
   const { data: ins, error } = await c.from('wallet_lines').insert({
     customer_gid: p.customer.id, direction: p.direction, kind: p.kind, amount: p.amount, expires_on: p.direction === 'credit' ? p.expiresOn : null,
@@ -244,8 +270,7 @@ export async function postLine(client: ShopifyClient, p: PostLine): Promise<{ li
     idempotency_key: p.key, status: 'pending',
   }).select().single()
   if (error?.code === '23505') { // a parallel request won the key
-    const { data } = await c.from('wallet_lines').select('*').eq('idempotency_key', p.key).single()
-    return { line: num(data as LineRow, 'amount', 'balance_after'), repeated: true, account: null }
+    return { line: (await recordedLine(p.key, asked))!, repeated: true, account: null }
   }
   fail('wallet_lines insert', error)
   const line = await send(client, ins as LineRow, acct.shopify_account_gid)
@@ -261,13 +286,24 @@ async function send(client: ShopifyClient, line: LineRow, accountGid: string | n
     const r = await moveCredit(client, { direction: line.direction, amount: Number(line.amount), expiresOn: line.expires_on, customerGid: line.customer_gid, accountGid })
     patch = r.ok
       ? { status: 'synced', shopify_txn_gid: r.txnGid, balance_after: r.balanceAfter, error: null, synced_at: new Date().toISOString() }
-      : { status: 'failed', error: r.error.slice(0, 500) }
+      : { status: 'failed', error: r.error.slice(0, 500), shopify_txn_gid: null, balance_after: null } // drops a transaction a sync guessed for it
   } catch (e) {
     // no answer from Shopify: it may have gone through; stays pending until syncAccount finds out
-    patch = { status: 'pending', error: `No answer from Shopify: ${(e instanceof Error ? e.message : String(e)).slice(0, 300)}` }
+    // (no status here: a parallel sync may already have linked it, and that must stand)
+    patch = { error: `No answer from Shopify: ${(e instanceof Error ? e.message : String(e)).slice(0, 300)}` }
   }
-  const { data, error } = await c.from('wallet_lines').update(patch).eq('id', line.id).select().single()
-  fail('wallet_lines update', error)
+  const save = () => c.from('wallet_lines').update(patch).eq('id', line.id).select().single()
+  let { data, error } = await save()
+  if (error?.code === '23505' && patch.shopify_txn_gid) {
+    // Shopify just said this transaction is ours: a line that guessed it (matchPending) goes back to waiting
+    await c.from('wallet_lines').update({ status: 'pending', shopify_txn_gid: null, balance_after: null }).eq('shopify_txn_gid', patch.shopify_txn_gid).neq('source', 'shopify').neq('id', line.id)
+    ;({ data, error } = await save())
+  }
+  if (error) {
+    // Shopify may have moved the money: never report that as a failure. The line stays pending; syncAccount links it.
+    console.error('[wallet] line not saved after sending', line.id, error.message)
+    return num({ ...line, status: 'pending' }, 'amount', 'balance_after')
+  }
   return num(data as LineRow, 'amount', 'balance_after')
 }
 
@@ -340,7 +376,8 @@ export async function importHolder(client: ShopifyClient, customerGid: string): 
   return syncAccount(client, customerGid)
 }
 
-/** "Send again" for a pending line: first asks Shopify whether it already went through. */
+/** "Send again" for a pending line: first asks Shopify whether it already went through. Sends only 10 minutes after
+ *  the last attempt, and only the caller that wins the claim. */
 export async function resendLine(client: ShopifyClient, id: number): Promise<LineRow> {
   const c = wdb()
   const get = async () => {
@@ -354,9 +391,17 @@ export async function resendLine(client: ShopifyClient, id: number): Promise<Lin
   if (line.batch_id && (await heldJobBatches()).includes(line.batch_id)) return line
   const acct = await syncAccount(client, line.customer_gid)
   line = await get()
-  if (line.status !== 'pending') return line
+  // a stopped sheet's line is never sent (a sync may still confirm it)
+  if (line.batch_id && (await unsendableBatches([line.batch_id])).has(line.batch_id)) return line
+  if (!canSendAgain(line)) return line
+  // claim: one compare-and-set on synced_at (the last attempt, while pending), after the sync above has used the old one
+  const { data: mine, error } = await c.from('wallet_lines').update({ synced_at: new Date().toISOString() }).eq('id', id).eq('status', 'pending')
+    .or(`synced_at.is.null,synced_at.lt.${new Date(Date.now() - SEND_AGAIN_AFTER_MS).toISOString()}`).select('id')
+  fail('wallet_lines claim', error)
+  if (!mine?.length) return get()
+  line = await get()
   if (line.direction === 'debit' && acct && Number(line.amount) > Number(acct.balance)) {
-    const { data } = await c.from('wallet_lines').update({ status: 'failed', error: 'Balance is now lower than the deduct' }).eq('id', id).select().single()
+    const { data } = await c.from('wallet_lines').update({ status: 'failed', error: 'Balance is now lower than the deduct' }).eq('id', id).eq('status', 'pending').select().single()
     return data as LineRow
   }
   line = await send(client, line, acct?.shopify_account_gid ?? null)
@@ -445,10 +490,11 @@ async function withNames(rows: Record<string, unknown>[]) {
     const { data } = await wdb().from('wallet_accounts').select('customer_gid,display_name,contact_hint').in('customer_gid', ids)
     for (const a of data ?? []) { names.set(a.customer_gid, a.display_name); contacts.set(a.customer_gid, a.contact_hint ?? '') }
   }
+  const blocked = await unsendableBatches(rows.filter(r => r.status === 'pending').map(r => r.batch_id as string | null))
   return rows.map(r => {
     const l = num(r as unknown as LineRow, 'amount', 'balance_after')
     const before = l.balance_after == null ? null : money(l.balance_after - (l.direction === 'credit' ? l.amount : -l.amount))
-    return { ...l, customer_name: names.get(l.customer_gid) ?? 'Customer', customer_contact: contacts.get(l.customer_gid) ?? '', balance_before: before }
+    return { ...l, customer_name: names.get(l.customer_gid) ?? 'Customer', customer_contact: contacts.get(l.customer_gid) ?? '', balance_before: before, held: blocked.has(l.batch_id ?? '') }
   })
 }
 
@@ -463,13 +509,21 @@ export async function staleAccounts(limit: number, olderThanHours = 20): Promise
 
 /** Lister lines still pending after 10 minutes (the write's answer never came back). */
 export async function stalePending(limit = 50): Promise<number[]> {
-  const cutoff = new Date(Date.now() - 10 * 60_000).toISOString()
-  const held = await heldJobBatches()
-  let q = wdb().from('wallet_lines').select('id').eq('status', 'pending').neq('source', 'shopify').lt('created_at', cutoff)
-  if (held.length) q = q.or(`batch_id.is.null,batch_id.not.in.(${held.join(',')})`) // plain not.in would drop single lines (null batch)
-  const { data, error } = await q.limit(limit)
+  const cutoff = new Date(Date.now() - SEND_AGAIN_AFTER_MS).toISOString()
+  // filtered here, not in the query: a stopped sheet's lines stay pending and must not fill the limit
+  const { data, error } = await wdb().from('wallet_lines').select('id,batch_id').eq('status', 'pending').neq('source', 'shopify').lt('created_at', cutoff).limit(1000)
   fail('wallet_lines pending', error)
-  return (data ?? []).map(r => r.id as number)
+  const blocked = await unsendableBatches((data ?? []).map(r => r.batch_id as string | null))
+  return (data ?? []).filter(r => !blocked.has(r.batch_id as string)).slice(0, limit).map(r => r.id as number)
+}
+
+/** Of these sheets, the ones whose pending lines must not be sent: held bulk jobs and stopped sheets. */
+export async function unsendableBatches(ids: (string | null)[]): Promise<Set<string>> {
+  const wanted = [...new Set(ids.filter((x): x is string => !!x))]
+  if (!wanted.length) return new Set()
+  const { data, error } = await wdb().from('wallet_batches').select('id').eq('status', 'cancelled').in('id', wanted)
+  fail('wallet_batches read', error)
+  return new Set([...(await heldJobBatches()), ...(data ?? []).map(b => b.id as string)])
 }
 
 /** Bulk-job sheets whose pending lines must not be sent again yet: the job has not finished its credit/debit steps,
