@@ -1,3 +1,4 @@
+import { guardedShopifyFetch, governedStaging } from '@/lib/shopify-change-boundary'
 import { NextRequest, NextResponse } from 'next/server'
 import { fetchProductMeta, logImageActivity } from '@/lib/activity-log'
 import { logChange } from '@/lib/change-log'
@@ -6,6 +7,7 @@ import { getSessionUser } from '@/lib/auth'
 export const runtime = 'nodejs'
 
 export async function POST(req: NextRequest) {
+  if (governedStaging()) return NextResponse.json({ error: 'Governed staging requires an approved operation adapter' }, { status: 409 })
   const store   = process.env.SHOPIFY_STORE
   const token   = process.env.SHOPIFY_ACCESS_TOKEN
   const version = process.env.SHOPIFY_API_VERSION ?? '2025-10'
@@ -21,7 +23,7 @@ export async function POST(req: NextRequest) {
     return NextResponse.json({ error: 'Missing productId, imageId, or position' }, { status: 400 })
   }
 
-  const res = await fetch(
+  const res = await guardedShopifyFetch(
     `https://${store}/admin/api/${version}/products/${productId}/images/${imageId}.json`,
     {
       method: 'PUT',
@@ -45,7 +47,7 @@ export async function POST(req: NextRequest) {
       let imageUrl: string | undefined = typeof srcHint === 'string' && srcHint ? srcHint : undefined
       if (!imageUrl) {
         try {
-          const imgRes = await fetch(
+          const imgRes = await guardedShopifyFetch(
             `https://${store}/admin/api/${version}/products/${productId}/images/${imageId}.json`,
             { headers: { 'X-Shopify-Access-Token': token } },
           )

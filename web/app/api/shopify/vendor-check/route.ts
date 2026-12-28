@@ -1,3 +1,4 @@
+import { governedStaging } from '@/lib/shopify-change-boundary'
 import { NextResponse } from 'next/server'
 import { clientFromEnv, retryShopify5xx } from '@/lib/shopify-client'
 import { getSessionUser } from '@/lib/auth'
@@ -23,6 +24,9 @@ export async function POST(req: Request) {
   const runId = runIdFrom(req)
   const body = (await req.json().catch(() => ({}))) as { action?: unknown }
   const action = body.action === 'preview' ? 'preview' : 'fix'
+
+  // Existing nightly bulk writes are intentionally not authorized by the single-operation pilot.
+  if (governedStaging() && action !== 'preview') return NextResponse.json({ error: 'Use a registered, approved single-product vendor operation in staging.' }, { status: 409 })
 
   try {
     const client = clientFromEnv()

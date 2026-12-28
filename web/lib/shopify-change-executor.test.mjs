@@ -1,0 +1,15 @@
+import test from "node:test";import assert from "node:assert/strict";
+import {newChangeId,planHash} from "./shopify-change-contract.ts";
+import {registerApprovedPlan,executeRegisteredOperation,operationHash} from "./shopify-change-executor.ts";
+const id="12345678-1234-1234-1234-123456789abc",now=Date.parse("2026-12-06T00:00:00Z");
+const report={schemaVersion:1,changeId:newChangeId(new Date(now),id),revision:1,taskId:id,category:"discount",title:"Fixture",occurredAt:new Date(now).toISOString(),approvedByProfileId:id,execution:"planned",verification:"unverified",revertsChangeId:null};
+const op={operationId:"op1",action:"update",target:"discount",payload:{amount:500}};
+const plan={store:"example.myshopify.com",taskId:id,requestedBy:id,operations:[op]};
+const approval={id:"fixture",approverId:id,planHash:planHash(plan),approvedAt:new Date(now).toISOString(),expiresAt:new Date(now+60000).toISOString()};
+const registration={plan,approval,report,requestKey:"req1",authorizedApprovers:new Set([id])};
+const input={changeId:report.changeId,operation:op,requesterId:id,store:plan.store};
+test("register exact scope and hashes without raw payload",async()=>{const db={register:async x=>{assert.equal(x.planHash,planHash(plan));assert.deepEqual(x.operations,[{operationId:"op1",scopeHash:operationHash(op)}]);return report;}};assert.deepEqual(await registerApprovedPlan(db,registration,now),report);await assert.rejects(registerApprovedPlan(db,{...registration,authorizedApprovers:new Set()},now),/approval required/);});
+test("missing claim blocks callback",async()=>{await assert.rejects(executeRegisteredOperation({claim:async()=>null},input,async()=>assert.fail(),async()=>assert.fail()),/not authorized/);});
+test("timeout is unknown and a claimed operation cannot replay",async()=>{let claimed=false,calls=0,saved;const db={claim:async()=>claimed?null:(claimed=true,"lease"),settle:async(a,b,c,r)=>{saved=r;}};await executeRegisteredOperation(db,input,async()=>{calls++;throw Error("timeout")},async()=>assert.fail());assert.deepEqual(saved,{outcome:"unknown",evidenceHash:null});await assert.rejects(executeRegisteredOperation(db,input,async()=>calls++,async()=>assert.fail()));assert.equal(calls,1);});
+test("unverified read-back stays unknown; verified digest retained",async()=>{const db={claim:async()=>"lease",settle:async()=>{}};assert.equal((await executeRegisteredOperation(db,input,async()=>({ok:true}),async()=>({outcome:"applied",evidenceHash:null}))).outcome,"unknown");assert.equal((await executeRegisteredOperation(db,input,async()=>({ok:true}),async()=>({outcome:"applied",evidenceHash:"a".repeat(64)}))).outcome,"applied");});
+test("scope cannot change during lease acquisition",async()=>{const altered={...op,payload:{amount:500}};const db={claim:async(a,b,hash)=>{assert.equal(hash,operationHash(op));altered.payload.amount=900;return "lease";},settle:async()=>{}};await executeRegisteredOperation(db,{...input,operation:altered},async x=>{assert.equal(x.payload.amount,500);return {};},async()=>({outcome:"applied",evidenceHash:"a".repeat(64)}));});
