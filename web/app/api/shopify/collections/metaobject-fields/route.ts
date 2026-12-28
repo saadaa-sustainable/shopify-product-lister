@@ -1,9 +1,12 @@
 import { NextRequest, NextResponse } from 'next/server'
+import { requireUser } from '@/lib/auth'
 import { clientFromEnv } from '@/lib/shopify-client'
 
 export const runtime = 'nodejs'
 
 export async function GET(req: NextRequest) {
+  const caller = await requireUser()
+  if (caller instanceof Response) return caller
   try {
     const definitionId = req.nextUrl.searchParams.get('definitionId')
     if (!definitionId) {

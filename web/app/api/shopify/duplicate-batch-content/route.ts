@@ -1,4 +1,5 @@
 import { NextRequest, NextResponse } from 'next/server'
+import { requireUser } from '@/lib/auth'
 import path from 'path'
 import fs from 'fs'
 
@@ -18,6 +19,8 @@ function loadCredentials(): Record<string, unknown> | null {
 }
 
 export async function GET(req: NextRequest) {
+  const caller = await requireUser()
+  if (caller instanceof Response) return caller
   const tabName = req.nextUrl.searchParams.get('tab')
   if (!tabName) {
     return NextResponse.json({ error: 'Tab name required' }, { status: 400 })

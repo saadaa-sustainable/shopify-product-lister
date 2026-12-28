@@ -1,4 +1,5 @@
 import { NextRequest, NextResponse } from 'next/server'
+import { requireUser } from '@/lib/auth'
 import { clientFromEnv } from '@/lib/shopify-client'
 import { findConflicts, type ProductCheck, type ExistingVariant } from './conflict-checker'
 
@@ -7,6 +8,8 @@ interface CheckBody {
 }
 
 export async function POST(req: NextRequest) {
+  const caller = await requireUser()
+  if (caller instanceof Response) return caller
   try {
     const { products } = (await req.json()) as CheckBody
 

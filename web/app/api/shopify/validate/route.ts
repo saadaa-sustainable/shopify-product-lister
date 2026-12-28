@@ -1,4 +1,5 @@
 import { NextRequest, NextResponse } from 'next/server'
+import { requireUser } from '@/lib/auth'
 import { clientFromEnv, ShopifyClient } from '@/lib/shopify-client'
 import { buildMetafieldValue, MetafieldValueError, UnsupportedMetafieldType } from '@/lib/metafield-builder'
 import { metafieldColumns, parseWeightMap, parseSkuMap } from '@/lib/product-payload'
@@ -56,6 +57,8 @@ async function validateRow(row: ProductRow, rowIdx: number, client: ShopifyClien
 }
 
 export async function POST(req: NextRequest) {
+  const caller = await requireUser()
+  if (caller instanceof Response) return caller
   const { rows } = (await req.json()) as ValidateBody
   try {
     const client = clientFromEnv()

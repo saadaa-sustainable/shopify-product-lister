@@ -1,7 +1,7 @@
 import { NextRequest, NextResponse } from 'next/server'
 import { clientFromEnv } from '@/lib/shopify-client'
 import { buildRuleSet, validateRules, type RuleInput } from '@/lib/collection-rules'
-import { getSessionUser } from '@/lib/auth'
+import { requireUser } from '@/lib/auth'
 import { logChange } from '@/lib/change-log'
 
 export const runtime = 'nodejs'
@@ -17,6 +17,8 @@ interface Body {
 }
 
 export async function POST(req: NextRequest) {
+  const caller = await requireUser()
+  if (caller instanceof Response) return caller
   try {
     const body = (await req.json()) as Body
     if (!body.title?.trim()) {
@@ -46,7 +48,6 @@ export async function POST(req: NextRequest) {
       productErrors = await client.addProductsToCollection(created.id, body.productIds)
     }
 
-    const caller = await getSessionUser()
     logChange(
       caller?.name ?? 'Unknown',
       caller?.role ?? '',

@@ -1,6 +1,6 @@
 import { NextRequest } from 'next/server'
 import { clientFromEnv, ShopifyClient } from '@/lib/shopify-client'
-import { getSessionUser } from '@/lib/auth'
+import { requireUser } from '@/lib/auth'
 import { logChange } from '@/lib/change-log'
 import { buildMetafieldValue, MetafieldValueError, UnsupportedMetafieldType } from '@/lib/metafield-builder'
 import { buildProductPayload, metafieldColumns, DEFAULT_TEMPLATE_SUFFIX } from '@/lib/product-payload'
@@ -27,10 +27,11 @@ function getClient(): ShopifyClient {
 }
 
 export async function POST(req: NextRequest) {
+  const caller = await requireUser()
+  if (caller instanceof Response) return caller
   const { row, rowIndex, suggestedCategory, enrichedTags, generatedSkuMap, templateSuffix } = (await req.json()) as UploadRowBody
   const productName = row.product_name?.trim() || `Row ${rowIndex}`
   // Resolve the caller up front — request cookies aren't available inside the stream.
-  const caller = await getSessionUser().catch(() => null)
 
   const encoder = new TextEncoder()
   const stream = new ReadableStream({

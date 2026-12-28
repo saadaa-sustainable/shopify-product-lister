@@ -1,4 +1,5 @@
 import { NextRequest, NextResponse } from 'next/server'
+import { requireUser } from '@/lib/auth'
 import { clientFromEnv } from '@/lib/shopify-client'
 
 export const runtime = 'nodejs'
@@ -25,6 +26,8 @@ const stateToZone: Record<string, string> = {
 }
 
 export async function POST(req: NextRequest) {
+  const caller = await requireUser()
+  if (caller instanceof Response) return caller
   try {
     const { customerId } = await req.json()
 

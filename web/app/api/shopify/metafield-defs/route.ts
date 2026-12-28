@@ -1,7 +1,10 @@
 import { NextResponse } from 'next/server'
+import { requireUser } from '@/lib/auth'
 import { clientFromEnv } from '@/lib/shopify-client'
 
 export async function GET() {
+  const caller = await requireUser()
+  if (caller instanceof Response) return caller
   try {
     const client = clientFromEnv()
     await client.loadMetafieldDefinitions()

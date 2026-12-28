@@ -75,3 +75,17 @@ export function homeForRole(role: UserRole): string {
   if (role === 'graphic') return '/graphic'
   return '/dashboard'
 }
+
+/** Roles that may use the product, collection and catalogue APIs (the roles proxy.ts let through before). */
+export const STAFF_ROLES: readonly string[] = ['admin', 'uploader', 'graphic'] satisfies UserRole[]
+
+/**
+ * The sign-in check for a route handler: the signed-in user, or the response to send back (401 signed out,
+ * 403 role not allowed). Call it first in every handler. proxy.ts also checks, but it is not a safe only check.
+ */
+export async function requireUser(allowed: readonly string[] = STAFF_ROLES): Promise<AuthUser | Response> {
+  const user = await getSessionUser().catch(() => null)
+  if (!user) return Response.json({ error: 'Unauthorized' }, { status: 401 })
+  if (!allowed.includes(user.role)) return Response.json({ error: 'Forbidden' }, { status: 403 })
+  return user
+}

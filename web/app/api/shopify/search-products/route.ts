@@ -1,4 +1,5 @@
 import { NextRequest, NextResponse } from 'next/server'
+import { requireUser } from '@/lib/auth'
 import { clientFromEnv } from '@/lib/shopify-client'
 import { baseSku } from '@/lib/sku-base'
 
@@ -15,6 +16,8 @@ interface RequestBody {
 }
 
 export async function POST(req: NextRequest) {
+  const caller = await requireUser()
+  if (caller instanceof Response) return caller
   try {
     const body: RequestBody = await req.json()
     const { filters, matchAny, includePrice, includeImages, includeOptions } = body

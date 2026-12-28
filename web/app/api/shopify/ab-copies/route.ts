@@ -1,6 +1,6 @@
 import { NextResponse } from 'next/server'
 import { clientFromEnv } from '@/lib/shopify-client'
-import { getSessionUser } from '@/lib/auth'
+import { getSessionUser, requireUser } from '@/lib/auth'
 import { logChange } from '@/lib/change-log'
 import { listAbCopies, lookupAbProducts, syncAbStock } from '@/lib/ab-copy'
 
@@ -9,6 +9,8 @@ export const maxDuration = 300
 
 /** A/B test copies (products tagged ab-hide) and the originals they copy. */
 export async function GET() {
+  const caller = await requireUser()
+  if (caller instanceof Response) return caller
   try {
     return NextResponse.json({ copies: await listAbCopies(clientFromEnv()) })
   } catch (e) {
