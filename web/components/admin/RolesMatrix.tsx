@@ -9,6 +9,8 @@ const ROLES: { id: UserRole; blurb: string }[] = [
   { id: 'admin', blurb: 'Everything, plus this panel.' },
   { id: 'uploader', blurb: 'Lists, catalog tools and size charts.' },
   { id: 'graphic', blurb: 'Images and colours only.' },
+  { id: 'wallet', blurb: 'Wallet only, up to ₹500 a credit.' },
+  { id: 'wallet_lead', blurb: 'Wallet only, up to ₹2,000, sheets and the store credit team.' },
 ]
 
 /** Every page in nav order, so the chips read the same way the sidebar does. */

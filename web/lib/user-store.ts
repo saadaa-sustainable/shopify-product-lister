@@ -1,4 +1,5 @@
 import type { UserRole } from './auth'
+import { sheetText } from './safe-text'
 
 const AUTH_USERS_TAB = 'auth_users'
 // Columns: email | name | role | password | position | added_at | invited_by | last_login | picture
@@ -65,9 +66,19 @@ async function mirror(email: string, patch: import('./lister-db').MemberPatch, c
 
 let _cache: SheetUser[] | null = null
 let _cacheTs = 0
+let _readTs = 0 // last time the sheet itself was read; a change made here does not move it
 const CACHE_TTL = 3 * 60 * 1000 // 3 min
+const STALE_MAX = 15 * 60 * 1000 // how long the last list may stand in while Sheets is failing
 
-function invalidateCache() { _cache = null; _cacheTs = 0 }
+/** Expires the list but keeps it, for when the next read fails (getMembersForSession). */
+function invalidateCache() { _cacheTs = 0 }
+
+/** The kept list must not bring back someone removed or deactivated here. */
+function patchCache(email: string, patch: Partial<SheetUser> | null) {
+  const who = email.trim().toLowerCase()
+  if (_cache) _cache = patch ? _cache.map(u => (u.email === who ? { ...u, ...patch } : u)) : _cache.filter(u => u.email !== who)
+  invalidateCache()
+}
 
 // ── Ensure auth_users tab exists ─────────────────────────────────────────────
 
@@ -99,23 +110,44 @@ async function ensureTab(client: Awaited<ReturnType<typeof getSheetsClient>>) {
   return false
 }
 
-/** Row number (1-based, header is row 1) of a member, or 0 if absent. */
-async function rowOf(client: NonNullable<Awaited<ReturnType<typeof getSheetsClient>>>, email: string): Promise<number> {
+/** Every row number (1-based, header is row 1) for an address: two adds at once can leave two rows. */
+async function rowsOf(client: NonNullable<Awaited<ReturnType<typeof getSheetsClient>>>, email: string): Promise<number[]> {
   const res = await client.sheets.spreadsheets.values.get({ spreadsheetId: client.sheetId, range: `${AUTH_USERS_TAB}!A:A` })
   const rows: string[][] = (res.data.values ?? []) as string[][]
-  const i = rows.findIndex((r, k) => k > 0 && r[0]?.toLowerCase() === email.toLowerCase())
-  return i < 1 ? 0 : i + 1
+  const who = email.trim().toLowerCase()
+  return rows.flatMap((r, i) => (i > 0 && r[0]?.trim().toLowerCase() === who ? [i + 1] : []))
 }
 
 async function writeCell(client: NonNullable<Awaited<ReturnType<typeof getSheetsClient>>>, row: number, col: number, value: string) {
   const letter = String.fromCharCode(65 + col)
   await client.sheets.spreadsheets.values.update({
     spreadsheetId: client.sheetId, range: `${AUTH_USERS_TAB}!${letter}${row}`,
-    valueInputOption: 'USER_ENTERED', requestBody: { values: [[value]] },
+    valueInputOption: 'USER_ENTERED', requestBody: { values: [[sheetText(value)]] },
   })
 }
 
+/** Writes one column on every row for the address; false when there is none. */
+async function writeAll(email: string, col: number, value: string): Promise<boolean> {
+  const client = await getSheetsClient()
+  if (!client) throw new Error('Google Sheets not configured')
+  const rows = await rowsOf(client, email)
+  for (const row of rows) await writeCell(client, row, col, value)
+  return rows.length > 0
+}
+
 // ── Public API ───────────────────────────────────────────────────────────────
+
+/** For the per-request session check: if a refresh fails (Sheets quota, outage) the last list read stands in for 15 minutes. */
+export async function getMembersForSession(): Promise<SheetUser[]> {
+  // Not for ever: someone removed elsewhere must lose access even if Sheets stays down.
+  try { return await getAuthUsers() } catch (e) { if (_cache && Date.now() - _readTs < STALE_MAX) return _cache; throw e }
+}
+
+/** Skips the cache: for a change that must not overwrite someone added in the last few minutes elsewhere. */
+export async function getFreshAuthUsers(): Promise<SheetUser[]> {
+  invalidateCache()
+  return getAuthUsers()
+}
 
 export async function getAuthUsers(): Promise<SheetUser[]> {
   if (_cache && Date.now() - _cacheTs < CACHE_TTL) return _cache
@@ -161,7 +193,7 @@ export async function getAuthUsers(): Promise<SheetUser[]> {
   }
 
   _cache = users
-  _cacheTs = Date.now()
+  _cacheTs = _readTs = Date.now()
   return users
 }
 
@@ -172,7 +204,7 @@ async function seedFromEnv(client: Awaited<ReturnType<typeof getSheetsClient>>, 
     spreadsheetId: client.sheetId,
     range: `${AUTH_USERS_TAB}!A1`,
     valueInputOption: 'USER_ENTERED',
-    requestBody: { values: rows },
+    requestBody: { values: rows.map(r => r.map(sheetText)) },
   })
 }
 
@@ -191,7 +223,7 @@ export async function addAuthUser(user: { email: string; name: string; role: Use
     spreadsheetId: client.sheetId,
     range: `${AUTH_USERS_TAB}!A1`,
     valueInputOption: 'USER_ENTERED',
-    requestBody: { values: [newRow] },
+    requestBody: { values: [newRow.map(sheetText)] },
   })
   invalidateCache()
   await mirror(user.email, { name: user.name, role: user.role, status: user.status ?? 'active', notes: user.notes || null, invited_by_email: user.invitedBy || undefined }, true)
@@ -201,13 +233,8 @@ export async function removeAuthUser(email: string): Promise<void> {
   const client = await getSheetsClient()
   if (!client) throw new Error('Google Sheets not configured')
 
-  const res = await client.sheets.spreadsheets.values.get({
-    spreadsheetId: client.sheetId,
-    range: `${AUTH_USERS_TAB}!A:A`,
-  })
-  const rows: string[][] = (res.data.values ?? []) as string[][]
-  const rowIndex = rows.findIndex((r, i) => i > 0 && r[0]?.toLowerCase() === email.toLowerCase())
-  if (rowIndex < 1) return
+  const found = await rowsOf(client, email)
+  if (!found.length) return
 
   // Get the actual sheet gid to delete the row
   const meta = await client.sheets.spreadsheets.get({ spreadsheetId: client.sheetId, fields: 'sheets.properties' })
@@ -219,10 +246,11 @@ export async function removeAuthUser(email: string): Promise<void> {
   await client.sheets.spreadsheets.batchUpdate({
     spreadsheetId: client.sheetId,
     requestBody: {
-      requests: [{ deleteDimension: { range: { sheetId: gid, dimension: 'ROWS', startIndex: rowIndex, endIndex: rowIndex + 1 } } }],
+      // bottom up, so the rows still to go keep their numbers
+      requests: found.reverse().map(n => ({ deleteDimension: { range: { sheetId: gid, dimension: 'ROWS', startIndex: n - 1, endIndex: n } } })),
     },
   })
-  invalidateCache()
+  patchCache(email, null)
   // The row stays in the database (change history points at it); removal = deactivated there.
   await mirror(email, { status: 'deactivated' })
 }
@@ -243,39 +271,19 @@ export async function updateAuthUserPassword(email: string, newPassword: string)
     spreadsheetId: client.sheetId,
     range: `${AUTH_USERS_TAB}!D${rowIndex + 1}`,
     valueInputOption: 'USER_ENTERED',
-    requestBody: { values: [[newPassword]] },
+    requestBody: { values: [[sheetText(newPassword)]] },
   })
   invalidateCache()
 }
 
 export async function updateAuthUserRole(email: string, role: UserRole): Promise<void> {
-  const client = await getSheetsClient()
-  if (!client) throw new Error('Google Sheets not configured')
-
-  const res = await client.sheets.spreadsheets.values.get({
-    spreadsheetId: client.sheetId,
-    range: `${AUTH_USERS_TAB}!A:A`,
-  })
-  const rows: string[][] = (res.data.values ?? []) as string[][]
-  const rowIndex = rows.findIndex((r, i) => i > 0 && r[0]?.toLowerCase() === email.toLowerCase())
-  if (rowIndex < 1) return
-
-  await client.sheets.spreadsheets.values.update({
-    spreadsheetId: client.sheetId,
-    range: `${AUTH_USERS_TAB}!C${rowIndex + 1}`,
-    valueInputOption: 'USER_ENTERED',
-    requestBody: { values: [[role]] },
-  })
-  invalidateCache()
+  if (!await writeAll(email, COLS.role, role)) return
+  patchCache(email, { role })
   await mirror(email, { role })
 }
 
 export async function updateAuthUserName(email: string, name: string): Promise<void> {
-  const client = await getSheetsClient()
-  if (!client) throw new Error('Google Sheets not configured')
-  const row = await rowOf(client, email)
-  if (!row) return
-  await writeCell(client, row, COLS.name, name)
+  if (!await writeAll(email, COLS.name, name)) return
   invalidateCache()
   await mirror(email, { name })
 }
@@ -285,7 +293,7 @@ export async function updateAuthUserName(email: string, name: string): Promise<v
 export async function touchLogin(email: string, picture: string | null): Promise<void> {
   const client = await getSheetsClient()
   if (!client) return
-  const row = await rowOf(client, email)
+  const [row] = await rowsOf(client, email)
   if (!row) return
   const now = new Date().toISOString()
   const member = (await getAuthUsers()).find(u => u.email === email.toLowerCase())
@@ -298,22 +306,14 @@ export async function touchLogin(email: string, picture: string | null): Promise
 }
 
 export async function updateAuthUserNotes(email: string, notes: string): Promise<void> {
-  const client = await getSheetsClient()
-  if (!client) throw new Error('Google Sheets not configured')
-  const row = await rowOf(client, email)
-  if (!row) return
-  await writeCell(client, row, COLS.notes, notes)
+  if (!await writeAll(email, COLS.notes, notes)) return
   invalidateCache()
   await mirror(email, { notes: notes || null })
 }
 
 export async function updateAuthUserStatus(email: string, status: MemberStatus): Promise<void> {
-  const client = await getSheetsClient()
-  if (!client) throw new Error('Google Sheets not configured')
-  const row = await rowOf(client, email)
-  if (!row) return
-  await writeCell(client, row, COLS.status, status)
-  invalidateCache()
+  if (!await writeAll(email, COLS.status, status)) return
+  patchCache(email, { status })
   await mirror(email, { status })
 }
 

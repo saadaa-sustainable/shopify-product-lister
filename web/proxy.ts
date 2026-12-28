@@ -1,8 +1,9 @@
 import { NextRequest, NextResponse } from 'next/server'
+import { pathOpenToRole, STORE_CREDIT_ROLES } from './lib/wallet-rules'
 
 // /brand is public so next/image can fetch the sidebar logo without a session cookie.
 const PUBLIC_PATHS = ['/login', '/api/auth/login', '/api/auth/google', '/products_template.xlsx', '/brand/']
-const VALID_ROLES = new Set(['admin', 'uploader', 'graphic'])
+const VALID_ROLES = new Set(['admin', 'uploader', 'graphic', ...STORE_CREDIT_ROLES])
 
 const ROUTE_ROLES: [string, string[]][] = [
   ['/admin', ['admin']],
@@ -88,6 +89,12 @@ export async function proxy(req: NextRequest) {
     const r = NextResponse.redirect(new URL('/login', req.url))
     r.cookies.delete('auth')
     return r
+  }
+
+  // Store credit roles: deny by default (lib/wallet-rules pathOpenToRole).
+  if (!pathOpenToRole(role, pathname)) {
+    if (pathname.startsWith('/api/')) return NextResponse.json({ error: 'Forbidden' }, { status: 403 })
+    return NextResponse.redirect(new URL('/wallet', req.url))
   }
 
   for (const [prefix, allowed] of ROUTE_ROLES) {

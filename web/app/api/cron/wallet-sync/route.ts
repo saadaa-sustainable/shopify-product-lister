@@ -14,7 +14,7 @@ export const dynamic = 'force-dynamic'
  *  again any Lister line still pending after 10 minutes (only after checking Shopify does not already have it).
  *  It also finds new holders (credit added in Shopify admin, GoKwik, flows): it reads last night's read-only bulk
  *  query of every customer's store credit account, imports the ones not in the wallet, then starts the next one.
- *  GET = dry run (counts what it would do) for any member or the cron key; POST = run, admin or the nightly job. */
+ *  GET = dry run (counts what it would do), POST = run; both admin or the cron key only. */
 
 const BUDGET_MS = 240_000
 
@@ -22,7 +22,7 @@ async function handle(req: NextRequest, dry: boolean) {
   const isCron = isCronRequest(req)
   const user = await getSessionUser()
   if (!user && !isCron) return NextResponse.json({ error: 'Unauthorized' }, { status: 401 })
-  if (!dry && !isCron && user?.role !== 'admin') return NextResponse.json({ error: 'Forbidden' }, { status: 403 })
+  if (!isCron && user?.role !== 'admin') return NextResponse.json({ error: 'Forbidden' }, { status: 403 })
   if (!listerDbEnabled()) return NextResponse.json({ ok: true, skipped: 'Lister database is not configured' })
   const started = Date.now()
   try {

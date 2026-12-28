@@ -413,13 +413,17 @@ export async function resendLine(client: ShopifyClient, id: number): Promise<Lin
 
 export async function overview() {
   const c = wdb()
-  const [{ data: figures, error }, { data: recent }, { data: top }, { data: waiting }] = await Promise.all([
+  // "Not in Shopify yet" and "Needs a retry" mean pending only: a refused line moved no money and has nothing to retry
+  // (the SQL figure counts refused lines too, which left 52 old test lines on the overview for good).
+  const [{ data: sql, error }, { data: recent }, { data: top }, { data: waiting }, { count: pending }] = await Promise.all([
     c.rpc('wallet_overview'),
     c.from('wallet_lines').select('*').order('created_at', { ascending: false }).limit(5),
     c.from('wallet_accounts').select('customer_gid,display_name,balance').gt('balance', 0).order('balance', { ascending: false }).limit(4),
-    c.from('wallet_lines').select('*').neq('status', 'synced').order('created_at', { ascending: false }).limit(1),
+    c.from('wallet_lines').select('*').eq('status', 'pending').order('created_at', { ascending: false }).limit(1),
+    c.from('wallet_lines').select('id', { count: 'exact', head: true }).eq('status', 'pending'),
   ])
   fail('wallet_overview', error)
+  const figures = { ...(sql as Record<string, unknown>), not_synced: pending ?? 0 }
   return {
     figures, recent: await withNames(recent ?? []), waiting: (await withNames(waiting ?? []))[0] ?? null,
     top: (top ?? []).map(a => ({ customer_gid: a.customer_gid, display_name: a.display_name, balance: Number(a.balance) })),

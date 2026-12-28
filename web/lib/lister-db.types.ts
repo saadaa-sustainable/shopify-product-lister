@@ -912,7 +912,7 @@ export type Database = {
       }
     }
     Enums: {
-      member_role: "admin" | "uploader" | "graphic"
+      member_role: "admin" | "uploader" | "graphic" | "wallet" | "wallet_lead"
       run_status: "running" | "ok" | "partial" | "failed" | "refused"
       run_trigger: "cron" | "manual" | "retry"
     }
@@ -1042,7 +1042,7 @@ export type CompositeTypes<
 export const Constants = {
   public: {
     Enums: {
-      member_role: ["admin", "uploader", "graphic"],
+      member_role: ["admin", "uploader", "graphic", "wallet", "wallet_lead"],
       run_status: ["running", "ok", "partial", "failed", "refused"],
       run_trigger: ["cron", "manual", "retry"],
     },

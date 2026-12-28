@@ -4,14 +4,16 @@ import { getSessionUser } from '@/lib/auth'
 import { logChange } from '@/lib/change-log'
 import { listerDbEnabled } from '@/lib/lister-db'
 import { gunzipSync } from 'node:zlib'
-import { cancelBatch, createBatch, getBatch, listBatches, runBatch } from '@/lib/wallet-bulk'
+import { cancelBatch, createBatch, getBatch, hasRowAbove, listBatches, runBatch } from '@/lib/wallet-bulk'
 import { JOB_MIN_ROWS, advanceJob, startJob } from '@/lib/wallet-job'
+import { isWalletManager, limitError, MAX_LINE, walletLimit } from '@/lib/wallet-rules'
 
 export const runtime = 'nodejs'
 export const maxDuration = 300
 export const dynamic = 'force-dynamic'
 
-/** Wallet bulk sheets (lib/wallet-bulk), admins only.
+/** Wallet bulk sheets (lib/wallet-bulk): admins, and store credit leads for sheets whose every row is within
+ *  their limit (rows above it are rows to fix; run and stop refuse someone else's sheet that holds one).
  *  GET → recent sheets; GET ?id= → one sheet + its rows to fix.
  *  POST { action: 'check', fileName, csv | csvGz (base64 gzip, for big sheets) } → reads and checks the sheet,
  *       writes nothing to Shopify.
@@ -24,7 +26,7 @@ export const dynamic = 'force-dynamic'
 async function admin() {
   const user = await getSessionUser()
   if (!user) return { res: NextResponse.json({ error: 'Unauthorized' }, { status: 401 }) }
-  if (user.role !== 'admin') return { res: NextResponse.json({ error: 'Forbidden' }, { status: 403 }) }
+  if (!isWalletManager(user.role)) return { res: NextResponse.json({ error: 'Forbidden' }, { status: 403 }) }
   if (!listerDbEnabled()) return { res: NextResponse.json({ error: 'The Lister database is not configured' }, { status: 503 }) }
   return { user }
 }
@@ -51,12 +53,16 @@ export async function POST(req: NextRequest) {
     if (body.action === 'check') {
       const csv = typeof body.csvGz === 'string' ? gunzipSync(Buffer.from(body.csvGz, 'base64'), { maxOutputLength: 30_000_000 }).toString('utf8') : String(body.csv ?? '')
       if (csv.length > 30_000_000) return err('The sheet is bigger than 30 MB', 400)
-      const r = await createBatch(String(body.fileName ?? 'sheet.csv'), csv, user.email)
+      const r = await createBatch(String(body.fileName ?? 'sheet.csv'), csv, user.email, user.role)
       if ('error' in r) return err(r.error, 400)
       return NextResponse.json(await getBatch(r.batch.id))
     }
     const id = String(body.id ?? '')
     if (!id) return err('Sheet id is missing', 400)
+    const max = walletLimit(user.role)
+    if (max < MAX_LINE && (body.action === 'run' || body.action === 'cancel') && await hasRowAbove(id, max)) {
+      return err(`This sheet has a row above your limit. ${limitError(user.role, max + 1)!.split('. ')[1]}`, 403)
+    }
     if (body.action === 'cancel') {
       const r = await cancelBatch(id)
       if ('error' in r) return err(r.error, 409)

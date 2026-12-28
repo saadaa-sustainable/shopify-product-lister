@@ -34,7 +34,7 @@ export const NAV_ITEMS: NavItem[] = [
   { href: '/content-vault',   label: 'UI Canvas', id: 'content-vault', roles: ['admin', 'uploader', 'graphic'],            group: 'Catalog', icon: ImageIcon, glyph: 'image' },
   { href: '/customer-tagger', label: 'Customers', id: 'customer-tagger', roles: ['admin'],                        group: 'Customers', icon: Users, glyph: 'people' },
   { href: '/giftcards',       label: 'Gift cards',    id: 'giftcards',       roles: ['admin'],                        group: 'Customers', icon: Gift, glyph: 'box' },
-  { href: '/wallet',          label: 'Wallet',        id: 'wallet',          roles: ['admin'],                        group: 'Customers', icon: Wallet, glyph: 'key' },
+  { href: '/wallet',          label: 'Wallet',        id: 'wallet',          roles: ['admin', 'wallet', 'wallet_lead'],                        group: 'Customers', icon: Wallet, glyph: 'key' },
   { href: '/prelaunch-pricing', label: 'Pre-Launch', id: 'prelaunch-pricing', roles: ['admin', 'uploader'],       group: 'Catalog',   icon: BadgePercent, glyph: 'tag' },
   { href: '/pdp-categories',   label: 'PDP Cats', id: 'pdp-categories', roles: ['admin', 'uploader'],   group: 'Catalog',   icon: ListTree, glyph: 'toggle' },
   { href: '/home-nav',         label: 'Home Nav', id: 'home-nav',       roles: ['admin', 'uploader'],   group: 'Catalog',   icon: Menu, glyph: 'menu' },

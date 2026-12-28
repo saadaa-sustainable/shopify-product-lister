@@ -1,7 +1,9 @@
 import { SignJWT, jwtVerify } from 'jose'
 import { cookies } from 'next/headers'
+import { getEnvUsers, getMembersForSession } from './user-store'
 
-export type UserRole = 'admin' | 'uploader' | 'graphic'
+export type UserRole = 'admin' | 'uploader' | 'graphic' | 'wallet' | 'wallet_lead'
+const ROLES: string[] = ['admin', 'uploader', 'graphic', 'wallet', 'wallet_lead'] satisfies UserRole[]
 
 export interface AuthUser {
   email: string
@@ -49,10 +51,25 @@ export async function getAuthCookie(): Promise<string | undefined> {
   return jar.get(COOKIE)?.value
 }
 
-export async function getSessionUser(): Promise<AuthUser | null> {
+/** Who the cookie says signed in, without checking they are still a member. */
+export async function getCookieUser(): Promise<AuthUser | null> {
   const token = await getAuthCookie()
-  if (!token) return null
-  return verifyToken(token)
+  return token ? verifyToken(token) : null
+}
+
+/** The signed-in member as they are now (the team sheet, cached ~3 min): null once removed or deactivated, and
+ *  their current role, not the one in the cookie. Null too when the sheet cannot be read and nothing is cached. */
+export async function getSessionUser(): Promise<AuthUser | null> {
+  const session = await getCookieUser()
+  if (!session) return null
+  let members: { email: string; name: string; role: string; status?: string }[]
+  try {
+    members = await getMembersForSession()
+    if (!members.length) members = getEnvUsers() // no sheet configured: the password fallback's list
+  } catch { return null }
+  const member = members.find(u => u.email.toLowerCase() === session.email?.toLowerCase())
+  if (!member || member.status === 'deactivated' || !ROLES.includes(member.role)) return null
+  return { ...session, name: member.name || session.name, role: member.role as UserRole }
 }
 
 export async function isAuthenticated(): Promise<boolean> {
@@ -73,6 +90,7 @@ export function cookieOptions() {
 
 export function homeForRole(role: UserRole): string {
   if (role === 'graphic') return '/graphic'
+  if (role === 'wallet' || role === 'wallet_lead') return '/wallet'
   return '/dashboard'
 }
 
