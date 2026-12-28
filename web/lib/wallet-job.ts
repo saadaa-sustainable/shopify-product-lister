@@ -386,8 +386,8 @@ async function step(client: ShopifyClient, c: Db, b: JobBatch): Promise<boolean>
       const file = op.url ?? op.partialDataUrl
       if (file) await streamLines(file, ln => { const r = parseResult(dir, ln); if (r) results.push(r) })
       // a sync may have given one of these transactions to another line first: release it, or the apply hits the
-      // unique shopify_txn_gid on every poll (200 ids at a time: they go in the URL)
-      await inChunks(results.flatMap(r => (r.txn ? [r.txn] : [])), 200, async part => {
+      // unique shopify_txn_gid on every poll (100 ids at a time: they go in the URL, and 200 came to ~15 KB of a 16 KB limit)
+      await inChunks(results.flatMap(r => (r.txn ? [r.txn] : [])), 100, async part => {
         const { error } = await c.from('wallet_lines').update({ status: 'pending', shopify_txn_gid: null, balance_after: null }).in('shopify_txn_gid', part).neq('source', 'shopify')
         fail('wallet_lines release', error)
       })
