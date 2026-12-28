@@ -99,8 +99,42 @@ describe('when Sheets fails', () => {
     sheet.down = true
     expect((await store.getMembersForSession()).map(u => [u.email, u.status])).toEqual([['b@saadaa.in', 'deactivated']])
   })
+  it('stops serving the kept list 15 minutes after the last good read', async () => {
+    await store.getAuthUsers()
+    sheet.down = true
+    const now = Date.now()
+    const clock = jest.spyOn(Date, 'now')
+    try {
+      clock.mockReturnValue(now + 14 * 60_000)
+      expect((await store.getMembersForSession()).length).toBeGreaterThan(0)
+      clock.mockReturnValue(now + 16 * 60_000)
+      await expect(store.getMembersForSession()).rejects.toThrow('429')
+    } finally { clock.mockRestore() }
+  })
+  it('a change made here does not restart those 15 minutes', async () => {
+    sheet.rows = [HEAD, row('a@saadaa.in'), row('b@saadaa.in')]
+    await store.getAuthUsers()
+    const now = Date.now()
+    const clock = jest.spyOn(Date, 'now')
+    try {
+      clock.mockReturnValue(now + 10 * 60_000)
+      await store.updateAuthUserStatus('b@saadaa.in', 'deactivated')
+      sheet.down = true
+      clock.mockReturnValue(now + 16 * 60_000)
+      await expect(store.getMembersForSession()).rejects.toThrow('429')
+    } finally { clock.mockRestore() }
+  })
   it('fails closed when no list was ever read', async () => {
     sheet.down = true
     await expect(store.getMembersForSession()).rejects.toThrow('429')
+  })
+})
+
+describe('sheetText', () => {
+  const { sheetText } = jest.requireActual('../safe-text') as typeof import('../safe-text')
+  it('keeps a leading apostrophe, which Sheets would otherwise swallow', () => {
+    expect(enter(sheetText("'w@saadaa.in"), 'USER_ENTERED')).toBe("'w@saadaa.in")
+    expect(enter(sheetText('=1+1'), 'USER_ENTERED')).toBe('=1+1')
+    expect(sheetText('Neha')).toBe('Neha')
   })
 })

@@ -106,6 +106,11 @@ describe('hostile names and addresses are refused on both routes', () => {
     expect((await adminPost(req('/api/admin/users', { email, name: 'Asha', role: 'uploader' }))).status).toBe(400)
     expect(addAuthUser).not.toHaveBeenCalled()
   })
+  it('refuses an address with an apostrophe in front (Sheets drops it, making a second row for a member)', async () => {
+    as('wallet_lead')
+    expect((await add({ email: "'w@saadaa.in" })).status).toBe(400)
+    expect(addAuthUser).not.toHaveBeenCalled()
+  })
   it('accepts real names, and makes a clean one from the address when blank', async () => {
     as('admin')
     expect((await add({ email: 'a@saadaa.in', name: "Zoë D'Souza-नेहा Jr." })).status).toBe(200)

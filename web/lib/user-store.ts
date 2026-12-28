@@ -66,7 +66,9 @@ async function mirror(email: string, patch: import('./lister-db').MemberPatch, c
 
 let _cache: SheetUser[] | null = null
 let _cacheTs = 0
+let _readTs = 0 // last time the sheet itself was read; a change made here does not move it
 const CACHE_TTL = 3 * 60 * 1000 // 3 min
+const STALE_MAX = 15 * 60 * 1000 // how long the last list may stand in while Sheets is failing
 
 /** Expires the list but keeps it, for when the next read fails (getMembersForSession). */
 function invalidateCache() { _cacheTs = 0 }
@@ -135,9 +137,10 @@ async function writeAll(email: string, col: number, value: string): Promise<bool
 
 // ── Public API ───────────────────────────────────────────────────────────────
 
-/** For the per-request session check: if a refresh fails (Sheets quota, outage) the last list read stands. */
+/** For the per-request session check: if a refresh fails (Sheets quota, outage) the last list read stands in for 15 minutes. */
 export async function getMembersForSession(): Promise<SheetUser[]> {
-  try { return await getAuthUsers() } catch (e) { if (_cache) return _cache; throw e }
+  // Not for ever: someone removed elsewhere must lose access even if Sheets stays down.
+  try { return await getAuthUsers() } catch (e) { if (_cache && Date.now() - _readTs < STALE_MAX) return _cache; throw e }
 }
 
 /** Skips the cache: for a change that must not overwrite someone added in the last few minutes elsewhere. */
@@ -190,7 +193,7 @@ export async function getAuthUsers(): Promise<SheetUser[]> {
   }
 
   _cache = users
-  _cacheTs = Date.now()
+  _cacheTs = _readTs = Date.now()
   return users
 }
 
