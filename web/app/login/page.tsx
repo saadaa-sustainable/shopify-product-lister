@@ -1,5 +1,5 @@
 import { redirect } from 'next/navigation'
-import { getSessionUser, homeForRole } from '@/lib/auth'
+import { getCookieUser, getSessionUser, homeForRole } from '@/lib/auth'
 import { googleConfigured } from '@/lib/google-oauth'
 import { clientFromEnv } from '@/lib/shopify-client'
 import { getAuthUsers } from '@/lib/user-store'
@@ -40,6 +40,8 @@ async function getLoginStats(): Promise<LoginStats> {
  *  never a locked door. An already-signed-in visitor is sent home. */
 export default async function LoginPage() {
   const user = await getSessionUser()
-  if (user) redirect(homeForRole(user.role))
+  // A cookie issued for another role is shown the sign-in again: the proxy reads the cookie's role, the pages the
+  // current one, and sending them "home" would bounce between the two.
+  if (user && (await getCookieUser())?.role === user.role) redirect(homeForRole(user.role))
   return <LoginFrame googleEnabled={googleConfigured()} stats={await getLoginStats()} />
 }

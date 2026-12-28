@@ -8,6 +8,8 @@ import Glyph from '@/components/kit/Glyph'
 import ThemeToggle from '@/components/ThemeToggle'
 import { NAV_GROUPS, navItemsForRole, type NavId, type NavItem } from '@/lib/nav-items'
 import { readRailPinned, saveRailPinned } from '@/lib/rail'
+import { ROLE_LABEL } from '@/lib/member-view'
+import type { UserRole } from '@/lib/auth'
 
 /** Small counts pinned to nav items (e.g. Master Hub "42" errors). */
 export type NavBadges = Partial<Record<NavId, string | number>>
@@ -139,7 +141,7 @@ export default function Sidebar({ user, current, badges, onClose }: SidebarProps
             <span className="k-avatar h-8 w-8 text-[12px]" aria-hidden>{initialsOf(user.name)}</span>
             <div className="k-rail-fade flex min-w-0 flex-1 flex-col gap-[1px]">
               <span className="truncate text-[14px] font-semibold">{user.name}</span>
-              <span className="truncate text-[12px] capitalize text-[var(--k-mute)]">{user.role}</span>
+              <span className="truncate text-[12px] capitalize text-[var(--k-mute)]">{ROLE_LABEL[user.role as UserRole] ?? user.role}</span>
             </div>
             <button type="button" onClick={signOut} title="Sign out" aria-label="Sign out" className="k-rail-fade k-icon-btn focus-visible:outline-none focus-visible:ring-2 focus-visible:ring-[var(--ring)]">
               <LogOut size={17} aria-hidden />

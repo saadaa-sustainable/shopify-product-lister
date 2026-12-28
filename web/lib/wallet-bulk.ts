@@ -18,8 +18,8 @@ export interface BatchRow {
 
 export interface BatchSummary { customers: number; adds: number; add_amount: number; deducts: number; deduct_amount: number }
 
-export async function createBatch(fileName: string, csv: string, actor: string): Promise<{ batch: BatchRow } | { error: string }> {
-  const r = checkSheet(csv)
+export async function createBatch(fileName: string, csv: string, actor: string, role: string): Promise<{ batch: BatchRow } | { error: string }> {
+  const r = checkSheet(csv, undefined, role)
   if ('error' in r) return r
   const c = walletDb()
   const ready = r.rows.filter(x => x.check === 'ready')
@@ -40,6 +40,13 @@ export async function createBatch(fileName: string, csv: string, actor: string):
     fail('wallet_batch_rows insert', e)
   }
   return { batch: batch as BatchRow }
+}
+
+/** Whether a sheet would move more than `max` in any one row (who may run or stop it). */
+export async function hasRowAbove(id: string, max: number): Promise<boolean> {
+  const { data, error } = await walletDb().from('wallet_batch_rows').select('row_no').eq('batch_id', id).eq('check_state', 'ready').gt('amount', max).limit(1)
+  fail('wallet_batch_rows read', error)
+  return !!data?.length
 }
 
 export async function listBatches(): Promise<BatchRow[]> {

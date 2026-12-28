@@ -103,7 +103,7 @@ async function ensureTab(client: Awaited<ReturnType<typeof getSheetsClient>>) {
 async function rowOf(client: NonNullable<Awaited<ReturnType<typeof getSheetsClient>>>, email: string): Promise<number> {
   const res = await client.sheets.spreadsheets.values.get({ spreadsheetId: client.sheetId, range: `${AUTH_USERS_TAB}!A:A` })
   const rows: string[][] = (res.data.values ?? []) as string[][]
-  const i = rows.findIndex((r, k) => k > 0 && r[0]?.toLowerCase() === email.toLowerCase())
+  const i = rows.findIndex((r, k) => k > 0 && r[0]?.trim().toLowerCase() === email.toLowerCase())
   return i < 1 ? 0 : i + 1
 }
 
@@ -116,6 +116,17 @@ async function writeCell(client: NonNullable<Awaited<ReturnType<typeof getSheets
 }
 
 // ── Public API ───────────────────────────────────────────────────────────────
+
+/** For the per-request session check: if a refresh fails (Sheets quota, outage) the last list read stands. */
+export async function getMembersForSession(): Promise<SheetUser[]> {
+  try { return await getAuthUsers() } catch (e) { if (_cache) return _cache; throw e }
+}
+
+/** Skips the cache: for a change that must not overwrite someone added in the last few minutes elsewhere. */
+export async function getFreshAuthUsers(): Promise<SheetUser[]> {
+  invalidateCache()
+  return getAuthUsers()
+}
 
 export async function getAuthUsers(): Promise<SheetUser[]> {
   if (_cache && Date.now() - _cacheTs < CACHE_TTL) return _cache
@@ -206,7 +217,7 @@ export async function removeAuthUser(email: string): Promise<void> {
     range: `${AUTH_USERS_TAB}!A:A`,
   })
   const rows: string[][] = (res.data.values ?? []) as string[][]
-  const rowIndex = rows.findIndex((r, i) => i > 0 && r[0]?.toLowerCase() === email.toLowerCase())
+  const rowIndex = rows.findIndex((r, i) => i > 0 && r[0]?.trim().toLowerCase() === email.toLowerCase())
   if (rowIndex < 1) return
 
   // Get the actual sheet gid to delete the row

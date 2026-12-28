@@ -3,10 +3,11 @@
 import { Suspense, useCallback, useEffect, useMemo, useRef, useState } from 'react'
 import { usePathname, useRouter, useSearchParams } from 'next/navigation'
 import { ArrowRight, Mail, Phone, User, X } from 'lucide-react'
-import { CREDIT_KINDS, DEBIT_KINDS, KIND_LABEL, NEEDS_ORDER, SHEET_COLUMNS, lineCode, normOrder, todayIST, addDays, canSendAgain, parseAmount, adjustRequest, finishedHeadline, ORDER_RE, type Kind, type ListerKind } from '@/lib/wallet-rules'
+import { CREDIT_KINDS, DEBIT_KINDS, KIND_LABEL, NEEDS_ORDER, SHEET_COLUMNS, lineCode, normOrder, todayIST, addDays, canSendAgain, parseAmount, adjustRequest, finishedHeadline, ORDER_RE, isWalletManager, limitError, maySendAgain, type Kind, type ListerKind } from '@/lib/wallet-rules'
+import { useWalletMe } from './me'
 
 /** Wallet: a 1:1 port of canvas v4 https://claude.ai/artifact/VoEivYEFJd5Pu1sEABJqDn (boards Main, Holders, Customer, Ledger,
- *  Entry, Adjust, Bulk, PhoneMain, PhoneBulk). Tabs (?tab=): overview · customers · ledger · adjust · bulk; detail views ?customer=<id>, ?line=<id>.
+ *  Entry, Adjust, Bulk, PhoneMain, PhoneBulk). Tabs (?tab=): overview · customers · ledger · adjust · bulk · team (bulk and team: lead and admin); detail views ?customer=<id>, ?line=<id>.
  *  Data: GET/POST /api/wallet, /api/wallet/bulk. Every add/deduct is confirmed in a popup first. */
 
 type Dir = 'credit' | 'debit'
@@ -47,8 +48,8 @@ const amtClass = (l: Line) => (l.status !== 'synced' ? 'bad' : l.direction === '
 const whyLine = (l: Line, withKind = false) => [withKind && KIND_LABEL[l.kind], l.reason || (l.order_ref && `Order ${l.order_ref}`),
   l.expires_on && `expires ${day(l.expires_on, false)}`, l.source === 'shopify' ? 'Shopify' : l.actor].filter(Boolean).join(' · ')
 
-async function api<T>(url: string, body?: unknown): Promise<T> {
-  const r = await fetch(url, body ? { method: 'POST', headers: { 'Content-Type': 'application/json' }, body: JSON.stringify(body) } : { cache: 'no-store' })
+async function api<T>(url: string, body?: unknown, method = 'POST'): Promise<T> {
+  const r = await fetch(url, body ? { method, headers: { 'Content-Type': 'application/json' }, body: JSON.stringify(body) } : { cache: 'no-store' })
   const j = await r.json().catch(() => ({}))
   if (!r.ok && !(j && (j.line || j.batch))) throw new Error(j.error ?? `HTTP ${r.status}`)
   return j as T
@@ -68,8 +69,15 @@ function useLoad<T>(url: string | null) {
 
 const TABS = [
   { id: 'overview', label: 'Overview' }, { id: 'customers', label: 'Customers' }, { id: 'ledger', label: 'Ledger' },
-  { id: 'adjust', label: 'Add or deduct' }, { id: 'bulk', label: 'Bulk credit' },
+  { id: 'adjust', label: 'Add or deduct' }, { id: 'bulk', label: 'Bulk credit' }, { id: 'team', label: 'Team' },
 ] as const
+const tabsFor = (role: string) => TABS.filter(t => isWalletManager(role) || (t.id !== 'bulk' && t.id !== 'team'))
+
+/** Send again shows only where the server would allow it. */
+function useMaySend() {
+  const me = useWalletMe()
+  return (l: Line) => canSendAgain(l) && maySendAgain(me.role, me.email, l.actor)
+}
 
 type Go = (to: { tab?: string; customer?: string; line?: number }, push?: boolean) => void
 
@@ -81,7 +89,8 @@ function WalletScreen() {
   const router = useRouter(), pathname = usePathname(), params = useSearchParams()
   const tabParam = params.get('tab') ?? 'overview'
   const customer = params.get('customer'), line = params.get('line')
-  const tab = TABS.some(t => t.id === tabParam) ? tabParam : 'overview'
+  const me = useWalletMe()
+  const tab = tabsFor(me.role).some(t => t.id === tabParam) ? tabParam : 'overview'
   const [preset, setPreset] = useState<{ card: Card; dir: Dir } | null>(null)
   // One URL write per move, so tab/customer/line never race each other.
   const go: Go = useCallback((to, push = true) => {
@@ -103,15 +112,17 @@ function WalletScreen() {
     else if (tab === 'ledger') body = <Ledger go={go} tabs={tabs} />
     else if (tab === 'adjust') body = <>{tabs}<Adjust preset={preset} go={go} key={preset ? `${preset.card.id}:${preset.dir}` : 'new'} /></>
     else if (tab === 'bulk') body = <>{tabs}<Bulk go={go} /></>
+    else if (tab === 'team') body = <>{tabs}<Team /></>
     else body = <Overview go={go} tabs={tabs} />
   }
   return <div className="wl">{body}</div>
 }
 
 function Tabs({ value, onChange }: { value: string; onChange: (t: string) => void }) {
+  const me = useWalletMe()
   return (
     <nav className="wl-tabs" aria-label="Wallet pages">
-      {TABS.map(t => <button key={t.id} type="button" className={`wl-tab${value === t.id ? ' on' : ''}`} aria-current={value === t.id ? 'page' : undefined} onClick={() => onChange(t.id)}>{t.label}</button>)}
+      {tabsFor(me.role).map(t => <button key={t.id} type="button" className={`wl-tab${value === t.id ? ' on' : ''}`} aria-current={value === t.id ? 'page' : undefined} onClick={() => onChange(t.id)}>{t.label}</button>)}
     </nav>
   )
 }
@@ -183,7 +194,7 @@ function runClock(startedAt: string | null, finishedAt: string | null, pct: numb
   return `${start} · ${dur(gone)} so far · ${eta}`
 }
 
-function Confirm({ title, text, yes, busy, onYes, onNo, working }: { title: string; text: string; yes: string; busy: boolean; onYes: () => void; onNo: () => void; working?: { title: string; label: string; pct: number; done: boolean } | null }) {
+function Confirm({ title, text, yes, busyText = 'Sending…', busy, onYes, onNo, working }: { title: string; text: string; yes: string; busyText?: string; busy: boolean; onYes: () => void; onNo: () => void; working?: { title: string; label: string; pct: number; done: boolean } | null }) {
   return (
     <div className="wl-dlg-bg" onClick={e => { if (e.target === e.currentTarget && !busy) onNo() }}>
       <div role="dialog" aria-modal="true" aria-labelledby="wl-cf" className="wl-dlg wl-pop">
@@ -192,7 +203,7 @@ function Confirm({ title, text, yes, busy, onYes, onNo, working }: { title: stri
           <p className="text">{text}</p>
           <div className="wl-acts">
             <button type="button" className="wl-btn" onClick={onNo} disabled={busy}>Cancel</button>
-            <button type="button" className="wl-btn y" onClick={onYes} disabled={busy}>{busy ? 'Sending…' : yes}</button>
+            <button type="button" className="wl-btn y" onClick={onYes} disabled={busy}>{busy ? busyText : yes}</button>
           </div>
         </>}
       </div>
@@ -224,7 +235,7 @@ function Retry({ line, go, onDone }: { line: Line; go: Go; onDone: () => void })
     setBusy(true); setMsg(null)
     try { await api('/api/wallet', { action: 'resend', id: line.id }); onDone() } catch (e) { setMsg(e instanceof Error ? e.message : String(e)) } finally { setBusy(false) }
   }
-  const canSend = canSendAgain(line)
+  const canSend = useMaySend()(line)
   return (
     <div className="wl-panel wl-banner">
       <span className="wl-st bad" />
@@ -247,6 +258,7 @@ interface OverviewData {
 }
 
 function Overview({ go, tabs }: { go: Go; tabs: React.ReactNode }) {
+  const sheets = isWalletManager(useWalletMe().role)
   const { data, error, load } = useLoad<OverviewData>('/api/wallet?view=overview')
   const f = data?.figures
   return (
@@ -254,7 +266,7 @@ function Overview({ go, tabs }: { go: Go; tabs: React.ReactNode }) {
       <Hero kick="Customers · Store credit" title="Wallet" count={f ? plural(f.holders, 'holder') : undefined}
         text="Credit held by customers, what was given and what was spent. Every line is kept in the ledger and lands in Shopify.">
         <button type="button" className="wl-btn" onClick={() => go({ tab: 'adjust' })}>Add or deduct</button>
-        <button type="button" className="wl-btn y" onClick={() => go({ tab: 'bulk' })}>Bulk credit</button>
+        {sheets && <button type="button" className="wl-btn y" onClick={() => go({ tab: 'bulk' })}>Bulk credit</button>}
       </Hero>
       {tabs}
       {error ? <Failed error={error} retry={load} /> : !data || !f ? <div className="wl-skel" /> : <>
@@ -278,7 +290,7 @@ function Overview({ go, tabs }: { go: Go; tabs: React.ReactNode }) {
         </section>
         <div className="wl-phone-acts">
           <button type="button" className="wl-btn" onClick={() => go({ tab: 'adjust' })}>Add or deduct</button>
-          <button type="button" className="wl-btn y" onClick={() => go({ tab: 'bulk' })}>Bulk credit</button>
+          {sheets && <button type="button" className="wl-btn y" onClick={() => go({ tab: 'bulk' })}>Bulk credit</button>}
         </div>
         <section className="wl-cols">
           <div className="wl-panel">
@@ -311,6 +323,7 @@ function Overview({ go, tabs }: { go: Go; tabs: React.ReactNode }) {
 }
 
 function WaitingRow({ line, go, onDone }: { line: Line; go: Go; onDone: () => void }) {
+  const maySend = useMaySend()
   const [busy, setBusy] = useState(false)
   const [msg, setMsg] = useState<string | null>(null)
   async function resend() {
@@ -324,7 +337,7 @@ function WaitingRow({ line, go, onDone }: { line: Line; go: Go; onDone: () => vo
         <small>{line.status === 'failed' ? `Shopify refused it${line.error ? `: ${line.error}` : ''}` : UNCONFIRMED}</small>
         {msg && <small className="bad">{msg}</small>}
       </button>
-      {canSendAgain(line) && <button type="button" className="wl-btn k" style={{ minHeight: 38 }} onClick={resend} disabled={busy}>{busy ? 'Checking…' : 'Send again'}</button>}
+      {maySend(line) && <button type="button" className="wl-btn k" style={{ minHeight: 38 }} onClick={resend} disabled={busy}>{busy ? 'Checking…' : 'Send again'}</button>}
     </div>
   )
 }
@@ -620,6 +633,7 @@ function LineView({ id, go, onCorrect }: { id: number; go: Go; onCorrect: (c: Ca
   const { data, error, load } = useLoad<{ line: Line }>(`/api/wallet?view=line&id=${id}`)
   const [busy, setBusy] = useState(false)
   const [msg, setMsg] = useState<string | null>(null)
+  const maySend = useMaySend()
   async function resend() {
     setBusy(true); setMsg(null)
     try { await api('/api/wallet', { action: 'resend', id }); await load() } catch (e) { setMsg(e instanceof Error ? e.message : String(e)) } finally { setBusy(false) }
@@ -650,7 +664,7 @@ function LineView({ id, go, onCorrect }: { id: number; go: Go; onCorrect: (c: Ca
           {l.status === 'synced'
             ? <span className="wl-live add"><span className="wl-dot" />In Shopify · {day(l.synced_at ?? l.created_at)}, {time(l.synced_at ?? l.created_at)}</span>
             : <span className="wl-live bad"><span className="wl-dot" />{l.status === 'failed' ? `Shopify refused it${l.error ? `: ${l.error}` : ''}` : UNCONFIRMED}</span>}
-          {canSendAgain(l) && <button type="button" className="wl-btn k" style={{ alignSelf: 'flex-start' }} onClick={resend} disabled={busy}>{busy ? 'Checking Shopify…' : 'Send again'}</button>}
+          {maySend(l) && <button type="button" className="wl-btn k" style={{ alignSelf: 'flex-start' }} onClick={resend} disabled={busy}>{busy ? 'Checking Shopify…' : 'Send again'}</button>}
           {msg && <span className="err">{msg}</span>}
         </div>
         {l.balance_after != null && <div>
@@ -705,6 +719,7 @@ function Adjust({ preset, go }: { preset: { card: Card; dir: Dir } | null; go: G
   const sent = useRef<{ sig: string; key: string; expiresOn: string | null } | null>(null) // the last request: same choices again = same key and date
   const expect = useRef(1500) // last real round trip, so the bar's pace follows Shopify
   const creep = useCreep(busy && landed === null, expect.current)
+  const { role } = useWalletMe()
 
   const add = dir === 'credit'
   const kinds = add ? CREDIT_KINDS : DEBIT_KINDS
@@ -713,7 +728,7 @@ function Adjust({ preset, go }: { preset: { card: Card; dir: Dir } | null; go: G
   const needsOrder = NEEDS_ORDER.has(kind)
   const bal = card?.balance ?? 0
   const after = Math.max(0, add ? bal + amt : bal - amt)
-  const why = amount && parseAmount(amount) === null ? 'Amount must look like 500 or 500.50' : !(amt > 0) ? 'Type an amount above ₹0' : amt > 50_000 ? 'At most ₹50,000 in one line'
+  const why = amount && parseAmount(amount) === null ? 'Amount must look like 500 or 500.50' : !(amt > 0) ? 'Type an amount above ₹0' : limitError(role, amt) ? limitError(role, amt)!
     : !add && card && amt > bal ? `${first(card.name)} has ${inr(bal)}. Deduct up to that.`
     : reason.trim().length < 3 ? 'Add a reason' : needsOrder && !order.trim() ? `${KIND_LABEL[kind]} needs the order number`
     : order.trim() && !ORDER_RE.test(order.trim()) ? 'Order should look like #1601204'
@@ -930,6 +945,73 @@ function CustomerPick({ picked, onPick, onClear }: { picked: Card | null; onPick
         </div>
       )}
     </div>
+  )
+}
+
+// ── Team (lead and admin) ─────────────────────────────────────────────────────────────────────────
+
+interface Person { name: string; email: string; role: string; status: string }
+const ROLE_NAME: Record<string, string> = { wallet: 'Store credit', wallet_lead: 'Store credit lead' }
+const ROLE_CAN: Record<string, string> = { wallet: 'up to ₹500 a credit', wallet_lead: 'up to ₹2,000 a credit, sheets, team' }
+
+function Team() {
+  const me = useWalletMe()
+  const { data, error, load } = useLoad<{ members: Person[] }>('/api/wallet/team')
+  const [email, setEmail] = useState('')
+  const [name, setName] = useState('')
+  const [role, setRole] = useState('wallet')
+  const [busy, setBusy] = useState(false)
+  const [msg, setMsg] = useState<{ bad: boolean; text: string } | null>(null)
+  const [removing, setRemoving] = useState<Person | null>(null)
+  const address = email.trim().toLowerCase()
+  const valid = /^[^\s@]+@[^\s@]+\.[^\s@]+$/.test(address)
+  const problem = (e: unknown) => setMsg({ bad: true, text: e instanceof Error ? e.message : String(e) })
+
+  async function add(e: React.FormEvent) {
+    e.preventDefault()
+    if (!valid || busy) return
+    setBusy(true); setMsg(null)
+    try {
+      const r = await api<{ mailed: boolean }>('/api/wallet/team', { email: address, name, role })
+      setMsg({ bad: false, text: r.mailed ? `${address} is added and has the invite email.` : `${address} is added, but the invite email did not go. Tell them to sign in with Google.` })
+      setEmail(''); setName('')
+      await load()
+    } catch (err) { problem(err) } finally { setBusy(false) }
+  }
+  async function remove() {
+    setBusy(true); setMsg(null)
+    try {
+      await api('/api/wallet/team', { email: removing!.email }, 'DELETE')
+      setMsg({ bad: false, text: `${removing!.email} no longer has access.` })
+      await load()
+    } catch (err) { problem(err) } finally { setBusy(false); setRemoving(null) }
+  }
+  const mayRemove = (p: Person) => p.email !== me.email && (me.role === 'admin' || p.role === 'wallet')
+  return (
+    <>
+      <section className="wl-panel" style={{ display: 'flex', flexDirection: 'column', gap: 14 }}>
+        <h2 className="pt">Add a person</h2>
+        <form onSubmit={add} style={{ display: 'flex', flexWrap: 'wrap', gap: 12, alignItems: 'flex-end' }}>
+          <label className="wl-field" style={{ flex: '2 1 240px' }}><span className="wl-lbl">Work email</span><input className="wl-fld" type="email" value={email} onChange={e => setEmail(e.target.value)} placeholder="name@saadaa.in" autoComplete="off" /></label>
+          <label className="wl-field" style={{ flex: '1 1 180px' }}><span className="wl-lbl">Name · optional</span><input className="wl-fld" value={name} onChange={e => setName(e.target.value)} autoComplete="off" /></label>
+          {me.role === 'admin' && <label className="wl-field" style={{ flex: '1 1 180px' }}><span className="wl-lbl">Role</span><select className="wl-fld" value={role} onChange={e => setRole(e.target.value)}>{Object.entries(ROLE_NAME).map(([k, v]) => <option key={k} value={k}>{v}</option>)}</select></label>}
+          <button type="submit" className="wl-btn y big" disabled={!valid || busy}>{busy && !removing ? 'Adding…' : 'Add'}</button>
+        </form>
+        {address && !valid && <span className="hint">Type the full email address.</span>}
+        {msg && <span className={msg.bad ? 'err' : 'hint'} role="status">{msg.text}</span>}
+      </section>
+      {error ? <Failed error={error} retry={load} /> : !data ? <div className="wl-skel" /> : <section className="wl-panel">
+        <h2 className="pt" style={{ marginBottom: 4 }}>Store credit team</h2>
+        {data.members.length ? data.members.map(p => (
+          <div key={p.email} style={{ display: 'flex', alignItems: 'center', gap: 12, padding: '13px 0', borderTop: '1px solid var(--k-line-4)' }}>
+            <span className="wl-who" style={{ flex: 1 }}><b>{p.name}{p.email === me.email ? ' (you)' : ''}</b><small>{[p.email, `${ROLE_NAME[p.role] ?? p.role}: ${ROLE_CAN[p.role] ?? ''}`, p.status === 'deactivated' && 'Deactivated'].filter(Boolean).join(' · ')}</small></span>
+            {mayRemove(p) && <button type="button" className="wl-btn" onClick={() => setRemoving(p)} disabled={busy}>Remove</button>}
+          </div>
+        )) : <p className="wl-empty">No store credit team yet. Add the first person above.</p>}
+      </section>}
+      {removing && <Confirm title={`Remove ${removing.name}?`} text={`${removing.email} loses access to Wallet. Lines they made stay in the ledger.`}
+        yes="Yes, remove" busyText="Removing…" busy={busy} onYes={remove} onNo={() => setRemoving(null)} />}
+    </>
   )
 }
 

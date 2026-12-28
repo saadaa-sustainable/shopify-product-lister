@@ -6,13 +6,14 @@ import { listerDbEnabled } from '@/lib/lister-db'
 import {
   accountsFor, customerCard, getAccount, getCustomer, getLine, KeyReused, listAccounts, later, listLines, overview, postLine, recordedLine, resendLine, searchCustomers, syncAccount,
 } from '@/lib/wallet'
-import { checkAdjust, KIND_LABEL, lineCode } from '@/lib/wallet-rules'
+import { canUseWallet, checkAdjust, isWalletManager, KIND_LABEL, lineCode, maySendAgain } from '@/lib/wallet-rules'
 
 export const runtime = 'nodejs'
 export const maxDuration = 60
 export const dynamic = 'force-dynamic'
 
-/** Wallet page data (lib/wallet), admins only.
+/** Wallet page data (lib/wallet): admins and the store credit roles, each add or deduct capped by role
+ *  (lib/wallet-rules WALLET_LIMIT).
  *  GET ?view=overview | accounts (&q &filter=expiring &page) | lines (&customer &direction &source &status &batch &page)
  *      | customer (&id) | line (&id) | search (&q: live Shopify customer search)
  *  POST { action: 'adjust', customerId, key, direction, kind, amount, reason, orderRef?, teamNote?, expiresOn?, confirm: true }
@@ -22,7 +23,7 @@ export const dynamic = 'force-dynamic'
 async function admin(needsDb = true) {
   const user = await getSessionUser()
   if (!user) return { res: NextResponse.json({ error: 'Unauthorized' }, { status: 401 }) }
-  if (user.role !== 'admin') return { res: NextResponse.json({ error: 'Forbidden' }, { status: 403 }) }
+  if (!canUseWallet(user.role)) return { res: NextResponse.json({ error: 'Forbidden' }, { status: 403 }) }
   if (needsDb && !listerDbEnabled()) return { res: NextResponse.json({ error: 'The Lister database is not configured' }, { status: 503 }) }
   return { user }
 }
@@ -82,6 +83,9 @@ export async function POST(req: NextRequest) {
   const client = clientFromEnv()
   try {
     if (body.action === 'resend') {
+      if (!isWalletManager(user.role) && !maySendAgain(user.role, user.email, (await getLine(Number(body.id)))?.actor)) {
+        return err('You can only send again a line you created. Ask a store credit lead or an admin.', 403)
+      }
       const line = await resendLine(client, Number(body.id))
       await logChange(user.name, user.role, 'Wallet line sent again', `${lineCode(line.id)} ${line.status}`, { entryType: 'Change', db: { after: { id: line.id, status: line.status } } })
       return NextResponse.json({ line })
@@ -99,7 +103,7 @@ export async function POST(req: NextRequest) {
     if (!/^[\w:-]{8,80}$/.test(key)) return err('Missing request key', 400)
     if (body.confirm !== true) return err('Adding or deducting store credit needs confirming', 400)
     // A retry of a recorded request answers with that line before any balance check (its own deduct would fail it).
-    const asked = checkAdjust(body, null, '') // no "after today" check: a retry after midnight repeats yesterday's date
+    const asked = checkAdjust(body, null, '', user.role) // no "after today" check: a retry after midnight repeats yesterday's date
     if ('error' in asked) return err(asked.error, 400)
     const had = await recordedLine(key, { ...asked.value, customerGid: id })
     if (had) return NextResponse.json({ line: had, account: null, repeated: true }, { status: had.status === 'failed' ? 422 : 200 })
@@ -108,7 +112,7 @@ export async function POST(req: NextRequest) {
     if (!customer) return err('No such Shopify customer', 404)
     const t1 = Date.now()
     const live = customerCard(customer).balance
-    const v = checkAdjust(body, live)
+    const v = checkAdjust(body, live, undefined, user.role)
     if ('error' in v) return err(v.error, 400)
     const r = await postLine(client, { ...v.value, customer, key, actor: user.email, source: 'lister', defer: true })
     const t2 = Date.now()

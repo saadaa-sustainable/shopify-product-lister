@@ -2,15 +2,15 @@ import { NextRequest, NextResponse } from 'next/server'
 import { getSessionUser, type UserRole } from '@/lib/auth'
 import { memberView } from '@/lib/member-view'
 import {
-  getAuthUsers, addAuthUser, removeAuthUser, updateAuthUserRole, updateAuthUserName,
+  getAuthUsers, updateAuthUserRole, updateAuthUserName,
   updateAuthUserNotes, updateAuthUserStatus, type MemberStatus,
 } from '@/lib/user-store'
-import { sendEmail, sendInvite } from '@/lib/email'
+import { inviteMember, removeMember } from '@/lib/member-actions'
 import { logChange } from '@/lib/change-log'
 
 export const runtime = 'nodejs'
 
-const ROLES: UserRole[] = ['admin', 'uploader', 'graphic']
+const ROLES: UserRole[] = ['admin', 'uploader', 'graphic', 'wallet', 'wallet_lead']
 const EMAIL = /^[^\s@]+@[^\s@]+\.[^\s@]+$/
 
 async function requireAdmin() {
@@ -18,7 +18,6 @@ async function requireAdmin() {
   return user && user.role === 'admin' ? user : null
 }
 const forbidden = () => NextResponse.json({ error: 'Forbidden' }, { status: 403 })
-const when = () => new Date().toLocaleString('en-IN', { timeZone: 'Asia/Kolkata' })
 
 export async function GET() {
   if (!await requireAdmin()) return forbidden()
@@ -49,17 +48,7 @@ export async function POST(req: NextRequest) {
     return NextResponse.json({ error: 'That address is already on the team' }, { status: 409 })
   }
 
-  await addAuthUser({ email, name, role, invitedBy: caller.email, notes: String(b.notes ?? '').trim(), status })
-  void logChange(caller.name, caller.role, 'Member invited', `${name} (${email}) as ${role}${status === 'deactivated' ? ' · deactivated' : ''}`,
-    { history: { area: 'users', subjectId: email, subject: name } })
-
-  const mailed = status === 'active'
-    ? await sendInvite({ to: email, name, role, invitedBy: caller.name, loginUrl: `${req.nextUrl.origin}/login` })
-    : false
-  void sendEmail(`New team member: ${name}`, 'New team member', [
-    { label: 'Name', value: name }, { label: 'Email', value: email }, { label: 'Role', value: role },
-    { label: 'Invited by', value: caller.name }, { label: 'Time', value: when() },
-  ])
+  const mailed = await inviteMember(caller, { email, name, role, status, notes: String(b.notes ?? '').trim() }, req.nextUrl.origin)
   return NextResponse.json({ ok: true, mailed })
 }
 
@@ -107,7 +96,8 @@ export async function PATCH(req: NextRequest) {
   return NextResponse.json({ ok: true, changes })
 }
 
-/** Remove a member. Their next request fails at the proxy; nothing else to revoke. */
+/** Remove a member. getSessionUser stops knowing them (within ~3 min on other server instances). The proxy only
+ *  checks the cookie's signature, so a route that never calls getSessionUser stays reachable until it expires. */
 export async function DELETE(req: NextRequest) {
   const caller = await requireAdmin()
   if (!caller) return forbidden()
@@ -124,12 +114,6 @@ export async function DELETE(req: NextRequest) {
     return NextResponse.json({ error: 'That is the last active admin' }, { status: 400 })
   }
 
-  await removeAuthUser(email)
-  void logChange(caller.name, caller.role, 'Member removed', `${member.name} (${email})`,
-    { history: { area: 'users', subjectId: email, subject: member.name } })
-  void sendEmail(`Team member removed: ${member.name}`, 'Team member removed', [
-    { label: 'Name', value: member.name }, { label: 'Email', value: email }, { label: 'Role', value: member.role },
-    { label: 'Removed by', value: caller.name }, { label: 'Time', value: when() },
-  ])
+  await removeMember(caller, member)
   return NextResponse.json({ ok: true })
 }

@@ -30,6 +30,56 @@ export const NEEDS_ORDER: ReadonlySet<ListerKind> = new Set(['refund', 'refund_r
 
 /** One line can move at most this much (a typo guard: ₹50,000 is ~25 orders). */
 export const MAX_LINE = 50_000
+
+// ── Who may do what (roles wallet = "Store credit", wallet_lead = "Store credit lead") ─────────────
+
+/** The most one credit or deduct (form or sheet row) may move, by role. A role not listed moves nothing. */
+export const WALLET_LIMIT: Record<string, number> = { admin: MAX_LINE, wallet_lead: 2_000, wallet: 500 }
+export const walletLimit = (role: string) => WALLET_LIMIT[role] ?? 0
+export function limitError(role: string, amount: number): string | null {
+  const max = walletLimit(role)
+  if (amount <= max) return null
+  if (role === 'admin') return `One line can move at most ₹${max.toLocaleString('en-IN')}`
+  return `Above your limit of ₹${max.toLocaleString('en-IN')}. Ask ${role === 'wallet' ? 'a store credit lead or an admin' : 'an admin'} to give it.`
+}
+
+export const STORE_CREDIT_ROLES = ['wallet', 'wallet_lead']
+export const canUseWallet = (role: string) => role === 'admin' || STORE_CREDIT_ROLES.includes(role)
+/** Bulk sheets and the Team tab. */
+export const isWalletManager = (role: string) => role === 'admin' || role === 'wallet_lead'
+/** "Send again" on a line: a team member only on one they created. */
+export const maySendAgain = (role: string, email: string, actor: string | null | undefined) =>
+  isWalletManager(role) || (role === 'wallet' && !!actor && actor === email)
+
+/** The proxy's allow list. A store credit role opens Wallet and sign-out, nothing else, so a page or API added
+ *  later is closed to it. Sign-in routes and /brand are public in the proxy, _next is outside its matcher. */
+export function pathOpenToRole(role: string, pathname: string): boolean {
+  if (!STORE_CREDIT_ROLES.includes(role)) return true // the other roles keep their own route rules
+  return pathname === '/api/auth/logout' || ['/wallet', '/api/wallet'].some(p => pathname === p || pathname.startsWith(`${p}/`))
+}
+
+// ── Store credit team (Wallet → Team) ──
+
+export interface TeamPerson { email: string; role: string; status?: string }
+
+/** Why the caller may not add `role` for an address (existing = its member today), or null. */
+export function teamAddError(callerRole: string, role: string, existing?: TeamPerson): string | null {
+  if (!isWalletManager(callerRole)) return 'Only a store credit lead or an admin can add people'
+  if (!STORE_CREDIT_ROLES.includes(role) || (role === 'wallet_lead' && callerRole !== 'admin')) {
+    return callerRole === 'admin' ? 'Choose Store credit or Store credit lead' : 'You can only add the Store credit role'
+  }
+  if (!existing) return null
+  if (!STORE_CREDIT_ROLES.includes(existing.role)) return `That address already belongs to a member with the ${existing.role[0]?.toUpperCase()}${existing.role.slice(1)} role. An admin can change it in the User Panel.`
+  return existing.status === 'deactivated' ? 'That person is deactivated. An admin can reactivate them in the User Panel.' : 'That address is already on the team'
+}
+
+/** Why the caller may not remove this member from the store credit team, or null. */
+export function teamRemoveError(caller: TeamPerson, member: TeamPerson): string | null {
+  if (!isWalletManager(caller.role)) return 'Only a store credit lead or an admin can remove people'
+  if (caller.email === member.email) return 'You cannot remove yourself'
+  if (caller.role === 'admin') return STORE_CREDIT_ROLES.includes(member.role) ? null : 'Remove other roles in the User Panel'
+  return member.role === 'wallet' ? null : 'You can only remove people with the Store credit role'
+}
 /** A bulk sheet holds at most this many rows. */
 export const MAX_ROWS = 2_00_000 // above JOB_MIN_ROWS (lib/wallet-job) a sheet runs as a Shopify bulk job
 
@@ -78,7 +128,7 @@ export const normOrder = (s: unknown) => {
 }
 
 /** Checks one add or deduct (form or sheet row). balance = the live Shopify balance, for the deduct cap. */
-export function checkAdjust(raw: Record<string, unknown>, balance: number | null, today = todayIST()): { value: AdjustInput } | { error: string } {
+export function checkAdjust(raw: Record<string, unknown>, balance: number | null, today = todayIST(), role = 'admin'): { value: AdjustInput } | { error: string } {
   const direction = raw.direction === 'debit' ? 'debit' : raw.direction === 'credit' ? 'credit' : null
   if (!direction) return { error: 'Choose add or deduct' }
   const kinds = direction === 'credit' ? CREDIT_KINDS : DEBIT_KINDS
@@ -87,7 +137,8 @@ export function checkAdjust(raw: Record<string, unknown>, balance: number | null
   const amount = parseAmount(raw.amount)
   if (amount === null && /^[^-]*[1-9]/.test(String(raw.amount ?? ''))) return { error: 'Amount must look like 500 or 500.50' }
   if (amount === null || !(amount > 0)) return { error: 'Amount must be more than ₹0' }
-  if (amount > MAX_LINE) return { error: `One line can move at most ₹${MAX_LINE.toLocaleString('en-IN')}` }
+  const over = limitError(role, amount)
+  if (over) return { error: over }
   if (direction === 'debit' && balance != null && amount > balance) return { error: `Deduct is more than the balance (₹${balance.toLocaleString('en-IN')})` }
   const reason = String(raw.reason ?? '').trim()
   if (reason.length < 3) return { error: 'Reason is required' }
@@ -158,7 +209,7 @@ export interface SheetRow {
 }
 
 /** Reads a sheet into rows with a check each. Customers are matched later, row by row, when the sheet runs. */
-export function checkSheet(text: string, today = todayIST()): { rows: SheetRow[] } | { error: string } {
+export function checkSheet(text: string, today = todayIST(), role = 'admin'): { rows: SheetRow[] } | { error: string } {
   const all = parseCsv(text)
   if (!all.length) return { error: 'The sheet is empty' }
   const head = all[0].map(h => h.trim().toLowerCase())
@@ -185,7 +236,7 @@ export function checkSheet(text: string, today = todayIST()): { rows: SheetRow[]
     const r = checkAdjust({
       direction, kind: direction === 'credit' ? (raw.order ? 'refund' : 'goodwill') : (raw.order ? 'refund_reversal' : 'correction'),
       amount: raw.amount, reason: raw.reason, orderRef: raw.order, expiresOn: raw.expires_on,
-    }, null, today)
+    }, null, today, role)
     if ('error' in r) return bad(r.error.replace('Expiry must be after today', 'Expiry date is in the past'))
     // the same customer + amount + direction twice in one sheet is almost always a paste mistake
     const dup = `${who.value}|${direction}|${r.value.amount}`
