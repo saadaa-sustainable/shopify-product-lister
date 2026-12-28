@@ -2,6 +2,8 @@
 // Requires GOOGLE_APPS_SCRIPT_EMAIL_URL env var — silently skips if not set.
 // Deploy scripts/send-email.gs as a Web App (Execute as: Me, Access: Anyone).
 
+import { escapeHtml } from './safe-text'
+
 const TO = 'website@saadaa.in'
 
 function template(title: string, rows: { label: string; value: string }[], extra?: string): string {
@@ -75,16 +77,17 @@ export async function sendEmail(
  *  went to — there is no password to hand over. Resolves false when mail is not configured or
  *  the send failed, so the caller can tell the admin instead of pretending it went. */
 export async function sendInvite(opts: { to: string; name: string; role: string; invitedBy: string; loginUrl: string }): Promise<boolean> {
+  const [to, loginUrl] = [escapeHtml(opts.to), escapeHtml(opts.loginUrl)]
   return sendEmail(
     `You've been added to Saadaa Lister`,
-    `Welcome, ${opts.name}`,
+    `Welcome, ${escapeHtml(opts.name)}`,
     [
-      { label: 'Signed-in as', value: opts.to },
-      { label: 'Role',         value: opts.role },
-      { label: 'Invited by',   value: opts.invitedBy },
+      { label: 'Signed-in as', value: to },
+      { label: 'Role',         value: escapeHtml(opts.role) },
+      { label: 'Invited by',   value: escapeHtml(opts.invitedBy) },
     ],
-    `Open <a href="${opts.loginUrl}" style="color:#6366f1;font-weight:600">${opts.loginUrl}</a> and choose
-     <strong>Sign in with Google</strong> using <strong>${opts.to}</strong>. No password is needed — access is tied to that Google account.`,
+    `Open <a href="${loginUrl}" style="color:#6366f1;font-weight:600">${loginUrl}</a> and choose
+     <strong>Sign in with Google</strong> using <strong>${to}</strong>. No password is needed — access is tied to that Google account.`,
     opts.to,
   )
 }

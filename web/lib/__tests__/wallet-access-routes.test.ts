@@ -59,16 +59,16 @@ describe('/api/wallet', () => {
   })
   it('a team member sends again only their own line', async () => {
     as('wallet')
-    jest.mocked(getLine).mockResolvedValueOnce({ actor: 'other@saadaa.in' } as never)
+    jest.mocked(getLine).mockResolvedValueOnce({ actor: 'other@saadaa.in', amount: 100 } as never)
     expect((await walletPost(req('/api/wallet', { action: 'resend', id: 7 }))).status).toBe(403)
     expect(resendLine).not.toHaveBeenCalled()
-    jest.mocked(getLine).mockResolvedValueOnce({ actor: 'wallet@saadaa.in' } as never)
+    jest.mocked(getLine).mockResolvedValueOnce({ actor: 'wallet@saadaa.in', amount: 100 } as never)
     expect((await walletPost(req('/api/wallet', { action: 'resend', id: 7 }))).status).toBe(200)
   })
   it('a lead sends again any line', async () => {
     as('wallet_lead')
+    jest.mocked(getLine).mockResolvedValueOnce({ actor: 'other@saadaa.in', amount: 2000 } as never)
     expect((await walletPost(req('/api/wallet', { action: 'resend', id: 7 }))).status).toBe(200)
-    expect(getLine).not.toHaveBeenCalled()
   })
 })
 

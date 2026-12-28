@@ -1,5 +1,6 @@
 import { after } from 'next/server'
 import { sendEmail } from '@/lib/email'
+import { sheetText } from '@/lib/safe-text'
 import type { HistoryArea, HistoryImageChange } from '@/lib/lister-history'
 
 // Append change rows to Google Sheet tabs (non-blocking, fire-and-forget).
@@ -62,7 +63,7 @@ async function appendRow(sheets: any, sheetId: string, tab: string, values: stri
     spreadsheetId: sheetId,
     range: `${tab}!A:F`,
     valueInputOption: 'USER_ENTERED',
-    requestBody: { values: [values] },
+    requestBody: { values: [values.map(sheetText)] }, // names and reasons are typed by people: never a formula
   })
 }
 

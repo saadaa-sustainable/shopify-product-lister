@@ -6,16 +6,21 @@ import {
   updateAuthUserNotes, updateAuthUserStatus, type MemberStatus,
 } from '@/lib/user-store'
 import { inviteMember, removeMember } from '@/lib/member-actions'
+import { isName, isPlainEmail, NAME_ERROR } from '@/lib/safe-text'
 import { logChange } from '@/lib/change-log'
 
 export const runtime = 'nodejs'
 
 const ROLES: UserRole[] = ['admin', 'uploader', 'graphic', 'wallet', 'wallet_lead']
-const EMAIL = /^[^\s@]+@[^\s@]+\.[^\s@]+$/
 
 async function requireAdmin() {
   const user = await getSessionUser()
   return user && user.role === 'admin' ? user : null
+}
+/** Counts people, not rows: an address can sit on the sheet twice. */
+function isLastAdmin(all: { email: string; role: string; status: string }[], email: string) {
+  return all.some(u => u.email === email && u.role === 'admin')
+    && new Set(all.filter(u => u.role === 'admin' && u.status === 'active').map(u => u.email)).size <= 1
 }
 const forbidden = () => NextResponse.json({ error: 'Forbidden' }, { status: 403 })
 
@@ -36,8 +41,9 @@ export async function POST(req: NextRequest) {
   const name = String(b.name ?? '').trim()
   const role = String(b.role ?? '') as UserRole
   const status: MemberStatus = b.status === 'deactivated' ? 'deactivated' : 'active'
-  if (!EMAIL.test(email)) return NextResponse.json({ error: 'Enter a valid email address' }, { status: 400 })
+  if (!isPlainEmail(email)) return NextResponse.json({ error: 'Enter a valid email address' }, { status: 400 })
   if (!name) return NextResponse.json({ error: 'Name is required' }, { status: 400 })
+  if (!isName(name)) return NextResponse.json({ error: NAME_ERROR }, { status: 400 })
   if (!ROLES.includes(role)) return NextResponse.json({ error: 'Choose a role' }, { status: 400 })
 
   const allowed = process.env.GOOGLE_OAUTH_ALLOWED_DOMAIN
@@ -66,25 +72,31 @@ export async function PATCH(req: NextRequest) {
   if (!member) return NextResponse.json({ error: 'Member not found' }, { status: 404 })
   if (!reason) return NextResponse.json({ error: 'Give a reason for this change — it goes in the audit log' }, { status: 400 })
 
+  // before any write, so a refused name leaves nothing half changed
+  if (b.name !== undefined && String(b.name).trim() !== member.name) {
+    const name = String(b.name).trim()
+    if (!name) return NextResponse.json({ error: 'Name is required' }, { status: 400 })
+    if (!isName(name)) return NextResponse.json({ error: NAME_ERROR }, { status: 400 })
+  }
+
   const changes: string[] = []
-  const admins = all.filter(u => u.role === 'admin' && u.status === 'active').length
+  const lastAdmin = isLastAdmin(all, email)
 
   if (b.role !== undefined && b.role !== member.role) {
     const role = String(b.role) as UserRole
     if (!ROLES.includes(role)) return NextResponse.json({ error: 'Invalid role' }, { status: 400 })
     if (email === caller.email) return NextResponse.json({ error: 'You cannot change your own role' }, { status: 400 })
-    if (member.role === 'admin' && admins <= 1) return NextResponse.json({ error: 'That is the last active admin — promote someone else first' }, { status: 400 })
+    if (lastAdmin) return NextResponse.json({ error: 'That is the last active admin — promote someone else first' }, { status: 400 })
     await updateAuthUserRole(email, role); changes.push(`role ${member.role} → ${role}`)
   }
   if (b.status !== undefined && b.status !== member.status) {
     const status: MemberStatus = b.status === 'deactivated' ? 'deactivated' : 'active'
     if (email === caller.email && status === 'deactivated') return NextResponse.json({ error: 'You cannot deactivate yourself' }, { status: 400 })
-    if (member.role === 'admin' && status === 'deactivated' && admins <= 1) return NextResponse.json({ error: 'That is the last active admin' }, { status: 400 })
+    if (status === 'deactivated' && lastAdmin) return NextResponse.json({ error: 'That is the last active admin' }, { status: 400 })
     await updateAuthUserStatus(email, status); changes.push(status)
   }
   if (b.name !== undefined && String(b.name).trim() !== member.name) {
     const name = String(b.name).trim()
-    if (!name) return NextResponse.json({ error: 'Name is required' }, { status: 400 })
     await updateAuthUserName(email, name); changes.push(`renamed to ${name}`)
   }
   if (b.notes !== undefined && String(b.notes).trim() !== member.notes) {
@@ -110,7 +122,7 @@ export async function DELETE(req: NextRequest) {
   const all = await getAuthUsers()
   const member = all.find(u => u.email === email)
   if (!member) return NextResponse.json({ error: 'Member not found' }, { status: 404 })
-  if (member.role === 'admin' && all.filter(u => u.role === 'admin' && u.status === 'active').length <= 1) {
+  if (isLastAdmin(all, email)) {
     return NextResponse.json({ error: 'That is the last active admin' }, { status: 400 })
   }
 

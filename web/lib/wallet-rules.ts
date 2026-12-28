@@ -77,6 +77,8 @@ export function teamAddError(callerRole: string, role: string, existing?: TeamPe
 export function teamRemoveError(caller: TeamPerson, member: TeamPerson): string | null {
   if (!isWalletManager(caller.role)) return 'Only a store credit lead or an admin can remove people'
   if (caller.email === member.email) return 'You cannot remove yourself'
+  // removing and adding again would undo an admin's deactivation
+  if (caller.role !== 'admin' && member.status === 'deactivated') return 'This person is deactivated. Ask an admin.'
   if (caller.role === 'admin') return STORE_CREDIT_ROLES.includes(member.role) ? null : 'Remove other roles in the User Panel'
   return member.role === 'wallet' ? null : 'You can only remove people with the Store credit role'
 }

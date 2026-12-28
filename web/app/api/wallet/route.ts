@@ -6,7 +6,7 @@ import { listerDbEnabled } from '@/lib/lister-db'
 import {
   accountsFor, customerCard, getAccount, getCustomer, getLine, KeyReused, listAccounts, later, listLines, overview, postLine, recordedLine, resendLine, searchCustomers, syncAccount,
 } from '@/lib/wallet'
-import { canUseWallet, checkAdjust, isWalletManager, KIND_LABEL, lineCode, maySendAgain } from '@/lib/wallet-rules'
+import { canUseWallet, checkAdjust, KIND_LABEL, limitError, lineCode, maySendAgain } from '@/lib/wallet-rules'
 
 export const runtime = 'nodejs'
 export const maxDuration = 60
@@ -83,8 +83,12 @@ export async function POST(req: NextRequest) {
   const client = clientFromEnv()
   try {
     if (body.action === 'resend') {
-      if (!isWalletManager(user.role) && !maySendAgain(user.role, user.email, (await getLine(Number(body.id)))?.actor)) {
-        return err('You can only send again a line you created. Ask a store credit lead or an admin.', 403)
+      if (user.role !== 'admin') {
+        const old = await getLine(Number(body.id))
+        if (!old) return err('No such line', 404)
+        if (!maySendAgain(user.role, user.email, old.actor)) return err('You can only send again a line you created. Ask a store credit lead or an admin.', 403)
+        const over = limitError(user.role, Number(old.amount)) // sending moves the money, so today's limit applies
+        if (over) return err(over, 403)
       }
       const line = await resendLine(client, Number(body.id))
       await logChange(user.name, user.role, 'Wallet line sent again', `${lineCode(line.id)} ${line.status}`, { entryType: 'Change', db: { after: { id: line.id, status: line.status } } })

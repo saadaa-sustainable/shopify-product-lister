@@ -76,7 +76,7 @@ const tabsFor = (role: string) => TABS.filter(t => isWalletManager(role) || (t.i
 /** Send again shows only where the server would allow it. */
 function useMaySend() {
   const me = useWalletMe()
-  return (l: Line) => canSendAgain(l) && maySendAgain(me.role, me.email, l.actor)
+  return (l: Line) => canSendAgain(l) && maySendAgain(me.role, me.email, l.actor) && !limitError(me.role, l.amount)
 }
 
 type Go = (to: { tab?: string; customer?: string; line?: number }, push?: boolean) => void
@@ -986,7 +986,7 @@ function Team() {
       await load()
     } catch (err) { problem(err) } finally { setBusy(false); setRemoving(null) }
   }
-  const mayRemove = (p: Person) => p.email !== me.email && (me.role === 'admin' || p.role === 'wallet')
+  const mayRemove = (p: Person) => p.email !== me.email && (me.role === 'admin' || (p.role === 'wallet' && p.status !== 'deactivated'))
   return (
     <>
       <section className="wl-panel" style={{ display: 'flex', flexDirection: 'column', gap: 14 }}>
