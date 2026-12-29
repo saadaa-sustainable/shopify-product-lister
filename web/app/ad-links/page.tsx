@@ -20,9 +20,9 @@ const query = (p: Picked) => new URLSearchParams(Object.entries(p).filter((e): e
 
 const STATE: Record<LinkCheck['state'], { tone: StatusTone; text: string }> = {
   ready: { tone: 'ok', text: 'Short link works' },
-  missing: { tone: 'warn', text: 'No short link yet. This full link opens the same thing.' },
-  different: { tone: 'warn', text: 'The short link still opens the older page. Use this full link.' },
-  unknown: { tone: 'muted', text: 'Could not check the short link. This full link works.' },
+  missing: { tone: 'warn', text: 'Not live yet. Copy the full link until it is.' },
+  different: { tone: 'warn', text: 'Opens an older page. Copy the full link until it is fixed.' },
+  unknown: { tone: 'muted', text: 'Could not check. The full link works.' },
 }
 
 /** Everything someone may type: colours, styles, categories, and the styles the page has no row for. */
@@ -98,7 +98,11 @@ export default function AdLinksPage() {
   }, [link, categories])
 
   const now = check?.path === link.path ? check : null
-  const url = STORE_URL + (now?.state === 'ready' ? link.path : link.target)
+  // The address for the ad is always the short one. Until Shopify has it, Copy and Open use the full address, which works today.
+  const short = STORE_URL + link.path
+  const full = STORE_URL + link.target
+  const works = now?.state === 'ready'
+  const url = works ? short : full
   const message = note?.path === link.path ? note.text : ''
 
   async function copy() {
@@ -164,9 +168,10 @@ export default function AdLinksPage() {
               {photo && <img src={photo} alt="" width={84} height={112} className="hidden h-28 w-[84px] shrink-0 rounded-[12px] object-cover sm:block" />}
               <div className="flex min-w-0 flex-1 flex-col gap-3">
                 <p className="m-0 text-[15px] leading-snug">{opens}</p>
-                <p className="m-0 rounded-[12px] border border-[var(--k-line-2)] bg-[var(--k-chip-bg)] px-3 py-2.5 text-[13px] leading-relaxed [font-family:var(--k-mono)] [overflow-wrap:anywhere]" data-link>{now ? url : 'Checking the link…'}</p>
+                <p className="m-0 rounded-[12px] border border-[var(--k-line-2)] bg-[var(--k-chip-bg)] px-3 py-2.5 text-[13px] leading-relaxed [font-family:var(--k-mono)] [overflow-wrap:anywhere]" data-link>{short}</p>
+                {now && !works && <p className="k-ps m-0 [overflow-wrap:anywhere]">Full link, works now: <span className="[font-family:var(--k-mono)] text-[12px]" data-full>{full}</span></p>}
                 <div className="flex flex-wrap items-center gap-x-4 gap-y-2">
-                  <button className="k-btn k-btn--y" type="button" disabled={!now} onClick={copy}>{copied === url ? <Check size={14} aria-hidden="true" /> : <Copy size={14} aria-hidden="true" />}{copied === url ? 'Copied' : 'Copy link'}</button>
+                  <button className="k-btn k-btn--y" type="button" disabled={!now} onClick={copy}>{copied === url ? <Check size={14} aria-hidden="true" /> : <Copy size={14} aria-hidden="true" />}{copied === url ? 'Copied' : works ? 'Copy link' : 'Copy full link'}</button>
                   {now ? <a className="k-btn" href={url} target="_blank" rel="noreferrer">Open <ExternalLink size={13} aria-hidden="true" /></a> : <button className="k-btn" type="button" disabled>Open</button>}
                   {now?.state === 'missing' && !message && <button className="k-btn" type="button" disabled={making} onClick={make}>{making ? 'Making…' : 'Make short link'}</button>}
                   {now && <Status tone={STATE[now.state].tone}>{STATE[now.state].text}</Status>}
