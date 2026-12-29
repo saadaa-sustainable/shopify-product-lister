@@ -1,6 +1,6 @@
 import 'server-only'
 
-import { buildCategory, parsePageConfig, STORE_URL, visitsQuery, type AdCategory, type AdColour, type AdLink, type StoreProduct } from './ad-links'
+import { buildCategory, missingStyles, parsePageConfig, STORE_URL, visitsQuery, type AdCategory, type AdColour, type AdLink, type MissingStyle, type StoreProduct } from './ad-links'
 import { clientFromEnv, ShopifyClient } from './shopify-client'
 import { STOREFRONT_TOKEN } from './subpage-snapshots'
 
@@ -13,14 +13,14 @@ const admin = () => {
 }
 
 const FIELDS = `id title handle productType tags totalInventory col: metafield(namespace: "custom", key: "product_variant_name") { value } featuredImage { url }
-  priceRange { minVariantPrice { amount } } variants(first: 30) { nodes { quantityAvailable selectedOptions { name value } } }`
+  priceRange { minVariantPrice { amount } } variants(first: 30) { nodes { sku quantityAvailable selectedOptions { name value } } }`
 
 interface Node {
   id: string; title: string; handle: string; productType: string; tags: string[]; totalInventory: number | null
   col: { value: string } | null
   featuredImage: { url: string } | null
   priceRange: { minVariantPrice: { amount: string } }
-  variants: { nodes: { quantityAvailable: number | null; selectedOptions: { name: string; value: string }[] }[] }
+  variants: { nodes: { sku: string | null; quantityAvailable: number | null; selectedOptions: { name: string; value: string }[] }[] }
 }
 type Page = { products: { pageInfo: { hasNextPage: boolean; endCursor: string }; nodes: Node[] } } | null
 
@@ -38,24 +38,30 @@ async function collectionProducts(handle: string): Promise<StoreProduct[]> {
     if (!page) throw new Error(`Shopify did not return the collection ${handle}.`)
     for (const n of page.products.nodes) {
       const sizes = n.variants.nodes.filter(v => (v.quantityAvailable ?? 0) > 0).map(v => v.selectedOptions.find(o => /size/i.test(o.name))?.value).filter((s): s is string => !!s)
-      out.push({ id: n.id, title: n.title, handle: n.handle, colour: n.col?.value, productType: n.productType, tags: n.tags, image: n.featuredImage?.url ?? null, price: Number(n.priceRange.minVariantPrice.amount), stock: sizes.length ? Math.max(0, n.totalInventory ?? 0) : 0, sizes: [...new Set(sizes)] })
+      out.push({ id: n.id, title: n.title, handle: n.handle, sku: n.variants.nodes[0]?.sku || undefined, colour: n.col?.value, productType: n.productType, tags: n.tags, image: n.featuredImage?.url ?? null, price: Number(n.priceRange.minVariantPrice.amount), stock: sizes.length ? Math.max(0, n.totalInventory ?? 0) : 0, sizes: [...new Set(sizes)] })
     }
     after = page.products.pageInfo.hasNextPage ? page.products.pageInfo.endCursor : null
   } while (after)
   return out
 }
 
-let memo: { at: number; data: Promise<AdCategory[]> } | null = null
+export interface Catalogue { categories: AdCategory[]; missing: MissingStyle[] }
+let memo: { at: number; data: Promise<Catalogue> } | null = null
 
-/** Categories, rows and colours of the live page. Kept for 10 minutes per server; `fresh` reads again. */
-export function loadCatalogue(fresh = false): Promise<AdCategory[]> {
+/** Categories, rows and colours of the live page, and the styles it leaves out. Kept for 10 minutes per server; `fresh` reads again. */
+export function loadCatalogue(fresh = false): Promise<Catalogue> {
   if (memo && !fresh && Date.now() - memo.at < TTL) return memo.data
   const data = (async () => {
     const r = await admin().graphql<{ themes: { nodes: { files: { nodes: { body: { content?: string } }[] } }[] } }>(
       `{ themes(first: 1, roles: [MAIN]) { nodes { files(filenames: ["sections/rfs-cro.liquid"], first: 1) { nodes { body { ... on OnlineStoreThemeFileBodyText { content } } } } } } }`)
     const cfg = parsePageConfig(r.themes.nodes[0]?.files.nodes[0]?.body.content ?? '')
     const jobs = [...cfg.cats.w.map(c => ['women', c] as const), ...cfg.cats.m.map(c => ['men', c] as const)]
-    return Promise.all(jobs.map(async ([gender, c]) => buildCategory(gender, c, await collectionProducts(c.coll))))
+    // The list of what is missing is extra: when it cannot be read, the links still work.
+    const [categories, all] = await Promise.all([
+      Promise.all(jobs.map(async ([gender, c]) => buildCategory(gender, c, await collectionProducts(c.coll)))),
+      collectionProducts('non-flash-sale').catch(e => { console.error('[ad-links] missing styles', e instanceof Error ? e.message : e); return [] }),
+    ])
+    return { categories, missing: missingStyles(all, categories) }
   })()
   memo = { at: Date.now(), data }
   data.catch(() => { memo = null })

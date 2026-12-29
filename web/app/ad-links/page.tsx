@@ -4,7 +4,7 @@ import { Fragment, useCallback, useEffect, useId, useMemo, useRef, useState, typ
 import { Check, ChevronDown, Copy, ExternalLink, RefreshCw } from 'lucide-react'
 import { IdChip, PageHero, Panel, Status, type StatusTone } from '@/components/kit'
 import Skeleton from '@/components/ui/Skeleton'
-import { buildLink, STORE_URL, type AdCategory, type AdColour, type Gender } from '@/lib/ad-links'
+import { buildLink, STORE_URL, type AdCategory, type AdColour, type AdRow, type Gender, type MissingStyle } from '@/lib/ad-links'
 import { cdnImg } from '@/lib/cdn'
 import { searchOptions } from '@/lib/ad-links-search'
 import { foldText } from '@/lib/search/fuzzy'
@@ -20,8 +20,9 @@ const colours = (n: number) => `${num.format(n)} ${n === 1 ? 'colour' : 'colours
 const idOf = (p: Picked) => [p.gender, p.cat, p.style, p.item].filter(Boolean).join('/')
 const query = (p: Picked) => new URLSearchParams(Object.entries(p).filter((e): e is [string, string] => !!e[1])).toString()
 const sizeText = (c: AdColour) => (c.sizes.length <= 2 ? `Only ${c.sizes.join(', ')} left` : `${c.sizes[0]} – ${c.sizes[c.sizes.length - 1]} · ${num.format(c.stock)} in stock`)
-/** How many lines a dropdown draws at once; typing narrows the rest. */
-const LIMIT = 60
+const codesOf = (r: AdRow) => [r.code, ...r.also].join(' ')
+/** How many lines a dropdown draws at once; typing narrows the rest. Above the number of codes (about 100), so no code is ever cut off. */
+const LIMIT = 250
 
 const STATE: Record<LinkCheck['state'], { tone: StatusTone; text: string }> = {
   ready: { tone: 'ok', text: 'Short link works' },
@@ -31,19 +32,19 @@ const STATE: Record<LinkCheck['state'], { tone: StatusTone; text: string }> = {
 }
 
 /** Product codes in the page's own order, then whole pages and categories, then the codes the page has no row for. */
-function codeOptions(categories: readonly AdCategory[]): Option[] {
+function codeOptions(categories: readonly AdCategory[], missing: readonly MissingStyle[]): Option[] {
   const rows = categories.flatMap(c => c.rows.map((r): Option => {
     const live = r.colours.filter(x => x.stock > 0)
     return {
-      id: idOf({ gender: c.gender, cat: c.slug, style: r.slug }), group: `${label(c.gender)} · ${c.name}`, code: r.code, title: r.title,
-      meta: colours(live.length), off: live.length ? undefined : 'Sold out: the page hides it', image: (live[0] ?? r.colours[0])?.image,
-      hay: foldText(`${r.code} ${label(c.gender)} ${r.title} ${c.name}`), key: foldText(r.code), pick: { gender: c.gender, cat: c.slug, style: r.slug },
+      id: idOf({ gender: c.gender, cat: c.slug, style: r.slug }), group: `${label(c.gender)} · ${c.name}`, code: r.code, title: `${label(c.gender)} ${r.title}`,
+      meta: colours(live.length) + (r.also.length ? ` · with ${r.also.join(', ')}` : ''), off: live.length ? undefined : 'Sold out: the page hides it', image: (live[0] ?? r.colours[0])?.image,
+      hay: foldText(`${codesOf(r)} ${label(c.gender)} ${r.title} ${c.name}`), key: foldText(codesOf(r)), pick: { gender: c.gender, cat: c.slug, style: r.slug },
     }
   }))
   const pages = (['women', 'men'] as const).map((g): Option => ({ id: g, group: 'Whole page or category', title: `${label(g)} page`, meta: 'Opens on the best-selling category', hay: foldText(`${label(g)} page whole`), pick: { gender: g } }))
   const cats = categories.map((c): Option => ({ id: idOf({ gender: c.gender, cat: c.slug }), group: 'Whole page or category', title: `${label(c.gender)} ${c.name}`, meta: `${c.rows.length} styles`, image: c.image, round: true, hay: foldText(`${label(c.gender)} ${c.name} category`), pick: { gender: c.gender, cat: c.slug } }))
-  const missing = categories.flatMap(c => c.missing.map((m): Option => ({ id: `none/${c.gender}/${m.code}`, group: 'No row on the page, so no link', code: m.code, title: m.title, off: `${colours(m.colours)}, not shown on the page`, hay: foldText(`${m.code} ${m.title} ${label(c.gender)}`), key: foldText(m.code) })))
-  return [...rows, ...pages, ...cats, ...missing]
+  const out = missing.map((m): Option => ({ id: `none/${m.code}`, group: 'Not on the page, so no link', code: m.code, title: m.title, off: `${colours(m.colours)}, the page does not show them`, image: m.image, hay: foldText(`${m.code} ${m.title}`), key: foldText(m.code) }))
+  return [...rows, ...pages, ...cats, ...out]
 }
 
 /** Products of what the first dropdown holds: one code, one category, one gender, or everything. */
@@ -53,7 +54,7 @@ function nameOptions(categories: readonly AdCategory[], pick: Picked | null): Op
   const out = list.flatMap(c => c.rows.filter(r => !one || r.slug === pick?.style).flatMap(r => r.colours.map((x): Option => ({
     id: idOf({ gender: c.gender, cat: c.slug, style: r.slug, item: x.slug }), group: one ? undefined : `${r.code} · ${label(c.gender)} ${r.title}`, title: x.name,
     meta: sizeText(x), warn: x.sizes.length <= 2, off: x.stock ? undefined : 'Sold out: the page hides it', image: x.image,
-    hay: foldText(`${x.name} ${r.code} ${label(c.gender)}`), key: foldText(r.code), pick: { gender: c.gender, cat: c.slug, style: r.slug, item: x.slug },
+    hay: foldText(`${x.name} ${codesOf(r)} ${label(c.gender)}`), key: foldText(codesOf(r)), pick: { gender: c.gender, cat: c.slug, style: r.slug, item: x.slug },
   }))))
   if (!one || !pick) return out
   return [{ id: idOf({ ...pick, item: undefined }), title: 'All colours of this style', meta: 'Its row comes first, best seller in front', hay: foldText('all colours style'), pick: { ...pick, item: undefined } }, ...out]
@@ -69,8 +70,8 @@ function Swatch({ src, round }: { src?: string | null; round?: boolean }) {
   )
 }
 
-/** Dropdown with a photo on every line and forgiving type-to-search. ↑ ↓ Enter Esc. */
-function PickList({ label: name, placeholder, options, value, onPick, action }: { label: string; placeholder: string; options: readonly Option[]; value: string; onPick: (o: Option) => void; action?: ReactNode }) {
+/** Dropdown with a photo on every line and forgiving type-to-search. ↑ ↓ Enter Esc. `rest`: searched when what was typed is not in `options`. */
+function PickList({ label: name, placeholder, options, rest, value, onPick, action }: { label: string; placeholder: string; options: readonly Option[]; rest?: readonly Option[]; value: string; onPick: (o: Option) => void; action?: ReactNode }) {
   const [open, setOpen] = useState(false)
   const [q, setQ] = useState('')
   const [active, setActive] = useState(0)
@@ -78,7 +79,10 @@ function PickList({ label: name, placeholder, options, value, onPick, action }: 
   const trigger = useRef<HTMLButtonElement>(null)
   const id = useId()
   const chosen = options.find(o => o.id === value)
-  const found = useMemo(() => searchOptions(options, q), [options, q])
+  const found = useMemo(() => {
+    const own = searchOptions(options, q)
+    return own.length || !rest ? own : searchOptions(rest, q)
+  }, [options, rest, q])
   const shown = found.slice(0, LIMIT)
 
   const shut = useCallback(() => { setOpen(false); setQ('') }, [])
@@ -162,6 +166,7 @@ function PickList({ label: name, placeholder, options, value, onPick, action }: 
 
 export default function AdLinksPage() {
   const [categories, setCategories] = useState<AdCategory[] | null>(null)
+  const [missing, setMissing] = useState<MissingStyle[]>([])
   const [error, setError] = useState('')
   const [refreshing, setRefreshing] = useState(false)
   const [pick, setPick] = useState<Picked | null>(null)
@@ -174,9 +179,9 @@ export default function AdLinksPage() {
     setRefreshing(true)
     try {
       const r = await fetch(`/api/ad-links${fresh ? '?fresh=1' : ''}`, { cache: 'no-store' })
-      const j = await r.json() as { categories?: AdCategory[]; error?: string }
+      const j = await r.json() as { categories?: AdCategory[]; missing?: MissingStyle[]; error?: string }
       if (!r.ok || !j.categories) throw new Error(j.error)
-      setCategories(j.categories); setError('')
+      setCategories(j.categories); setMissing(j.missing ?? []); setError('')
     } catch (e) { setError((e instanceof Error && e.message) || 'Could not read the page from Shopify.') }
     setRefreshing(false)
   }, [])
@@ -191,8 +196,9 @@ export default function AdLinksPage() {
   const row = category?.rows.find(r => r.slug === pick?.style)
   const colour = row?.colours.find(c => c.slug === pick?.item)
   const link = useMemo(() => (pick ? buildLink(pick.gender, category, row, colour) : null), [pick, category, row, colour])
-  const codes = useMemo(() => codeOptions(categories ?? []), [categories])
+  const codes = useMemo(() => codeOptions(categories ?? [], missing), [categories, missing])
   const names = useMemo(() => nameOptions(categories ?? [], pick), [categories, pick])
+  const allNames = useMemo(() => nameOptions(categories ?? [], null), [categories])
 
   const choose = (next: Picked) => { setPick(next); window.history.replaceState(null, '', `?${query(next)}`) }
 
@@ -277,7 +283,7 @@ export default function AdLinksPage() {
       {categories && <>
         <div className="grid gap-3 sm:grid-cols-2 sm:gap-4">
           <PickList label="Product code" placeholder="Pick a code" options={codes} value={pick ? idOf({ ...pick, item: undefined }) : ''} onPick={o => o.pick && choose(o.pick)} action={refresh} />
-          <PickList label="Product name" placeholder={row ? 'Pick a product' : 'Or search by product name'} options={names} value={pick?.style ? idOf(pick) : ''} onPick={o => o.pick && choose(o.pick)} />
+          <PickList label="Product name" placeholder={row ? 'Pick a product' : 'Or search by product name'} options={names} rest={allNames} value={pick?.style ? idOf(pick) : ''} onPick={o => o.pick && choose(o.pick)} />
         </div>
 
         <Panel title="Link">
@@ -288,7 +294,7 @@ export default function AdLinksPage() {
               <div className="flex min-w-0 flex-1 flex-col gap-3">
                 <p className="m-0 text-[15px] leading-snug">{opens}</p>
                 <p className="m-0 rounded-[12px] border border-[var(--k-line-2)] bg-[var(--k-chip-bg)] px-3 py-2.5 text-[13px] leading-relaxed [font-family:var(--k-mono)] [overflow-wrap:anywhere]" data-link>{short}</p>
-                <div className="flex flex-wrap items-center gap-x-4 gap-y-2 max-sm:[&>.k-btn]:flex-1 max-sm:[&>.k-btn]:justify-center">
+                <div className="flex flex-wrap items-center gap-x-4 gap-y-2 max-sm:[&>.k-btn]:flex-1 max-sm:[&>.k-btn]:justify-center [&>.k-btn]:whitespace-nowrap">
                   <button className="k-btn k-btn--y" type="button" disabled={!now} onClick={copy}>{copied === url ? <Check size={14} aria-hidden="true" /> : <Copy size={14} aria-hidden="true" />}{copied === url ? 'Copied' : 'Copy link'}</button>
                   {now ? <a className="k-btn" href={url} target="_blank" rel="noreferrer">Open <ExternalLink size={13} aria-hidden="true" /></a> : <button className="k-btn" type="button" disabled>Open</button>}
                   {now?.state === 'missing' && !message && <button className="k-btn max-sm:!basis-full" type="button" disabled={making} onClick={make}>{making ? 'Making…' : 'Make short link'}</button>}
@@ -300,6 +306,23 @@ export default function AdLinksPage() {
             </div>
           )}
         </Panel>
+
+        {missing.length > 0 && (
+          <Panel title="Not on the page">
+            <p className="k-ps m-0 mb-3">{missing.length === 1 ? 'This style has' : `These ${missing.length} styles have`} stock in Non Flash Sale, but Risk Free Shopping does not show {missing.length === 1 ? 'it' : 'them'}, so an ad cannot link to {missing.length === 1 ? 'it' : 'them'}. Ask the website team to add a style.</p>
+            <ul className="m-0 grid list-none gap-x-6 gap-y-1 p-0 sm:grid-cols-2" data-missing>
+              {missing.map(m => (
+                <li key={m.code} className="flex min-h-14 min-w-0 items-center gap-3 py-1">
+                  <Swatch src={m.image} />
+                  <span className="min-w-0 flex-1">
+                    <span className="flex flex-wrap items-center gap-x-2 gap-y-0.5 text-[13px] font-semibold leading-snug [overflow-wrap:anywhere]"><IdChip>{m.code}</IdChip>{m.title}</span>
+                    <span className="block text-[12px] leading-snug text-[var(--k-mute)]">{colours(m.colours)} · {num.format(m.stock)} in stock</span>
+                  </span>
+                </li>
+              ))}
+            </ul>
+          </Panel>
+        )}
       </>}
     </div>
   )

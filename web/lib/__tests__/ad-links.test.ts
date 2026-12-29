@@ -1,7 +1,7 @@
 import { searchOptions } from '@/lib/ad-links-search'
 import { foldText } from '@/lib/search/fuzzy'
 import { missingReportTags } from '@/lib/ad-links'
-import { buildCategory, buildLink, colourName, findLink, isListed, parsePageConfig, slug, visitsQuery, type StoreProduct } from '@/lib/ad-links'
+import { buildCategory, buildLink, colourName, findLink, isListed, missingStyles, parsePageConfig, slug, visitsQuery, type StoreProduct } from '@/lib/ad-links'
 
 const product = (over: Partial<StoreProduct>): StoreProduct => ({
   title: 'Women Mint Green Airy Linen Short Kurta', handle: 'mint-green-airy-linen-short-kurta', productType: 'Women Airy Linen Short Kurta',
@@ -42,13 +42,36 @@ describe('ad links', () => {
     expect(c.rows[0]).toMatchObject({ title: 'Short Kurta', slug: 'airy-linen-short-kurta' })
   })
 
-  it('leaves out twins, bundles and empty rows, puts sold-out colours last and names styles with no row', () => {
+  it('leaves out twins, bundles and empty rows, and puts sold-out colours last', () => {
     expect(isListed(product({ handle: 'kurta-2' }))).toBe(false)
     expect(isListed(product({ productType: 'Pick Any 3' }))).toBe(false)
     expect(isListed(product({ tags: ['ab-hide'] }))).toBe(false)
     expect(category.rows.map(r => r.code)).toEqual(['SDFSK'])
     expect(category.rows[0].colours.map(c => [c.colour, c.stock])).toEqual([['Mint Green', 40], ['Black', 0]])
-    expect(category.missing).toEqual([{ code: 'SDXLK', title: 'Women Long Kurta', colours: 1 }])
+  })
+
+  it('shows older and newer codes of one product in one row, with one style link', () => {
+    const wide = { name: 'Bottoms', img: 'b.jpg', coll: 'women-all-bottoms', rails: [{ code: 'SDWLP', also: ['SDBWP', 'SDBWLP'], title: 'Wide Leg Pant' }] }
+    const pant = (colour: string, ...tags: string[]) => product({ title: `Women ${colour} Wide Leg Pants`, handle: `${colour}-pants`.toLowerCase(), productType: 'Women Wide Leg Pant', tags: ['Women', ...tags] })
+    const c = buildCategory('women', wide, [pant('Olive', 'SDWLP'), pant('Black', 'SDBWP', 'SDWLP'), pant('Khaki', 'SDBWLP'), pant('Navy', 'SDLP')])
+    expect(c.rows[0]).toMatchObject({ code: 'SDWLP', also: ['SDBWP', 'SDBWLP'], slug: 'wide-leg-pant', tagged: true })
+    expect(c.rows[0].colours.map(x => x.name)).toEqual(['Women Black Wide Leg Pants', 'Women Khaki Wide Leg Pants', 'Women Olive Wide Leg Pants'])
+    expect(buildLink('women', c, c.rows[0], c.rows[0].colours[1]).path).toBe('/women/risk-free-shopping/bottoms/wide-leg-pant/women-khaki-wide-leg-pants')
+  })
+
+  it('names every style of Non Flash Sale the page leaves out, also one its own collections do not hold', () => {
+    const sdlp = { title: 'Women Beige Linen Blend Wide Leg Pant', productType: 'Women Linen Blend Wide Leg Pant', tags: ['Women', 'SDLP'] }
+    const all = [
+      ...list.map((p, i) => ({ ...p, sku: `KURTA${i}_S` })),
+      product({ ...sdlp, handle: 'beige-sdlp', stock: 347, image: 'b.jpg' }), product({ ...sdlp, handle: 'black-sdlp', stock: 400 }),
+      product({ ...sdlp, handle: 'grey-sdlp', stock: 0, sizes: [] }),                                             // sold out
+      product({ handle: 'other-name', productType: 'Women Party Kurta', tags: ['Women', 'SDPTK'], sku: 'KURTA0_S' }),   // same item as a kurta the page shows
+      product({ handle: 'set', productType: 'Pick Any 3', tags: ['SDCP'] }), product({ handle: 'twin-2', tags: ['SDTWN'] }), product({ handle: 'sheet', tags: ['Home'] }),
+    ]
+    expect(missingStyles(all, [category])).toEqual([
+      { code: 'SDLP', title: 'Women Linen Blend Wide Leg Pant', image: 'b.jpg', colours: 2, stock: 747 },
+      { code: 'SDXLK', title: 'Women Long Kurta', image: null, colours: 1, stock: 40 },
+    ])
   })
 
   it('gives two products with one name different links', () => {
@@ -88,6 +111,13 @@ describe('ad links', () => {
     expect(searchOptions(all, 'sweatshrt womn')).toEqual([zip, round])
     expect(searchOptions(all, 'su round')).toEqual([round])
     expect(searchOptions(all, '  ')).toEqual(all)
+    const wide = line('SDWLP SDBWP SDBWLP', 'Women Wide Leg Pant'), linen = line('SDLP', 'Women Linen Blend Wide Leg Pant')
+    expect(searchOptions([wide, linen], 'sdbwlp')).toEqual([wide])
+    expect(searchOptions([wide, linen], 'sdlp')).toEqual([linen])
+    const menZip = line('SUZNS', 'Men Zip Neck Sweatshirt')
+    expect(searchOptions([zip, menZip], 'men zip neck')).toEqual([menZip])
+    expect(searchOptions([zip, menZip], 'women zip neck')).toEqual([zip])
+    expect(searchOptions([zip, menZip], 'zip neck')).toEqual([zip, menZip])
   })
 
   it('gives a colour its own report line once its product carries the tag, and the style line until then', () => {
