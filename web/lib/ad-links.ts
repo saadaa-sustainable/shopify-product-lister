@@ -26,15 +26,18 @@ export interface AdColour {
   stock: number
   sizes: string[]
 }
-export interface AdRow { code: string; title: string; slug: string; tagged: boolean; colours: AdColour[] }
-/** A style of this category that has products but no row on the page, so nothing can link to it. */
-export interface MissingStyle { code: string; title: string; colours: number }
-export interface AdCategory { gender: Gender; name: string; slug: string; image: string; rows: AdRow[]; missing: MissingStyle[] }
+/** `also`: other codes of the same product that show in this row (Wide Leg Pant = SDWLP, SDBWP and SDBWLP). */
+export interface AdRow { code: string; also: string[]; title: string; slug: string; tagged: boolean; colours: AdColour[] }
+export interface AdCategory { gender: Gender; name: string; slug: string; image: string; rows: AdRow[] }
+/** A style we sell that the page does not show, so nothing can link to it. */
+export interface MissingStyle { code: string; title: string; image: string | null; colours: number; stock: number }
 
 export interface StoreProduct {
   id?: string
   title: string
   handle: string
+  /** Stock code of its first size (SMANJNB_S). Two products with the same one sell the same item. */
+  sku?: string
   /** The product's colour field; empty = worked out from the name, as the page does. */
   colour?: string
   productType: string
@@ -45,7 +48,7 @@ export interface StoreProduct {
   sizes: string[]
 }
 
-interface RawRow { code: string; title: string; slug?: string }
+interface RawRow { code: string; also?: string[]; title: string; slug?: string }
 interface RawCategory { name: string; img: string; coll: string; rails: RawRow[] }
 export interface PageConfig { cats: { w: RawCategory[]; m: RawCategory[] } }
 
@@ -105,23 +108,15 @@ export function missingReportTags(products: readonly StoreProduct[]): { id: stri
 
 export function buildCategory(gender: Gender, raw: RawCategory, products: readonly StoreProduct[]): AdCategory {
   const listed = products.filter(isListed)
-  const codes = new Set(raw.rails.map(r => r.code.toLowerCase()))
-  const missing = new Map<string, MissingStyle>()
-  for (const p of listed) {
-    const code = styleCode(p.tags).toUpperCase()
-    if (!code || codes.has(code.toLowerCase())) continue
-    const m = missing.get(code) ?? { code, title: p.productType, colours: 0 }
-    m.colours++
-    missing.set(code, m)
-  }
   return {
-    gender, name: raw.name, slug: slug(raw.name), image: raw.img, missing: [...missing.values()],
+    gender, name: raw.name, slug: slug(raw.name), image: raw.img,
     rows: raw.rails.map(r => {
-      const code = r.code.toLowerCase()
-      const own = listed.filter(p => styleCode(p.tags) === code)
+      const also = r.also ?? []
+      const codes = lower([r.code, ...also])
+      const own = listed.filter(p => codes.includes(styleCode(p.tags)))
       const slugs = linkSlugs(own)
       return {
-        code: r.code, title: r.title, slug: r.slug || slug(r.title),
+        code: r.code, also, title: r.title, slug: r.slug || slug(r.title),
         tagged: own.some(p => p.tags.some(t => t.toLowerCase() === gender)),
         colours: own
           .map((p, i): AdColour => {
@@ -135,6 +130,27 @@ export function buildCategory(gender: Gender, raw: RawCategory, products: readon
       }
     }).filter(r => r.colours.length > 0),
   }
+}
+
+/**
+ * What the page leaves out: styles of the whole Non Flash Sale collection with stock that no row shows, most stock first.
+ * Checked against that collection and not the page's own category collections, because a style can be missing from those too
+ * (SDLP, 29 Dec 2026). A product with the same stock code as one the page shows is the same item under another name
+ * (Bandhgala and Modi = Nehru jacket, unisex tees = their Men and Women products), so it is not missing.
+ */
+export function missingStyles(products: readonly StoreProduct[], categories: readonly AdCategory[]): MissingStyle[] {
+  const shown = new Set(categories.flatMap(c => c.rows.flatMap(r => r.colours.map(x => x.handle))))
+  const items = new Set(products.filter(p => p.sku && shown.has(p.handle)).map(p => p.sku))
+  const styles = new Map<string, MissingStyle>()
+  for (const p of products) {
+    const code = styleCode(p.tags).toUpperCase()
+    if (!code || !p.stock || shown.has(p.handle) || (p.sku && items.has(p.sku)) || !isListed(p)) continue
+    const m = styles.get(code) ?? { code, title: p.productType, image: p.image, colours: 0, stock: 0 }
+    m.colours++
+    m.stock += p.stock
+    styles.set(code, m)
+  }
+  return [...styles.values()].sort((a, b) => b.stock - a.stock)
 }
 
 /** A tag every category has in stock together with its gender tag; it only names the line in Shopify reports. */
