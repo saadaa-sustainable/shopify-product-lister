@@ -1,0 +1,78 @@
+import { buildCategory, buildLink, colourName, findLink, isListed, parsePageConfig, slug, visitsQuery, type StoreProduct } from '@/lib/ad-links'
+
+const product = (over: Partial<StoreProduct>): StoreProduct => ({
+  title: 'Women Mint Green Airy Linen Short Kurta', handle: 'mint-green-airy-linen-short-kurta', productType: 'Women Airy Linen Short Kurta',
+  tags: ['Women', 'SDFSK'], image: null, price: 899, stock: 40, sizes: ['S', 'M', 'L'], ...over,
+})
+const kurtas = { name: 'Kurtas', img: 'k.jpg', coll: 'women-all-kurtas', rails: [{ code: 'SDFSK', title: 'Airy Linen Short Kurta' }, { code: 'SDGONE', title: 'Gone' }] }
+const list = [
+  product({}),
+  product({ title: 'Women Black Airy Linen Short Kurta', handle: 'black-airy-linen-short-kurta', stock: 0, sizes: [] }),
+  product({ handle: 'mint-2', tags: ['Women', 'SDFSK'] }),
+  product({ title: 'Women Beige Long Kurta', handle: 'beige-long', productType: 'Women Long Kurta', tags: ['Women', 'SDXLK'] }),
+]
+const category = buildCategory('women', kurtas, list)
+
+describe('ad links', () => {
+  it('makes the address the owner asked for, forwarding to a page Shopify reports on its own line', () => {
+    const [row] = category.rows
+    const link = buildLink('women', category, row, row.colours[0])
+    expect(link.path).toBe('/women/risk-free-shopping/kurtas/airy-linen-short-kurta/women-mint-green-airy-linen-short-kurta')
+    expect(link.target).toBe('/collections/risk-free-shopping/sdfsk+women?gender=women&cat=kurtas&style=airy-linen-short-kurta&item=women-mint-green-airy-linen-short-kurta')
+    expect(link.own).toBe(true)
+  })
+
+  it('links the whole page, a category and a style too', () => {
+    expect(buildLink('men')).toEqual({ path: '/men/risk-free-shopping', target: '/collections/risk-free-shopping/men?gender=men', line: '/collections/risk-free-shopping/men', own: true })
+    expect(buildLink('women', category).target).toBe('/collections/risk-free-shopping/kurtas+women?gender=women&cat=kurtas')
+    expect(buildLink('women', category, category.rows[0]).path).toBe('/women/risk-free-shopping/kurtas/airy-linen-short-kurta')
+  })
+
+  it('counts a style without a gender tag under the whole gender page', () => {
+    const c = buildCategory('women', kurtas, [product({ tags: ['SDFSK'] })])
+    const link = buildLink('women', c, c.rows[0])
+    expect(link).toMatchObject({ line: '/collections/risk-free-shopping/women', own: false })
+  })
+
+  it('uses the short slug of a row when the page setup gives one', () => {
+    const c = buildCategory('men', { ...kurtas, rails: [{ code: 'SMFSK', title: 'Short Kurta', slug: 'airy-linen-short-kurta' }] }, [product({ tags: ['Men', 'SMFSK'] })])
+    expect(c.rows[0]).toMatchObject({ title: 'Short Kurta', slug: 'airy-linen-short-kurta' })
+  })
+
+  it('leaves out twins, bundles and empty rows, puts sold-out colours last and names styles with no row', () => {
+    expect(isListed(product({ handle: 'kurta-2' }))).toBe(false)
+    expect(isListed(product({ productType: 'Pick Any 3' }))).toBe(false)
+    expect(isListed(product({ tags: ['ab-hide'] }))).toBe(false)
+    expect(category.rows.map(r => r.code)).toEqual(['SDFSK'])
+    expect(category.rows[0].colours.map(c => [c.colour, c.stock])).toEqual([['Mint Green', 40], ['Black', 0]])
+    expect(category.missing).toEqual([{ code: 'SDXLK', title: 'Women Long Kurta', colours: 1 }])
+  })
+
+  it('gives two products with one name different links', () => {
+    const c = buildCategory('women', kurtas, [product({ handle: 'a' }), product({ handle: 'b' })])
+    expect(c.rows[0].colours.map(x => x.slug).sort()).toEqual(['a', 'b'])
+  })
+
+  it('names the colour the way the page does', () => {
+    expect(colourName('Women Mint Green Airy Linen Short Kurta', 'Airy Linen Short Kurta')).toBe('Mint Green')
+    expect(slug('  Women Dark Grey  T-Shirt! ')).toBe('women-dark-grey-t-shirt')
+  })
+
+  it('only accepts links the page can open', () => {
+    expect(findLink([category], { gender: 'women', cat: 'kurtas', style: 'airy-linen-short-kurta' })?.path).toBe('/women/risk-free-shopping/kurtas/airy-linen-short-kurta')
+    expect(findLink([category], { gender: 'women', cat: 'kurtas', style: 'https-evil' })).toBeNull()
+    expect(findLink([category], { gender: 'women', cat: 'kurtas', style: 'airy-linen-short-kurta', item: 'nope' })).toBeNull()
+    expect(findLink([category], { gender: 'kids' })).toBeNull()
+  })
+
+  it('counts visits of this link only, not of a longer name that starts the same', () => {
+    const q = visitsQuery(buildLink('women', category, category.rows[0]))
+    expect(q).toContain("landing_page_url CONTAINS 'style=airy-linen-short-kurta'")
+    expect(q).toContain("landing_page_url NOT CONTAINS 'style=airy-linen-short-kurta-'")
+  })
+
+  it('reads the categories from the theme section, and says so when they are gone', () => {
+    expect(parsePageConfig('<script type="application/json" id="rfsx-cfg">{"cats":{"w":[],"m":[]}}</script>').cats.w).toEqual([])
+    expect(() => parsePageConfig('<div></div>')).toThrow('page setup was not found')
+  })
+})
