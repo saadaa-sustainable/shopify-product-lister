@@ -1,3 +1,5 @@
+import { searchOptions } from '@/lib/ad-links-search'
+import { foldText } from '@/lib/search/fuzzy'
 import { buildCategory, buildLink, colourName, findLink, isListed, parsePageConfig, slug, visitsQuery, type StoreProduct } from '@/lib/ad-links'
 
 const product = (over: Partial<StoreProduct>): StoreProduct => ({
@@ -74,5 +76,16 @@ describe('ad links', () => {
   it('reads the categories from the theme section, and says so when they are gone', () => {
     expect(parsePageConfig('<script type="application/json" id="rfsx-cfg">{"cats":{"w":[],"m":[]}}</script>').cats.w).toEqual([])
     expect(() => parsePageConfig('<div></div>')).toThrow('page setup was not found')
+  })
+
+  it('forgives typing mistakes in names but never offers another product code', () => {
+    const line = (code: string, name: string) => ({ hay: foldText(`${code} ${name}`), key: foldText(code) })
+    const zip = line('SUZNS', 'Women Zip Neck Sweatshirt'), round = line('SURNS', 'Women Round Neck Sweatshirt'), page = { hay: foldText('Women page') }
+    const all = [zip, round, page]
+    expect(searchOptions(all, 'suzns')).toEqual([zip])
+    expect(searchOptions(all, 'su')).toEqual([zip, round])
+    expect(searchOptions(all, 'sweatshrt womn')).toEqual([zip, round])
+    expect(searchOptions(all, 'su round')).toEqual([round])
+    expect(searchOptions(all, '  ')).toEqual(all)
   })
 })

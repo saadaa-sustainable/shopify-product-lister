@@ -12,7 +12,7 @@ const admin = () => {
   return store && token ? new ShopifyClient(store, token, API_VERSION) : clientFromEnv()
 }
 
-const FIELDS = `title handle productType tags totalInventory col: metafield(namespace: "custom", key: "product_variant_name") { value } featuredImage { url(transform: { maxWidth: 400 }) }
+const FIELDS = `title handle productType tags totalInventory col: metafield(namespace: "custom", key: "product_variant_name") { value } featuredImage { url }
   priceRange { minVariantPrice { amount } } variants(first: 30) { nodes { quantityAvailable selectedOptions { name value } } }`
 
 interface Node {
