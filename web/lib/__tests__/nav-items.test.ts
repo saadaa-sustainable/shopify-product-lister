@@ -10,6 +10,7 @@ describe('navigation contract', () => {
       { id: 'dashboard', href: '/dashboard', label: 'Upload' },
       { id: 'duplicate', href: '/duplicate', label: 'Duplicate' },
       { id: 'color-launch', href: '/color-launch', label: 'New Color Launch' },
+      { id: 'ad-links', href: '/ad-links', label: 'Ad links' },
       { id: 'collections', href: '/collections', label: 'Collections' },
       { id: 'colors', href: '/colors', label: 'Colors' },
       { id: 'graphic', href: '/graphic', label: 'Images' },
@@ -36,9 +37,9 @@ describe('navigation contract', () => {
   it('keeps role-based visibility intact', () => {
     expect(navItemsForRole('admin')).toHaveLength(NAV_ITEMS.length)
     expect(navItemsForRole('uploader').map(item => item.id)).toEqual([
-      'home', 'changelog', 'dashboard', 'duplicate', 'color-launch', 'collections', 'colors', 'product-media', 'content-vault',
+      'home', 'changelog', 'dashboard', 'duplicate', 'color-launch', 'ad-links', 'collections', 'colors', 'product-media', 'content-vault',
       'prelaunch-pricing', 'pdp-categories', 'home-nav', 'product-master', 'size-charts', 'bundles', 'value-deals', 'subpages', 'nightly', 'swatch-order', 'stock-price-drop',
     ])
-    expect(navItemsForRole('graphic').map(item => item.id)).toEqual(['home', 'changelog', 'colors', 'graphic', 'product-media', 'content-vault'])
+    expect(navItemsForRole('graphic').map(item => item.id)).toEqual(['home', 'changelog', 'ad-links', 'colors', 'graphic', 'product-media', 'content-vault'])
   })
 })

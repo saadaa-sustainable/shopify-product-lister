@@ -1,10 +1,10 @@
-import { Home, Upload, Copy, Sparkles, Library, Palette, ImageIcon, FolderOpen, Users, Settings, BadgePercent, ListTree, Menu, Boxes, Ruler, Package, Layers, History, AlarmClock, Gift, Wallet, ShoppingBag, type LucideIcon } from 'lucide-react'
+import { Home, Upload, Copy, Sparkles, Library, Palette, ImageIcon, FolderOpen, Users, Settings, BadgePercent, ListTree, Menu, Boxes, Ruler, Package, Layers, History, AlarmClock, Gift, Wallet, Link2, ShoppingBag, type LucideIcon } from 'lucide-react'
 import type { GlyphKind } from '@/components/kit/Glyph'
 
 export type NavId =
   | 'home' | 'changelog' | 'dashboard' | 'duplicate' | 'collections'
   | 'colors' | 'graphic' | 'customer-tagger' | 'prelaunch-pricing' | 'pdp-categories' | 'home-nav'
-  | 'product-master' | 'size-charts' | 'admin' | 'color-launch' | 'bundles' | 'subpages' | 'nightly' | 'giftcards' | 'wallet' | 'product-media' | 'content-vault' | 'swatch-order' | 'stock-price-drop' | 'value-deals'
+  | 'product-master' | 'size-charts' | 'admin' | 'color-launch' | 'bundles' | 'subpages' | 'nightly' | 'giftcards' | 'wallet' | 'product-media' | 'content-vault' | 'swatch-order' | 'stock-price-drop' | 'ad-links' | 'value-deals'
 
 export const NAV_GROUPS = ['Home', 'Create', 'Catalog', 'Operations', 'Customers', 'Settings'] as const
 export type NavGroup = (typeof NAV_GROUPS)[number]
@@ -27,6 +27,7 @@ export const NAV_ITEMS: NavItem[] = [
   { href: '/dashboard',       label: 'Upload',        id: 'dashboard',       roles: ['admin', 'uploader'],            group: 'Create',    icon: Upload, glyph: 'sheet' },
   { href: '/duplicate',       label: 'Duplicate',     id: 'duplicate',       roles: ['admin', 'uploader'],            group: 'Create',    icon: Copy, glyph: 'copy' },
   { href: '/color-launch',    label: 'New Color Launch', id: 'color-launch', roles: ['admin', 'uploader'],   group: 'Create',    icon: Sparkles, glyph: 'spark' },
+  { href: '/ad-links',        label: 'Ad links',      id: 'ad-links',        roles: ['admin', 'uploader', 'graphic'], group: 'Create',    icon: Link2, glyph: 'clipboard' },
   { href: '/collections',     label: 'Collections',   id: 'collections',     roles: ['admin', 'uploader'],            group: 'Catalog',   icon: Library, glyph: 'folder' },
   { href: '/colors',          label: 'Colors',        id: 'colors',          roles: ['admin', 'uploader', 'graphic'], group: 'Catalog',   icon: Palette, glyph: 'swatch' },
   { href: '/graphic',         label: 'Images',        id: 'graphic',         roles: ['admin', 'graphic'],             group: 'Catalog',   icon: ImageIcon, glyph: 'image' },
