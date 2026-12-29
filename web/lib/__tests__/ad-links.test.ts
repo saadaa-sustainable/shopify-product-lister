@@ -88,4 +88,12 @@ describe('ad links', () => {
     expect(searchOptions(all, 'su round')).toEqual([round])
     expect(searchOptions(all, '  ')).toEqual(all)
   })
+
+  it('gives a colour its own report line once its product carries the tag, and the style line until then', () => {
+    const tag = 'women-mint-green-airy-linen-short-kurta'
+    const line = (tags: string[]) => { const c = buildCategory('women', kurtas, [product({ tags })]); return buildLink('women', c, c.rows[0], c.rows[0].colours[0]) }
+    expect(line(['Women', 'SDFSK', tag])).toMatchObject({ line: `/collections/risk-free-shopping/${tag}`, own: true, target: `/collections/risk-free-shopping/${tag}?gender=women&cat=kurtas&style=airy-linen-short-kurta&item=${tag}` })
+    expect(line(['Women', 'SDFSK']).line).toBe('/collections/risk-free-shopping/sdfsk+women')
+    expect(line(['SDFSK', tag]).line).toBe('/collections/risk-free-shopping/women')   // no gender tag = not in the collection, so its tag address would not open
+  })
 })

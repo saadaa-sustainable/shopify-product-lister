@@ -1,6 +1,6 @@
 import 'server-only'
 
-import { buildCategory, parsePageConfig, STORE_URL, visitsQuery, type AdCategory, type AdLink, type StoreProduct } from './ad-links'
+import { buildCategory, parsePageConfig, STORE_URL, visitsQuery, type AdCategory, type AdColour, type AdLink, type StoreProduct } from './ad-links'
 import { clientFromEnv, ShopifyClient } from './shopify-client'
 import { STOREFRONT_TOKEN } from './subpage-snapshots'
 
@@ -12,11 +12,11 @@ const admin = () => {
   return store && token ? new ShopifyClient(store, token, API_VERSION) : clientFromEnv()
 }
 
-const FIELDS = `title handle productType tags totalInventory col: metafield(namespace: "custom", key: "product_variant_name") { value } featuredImage { url }
+const FIELDS = `id title handle productType tags totalInventory col: metafield(namespace: "custom", key: "product_variant_name") { value } featuredImage { url }
   priceRange { minVariantPrice { amount } } variants(first: 30) { nodes { quantityAvailable selectedOptions { name value } } }`
 
 interface Node {
-  title: string; handle: string; productType: string; tags: string[]; totalInventory: number | null
+  id: string; title: string; handle: string; productType: string; tags: string[]; totalInventory: number | null
   col: { value: string } | null
   featuredImage: { url: string } | null
   priceRange: { minVariantPrice: { amount: string } }
@@ -38,7 +38,7 @@ async function collectionProducts(handle: string): Promise<StoreProduct[]> {
     if (!page) throw new Error(`Shopify did not return the collection ${handle}.`)
     for (const n of page.products.nodes) {
       const sizes = n.variants.nodes.filter(v => (v.quantityAvailable ?? 0) > 0).map(v => v.selectedOptions.find(o => /size/i.test(o.name))?.value).filter((s): s is string => !!s)
-      out.push({ title: n.title, handle: n.handle, colour: n.col?.value, productType: n.productType, tags: n.tags, image: n.featuredImage?.url ?? null, price: Number(n.priceRange.minVariantPrice.amount), stock: sizes.length ? Math.max(0, n.totalInventory ?? 0) : 0, sizes: [...new Set(sizes)] })
+      out.push({ id: n.id, title: n.title, handle: n.handle, colour: n.col?.value, productType: n.productType, tags: n.tags, image: n.featuredImage?.url ?? null, price: Number(n.priceRange.minVariantPrice.amount), stock: sizes.length ? Math.max(0, n.totalInventory ?? 0) : 0, sizes: [...new Set(sizes)] })
     }
     after = page.products.pageInfo.hasNextPage ? page.products.pageInfo.endCursor : null
   } while (after)
@@ -74,6 +74,16 @@ export async function shortLinkState(link: AdLink): Promise<ShortState> {
     const u = new URL(to, STORE_URL)
     return u.pathname + u.search === link.target ? 'ready' : 'different'
   } catch { return 'unknown' }
+}
+
+/** Gives a colour its own line in Shopify reports: one tag on the product, the same words as its link. Never blocks the link: without it the colour counts under its style. */
+export async function addReportTag(colour: AdColour): Promise<void> {
+  if (colour.own || !colour.canOwn || !colour.id) return
+  try {
+    const r = await admin().graphql<{ tagsAdd: { userErrors: { message: string }[] } }>(
+      `mutation($id: ID!, $tags: [String!]!) { tagsAdd(id: $id, tags: $tags) { userErrors { message } } }`, { id: colour.id, tags: [colour.slug] })
+    if (!r.tagsAdd.userErrors.length) colour.own = true   // the kept catalogue follows at once
+  } catch (e) { console.error('[ad-links] report tag', e instanceof Error ? e.message : e) }
 }
 
 /** Makes the short link in Shopify. `permission: false` = the Lister's Shopify app may not manage URL redirects yet. */

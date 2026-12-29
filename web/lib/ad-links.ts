@@ -15,8 +15,13 @@ export interface AdColour {
   /** "Mint Green" */
   colour: string
   slug: string
+  id?: string
   handle: string
   image: string | null
+  /** The product carries its own report tag (= slug), so its link has its own line in Shopify reports. */
+  own: boolean
+  /** It can get that tag: only products with a gender tag are in the Risk Free Shopping collection. */
+  canOwn: boolean
   price: number
   stock: number
   sizes: string[]
@@ -27,6 +32,7 @@ export interface MissingStyle { code: string; title: string; colours: number }
 export interface AdCategory { gender: Gender; name: string; slug: string; image: string; rows: AdRow[]; missing: MissingStyle[] }
 
 export interface StoreProduct {
+  id?: string
   title: string
   handle: string
   /** The product's colour field; empty = worked out from the name, as the page does. */
@@ -91,10 +97,14 @@ export function buildCategory(gender: Gender, raw: RawCategory, products: readon
         code: r.code, title: r.title, slug: r.slug || slug(r.title),
         tagged: own.some(p => p.tags.some(t => t.toLowerCase() === gender)),
         colours: own
-          .map((p, i): AdColour => ({
-            name: p.title, colour: p.colour?.trim() || colourName(p.title, r.title), handle: p.handle, image: p.image, price: p.price, stock: p.stock, sizes: p.sizes,
-            slug: names.indexOf(names[i]) === names.lastIndexOf(names[i]) ? names[i] : p.handle,   // two products with one name: use the handle
-          }))
+          .map((p, i): AdColour => {
+            const link = names.indexOf(names[i]) === names.lastIndexOf(names[i]) ? names[i] : p.handle   // two products with one name: use the handle
+            const tags = p.tags.map(t => t.toLowerCase().trim()), canOwn = tags.includes('women') || tags.includes('men')
+            return {
+            name: p.title, colour: p.colour?.trim() || colourName(p.title, r.title), id: p.id, handle: p.handle, image: p.image, price: p.price, stock: p.stock, sizes: p.sizes,
+            slug: link, canOwn, own: canOwn && tags.includes(link),
+            }
+          })
           .sort((a, b) => Number(b.stock > 0) - Number(a.stock > 0) || a.name.localeCompare(b.name)),
       }
     }).filter(r => r.colours.length > 0),
@@ -112,14 +122,19 @@ export interface AdLink { path: string; target: string; line: string; own: boole
 /** `own` is false when the link shares a line with the whole gender page (products without a gender tag). */
 export function buildLink(gender: Gender, category?: AdCategory, row?: AdRow, colour?: AdColour): AdLink {
   const tag = !category ? '' : row ? (row.tagged ? row.code.toLowerCase() : '') : CATEGORY_TAG[`${gender}/${category.slug}`] ?? category.slug
-  const line = `${PAGE}/${[gender, tag].filter(Boolean).sort().join('+')}`   // Shopify wants tags in alphabetical order, or it adds a second hop
+  const line = colour?.own ? `${PAGE}/${colour.slug}` : `${PAGE}/${[gender, tag].filter(Boolean).sort().join('+')}`   // Shopify wants tags in alphabetical order, or it adds a second hop
   const path = ['', gender, 'risk-free-shopping', category?.slug, row?.slug, colour?.slug].filter(x => x !== undefined).join('/')
   const query = [`gender=${gender}`, category && `cat=${category.slug}`, row && `style=${row.slug}`, colour && `item=${colour.slug}`].filter(Boolean).join('&')
-  return { path, target: `${line}?${query}`, line, own: !category || tag !== '' }
+  return { path, target: `${line}?${query}`, line, own: !!colour?.own || !category || tag !== '' }
 }
 
+export interface LinkQuery { gender?: string; cat?: string; style?: string; item?: string }
+
+export const findColour = (catalogue: readonly AdCategory[], q: LinkQuery): AdColour | undefined =>
+  catalogue.find(c => c.gender === q.gender && c.slug === q.cat)?.rows.find(r => r.slug === q.style)?.colours.find(c => c.slug === q.item)
+
 /** Finds the pieces of a link in the catalogue, so the API never trusts text sent by the browser. */
-export function findLink(catalogue: readonly AdCategory[], q: { gender?: string; cat?: string; style?: string; item?: string }): AdLink | null {
+export function findLink(catalogue: readonly AdCategory[], q: LinkQuery): AdLink | null {
   if (q.gender !== 'women' && q.gender !== 'men') return null
   if (!q.cat) return buildLink(q.gender)
   const category = catalogue.find(c => c.gender === q.gender && c.slug === q.cat)

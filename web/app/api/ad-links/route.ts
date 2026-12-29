@@ -1,7 +1,7 @@
 import { NextResponse } from 'next/server'
 import { requireUser } from '@/lib/auth'
-import { findLink } from '@/lib/ad-links'
-import { createShortLink, linkVisits, loadCatalogue, shortLinkState } from '@/lib/ad-links-shopify'
+import { findColour, findLink } from '@/lib/ad-links'
+import { addReportTag, createShortLink, linkVisits, loadCatalogue, shortLinkState } from '@/lib/ad-links-shopify'
 
 export const runtime = 'nodejs'
 export const maxDuration = 60
@@ -31,10 +31,13 @@ export async function POST(request: Request) {
   if (user instanceof Response) return user
   const body = await request.json().catch(() => ({})) as Record<string, string>
   try {
-    const link = findLink(await loadCatalogue(), body)
+    const categories = await loadCatalogue()
+    let link = findLink(categories, body)
     if (!link) return NextResponse.json({ error: 'That category, style or colour is not on the page.' }, { status: 404, headers })
     const state = await shortLinkState(link)
     if (state === 'ready') return NextResponse.json({ state }, { headers })
+    const colour = findColour(categories, body)
+    if (state === 'missing' && colour) { await addReportTag(colour); link = findLink(categories, body) ?? link }
     const made = await createShortLink(link)
     if (made.ok) return NextResponse.json({ state: 'ready' }, { headers })
     if (!made.permission) return NextResponse.json({ error: 'Shopify has not given the Lister permission to make short links yet. The full link works now.', needsPermission: true }, { status: 409, headers })
