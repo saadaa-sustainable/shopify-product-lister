@@ -1,7 +1,8 @@
 // Value Deals = the block in the cart drawer (theme assets/cart-addsheet.js, "Value Deals"). Pure rules, shared by the
 // page, the API and the tests. The cart script has the same rules; change both together.
 //   6 products: 2 pair-it pieces of the newest item (custom.pair_it_with) · 2 Goodbye Edition · 2 other colours of the item.
-//   Green price = price minus what a code really saves once the piece is in the bag.
+//   Green price = price minus the full amount of the code the piece unlocks (owner, 30 Dec 2026: ₹500, not the ₹200 it adds
+//   over RAHOSAADAA, because no code is applied until checkout). Nothing when the bag can already use that code.
 
 export type Gender = 'Women' | 'Men' | 'Unisex'
 export type Kind = 'top' | 'bottom' | 'other'
@@ -60,10 +61,10 @@ const saving = (b: Bag) => (b.amount >= 2499 ? 500 : b.pieces >= 2 ? 300 : 0)
 const codeFor = (amount: number) => (amount >= 2499 ? '500OFF' : 'RAHOSAADAA')
 
 export interface Cut { cut: number; code: string }
-/** What adding one more piece at this price really saves. ₹500 is given once per bag, so it is never counted twice. */
+/** The full amount of the code this piece unlocks; none when the bag can already use that code, or the code is worth more than the piece. */
 export function cutFor(price: number, bag: Bag): Cut {
-  const cut = saving({ pieces: bag.pieces + 1, amount: bag.amount + price }) - saving(bag)
-  return cut > 0 && cut < price ? { cut, code: codeFor(bag.amount + price) } : { cut: 0, code: '' }
+  const cut = saving({ pieces: bag.pieces + 1, amount: bag.amount + price })
+  return cut > saving(bag) && cut < price ? { cut, code: codeFor(bag.amount + price) } : { cut: 0, code: '' }
 }
 
 export interface Deal extends Cut { product: VdProduct; why: string }

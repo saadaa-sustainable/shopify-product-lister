@@ -16,7 +16,8 @@ describe('green price', () => {
   it('counts only what the code adds', () => {
     expect(cutFor(999, { pieces: 1, amount: 1199 })).toEqual({ cut: 300, code: 'RAHOSAADAA' })
     expect(cutFor(1699, { pieces: 1, amount: 1199 })).toEqual({ cut: 500, code: '500OFF' })
-    expect(cutFor(899, { pieces: 2, amount: 2198 })).toEqual({ cut: 200, code: '500OFF' }) // ₹300 is already his
+    expect(cutFor(899, { pieces: 2, amount: 2198 })).toEqual({ cut: 500, code: '500OFF' }) // from ₹300 to ₹500: the whole code, never ₹200
+    expect(cutFor(799, { pieces: 2, amount: 1698 })).toEqual({ cut: 0, code: '' })         // still under ₹2,499: RAHOSAADAA was usable already
     expect(cutFor(1199, { pieces: 2, amount: 2898 })).toEqual({ cut: 0, code: '' })         // ₹500 is given once
     expect(cutFor(250, { pieces: 1, amount: 500 })).toEqual({ cut: 0, code: '' })           // never below zero
   })
