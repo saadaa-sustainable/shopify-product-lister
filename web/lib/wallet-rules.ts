@@ -51,11 +51,19 @@ export const isWalletManager = (role: string) => role === 'admin' || role === 'w
 export const maySendAgain = (role: string, email: string, actor: string | null | undefined) =>
   isWalletManager(role) || (role === 'wallet' && !!actor && actor === email)
 
-/** The proxy's allow list. A store credit role opens Wallet and sign-out, nothing else, so a page or API added
+/** Roles that open one tool and nothing else. The first path is where they land. */
+export const ONE_TOOL_ROLES: Record<string, string[]> = {
+  wallet: ['/wallet', '/api/wallet'],
+  wallet_lead: ['/wallet', '/api/wallet'],
+  performance: ['/ad-links', '/api/ad-links'],
+}
+
+/** The proxy's allow list. A one-tool role opens its tool and sign-out, nothing else, so a page or API added
  *  later is closed to it. Sign-in routes and /brand are public in the proxy, _next is outside its matcher. */
 export function pathOpenToRole(role: string, pathname: string): boolean {
-  if (!STORE_CREDIT_ROLES.includes(role)) return true // the other roles keep their own route rules
-  return pathname === '/api/auth/logout' || ['/wallet', '/api/wallet'].some(p => pathname === p || pathname.startsWith(`${p}/`))
+  const open = ONE_TOOL_ROLES[role]
+  if (!open) return true // the other roles keep their own route rules
+  return pathname === '/api/auth/logout' || open.some(p => pathname === p || pathname.startsWith(`${p}/`))
 }
 
 // ── Store credit team (Wallet → Team) ──

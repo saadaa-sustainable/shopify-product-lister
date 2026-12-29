@@ -2,8 +2,8 @@ import { SignJWT, jwtVerify } from 'jose'
 import { cookies } from 'next/headers'
 import { getEnvUsers, getMembersForSession } from './user-store'
 
-export type UserRole = 'admin' | 'uploader' | 'graphic' | 'wallet' | 'wallet_lead'
-const ROLES: string[] = ['admin', 'uploader', 'graphic', 'wallet', 'wallet_lead'] satisfies UserRole[]
+export type UserRole = 'admin' | 'uploader' | 'graphic' | 'wallet' | 'wallet_lead' | 'performance'
+const ROLES: string[] = ['admin', 'uploader', 'graphic', 'wallet', 'wallet_lead', 'performance'] satisfies UserRole[]
 
 export interface AuthUser {
   email: string
@@ -91,6 +91,7 @@ export function cookieOptions() {
 export function homeForRole(role: UserRole): string {
   if (role === 'graphic') return '/graphic'
   if (role === 'wallet' || role === 'wallet_lead') return '/wallet'
+  if (role === 'performance') return '/ad-links'
   return '/dashboard'
 }
 

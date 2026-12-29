@@ -52,7 +52,7 @@ export function TeamPanel({ currentEmail }: { currentEmail: string }) {
   const stats = useMemo(() => {
     const all = members ?? []
     const now = Date.now()
-    const byRole = { admin: 0, uploader: 0, graphic: 0, wallet: 0, wallet_lead: 0 } as Record<UserRole, number>
+    const byRole = { admin: 0, uploader: 0, graphic: 0, wallet: 0, wallet_lead: 0, performance: 0 } as Record<UserRole, number>
     all.forEach(m => { byRole[m.role]++ })
     return {
       members: all.length,
@@ -134,7 +134,7 @@ export function TeamPanel({ currentEmail }: { currentEmail: string }) {
         kicker="Settings · Team & access"
         title="Team & access"
         count={members ? stats.members : undefined}
-        text="Who can sign in to the Lister, what each of the 5 roles can reach, and who still hasn't accepted their invite."
+        text="Who can sign in to the Lister, what each of the 6 roles can reach, and who still hasn't accepted their invite."
         actions={<>
           <button type="button" className="k-btn k-btn--y" onClick={() => setInvite(true)}><UserPlus className="h-4 w-4" aria-hidden /> Invite member</button>
           <button type="button" className="k-btn" onClick={exportCsv} disabled={!rows.length}><Download className="h-4 w-4" aria-hidden /> CSV</button>
@@ -154,7 +154,7 @@ export function TeamPanel({ currentEmail }: { currentEmail: string }) {
 
       <StickyTabs label="Team tabs" value={tab === 'roles' ? 'roles' : 'members'} onChange={setTab} items={[
         { id: 'members', label: 'Members', count: members ? stats.members : undefined },
-        { id: 'roles', label: 'Roles & permissions', count: 5 },
+        { id: 'roles', label: 'Roles & permissions', count: 6 },
       ]} />
 
       {tab === 'roles' && <RolesMatrix counts={stats.byRole} />}

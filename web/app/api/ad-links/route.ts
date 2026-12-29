@@ -1,15 +1,16 @@
 import { NextResponse } from 'next/server'
-import { requireUser } from '@/lib/auth'
+import { requireUser, STAFF_ROLES } from '@/lib/auth'
 import { findColour, findLink } from '@/lib/ad-links'
 import { addReportTag, createShortLink, linkVisits, loadCatalogue, shortLinkState } from '@/lib/ad-links-shopify'
 
 export const runtime = 'nodejs'
 export const maxDuration = 60
+const ALLOWED = [...STAFF_ROLES, 'performance']
 const headers = { 'Cache-Control': 'private, no-store' }
 
 /** ?gender=…&cat=…&style=…&item=… → state and visits of one link · without gender → the categories, rows and colours to pick from (?fresh=1 reads Shopify again). */
 export async function GET(request: Request) {
-  const user = await requireUser()
+  const user = await requireUser(ALLOWED)
   if (user instanceof Response) return user
   const p = Object.fromEntries(new URL(request.url).searchParams)
   try {
@@ -27,7 +28,7 @@ export async function GET(request: Request) {
 
 /** { gender, cat, style, item } → creates that short link in Shopify. Only links the page can open are accepted. */
 export async function POST(request: Request) {
-  const user = await requireUser()
+  const user = await requireUser(ALLOWED)
   if (user instanceof Response) return user
   const body = await request.json().catch(() => ({})) as Record<string, string>
   try {
