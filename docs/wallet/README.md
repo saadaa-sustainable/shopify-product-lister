@@ -1,6 +1,6 @@
 # Wallet (Shopify store credit)
 
-Page `/wallet` (admins only, nav group Customers). Design: canvas https://claude.ai/artifact/VoEivYEFJd5Pu1sEABJqDn. Axentra capture it replaces: `AXENTRA-MAP.md`.
+Page `/wallet` (admins, Store credit lead, Store credit; nav group Customers). How to use it: `STORE-CREDIT-SOP.md`. Design: canvas https://claude.ai/artifact/VoEivYEFJd5Pu1sEABJqDn. Axentra capture it replaces: `AXENTRA-MAP.md`.
 
 ## What it does
 
