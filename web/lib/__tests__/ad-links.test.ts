@@ -1,5 +1,6 @@
 import { searchOptions } from '@/lib/ad-links-search'
 import { foldText } from '@/lib/search/fuzzy'
+import { missingReportTags } from '@/lib/ad-links'
 import { buildCategory, buildLink, colourName, findLink, isListed, parsePageConfig, slug, visitsQuery, type StoreProduct } from '@/lib/ad-links'
 
 const product = (over: Partial<StoreProduct>): StoreProduct => ({
@@ -95,5 +96,23 @@ describe('ad links', () => {
     expect(line(['Women', 'SDFSK', tag])).toMatchObject({ line: `/collections/risk-free-shopping/${tag}`, own: true, target: `/collections/risk-free-shopping/${tag}?gender=women&cat=kurtas&style=airy-linen-short-kurta&item=${tag}` })
     expect(line(['Women', 'SDFSK']).line).toBe('/collections/risk-free-shopping/sdfsk+women')
     expect(line(['SDFSK', tag]).line).toBe('/collections/risk-free-shopping/women')   // no gender tag = not in the collection, so its tag address would not open
+  })
+
+  it('the nightly job tags listed Women and Men products once, with the words their link uses', () => {
+    const all = [
+      product({ id: 'a' }),
+      product({ id: 'b', title: 'Women Black Airy Linen Short Kurta', handle: 'black', tags: ['Women', 'SDFSK', 'women-black-airy-linen-short-kurta'] }),
+      product({ id: 'c', title: 'Bedsheet', handle: 'bedsheet', tags: ['Home'] }),
+      product({ id: 'd', handle: 'twin-2', tags: ['ab-hide'] }),
+      product({ id: 'e', title: 'Men Grey Polo', handle: 'grey-polo-a', tags: ['Men', 'SMDPT'] }),
+      product({ id: 'f', title: 'Men Grey Polo', handle: 'grey-polo-b', tags: ['Men', 'SMDPT'] }),
+    ]
+    expect(missingReportTags(all)).toEqual([
+      { id: 'a', handle: 'mint-green-airy-linen-short-kurta', tag: 'women-mint-green-airy-linen-short-kurta' },
+      { id: 'e', handle: 'grey-polo-a', tag: 'grey-polo-a' },
+      { id: 'f', handle: 'grey-polo-b', tag: 'grey-polo-b' },
+    ])
+    const c = buildCategory('women', kurtas, [product({ id: 'a', tags: ['Women', 'SDFSK', missingReportTags(all)[0].tag] })])
+    expect(c.rows[0].colours[0].own).toBe(true)
   })
 })

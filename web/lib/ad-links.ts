@@ -76,6 +76,33 @@ export function colourName(name: string, rowTitle: string): string {
   return name.replace(/^(women|men|unisex)\s+/i, '').split(/\s+/).filter(w => !row.includes(w.toLowerCase())).join(' ') || name
 }
 
+/** The last part of each product's link: its name, or its handle when two products of the style share a name. */
+export function linkSlugs(products: readonly StoreProduct[]): string[] {
+  const names = products.map(p => slug(p.title))
+  return names.map((n, i) => (names.indexOf(n) === names.lastIndexOf(n) ? n : products[i].handle))
+}
+
+const lower = (tags: readonly string[]) => tags.map(t => t.toLowerCase().trim())
+/** Only products with a Women or Men tag are in the Risk Free Shopping collection, so only their tag address opens. */
+export const hasGender = (tags: readonly string[]) => lower(tags).some(t => t === 'women' || t === 'men')
+
+/**
+ * The report tag every product should carry and does not yet: the same words as the last part of its link.
+ * With it, Shopify reports list the colour on its own line. Run over the Non Flash Sale collection every night.
+ */
+export function missingReportTags(products: readonly StoreProduct[]): { id: string; handle: string; tag: string }[] {
+  const styles = new Map<string, StoreProduct[]>()
+  for (const p of products) {
+    if (!isListed(p) || !hasGender(p.tags)) continue
+    const code = styleCode(p.tags)
+    styles.set(code, [...(styles.get(code) ?? []), p])
+  }
+  return [...styles.values()].flatMap(list => {
+    const slugs = linkSlugs(list)
+    return list.flatMap((p, i) => (p.id && !lower(p.tags).includes(slugs[i]) ? [{ id: p.id, handle: p.handle, tag: slugs[i] }] : []))
+  })
+}
+
 export function buildCategory(gender: Gender, raw: RawCategory, products: readonly StoreProduct[]): AdCategory {
   const listed = products.filter(isListed)
   const codes = new Set(raw.rails.map(r => r.code.toLowerCase()))
@@ -92,17 +119,16 @@ export function buildCategory(gender: Gender, raw: RawCategory, products: readon
     rows: raw.rails.map(r => {
       const code = r.code.toLowerCase()
       const own = listed.filter(p => styleCode(p.tags) === code)
-      const names = own.map(p => slug(p.title))
+      const slugs = linkSlugs(own)
       return {
         code: r.code, title: r.title, slug: r.slug || slug(r.title),
         tagged: own.some(p => p.tags.some(t => t.toLowerCase() === gender)),
         colours: own
           .map((p, i): AdColour => {
-            const link = names.indexOf(names[i]) === names.lastIndexOf(names[i]) ? names[i] : p.handle   // two products with one name: use the handle
-            const tags = p.tags.map(t => t.toLowerCase().trim()), canOwn = tags.includes('women') || tags.includes('men')
+            const link = slugs[i], canOwn = hasGender(p.tags)
             return {
             name: p.title, colour: p.colour?.trim() || colourName(p.title, r.title), id: p.id, handle: p.handle, image: p.image, price: p.price, stock: p.stock, sizes: p.sizes,
-            slug: link, canOwn, own: canOwn && tags.includes(link),
+            slug: link, canOwn, own: canOwn && lower(p.tags).includes(link),
             }
           })
           .sort((a, b) => Number(b.stock > 0) - Number(a.stock > 0) || a.name.localeCompare(b.name)),
