@@ -30,6 +30,7 @@ const DOES: Partial<Record<NavId, string>> = {
   'product-master': 'Product warehouse + taxonomy codes',
   'size-charts': 'Measurement guides and who gets them',
   bundles: 'Pick Any N combos and what is inside',
+  'value-deals': 'What the cart suggests with each product',
   subpages: 'Nightly product order of the Shop All pages',
   'customer-tagger': 'Tags from order history, previewed first',
   giftcards: 'Gift card programs and every card on the store',

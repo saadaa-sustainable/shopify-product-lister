@@ -19,6 +19,7 @@ export const HISTORY_AREAS = {
   product_master: 'Master Hub',
   users: 'User Panel',
   prelaunch: 'Pre-Launch',
+  value_deals: 'Value Deals',
 } as const
 
 export type HistoryArea = keyof typeof HISTORY_AREAS
