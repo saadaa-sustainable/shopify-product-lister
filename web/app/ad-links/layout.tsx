@@ -5,7 +5,7 @@ import { getSessionUser } from '@/lib/auth'
 
 export default async function AdLinksLayout({ children }: { children: ReactNode }) {
   const user = await getSessionUser()
-  if (!user || !['admin', 'uploader', 'graphic'].includes(user.role)) redirect('/login')
+  if (!user || !['admin', 'uploader', 'graphic', 'performance'].includes(user.role)) redirect('/login')
 
   return (
     <AppShell title="Ad links" user={user} current="ad-links" hideHeader>

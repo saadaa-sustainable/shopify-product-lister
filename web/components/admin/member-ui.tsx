@@ -48,6 +48,7 @@ const ROLE_CLS: Record<UserRole, string> = {
   graphic: 'bg-[var(--k-chip-bg)] text-[var(--k-ink-3)] border-[var(--k-line)]',
   wallet: 'bg-[var(--k-chip-bg)] text-[var(--k-green)] border-[var(--k-line)]',
   wallet_lead: 'bg-[var(--k-chip-bg)] text-[var(--k-green)] border-[var(--k-line-2)]',
+  performance: 'bg-[var(--k-chip-bg)] text-[var(--k-brown)] border-[var(--k-line-2)]',
 }
 
 export function RolePill({ role, size = 'md' }: { role: UserRole; size?: 'sm' | 'md' }) {

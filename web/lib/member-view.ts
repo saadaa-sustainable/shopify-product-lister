@@ -27,11 +27,12 @@ export function memberView(u: SheetUser): Member {
   }
 }
 
-export const ROLE_LABEL: Record<UserRole, string> = { admin: 'Admin', uploader: 'Uploader', graphic: 'Graphic', wallet: 'Store credit', wallet_lead: 'Store credit lead' }
+export const ROLE_LABEL: Record<UserRole, string> = { admin: 'Admin', uploader: 'Uploader', graphic: 'Graphic', wallet: 'Store credit', wallet_lead: 'Store credit lead', performance: 'Performance' }
 export const ROLE_BLURB: Record<UserRole, string> = {
   admin: 'everything, plus the User Panel',
   uploader: 'listing, catalog tools and size charts',
   graphic: 'images and colours only',
   wallet: 'Wallet only, up to ₹500 a credit',
   wallet_lead: 'Wallet only, up to ₹2,000 a credit, sheets and the store credit team',
+  performance: 'Ad links only: makes and copies links for ads',
 }

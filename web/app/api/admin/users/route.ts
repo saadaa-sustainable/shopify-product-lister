@@ -11,7 +11,7 @@ import { logChange } from '@/lib/change-log'
 
 export const runtime = 'nodejs'
 
-const ROLES: UserRole[] = ['admin', 'uploader', 'graphic', 'wallet', 'wallet_lead']
+const ROLES: UserRole[] = ['admin', 'uploader', 'graphic', 'wallet', 'wallet_lead', 'performance']
 
 async function requireAdmin() {
   const user = await getSessionUser()

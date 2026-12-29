@@ -63,7 +63,7 @@ describe('requireUser', () => {
     expect(await requireUser()).toMatchObject({ email: 'a@saadaa.in', role })
   })
 
-  it.each(['wallet', 'wallet_lead'])('answers 403 to the %s role (store credit only)', async role => {
+  it.each(['wallet', 'wallet_lead', 'performance'])('answers 403 to the %s role (one tool only)', async role => {
     signIn(role)
     expect(((await requireUser()) as Response).status).toBe(403)
   })
