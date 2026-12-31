@@ -1,16 +1,22 @@
 'use client'
 
 import { Fragment, useCallback, useEffect, useId, useMemo, useRef, useState, type ReactNode } from 'react'
-import { Check, ChevronDown, Copy, ExternalLink, RefreshCw } from 'lucide-react'
-import { IdChip, PageHero, Panel, Status, type StatusTone } from '@/components/kit'
+import { Check, ChevronDown, Copy, ExternalLink, Plus, RefreshCw, X } from 'lucide-react'
+import { IdChip, PageHero, Panel, Status, StickyTabs, type StatusTone } from '@/components/kit'
+import { CollectionPicker } from '@/components/ui/CollectionPicker'
+import { Modal } from '@/components/ui/Modal'
 import Skeleton from '@/components/ui/Skeleton'
-import { buildLink, STORE_URL, type AdCategory, type AdColour, type AdRow, type Gender, type MissingStyle } from '@/lib/ad-links'
+import { buildLink, describeLink, RFS_PAGE, BUILT_IN_PAGES, STORE_URL, type AdCategory, type AdColour, type AdPage, type AdRow, type Gender, type MissingStyle, type Opens } from '@/lib/ad-links'
 import { cdnImg } from '@/lib/cdn'
 import { searchOptions } from '@/lib/ad-links-search'
 import { foldText } from '@/lib/search/fuzzy'
 
 type Picked = { gender: Gender; cat?: string; style?: string; item?: string }
 type LinkCheck = { path: string; state: 'ready' | 'missing' | 'different' | 'unknown'; stats: { visits: number; addedToBag: number } | null }
+/** The categories a page shows, what its links open, and the styles it leaves out. */
+interface Catalogue { page: string; opens: Opens; categories: AdCategory[]; missing: MissingStyle[] }
+/** What adding a collection as a tab would show. Nothing is saved until the team presses Save. */
+interface PageCheck { page: AdPage; opens: Opens; categories: number; codes: number; products: number; noCategory: number; noCode: number; noGender: number; missing: MissingStyle[] }
 /** One line of a dropdown. `off` says why it cannot be picked. */
 interface Option { id: string; group?: string; code?: string; title: string; meta?: string; warn?: boolean; image?: string | null; round?: boolean; off?: string; hay: string; key?: string; pick?: Picked }
 
@@ -18,7 +24,8 @@ const num = new Intl.NumberFormat('en-IN')
 const label = (g: Gender) => (g === 'women' ? 'Women' : 'Men')
 const colours = (n: number) => `${num.format(n)} ${n === 1 ? 'colour' : 'colours'}`
 const idOf = (p: Picked) => [p.gender, p.cat, p.style, p.item].filter(Boolean).join('/')
-const query = (p: Picked) => new URLSearchParams(Object.entries(p).filter((e): e is [string, string] => !!e[1])).toString()
+/** The address of this page and choice: ?page= only for a saved tab or the Winter Wear tab, so Risk Free Shopping keeps its old address. */
+const addressOf = (id: string, p?: Partial<Picked> | null) => new URLSearchParams([...(id === RFS_PAGE.id ? [] : [['page', id]]), ...Object.entries(p ?? {}).filter((e): e is [string, string] => !!e[1])]).toString()
 const sizeText = (c: AdColour) => (c.sizes.length <= 2 ? `Only ${c.sizes.join(', ')} left` : `${c.sizes[0]} – ${c.sizes[c.sizes.length - 1]} · ${num.format(c.stock)} in stock`)
 const codesOf = (r: AdRow) => [r.code, ...r.also].join(' ')
 /** How many lines a dropdown draws at once; typing narrows the rest. Above the number of codes (about 100), so no code is ever cut off. */
@@ -41,9 +48,9 @@ function codeOptions(categories: readonly AdCategory[], missing: readonly Missin
       hay: foldText(`${codesOf(r)} ${label(c.gender)} ${r.title} ${c.name}`), key: foldText(codesOf(r)), pick: { gender: c.gender, cat: c.slug, style: r.slug },
     }
   }))
-  const pages = (['women', 'men'] as const).map((g): Option => ({ id: g, group: 'Whole page or category', title: `${label(g)} page`, meta: 'Opens on the best-selling category', hay: foldText(`${label(g)} page whole`), pick: { gender: g } }))
+  const pages = (['women', 'men'] as const).map((g): Option => ({ id: g, group: 'Whole page or category', title: `${label(g)} page`, meta: 'Opens the page', hay: foldText(`${label(g)} page whole`), pick: { gender: g } }))
   const cats = categories.map((c): Option => ({ id: idOf({ gender: c.gender, cat: c.slug }), group: 'Whole page or category', title: `${label(c.gender)} ${c.name}`, meta: `${c.rows.length} styles`, image: c.image, round: true, hay: foldText(`${label(c.gender)} ${c.name} category`), pick: { gender: c.gender, cat: c.slug } }))
-  const out = missing.map((m): Option => ({ id: `none/${m.code}`, group: 'Not on the page, so no link', code: m.code, title: m.title, off: `${colours(m.colours)}, the page does not show them`, image: m.image, hay: foldText(`${m.code} ${m.title}`), key: foldText(m.code) }))
+  const out = missing.filter(m => m.code).map((m): Option => ({ id: `none/${m.code}`, group: 'Not on the page, so no link', code: m.code, title: m.title, off: `${colours(m.colours)}, the page does not show them`, image: m.image, hay: foldText(`${m.code} ${m.title}`), key: foldText(m.code) }))
   return [...rows, ...pages, ...cats, ...out]
 }
 
@@ -164,9 +171,42 @@ function PickList({ label: name, placeholder, options, rest, value, onPick, acti
   )
 }
 
+/** What a checked collection gives: the counts and the products left out, with the reason for each. */
+function CheckResult({ check }: { check: PageCheck }) {
+  const counts: [string, number][] = [['Categories', check.categories], ['Codes', check.codes], ['Products', check.products], ['No category', check.noCategory], ['No code or gender', check.noCode + check.noGender]]
+  return (
+    <div className="flex flex-col gap-3">
+      <dl className="m-0 grid grid-cols-2 gap-2 sm:grid-cols-5" data-check>
+        {counts.map(([k, v]) => (
+          <div key={k} className="rounded-[12px] border border-[var(--k-line-2)] bg-[var(--k-chip-bg)] px-3 py-2.5">
+            <dt className="k-ps m-0">{k}</dt>
+            <dd className="m-0 text-[20px] font-semibold tabular-nums">{num.format(v)}</dd>
+          </div>
+        ))}
+      </dl>
+      <p className="k-ps m-0">{check.opens === 'only' ? 'Its links show only the style or colour they name, on the plain product grid.' : 'Its links open the page top: this page does not read the product in the address yet.'}</p>
+      {check.missing.length > 0 && (
+        <ul className="m-0 grid list-none gap-x-6 gap-y-1 p-0 sm:grid-cols-2" data-left-out>
+          {check.missing.map(m => (
+            <li key={`${m.code}|${m.why}`} className="flex min-h-12 min-w-0 items-center gap-3 py-1">
+              <Swatch src={m.image} />
+              <span className="min-w-0 flex-1">
+                <span className="flex flex-wrap items-center gap-x-2 gap-y-0.5 text-[13px] font-semibold leading-snug [overflow-wrap:anywhere]">{m.code && <IdChip>{m.code}</IdChip>}{m.title}</span>
+                <span className="block text-[12px] leading-snug text-[var(--k-rust)]">{colours(m.colours)} · {m.why} · {num.format(m.stock)} in stock</span>
+              </span>
+            </li>
+          ))}
+        </ul>
+      )}
+    </div>
+  )
+}
+
 export default function AdLinksPage() {
-  const [categories, setCategories] = useState<AdCategory[] | null>(null)
-  const [missing, setMissing] = useState<MissingStyle[]>([])
+  const [pages, setPages] = useState<AdPage[]>([...BUILT_IN_PAGES])
+  const [pagesError, setPagesError] = useState('')
+  const [pageId, setPageId] = useState(RFS_PAGE.id)
+  const [cat, setCat] = useState<Catalogue | null>(null)
   const [error, setError] = useState('')
   const [refreshing, setRefreshing] = useState(false)
   const [pick, setPick] = useState<Picked | null>(null)
@@ -174,46 +214,91 @@ export default function AdLinksPage() {
   const [copied, setCopied] = useState('')
   const [making, setMaking] = useState(false)
   const [note, setNote] = useState<{ path: string; text: string } | null>(null)
+  const [adding, setAdding] = useState(false)
+  const [picked, setPicked] = useState('')
+  const [found, setFound] = useState<PageCheck | null>(null)
+  const [addBusy, setAddBusy] = useState(false)
+  const [addErr, setAddErr] = useState('')
+  const [removing, setRemoving] = useState(false)
+  const [removeErr, setRemoveErr] = useState('')
+  const current = useRef(RFS_PAGE.id)
 
-  const load = useCallback(async (fresh = false) => {
+  const loadPages = useCallback(async () => {
+    try {
+      const r = await fetch('/api/ad-links/pages', { cache: 'no-store' })
+      const j = await r.json() as { pages?: AdPage[]; error?: string | null }
+      if (!r.ok || !j.pages) throw new Error('The tabs could not be read.')
+      setPages(j.pages); setPagesError(j.error ?? '')
+    } catch (e) { setPagesError((e instanceof Error && e.message) || 'The tabs could not be read.') }
+  }, [])
+
+  const load = useCallback(async (id: string, fresh = false) => {
     setRefreshing(true)
     try {
-      const r = await fetch(`/api/ad-links${fresh ? '?fresh=1' : ''}`, { cache: 'no-store' })
-      const j = await r.json() as { categories?: AdCategory[]; missing?: MissingStyle[]; error?: string }
+      const r = await fetch(`/api/ad-links?${new URLSearchParams({ page: id, ...(fresh ? { fresh: '1' } : {}) })}`, { cache: 'no-store' })
+      const j = await r.json() as { opens?: Opens; categories?: AdCategory[]; missing?: MissingStyle[]; error?: string }
       if (!r.ok || !j.categories) throw new Error(j.error)
-      setCategories(j.categories); setMissing(j.missing ?? []); setError('')
-    } catch (e) { setError((e instanceof Error && e.message) || 'Could not read the page from Shopify.') }
+      if (current.current === id) { setCat({ page: id, opens: j.opens ?? 'category', categories: j.categories, missing: j.missing ?? [] }); setError('') }
+    } catch (e) {
+      if (current.current === id) setError((e instanceof Error && e.message) || 'Could not read the page from Shopify.')
+    }
     setRefreshing(false)
   }, [])
-  useEffect(() => {
-    // The pick is kept in the address, so a refresh or a shared address opens the same product.
-    const p = Object.fromEntries(new URLSearchParams(window.location.search)) as Partial<Picked>
-    if (p.gender === 'men' || p.gender === 'women') setPick({ gender: p.gender, cat: p.cat, style: p.style, item: p.item })
-    load()
-  }, [load])
 
+  useEffect(() => {
+    // The tab and the pick are kept in the address, so a refresh or a shared address opens the same product.
+    const sp = new URLSearchParams(window.location.search)
+    const id = sp.get('page') || RFS_PAGE.id
+    const p = Object.fromEntries(sp) as Partial<Picked>
+    current.current = id
+    setPageId(id)
+    if (p.gender === 'men' || p.gender === 'women') setPick({ gender: p.gender, cat: p.cat, style: p.style, item: p.item })
+    loadPages()
+    load(id)
+  }, [load, loadPages])
+
+  function switchPage(id: string) {
+    if (id === pageId) return
+    current.current = id
+    setPageId(id); setCat(null); setError(''); setPick(null); setCheck(null); setNote(null)
+    window.history.replaceState(null, '', id === RFS_PAGE.id ? window.location.pathname : `?${addressOf(id)}`)
+    load(id)
+  }
+
+  // The selected tab stays in view on a phone, where the tabs slide sideways.
+  const tabsRow = useRef<HTMLDivElement>(null)
+  useEffect(() => {
+    const on = tabsRow.current?.querySelector<HTMLElement>('.k-tab.on'), box = on?.parentElement
+    if (on && box) box.scrollLeft = on.offsetLeft - (box.clientWidth - on.offsetWidth) / 2
+  }, [pageId, pages])
+
+  const pageObj = pages.find(p => p.id === pageId) ?? RFS_PAGE
+  const live = cat && cat.page === pageId ? cat : null
+  const categories = live?.categories ?? null
+  const missing = live?.missing ?? []
+  const opens: Opens = live?.opens ?? 'category'
   const category = categories?.find(c => c.gender === pick?.gender && c.slug === pick?.cat)
   const row = category?.rows.find(r => r.slug === pick?.style)
   const colour = row?.colours.find(c => c.slug === pick?.item)
-  const link = useMemo(() => (pick ? buildLink(pick.gender, category, row, colour) : null), [pick, category, row, colour])
+  const link = useMemo(() => (pick ? buildLink(pick.gender, category, row, colour, pageObj) : null), [pick, category, row, colour, pageObj])
   const codes = useMemo(() => codeOptions(categories ?? [], missing), [categories, missing])
   const names = useMemo(() => nameOptions(categories ?? [], pick), [categories, pick])
   const allNames = useMemo(() => nameOptions(categories ?? [], null), [categories])
 
-  const choose = (next: Picked) => { setPick(next); window.history.replaceState(null, '', `?${query(next)}`) }
+  const choose = (next: Picked) => { setPick(next); window.history.replaceState(null, '', `?${addressOf(pageId, next)}`) }
 
   useEffect(() => {
-    if (!categories || !link) return
+    if (!categories || !pick || !link) return
     const stop = new AbortController()
     const t = window.setTimeout(async () => {
       const unknown: LinkCheck = { path: link.path, state: 'unknown', stats: null }
       try {
-        const r = await fetch(`/api/ad-links?${link.target.split('?')[1]}`, { cache: 'no-store', signal: stop.signal })
+        const r = await fetch(`/api/ad-links?${addressOf(pageId, pick)}`, { cache: 'no-store', signal: stop.signal })
         setCheck(r.ok ? { path: link.path, ...await r.json() } : unknown)
       } catch { if (!stop.signal.aborted) setCheck(unknown) }
     }, 250)
     return () => { window.clearTimeout(t); stop.abort() }
-  }, [link, categories])
+  }, [link, categories, pick, pageId])
 
   const now = link && check?.path === link.path ? check : null
   // The address for the ad is always the short one. Until Shopify has it, Copy and Open use the long address, which works today.
@@ -228,10 +313,10 @@ export default function AdLinksPage() {
     catch { setNote({ path: link.path, text: 'Copy did not work here. Select the link and copy it.' }) }
   }
   async function make() {
-    if (!link) return
+    if (!link || !pick) return
     setMaking(true)
     try {
-      const r = await fetch('/api/ad-links', { method: 'POST', headers: { 'Content-Type': 'application/json' }, body: JSON.stringify(Object.fromEntries(new URLSearchParams(link.target.split('?')[1]))) })
+      const r = await fetch('/api/ad-links', { method: 'POST', headers: { 'Content-Type': 'application/json' }, body: JSON.stringify({ page: pageId, ...pick }) })
       const j = await r.json() as { state?: string; error?: string }
       if (r.ok && j.state === 'ready') setCheck({ path: link.path, state: 'ready', stats: now?.stats ?? null })
       else setNote({ path: link.path, text: j.error || 'Shopify did not make the short link. The long address works.' })
@@ -239,19 +324,49 @@ export default function AdLinksPage() {
     setMaking(false)
   }
 
-  const opens = !pick ? null
-    : !category ? <>Opens the <b>{label(pick.gender)}</b> page</>
-    : !row ? <>Opens on <b>{category.name}</b></>
-    : !colour ? <>Opens on <b>{category.name}</b>, <b>{row.title}</b> first</>
-    : <><b>{colour.colour}</b> is the first card, in <b>{row.title}</b>, on <b>{category.name}</b></>
-  // Shopify counts what the address contains, so a page, category or style also counts the links inside it.
-  const counted = !pick || colour ? '' : `, all ${row ? 'its colours' : category ? `${label(pick.gender)} ${category.name} links` : `${label(pick.gender)} links`} together`
-  const photo = colour?.image ?? row?.colours.find(c => c.image)?.image ?? category?.image
+  async function checkPicked(handle: string) {
+    setPicked(handle); setFound(null); setAddErr(''); setAddBusy(true)
+    try {
+      const r = await fetch(`/api/ad-links/pages?check=${encodeURIComponent(handle)}`, { cache: 'no-store' })
+      const j = await r.json() as { check?: PageCheck; error?: string }
+      if (!r.ok || !j.check) throw new Error(j.error || 'Could not read that collection.')
+      setFound(j.check)
+    } catch (e) { setAddErr((e instanceof Error && e.message) || 'Could not read that collection.') }
+    setAddBusy(false)
+  }
+  async function savePicked() {
+    if (!found) return
+    setAddBusy(true); setAddErr('')
+    try {
+      const r = await fetch('/api/ad-links/pages', { method: 'POST', headers: { 'Content-Type': 'application/json' }, body: JSON.stringify({ handle: found.page.id }) })
+      const j = await r.json() as { page?: AdPage; error?: string }
+      if (!r.ok || !j.page) throw new Error(j.error || 'The tab was not saved.')
+      await loadPages()
+      setAdding(false); setFound(null); setPicked('')
+      switchPage(j.page.id)
+    } catch (e) { setAddErr((e instanceof Error && e.message) || 'The tab was not saved.') }
+    setAddBusy(false)
+  }
+  async function removeTab() {
+    setAddBusy(true); setRemoveErr('')
+    try {
+      const r = await fetch(`/api/ad-links/pages?handle=${encodeURIComponent(pageId)}`, { method: 'DELETE' })
+      const j = await r.json() as { error?: string }
+      if (!r.ok) throw new Error(j.error || 'The tab was not removed.')
+      setRemoving(false)
+      await loadPages()
+      switchPage(RFS_PAGE.id)
+    } catch (e) { setRemoveErr((e instanceof Error && e.message) || 'The tab was not removed.') }
+    setAddBusy(false)
+  }
+
+  const saved = !pageObj.builtIn
   const refresh = (
-    <button className="k-icon-btn sm:!hidden" type="button" aria-label="Refresh stock" disabled={refreshing} onClick={() => load(true)}>
+    <button className="k-icon-btn sm:!hidden" type="button" aria-label="Refresh stock" disabled={refreshing} onClick={() => load(pageId, true)}>
       <RefreshCw size={16} aria-hidden="true" className={refreshing ? 'animate-spin motion-reduce:animate-none' : ''} />
     </button>
   )
+  const photo = colour?.image ?? row?.colours.find(c => c.image)?.image ?? category?.image
 
   return (
     <div className="flex flex-col gap-4 sm:gap-6">
@@ -260,16 +375,45 @@ export default function AdLinksPage() {
         <PageHero
           glyph="clipboard"
           title="Ad links"
-          text="Pick the product in the ad. Its link opens Risk Free Shopping with that product first."
-          actions={<button className="k-btn" type="button" disabled={refreshing} onClick={() => load(true)}><RefreshCw size={14} aria-hidden="true" />{refreshing ? 'Reading stock…' : 'Refresh stock'}</button>}
+          text="Pick the product in the ad. Its link opens the page with that product first, where the page can do that."
+          actions={<button className="k-btn" type="button" disabled={refreshing} onClick={() => load(pageId, true)}><RefreshCw size={14} aria-hidden="true" />{refreshing ? 'Reading stock…' : 'Refresh stock'}</button>}
         />
       </div>
+
+      <div className="flex min-w-0 items-center gap-2">
+        <div className="min-w-0 flex-1" ref={tabsRow}>
+          <StickyTabs label="Pages" items={pages.map(p => ({ id: p.id, label: p.title }))} value={pageId} onChange={switchPage} />
+        </div>
+        <button className="k-btn shrink-0" type="button" aria-expanded={adding} onClick={() => { setAdding(v => !v); setAddErr(''); setFound(null); setPicked('') }}>
+          {adding ? <X size={14} aria-hidden="true" /> : <Plus size={14} aria-hidden="true" />}{adding ? 'Close' : 'Add a page'}
+        </button>
+      </div>
+      {pagesError && <p className="k-ps m-0 -mt-2" role="status">{pagesError}</p>}
+
+      {adding && (
+        <Panel title="Add a page" sub="Pick a collection that is on the website. Nothing is saved until you press Save as a tab.">
+          <div className="flex flex-col gap-4">
+            <CollectionPicker value={picked} onChange={checkPicked} endpoint="/api/ad-links/collections" placeholder="Search collections by name" />
+            {addBusy && <p className="k-ps m-0" role="status">Reading the collection from Shopify…</p>}
+            {addErr && <p className="k-ps m-0" role="alert">{addErr}</p>}
+            {found && (
+              <>
+                <CheckResult check={found} />
+                <div className="flex flex-wrap items-center gap-3">
+                  <button className="k-btn k-btn--y" type="button" disabled={addBusy || found.categories === 0} onClick={savePicked}>{addBusy ? 'Saving…' : `Save as a tab`}</button>
+                  {found.categories === 0 && <span className="k-ps">Nothing to link to yet: no product has a code and a Women or Men tag.</span>}
+                </div>
+              </>
+            )}
+          </div>
+        </Panel>
+      )}
 
       {error && (
         <Panel title="The page did not load">
           <div className="flex flex-wrap items-center gap-3" role="alert">
             <p className="k-ps m-0 flex-1">{error}</p>
-            <button className="k-btn" type="button" disabled={refreshing} onClick={() => load(true)}>Try again</button>
+            <button className="k-btn" type="button" disabled={refreshing} onClick={() => load(pageId, true)}>Try again</button>
           </div>
         </Panel>
       )}
@@ -281,6 +425,12 @@ export default function AdLinksPage() {
       )}
 
       {categories && <>
+        {saved && (
+          <div className="-mt-2 flex flex-wrap items-center gap-x-4 gap-y-2">
+            <span className="k-ps">{pageObj.title} is a tab you added.</span>
+            <button className="k-btn" type="button" onClick={() => { setRemoveErr(''); setRemoving(true) }}>Remove this tab</button>
+          </div>
+        )}
         <div className="grid gap-3 sm:grid-cols-2 sm:gap-4">
           <PickList label="Product code" placeholder="Pick a code" options={codes} value={pick ? idOf({ ...pick, item: undefined }) : ''} onPick={o => o.pick && choose(o.pick)} action={refresh} />
           <PickList label="Product name" placeholder={row ? 'Pick a product' : 'Or search by product name'} options={names} rest={allNames} value={pick?.style ? idOf(pick) : ''} onPick={o => o.pick && choose(o.pick)} />
@@ -292,14 +442,14 @@ export default function AdLinksPage() {
               {/* eslint-disable-next-line @next/next/no-img-element -- Shopify serves the exact size */}
               {photo && <img src={cdnImg(photo, 84, 2.5)} alt="" width={84} height={112} className="hidden h-28 w-[84px] shrink-0 rounded-[12px] object-cover sm:block" />}
               <div className="flex min-w-0 flex-1 flex-col gap-3">
-                <p className="m-0 text-[15px] leading-snug">{opens}</p>
+                <p className="m-0 text-[15px] leading-snug" data-opens>{describeLink(opens, { gender: pick?.gender ?? 'women', category: category?.name, row: row?.title, colour: colour?.colour })}</p>
                 <p className="m-0 rounded-[12px] border border-[var(--k-line-2)] bg-[var(--k-chip-bg)] px-3 py-2.5 text-[13px] leading-relaxed [font-family:var(--k-mono)] [overflow-wrap:anywhere]" data-link>{short}</p>
                 <div className="flex flex-wrap items-center gap-x-4 gap-y-2 max-sm:[&>.k-btn]:flex-1 max-sm:[&>.k-btn]:justify-center [&>.k-btn]:whitespace-nowrap">
                   <button className="k-btn k-btn--y" type="button" disabled={!now} onClick={copy}>{copied === url ? <Check size={14} aria-hidden="true" /> : <Copy size={14} aria-hidden="true" />}{copied === url ? 'Copied' : 'Copy link'}</button>
                   {now ? <a className="k-btn" href={url} target="_blank" rel="noreferrer">Open <ExternalLink size={13} aria-hidden="true" /></a> : <button className="k-btn" type="button" disabled>Open</button>}
                   {now?.state === 'missing' && !message && <button className="k-btn max-sm:!basis-full" type="button" disabled={making} onClick={make}>{making ? 'Making…' : 'Make short link'}</button>}
                   {now && <Status tone={STATE[now.state].tone}>{STATE[now.state].text}</Status>}
-                  {now && <span className="k-ps">{!now.stats ? 'Visits could not be read.' : now.stats.visits ? `${num.format(now.stats.visits)} visits, ${num.format(now.stats.addedToBag)} added to bag in 30 days${counted}` : 'No visits in the last 30 days.'}</span>}
+                  {now && <span className="k-ps">{!now.stats ? 'Visits could not be read.' : now.stats.visits ? `${num.format(now.stats.visits)} ${now.stats.visits === 1 ? 'visit' : 'visits'}, ${num.format(now.stats.addedToBag)} added to bag in 30 days${colour ? '' : ', all its links together'}` : 'No visits in the last 30 days.'}</span>}
                 </div>
                 <p className="k-ps m-0 empty:hidden" role="status">{message}</p>
               </div>
@@ -308,15 +458,15 @@ export default function AdLinksPage() {
         </Panel>
 
         {missing.length > 0 && (
-          <Panel title="Not on the page">
-            <p className="k-ps m-0 mb-3">{missing.length === 1 ? 'This style has' : `These ${missing.length} styles have`} stock in Non Flash Sale, but Risk Free Shopping does not show {missing.length === 1 ? 'it' : 'them'}, so an ad cannot link to {missing.length === 1 ? 'it' : 'them'}. Ask the website team to add a style.</p>
+          <Panel title="Not on this page">
+            <p className="k-ps m-0 mb-3">{missing.length === 1 ? 'This product has' : `These ${missing.length} products have`} stock, but {pageObj.title} does not show {missing.length === 1 ? 'it' : 'them'}, so an ad cannot link to {missing.length === 1 ? 'it' : 'them'} here.</p>
             <ul className="m-0 grid list-none gap-x-6 gap-y-1 p-0 sm:grid-cols-2" data-missing>
               {missing.map(m => (
-                <li key={m.code} className="flex min-h-14 min-w-0 items-center gap-3 py-1">
+                <li key={`${m.code}|${m.why ?? ''}`} className="flex min-h-14 min-w-0 items-center gap-3 py-1">
                   <Swatch src={m.image} />
                   <span className="min-w-0 flex-1">
-                    <span className="flex flex-wrap items-center gap-x-2 gap-y-0.5 text-[13px] font-semibold leading-snug [overflow-wrap:anywhere]"><IdChip>{m.code}</IdChip>{m.title}</span>
-                    <span className="block text-[12px] leading-snug text-[var(--k-mute)]">{colours(m.colours)} · {num.format(m.stock)} in stock</span>
+                    <span className="flex flex-wrap items-center gap-x-2 gap-y-0.5 text-[13px] font-semibold leading-snug [overflow-wrap:anywhere]">{m.code && <IdChip>{m.code}</IdChip>}{m.title}</span>
+                    <span className="block text-[12px] leading-snug text-[var(--k-mute)]">{colours(m.colours)} · {m.why ? `${m.why} · ` : ''}{num.format(m.stock)} in stock</span>
                   </span>
                 </li>
               ))}
@@ -324,6 +474,17 @@ export default function AdLinksPage() {
           </Panel>
         )}
       </>}
+
+      <Modal open={removing} onClose={() => setRemoving(false)} title={`Remove the ${pageObj.title} tab?`} width={440}>
+        <div className="flex flex-col gap-4">
+          <p className="m-0 text-[14px] leading-relaxed">The tab goes off this page. Links already made keep working, because they live in Shopify. You can add the page again later.</p>
+          {removeErr && <p className="k-ps m-0" role="alert">{removeErr}</p>}
+          <div className="flex flex-wrap justify-end gap-2">
+            <button className="k-btn" type="button" onClick={() => setRemoving(false)} disabled={addBusy}>Cancel</button>
+            <button className="k-btn k-btn--k" type="button" onClick={removeTab} disabled={addBusy}>{addBusy ? 'Removing…' : 'Remove'}</button>
+          </div>
+        </div>
+      </Modal>
     </div>
   )
 }

@@ -14,6 +14,33 @@ export type Database = {
   }
   public: {
     Tables: {
+      ad_link_pages: {
+        Row: {
+          added_at: string
+          added_by: string | null
+          handle: string
+          removed_at: string | null
+          removed_by: string | null
+          title: string
+        }
+        Insert: {
+          added_at?: string
+          added_by?: string | null
+          handle: string
+          removed_at?: string | null
+          removed_by?: string | null
+          title: string
+        }
+        Update: {
+          added_at?: string
+          added_by?: string | null
+          handle?: string
+          removed_at?: string | null
+          removed_by?: string | null
+          title?: string
+        }
+        Relationships: []
+      }
       change_events: {
         Row: {
           action: string
