@@ -24,9 +24,11 @@ interface Props {
   disabled?: boolean
   placeholder?: string
   className?: string
+  /** Search address, called with ?q=. Default: the collections search of the whole Lister. */
+  endpoint?: string
 }
 
-export function CollectionPicker({ value, onChange, disabled, placeholder = 'Search collections…', className }: Props) {
+export function CollectionPicker({ value, onChange, disabled, placeholder = 'Search collections…', className, endpoint = '/api/shopify/collections' }: Props) {
   const [open, setOpen] = useState(false)
   const [q, setQ] = useState('')
   const [hits, setHits] = useState<CollectionHit[]>([])
@@ -50,7 +52,7 @@ export function CollectionPicker({ value, onChange, disabled, placeholder = 'Sea
     const seq = ++seqRef.current
     setBusy(true)
     const t = setTimeout(() => {
-      fetch(`/api/shopify/collections?q=${encodeURIComponent(q)}`)
+      fetch(`${endpoint}?q=${encodeURIComponent(q)}`)
         .then(r => r.json())
         .then(j => {
           if (seqRef.current !== seq) return
@@ -60,7 +62,7 @@ export function CollectionPicker({ value, onChange, disabled, placeholder = 'Sea
         .finally(() => { if (seqRef.current === seq) setBusy(false) })
     }, 250)
     return () => clearTimeout(t)
-  }, [q, open])
+  }, [q, open, endpoint])
 
   const inputClass =
     'w-full rounded-lg border border-[var(--border-primary)] bg-[var(--bg-white)] px-2.5 py-2 text-sm focus-visible:outline-none focus-visible:ring-2 focus-visible:ring-[var(--ring)]'
