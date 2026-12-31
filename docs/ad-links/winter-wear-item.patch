@@ -1,7 +1,7 @@
 --- a/assets/diwali-special.js
 +++ b/assets/diwali-special.js
 @@ -1,3 +1,4 @@
-+/* CHANGE LOG 31 Dec 2026 (Lister Ad links, not yet live): Winter Wear ?item=<product slug> puts that colour first in its row (URL_ITEM / isUrlItem, renderZone). */
++/* CHANGE LOG BY DEVESH 31 Dec 2026: Winter Wear page: the colour in an ad link (?item=<product slug>, made on the Lister's Ad links page) is the first card of its row (URL_ITEM / isUrlItem, renderZone). Without ?item= nothing changes. */
  /* CHANGE LOG BY DEVESH 16 Dec 2026: old 8 Lakh+ stats artwork → shared fact-card banner (window.__sbsHtml, snippets/saadaa-stats-js). */
  /* CHANGE LOG BY DEVESH 15 Dec 2026: hourly 90-day sales then inventory. */
  /* CHANGE LOG BY DEVESH 13 Dec 2026: Keep Winter Wear’s original design and skip unused recommendation loads and duplicate scroll work. */
