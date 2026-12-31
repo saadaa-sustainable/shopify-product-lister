@@ -26,6 +26,8 @@
 - `20261008150000_gift_card_customers.sql`: `gift_card_customers` + `gift_card_customer_orders` (the ₹5,000+ tab's
   stored totals without cancelled / RTO / refunded orders), `recompute_gift_card_customers()`, `gift_card_customer_list()`.
   After applying it, run the one-off load from `web/`: `node scripts/load-gift-card-customers.mjs --dry`, then without `--dry`.
+- `20261231120000_ad_link_pages.sql`: applied 2026-12-31 — `ad_link_pages`, the collection pages the team adds as tabs on
+  Ad links. Removing a tab sets `removed_at`; the row stays as history.
 
 There is no baseline dump of the tables created before October 2026 yet (`supabase db pull` needs a
 linked project, Docker and the DB password, and offers to write the remote migration history table).
