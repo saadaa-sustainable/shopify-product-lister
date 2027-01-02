@@ -10,11 +10,14 @@
 // One reader per kind of page, all giving the same shape (gender, category with its roundel, rows by style code, colours):
 //   rfs         Risk Free Shopping: categories and rows are written in the theme section (parsePageConfig, buildCategory).
 //   engine      Winter Wear: the Diwali engine's own rules, read from its script and template (parseEngine, placeEngine).
+//   category    Women All Bottoms and the 10 like it: a row per style in the page's own list (placeCategoryPage).
+//   shopall     Shop All, Best Sellers and the Shop All of one category: rows by the product's category field (placeShopAll).
+//               Both rank through the theme's shared 90-day ranking, which reads ?style=CODE&color=Colour (rankedLink).
 //   collection  any other published collection: category from the product's category field (placeCollection).
 // The slug rules here must stay the same as in the page scripts.
 
 export type Gender = 'women' | 'men'
-export type PageKind = 'rfs' | 'engine' | 'collection'
+export type PageKind = 'rfs' | 'engine' | 'category' | 'shopall' | 'collection'
 /**
  * What a link does when its page opens. Read from the live theme, never assumed:
  *   product   the linked colour is the first card (Risk Free Shopping)
@@ -24,10 +27,46 @@ export type PageKind = 'rfs' | 'engine' | 'collection'
  */
 export type Opens = 'product' | 'category' | 'only' | 'page'
 /** One tab of the Ad links page. `id` is the collection handle: the page part of its short links. */
-export interface AdPage { id: string; title: string; kind: PageKind; builtIn: boolean; template?: string }
+export interface AdPage {
+  id: string; title: string; kind: PageKind; builtIn: boolean; template?: string
+  /** Category pages and Shop All hold one gender. */
+  gender?: Gender
+  /** The page part of its short links, when that is not the handle: /women/all-bottoms/… */
+  path?: string
+}
 export const RFS_PAGE: AdPage = { id: 'risk-free-shopping', title: 'Risk Free Shopping', kind: 'rfs', builtIn: true }
 export const WINTER_PAGE: AdPage = { id: 'winter-wear', title: 'Winter Wear', kind: 'engine', builtIn: true, template: 'winter-wear' }
 export const BUILT_IN_PAGES: readonly AdPage[] = [RFS_PAGE, WINTER_PAGE]
+
+/** A tab that holds several pages: the team picks the page first, then the product. */
+export interface PageGroup { id: string; title: string; pages: readonly AdPage[] }
+const categoryPage = (gender: Gender, name: string, template: string, word = name.toLowerCase()): AdPage =>
+  ({ id: `${gender}-all-${word}`, title: `${gender === 'men' ? 'Men' : 'Women'} All ${name}`, kind: 'category', builtIn: true, gender, path: `all-${word}`, template: `category-page${template}` })
+const shopAllPage = (gender: Gender, title: string, id: string, path: string): AdPage => ({ id, title, kind: 'shopall', builtIn: true, gender, path })
+export const PAGE_GROUPS: readonly PageGroup[] = [
+  { id: 'category-pages', title: 'Category pages', pages: [
+    categoryPage('women', 'Bottoms', '-bottoms-women'), categoryPage('women', 'Kurtas', '-kurtas-women'), categoryPage('women', 'Tops', '-tops'),
+    categoryPage('women', 'Shirts', '-shirts-women'), categoryPage('women', 'T-Shirts', '-women'), categoryPage('women', 'Dresses', '-dresses'),
+    categoryPage('men', 'Bottoms', '-bottoms-men'), categoryPage('men', 'Shirts', '-shirts-men'), categoryPage('men', 'T-Shirts', '-men'),
+    categoryPage('men', 'Kurtas', '-kurtas-men'), categoryPage('men', 'Jackets', '-jackets-men'),
+  ] },
+  // Old and deprecated Shop All collections are left out on purpose.
+  { id: 'shop-all', title: 'Shop All', pages: [
+    shopAllPage('women', 'Shop All Women', 'shop-all-women-2', 'shop-all'), shopAllPage('women', 'Women Best Sellers', 'best-sellers-women', 'best-sellers'),
+    shopAllPage('women', 'Shop All Women Topwear', 'shop-all-tops-1', 'shop-all-topwear'), shopAllPage('women', 'Shop All Women Bottoms', 'shop-all-women-bottoms-2', 'shop-all-bottoms'),
+    shopAllPage('women', 'Shop All Women Kurtas', 'shop-all-women-kurtas-2', 'shop-all-kurtas'), shopAllPage('women', 'Shop All Women Tops', 'shop-all-women-tops-2', 'shop-all-tops'),
+    shopAllPage('women', 'Shop All Women Shirts', 'shop-all-women-shirts-2', 'shop-all-shirts'), shopAllPage('women', 'Shop All Women T-Shirts', 'shop-all-women-tshirts-2', 'shop-all-t-shirts'),
+    shopAllPage('women', 'Shop All Women Dresses', 'shop-all-women-dresses-2', 'shop-all-dresses'),
+    shopAllPage('men', 'Shop All Men', 'shop-all-men-2', 'shop-all'), shopAllPage('men', 'Men Best Sellers', 'men-best-sellers', 'best-sellers'),
+    shopAllPage('men', 'Shop All Men Topwear', 'men-shop-all-tops', 'shop-all-topwear'), shopAllPage('men', 'Shop All Men Bottoms', 'shop-all-men-bottoms-2', 'shop-all-bottoms'),
+    shopAllPage('men', 'Shop All Men Kurtas', 'shop-all-men-kurtas-2', 'shop-all-kurtas'), shopAllPage('men', 'Shop All Men Shirts', 'shop-all-men-shirts-2', 'shop-all-shirts'),
+    shopAllPage('men', 'Shop All Men T-Shirts', 'shop-all-men-tshirts-2', 'shop-all-t-shirts'), shopAllPage('men', 'Shop All Men Jackets', 'shop-all-men-jackets-2', 'shop-all-jackets'),
+  ] },
+]
+export const GROUPED_PAGES: readonly AdPage[] = PAGE_GROUPS.flatMap(g => g.pages)
+/** The tab a page sits under: its group, or the page itself. */
+export const groupOfPage = (id: string): PageGroup | undefined => PAGE_GROUPS.find(g => g.id === id || g.pages.some(p => p.id === id))
+const ranked = (page: AdPage) => page.kind === 'category' || page.kind === 'shopall'
 
 /** `colour` is the product name's colour; `slug` is the last part of its link. */
 export interface AdColour {
@@ -45,6 +84,8 @@ export interface AdColour {
   price: number
   stock: number
   sizes: string[]
+  /** In stock, but the page does not draw it. Says why. */
+  hidden?: string
 }
 /** `also`: other codes of the same product that show in this row (Wide Leg Pant = SDWLP, SDBWP and SDBWLP). */
 export interface AdRow { code: string; also: string[]; title: string; slug: string; tagged: boolean; colours: AdColour[] }
@@ -73,6 +114,8 @@ export interface StoreProduct {
   price: number
   stock: number
   sizes: string[]
+  /** How many sizes the product has, sold out ones too. */
+  sizeCount?: number
 }
 
 interface RawRow { code: string; also?: string[]; title: string; slug?: string }
@@ -191,8 +234,22 @@ const CATEGORY_TAG: Record<string, string> = {
 
 export interface AdLink { path: string; target: string; line: string; own: boolean }
 
+/**
+ * Category pages and Shop All. The page's ranking reads the style's code and the colour from the address (snippets/saadaa-rank90.liquid).
+ *   /women/all-bottoms/wide-leg-pant/women-black-wide-leg-pant        /women/shop-all/wide-leg-pants/wide-leg-pant/…
+ * Each collection holds one gender, so one tag is enough for a line of its own in Shopify reports.
+ */
+function rankedLink(gender: Gender, page: AdPage, category?: AdCategory, row?: AdRow, colour?: AdColour): AdLink {
+  const tag = colour?.own ? colour.slug : row ? row.code.toLowerCase() : ''
+  const line = `/collections/${page.id}${tag && `/${tag}`}`
+  const path = ['', gender, page.path ?? page.id, page.kind === 'shopall' && category?.slug, row?.slug, colour?.slug].filter(x => typeof x === 'string').join('/')
+  const query = [category?.key && `category=${category.key}`, row && `style=${row.code}`, colour && slug(colour.colour) && `color=${slug(colour.colour)}`].filter(Boolean).join('&')
+  return { path, target: query ? `${line}?${query}` : line, line, own: !!tag || !category?.key }
+}
+
 /** `own` is false when the link shares a line with the whole gender page (products without a gender tag). */
 export function buildLink(gender: Gender, category?: AdCategory, row?: AdRow, colour?: AdColour, page: AdPage = RFS_PAGE): AdLink {
+  if (ranked(page)) return rankedLink(gender, page, category, row, colour)
   const base = `/collections/${page.id}`
   const tag = !category ? '' : row ? (row.tagged ? row.code.toLowerCase() : '')
     : page.kind === 'rfs' ? CATEGORY_TAG[`${gender}/${category.slug}`] ?? category.slug : category.tag ?? ''
@@ -205,7 +262,8 @@ export function buildLink(gender: Gender, category?: AdCategory, row?: AdRow, co
 }
 
 /** What the link does on its page, in plain words. Used on screen, so it never promises more than `opens` allows. */
-export function describeLink(opens: Opens, t: { gender: Gender; category?: string; row?: string; colour?: string }): string {
+export function describeLink(opens: Opens, t: { gender: Gender; category?: string; row?: string; colour?: string; page?: string }): string {
+  if (!t.category && t.page) return `Opens ${t.page}.`
   const where = t.category ? `${t.category}` : `${t.gender === 'men' ? 'Men' : 'Women'} page`
   if (opens === 'page') return 'Opens the whole page. This page does not read the product in the address yet.'
   if (!t.category) return `Opens the ${t.gender === 'men' ? 'Men' : 'Women'} page.`
@@ -224,16 +282,21 @@ export const findColour = (catalogue: readonly AdCategory[], q: LinkQuery): AdCo
 /** Finds the pieces of a link in the catalogue, so the API never trusts text sent by the browser. */
 export function findLink(catalogue: readonly AdCategory[], q: LinkQuery, page: AdPage = RFS_PAGE): AdLink | null {
   if (q.gender !== 'women' && q.gender !== 'men') return null
+  if (page.gender && page.gender !== q.gender) return null
   if (!q.cat) return buildLink(q.gender, undefined, undefined, undefined, page)
   const category = catalogue.find(c => c.gender === q.gender && c.slug === q.cat)
   const row = q.style ? category?.rows.find(r => r.slug === q.style) : undefined
   const colour = q.item ? row?.colours.find(c => c.slug === q.item) : undefined
-  if (!category || (q.style && !row) || (q.item && !colour)) return null
+  if (!category || (q.style && !row) || (q.item && !colour) || colour?.hidden) return null
   return buildLink(q.gender, category, row, colour, page)
 }
 
 /** Shopify report filter for one link: what the served address contains. A longer name that starts the same is left out. */
 export function visitsQuery(link: AdLink, days = 30, page: AdPage = RFS_PAGE): string {
+  if (ranked(page)) {
+    const words = [...new URLSearchParams(link.target.split('?')[1] ?? '')].filter(([k], _, all) => k !== 'category' || all.length === 1).map(([k, v]) => `landing_page_url CONTAINS '${k}=${v}'`)
+    return `FROM sessions SHOW sessions, sessions_with_cart_additions WHERE ${[`landing_page_path = '${link.line}'`, ...words].join(' AND ')} SINCE -${days}d UNTIL today`
+  }
   const params = [...new URLSearchParams(link.target.split('?')[1])]
   const [key, value] = params[params.length - 1]
   const where = [`landing_page_path CONTAINS '${page.id}'`, ...params.map(([k, v]) => `landing_page_url CONTAINS '${k}=${v}'`)]
@@ -396,4 +459,57 @@ export function leftOut(left: readonly { product: StoreProduct; why: string }[])
     lines.set(id, m)
   }
   return [...lines.values()].sort((a, b) => b.stock - a.stock || a.code.localeCompare(b.code))
+}
+
+// ── Category pages and Shop All: both rank through the theme's shared 90-day ranking ──
+
+/** The ranking puts the style and colour of the address first. Read from the live theme: a link never promises more than the page does. */
+export const ranksLinkedProduct = (rankSnippet: string) => /\.get\('style'\)/.test(rankSnippet) && /linked: linked/.test(rankSnippet)
+/** The category page's own script also moves the style's block to the top. */
+export const leadsLinkedBlock = (script: string) => /sd90\.linked/.test(script)
+
+/** The style codes a category page draws, from its template. A style that is not in this list is not on the page, even when it is in the collection. */
+export function pageCodes(template: string, gender: Gender): string[] {
+  const list = sectionOf(parseTemplate(template), 'category-page')?.settings?.[`codes_${gender}`]
+  return text(list).split(',').map(c => c.trim().toUpperCase()).filter(Boolean)
+}
+
+/** One category page: a row per style in the page's list. Same tests as the page: its gender or Unisex, a gendered copy wins over Unisex, no Plus Size. */
+export function placeCategoryPage(page: AdPage, codes: readonly string[], products: readonly StoreProduct[]): Placed {
+  const gender = page.gender ?? 'women'
+  const starts = new RegExp(`^${gender}\\s`, 'i')
+  const ofPage = products.filter(p => !hidden(p) && !/plus\s*size/i.test(p.title) && (starts.test(p.title) || /^unisex\s/i.test(p.title)))
+  const gendered = new Set(ofPage.filter(p => starts.test(p.title)).map(p => styleCode(p.tags, p.sku)))
+  const shown = ofPage.filter(p => starts.test(p.title) || !gendered.has(styleCode(p.tags, p.sku)))
+  const on = (p: StoreProduct) => codes.includes(styleCode(p.tags).toUpperCase())   // the page takes the first style tag: Palazzo is SDPL there, SDVPL by stock code
+  const items = new Set(shown.filter(p => on(p) && p.sku).map(p => p.sku))   // Modi and Bandhgala are the Nehru jacket under other names
+  const left = shown.filter(p => !on(p) && p.stock > 0 && isListed(p) && styleCode(p.tags, p.sku) && !(p.sku && items.has(p.sku)))
+  return {
+    categories: place(gender, shown.filter(on), () => ({ name: page.title })).map(c => ({ ...c, slug: page.path ?? c.slug })),
+    left: left.map(product => ({ product, why: 'Not in the page’s style list' })),
+  }
+}
+
+/** Shop All draws a colour only when more than this share of its sizes has stock (RATE in its script). */
+const SHOP_ALL_RATE = 0.4
+/** Rows the template hides by name ("Unisex Oversized T-shirt"). */
+export function shopAllHides(template: string): string[] {
+  const s = Object.values(parseTemplate(template).sections ?? {}).find(x => /^shop-all-/.test(x.type ?? '') && !x.disabled)
+  return text(s?.settings?.category_hide).split(/[\n,]/).map(slug).filter(Boolean)
+}
+/** Shop All for one gender: the category field names the row, as on the page (?category= opens it). */
+export function placeShopAll(page: AdPage, products: readonly StoreProduct[], hides: readonly string[] = []): Placed {
+  const gender = page.gender ?? 'women'
+  const placed = placeCollection(products.filter(isListed))
+  const thin = new Set(products.filter(p => p.stock > 0 && p.sizeCount && p.sizes.length / p.sizeCount <= SHOP_ALL_RATE).map(p => p.handle))
+  const own = placed.categories.filter(c => c.gender === gender && c.name !== NO_CATEGORY && !hides.includes(c.slug))
+  const live = (c: AdCategory) => c.rows.flatMap(r => r.colours).filter(x => x.stock > 0 && !thin.has(x.handle)).length
+  const lonely = own.filter(c => live(c) === 1)   // two or more rows with one colour each are folded into one row at the end of the page
+  const why = (c: AdCategory, x: AdColour) => (thin.has(x.handle) ? 'Too few sizes left: the page hides it' : lonely.length > 1 && lonely.includes(c) ? 'The only colour left: the page shows it at the end' : undefined)
+  const categories = own.map((c): AdCategory => {
+    const name = noGender(c.name) || c.name
+    return { ...c, name, slug: slug(name), key: c.slug, rows: c.rows.map(r => ({ ...r, colours: r.colours.map(x => ({ ...x, hidden: x.stock > 0 ? why(c, x) : undefined })) })) }
+  })
+  const none = placed.categories.filter(c => c.gender === gender && c.name === NO_CATEGORY).flatMap(c => c.rows.flatMap(r => r.colours.map(x => x.handle)))
+  return { categories, left: [...placed.left, ...products.filter(p => none.includes(p.handle) && p.stock > 0).map(product => ({ product, why: 'No category field, so the page has no row for it' }))] }
 }
