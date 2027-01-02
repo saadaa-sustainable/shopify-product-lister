@@ -1,8 +1,8 @@
 import 'server-only'
 
 import {
-  BUILT_IN_PAGES, buildCategory, collectionOpens, engineSetup, isRfsTemplate, leftOut, missingStyles, NO_CATEGORY, parseEngine, parsePageConfig,
-  placeCollection, placeEngine, RFS_PAGE, STORE_URL, visitsQuery, type AdCategory, type AdColour, type AdLink, type AdPage, type MissingStyle, type Opens, type StoreProduct,
+  BUILT_IN_PAGES, buildCategory, collectionOpens, engineSetup, GROUPED_PAGES, groupOfPage, isRfsTemplate, leadsLinkedBlock, leftOut, missingStyles, NO_CATEGORY, pageCodes, parseEngine, parsePageConfig,
+  placeCategoryPage, placeCollection, placeEngine, placeShopAll, ranksLinkedProduct, RFS_PAGE, shopAllHides, STORE_URL, visitsQuery, type AdCategory, type AdColour, type AdLink, type AdPage, type MissingStyle, type Opens, type StoreProduct,
 } from './ad-links'
 import { listerDbEnabled, requireListerDb } from './lister-db'
 import { clientFromEnv, ShopifyClient } from './shopify-client'
@@ -53,7 +53,7 @@ export async function collectionProducts(handle: string): Promise<StoreProduct[]
       out.push({
         id: n.id, title: n.title, handle: n.handle, sku: n.variants.nodes[0]?.sku || undefined, colour: n.col?.value, productType: n.productType, tags: n.tags,
         category: n.cat?.value, categoryImage: n.catImg?.reference?.image?.url ?? null,
-        image: n.featuredImage?.url ?? null, price: Number(n.priceRange.minVariantPrice.amount), stock: sizes.length ? Math.max(0, n.totalInventory ?? 0) : 0, sizes: [...new Set(sizes)],
+        image: n.featuredImage?.url ?? null, price: Number(n.priceRange.minVariantPrice.amount), stock: sizes.length ? Math.max(0, n.totalInventory ?? 0) : 0, sizes: [...new Set(sizes)], sizeCount: n.variants.nodes.length,
       })
     }
     after = page.products.pageInfo.hasNextPage ? page.products.pageInfo.endCursor : null
@@ -96,6 +96,8 @@ export function loadCatalogue(page: AdPage, fresh = false): Promise<Catalogue> {
 async function build(page: AdPage): Promise<Catalogue> {
   if (page.kind === 'rfs') return buildRfs(page)
   if (page.kind === 'engine') return buildEngine(page)
+  if (page.kind === 'category') return buildCategoryPage(page)
+  if (page.kind === 'shopall') return buildShopAll(page)
   return buildCollection(page)
 }
 
@@ -126,6 +128,25 @@ async function buildEngine(page: AdPage): Promise<Catalogue> {
     categories: [...women.categories, ...men.categories],
     missing: leftOut([...women.left, ...men.left]),
   }
+}
+
+const RANKING = 'snippets/saadaa-rank90.liquid'
+
+/** One of the 11 category pages. It draws only the styles its template lists, so a new style can be in the collection and not on the page: it is named as missing. */
+async function buildCategoryPage(page: AdPage): Promise<Catalogue> {
+  const name = `templates/collection.${page.template}.json`, script = 'assets/category-page.js'
+  const [files, products] = await Promise.all([themeFiles([RANKING, script, name]), collectionProducts(page.id)])
+  const placed = placeCategoryPage(page, pageCodes(files[name] ?? '', page.gender!), products)
+  return { page, opens: ranksLinkedProduct(files[RANKING] ?? '') && leadsLinkedBlock(files[script] ?? '') ? 'product' : 'page', categories: placed.categories, missing: leftOut(placed.left) }
+}
+
+/** Shop All, Best Sellers, and the Shop All of one category. Their script opens the row ?category= names; the shared ranking puts the linked colour first in it. */
+async function buildShopAll(page: AdPage): Promise<Catalogue> {
+  const [info, products] = await Promise.all([collectionInfo(page.id), collectionProducts(page.id)])
+  const name = `templates/collection${info?.templateSuffix ? `.${info.templateSuffix}` : ''}.json`
+  const files = await themeFiles([RANKING, name])
+  const placed = placeShopAll(page, products, shopAllHides(files[name] ?? ''))
+  return { page, opens: ranksLinkedProduct(files[RANKING] ?? '') ? 'product' : 'category', categories: placed.categories, missing: leftOut(placed.left) }
 }
 
 /** Any other published collection: the category from its category field, the rows by style code. */
@@ -164,6 +185,8 @@ export async function listPages(): Promise<{ pages: AdPage[]; error: string | nu
 /** The page a link belongs to, by its id. Unknown ids are not pages. */
 export async function resolvePage(id: string | undefined): Promise<AdPage | null> {
   if (!id || id === RFS_PAGE.id) return RFS_PAGE
+  const grouped = GROUPED_PAGES.find(p => p.id === id)
+  if (grouped) return grouped
   const { pages } = await listPages()
   return pages.find(p => p.id === id) ?? null
 }
@@ -194,6 +217,8 @@ export async function checkCollection(handle: string): Promise<PageCheck> {
 
 /** Adds a collection as a tab. Its page is checked again here, so the list the team saw is never trusted. */
 export async function addPage(handle: string, by: string): Promise<AdPage> {
+  const group = groupOfPage(handle)
+  if (group) throw new Error(`This page is already in the ${group.title} tab.`)
   const check = await checkCollection(handle)
   if (check.categories === 0) throw new Error(`${check.page.title} has no product with a code and a Women or Men tag, so it has nothing to link to.`)
   const { error } = await requireListerDb().from('ad_link_pages').upsert(

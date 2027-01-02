@@ -6,7 +6,7 @@ import { IdChip, PageHero, Panel, Status, StickyTabs, type StatusTone } from '@/
 import { CollectionPicker } from '@/components/ui/CollectionPicker'
 import { Modal } from '@/components/ui/Modal'
 import Skeleton from '@/components/ui/Skeleton'
-import { buildLink, describeLink, RFS_PAGE, BUILT_IN_PAGES, STORE_URL, type AdCategory, type AdColour, type AdPage, type AdRow, type Gender, type MissingStyle, type Opens } from '@/lib/ad-links'
+import { buildLink, describeLink, GROUPED_PAGES, groupOfPage, PAGE_GROUPS, RFS_PAGE, BUILT_IN_PAGES, STORE_URL, type AdCategory, type AdColour, type AdPage, type AdRow, type Gender, type MissingStyle, type Opens, type PageGroup } from '@/lib/ad-links'
 import { cdnImg } from '@/lib/cdn'
 import { searchOptions } from '@/lib/ad-links-search'
 import { foldText } from '@/lib/search/fuzzy'
@@ -38,20 +38,26 @@ const STATE: Record<LinkCheck['state'], { tone: StatusTone; text: string }> = {
   unknown: { tone: 'muted', text: 'Could not check it. Copy link gives the long address, which works.' },
 }
 
-/** Product codes in the page's own order, then whole pages and categories, then the codes the page has no row for. */
-function codeOptions(categories: readonly AdCategory[], missing: readonly MissingStyle[]): Option[] {
+const isGroup = (id: string) => PAGE_GROUPS.some(g => g.id === id)
+/** The pages of a tab that holds several. */
+const pageOptions = (group: PageGroup): Option[] => group.pages.map(p => ({ id: p.id, group: label(p.gender ?? 'women'), title: p.title, meta: `saadaa.in/collections/${p.id}`, hay: foldText(`${p.title} ${p.id.replace(/-/g, ' ')}`) }))
+
+/** Product codes in the page's own order, then whole pages and categories, then the codes the page has no row for. `page`: a page of one gender, picked first. */
+function codeOptions(categories: readonly AdCategory[], missing: readonly MissingStyle[], page: AdPage): Option[] {
+  const one = page.gender
+  const heading = (c: AdCategory) => (!one ? `${label(c.gender)} · ${c.name}` : page.kind === 'category' ? undefined : c.name)
   const rows = categories.flatMap(c => c.rows.map((r): Option => {
-    const live = r.colours.filter(x => x.stock > 0)
+    const live = r.colours.filter(x => x.stock > 0 && !x.hidden)
     return {
-      id: idOf({ gender: c.gender, cat: c.slug, style: r.slug }), group: `${label(c.gender)} · ${c.name}`, code: r.code, title: `${label(c.gender)} ${r.title}`,
+      id: idOf({ gender: c.gender, cat: c.slug, style: r.slug }), group: heading(c), code: r.code, title: `${label(c.gender)} ${r.title}`,
       meta: colours(live.length) + (r.also.length ? ` · with ${r.also.join(', ')}` : ''), off: live.length ? undefined : 'Sold out: the page hides it', image: (live[0] ?? r.colours[0])?.image,
       hay: foldText(`${codesOf(r)} ${label(c.gender)} ${r.title} ${c.name}`), key: foldText(codesOf(r)), pick: { gender: c.gender, cat: c.slug, style: r.slug },
     }
   }))
-  const pages = (['women', 'men'] as const).map((g): Option => ({ id: g, group: 'Whole page or category', title: `${label(g)} page`, meta: 'Opens the page', hay: foldText(`${label(g)} page whole`), pick: { gender: g } }))
+  const pages = (one ? [one] : ['women', 'men'] as const).map((g): Option => ({ id: g, group: 'Whole page or category', title: one ? `The whole ${page.title} page` : `${label(g)} page`, meta: 'Opens the page', hay: foldText(`${label(g)} page whole`), pick: { gender: g } }))
   const cats = categories.map((c): Option => ({ id: idOf({ gender: c.gender, cat: c.slug }), group: 'Whole page or category', title: `${label(c.gender)} ${c.name}`, meta: `${c.rows.length} styles`, image: c.image, round: true, hay: foldText(`${label(c.gender)} ${c.name} category`), pick: { gender: c.gender, cat: c.slug } }))
   const out = missing.filter(m => m.code).map((m): Option => ({ id: `none/${m.code}`, group: 'Not on the page, so no link', code: m.code, title: m.title, off: `${colours(m.colours)}, the page does not show them`, image: m.image, hay: foldText(`${m.code} ${m.title}`), key: foldText(m.code) }))
-  return [...rows, ...pages, ...cats, ...out]
+  return [...rows, ...pages, ...(page.kind === 'category' ? [] : cats), ...out]
 }
 
 /** Products of what the first dropdown holds: one code, one category, one gender, or everything. */
@@ -60,7 +66,7 @@ function nameOptions(categories: readonly AdCategory[], pick: Picked | null): Op
   const one = !!pick?.style
   const out = list.flatMap(c => c.rows.filter(r => !one || r.slug === pick?.style).flatMap(r => r.colours.map((x): Option => ({
     id: idOf({ gender: c.gender, cat: c.slug, style: r.slug, item: x.slug }), group: one ? undefined : `${r.code} · ${label(c.gender)} ${r.title}`, title: x.name,
-    meta: sizeText(x), warn: x.sizes.length <= 2, off: x.stock ? undefined : 'Sold out: the page hides it', image: x.image,
+    meta: sizeText(x), warn: x.sizes.length <= 2, off: x.stock ? x.hidden : 'Sold out: the page hides it', image: x.image,
     hay: foldText(`${x.name} ${codesOf(r)} ${label(c.gender)}`), key: foldText(codesOf(r)), pick: { gender: c.gender, cat: c.slug, style: r.slug, item: x.slug },
   }))))
   if (!one || !pick) return out
@@ -77,8 +83,8 @@ function Swatch({ src, round }: { src?: string | null; round?: boolean }) {
   )
 }
 
-/** Dropdown with a photo on every line and forgiving type-to-search. ↑ ↓ Enter Esc. `rest`: searched when what was typed is not in `options`. */
-function PickList({ label: name, placeholder, options, rest, value, onPick, action }: { label: string; placeholder: string; options: readonly Option[]; rest?: readonly Option[]; value: string; onPick: (o: Option) => void; action?: ReactNode }) {
+/** Dropdown with a photo on every line (`plain`: no photos) and forgiving type-to-search. ↑ ↓ Enter Esc. `rest`: searched when what was typed is not in `options`. */
+function PickList({ label: name, placeholder, options, rest, value, onPick, action, disabled, plain }: { label: string; placeholder: string; options: readonly Option[]; rest?: readonly Option[]; value: string; onPick: (o: Option) => void; action?: ReactNode; disabled?: boolean; plain?: boolean }) {
   const [open, setOpen] = useState(false)
   const [q, setQ] = useState('')
   const [active, setActive] = useState(0)
@@ -126,11 +132,11 @@ function PickList({ label: name, placeholder, options, rest, value, onPick, acti
   return (
     <div ref={root} className="relative min-w-0">
       <div className="mb-1.5 flex min-h-7 items-center justify-between gap-2"><span className="k-cap" id={`${id}-n`}>{name}</span>{action}</div>
-      <button ref={trigger} type="button" aria-haspopup="listbox" aria-expanded={open} aria-labelledby={`${id}-n ${id}-v`}
+      <button ref={trigger} type="button" disabled={disabled} aria-haspopup="listbox" aria-expanded={open} aria-labelledby={`${id}-n ${id}-v`}
         onClick={() => (open ? close() : show())} onKeyDown={e => { if (e.key === 'ArrowDown' && !open) { e.preventDefault(); show() } }}
-        className="flex min-h-[60px] w-full cursor-pointer items-center gap-3 rounded-[14px] border border-[var(--k-line)] bg-[var(--k-paper)] px-3 py-1.5 text-left text-[14px] text-[var(--k-ink)] outline-none hover:border-[var(--k-line-hover)] focus-visible:border-[var(--k-y-line)] focus-visible:shadow-[0_0_0_3px_var(--k-halo)]">
+        className="flex min-h-[60px] w-full cursor-pointer items-center gap-3 rounded-[14px] border border-[var(--k-line)] bg-[var(--k-paper)] px-3 py-1.5 text-left text-[14px] text-[var(--k-ink)] outline-none hover:border-[var(--k-line-hover)] focus-visible:border-[var(--k-y-line)] focus-visible:shadow-[0_0_0_3px_var(--k-halo)] disabled:cursor-not-allowed disabled:opacity-60 disabled:hover:border-[var(--k-line)]">
         {chosen ? <>
-          <Swatch src={chosen.image} round={chosen.round} />
+          {!plain && <Swatch src={chosen.image} round={chosen.round} />}
           <span id={`${id}-v`} className="flex min-w-0 flex-1 flex-wrap items-center gap-x-2 gap-y-0.5 font-semibold leading-snug [overflow-wrap:anywhere]">{chosen.code && <IdChip>{chosen.code}</IdChip>}{chosen.title}</span>
         </> : <span id={`${id}-v`} className="min-w-0 flex-1 text-[var(--k-mute)]">{placeholder}</span>}
         <ChevronDown size={18} aria-hidden="true" className={`shrink-0 text-[var(--k-mute)] transition-transform motion-reduce:transition-none ${open ? 'rotate-180' : ''}`} />
@@ -153,7 +159,7 @@ function PickList({ label: name, placeholder, options, rest, value, onPick, acti
                 {o.group && o.group !== shown[i - 1]?.group && <li role="presentation" className="k-cap px-2 pb-1.5 pt-3">{o.group}</li>}
                 <li id={`${id}-${i}`} role="option" aria-selected={o.id === value} aria-disabled={!!o.off} onMouseEnter={() => !o.off && setActive(i)} onClick={() => take(o)}
                   className={`flex min-h-14 items-center gap-3 rounded-[10px] px-2 py-1 ${o.off ? 'cursor-not-allowed opacity-60' : 'cursor-pointer'} ${i === active && !o.off ? 'bg-[var(--k-halo)]' : ''}`}>
-                  <Swatch src={o.image} round={o.round} />
+                  {!plain && <Swatch src={o.image} round={o.round} />}
                   <span className="min-w-0 flex-1">
                     <span className="flex flex-wrap items-center gap-x-2 gap-y-0.5 text-[13px] font-semibold leading-snug [overflow-wrap:anywhere]">{o.code && <IdChip>{o.code}</IdChip>}{o.title}</span>
                     <span className={`block text-[12px] leading-snug ${o.off || o.warn ? 'text-[var(--k-rust)]' : 'text-[var(--k-mute)]'}`}>{o.off ?? o.meta}</span>
@@ -233,6 +239,7 @@ export default function AdLinksPage() {
   }, [])
 
   const load = useCallback(async (id: string, fresh = false) => {
+    if (isGroup(id)) return   // no page picked yet
     setRefreshing(true)
     try {
       const r = await fetch(`/api/ad-links?${new URLSearchParams({ page: id, ...(fresh ? { fresh: '1' } : {}) })}`, { cache: 'no-store' })
@@ -272,7 +279,9 @@ export default function AdLinksPage() {
     if (on && box) box.scrollLeft = on.offsetLeft - (box.clientWidth - on.offsetWidth) / 2
   }, [pageId, pages])
 
-  const pageObj = pages.find(p => p.id === pageId) ?? RFS_PAGE
+  const group = groupOfPage(pageId)
+  const choosing = isGroup(pageId)   // a tab of several pages, none picked yet
+  const pageObj = GROUPED_PAGES.find(p => p.id === pageId) ?? pages.find(p => p.id === pageId) ?? RFS_PAGE
   const live = cat && cat.page === pageId ? cat : null
   const categories = live?.categories ?? null
   const missing = live?.missing ?? []
@@ -281,7 +290,7 @@ export default function AdLinksPage() {
   const row = category?.rows.find(r => r.slug === pick?.style)
   const colour = row?.colours.find(c => c.slug === pick?.item)
   const link = useMemo(() => (pick ? buildLink(pick.gender, category, row, colour, pageObj) : null), [pick, category, row, colour, pageObj])
-  const codes = useMemo(() => codeOptions(categories ?? [], missing), [categories, missing])
+  const codes = useMemo(() => codeOptions(categories ?? [], missing, pageObj), [categories, missing, pageObj])
   const names = useMemo(() => nameOptions(categories ?? [], pick), [categories, pick])
   const allNames = useMemo(() => nameOptions(categories ?? [], null), [categories])
 
@@ -366,6 +375,12 @@ export default function AdLinksPage() {
       <RefreshCw size={16} aria-hidden="true" className={refreshing ? 'animate-spin motion-reduce:animate-none' : ''} />
     </button>
   )
+  // Product boxes wait for the page: locked until one is picked and its products are read.
+  const wait = choosing ? 'Pick a page first' : !categories ? (error ? 'Not read' : 'Reading products…') : ''
+  const picks = <>
+    <PickList label="Product code" disabled={!!wait} placeholder={wait || 'Pick a code'} options={codes} value={pick ? idOf({ ...pick, item: undefined }) : ''} onPick={o => o.pick && choose(o.pick)} action={wait ? undefined : refresh} />
+    <PickList label="Product name" disabled={!!wait} placeholder={wait || (row ? 'Pick a product' : 'Or search by product name')} options={names} rest={allNames} value={pick?.style ? idOf(pick) : ''} onPick={o => o.pick && choose(o.pick)} />
+  </>
   const photo = colour?.image ?? row?.colours.find(c => c.image)?.image ?? category?.image
 
   return (
@@ -382,7 +397,7 @@ export default function AdLinksPage() {
 
       <div className="flex min-w-0 items-center gap-2">
         <div className="min-w-0 flex-1" ref={tabsRow}>
-          <StickyTabs label="Pages" items={pages.map(p => ({ id: p.id, label: p.title }))} value={pageId} onChange={switchPage} />
+          <StickyTabs label="Pages" items={[...BUILT_IN_PAGES, ...PAGE_GROUPS, ...pages.filter(p => !p.builtIn)].map(p => ({ id: p.id, label: p.title }))} value={group?.id ?? pageId} onChange={id => id !== group?.id && switchPage(id)} />
         </div>
         <button className="k-btn shrink-0" type="button" aria-expanded={adding} onClick={() => { setAdding(v => !v); setAddErr(''); setFound(null); setPicked('') }}>
           {adding ? <X size={14} aria-hidden="true" /> : <Plus size={14} aria-hidden="true" />}{adding ? 'Close' : 'Add a page'}
@@ -417,9 +432,17 @@ export default function AdLinksPage() {
           </div>
         </Panel>
       )}
-      {!categories && !error && (
+      {group && (
+        <div className="grid gap-3 sm:grid-cols-2 sm:gap-4 lg:grid-cols-3">
+          <div className="min-w-0 sm:col-span-2 lg:col-span-1">
+            <PickList plain label="Page" placeholder={group.id === 'shop-all' ? 'Pick a Shop All page' : 'Pick a category page'} options={pageOptions(group)} value={choosing ? '' : pageId} onPick={o => switchPage(o.id)} />
+          </div>
+          {picks}
+        </div>
+      )}
+      {!categories && !error && !choosing && (
         <div className="grid gap-4 sm:gap-6" role="status" aria-label="Loading products">
-          <div className="grid gap-3 sm:grid-cols-2 sm:gap-4"><Skeleton height="60px" borderRadius="14px" /><Skeleton height="60px" borderRadius="14px" /></div>
+          {!group && <div className="grid gap-3 sm:grid-cols-2 sm:gap-4"><Skeleton height="60px" borderRadius="14px" /><Skeleton height="60px" borderRadius="14px" /></div>}
           <Skeleton height="180px" borderRadius="22px" />
         </div>
       )}
@@ -431,10 +454,7 @@ export default function AdLinksPage() {
             <button className="k-btn" type="button" onClick={() => { setRemoveErr(''); setRemoving(true) }}>Remove this tab</button>
           </div>
         )}
-        <div className="grid gap-3 sm:grid-cols-2 sm:gap-4">
-          <PickList label="Product code" placeholder="Pick a code" options={codes} value={pick ? idOf({ ...pick, item: undefined }) : ''} onPick={o => o.pick && choose(o.pick)} action={refresh} />
-          <PickList label="Product name" placeholder={row ? 'Pick a product' : 'Or search by product name'} options={names} rest={allNames} value={pick?.style ? idOf(pick) : ''} onPick={o => o.pick && choose(o.pick)} />
-        </div>
+        {!group && <div className="grid gap-3 sm:grid-cols-2 sm:gap-4">{picks}</div>}
 
         <Panel title="Link">
           {!link ? <p className="k-ps m-0">Pick a product code or a product name. Its link shows here.</p> : (
@@ -442,7 +462,7 @@ export default function AdLinksPage() {
               {/* eslint-disable-next-line @next/next/no-img-element -- Shopify serves the exact size */}
               {photo && <img src={cdnImg(photo, 84, 2.5)} alt="" width={84} height={112} className="hidden h-28 w-[84px] shrink-0 rounded-[12px] object-cover sm:block" />}
               <div className="flex min-w-0 flex-1 flex-col gap-3">
-                <p className="m-0 text-[15px] leading-snug" data-opens>{describeLink(opens, { gender: pick?.gender ?? 'women', category: category?.name, row: row?.title, colour: colour?.colour })}</p>
+                <p className="m-0 text-[15px] leading-snug" data-opens>{describeLink(opens, { gender: pick?.gender ?? 'women', category: category?.name, row: row?.title, colour: colour?.colour, page: group ? pageObj.title : undefined })}</p>
                 <p className="m-0 rounded-[12px] border border-[var(--k-line-2)] bg-[var(--k-chip-bg)] px-3 py-2.5 text-[13px] leading-relaxed [font-family:var(--k-mono)] [overflow-wrap:anywhere]" data-link>{short}</p>
                 <div className="flex flex-wrap items-center gap-x-4 gap-y-2 max-sm:[&>.k-btn]:flex-1 max-sm:[&>.k-btn]:justify-center [&>.k-btn]:whitespace-nowrap">
                   <button className="k-btn k-btn--y" type="button" disabled={!now} onClick={copy}>{copied === url ? <Check size={14} aria-hidden="true" /> : <Copy size={14} aria-hidden="true" />}{copied === url ? 'Copied' : 'Copy link'}</button>
