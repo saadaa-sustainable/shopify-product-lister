@@ -18,7 +18,7 @@
     },
     {
       "path": "/api/cron/swatch-order",
-      "schedule": "30 18 * * *"
+      "schedule": "45 18 * * *"
     },
     {
       "path": "/api/cron/wallet-jobs",
@@ -31,6 +31,10 @@
     {
       "path": "/api/cron/discontinue-sheet",
       "schedule": "15 21 * * *"
+    },
+    {
+      "path": "/api/cron/goodbye-low-stock",
+      "schedule": "30 18 * * *"
     }
   ]
 }

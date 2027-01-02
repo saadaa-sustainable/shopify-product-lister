@@ -299,7 +299,7 @@ export default function SwatchOrderPage() {
       <PageHero
         glyph="swatch"
         title="Swatch order"
-        text={<>Every day at <b>12:00 AM IST</b>, Lister checks sellable stock and ranks the swatches on linked product pages.</>}
+        text={<>Every day at <b>12:15 AM IST</b>, Lister checks sellable stock and ranks the swatches on linked product pages.</>}
         actions={<>
           {data && <Status tone={data.liveEnabled ? 'ok' : 'muted'}>{data.liveEnabled ? 'Shopify updates enabled' : 'Preview mode'}</Status>}
           {data?.canCheck && !data.liveEnabled && (
